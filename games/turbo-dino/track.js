@@ -1,9 +1,12 @@
-// Circuit : ligne centrale échantillonnée + géométrie (route, bordures, murs, tremplins, flèches).
+// Circuit : ligne centrale échantillonnée + géométrie (route, bordures, murs, talus, pont, tremplins, flèches).
 // Tout le statique tient en quelques meshes à couleurs de sommets (1 draw call chacun).
 import { THREE } from '@kit/three.js';
 
+const smooth = (t) => t * t * (3 - 2 * t);
+
 /**
- * def : { points: [[x,z]...], samples, width, wall, ramps: [{at, len, h}], pads: [{at, side}] }
+ * def : { points, samples, width, wall, elevation: [[pt, h]...], ramps: [{pt, off, len, h}], pads: [{pt, off, side}] }
+ * Les repères (pt) sont des indices de points de contrôle : l'échantillon le plus proche est utilisé.
  * Convention : lateral > 0 = côté gauche (sens de la course).
  */
 export function buildTrack(def, colors) {
@@ -17,7 +20,6 @@ export function buildTrack(def, colors) {
   const cx = new Float32Array(N), cz = new Float32Array(N);
   const nx = new Float32Array(N), nz = new Float32Array(N);
   const ang = new Float32Array(N); // cap de la piste (0 = +Z)
-  const curv = new Float32Array(N); // courbure signée (rad/m)
   for (let i = 0; i < N; i++) {
     cx[i] = raw[i].x;
     cz[i] = raw[i].z;
@@ -26,49 +28,116 @@ export function buildTrack(def, colors) {
     const a = (i + 1) % N, b = (i - 1 + N) % N;
     const dx = cx[a] - cx[b], dz = cz[a] - cz[b];
     const l = Math.hypot(dx, dz);
-    const tx = dx / l, tz = dz / l;
-    nx[i] = tz;
-    nz[i] = -tx;
-    ang[i] = Math.atan2(tx, tz);
+    nx[i] = dz / l;
+    nz[i] = -dx / l;
+    ang[i] = Math.atan2(dx / l, dz / l);
   }
-  for (let i = 0; i < N; i++) {
-    const a = ang[(i + 3) % N], b = ang[(i - 3 + N) % N];
-    curv[i] = Math.atan2(Math.sin(a - b), Math.cos(a - b)) / (6 * step);
+
+  // repère de contrôle -> échantillon le plus proche (en avançant, pour les tracés qui se croisent)
+  const ptIdx = [];
+  {
+    let from = 0;
+    for (const [x, z] of def.points) {
+      let best = from, bd = Infinity;
+      for (let k = 0; k < N / 3; k++) {
+        const i = (from + k) % N;
+        const d = (cx[i] - x) ** 2 + (cz[i] - z) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      }
+      ptIdx.push(best);
+      from = best;
+    }
   }
+  const at = (pt, off = 0) => (((ptIdx[pt] + Math.round(off / step)) % N) + N) % N;
 
   const half = def.width / 2;
   const wallAt = half + def.wall; // distance du centre aux murs
 
-  // ---------- Hauteur : tremplins ----------
-  const height = new Float32Array(N);
+  // ---------- Trou dans la piste (le lac) : on le traverse porté par un ptéranodon ----------
+  const gap = new Uint8Array(N);
+  let gapStart = -1, gapEnd = -1;
+  if (def.gap) {
+    for (let i = 0; i < N; i++) gap[i] = Math.hypot(cx[i] - def.gap.x, cz[i] - def.gap.z) < def.gap.r ? 1 : 0;
+    for (let i = 0; i < N; i++) {
+      if (gap[i] && !gap[(i - 1 + N) % N]) gapStart = i;
+      if (gap[i] && !gap[(i + 1) % N]) gapEnd = i;
+    }
+  }
+
+  // ---------- Relief : collines (toute la largeur) + tremplins (sur la route) ----------
+  const hill = new Float32Array(N);
+  for (let e = 0; e < def.elevation.length - 1; e++) {
+    const [p0, h0] = def.elevation[e], [p1, h1] = def.elevation[e + 1];
+    const i0 = ptIdx[p0], n = (ptIdx[p1] - i0 + N) % N;
+    for (let k = 0; k <= n; k++) hill[(i0 + k) % N] = h0 + (h1 - h0) * smooth(k / n);
+  }
+  const ramp = new Float32Array(N);
   const isRamp = new Uint8Array(N);
   for (const r of def.ramps) {
-    const i0 = Math.round(r.at * N);
     const n = Math.round(r.len / step);
+    // tremplin collé au bord du lac (il se termine juste avant le trou)
+    const i0 = r.gap ? (gapStart - n - 1 + N) % N : at(r.pt, r.off);
     for (let k = 0; k <= n; k++) {
       const i = (i0 + k) % N;
-      height[i] = (k / n) * r.h;
+      ramp[i] = (k / n) * r.h;
       isRamp[i] = 1;
     }
   }
-  /** Hauteur du sol à l'échantillon i (+ fraction f vers le suivant). */
-  function groundAt(i, f) {
+  const height = new Float32Array(N); // route = colline + tremplin
+  for (let i = 0; i < N; i++) height[i] = hill[i] + ramp[i];
+
+  /** Hauteur du sol à l'échantillon i (+ fraction f), côté route ou bordure selon lat. */
+  function groundAt(i, f, lat) {
     const j = (i + 1) % N;
+    const h = hill[i] + (hill[j] - hill[i]) * f;
+    if (Math.abs(lat) >= half) return h;
     // au bord haut d'un tremplin, pas d'interpolation vers 0 : c'est une falaise
-    if (height[i] > 0 && height[j] === 0) return height[i];
-    return height[i] + (height[j] - height[i]) * f;
+    const r = ramp[i] > 0 && ramp[j] === 0 ? ramp[i] : ramp[i] + (ramp[j] - ramp[i]) * f;
+    return h + r;
+  }
+  /** Pente de la colline (m par m) à l'échantillon i. */
+  const slopeAt = (i) => (hill[(i + 1) % N] - hill[(i - 1 + N) % N]) / (2 * step);
+
+  // ---------- Pont : portions hautes au-dessus d'une autre portion de la piste ----------
+  const bridge = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (hill[i] < 3) continue;
+    for (let j = 0; j < N; j += 2) {
+      if (hill[j] > 1) continue;
+      if ((cx[i] - cx[j]) ** 2 + (cz[i] - cz[j]) ** 2 < (wallAt + 8) ** 2) {
+        bridge[i] = 1;
+        break;
+      }
+    }
+  }
+  // un peu de marge de chaque côté du pont
+  const bridgeWide = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (bridge[i]) for (let k = -6; k <= 6; k++) bridgeWide[(i + k + N) % N] = 1;
+
+  // ---------- Aquarium : tunnel de verre au fond d'un bassin (sur une portion en tranchée) ----------
+  const aq = def.aquarium;
+  const aqua = new Uint8Array(N);
+  let aqStart = -1, aqEnd = -1;
+  if (aq) {
+    aqStart = at(aq.from, aq.fromOff);
+    aqEnd = at(aq.to, aq.toOff);
+    for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) aqua[i] = 1;
+    aqua[aqEnd] = 1;
   }
 
   // ---------- Flèches turbo ----------
-  const pads = def.pads.map((p) => ({ i: Math.round(p.at * N), lat: p.side * half * 0.45, len: Math.round(6 / step), half: 2.6 }));
+  const pads = def.pads.map((p) => ({ i: at(p.pt, p.off), lat: p.side * half * 0.45, len: Math.round(6 / step), half: 2.6 }));
 
   // ---------- Localisation ----------
-  // Cherche l'échantillon le plus proche autour du précédent (pas de recherche globale).
+  // Cherche l'échantillon le plus proche autour du précédent (pas de recherche globale :
+  // c'est aussi ce qui permet au tracé de se croiser sous le pont).
   const loc = { i: 0, lateral: 0, f: 0 };
   function locate(x, z, hint) {
     let best = hint, bestD = Infinity;
-    const from = hint < 0 ? 0 : hint - 12, to = hint < 0 ? N : hint + 20;
-    for (let k = from; k < to; k++) {
+    for (let k = hint - 12; k < hint + 20; k++) {
       const i = ((k % N) + N) % N;
       const dx = x - cx[i], dz = z - cz[i];
       const d = dx * dx + dz * dz;
@@ -80,60 +149,53 @@ export function buildTrack(def, colors) {
     const dx = x - cx[best], dz = z - cz[best];
     loc.i = best;
     loc.lateral = dx * nx[best] + dz * nz[best];
-    // avance le long de la tangente t = (-nz, nx)
-    const along = -dx * nz[best] + dz * nx[best];
-    loc.f = Math.max(0, Math.min(0.999, along / step));
+    loc.f = Math.max(0, Math.min(0.999, (-dx * nz[best] + dz * nx[best]) / step));
     return loc;
   }
-
-  // Écart minimal entre deux portions non voisines de la piste (contrôle du tracé).
-  let minGap = Infinity;
-  for (let i = 0; i < N; i += 4)
-    for (let j = 0; j < N; j += 4) {
-      const d = Math.abs(i - j);
-      if (Math.min(d, N - d) * step < 60) continue;
-      minGap = Math.min(minGap, Math.hypot(cx[i] - cx[j], cz[i] - cz[j]));
-    }
 
   // ---------- Géométrie ----------
   const group = new THREE.Group();
   const col = new THREE.Color();
-
-  // Route + bordures + damier : une seule géométrie non indexée, couleurs de sommets.
-  {
-    const pos = [], cols = [];
-    const quad = (i, j, oA, oB, y, c) => {
-      const ya = y + height[i], yb = y + (height[j] === 0 && height[i] > 0 ? height[i] : height[j]);
-      const p = (n, o, yy) => [cx[n] + nx[n] * o, yy, cz[n] + nz[n] * o];
-      const a = p(i, oA, ya), b = p(i, oB, ya), c2 = p(j, oA, yb), d = p(j, oB, yb);
-      // oA > oB : a à gauche. Triangles orientés vers le haut.
-      pos.push(...a, ...b, ...c2, ...b, ...d, ...c2);
-      col.set(c);
-      for (let k = 0; k < 6; k++) cols.push(col.r, col.g, col.b);
-    };
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      const start = i < 3;
-      // route : 4 bandes pour le damier de la ligne d'arrivée
-      for (let b = 0; b < 8; b++) {
-        const oA = half - (b * 2 * half) / 8, oB = half - ((b + 1) * 2 * half) / 8;
-        let c = colors.road;
-        if (start) c = (b + i) % 2 ? colors.line : colors.lineDark;
-        else if (b === 3 && (i >> 2) % 3 === 0) c = colors.roadMark; // pointillés au centre
-        quad(i, j, oA, oB, 0.02, c);
-      }
-      const k = (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
-      quad(i, j, wallAt, half, 0.03, k);
-      quad(i, j, -half, -wallAt, 0.03, k);
-    }
+  const P = (n, o, y) => [cx[n] + nx[n] * o, y, cz[n] + nz[n] * o];
+  const meshOf = (pos, cols, side = THREE.FrontSide) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     g.computeVertexNormals();
-    group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side }));
+    group.add(m);
+    return m;
+  };
+  // quadrilatère (a, b) à l'échantillon i, (c, d) au suivant ; a/c à gauche
+  const pushQuad = (pos, cols, a, b, c, d, color) => {
+    pos.push(...a, ...b, ...c, ...b, ...d, ...c);
+    col.set(color);
+    for (let k = 0; k < 6; k++) cols.push(col.r, col.g, col.b);
+  };
+
+  // Route + bordures + damier
+  {
+    const pos = [], cols = [];
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      if (gap[i] || gap[j]) continue;
+      const start = i < 3;
+      const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
+      for (let b = 0; b < 8; b++) {
+        const oA = half - (b * 2 * half) / 8, oB = half - ((b + 1) * 2 * half) / 8;
+        let c = colors.road;
+        if (start) c = (b + i) % 2 ? colors.line : colors.lineDark;
+        else if (b === 3 && (i >> 2) % 3 === 0) c = colors.roadMark;
+        pushQuad(pos, cols, P(i, oA, hi + 0.02), P(i, oB, hi + 0.02), P(j, oA, hj + 0.02), P(j, oB, hj + 0.02), c);
+      }
+      const k = (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
+      pushQuad(pos, cols, P(i, wallAt, hill[i] + 0.03), P(i, half, hill[i] + 0.03), P(j, wallAt, hill[j] + 0.03), P(j, half, hill[j] + 0.03), k);
+      pushQuad(pos, cols, P(i, -half, hill[i] + 0.03), P(i, -wallAt, hill[i] + 0.03), P(j, -half, hill[j] + 0.03), P(j, -wallAt, hill[j] + 0.03), k);
+    }
+    meshOf(pos, cols);
   }
 
-  // Murs bas arrondis (boudins), alternance de deux couleurs.
+  // Murs bas arrondis (boudins), qui suivent le relief
   {
     const pos = [], cols = [];
     const prof = [];
@@ -144,60 +206,143 @@ export function buildTrack(def, colors) {
     for (const side of [1, -1]) {
       for (let i = 0; i < N; i++) {
         const j = (i + 1) % N;
-        col.set(Math.floor(i / 6) % 2 ? colors.wallA : colors.wallB);
+        if (gap[i] || gap[j]) continue;
+        const c = Math.floor(i / 6) % 2 ? colors.wallA : colors.wallB;
         for (let k = 0; k < prof.length - 1; k++) {
-          const P = (n, q) => {
-            const o = side * (wallAt + prof[q][0]);
-            return [cx[n] + nx[n] * o, prof[q][1], cz[n] + nz[n] * o];
-          };
-          const a = P(i, k), b = P(i, k + 1), c = P(j, k), d = P(j, k + 1);
-          if (side > 0) pos.push(...a, ...c, ...b, ...b, ...c, ...d);
-          else pos.push(...a, ...b, ...c, ...b, ...d, ...c);
-          for (let m = 0; m < 6; m++) cols.push(col.r, col.g, col.b);
+          const Q = (n, q) => P(n, side * (wallAt + prof[q][0]), hill[n] + prof[q][1]);
+          pushQuad(pos, cols, Q(i, k), Q(i, k + 1), Q(j, k), Q(j, k + 1), c);
         }
       }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    g.computeVertexNormals();
-    group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    meshOf(pos, cols, THREE.DoubleSide);
   }
 
-  // Faces avant des tremplins (le dessus est dans la route) : flanc vertical au bout.
+  // Talus sous les portions hautes ; sur le pont : tablier vu de dessous et flancs droits
+  const pillars = [];
   {
     const pos = [], cols = [];
-    col.set(colors.ramp);
+    const out = wallAt + 0.8;
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      if (!(height[i] > 0 && height[j] === 0)) {
-        // côtés du tremplin
-        if (height[i] > 0 || height[j] > 0) {
-          for (const side of [1, -1]) {
-            const o = side * half;
-            const hi = height[i], hj = height[j] === 0 ? hi : height[j];
-            const a = [cx[i] + nx[i] * o, 0, cz[i] + nz[i] * o], b = [cx[i] + nx[i] * o, hi, cz[i] + nz[i] * o];
-            const c = [cx[j] + nx[j] * o, 0, cz[j] + nz[j] * o], d = [cx[j] + nx[j] * o, hj, cz[j] + nz[j] * o];
-            pos.push(...a, ...b, ...c, ...b, ...d, ...c);
-            for (let m = 0; m < 6; m++) cols.push(col.r, col.g, col.b);
-          }
+      if (hill[i] < 0.05 && hill[j] < 0.05) continue;
+      if (bridgeWide[i]) {
+        // flancs verticaux du tablier (épaisseur 1,2 m) et dessous
+        for (const s of [1, -1]) {
+          pushQuad(pos, cols, P(i, s * out, hill[i] + 0.7), P(i, s * out, hill[i] - 1.2), P(j, s * out, hill[j] + 0.7), P(j, s * out, hill[j] - 1.2), colors.bridge);
+        }
+        pushQuad(pos, cols, P(i, -out, hill[i] - 1.2), P(i, out, hill[i] - 1.2), P(j, -out, hill[j] - 1.2), P(j, out, hill[j] - 1.2), colors.bridgeDark);
+        if (i % 9 === 0) pillars.push(i);
+        continue;
+      }
+      for (const s of [1, -1]) {
+        const wi = hill[i] * 1.6, wj = hill[j] * 1.6; // pente du talus
+        pushQuad(pos, cols, P(i, s * out, hill[i] + 0.02), P(i, s * (out + wi), 0), P(j, s * out, hill[j] + 0.02), P(j, s * (out + wj), 0), colors.bank);
+      }
+    }
+    // côtés des tremplins
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      if (ramp[i] === 0 && ramp[j] === 0) continue;
+      if (ramp[i] > 0 && ramp[j] === 0) {
+        // face avant du tremplin
+        pushQuad(pos, cols, P(i, half, hill[i]), P(i, -half, hill[i]), P(i, half, height[i]), P(i, -half, height[i]), colors.ramp);
+        continue;
+      }
+      for (const s of [1, -1]) {
+        pushQuad(pos, cols, P(i, s * half, hill[i]), P(i, s * half, height[i]), P(j, s * half, hill[j]), P(j, s * half, height[j]), colors.ramp);
+      }
+    }
+    meshOf(pos, cols, THREE.DoubleSide);
+  }
+
+  // Tranchée (route sous le sol) : murs de soutènement + margelle qui cache le terrain creusé.
+  // Aquarium : murs du bassin, surface de l'eau, voûte de verre au-dessus de la route.
+  const TUNNEL_H = 5.8, FLOOR = -9.6;
+  let waterMat = null;
+  {
+    const pos = [], cols = [];
+    const out = wallAt + 0.8;
+    const wall = (i, j, o, yi0, yi1, yj0, yj1, c) => pushQuad(pos, cols, P(i, o, yi1), P(i, o, yi0), P(j, o, yj1), P(j, o, yj0), c);
+    const flat = (i, j, oA, oB, y, c) => pushQuad(pos, cols, P(i, oA, y), P(i, oB, y), P(j, oA, y), P(j, oB, y), c);
+    const s = aq?.side ?? 1;
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      if (hill[i] > -0.05 && hill[j] > -0.05) continue;
+      if (aqua[i] && aqua[j]) {
+        // bassin : parois extérieure et intérieure, margelles
+        for (const o of [s * aq.outer, -s * aq.inner]) {
+          wall(i, j, o, FLOOR, 0.05, FLOOR, 0.05, colors.basin);
+          flat(i, j, o, o + Math.sign(o) * 6, 0.07, colors.coping);
         }
         continue;
       }
-      const h = height[i];
-      const a = [cx[i] + nx[i] * half, 0, cz[i] + nz[i] * half], b = [cx[i] - nx[i] * half, 0, cz[i] - nz[i] * half];
-      const c = [a[0], h, a[2]], d = [b[0], h, b[2]];
-      pos.push(...a, ...b, ...c, ...b, ...d, ...c);
-      for (let m = 0; m < 6; m++) cols.push(col.r, col.g, col.b);
+      for (const side of [1, -1]) {
+        wall(i, j, side * out, hill[i], 0.05, hill[j], 0.05, colors.trench);
+        flat(i, j, side * out, side * (out + 8), 0.07, colors.coping);
+      }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    g.computeVertexNormals();
-    group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    // murs du bout du bassin, avec l'ouverture du tunnel
+    if (aq) for (const i of [aqStart, aqEnd]) {
+      const cross = (oA, oB, yTop, yBot) => pushQuad(pos, cols, P(i, oA, yTop), P(i, oB, yTop), P(i, oA, yBot), P(i, oB, yBot), colors.basin);
+      cross(s * out, s * aq.outer, 0.05, FLOOR);
+      cross(-s * aq.inner, -s * out, 0.05, FLOOR);
+      cross(-out, out, 0.05, hill[i] + TUNNEL_H);
+      cross(-out, out, hill[i] - 0.05, FLOOR);
+    }
+    meshOf(pos, cols, THREE.DoubleSide);
+  }
+  if (aq) {
+    // voûte de verre (transparente) + arceaux sombres de temps en temps
+    const gpos = [], rpos = [], rcols = [];
+    const out = wallAt + 0.8, SEG = 12;
+    const arch = (i, k, r = 1) => {
+      const th = (k / SEG) * Math.PI;
+      return P(i, Math.cos(th) * out * r, hill[i] + Math.sin(th) * TUNNEL_H * r);
+    };
+    for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) {
+      const j = (i + 1) % N;
+      for (let k = 0; k < SEG; k++) gpos.push(...arch(i, k), ...arch(i, k + 1), ...arch(j, k), ...arch(i, k + 1), ...arch(j, k + 1), ...arch(j, k));
+      if ((i - aqStart + N) % N % 14 === 0) for (let k = 0; k < SEG; k++) pushQuad(rpos, rcols, arch(i, k, 1.01), arch(i, k + 1, 1.01), arch(j, k, 1.01), arch(j, k + 1, 1.01), colors.rib);
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3));
+    gg.computeVertexNormals();
+    group.add(new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ color: colors.glass, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })));
+    meshOf(rpos, rcols, THREE.DoubleSide);
+    // surface de l'eau (vue d'en haut comme d'en dessous)
+    const wpos = [];
+    const s = aq.side;
+    for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) {
+      const j = (i + 1) % N;
+      const a = P(i, s * aq.outer, -0.3), b = P(i, -s * aq.inner, -0.3), c = P(j, s * aq.outer, -0.3), d = P(j, -s * aq.inner, -0.3);
+      wpos.push(...a, ...b, ...c, ...b, ...d, ...c);
+    }
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
+    wg.computeVertexNormals();
+    waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.3, side: THREE.DoubleSide }); // opaque : on ne voit pas le dehors depuis le tunnel
+    group.add(new THREE.Mesh(wg, waterMat));
   }
 
-  // Flèches turbo (chevrons) : matériau basique, couleur animée par le jeu.
+  // Piliers du pont (colonnes de pierre)
+  // on ne garde que les piliers qui ne tombent pas sur la route du dessous
+  const spots = [];
+  for (const i of pillars) for (const side of [1, -1]) {
+    const [x, , z] = P(i, side * (wallAt - 0.2), 0);
+    let free = true;
+    for (let j = 0; j < N && free; j++) if (hill[j] < 1 && (cx[j] - x) ** 2 + (cz[j] - z) ** 2 < (wallAt + 2) ** 2) free = false;
+    if (free) spots.push([x, z, hill[i] - 1.2]);
+  }
+  if (spots.length) {
+    const geo = new THREE.CylinderGeometry(0.9, 1.2, 1, 8).translate(0, 0.5, 0);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: colors.bridge, flatShading: true }), spots.length);
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+    spots.forEach(([x, z, h], n) => m.setMatrixAt(n, M.compose(v.set(x, 0, z), q, s.set(1, h, 1))));
+    m.computeBoundingSphere();
+    group.add(m);
+  }
+
+  // Flèches turbo (chevrons) : matériau basique, couleur animée par le jeu
   const padMat = new THREE.MeshBasicMaterial({ color: colors.pad });
   {
     const pos = [];
@@ -206,29 +351,65 @@ export function buildTrack(def, colors) {
         const i = (p.i + Math.round((c * p.len) / 3)) % N;
         const j = (i + Math.max(1, Math.round(p.len / 6))) % N;
         const tip = (i + Math.round(p.len / 4)) % N;
-        const P = (n, o) => [cx[n] + nx[n] * (p.lat + o), 0.05 + height[n], cz[n] + nz[n] * (p.lat + o)];
-        // chevron : deux branches
-        const L0 = P(i, p.half), L1 = P(j, p.half), T0 = P(tip, 0), T1 = P((tip + j - i + N) % N, 0);
-        const R0 = P(i, -p.half), R1 = P(j, -p.half);
+        const Q = (n, o) => P(n, p.lat + o, 0.05 + height[n]);
+        const L0 = Q(i, p.half), L1 = Q(j, p.half), T0 = Q(tip, 0), T1 = Q((tip + j - i + N) % N, 0);
+        const R0 = Q(i, -p.half), R1 = Q(j, -p.half);
         pos.push(...L0, ...T0, ...L1, ...L1, ...T0, ...T1);
         pos.push(...R0, ...R1, ...T0, ...R1, ...T1, ...T0);
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const m = new THREE.Mesh(g, padMat);
-    group.add(m);
+    group.add(new THREE.Mesh(g, padMat));
   }
 
-  /** Distance d'un point (x, z) à la piste (pour placer le décor hors de la route). */
-  function distToTrack(x, z) {
-    let best = Infinity;
-    for (let i = 0; i < N; i += 3) {
+  /** Distance d'un point (x, z) à la piste et hauteur de la piste à cet endroit. */
+  const near = { d: 0, i: 0 };
+  function nearest(x, z) {
+    let best = Infinity, bi = 0;
+    for (let i = 0; i < N; i += 2) {
       const d = (x - cx[i]) ** 2 + (z - cz[i]) ** 2;
-      if (d < best) best = d;
+      if (d < best) {
+        best = d;
+        bi = i;
+      }
     }
-    return Math.sqrt(best);
+    near.d = Math.sqrt(best);
+    near.i = bi;
+    return near;
+  }
+  /** Distance libre : tient compte de la largeur des talus. */
+  const clearance = (x, z) => {
+    const n = nearest(x, z);
+    const h = hill[n.i];
+    return n.d - (h > 0 ? h * 1.6 : h < -0.05 ? 9 : 0); // talus, ou margelle de la tranchée
+  };
+  /** Le point (x, z) est-il dans le bassin de l'aquarium ? (rend aussi le latéral et l'échantillon) */
+  const basin = { in: false, lat: 0, i: 0 };
+  function basinAt(x, z, margin = 0) {
+    basin.in = false;
+    if (!aq) return basin;
+    const n = nearest(x, z);
+    let i = n.i;
+    if (!aqua[i] && aqua[(i + 1) % N]) i = (i + 1) % N;
+    if (!aqua[i] && margin > 0) {
+      // juste avant / après le bassin : on se rattache au bout le plus proche
+      if ((aqStart - i + N) % N < margin / step + 2) i = aqStart;
+      else if ((i - aqEnd + N) % N < margin / step + 2) i = aqEnd;
+    }
+    if (!aqua[i]) return basin;
+    const dx = x - cx[i], dz = z - cz[i];
+    const lat = (dx * nx[i] + dz * nz[i]) * aq.side, along = -dx * nz[i] + dz * nx[i];
+    if ((i === aqStart && along < -margin) || (i === aqEnd && along > margin)) return basin;
+    basin.in = lat <= aq.outer + margin && lat >= -aq.inner - margin;
+    basin.lat = lat;
+    basin.i = i;
+    return basin;
   }
 
-  return { N, step, length, cx, cz, nx, nz, ang, curv, half, wallAt, height, isRamp, groundAt, pads, padMat, locate, distToTrack, minGap, group };
+  return {
+    N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
+    aqua, aqStart, aqEnd, aquarium: aq, basinAt, waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
+    groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
+  };
 }

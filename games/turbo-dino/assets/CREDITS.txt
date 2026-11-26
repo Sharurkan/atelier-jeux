@@ -1,0 +1,41 @@
+Turbo Dino : crédits des modèles 3D
+(repris de Super Kart Famille, qui les a simplifiés : maillages allégés, textures réduites,
+animations raccourcies ou ajoutées, versions « -loin » allégées)
+
+=== CC-BY 4.0 (attribution obligatoire) ===
+Licence : https://creativecommons.org/licenses/by/4.0/
+
+"Randaling T- Rex, animated!" — quander
+  https://sketchfab.com/3d-models/randaling-t-rex-animated-09a3632365344a99bb88e3dd0b684c89
+  trex-realiste.glb, trex-realiste-loin.glb
+
+"PBR Stegasaurus (Animated)" — Ferocious Industries
+  https://sketchfab.com/3d-models/pbr-stegasaurus-animated-ec254ea1554941fe8a131f62db0faf3d
+  stego-realiste.glb, stego-realiste-loin.glb
+
+"PBR Velociraptor (Animated)" — Ferocious Industries
+  https://sketchfab.com/3d-models/pbr-velociraptor-animated-8f1744af7b0847a2aabe3df90be802f0
+  velociraptor-pbr.glb
+
+"Parasaurolophus" — ichigo15
+  https://sketchfab.com/3d-models/parasaurolophus-39aaa00e8c6d46928f8ac1fb6114ca52
+  para-realiste.glb, para-realiste-loin.glb
+
+"Triceratops - dinosaur - low poly" — Legendary Claws
+  https://sketchfab.com/3d-models/triceratops-dinosaur-low-poly-d5658e6fe77d40bda00d59bb840cd856
+  triceratops-lp.glb
+
+"Brachiosaurus_AR card" — Zinaida.Kovrova
+  https://sketchfab.com/3d-models/brachiosaurus-ar-card-751b32784e1a4ddd9c95aa88d7640ab7
+  sauropode-troupeau.glb, sauropode-troupeau-loin.glb
+
+"Pteranodon (Animated)" — DogexorRexUwU
+  https://sketchfab.com/3d-models/pteranodon-animated-7d7683df41d1405283f160e81a5dff1b
+  pteranodon.glb
+
+"Mosasaurus" — Alexey Zaika
+  https://sketchfab.com/3d-models/mosasaurus-684754a2ad8c46aca0634326b53d1f04
+  mosasaure.glb
+
+=== CC0 ===
+Quaternius — Stylized Nature MegaKit (version gratuite) : jurassique.glb

@@ -9,7 +9,12 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { buildTrack } from './track.js';
-import { kartGeometry, candyGeometry, treeGeometry, palmGeometry, dinoGeometry, blobTexture, paint, mergeGeometries } from './models.js';
+import { kartGeometry, candyGeometry, blobTexture, paint } from './models.js';
+import { buildWorld } from './world.js';
+import { createDinos, loadDinoModels } from './dinos.js';
+import { createMegalodon } from './megalodon.js';
+import { createAquarium } from './aquarium.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -34,6 +39,7 @@ const TUNING = {
   mini1: 0.45, // durée du mini-turbo
   mini2: 0.9,
   spinTime: 0.9, // toupie après un rocher
+  carryHeight: 9, // hauteur de vol au-dessus du lac (porté par le ptéranodon)
   rocksPerLap: 7,
   rockWarn: 1.2, // s entre l'ombre et l'impact
   aiBase: [0.86, 0.9, 0.93, 0.96], // vitesse des 4 adversaires (× vmax)
@@ -56,35 +62,47 @@ const LOOKS = {
     dino: '#5f9b6b', dinoBelly: '#b9d98b', mountains: '#9a8a74', candyA: '#ff4f8b', candyB: '#ffd23f',
     karts: ['#ff5d3a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
+    ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
+    basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
+    accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347',
+    megaTop: '#4f5f6e', megaBelly: '#e9e4d8', megaDark: '#141414', megaTeeth: '#fff6e5', megaMouth: '#7a2a2a',
+    bank: '#6f8a3a', bridge: '#b59a72', bridgeDark: '#6b5640', bone: '#f2e6c9', bannerBg: '#2a1e17', bannerFg: '#ffd23f',
   },
 };
 const LOOK = pickLook(LOOKS);
 const PAL = applyPalette(LOOK.palette);
 
 // ---------- Circuit ----------
+// Tracé en 8 : la ligne droite de départ passe sous un pont (points 9 à 11, à 7 m de haut).
 const TRACK_DEF = {
   points: [
-    [0, -60], [0, 40], [10, 90], [45, 120], [95, 125], [130, 100], [140, 60], [118, 25], [124, -12],
-    [160, -36], [185, -80], [172, -130], [125, -152], [75, -152], [35, -140], [8, -108],
+    [0, -100], [0, -30], [0, 40], [12, 100], [55, 140], [115, 148], [160, 115], [168, 60], [140, 22],
+    [90, 6], [30, 0], [-30, 0], [-90, -8], [-135, -40], [-150, -95], [-125, -150], [-70, -178], [-20, -170], [5, -140],
   ],
-  samples: 640,
+  samples: 1000,
   width: 15,
   wall: 1.6,
-  ramps: [{ at: 0.6, len: 14, h: 1.7 }, { at: 0.13, len: 12, h: 1.3 }],
-  pads: [{ at: 0.04, side: 1 }, { at: 0.04, side: -1 }, { at: 0.36, side: -1 }, { at: 0.8, side: 1 }],
-  // zones où les rochers peuvent tomber (fractions du tour, loin des tremplins)
-  rockZones: [[0.2, 0.3], [0.42, 0.55], [0.68, 0.78], [0.86, 0.95]],
+  elevation: [[7, 0], [9, 7], [11, 7], [13, 0], [14, -7], [16, -7], [17, 0]],
+  // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
+  aquarium: { from: 14, fromOff: 12, to: 16, toOff: -8, outer: 34, inner: 12, side: 1 },
+  // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
+  gap: { x: 85, z: 150, r: 33 },
+  ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 30, len: 12, h: 1.4 }],
+  pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 6, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
+  candies: [[1, 0], [3, -12], [6, -10], [8, 0], [10, 0], [12, 12], [14, 0], [16, 0], [17, 15]],
+  // zones où les rochers peuvent tomber (entre deux repères, loin des tremplins)
+  rockZones: [[6, 7], [9, 10], [11, 12], [17, 18]],
+  raptors: [17, 2], // ligne droite où la meute court à côté du kart
 };
 
-const VOLCANO = { x: 72, z: -20 };
-
 // ---------- Mise en place ----------
-const three = createThree({ background: LOOK.sky, fog: [140, 420], shadows: false, far: 600, fov: TUNING.fov });
+const three = createThree({ background: LOOK.sky, fog: [160, 520], shadows: false, far: 800, fov: TUNING.fov });
 const { scene, camera } = three;
 three.hemi.intensity = LOOK.light[0];
 three.sun.intensity = LOOK.light[1];
 three.sun.position.set(60, 100, 30);
 const ui = createUI();
+const skyColor = new THREE.Color(LOOK.sky), deepColor = new THREE.Color(LOOK.deepWater);
 const particles = createParticles3D(scene, { max: 1500, size: 0.35 });
 createTouchControls({ left: ['left', 'right'], right: ['action'], labels: { action: 'TURBO' } });
 
@@ -102,62 +120,55 @@ const tmpE = new THREE.Euler();
 const fxPos = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// ---------- Décor (InstancedMesh, graine fixe : l'île est toujours la même) ----------
+// ---------- Décor (graine fixe : l'île est toujours la même) ----------
 const decoRng = createRng(7);
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
-{
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: LOOK.ground }));
-  ground.position.y = -0.02;
-  scene.add(ground);
-
-  const place = (count, minDist, maxDist, area) => {
-    const out = [];
-    let guard = 0;
-    while (out.length < count && guard++ < count * 40) {
-      const x = decoRng.range(area[0], area[1]), z = decoRng.range(area[2], area[3]);
-      const d = track.distToTrack(x, z);
-      if (d < minDist || d > maxDist) continue;
-      if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < 30) continue; // volcan
-      out.push([x, z]);
-    }
-    return out;
-  };
-  const instanced = (geo, spots, scale) => {
-    const m = new THREE.InstancedMesh(geo, lambert({ flatShading: true }), spots.length);
-    spots.forEach(([x, z], i) => {
-      const k = decoRng.range(scale[0], scale[1]);
-      tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, decoRng.range(0, Math.PI * 2));
-      m.setMatrixAt(i, tmpM.compose(tmpV.set(x, 0, z), tmpQ, tmpS.set(k, k, k)));
-    });
-    m.computeBoundingSphere();
-    scene.add(m);
-    return m;
-  };
-  const area = [-120, 300, -280, 250];
-  instanced(treeGeometry(LOOK.trunk, LOOK.leaves, LOOK.leaves2), place(110, track.wallAt + 5, 90, area), [0.8, 1.6]);
-  instanced(palmGeometry(LOOK.trunk, LOOK.leaves2), place(60, track.wallAt + 4, 40, area), [0.8, 1.2]);
-  instanced(paint(new THREE.DodecahedronGeometry(1.2, 0), LOOK.rock), place(70, track.wallAt + 3, 60, area), [0.6, 2.2]);
-  instanced(dinoGeometry(LOOK.dino, LOOK.dinoBelly), place(5, track.wallAt + 18, 45, area), [0.9, 1.3]);
-
-  // Volcan au centre (qui crache les rochers)
-  const volcano = new THREE.Mesh(paint(new THREE.CylinderGeometry(9, 30, 34, 12, 1, true).translate(VOLCANO.x, 17, VOLCANO.z), LOOK.volcano), lambert({ flatShading: true }));
-  const lava = new THREE.Mesh(new THREE.CircleGeometry(9, 12).rotateX(-Math.PI / 2).translate(VOLCANO.x, 33.5, VOLCANO.z), new THREE.MeshBasicMaterial({ color: LOOK.lava }));
-  scene.add(volcano, lava);
-
-  // Montagnes à l'horizon
-  const mts = [];
-  for (let k = 0; k < 26; k++) {
-    const a = (k / 26) * Math.PI * 2, r = decoRng.range(330, 400), h = decoRng.range(40, 90);
-    mts.push(paint(new THREE.ConeGeometry(decoRng.range(40, 70), h, 5).translate(VOLCANO.x + Math.cos(a) * r, h / 2 - 2, VOLCANO.z + Math.sin(a) * r), LOOK.mountains));
+const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
+const loader = new GLTFLoader();
+const [dinoModels, veg] = await Promise.all([loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb'))]);
+// volcan au cœur de la boucle sud-ouest, lac dans la boucle nord-est (taille selon la place libre)
+const spotIn = (x, z, margin, max) => ({ x, z, r: Math.min(max, track.clearance(x, z) - track.wallAt - margin) });
+const VOLCANO = spotIn(-72, -92, 14, 40);
+const LAKE = { x: 85, z: 150, r: 30 }; // sur la piste : voir TRACK_DEF.gap
+// ligne de vue du joueur vers un point du lac (les talus et le pont la coupent)
+LAKE.seen = (ax, az, ay, bx, bz) => {
+  for (let k = 1; k < 8; k++) {
+    const t = k / 8, n = track.nearest(ax + (bx - ax) * t, az + (bz - az) * t);
+    const hb = track.hill[n.i];
+    if (hb < 1 || n.d > track.wallAt + 0.8 + hb * 1.6) continue;
+    const top = hb + 0.7 - Math.max(0, n.d - track.wallAt - 0.8) / 1.6; // hauteur du talus ici
+    if (top > ay + 3 + 5 * t) return false; // de l'œil (~3 m) au milieu du saut (~8 m)
   }
-  const merged = new THREE.Mesh(mergeGeometries(mts), lambert({ flatShading: true, fog: false }));
-  scene.add(merged);
-}
+  return true;
+};
+const world = buildWorld({ scene, track, look: LOOK, rng: decoRng, spots: { volcano: VOLCANO, lake: LAKE }, veg: veg.scene });
+const blobMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false });
+const freeSpot = (minC, maxC) => {
+  for (let guard = 0; guard < 4000; guard++) {
+    const x = world.center.x + decoRng.range(-260, 260), z = world.center.z + decoRng.range(-260, 260);
+    const c = track.clearance(x, z) - track.wallAt;
+    if (c < minC || c > maxC) continue;
+    if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r + 12 || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 12) continue;
+    if (Math.abs(world.heightAt(x, z)) > 0.5) continue;
+    return [x, z];
+  }
+  return [world.center.x, world.center.z];
+};
+const dinos = createDinos({
+  scene, track, rng: decoRng, place: freeSpot, blobMat,
+  models: dinoModels,
+  spots: { giant: { x: 36, z: 42 }, trex: { x: -112, z: 24 }, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+});
+const mega = createMegalodon({ scene, look: LOOK, lake: LAKE });
+const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
+if (params.debug) window.__td = { THREE, scene, dinos, camera, mega };
+const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1])];
+
 // ---------- Ombres pastille (karts + rochers) ----------
 const MAX_ROCKS = TUNING.rocksPerLap * 2;
 const blobs = new THREE.InstancedMesh(
   new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }),
+  blobMat,
   5 + MAX_ROCKS,
 );
 blobs.frustumCulled = false;
@@ -177,15 +188,15 @@ const karts = LOOK.karts.map((body, n) => {
     wallCd: 0, padCd: 0, turboCd: 0, factor: 1, pushX: 0, pushZ: 0, finished: false, time: 0,
     ai: { lane: 0, laneTarget: 0, next: 0, base: 1 },
     squash: 1, tilt: 0, landed: 0,
+    carry: false, carryT: 0, carryS: 0, carryS0: 0, carryS1: 0, carryLat0: 0, carryY0: 0, carrySpeed: 0,
   };
 });
 const player = karts[0];
 
 // ---------- Bonbons (rangées en travers de la piste) ----------
-const CANDY_ROWS = [0.09, 0.25, 0.33, 0.47, 0.57, 0.72, 0.9];
 const candies = [];
-for (const at of CANDY_ROWS) {
-  const i = Math.round(at * N);
+for (const [pt, off] of TRACK_DEF.candies) {
+  const i = track.at(pt, off);
   for (let c = -2; c <= 2; c++) {
     const lat = c * 2.6;
     candies.push({ x: track.cx[i] + track.nx[i] * lat, z: track.cz[i] + track.nz[i] * lat, y: 1 + track.height[i], active: true, t: 0, phase: c });
@@ -196,7 +207,7 @@ candyMesh.frustumCulled = false;
 scene.add(candyMesh);
 
 // ---------- Rochers du volcan ----------
-const rocks = Array.from({ length: MAX_ROCKS }, () => ({ x: 0, z: 0, y: 0, idx: 0, lat: 0, state: 0, t: 0 })); // state 0 libre, 1 chute, 2 au sol
+const rocks = Array.from({ length: MAX_ROCKS }, () => ({ x: 0, z: 0, y: 0, g: 0, idx: 0, lat: 0, state: 0, t: 0 })); // state 0 libre, 1 chute, 2 au sol
 const rockMesh = new THREE.InstancedMesh(paint(new THREE.DodecahedronGeometry(1.3, 0), LOOK.volcano), lambert({ flatShading: true }), MAX_ROCKS);
 rockMesh.frustumCulled = false;
 scene.add(rockMesh);
@@ -217,10 +228,17 @@ const game = {
   camAng: 0,
   camX: 0, camY: 0, camZ: 0,
   fov: TUNING.fov,
+  underwater: 0, // 0..1 : la caméra est dans le tunnel de l'aquarium
+  camLift: 0, // 0..1 : caméra reculée et en hauteur pendant la traversée du lac
   rocksLap: 0,
-  events: { turbo: 0, mini: 0, candy: 0, jump: 0, wall: 0, rock: 0, pass: 0, ready: 0, drift: 0, quake: 0 },
+  events: { turbo: 0, mini: 0, candy: 0, jump: 0, wall: 0, rock: 0, pass: 0, ready: 0, drift: 0, quake: 0, grab: 0, clac: 0 },
   engineT: 0,
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, rock: 0, pass: 0, maxY: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, rock: 0, pass: 0, maxY: 0, roar: 0, raptors: 0, splash: 0, mega: 0, clac: 0, carried: 0, aquarium: 0 },
+  wasUnderwater: false,
+  wakeT: 0,
+  jumpLog: [],
+  erupt: 0,
+  passCd: 0,
 };
 
 function placeOnGrid() {
@@ -234,6 +252,7 @@ function placeOnGrid() {
     k.z = track.cz[i] + track.nz[i] * lat;
     k.y = 0; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
     k.idx = i; k.lat = lat; k.lap = 0; k.air = false; k.spin = 0; k.boostT = 0; k.gauge = 0;
+    k.carry = false;
     k.driftT = 0; k.driftLvl = 0; k.finished = false; k.time = 0; k.pushX = k.pushZ = 0;
     k.ai.lane = lat; k.ai.laneTarget = lat; k.ai.next = rng.range(2, 5);
     k.ai.base = k.player ? 1 : TUNING.aiBase[r - 1];
@@ -255,7 +274,7 @@ function start() {
   game.camAng = player.ang;
   game.camX = player.x - Math.sin(player.ang) * TUNING.camDist;
   game.camZ = player.z - Math.cos(player.ang) * TUNING.camDist;
-  game.camY = TUNING.camHeight;
+  game.camY = player.y + TUNING.camHeight;
   ui.hide();
   sfx.select();
 }
@@ -265,6 +284,9 @@ const progress = (k) => (k.finished ? 100 - game.finishOrder.indexOf(k) : k.lap 
 // ---------- Logique d'un kart ----------
 function updateKart(k, dt, steerIn, turbo) {
   const T = TUNING;
+  // au bord du lac : un ptéranodon attrape le kart et le porte de l'autre côté
+  if (k.carry) return carryKart(k, dt);
+  if (track.gapStart >= 0 && (track.gap[k.idx] || (track.gapStart - k.idx + N) % N <= 1)) return startCarry(k);
   if (k.spin > 0) {
     k.spin -= dt;
     steerIn = 0;
@@ -322,7 +344,7 @@ function updateKart(k, dt, steerIn, turbo) {
   } else if (prev < N * 0.2 && k.idx > N * 0.8) k.lap--;
 
   // sol et sauts
-  const ground = Math.abs(k.lat) < track.half ? track.groundAt(k.idx, k.f) : 0;
+  const ground = track.groundAt(k.idx, k.f, k.lat);
   if (k.air) {
     k.vy -= T.gravity * dt;
     k.y += k.vy * dt;
@@ -419,10 +441,54 @@ function updateKart(k, dt, steerIn, turbo) {
       k.driftT = 0;
       k.driftLvl = 0;
       rk.state = 0; // le rocher éclate
-      fxPos.set(rk.x, 1, rk.z);
+      fxPos.set(rk.x, rk.g + 1, rk.z);
       particles.burst({ position: fxPos, count: 26, colors: [LOOK.volcano, LOOK.rock, LOOK.lava], speed: [4, 9], lift: 4 });
       if (k.player) game.events.rock++;
     }
+  }
+}
+
+function startCarry(k) {
+  k.carry = true;
+  k.carryT = 0;
+  k.carryS0 = k.carryS = k.idx + k.f;
+  k.carryS1 = k.idx + ((track.gapEnd - k.idx + N) % N) + 5;
+  k.carryLat0 = k.lat;
+  k.carryY0 = k.y;
+  k.carrySpeed = clamp(k.speed, 20, 32);
+  k.boostT = k.spin = k.driftT = k.driftLvl = 0;
+  if (k.player) {
+    game.events.grab++;
+    game.stats.carried++;
+    // le mégalodon vise le milieu de la traversée, quand le kart y passera
+    const sMid = (k.carryS0 + k.carryS1) / 2, iMid = Math.floor(sMid) % N;
+    const lat = k.carryLat0 * 0.5;
+    mega.attack(track.cx[iMid] + track.nx[iMid] * lat, track.cz[iMid] + track.nz[iMid] * lat, track.ang[iMid] + Math.PI / 2,
+      k.carryY0 * 0.5 + TUNING.carryHeight, ((sMid - k.carryS0) * track.step) / k.carrySpeed);
+  }
+}
+
+function carryKart(k, dt) {
+  k.carryT += dt;
+  k.carryS += (k.carrySpeed * dt) / track.step;
+  const u = Math.min(1, (k.carryS - k.carryS0) / (k.carryS1 - k.carryS0));
+  const i = Math.floor(k.carryS) % N;
+  k.idx = i;
+  k.f = k.carryS - Math.floor(k.carryS);
+  k.lat = k.carryLat0 * (1 - u * u * (3 - 2 * u));
+  k.x = track.cx[i] + track.nx[i] * k.lat;
+  k.z = track.cz[i] + track.nz[i] * k.lat;
+  k.y = k.carryY0 * (1 - u) + TUNING.carryHeight * Math.sin(Math.PI * u);
+  k.ang = track.ang[i];
+  k.speed = k.carrySpeed;
+  k.steer = 0;
+  k.air = true;
+  k.vy = 0;
+  if (u >= 1) {
+    // lâché juste après la rive : petite chute, atterrissage normal
+    k.carry = false;
+    k.vy = -1;
+    k.wasRamp = false;
   }
 }
 
@@ -480,11 +546,13 @@ function dropRocks() {
     for (let m = 0; m < 2 && n < TUNING.rocksPerLap; m++, n++) {
       const rk = rocks.find((r) => r.state === 0);
       if (!rk) return;
-      const i = Math.round(rng.range(zone[0], zone[1]) * N);
+      const a = track.at(zone[0]), b = track.at(zone[1]);
+      const i = (a + Math.floor(rng.range(0, (b - a + N) % N))) % N;
       rk.idx = i;
       rk.lat = rng.range(-1, 1) * (track.half - 2);
       rk.x = track.cx[i] + track.nx[i] * rk.lat;
       rk.z = track.cz[i] + track.nz[i] * rk.lat;
+      rk.g = track.hill[i];
       rk.state = 1;
       rk.t = TUNING.rockWarn + rng.range(0, 1.5);
       rk.y = 40;
@@ -496,11 +564,11 @@ function updateRocks(dt) {
   for (const rk of rocks) {
     if (rk.state !== 1) continue;
     rk.t -= dt;
-    rk.y = Math.max(0.9, rk.t * 30);
+    rk.y = rk.g + Math.max(0.9, rk.t * 30);
     if (rk.t <= 0) {
       rk.state = 2;
-      rk.y = 0.9;
-      fxPos.set(rk.x, 0.5, rk.z);
+      rk.y = rk.g + 0.9;
+      fxPos.set(rk.x, rk.g + 0.5, rk.z);
       particles.burst({ position: fxPos, count: 18, colors: [LOOK.rock, LOOK.road], speed: [2, 6], lift: 3 });
       const d = Math.hypot(rk.x - player.x, rk.z - player.z);
       if (d < 50) {
@@ -564,10 +632,26 @@ function playerFeedback(dt) {
     // le volcan gronde et crache : on voit d'où viennent les rochers
     juice.shake(0.35);
     tone({ noise: true, freq: 220, to: 40, dur: 1.2, vol: 0.45 });
-    fxPos.set(VOLCANO.x, 34, VOLCANO.z);
+    game.erupt = 3;
+    fxPos.set(VOLCANO.x, world.top, VOLCANO.z);
     particles.burst({ position: fxPos, count: 60, colors: [LOOK.lava, PAL.secondary, LOOK.volcano], speed: [6, 16], lift: 14, lifeTime: [1, 2], gravity: -14 });
   }
-  e.turbo = e.mini = e.candy = e.jump = e.wall = e.rock = e.pass = e.ready = e.drift = e.quake = 0;
+  if (e.grab) {
+    // le ptéranodon attrape le kart : cri aigu, petite secousse
+    tone({ type: 'square', freq: 1300, to: 2300, dur: 0.14, vol: 0.12 });
+    tone({ type: 'square', freq: 2000, to: 900, dur: 0.3, vol: 0.12, delay: 0.14 });
+    juice.shake(0.25);
+  }
+  if (e.clac) {
+    // CLAC ! les mâchoires du mégalodon se referment juste sous le kart
+    tone({ noise: true, freq: 3000, to: 300, dur: 0.12, vol: 0.5 });
+    tone({ type: 'sine', freq: 90, to: 40, dur: 0.5, vol: 0.45 });
+    juice.shake(0.6);
+    juice.hitstop(0.06);
+    juice.flash('#ffffff', 0.12, 0.35);
+    game.stats.clac++;
+  }
+  e.turbo = e.mini = e.candy = e.jump = e.wall = e.rock = e.pass = e.ready = e.drift = e.quake = e.grab = e.clac = 0;
 
   // moteur : petits coups dont la hauteur suit la vitesse ("teuf-teuf" de kart)
   game.engineT -= dt;
@@ -597,6 +681,54 @@ const turboOf = () => input.pressed('action') || input.pressed('up');
 
 function update(dt) {
   game.t += dt;
+  // décor vivant (visuel) : fumée, lave, dinos
+  if (game.erupt > 0) game.erupt -= dt;
+  world.update(dt, game.t, game.erupt > 0);
+  dinos.update(dt, player, camera, raptorSeg, karts);
+  aquarium.update(dt, player, game.t);
+  // entrée dans le tunnel de l'aquarium : « bloup » étouffé et petites bulles
+  const inWater = game.underwater > 0.5;
+  if (inWater !== game.wasUnderwater) {
+    game.wasUnderwater = inWater;
+    if (inWater && game.mode !== 'title') {
+      game.stats.aquarium++;
+      tone({ type: 'sine', freq: 420, to: 140, dur: 0.35, vol: 0.25 });
+      for (let k = 0; k < 4; k++) tone({ type: 'sine', freq: 700 + k * 180, to: 1100 + k * 200, dur: 0.06, vol: 0.08, delay: 0.25 + k * 0.09 });
+    }
+  }
+  const de = dinos.events;
+  if (de.roar) {
+    game.stats.roar++;
+    // rugissement : grondement grave + souffle, la caméra tremble
+    tone({ type: 'sawtooth', freq: 140, to: 55, dur: 1.1, vol: 0.3 });
+    tone({ noise: true, freq: 900, to: 120, dur: 1.0, vol: 0.35 });
+    juice.shake(0.45);
+  }
+  if (de.raptors) {
+    game.stats.raptors++;
+    for (let k = 0; k < 3; k++) tone({ type: 'square', freq: 900, to: 1500, dur: 0.12, vol: 0.08, delay: k * 0.14 });
+  }
+  if (de.splash) splash(de.splashX, de.splashZ, 1);
+  // mégalodon : aileron qui fend l'eau (sillage), saut gueule ouverte
+  mega.update(dt, player);
+  const me = mega.events;
+  if (me.clac) {
+    game.events.clac++;
+    me.clac = 0;
+  }
+  if (me.splash) {
+    if (mega.state.jump >= 0) game.jumpLog.push(game.t.toFixed(1));
+    splash(me.x, me.z, 1.4);
+    me.splash = 0;
+    game.stats.mega++;
+  }
+  if (me.wake && (game.wakeT -= dt) <= 0) {
+    game.wakeT = 0.08;
+    const f = mega.finPos();
+    fxPos.set(f.x, -0.2, f.z);
+    particles.burst({ position: fxPos, count: 2, colors: ['#ffffff', '#bfe9f5'], speed: [0.5, 1.5], lift: 1.2, lifeTime: [0.4, 0.8], gravity: -4 });
+  }
+  de.roar = de.raptors = de.splash = 0;
   // bonbons qui reviennent
   for (const c of candies) if (!c.active && (c.t -= dt) <= 0) c.active = true;
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
@@ -650,7 +782,11 @@ function update(dt) {
     let place = 1;
     const pp = progress(player);
     for (const k of karts) if (k !== player && progress(k) > pp) place++;
-    if (place < game.shownPlace) game.events.pass++;
+    if (game.passCd > 0) game.passCd -= dt;
+    if (place < game.shownPlace && game.passCd <= 0) {
+      game.events.pass++;
+      game.passCd = 0.8;
+    }
     if (place !== game.shownPlace) juice.punch(game, 'placePunch', 0.6);
     game.place = game.shownPlace = place;
   } else if (game.mode === 'finish') {
@@ -662,6 +798,19 @@ function update(dt) {
   updateCamera(dt);
 }
 game.placePunch = 1;
+
+/** Gerbe d'eau dans le lac (mosasaure, mégalodon), plus ou moins grosse. */
+function splash(x, z, big) {
+  fxPos.set(x, 0.5, z);
+  particles.burst({ position: fxPos, count: Math.round(70 * big), colors: [LOOK.water, '#ffffff', '#bfe9f5'], speed: [4, 12 * big], lift: 10 * big, lifeTime: [0.8, 1.6], gravity: -16 });
+  const d = Math.hypot(x - player.x, z - player.z);
+  if (d < 170) {
+    const v = 1 - d / 170;
+    tone({ noise: true, freq: 1600, to: 150, dur: 0.9, vol: 0.4 * v });
+    if (big > 1) tone({ type: 'sine', freq: 110, to: 45, dur: 0.7, vol: 0.35 * v }); // gros plouf grave
+  }
+  game.stats.splash++;
+}
 
 function collideKarts() {
   for (let a = 0; a < karts.length; a++)
@@ -681,11 +830,17 @@ function collideKarts() {
 function updateCamera(dt) {
   const k = player;
   game.camAng += wrap(k.ang - game.camAng) * (1 - Math.exp(-dt * 5));
-  const tx = k.x - Math.sin(game.camAng) * TUNING.camDist;
-  const tz = k.z - Math.cos(game.camAng) * TUNING.camDist;
+  game.camLift = damp(game.camLift, k.carry ? 1 : 0, 2.5, dt);
+  // sous l'eau : la caméra (un peu derrière le kart) est dans le tunnel
+  const behind = (k.idx - 5 + N) % N;
+  game.underwater = damp(game.underwater, track.aqua[behind] && k.y < -3 ? 1 : 0, 4, dt);
+  const dist = TUNING.camDist + game.camLift * 6;
+  const tx = k.x - Math.sin(game.camAng) * dist;
+  const tz = k.z - Math.cos(game.camAng) * dist;
   game.camX = damp(game.camX, tx, 10, dt);
   game.camZ = damp(game.camZ, tz, 10, dt);
-  game.camY = damp(game.camY, k.y * 0.6 + TUNING.camHeight, 6, dt);
+  const g = k.carry ? k.y : track.groundAt(k.idx, k.f, k.lat);
+  game.camY = damp(game.camY, g + (k.y - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
   game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0), 4, dt);
 }
 
@@ -712,6 +867,12 @@ const hud = document.createElement('div');
 hud.className = 'td-center';
 document.body.appendChild(hud);
 let lastCenter = '';
+// crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
+const credits = document.createElement('div');
+credits.className = 'td-credits';
+credits.textContent = 'Dinos 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika · Plantes : Quaternius (CC0)';
+document.body.appendChild(credits);
+let creditsShown = true;
 
 function render() {
   // karts
@@ -720,7 +881,7 @@ function render() {
     const spin = k.spin > 0 ? (k.spin / TUNING.spinTime) * Math.PI * 4 : 0;
     const roll = -k.steer * 0.08 * Math.min(1, k.speed / TUNING.vmax);
     k.mesh.position.set(k.x, k.y, k.z);
-    tmpE.set(k.air ? -k.vy * 0.015 : 0, k.ang + spin, roll, 'YXZ');
+    tmpE.set(k.air ? -k.vy * 0.015 : -Math.atan(track.slopeAt(k.idx)), k.ang + spin, roll, 'YXZ');
     k.mesh.rotation.copy(tmpE);
     k.mesh.scale.set(2 - k.squash, k.squash, 2 - k.squash);
     tmpQ.identity();
@@ -735,7 +896,7 @@ function render() {
     rockMesh.setMatrixAt(r, tmpM.compose(tmpV.set(rk.x, on ? rk.y : -50, rk.z), tmpQ, tmpS.setScalar(on ? 1 : 0.001)));
     const sz = on ? (rk.state === 1 ? 4.5 - Math.min(2.5, rk.t * 1.5) : 3.4) : 0.001;
     tmpQ.identity();
-    blobs.setMatrixAt(5 + r, tmpM.compose(tmpV.set(rk.x, on ? 0.07 : -50, rk.z), tmpQ, tmpS.set(sz, 1, sz)));
+    blobs.setMatrixAt(5 + r, tmpM.compose(tmpV.set(rk.x, on ? rk.g + 0.07 : -50, rk.z), tmpQ, tmpS.set(sz, 1, sz)));
   }
   rockMesh.instanceMatrix.needsUpdate = true;
   blobs.instanceMatrix.needsUpdate = true;
@@ -752,20 +913,36 @@ function render() {
   const title = game.mode === 'title';
   if (title) {
     const a = game.t * 0.12;
-    camera.position.set(VOLCANO.x + Math.cos(a) * 190, 90, VOLCANO.z + Math.sin(a) * 190);
-    camera.lookAt(VOLCANO.x, 0, VOLCANO.z);
+    const c = world.center;
+    const view = params.get('view');
+    if (view === 'top') {
+      camera.position.set(c.x, 430, c.z + 1);
+      camera.lookAt(c.x, 0, c.z);
+    } else if (view === 'mega') {
+      const s = mega.state;
+      camera.position.set(s.x + Math.cos(s.ang) * 26, Math.max(s.y, 0) + 9, s.z - Math.sin(s.ang) * 26);
+      camera.lookAt(s.x, Math.max(s.y, 0) + 1, s.z);
+    } else if (view === 'dino') {
+      // caméra de contrôle : regarde le dino n° ?i de trois quarts
+      const d = dinos.dbg()[params.num('i', 0)];
+      camera.position.set(d[0] + 24, Math.max(d[2], 0) + 12, d[1] + 24);
+      camera.lookAt(d[0], d[2] + 3, d[1]);
+    } else {
+      camera.position.set(c.x + Math.cos(a) * 240, 110, c.z + Math.sin(a) * 240);
+      camera.lookAt(c.x, 0, c.z);
+    }
   } else {
     // en portrait (téléphone), caméra plus haute et plus plongeante : moins de ciel, plus de route
     const tall = camera.aspect < 1 ? 1 : 0;
     camera.position.set(game.camX, game.camY + tall * 3, game.camZ);
     const ahead = 5 + tall * 6;
-    tmpV2.set(player.x + Math.sin(game.camAng) * ahead, player.y + 1.2 - tall * 1.2, player.z + Math.cos(game.camAng) * ahead);
+    tmpV2.set(player.x + Math.sin(game.camAng) * ahead, player.y + 1.2 - tall * 1.2 - game.camLift * 1.5, player.z + Math.cos(game.camAng) * ahead);
     camera.lookAt(tmpV2);
   }
   // un adversaire qui frôle la caméra masquerait l'écran : on le cache un instant
   // (nettement plus près de la caméra que le joueur)
   const pdx = player.x - camera.position.x, pdz = player.z - camera.position.z;
-  const near = Math.min(81, (pdx * pdx + pdz * pdz) * 0.6);
+  const near = Math.min(81, (pdx * pdx + pdz * pdz) * 0.8);
   for (let n = 1; n < karts.length; n++) {
     const k = karts[n];
     const cdx = k.x - camera.position.x, cdz = k.z - camera.position.z;
@@ -781,9 +958,18 @@ function render() {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
+  // brouillard : ciel normal, ou bleu profond dans le tunnel de l'aquarium
+  const w = game.underwater;
+  scene.fog.color.copy(skyColor).lerp(deepColor, w);
+  scene.fog.near = 160 + (2 - 160) * w;
+  scene.fog.far = 520 + (75 - 520) * w;
+  scene.background.copy(scene.fog.color);
   const o = juice.offset;
   camera.position.x += o.x * 0.02;
   camera.position.y += o.y * 0.02;
+  dinos.render();
+  aquarium.render(game.t);
+  mega.render();
   three.render();
   camera.position.x -= o.x * 0.02;
   camera.position.y -= o.y * 0.02;
@@ -802,13 +988,17 @@ function render() {
   const center = game.mode === 'count' ? `<span class="td-count">${Math.ceil(game.count)}</span>`
     : game.mode === 'race' && game.raceTime < 0.8 ? '<span class="td-count go">Partez !</span>'
     : game.mode === 'finish' ? `<span class="td-count go">Arrivée !</span>` : '';
+  if ((game.mode === 'title') !== creditsShown) {
+    creditsShown = game.mode === 'title';
+    credits.style.display = creditsShown ? '' : 'none';
+  }
   if (center !== lastCenter) {
     hud.innerHTML = center;
     lastCenter = center;
   }
 }
 function groundY(k) {
-  return Math.abs(k.lat) < track.half ? track.groundAt(k.idx, k.f) : 0;
+  return track.groundAt(k.idx, k.f, k.lat);
 }
 
 // ---------- Lancement ----------
@@ -834,7 +1024,13 @@ const loop = startGame({
     stats: game.stats,
     rocks: rocks.filter((r) => r.state !== 0).length,
     trackLength: Math.round(track.length),
-    trackMinGap: Math.round(track.minGap),
+    bridge: track.bridge.reduce((a, b) => a + b, 0),
+    volcanoR: Math.round(VOLCANO.r),
+    lakeR: Math.round(LAKE.r),
+    dinos: dinos.count,
+    splashes: game.stats.splash,
+    megaJumps: game.jumpLog,
+    roars: game.stats.roar,
     ai: karts.slice(1).map((k) => ({ lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),
   onPause(paused) {
