@@ -38,9 +38,9 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 ## Circuit et décor
 - Tracé en 8 (~1 090 m) : la ligne droite de départ passe sous un pont à 7 m, avec talus et piliers.
 - Traversée du lac : la ligne droite du haut s'arrête sur un tremplin au bord de l'eau ; un ptéranodon attrape chaque kart et le porte de l'autre côté (9 m de haut). Pendant la traversée du joueur, le mégalodon jaillit à la verticale, gueule ouverte, et ses mâchoires claquent juste sous le kart. La caméra recule et passe sous les ailes.
-- Pont en tronc d'arbre géant (« Mossy old tree log », Julian Malik, CC-BY) : la route pavée monte, puis on roule sur l'écorce du tronc plié le long du virage, à 12 m au-dessus de la ligne droite de départ.
+- Pont en tronc d'arbre géant (« Mossy old tree log », Julian Malik, CC-BY) : on monte sur le tronc depuis le sol (désert) et on roule sur son écorce tout le long du pont, à 12 m au-dessus de la ligne droite de départ.
 - Route pavée (texture dessinée en code). Plus de montagnes en cônes à l'horizon.
-- Looping (16 m) et vrille sur le pont, au-dessus de la ligne droite de départ : entonnoir de plots, puis chaque kart est pris sur des rails ; vue de côté sur le looping, petit coup de vitesse à la sortie.
+- Looping (16 m) et vrille dans le désert, avant la montée sur le tronc : entonnoir de plots, puis chaque kart est pris sur des rails ; vue de côté sur le looping, petit coup de vitesse à la sortie.
 - Volcan réaliste de l'original (380 m de large, 140 m de haut) à l'est, dans les terres, hors du circuit : roche volcanique sombre et cendres plaquées sur le modèle, lave qui pulse dans le cratère, 7 coulées de lave qui suivent la vraie pente et défilent vers le bas, fumée.
 - Météorite : elle brille au loin pendant le 1er tour, tombe sur le volcan au 2e tour (boule de feu, flash, secousse, rochers sur la piste) ; au 3e tour une vague part du volcan et le monde passe en lave (sol en roche craquelée, mares de lave, arbres calcinés avec braises, ciel rouge, cendres).
 - Départ : la grille est juste après la ligne ; pendant le compte à rebours, la meute de raptors traverse devant les karts et « Partez ! » attend que la route soit libre.

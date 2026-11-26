@@ -226,7 +226,7 @@ export function buildTrack(def, colors) {
   let trunkFrom = -1, trunkTo = -1;
   if (def.bridgeStyle === 'tronc' && def.trunkZone) {
     for (let i = at(def.trunkZone[0]); i !== at(def.trunkZone[1]); i = (i + 1) % N) {
-      if (hill[i] > 3) {
+      if (hill[i] > 0.4) { // (tout le pont : le tronc commence au pied des rampes)
         trunk[i] = 1;
         if (trunkFrom < 0) trunkFrom = i;
         trunkTo = i;

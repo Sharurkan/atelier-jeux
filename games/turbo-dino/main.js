@@ -100,17 +100,17 @@ const TRACK_DEF = {
   wall: 1.6,
   elevation: [[7, 0], [9, 12, -12], [11, 12], [11, 0, 52]], // (pont assez haut pour le tronc : la route du dessous passe sous lui)
   // looping + vrille sur des rails
-  rails: { pt: 9, off: -12 }, // sur le pont : le looping est au-dessus de la ligne droite de départ
+  rails: { pt: 6, off: -10 }, // dans le désert, avant la montée vers le tronc
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
   // mer à l'ouest : le rivage passe par a et b ; le tuyau sort de la plage, fait le virage sous la mer et remonte
   aquarium: { sea: { a: [-82, 60], b: [-26, -250], inSea: [-150, -95], midPt: 14 }, beach: 6, slope: 55, depth: 10, outer: 42, inner: 18, side: 1, surface: -0.4 },
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
-  pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 6, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
+  pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 8, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
   candies: [[1, 0], [6, 8], [6, -10], [8, 0], [5, 30], [7, 0], [14, 0], [16, 0], [2, 20]],
   // zones où les rochers peuvent tomber (entre deux repères, loin des tremplins)
-  rockZones: [[6, 7], [5, 6], [7, 8], [17, 18]],
+  rockZones: [[8, 9], [12, 13], [2, 3], [17, 18]],
   raptors: [17, 2], // ligne droite où la meute court à côté du kart
 };
 
@@ -205,7 +205,7 @@ const freeSpot = (minC, maxC) => {
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: track.at(6, 28), trexLat: -(track.wallAt + 2), lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: track.at(5, 22), trexLat: -(track.wallAt + 2), lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
 // végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
 {

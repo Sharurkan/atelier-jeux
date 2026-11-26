@@ -57,13 +57,13 @@ export function placeTrunk({ scene, track, gltf, from, to, thick = 6 }) {
   const v = new THREE.Vector3();
   for (let k = 0; k < cnt; k++) {
     const t = (U[k] - uMin) / (uMax - uMin);
-    const EXT = 0.16, f = (t * (1 + 2 * EXT) - EXT) * n, i0 = Math.floor(f), fr = f - i0;
+    const EXT = 0.06, f = (t * (1 + 2 * EXT) - EXT) * n, i0 = Math.floor(f), fr = f - i0;
     const outside = f < 0 ? -f / (EXT * n) : f > n ? (f - n) / (EXT * n) : 0;
     const ia = ((from + i0) % N + N) % N, ib = (ia + 1) % N;
     const x = track.cx[ia] + (track.cx[ib] - track.cx[ia]) * fr, z = track.cz[ia] + (track.cz[ib] - track.cz[ia]) * fr;
     const h = track.hill[ia] + (track.hill[ib] - track.hill[ia]) * fr;
     const lat = ((V[k] - vMid) / vHalf) * W;
-    let y = h - 0.05 + (Y[k] - yTop) * ky - outside * 3; // (bouts enfoncés dans les rampes)
+    let y = h - 0.05 + (Y[k] - yTop) * ky - outside * 6; // (bouts enfoncés dans le sol)
     // dessus aplani sur la largeur de la route : on roule sur l'écorce
     if (!outside && y > h - 1.4 && Math.abs(lat) < track.half + 1) y = h - 0.05 - Math.max(0, h - 1.4 - y) * 0.2 + (y - h) * 0.04;
     v.set(x + track.nx[ia] * lat, y, z + track.nz[ia] * lat);
