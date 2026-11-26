@@ -198,8 +198,8 @@ export function plantVegetation({ scene, track, rng, heightAt, free, info, textu
     }
     return out;
   };
-  instanced('Fougere', scatter(700, 1.2, 40, 1, 2.2));
-  instanced('Cycas', scatter(160, 2.5, 60, 0.8, 1.4));
+  instanced('Fougere', scatter(320, 1.2, 30, 1.2, 2.4)); // (moins nombreuses mais un peu plus grandes)
+  instanced('Cycas', scatter(110, 2.5, 60, 0.8, 1.4));
   instanced('Gros_Rocher', scatter(40, 4, 120, 0.8, 1.8));
   for (const r of ['Rocher_Mousse_A', 'Rocher_Mousse_B', 'Rocher_Mousse_C', 'Rocher_07']) instanced(r, scatter(45, 2.5, 100, 0.7, 1.6));
   for (const r of ['Caillou_A', 'Caillou_B']) instanced(r, scatter(120, 1, 20, 0.8, 1.6));

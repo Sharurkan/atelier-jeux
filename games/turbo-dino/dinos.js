@@ -221,6 +221,16 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
     }, n % 2 ? 'battement' : 'plane');
   }
 
+  // Meute qui traverse la route juste après le dernier tremplin : on saute par-dessus
+  const crossers = [];
+  if (spots.jumpI != null) {
+    for (let n = 0; n < 7; n++) {
+      const d = add('raptor', 2.6, 0, 0, 0, { type: 'cross', k: n, s: 5 + (n % 3) * 4.5, lat: -45 + n * 13 }, 'Run');
+      d.action.timeScale = 1.6;
+      crossers.push(d);
+    }
+  }
+
   // Ptéranodons porteurs : un par kart, cachés tant qu'ils ne portent personne
   const carriers = [];
   for (let n = 0; n < 5; n++) {
@@ -232,6 +242,12 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
 
   // Ombres pastille (dinos au sol seulement)
   const grounded = all.filter((d) => !['ptero', 'mosa', 'carrier'].includes(d.behaviour.type));
+  /** L'échantillon i est-il sur le dernier tremplin (celui des raptors) ? */
+  const overJump = (i) => {
+    if (spots.jumpI == null) return false;
+    const d = (spots.jumpI - i + track.N) % track.N;
+    return d < 16 || d > track.N - 8;
+  };
   const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, grounded.length);
   blobs.frustumCulled = false;
   scene.add(blobs);
@@ -311,6 +327,18 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
           b.active = false;
           d.root.visible = false;
         }
+      } else if (b.type === 'cross') {
+        // de gauche à droite en travers de la route, en boucle, à ~16 m/s
+        b.lat += 16 * dt;
+        if (b.lat > 46) b.lat -= 92;
+        const i = (spots.jumpI + Math.round(b.s / track.step)) % N;
+        d.x = track.cx[i] + track.nx[i] * b.lat;
+        d.z = track.cz[i] + track.nz[i] * b.lat;
+        d.y = track.hill[i];
+        d.ang = Math.atan2(track.nx[i], track.nz[i]);
+        // visibles seulement quand le joueur approche du tremplin (économie de draw calls)
+        const before = (spots.jumpI - player.idx + N) % N;
+        d.root.visible = before < 140 || (player.idx - spots.jumpI + N) % N < 30;
       } else if (b.type === 'trex') {
         // approche : échantillons avant son point de la route ; passé : échantillons après
         const ahead = (b.i - player.idx + N) % N, after = (player.idx - b.i + N) % N;
@@ -422,5 +450,5 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   }
 
   const dbg = () => all.map((d) => [Math.round(d.x), Math.round(d.z), +d.y.toFixed(1), d.root.visible, d.key, d.current]);
-  return { update, render, events, trex, count: all.length, dbg, all };
+  return { update, render, events, trex, overJump, count: all.length, dbg, all };
 }

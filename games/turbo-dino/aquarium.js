@@ -41,7 +41,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       paint(new THREE.BoxGeometry(0.5, 1, 0.12, 1, 5).translate(0, 0.5, 0), look.seaweed),
       paint(new THREE.BoxGeometry(0.35, 0.8, 0.1, 1, 4).translate(0.3, 0.4, 0.2).rotateY(1.2), look.seaweed2),
     ]);
-    const n = 260;
+    const n = 440;
     const m = new THREE.InstancedMesh(geo, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.12), n);
     for (let k = 0; k < n; k++) {
       const p = spot();
@@ -59,7 +59,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       paint(new THREE.ConeGeometry(0.3, 1.6, 5).translate(0.4, 1, 0.2), '#ffffff'),
       paint(new THREE.ConeGeometry(0.25, 1.3, 5).translate(-0.5, 0.8, -0.1), '#ffffff'),
     ]);
-    const n = 80;
+    const n = 130;
     const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), n);
     const cols = [look.coral, look.coral2, look.rock, look.candyA];
     const c = new THREE.Color();
@@ -75,7 +75,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   }
 
   // ---------- Bancs de poissons (1 draw call) ----------
-  const SCHOOLS = 6, PER = 22;
+  const SCHOOLS = 9, PER = 22;
   const fishGeo = mergeGeometries([
     paint(new THREE.SphereGeometry(0.5, 7, 5).scale(0.35, 0.6, 1.1), '#ffffff'),
     paint(new THREE.ConeGeometry(0.35, 0.6, 4).rotateX(Math.PI / 2).translate(0, 0, -0.75), '#ffffff'),
@@ -85,7 +85,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   scene.add(fish);
   const schools = [];
   {
-    const cols = [look.candyB, look.accentFish, look.coral, '#ffffff', look.coral2, look.accentFish];
+    const cols = [look.candyB, look.accentFish, look.coral, '#ffffff', look.coral2, look.accentFish, look.candyB, look.coral, '#ffffff'];
     const c = new THREE.Color();
     for (let s = 0; s < SCHOOLS; s++) {
       const outerSide = s % 3 !== 2;

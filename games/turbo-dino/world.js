@@ -109,6 +109,26 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     scene.add(m);
   }
 
+  // ---------- Ailerons de requins dans le lac (1 draw call pour les ailerons, 1 pour l'écume) ----------
+  const FINS = 5;
+  const finShape = new THREE.Shape();
+  finShape.moveTo(-1.3, 0);
+  finShape.quadraticCurveTo(-0.6, 1.2, 0.9, 2.4);
+  finShape.quadraticCurveTo(0.7, 1.0, 1.4, 0);
+  const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 1, curveSegments: 6 })
+    .translate(0, -0.4, -0.09).rotateY(Math.PI / 2); // le bord d'attaque vers +Z (sens de la nage)
+  const finMesh = new THREE.InstancedMesh(finGeo, new THREE.MeshLambertMaterial({ color: look.finColor }), FINS);
+  const foamMesh = new THREE.InstancedMesh(
+    new THREE.RingGeometry(0.6, 1.4, 16, 1, Math.PI * 0.15, Math.PI * 0.7).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }),
+    FINS,
+  );
+  finMesh.frustumCulled = foamMesh.frustumCulled = false;
+  scene.add(finMesh, foamMesh);
+  const fins = Array.from({ length: FINS }, (_, n) => ({
+    r: lake.r * (0.3 + n * 0.12), phase: rng.range(0, Math.PI * 2), speed: rng.range(0.25, 0.4) * (n % 2 ? 1 : -1), s: rng.range(0.9, 1.4),
+  }));
+
   // ---------- Volcan : modèle réaliste « Zheltovsky volcano » (SebastianSosnowski, CC-BY 4.0), repris de l'original ----------
   // 380 m de large, 140 m de haut ; le pied du modèle plonge sous le sol (pas de bord visible).
   let top = 140, crater = { x: volcano.x, z: volcano.z, r: 25 }, volcanoModel = null;
@@ -311,12 +331,12 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
   // Plantes Quaternius (fougères, herbes, fleurs, champignons) : beaucoup, près de la piste
   if (veg) {
     const kinds = {
-      Fern_1: [160, 1.5, 30, [1.2, 2.2]],
-      Grass_Common_Tall: [420, 1.2, 25, [1.2, 2.2]],
-      Plant_1: [120, 2, 40, [1.5, 2.6]],
+      Fern_1: [90, 1.5, 30, [1.2, 2.2]],
+      Grass_Common_Tall: [180, 1.2, 25, [1.4, 2.4]],
+      Plant_1: [70, 2, 40, [1.5, 2.6]],
       Plant_1_Big: [80, 4, 60, [1.2, 2]],
-      Flower_3_Group: [120, 1.2, 18, [1.2, 1.8]],
-      Flower_4_Group: [120, 1.2, 18, [1.2, 1.8]],
+      Flower_3_Group: [70, 1.2, 18, [1.2, 1.8]],
+      Flower_4_Group: [70, 1.2, 18, [1.2, 1.8]],
       Mushroom_Common: [60, 3, 40, [1.2, 2.2]],
     };
     veg.updateMatrixWorld(true);
@@ -374,6 +394,19 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       puffMesh.setMatrixAt(k, tmpM.compose(tmpV, tmpQ.identity(), tmpS.setScalar(s)));
     }
     puffMesh.instanceMatrix.needsUpdate = true;
+    // ailerons : ils tournent en rond, ondulent un peu et laissent une écume derrière eux
+    for (let k = 0; k < FINS; k++) {
+      const f = fins[k];
+      f.phase += dt * f.speed;
+      const x = lake.x + Math.cos(f.phase) * f.r, z = lake.z + Math.sin(f.phase) * f.r;
+      const head = Math.atan2(-Math.sin(f.phase) * Math.sign(f.speed), Math.cos(f.phase) * Math.sign(f.speed)) ;
+      tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, head + Math.sin(t * 2 + k) * 0.12);
+      finMesh.setMatrixAt(k, tmpM.compose(tmpV.set(x, -0.35 + Math.sin(t * 1.5 + k) * 0.12, z), tmpQ, tmpS.setScalar(f.s)));
+      tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, head + Math.PI);
+      foamMesh.setMatrixAt(k, tmpM.compose(tmpV.set(x, -0.28, z), tmpQ, tmpS.set(f.s * 1.3, 1, f.s * (1.6 + 0.3 * Math.sin(t * 6 + k)))));
+    }
+    finMesh.instanceMatrix.needsUpdate = true;
+    foamMesh.instanceMatrix.needsUpdate = true;
   }
 
   return { heightAt, update, top, crater, center: { x: ox, z: oz } };
