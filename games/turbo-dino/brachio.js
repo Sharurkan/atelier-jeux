@@ -13,7 +13,7 @@ export const BRACHIO = {
   approche: 96, // m avant les pattes avant : il commence à baisser la tête
   pleine: 70, // m : tête complètement descendue (elle remonte de 36 à 14 m : on passe sous le cou)
   hauteurTete: 8.0, // m : os de la tête au-dessus de la route en coucou
-  queue: 0.27, // rad par os : queue enroulée sur le côté, hors de la route
+  queue: 0.42, // rad par os : queue enroulée sur le côté, hors de la route (et loin du pont en tronc)
 };
 
 const lisse = (a, b, x) => {

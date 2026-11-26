@@ -17,6 +17,10 @@ export function createParticles3D(scene, { max = 2000, size = 0.22 } = {}) {
   geo.setAttribute('position', posAttr);
   geo.setAttribute('color', colAttr);
   const mat = new THREE.PointsMaterial({ size, vertexColors: true, sizeAttenuation: true, depthWrite: false });
+  // particules rondes (et pas carrées) : on jette les coins du point
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\n  if (length(gl_PointCoord - 0.5) > 0.5) discard;');
+  };
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   scene.add(points);

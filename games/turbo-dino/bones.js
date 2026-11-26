@@ -4,7 +4,7 @@
 import { THREE } from '@kit/three.js';
 import { paint, mergeGeometries } from './models.js';
 
-export function createBones({ scene, track, look, rng, from, to, heightAt, isDesert }) {
+export function createBones({ scene, track, look, rng, from, to, heightAt, isDesert, avoid = () => false }) {
   const N = track.N, span = (to - from + N) % N;
   const B = look.bone, D = look.boneDark;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -13,7 +13,7 @@ export function createBones({ scene, track, look, rng, from, to, heightAt, isDes
   const P = (i, lat) => [track.cx[i] + track.nx[i] * lat, track.cz[i] + track.nz[i] * lat];
 
   // ---------- côtes géantes en arches au-dessus de la route (une cage thoracique) ----------
-  {
+  if (!avoid(track.cx[(from + Math.round(span * 0.5)) % N], track.cz[(from + Math.round(span * 0.5)) % N])) {
     const parts = [];
     const w = track.wallAt + 2.5;
     const i0 = (from + Math.round(span * 0.5)) % N;
@@ -63,6 +63,7 @@ export function createBones({ scene, track, look, rng, from, to, heightAt, isDes
     const put = (geo, i, lat, sink = 0.4) => {
       const [x, z] = P(i, lat);
       const g = geo.rotateY(Math.atan2(track.cx[i] - x, track.cz[i] - z) + rng.range(-0.4, 0.4)); // il regarde la route
+      if (avoid(x, z)) return;
       g.translate(x, heightAt(x, z) - sink, z);
       parts.push(g);
     };
@@ -83,6 +84,7 @@ export function createBones({ scene, track, look, rng, from, to, heightAt, isDes
       for (let k = 0; k < 14; k++) {
         const a = a0 + Math.sin(k * 0.45) * 0.5, d = k * 1.5;
         const x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d, s = 1 - k / 18;
+        if (avoid(x, z)) continue;
         const y = heightAt(x, z);
         parts.push(paint(new THREE.CylinderGeometry(0.55 * s, 0.55 * s, 1.0, 7).rotateZ(Math.PI / 2).rotateY(-a).translate(x, y + 0.1, z), B));
         parts.push(paint(new THREE.ConeGeometry(0.22 * s, 1.1 * s, 5).translate(x, y + 0.9 * s, z), B)); // épine dorsale
@@ -112,7 +114,7 @@ export function createBones({ scene, track, look, rng, from, to, heightAt, isDes
       const i = (from + Math.floor(rng.range(0, span))) % N;
       const lat = rng.sign() * rng.range(track.wallAt + 3, track.wallAt + 40);
       const [x, z] = P(i, lat);
-      if (isDesert(x, z)) spots.push([x, z]);
+      if (isDesert(x, z) && !avoid(x, z)) spots.push([x, z]);
     }
     const m = new THREE.InstancedMesh(femur, mat, spots.length);
     spots.forEach(([x, z], k) => {

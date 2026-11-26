@@ -47,7 +47,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     const m = new THREE.InstancedMesh(geo, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.12), n);
     for (let k = 0; k < n; k++) {
       const p = spot();
-      const h = rng.range(2.5, 8);
+      const h = Math.max(0.01, Math.min(rng.range(2.5, 8), aq.surface - 1 - p.y)); // (jamais au-dessus de l'eau)
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
       m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.set(rng.range(0.8, 1.6), h, 1)));
     }
@@ -67,7 +67,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     const c = new THREE.Color();
     for (let k = 0; k < n; k++) {
       const p = spot();
-      const s = rng.range(0.7, 2.4);
+      const s = Math.max(0.01, Math.min(rng.range(0.7, 2.4), (aq.surface - 0.8 - p.y) / 1.8));
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
       m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.setScalar(s)));
       m.setColorAt(k, c.set(cols[k % cols.length]));
@@ -210,7 +210,8 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   // circuit fermé du mosasaure (en m) : D = longueur d'une ligne droite, R = rayon des demi-tours
   const LEN_M = len * track.step, MARGIN = 45, AHEAD = 12; // (juste devant, sur le côté : bien visible)
   // (assez loin du tuyau : le corps reste droit alors que le tuyau tourne, et les nageoires sont larges)
-  const LOOP = { s0: MARGIN, s1: LEN_M - 45, R: 8, latF: 23, latC: 31 };
+  // (le demi-tour du bout est avant le haut-fond de la sortie : la queue ne touche jamais le fond)
+  const LOOP = { s0: MARGIN, s1: LEN_M - 90, R: 10, latF: 23, latC: 33 };
   LOOP.D = LOOP.s1 - LOOP.s0;
   LOOP.P = 2 * LOOP.D + 2 * Math.PI * LOOP.R;
   const tmpLoop = { x: 0, z: 0, h: 0 };
@@ -334,5 +335,5 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     rayMesh.instanceMatrix.needsUpdate = true;
   }
 
-  return { update, render, mosa: ms };
+  return { update, render, mosa: ms, mosaRoot: mosa.root };
 }

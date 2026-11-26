@@ -1,6 +1,7 @@
 // Décor de l'île : terrain vallonné, lac, volcan (coulées + fumée), arche de départ, végétation.
 // Tout est construit une fois au chargement ; le répété passe par InstancedMesh.
 import { THREE } from '@kit/three.js';
+import { waterMaterial } from './water.js';
 import { paint, mergeGeometries } from './models.js';
 import { burnable } from './lava.js';
 
@@ -52,6 +53,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
 
   // ---------- Hauteur du terrain ----------
   // plat près de la piste, vallonné au loin, creux sous le lac, se relève au pied du volcan
+  let groundMesh = null;
   function heightAt(x, z) {
     // bassin de l'aquarium : fond de sable ; tranchée : le terrain descend au niveau de la route
     // mer : plage puis fond marin ; le volcan au large devient une île
@@ -75,6 +77,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     const c = track.clearance(x, z) - track.wallAt;
     let h = smooth((c - 10) / 70) * (fbm(x * 0.012, z * 0.012) * 26 - 4);
     if (track.desertAt?.(x, z)) h = smooth((c - 8) / 40) * (Math.sin(x * 0.05 + z * 0.02) * 0.5 + 0.5) * 6; // dunes douces
+    if (track.bellyAt?.(x, z, 6)) h = Math.min(h, 0); // (sol plat sous le T-rex couché)
     const dl = Math.hypot(x - lake.x, z - lake.z);
     if (dl < lake.r + 10) h = Math.min(h, -2.2 * smooth((lake.r + 10 - dl) / 12));
     const dv = Math.hypot(x - volcano.x, z - volcano.z);
@@ -111,14 +114,16 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     g.computeVertexNormals();
     const groundMat = lambert();
     burnable(groundMat, 'ground'); // devient roche volcanique au 3e tour
-    scene.add(new THREE.Mesh(g, groundMat));
+    groundMesh = new THREE.Mesh(g, groundMat);
+    scene.add(groundMesh);
   }
 
   // ---------- Lac ----------
   const water = new THREE.Mesh(
     new THREE.CircleGeometry(lake.r + 6, 40).rotateX(-Math.PI / 2).translate(lake.x, -0.35, lake.z),
-    new THREE.MeshLambertMaterial({ color: look.water, emissive: look.water, emissiveIntensity: 0.25 }),
+    waterMaterial({ color: look.water, deep: look.deepWater, sky: new THREE.Color(look.sky).lerp(new THREE.Color('#bfe6f2'), 0.55), alpha: [0.72, 0.97] }),
   );
+  water.renderOrder = 1;
   scene.add(water);
   // nénuphars
   {
@@ -427,5 +432,5 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     foamMesh.instanceMatrix.needsUpdate = true;
   }
 
-  return { heightAt, update, top, crater, center: { x: ox, z: oz } };
+  return { heightAt, update, top, crater, center: { x: ox, z: oz }, ground: groundMesh };
 }

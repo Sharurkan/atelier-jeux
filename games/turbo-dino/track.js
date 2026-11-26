@@ -1,6 +1,7 @@
 // Circuit : ligne centrale échantillonnée + géométrie (route, bordures, murs, talus, pont, tremplins, flèches).
 // Tout le statique tient en quelques meshes à couleurs de sommets (1 draw call chacun).
 import { THREE } from '@kit/three.js';
+import { waterMaterial } from './water.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -173,6 +174,22 @@ export function buildTrack(def, colors) {
       isRamp[i] = 1;
     }
   }
+  // T-rex couché : la route entre dans sa gueule (entre les dents, voie étroite), traverse son ventre
+  // et ressort sous sa queue. covered[i] : portion couverte (pas de murs, bordures couleur chair).
+  const covered = new Uint8Array(N);
+  let belly = null;
+  if (def.belly) {
+    const b = def.belly;
+    const i0 = at(b.pt, b.off), n = Math.round(b.len / step);
+    belly = { ...b, i0, n, funnelN: Math.round(b.funnel / step), i1: (i0 + n) % N };
+    for (let k = 0; k <= n; k++) covered[(i0 + k) % N] = 1;
+  }
+  /** Largeur visible de la chaussée (0..1 entre la gueule étroite et la route normale) dans le T-rex. */
+  const roadOpen = (i) => {
+    if (!belly || !covered[i]) return 1;
+    const d = ((i - belly.i0 + N) % N) * step, t = (d - belly.wideFrom) / (belly.wideTo - belly.wideFrom);
+    return smooth(Math.min(1, Math.max(0, t)));
+  };
   // Diplodocus couché : on roule sur son dos (pas de route, ni bordures, ni murs visibles ici).
   // Bosse provisoire ; la vraie hauteur est relevée sur le modèle une fois chargé (setDiploHeights).
   const diplo = new Uint8Array(N);
@@ -366,14 +383,19 @@ export function buildTrack(def, colors) {
           pushQuad(pos, cols, P(i, oA, hi + 0.02), P(i, oB, hi + 0.02), P(j, oA, hj + 0.02), P(j, oB, hj + 0.02), (b + i) % 2 ? colors.line : colors.lineDark);
         }
       } else {
-        const a = P(i, half, hi + 0.02), b = P(i, -half, hi + 0.02), c = P(j, half, hj + 0.02), d = P(j, -half, hj + 0.02);
+        const hwi = belly ? belly.mouth + (half - belly.mouth) * roadOpen(i) : half, hwj = belly ? belly.mouth + (half - belly.mouth) * roadOpen(j) : half;
+        const a = P(i, hwi, hi + 0.02), b = P(i, -hwi, hi + 0.02), c = P(j, hwj, hj + 0.02), d = P(j, -hwj, hj + 0.02);
         const v0 = (i * step) / 16, v1 = ((i + 1) * step) / 16;
         rpos.push(...a, ...b, ...c, ...b, ...d, ...c);
         ruv.push(0, v0, 1, v0, 0, v1, 1, v0, 1, v1, 0, v1);
       }
-      const k = (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
-      pushQuad(pos, cols, P(i, wallAt, hill[i] + 0.03), P(i, half, hill[i] + 0.03), P(j, wallAt, hill[j] + 0.03), P(j, half, hill[j] + 0.03), k);
-      pushQuad(pos, cols, P(i, -half, hill[i] + 0.03), P(i, -wallAt, hill[i] + 0.03), P(j, -half, hill[j] + 0.03), P(j, -wallAt, hill[j] + 0.03), k);
+      const k = covered[i] ? ((i >> 1) % 2 ? colors.flesh : colors.fleshDark) : (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
+      // (dans la gueule du T-rex : chaussée et bordures étroites, entre les crocs)
+      const oi = roadOpen(i), oj = roadOpen(j);
+      const hi2 = belly ? belly.mouth + (half - belly.mouth) * oi : half, hj2 = belly ? belly.mouth + (half - belly.mouth) * oj : half;
+      const wi = hi2 + 0.9 + (wallAt - half - 0.9) * oi, wj = hj2 + 0.9 + (wallAt - half - 0.9) * oj;
+      pushQuad(pos, cols, P(i, wi, hill[i] + 0.03), P(i, hi2, hill[i] + 0.03), P(j, wj, hill[j] + 0.03), P(j, hj2, hill[j] + 0.03), k);
+      pushQuad(pos, cols, P(i, -hi2, hill[i] + 0.03), P(i, -wi, hill[i] + 0.03), P(j, -hj2, hill[j] + 0.03), P(j, -wj, hill[j] + 0.03), k);
     }
     meshOf(pos, cols);
     const rg = new THREE.BufferGeometry();
@@ -397,6 +419,7 @@ export function buildTrack(def, colors) {
         if (gap[i] || gap[j] || diplo[i] || diplo[j]) continue;
         if (def.bridgeStyle !== 'actuel' && bridgeWide[i] && hill[i] > 2) continue; // (parapet du pont à la place)
         if (trunk[i] || trunk[j]) continue; // (sur le tronc : pas de murs)
+        if (covered[i] || covered[j]) continue; // (dans le T-rex : ce sont ses parois)
         const c = Math.floor(i / 6) % 2 ? colors.wallA : colors.wallB;
         for (let k = 0; k < prof.length - 1; k++) {
           const Q = (n, q) => P(n, side * (wallAt + prof[q][0]), hill[n] + prof[q][1]);
@@ -499,7 +522,6 @@ export function buildTrack(def, colors) {
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
     wg.computeVertexNormals();
-    waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.25, side: THREE.DoubleSide, transparent: true, opacity: 0.86, depthWrite: false });
     // découpe de la surface au-dessus des parties sèches du tuyau (segments, en xz)
     const segs = [];
     for (const dir of [1, -1]) {
@@ -509,7 +531,7 @@ export function buildTrack(def, colors) {
     }
     while (segs.length < 40) segs.push(new THREE.Vector4(1e6, 1e6, 1e6 + 1, 1e6));
     const cutR = wallAt + 3.2;
-    waterMat.onBeforeCompile = (sh) => {
+    waterMat = waterMaterial({ color: colors.water, deep: colors.deepWater, sky: new THREE.Color(colors.sky).lerp(new THREE.Color('#bfe6f2'), 0.55), scale: 1.6, alpha: [0.7, 0.97], side: THREE.DoubleSide, extra: (sh) => {
       sh.uniforms.uCut = { value: segs };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -520,7 +542,7 @@ export function buildTrack(def, colors) {
             float t = clamp(dot(vWxz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
             if (distance(vWxz, a + ab * t) < ${cutR.toFixed(1)}) discard;
           }`);
-    };
+    } });
     group.add(new THREE.Mesh(wg, waterMat));
   }
 
@@ -707,6 +729,16 @@ export function buildTrack(def, colors) {
   const funnelLen = def.diplo ? Math.round(def.diplo.funnel / step) : 0;
   const railFunnel = rails ? Math.round(30 / step) : 0;
   const limitAt = (i) => {
+    if (belly) {
+      // entonnoir avant la gueule, voie étroite entre les dents, puis le ventre s'élargit
+      const before = (belly.i0 - i + N) % N, inside = (i - belly.i0 + N) % N;
+      if (before > 0 && before <= belly.funnelN) return belly.mouth + (wallAt - belly.mouth) * smooth(Math.min(1, (before - 1) / (belly.funnelN * 0.7)));
+      if (inside <= belly.n) {
+        const d = inside * step;
+        const w = belly.mouth + (wallAt - belly.mouth) * smooth(Math.min(1, Math.max(0, (d - belly.wideFrom) / (belly.wideTo - belly.wideFrom))));
+        return belly.fit ? Math.max(belly.mouth, Math.min(w, belly.fit(d))) : w;
+      }
+    }
     if (rails) {
       // entonnoir de plots avant les rails : la voie se resserre jusqu'à la largeur du ruban
       const before = (rails.iR - i + N) % N;
@@ -781,7 +813,7 @@ export function buildTrack(def, colors) {
     N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
     rails, vrille, railFunnel,
     bridgeWide, trunk, trunkFrom, trunkTo,
-    diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
+    covered, belly, diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
     aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, dryTube, seaDist: (x, z) => seaDist(x, z), waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
   };

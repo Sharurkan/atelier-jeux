@@ -18,6 +18,8 @@ import { createTentacles } from './tentacles.js';
 import { createNests } from './nests.js';
 import { createBones } from './bones.js';
 import { placeTrunk } from './trunk.js';
+import { createBelly, INSIDE } from './belly.js';
+import { water } from './water.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
 import { initLava, resetLava, startLava, updateLava, LAVA } from './lava.js';
@@ -74,6 +76,10 @@ const LOOKS = {
     ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
     skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
     desertSand: '#e2c38f', desertAsh: '#9c8a74', boneDark: '#a8957a',
+    // ventre du T-rex couché (et le dehors du tunnel, couleur de sa peau : dos, ventre)
+    trexHide: ['#46676c', '#c8bc98'],
+    flesh: '#9c2238', fleshLight: '#c23a58', fleshDark: '#6a1428', fleshPink: '#e0708a', fleshGlow: '#2a0610', bellyFog: '#3d0c18',
+    bellyGlow: ['#b2f2bb', '#ffec99', '#ffc9c9', '#d0bfff'],
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
     jelly: '#ffb3d9', octopus: '#c2553a', ray: '#3b4a5a', tentacle: '#7a3d5c', tentacleIn: '#e8b4a8',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347',
@@ -105,6 +111,8 @@ const TRACK_DEF = {
   aquarium: { sea: { a: [-82, 60], b: [-26, -250], inSea: [-150, -95], midPt: 14 }, beach: 6, slope: 55, depth: 10, outer: 42, inner: 18, side: 1, surface: -0.4 },
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
+  // T-rex couché dans le désert : on entre par sa gueule (voie étroite entre les crocs), on ressort sous sa queue
+  belly: { pt: 5, off: 40, len: 66, funnel: 30, mouth: 4.4, wideFrom: 13, wideTo: 30 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
   pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 8, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
   candies: [[1, 0], [6, 8], [6, -10], [8, 0], [5, 30], [7, 0], [14, 0], [16, 0], [2, 20]],
@@ -120,6 +128,7 @@ three.hemi.intensity = LOOK.light[0];
 three.sun.intensity = LOOK.light[1];
 three.sun.position.set(60, 100, 30);
 const ui = createUI();
+const bellyFogColor = new THREE.Color(LOOK.bellyFog);
 const skyColor = new THREE.Color(LOOK.sky), deepColor = new THREE.Color(LOOK.deepWater), lavaSkyColor = new THREE.Color(LOOK.lavaSky);
 const particles = createParticles3D(scene, { max: 1500, size: 0.35 });
 createTouchControls({ left: ['left', 'right'], right: ['action'], labels: { action: 'TURBO' } });
@@ -145,10 +154,11 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
 const texLd = new THREE.TextureLoader();
-const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex] = await Promise.all([
+const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf] = await Promise.all([
   loader.loadAsync(url('tronc.glb')), loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
   Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')), loader.loadAsync(url('volcan.glb')),
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
+  loader.loadAsync(url('trex-couche.glb')),
 ]);
 // volcan réaliste géant à l'ouest, hors du circuit (r : rayon de son pied) ; lac dans la boucle nord-est
 const VOLCANO = { x: 420, z: -10, r: 165 }; // (à l est, dans les terres : la mer reste libre à l ouest)
@@ -175,12 +185,20 @@ LAKE.seen = (ax, az, ay, bx, bz) => {
     return (n.i - d0 + N) % N < (d1 - d0 + N) % N || x > 175;
   };
 }
+// emprise du T-rex couché (tête, corps, queue) : terrain plat, ni plantes, ni os, ni dinos
+{
+  const B = track.belly, a = (B.i0 - 6 + N) % N, span = B.n + Math.round(40 / track.step);
+  track.bellyAt = (x, z, margin = 0) => {
+    const n = track.nearest(x, z);
+    return (n.i - a + N) % N < span && n.d < 45 + margin; // (corps, pattes et queue enroulée)
+  };
+}
 // clairière des nids : pas de plantes le long de la route entre ces deux repères
 {
   const n0 = track.at(1, 20), n1 = track.at(2, 80);
   track.noPlant = (x, z) => {
     const n = track.nearest(x, z);
-    return (n.i - n0 + N) % N < (n1 - n0 + N) % N && n.d < track.wallAt + 14;
+    return ((n.i - n0 + N) % N < (n1 - n0 + N) % N && n.d < track.wallAt + 14) || track.bellyAt(x, z, 4);
   };
 }
 // pont en tronc d'arbre : sur toute la portion haute du pont
@@ -197,14 +215,19 @@ const freeSpot = (minC, maxC) => {
     if (c < minC || c > maxC) continue;
     if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r + 12 || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 12) continue;
     if (Math.abs(world.heightAt(x, z)) > 0.5) continue;
+    if (track.bellyAt(x, z, 12)) continue;
     return [x, z];
   }
   return [world.center.x, world.center.z];
 };
+// T-rex debout au pied du pont en tronc : sa tête arrive à hauteur de la route, il croque les karts au passage
+const TREX = { i: track.at(9, 40), lat: -(track.wallAt + 16), size: 24 }; // (loin du tronc : pieds et queue ne le touchent jamais)
+TREX.x = track.cx[TREX.i] + track.nx[TREX.i] * TREX.lat;
+TREX.z = track.cz[TREX.i] + track.nz[TREX.i] * TREX.lat;
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: track.at(5, 22), trexLat: -(track.wallAt + 2), lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexLean: 0.05, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
 // végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
 {
@@ -217,6 +240,7 @@ const dinos = createDinos({
     if (track.noPlant?.(x, z)) return false;
     if (track.desertAt(x, z)) return false;
     if (Math.hypot(x - track.cx[brI], z - track.cz[brI]) < 40) return false; // queue et cou du brachio
+    if (Math.hypot(x - TREX.x, z - TREX.z) < 16 + r) return false; // place du T-rex
     if (track.rails) {
       // la vue de côté du looping doit rester dégagée
       const b = track.rails.iB;
@@ -250,10 +274,11 @@ const meteor = createMeteorite({ scene, volcano: VOLCANO, top: world.top, realGl
 const mega = createMegalodon({ scene, lake: LAKE, model: dinoModels.mega, rng: decoRng });
 // nids de dinos sur la ligne droite après le départ (où était le diplodocus)
 const nests = createNests({ scene, track, look: LOOK, rng: decoRng, from: track.at(1, 30), to: track.at(2, 70), triceModel: dinoModels.trice });
-createBones({ scene, track, look: LOOK, rng: decoRng, from: track.desertRange[0], to: track.desertRange[1], heightAt: world.heightAt, isDesert: track.desertAt });
+createBones({ scene, track, look: LOOK, rng: decoRng, from: track.desertRange[0], to: track.desertRange[1], heightAt: world.heightAt, isDesert: track.desertAt, avoid: (x, z) => track.bellyAt(x, z, 6) });
+const belly = createBelly({ scene, track, look: LOOK, gltf: headGltf, center: world.center });
 const tentacles = createTentacles({ scene, look: LOOK, lake: LAKE });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
-if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, renderer: three.renderer };
+if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, renderer: three.renderer };
 // plots orange et blancs de l'entonnoir avant le looping
 if (track.rails) {
   const cones = [];
@@ -355,11 +380,11 @@ function placeOnGrid() {
     // le joueur part 4e sur 5 : il a des karts à doubler dès le départ
     const slot = [3, 0, 1, 2, 4][r];
     // grille juste après la ligne (le dernier tremplin est juste avant) : le 1er tour est déjà commencé
-    const i = 26 - slot * 5;
+    const i = (26 - slot * 5 + (params.test ? params.num('at', 0) : 0)) % N; // (?at=N : départ ailleurs, pour les tests)
     const lat = slot % 2 ? -3.2 : 3.2;
     k.x = track.cx[i] + track.nx[i] * lat;
     k.z = track.cz[i] + track.nz[i] * lat;
-    k.y = 0; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
+    k.y = track.height[i]; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
     k.idx = i; k.lat = lat; k.lap = 1; k.air = false; k.spin = 0; k.boostT = 0; k.gauge = 0;
     k.carry = false;
     k.rails = false;
@@ -376,7 +401,7 @@ function start() {
   game.mode = 'count';
   meteor.reset();
   nests.reset();
-  dinos.startCrossing(32); // la meute traverse juste devant la grille
+  if (!params.num('at', 0)) dinos.startCrossing(32); // la meute traverse juste devant la grille
   resetLava(VOLCANO.x, VOLCANO.z);
   game.lavaSky = 0;
   game.count = params.test ? 1 : TUNING.countdown;
@@ -756,7 +781,11 @@ function aiInput(k, dt) {
   }
   if (track.diplo[(k.idx + 25) % N] || track.diplo[k.idx]) ai.laneTarget = 0;
   if (track.rails && (track.rails.iR - k.idx + N) % N < track.railFunnel + 10) ai.laneTarget = 0;
-  ai.lane = damp(ai.lane, ai.laneTarget, track.diplo[k.idx] ? 4 : 1.2, dt);
+  {
+    const lim = Math.max(0, Math.min(track.limitAt((k.idx + 20) % N), track.limitAt(k.idx)) - TUNING.kartRadius - 1.2);
+    if (Math.abs(ai.laneTarget) > lim) ai.laneTarget = Math.sign(ai.laneTarget) * lim;
+  }
+  ai.lane = damp(ai.lane, ai.laneTarget, track.diplo[k.idx] || track.covered[(k.idx + 20) % N] ? 4 : 1.2, dt);
   const look = 7 + k.speed * 0.45;
   const j = (k.idx + Math.round(look / track.step)) % N;
   const tx = track.cx[j] + track.nx[j] * ai.lane, tz = track.cz[j] + track.nz[j] * ai.lane;
@@ -770,6 +799,8 @@ function aiInput(k, dt) {
   return aiOut;
 }
 const aiOut = { steer: 0, turbo: false };
+// vu du ventre du T-rex : seulement la route, les karts, les bonbons, les effets et le sol (tout le reste est caché)
+for (const o of [track.group, blobs, candyMesh, particles.points, three.hemi, three.sun, world.ground, ...karts.map((k) => k.mesh)]) o?.traverse((c) => c.layers.enable(INSIDE));
 
 // ---------- Rochers ----------
 function dropRocks() {
@@ -931,6 +962,17 @@ function update(dt) {
   // décor vivant (visuel) : fumée, lave, dinos
   if (game.erupt > 0) game.erupt -= dt;
   world.update(dt, game.t, game.erupt > 0);
+  water.tick(dt);
+  belly.update(dt, player.idx);
+  if (belly.events.roar) {
+    belly.events.roar = 0;
+    if (game.mode === 'race') {
+      // le T-rex couché rugit : gueule grande ouverte devant nous
+      tone({ type: 'sawtooth', freq: 120, to: 45, dur: 1.4, vol: 0.32 });
+      tone({ noise: true, freq: 700, to: 100, dur: 1.2, vol: 0.35 });
+      juice.shake(0.5);
+    }
+  }
   dinos.update(dt, player, camera, raptorSeg, karts);
   aquarium.update(dt, player, game.t);
   tentacles.update(dt, game.t);
@@ -1256,6 +1298,11 @@ function render() {
       const c0 = (lj - params.num('k', 28) + N) % N, sd = params.num('s', -11);
       camera.position.set(track.cx[c0] + track.nx[c0] * sd, 4.5, track.cz[c0] + track.nz[c0] * sd);
       camera.lookAt(track.cx[bi], 4, track.cz[bi]);
+    } else if (view === 'cam') {
+      // caméra de contrôle libre : depuis l'échantillon ?i (décalé de ?lat m, à ?y m) vers l'échantillon ?j
+      const i = params.num('i', 0) % N, j = params.num('j', i + 20) % N, lat = params.num('lat', 0), lj = params.num('latj', 0);
+      camera.position.set(track.cx[i] + track.nx[i] * lat, track.hill[i] + params.num('y', 3), track.cz[i] + track.nz[i] * lat);
+      camera.lookAt(track.cx[j] + track.nx[j] * lj, track.hill[j] + params.num('yj', 1), track.cz[j] + track.nz[j] * lj);
     } else if (view === 'mega') {
       const s = mega.state;
       camera.position.set(s.x + Math.cos(s.ang) * 26, Math.max(s.y, 0) + 9, s.z - Math.sin(s.ang) * 26);
@@ -1334,13 +1381,18 @@ function render() {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
-  // brouillard : ciel normal, ou bleu profond dans le tunnel de l'aquarium
+  // brouillard : ciel normal, bleu profond dans le tuyau de la mer, rouge sombre dans le ventre du T-rex
   const w = game.underwater;
-  scene.fog.color.copy(skyColor).lerp(lavaSkyColor, game.lavaSky * 0.85).lerp(deepColor, w);
-  three.hemi.intensity = LOOK.light[0] * (1 - 0.35 * game.lavaSky);
-  three.sun.intensity = LOOK.light[1] * (1 - 0.3 * game.lavaSky);
-  scene.fog.near = 160 + (2 - 160) * w;
-  scene.fog.far = 520 + (75 - 520) * w;
+  const bd = title ? -1e3 : belly.dOf(player.idx) - TUNING.camDist * 0.8, amb = belly.ambiance(bd), bf = amb.f;
+  scene.fog.color.copy(skyColor).lerp(lavaSkyColor, game.lavaSky * 0.85).lerp(deepColor, w).lerp(bellyFogColor, bf);
+  three.hemi.intensity = LOOK.light[0] * (1 - 0.35 * game.lavaSky) * (1 - 0.35 * bf);
+  three.sun.intensity = LOOK.light[1] * (1 - 0.3 * game.lavaSky) * (1 - 0.8 * bf);
+  scene.fog.near = 160 + (2 - 160) * w + (8 - 160) * bf;
+  scene.fog.far = 520 + (75 - 520) * w + (80 - 520) * bf;
+  camera.layers.set(amb.deep ? INSIDE : 0); // (dans le ventre : le reste du monde n'est pas dessiné)
+  if (amb.deep) camera.layers.enable(INSIDE);
+  else camera.layers.enableAll();
+  belly.render(game.t, bf > 0);
   scene.background.copy(scene.fog.color);
   const o = juice.offset;
   camera.position.x += o.x * 0.02;
