@@ -3,6 +3,7 @@
 import { THREE } from '@kit/three.js';
 import { paint, mergeGeometries } from './models.js';
 import { makeDino } from './dinos.js';
+import { damp } from '@kit/index.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -20,7 +21,8 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     const i = (track.aqStart + 2 + Math.floor(rng.range(0, len - 4))) % N;
     const outerSide = rng.chance(0.75); // le côté extérieur est bien plus large
     const lat = outerSide ? rng.range(out + margin, aq.outer - margin) : -rng.range(out + margin, aq.inner - margin);
-    return { i, x: track.cx[i] + track.nx[i] * lat * side, z: track.cz[i] + track.nz[i] * lat * side };
+    const x = track.cx[i] + track.nx[i] * lat * side, z = track.cz[i] + track.nz[i] * lat * side;
+    return { i, x, z, y: track.lakeFloor(x, z) };
   };
   const sway = (mat, amount) => {
     mat.onBeforeCompile = (sh) => {
@@ -47,7 +49,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       const p = spot();
       const h = rng.range(2.5, 8);
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
-      m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, track.floorY, p.z), tmpQ, tmpS.set(rng.range(0.8, 1.6), h, 1)));
+      m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.set(rng.range(0.8, 1.6), h, 1)));
     }
     m.computeBoundingSphere();
     scene.add(m);
@@ -67,7 +69,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       const p = spot();
       const s = rng.range(0.7, 2.4);
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
-      m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, track.floorY, p.z), tmpQ, tmpS.setScalar(s)));
+      m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.setScalar(s)));
       m.setColorAt(k, c.set(cols[k % cols.length]));
     }
     m.computeBoundingSphere();
@@ -109,55 +111,186 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   scene.add(bubbles);
   const bub = Array.from({ length: BUB }, () => {
     const p = spot(2);
-    return { x: p.x, z: p.z, y: track.floorY + rng.range(0, 9), v: rng.range(1.2, 2.6), s: rng.range(0.6, 1.8) };
+    return { x: p.x, z: p.z, y0: p.y, y: p.y + rng.range(0, 6), v: rng.range(1.2, 2.6), s: rng.range(0.6, 1.8) };
   });
+
+  // ---------- Méduses (transparentes, qui pulsent et dérivent vers le haut) ----------
+  const JELLY = 24;
+  const jellyGeo = mergeGeometries([
+    paint(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), look.jelly),
+    ...Array.from({ length: 6 }, (_, k) => {
+      const a = (k / 6) * Math.PI * 2;
+      return paint(new THREE.CylinderGeometry(0.05, 0.02, 2.2, 3).translate(Math.cos(a) * 0.55, -1.1, Math.sin(a) * 0.55), look.jelly);
+    }),
+  ]);
+  const jellyMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+  // pulsation dans le shader : la cloche se resserre et s'ouvre, les filaments ondulent
+  jellyMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.3;
+        float pulse = 0.85 + 0.15 * sin(uTime * 2.5 + ph);
+        if (position.y > -0.05) transformed.xz *= pulse;
+        else transformed.x += sin(uTime * 2.0 + position.y * 2.0 + ph) * 0.15 * -position.y;`);
+  };
+  const jellyMesh = new THREE.InstancedMesh(jellyGeo, jellyMat, JELLY);
+  jellyMesh.frustumCulled = false;
+  scene.add(jellyMesh);
+  const jellies = Array.from({ length: JELLY }, () => {
+    const p = spot(3);
+    return { x: p.x, z: p.z, y0: p.y + 2, y: rng.range(p.y + 2, aq.surface - 2.5), v: rng.range(0.3, 0.8), s: rng.range(0.6, 1.4) };
+  });
+
+  // ---------- Pieuvres posées sur le fond (tentacules qui ondulent) ----------
+  const OCTO = 8;
+  const octoParts = [paint(new THREE.SphereGeometry(1, 12, 8).scale(1, 1.25, 1).translate(0, 1.9, 0), look.octopus)];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const pts = [];
+    for (let s = 0; s <= 6; s++) {
+      const t = s / 6, r = 0.6 + t * 2.4;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 1.2 - t * 1.0 + Math.sin(t * Math.PI) * 0.4 * (t > 0.7 ? 1 : 0), Math.sin(a) * r));
+    }
+    octoParts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.22, 5).toNonIndexed(), look.octopus));
+  }
+  octoParts.push(paint(new THREE.SphereGeometry(0.18, 6, 4).translate(0.45, 2.1, 0.75), '#1a1410'));
+  octoParts.push(paint(new THREE.SphereGeometry(0.18, 6, 4).translate(-0.45, 2.1, 0.75), '#1a1410'));
+  const octoMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  octoMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float rr = length(position.xz);
+        float ph = atan(position.z, position.x) * 3.0 + instanceMatrix[3].x;
+        if (position.y < 1.3) transformed.y += sin(uTime * 1.8 + ph + rr) * 0.25 * rr * 0.4;
+        else transformed *= 1.0 + 0.04 * sin(uTime * 1.2 + instanceMatrix[3].z);`);
+  };
+  const octoMesh = new THREE.InstancedMesh(mergeGeometries(octoParts), octoMat, OCTO);
+  for (let k = 0; k < OCTO; k++) {
+    const p = spot(4);
+    const s = rng.range(0.7, 1.3);
+    tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
+    octoMesh.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.setScalar(s)));
+  }
+  octoMesh.computeBoundingSphere();
+  scene.add(octoMesh);
+
+  // ---------- Raies manta qui planent (battement des ailes dans le shader) ----------
+  const RAYS = 4;
+  const rayShape = new THREE.Shape();
+  rayShape.moveTo(0, 1.6);
+  rayShape.quadraticCurveTo(1.2, 0.6, 2.8, -0.3);
+  rayShape.quadraticCurveTo(1.2, -0.6, 0.25, -1.2);
+  rayShape.lineTo(0.08, -3.6);
+  rayShape.lineTo(-0.08, -3.6);
+  rayShape.lineTo(-0.25, -1.2);
+  rayShape.quadraticCurveTo(-1.2, -0.6, -2.8, -0.3);
+  rayShape.quadraticCurveTo(-1.2, 0.6, 0, 1.6);
+  const rayGeo = paint(new THREE.ShapeGeometry(rayShape, 6).rotateX(-Math.PI / 2), look.ray);
+  const rayMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  rayMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\ntransformed.y += sin(uTime * 2.2 + instanceMatrix[3].x * 0.2) * 0.5 * abs(position.x) * abs(position.x) * 0.35;');
+  };
+  const rayMesh = new THREE.InstancedMesh(rayGeo, rayMat, RAYS);
+  rayMesh.frustumCulled = false;
+  scene.add(rayMesh);
+  const rays = Array.from({ length: RAYS }, (_, k) => ({ lat: (k % 2 ? 22 : 30) + rng.range(-2, 2), y: rng.range(2, 6), speed: rng.range(0.04, 0.07) * (k % 2 ? 1 : -1), phase: rng.range(0, 6.3), s: rng.range(1.2, 1.8) }));
 
   // ---------- Mosasaure géant ----------
   const MOSA_LEN = 46;
   const mosa = makeDino(mosaModel, MOSA_LEN, rng); // géant : il passe au-dessus de la voûte
   mosa.play('Nager');
   scene.add(mosa.root);
-  const ms = { s: len * 0.5, dir: 1, x: 0, y: -4, z: 0, ang: 0, t: 0 };
+  // circuit fermé du mosasaure (en m) : D = longueur d'une ligne droite, R = rayon des demi-tours
+  const LEN_M = len * track.step, MARGIN = 30, AHEAD = 42;
+  const LOOP = { s0: MARGIN, s1: LEN_M - 18, R: 9, latF: 15, latC: 24 }; // (à côté du tuyau, côté large du lac)
+  LOOP.D = LOOP.s1 - LOOP.s0;
+  LOOP.P = 2 * LOOP.D + 2 * Math.PI * LOOP.R;
+  const tmpLoop = { x: 0, z: 0, h: 0 };
+  /** Point du circuit à la distance p (aller, demi-tour, retour, demi-tour). */
+  function loopPoint(p, out) {
+    let s, lat;
+    const { s0, s1, R, latF, latC, D } = LOOP, half = Math.PI * R;
+    if (p < D) { s = s0 + p; lat = latF; }
+    else if (p < D + half) { const th = (p - D) / R; s = s1 + R * Math.sin(th); lat = latC - R * Math.cos(th); }
+    else if (p < 2 * D + half) { s = s1 - (p - D - half); lat = latC + R; }
+    else { const th = (p - 2 * D - half) / R; s = s0 - R * Math.sin(th); lat = latC + R * Math.cos(th); }
+    const fs = s / track.step, k = Math.floor(fs), f = fs - k;
+    const i = (track.aqStart + k) % N, j = (i + 1) % N;
+    out.x = track.cx[i] + (track.cx[j] - track.cx[i]) * f + track.nx[i] * lat * side;
+    out.z = track.cz[i] + (track.cz[j] - track.cz[i]) * f + track.nz[i] * lat * side;
+    out.h = track.hill[i];
+    return out;
+  }
+  const ms = { p: 0, v: 11, x: 0, y: 0, z: 0, px: 0, pz: 0, ang: 0, t: 0 };
+  loopPoint(0, tmpLoop);
+  ms.px = tmpLoop.x;
+  ms.pz = tmpLoop.z;
+  ms.ang = track.ang[track.aqStart] + 0;
 
   function update(dt, player, t) {
     uTime.value = t;
-    // le mosasaure : devant le joueur dans le tunnel (bien visible), sinon il patrouille
-    const rel = (player.idx - track.aqStart + N) % N; // échantillons depuis l'entrée
-    const coming = (track.aqStart - player.idx + N) % N; // échantillons avant l'entrée
-    let target;
-    if (rel <= len) target = rel + 34 + Math.sin(t * 0.45) * 5; // assez loin devant pour le voir en entier
-    else if (coming < 70) target = 18 - coming * 0.15;
-    else target = len * (0.5 + 0.42 * Math.sin(t * 0.05));
-    // il reste entièrement dans la cuve : son centre ne s'approche pas des bouts à moins d'une demi-longueur
-    const halfS = (MOSA_LEN / 2 + 4) / track.step;
-    target = clamp(target, halfS, len - halfS);
-    const vmax = (34 / track.step) * dt;
-    const ds = clamp(target - ms.s, -vmax, vmax);
-    if (Math.abs(ds) > vmax * 0.05) ms.dir = ds > 0 ? 1 : -1;
-    ms.s += ds;
+    // Le mosasaure nage sur un circuit fermé dans la cuve, sans jamais faire marche arrière :
+    // aller juste au-dessus de la voûte, demi-tour en douceur au bout, retour côté extérieur.
+    // Quand le joueur est dans le tunnel (ou y arrive), il règle sa vitesse pour rester devant lui.
+    const ps = ((player.idx - track.aqStart + N) % N) * track.step; // m depuis l'entrée
+    const near = ps < LEN_M + 10 || ps > N * track.step - 500; // (il se met en place bien avant que le joueur arrive)
+    let v = 11;
+    if (ps < LEN_M + 10) {
+      // dans le tunnel : il garde sa place, AHEAD m devant le joueur (écart signé le plus court sur le circuit)
+      // (vers la fin il se rapproche : on le voit faire son demi-tour juste devant)
+      const want = Math.min(ps + AHEAD * clamp((LOOP.D - ps) / 80, 0.55, 1), LOOP.D);
+      let e = ((want - ms.p) % LOOP.P + LOOP.P) % LOOP.P;
+      if (e > LOOP.P / 2) e -= LOOP.P;
+      v = clamp(player.speed + e * 0.9, 6, 45);
+      if (ps + AHEAD > LOOP.D) v = Math.max(v, 16); // au bout : il fait son demi-tour devant le joueur, sans ralentir
+    } else if (near) {
+      // avant l'entrée : il règle sa vitesse pour arriver à AHEAD m au moment où le joueur entre
+      const toEntry = N * track.step - ps;
+      const T = toEntry / Math.max(10, player.speed);
+      let d = ((AHEAD - ms.p) % LOOP.P + LOOP.P) % LOOP.P;
+      if (d / T < 6) d += LOOP.P; // trop lent : il fait un tour de plus (il ne s'arrête jamais)
+      v = clamp(d / T, 6, 45);
+    }
+    ms.dbg = [Math.round(ps), near, Math.round(v)];
+    ms.v = damp(ms.v, v, 2, dt);
+    ms.p = (ms.p + ms.v * dt) % LOOP.P;
     ms.t += dt;
-    // position interpolée entre deux échantillons (mouvement fluide)
-    const f = ms.s - Math.floor(ms.s);
-    const i = (track.aqStart + Math.floor(ms.s)) % N, j = (i + 1) % N;
-    const lat = (6 + Math.sin(ms.t * 0.35) * 4) * side; // il ondule au-dessus du tunnel, sans toucher les murs de la cuve
-    const lx = track.cx[i] + (track.cx[j] - track.cx[i]) * f, lz = track.cz[i] + (track.cz[j] - track.cz[i]) * f;
-    ms.x = lx + track.nx[i] * lat;
-    ms.z = lz + track.nz[i] * lat;
-    ms.y = track.hill[i] + track.tunnelH + 9 + Math.sin(ms.t * 0.6) * 1.2; // bien au-dessus de la voûte, à mi-hauteur de la cuve
-    const a0 = track.ang[i], a1 = track.ang[j];
-    ms.ang = a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * f + (ms.dir < 0 ? Math.PI : 0);
+    loopPoint(ms.p, tmpLoop);
+    ms.x = tmpLoop.x;
+    ms.z = tmpLoop.z;
+    ms.y = tmpLoop.h + 3.2 + Math.sin(ms.t * 0.6) * 0.8; // à hauteur des vitres du tuyau
+    // cap : direction du mouvement, lissé
+    const dx = ms.x - ms.px, dz = ms.z - ms.pz;
+    if (dx * dx + dz * dz > 1e-6) {
+      const target = Math.atan2(dx, dz);
+      ms.ang += Math.atan2(Math.sin(target - ms.ang), Math.cos(target - ms.ang)) * Math.min(1, dt * 4);
+    }
+    ms.px = ms.x;
+    ms.pz = ms.z;
     mosa.mixer.update(dt);
 
+    // méduses : elles montent doucement et redescendent par le fond
+    for (const j of jellies) {
+      j.y += j.v * dt * (0.6 + 0.4 * Math.sin(t * 2.5 + j.x));
+      if (j.y > aq.surface - 2.5) j.y = j.y0;
+    }
     // bulles qui montent
     for (const b of bub) {
       b.y += b.v * dt;
-      if (b.y > aq.surface - 0.5) b.y = track.floorY;
+      if (b.y > aq.surface - 0.5) b.y = b.y0;
     }
   }
 
   function render(t) {
     mosa.root.position.set(ms.x, ms.y, ms.z);
-    mosa.root.rotation.set(0, ms.ang, Math.sin(ms.t * 0.7) * 0.08, 'YXZ');
+    mosa.root.rotation.set(0, ms.ang, Math.sin(ms.t * 0.7) * 0.08 + clamp((ms.v - 11) * 0.01, -0.1, 0.1), 'YXZ');
     // poissons : chaque banc fait des allers-retours le long du tunnel
     for (let s = 0; s < SCHOOLS; s++) {
       const sc = schools[s];
@@ -182,6 +315,21 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       bubbles.setMatrixAt(k, tmpM.compose(tmpV.set(b.x + Math.sin(b.y * 2 + k) * 0.3, b.y, b.z), tmpQ, tmpS.setScalar(b.s)));
     }
     bubbles.instanceMatrix.needsUpdate = true;
+    tmpQ.identity();
+    for (let k = 0; k < JELLY; k++) {
+      const j = jellies[k];
+      jellyMesh.setMatrixAt(k, tmpM.compose(tmpV.set(j.x + Math.sin(t * 0.3 + k) * 0.8, j.y, j.z), tmpQ, tmpS.setScalar(j.s)));
+    }
+    jellyMesh.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < RAYS; k++) {
+      const r = rays[k];
+      const u = Math.sin(t * r.speed + r.phase), du = Math.cos(t * r.speed + r.phase) * Math.sign(r.speed);
+      const i = (track.aqStart + 6 + Math.floor((u * 0.5 + 0.5) * (len - 12))) % N;
+      const ang = track.ang[i] + (du < 0 ? Math.PI : 0);
+      tmpQ.setFromAxisAngle(UP, ang);
+      rayMesh.setMatrixAt(k, tmpM.compose(tmpV.set(track.cx[i] + track.nx[i] * r.lat * side, track.hill[i] + r.y + Math.sin(t * 0.8 + k) * 0.6, track.cz[i] + track.nz[i] * r.lat * side), tmpQ, tmpS.setScalar(r.s)));
+    }
+    rayMesh.instanceMatrix.needsUpdate = true;
   }
 
   return { update, render, mosa: ms };

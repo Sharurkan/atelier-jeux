@@ -54,7 +54,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
   // plat près de la piste, vallonné au loin, creux sous le lac, se relève au pied du volcan
   function heightAt(x, z) {
     // bassin de l'aquarium : fond de sable ; tranchée : le terrain descend au niveau de la route
-    if (track.basinAt(x, z, 6).in) return track.floorY + 0.1; // (creusé un peu au-delà des murs : une bordure cache la pente)
+    if (track.basinAt(x, z, 14).in) return track.lakeFloor(x, z); // lac naturel : cuvette
     const nn = track.nearest(x, z);
     const hl = track.hill[nn.i];
     if (hl < -0.05 && nn.d < track.wallAt + 4) return hl - 0.6;
@@ -85,7 +85,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       if (clear < 6) c.lerp(cDirt, 0.55 * Math.min(1, 1 - clear / 6)); // terre battue au bord de la piste
       if (h < 0.2 && Math.hypot(x - lake.x, z - lake.z) < lake.r + 12) c.lerp(cSand, 0.85);
       if (h > 12) c.lerp(cDirt, smooth((h - 12) / 10) * 0.6);
-      if (h < -5) c.copy(cSand); // fond du bassin
+      if (h < -0.2 && track.basinAt(x, z, 14).in) c.lerp(cSand, Math.min(1, -h / 2)); // fond et rives du lac
       cols[v * 3] = c.r;
       cols[v * 3 + 1] = c.g;
       cols[v * 3 + 2] = c.b;
@@ -317,7 +317,8 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       if (c < minC || c > maxC) continue;
       if (Math.hypot(x - volcano.x, z - volcano.z) < volcano.r + 4) continue;
       if (Math.hypot(x - lake.x, z - lake.z) < lake.r + 3 + avoid) continue;
-      if (track.basinAt(x, z, 8).in) continue;
+      if (track.basinAt(x, z, 4).in) continue;
+      if (track.noPlant?.(x, z)) continue;
       if (clump && !inClump(x, z)) continue; // (petites plantes : en touffes, pas partout)
       out.push([x, z, heightAt(x, z)]);
     }

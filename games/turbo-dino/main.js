@@ -14,7 +14,8 @@ import { buildWorld } from './world.js';
 import { createDinos, loadDinoModels } from './dinos.js';
 import { createMegalodon } from './megalodon.js';
 import { createAquarium } from './aquarium.js';
-import { placeDiplodocus } from './diplodocus.js';
+import { createTentacles } from './tentacles.js';
+import { createNests } from './nests.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
 import { initLava, resetLava, startLava, updateLava, LAVA } from './lava.js';
@@ -46,7 +47,7 @@ const TUNING = {
   mini2: 0.9,
   spinTime: 0.9, // toupie après un rocher
   carryHeight: 9, // hauteur de vol au-dessus du lac (porté par le ptéranodon)
-  rocksPerLap: 7,
+  rocksPerLap: 3,
   rockWarn: 1.2, // s entre l'ombre et l'impact
   aiBase: [0.86, 0.9, 0.93, 0.96], // vitesse des 4 adversaires (× vmax)
   aiLap3: 0.04, // bonus au dernier tour
@@ -70,6 +71,8 @@ const LOOKS = {
     light: [1.7, 2.2],
     ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
     skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
+    nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
+    jelly: '#ffb3d9', octopus: '#c2553a', ray: '#3b4a5a', tentacle: '#7a3d5c', tentacleIn: '#e8b4a8',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347',
     finColor: '#4f5f6e', lavaSky: '#8a3a1e', ash: '#3a3330',
     bank: '#6f8a3a', bridge: '#b59a72', bridgeDark: '#6b5640', bone: '#f2e6c9', bannerBg: '#2a1e17', bannerFg: '#ffd23f',
@@ -88,11 +91,11 @@ const TRACK_DEF = {
   samples: 1000,
   width: 15,
   wall: 1.6,
-  elevation: [[7, 0], [9, 7, -12], [11, 7], [11, -7, 60], [17, -7, -6], [17, 0, 24]],
+  elevation: [[7, 0], [9, 7, -12], [11, 7], [11, -10, 66], [17, -10, -10], [17, 0, 26]],
   // looping + vrille sur des rails
   rails: { pt: 9, off: -12 }, // sur le pont : le looping est au-dessus de la ligne droite de départ
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
-  aquarium: { from: 11, fromOff: 62, to: 17, toOff: -10, outer: 38, inner: 14, side: 1, surface: 16 }, // cuve : l'eau monte à 16 m au-dessus du sol
+  aquarium: { from: 11, fromOff: 62, to: 17, toOff: -10, outer: 42, inner: 18, side: 1, surface: -0.4 }, // lac naturel : l'eau au niveau du sol, tuyau au fond
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
@@ -101,8 +104,6 @@ const TRACK_DEF = {
   // zones où les rochers peuvent tomber (entre deux repères, loin des tremplins)
   rockZones: [[6, 7], [5, 6], [7, 8], [17, 18]],
   raptors: [17, 2], // ligne droite où la meute court à côté du kart
-  // diplodocus couché : on roule sur son dos (ride = demi-largeur où l'on peut rouler)
-  diplo: { pt: 2, off: 30, len: 60, ride: 3.4, funnel: 55, mound: 12 },
 };
 
 // ---------- Mise en place ----------
@@ -136,12 +137,11 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
 const texLd = new THREE.TextureLoader();
-const [dinoModels, veg, diploGltf, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex] = await Promise.all([
-  loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('diplodocus.glb')), loader.loadAsync(url('realiste.glb')),
+const [dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex] = await Promise.all([
+  loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
   Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')), loader.loadAsync(url('volcan.glb')),
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
 ]);
-placeDiplodocus({ scene, track, gltf: diploGltf, dirt: LOOK.dirt });
 // volcan réaliste géant à l'ouest, hors du circuit (r : rayon de son pied) ; lac dans la boucle nord-est
 const VOLCANO = { x: -360, z: -60, r: 165 };
 const LAKE = { x: 85, z: 150, r: 30 }; // sur la piste : voir TRACK_DEF.gap
@@ -156,6 +156,14 @@ LAKE.seen = (ax, az, ay, bx, bz) => {
   }
   return true;
 };
+// clairière des nids : pas de plantes le long de la route entre ces deux repères
+{
+  const n0 = track.at(1, 20), n1 = track.at(2, 80);
+  track.noPlant = (x, z) => {
+    const n = track.nearest(x, z);
+    return (n.i - n0 + N) % N < (n1 - n0 + N) % N && n.d < track.wallAt + 14;
+  };
+}
 const world = buildWorld({ scene, track, look: LOOK, rng: decoRng, spots: { volcano: VOLCANO, lake: LAKE }, veg: veg.scene, volcanoGltf, volcanoTex: { rock: rockTex, ash: ashTex, lava: lavaTex } });
 // les effets (météorite, fumée, lave) partent du vrai cratère
 VOLCANO.x = world.crater.x;
@@ -185,6 +193,7 @@ const dinos = createDinos({
     if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r + 6 + r) return false;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4 + r) return false;
     if (track.basinAt(x, z, 8).in) return false;
+    if (track.noPlant?.(x, z)) return false;
     if (Math.hypot(x - track.cx[brI], z - track.cz[brI]) < 40) return false; // queue et cou du brachio
     if (track.rails) {
       // la vue de côté du looping doit rester dégagée
@@ -217,6 +226,9 @@ let meteorI = 0;
 }
 const meteor = createMeteorite({ scene, volcano: VOLCANO, top: world.top, realGltf, from: { x: track.cx[meteorI], z: track.cz[meteorI] } });
 const mega = createMegalodon({ scene, lake: LAKE, model: dinoModels.mega, rng: decoRng });
+// nids de dinos sur la ligne droite après le départ (où était le diplodocus)
+const nests = createNests({ scene, track, look: LOOK, rng: decoRng, from: track.at(1, 30), to: track.at(2, 70), triceModel: dinoModels.trice });
+const tentacles = createTentacles({ scene, look: LOOK, lake: LAKE });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, renderer: three.renderer };
 // plots orange et blancs de l'entonnoir avant le looping
@@ -307,7 +319,7 @@ const game = {
   lavaSky: 0,
   ashT: 0,
   engineT: 0,
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, rock: 0, pass: 0, maxY: 0, roar: 0, raptors: 0, splash: 0, mega: 0, clac: 0, carried: 0, aquarium: 0, loops: 0, impact: 0, raptorJumps: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, rock: 0, pass: 0, maxY: 0, roar: 0, raptors: 0, splash: 0, mega: 0, clac: 0, carried: 0, aquarium: 0, loops: 0, impact: 0, raptorJumps: 0, gold: 0 },
   wasUnderwater: false,
   wakeT: 0,
   jumpLog: [],
@@ -340,6 +352,7 @@ function start() {
   for (const r of rocks) r.state = 0;
   game.mode = 'count';
   meteor.reset();
+  nests.reset();
   dinos.startCrossing(32); // la meute traverse juste devant la grille
   resetLava(VOLCANO.x, VOLCANO.z);
   game.lavaSky = 0;
@@ -636,6 +649,7 @@ function startCarry(k) {
     // il jaillit un peu devant le kart (bien visible de la caméra) au moment où le kart passe la moitié du lac
     const sMid = (k.carryS0 + k.carryS1) / 2, iMid = Math.floor(sMid) % N;
     const lat = k.carryLat0 * 0.5;
+    tentacles.attack(k.x, k.z, track.ang[k.idx], ((k.carryS1 - k.carryS0) * track.step) / k.carrySpeed, k.carrySpeed);
     mega.attack(track.cx[iMid] + track.nx[iMid] * lat, track.cz[iMid] + track.nz[iMid] * lat, track.ang[iMid] + Math.PI / 2,
       k.carryY0 * 0.5 + TUNING.carryHeight, ((sMid - k.carryS0) * track.step) / k.carrySpeed);
   }
@@ -876,6 +890,26 @@ function update(dt) {
   world.update(dt, game.t, game.erupt > 0);
   dinos.update(dt, player, camera, raptorSeg, karts);
   aquarium.update(dt, player, game.t);
+  tentacles.update(dt, game.t);
+  nests.update(dt, player, game.t);
+  const ne = nests.events;
+  if (ne.crack) tone({ noise: true, freq: 2600, to: 900, dur: 0.07, vol: 0.18 }); // crac de coquille
+  if (ne.chirp) tone({ type: 'square', freq: 1600, to: 2400, dur: 0.07, vol: 0.06, vary: 0.15 }); // piou !
+  if (ne.gold) {
+    // œuf d'or : turbo complet
+    player.gauge = Math.min(TUNING.gaugeMax, player.gauge + 1);
+    game.events.ready++;
+    sfx.powerup();
+    fxPos.set(ne.x, player.y + 1.5, ne.z);
+    particles.burst({ position: fxPos, count: 40, colors: [LOOK.gold, '#ffffff', PAL.secondary], speed: [3, 8], lift: 4 });
+    juice.punch(game, 'gaugePunch', 0.7);
+    game.stats.gold++;
+  }
+  ne.crack = ne.chirp = ne.gold = 0;
+  const te = tentacles.events;
+  if (te.splash) splash(te.x, te.z, 0.8);
+  if (te.grab) tone({ noise: true, freq: 700, to: 120, dur: 0.35, vol: 0.3 }); // fouettement dans l'air
+  te.splash = te.grab = 0;
   brachio.update(dt, player);
   if (brachio.events.coucou) {
     dinos.events.coucou++;
@@ -1077,8 +1111,9 @@ function updateCamera(dt) {
   const behind = (k.idx - 5 + N) % N;
   game.underwater = damp(game.underwater, track.aqua[behind] && k.y < -3 ? 1 : 0, 4, dt);
   // sur les rails : caméra reculée et haute, on voit le looping en entier
-  game.camSide = damp(game.camSide, k.rails && k.railPhase === 1 ? 1 : 0, 3, dt);
-  const dist = TUNING.camDist + game.camLift * 6;
+  // looping : caméra derrière, reculée et un peu plus haute (on voit le kart faire le tour)
+  game.camSide = damp(game.camSide, k.rails ? 1 : 0, 2.5, dt);
+  const dist = TUNING.camDist + game.camLift * 6 + game.camSide * 9;
   // sur les rails, la caméra suit la route (pas le kart qui fait le tour) : on voit tout le looping
   const fx = k.rails ? k.roadX : k.x, fz = k.rails ? k.roadZ : k.z;
   const tx = fx - Math.sin(game.camAng) * dist;
@@ -1087,7 +1122,7 @@ function updateCamera(dt) {
   game.camZ = damp(game.camZ, tz, 10, dt);
   const g = k.carry ? k.y : k.rails ? track.hill[k.idx] : track.groundAt(k.idx, k.f, k.lat);
   const ky = k.rails ? g : k.y;
-  game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
+  game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight + game.camSide * 4 - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
   game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0), 4, dt);
 }
 
@@ -1185,11 +1220,11 @@ function render() {
     camera.position.set(game.camX, game.camY + tall * 3, game.camZ);
     const ahead = 5 + tall * 6;
     const lx = player.rails ? player.roadX : player.x, lz = player.rails ? player.roadZ : player.z;
-    const ly = player.rails ? track.hill[player.idx] + Math.min(player.y - track.hill[player.idx], track.rails.AXE * 2) * 0.5 : player.y;
+    const ly = player.rails ? track.hill[player.idx] + Math.min(player.y - track.hill[player.idx], track.rails.RR * 2) * 0.55 : player.y;
     tmpV2.set(lx + Math.sin(game.camAng) * ahead, ly + 1.2 - tall * 1.2 - game.camLift * 1.5, lz + Math.cos(game.camAng) * ahead);
     camera.lookAt(tmpV2);
   }
-  if (game.camSide > 0.001 && track.rails) {
+  if (false && game.camSide > 0.001 && track.rails) { // (ancienne vue de côté, retirée)
     // vue de côté sur le looping (centre de la boucle à R m au-dessus de sa base)
     const R = track.rails, b = R.iB, w = game.camSide * game.camSide * (3 - 2 * game.camSide);
     const tx = -track.nz[b], tz = track.nx[b];
@@ -1231,6 +1266,8 @@ function render() {
   camera.position.x += o.x * 0.02;
   camera.position.y += o.y * 0.02;
   dinos.render();
+  nests.render(game.t);
+  tentacles.render();
   meteor.render(game.t);
   aquarium.render(game.t);
   mega.render();
@@ -1305,6 +1342,7 @@ const loop = startGame({
     dinos: dinos.count,
     meteor: meteor.state.phase,
     meteorI,
+    mosa: { p: Math.round(aquarium.mosa.p), v: +aquarium.mosa.v.toFixed(1), d: Math.round(Math.hypot(aquarium.mosa.x - player.x, aquarium.mosa.z - player.z)), dbg: aquarium.mosa.dbg },
     aqLen: Math.round(((track.aqEnd - track.aqStart + N) % N) * track.step),
     railsAt: track.rails ? Math.round(track.rails.iR * track.step) : 0,
     lavaR: Math.round(LAVA.uniforms.uLavaR.value),

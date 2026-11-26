@@ -316,6 +316,7 @@ export function buildTrack(def, colors) {
   // Aquarium : murs du bassin, surface de l'eau, voûte de verre au-dessus de la route.
   const TUNNEL_H = 5.8, FLOOR = -9.6, SURF = aq?.surface ?? -0.3;
   let waterMat = null;
+  const endGlass = [];
   {
     const pos = [], cols = [];
     const out = wallAt + 0.8;
@@ -325,30 +326,15 @@ export function buildTrack(def, colors) {
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       if (hill[i] > -0.05 && hill[j] > -0.05) continue;
-      if (aqua[i] && aqua[j]) {
-        // bassin : parois extérieure et intérieure, margelles
-        // cuve : les murs montent au-dessus du sol jusqu'à la surface (l'eau est à SURF)
-        for (const o of [s * aq.outer, -s * aq.inner]) {
-          const so = Math.sign(o);
-          wall(i, j, o, FLOOR, SURF + 0.6, FLOOR, SURF + 0.6, colors.basin);
-          wall(i, j, o + so * 1.2, 0, SURF + 0.6, 0, SURF + 0.6, colors.basin);
-          flat(i, j, o, o + so * 1.2, SURF + 0.6, colors.coping);
-          flat(i, j, o + so * 1.2, o + so * 8, 0.06, colors.skirt); // cache le terrain creusé au pied
-        }
-        continue;
-      }
+      if (aqua[i] && aqua[j]) continue; // lac naturel : pas de murs, c'est le terrain qui fait les rives
       for (const side of [1, -1]) {
         wall(i, j, side * out, hill[i], 0.05, hill[j], 0.05, colors.trench);
         flat(i, j, side * out, side * (out + 8), 0.07, colors.coping);
       }
     }
-    // murs du bout du bassin, avec l'ouverture du tunnel
+    // bouts du tuyau : il entre dans la rive ; au-dessus de l'entrée, la berge (terre)
     if (aq) for (const i of [aqStart, aqEnd]) {
-      const cross = (oA, oB, yTop, yBot) => pushQuad(pos, cols, P(i, oA, yTop), P(i, oB, yTop), P(i, oA, yBot), P(i, oB, yBot), colors.basin);
-      cross(s * out, s * (aq.outer + 1.2), SURF + 0.6, FLOOR);
-      cross(-s * (aq.inner + 1.2), -s * out, SURF + 0.6, FLOOR);
-      cross(-out, out, SURF + 0.6, hill[i] + TUNNEL_H);
-      cross(-out, out, hill[i] - 0.05, FLOOR);
+      pushQuad(pos, cols, P(i, -out, 0.1), P(i, out, 0.1), P(i, -out, hill[i] + TUNNEL_H), P(i, out, hill[i] + TUNNEL_H), colors.trench);
     }
     meshOf(pos, cols, THREE.DoubleSide);
   }
@@ -375,13 +361,16 @@ export function buildTrack(def, colors) {
     const s = aq.side;
     for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) {
       const j = (i + 1) % N;
-      const a = P(i, s * aq.outer, SURF), b = P(i, -s * aq.inner, SURF), c = P(j, s * aq.outer, SURF), d = P(j, -s * aq.inner, SURF);
+      // (la surface déborde : là où le terrain dépasse l'eau, il la cache et dessine la rive)
+      const o1 = aq.outer + 14, o2 = aq.inner + 14;
+      const a = P(i, s * o1, SURF), b = P(i, -s * o2, SURF), c = P(j, s * o1, SURF), d = P(j, -s * o2, SURF);
       wpos.push(...a, ...b, ...c, ...b, ...d, ...c);
     }
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
     wg.computeVertexNormals();
-    waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.3, side: THREE.DoubleSide }); // opaque : on ne voit pas le dehors depuis le tunnel
+    // semi-transparente : d'en haut on devine le tuyau et les poissons
+    waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.25, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false });
     group.add(new THREE.Mesh(wg, waterMat));
   }
 
@@ -513,7 +502,16 @@ export function buildTrack(def, colors) {
     return n.d - (h > 0 ? h * 1.6 : h < -0.05 ? 9 : 0); // talus, ou margelle de la tranchée
   };
   /** Le point (x, z) est-il dans le bassin de l'aquarium ? (rend aussi le latéral et l'échantillon) */
-  const basin = { in: false, lat: 0, i: 0 };
+  const basin = { in: false, lat: 0, i: 0, along: 0 };
+  /** Fond du lac en (x, z) : cuvette, au niveau du tuyau au milieu, qui remonte jusqu'aux rives. */
+  function lakeFloor(x, z) {
+    const b = basinAt(x, z, 14);
+    if (!b.in) return 0;
+    const edge = Math.min(b.lat + aq.inner + 14, aq.outer + 14 - b.lat, b.along + 14);
+    const deep = hill[b.i] - 0.6;
+    if (Math.abs(b.lat) < wallAt + 1.5) return deep; // sous le tuyau
+    return SURF + 1.2 + (deep - SURF - 1.2) * smooth(Math.min(1, edge / 22));
+  }
   function basinAt(x, z, margin = 0) {
     basin.in = false;
     if (!aq) return basin;
@@ -530,6 +528,7 @@ export function buildTrack(def, colors) {
     const lat = (dx * nx[i] + dz * nz[i]) * aq.side, along = -dx * nz[i] + dz * nx[i];
     if ((i === aqStart && along < -margin) || (i === aqEnd && along > margin)) return basin;
     basin.in = lat <= aq.outer + margin && lat >= -aq.inner - margin;
+    basin.along = Math.min((i - aqStart + N) % N, (aqEnd - i + N) % N) * step;
     basin.lat = lat;
     basin.i = i;
     return basin;
@@ -539,7 +538,7 @@ export function buildTrack(def, colors) {
     N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
     rails, vrille, railFunnel,
     diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
-    aqua, aqStart, aqEnd, aquarium: aq, basinAt, waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
+    aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
   };
 }
