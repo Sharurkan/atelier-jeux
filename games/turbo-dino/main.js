@@ -16,6 +16,7 @@ import { createMegalodon } from './megalodon.js';
 import { createAquarium } from './aquarium.js';
 import { createTentacles } from './tentacles.js';
 import { createNests } from './nests.js';
+import { createBones } from './bones.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
 import { initLava, resetLava, startLava, updateLava, LAVA } from './lava.js';
@@ -71,6 +72,7 @@ const LOOKS = {
     light: [1.7, 2.2],
     ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
     skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
+    desertSand: '#e2c38f', desertAsh: '#9c8a74', boneDark: '#a8957a',
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
     jelly: '#ffb3d9', octopus: '#c2553a', ray: '#3b4a5a', tentacle: '#7a3d5c', tentacleIn: '#e8b4a8',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347',
@@ -91,11 +93,12 @@ const TRACK_DEF = {
   samples: 1000,
   width: 15,
   wall: 1.6,
-  elevation: [[7, 0], [9, 7, -12], [11, 7], [11, -10, 66], [17, -10, -10], [17, 0, 26]],
+  elevation: [[7, 0], [9, 7, -12], [11, 7], [11, 0, 40]],
   // looping + vrille sur des rails
   rails: { pt: 9, off: -12 }, // sur le pont : le looping est au-dessus de la ligne droite de départ
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
-  aquarium: { from: 11, fromOff: 62, to: 17, toOff: -10, outer: 42, inner: 18, side: 1, surface: -0.4 }, // lac naturel : l'eau au niveau du sol, tuyau au fond
+  // mer à l'ouest : le rivage passe par a et b ; le tuyau sort de la plage, fait le virage sous la mer et remonte
+  aquarium: { sea: { a: [-82, 60], b: [-26, -250], inSea: [-150, -95], midPt: 14 }, beach: 6, slope: 55, depth: 10, outer: 42, inner: 18, side: 1, surface: -0.4 },
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
@@ -129,6 +132,7 @@ const tmpQ = new THREE.Quaternion();
 const tmpS = new THREE.Vector3();
 const tmpE = new THREE.Euler();
 const fxPos = new THREE.Vector3();
+const camUp = new THREE.Vector3(), camFwd = new THREE.Vector3(), camUpWorld = new THREE.Vector3(0, 1, 0);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---------- Décor (graine fixe : l'île est toujours la même) ----------
@@ -143,7 +147,7 @@ const [dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTe
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
 ]);
 // volcan réaliste géant à l'ouest, hors du circuit (r : rayon de son pied) ; lac dans la boucle nord-est
-const VOLCANO = { x: -360, z: -60, r: 165 };
+const VOLCANO = { x: 420, z: -10, r: 165 }; // (à l est, dans les terres : la mer reste libre à l ouest)
 const LAKE = { x: 85, z: 150, r: 30 }; // sur la piste : voir TRACK_DEF.gap
 // ligne de vue du joueur vers un point du lac (les talus et le pont la coupent)
 LAKE.seen = (ax, az, ay, bx, bz) => {
@@ -156,6 +160,17 @@ LAKE.seen = (ax, az, ay, bx, bz) => {
   }
   return true;
 };
+// désert du virage est : du virage jusqu'au volcan, sable et cendres, pas de végétation
+{
+  const d0 = track.at(4, 30), d1 = track.at(8, 30);
+  track.desertRange = [d0, d1];
+  track.desertAt = (x, z) => {
+    if (x > 205) return true; // (vers le volcan)
+    if (x < 105) return false;
+    const n = track.nearest(x, z);
+    return (n.i - d0 + N) % N < (d1 - d0 + N) % N || x > 175;
+  };
+}
 // clairière des nids : pas de plantes le long de la route entre ces deux repères
 {
   const n0 = track.at(1, 20), n1 = track.at(2, 80);
@@ -192,8 +207,9 @@ const dinos = createDinos({
   const free = (x, z, r) => {
     if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r + 6 + r) return false;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4 + r) return false;
-    if (track.basinAt(x, z, 8).in) return false;
+    if (track.basinAt(x, z, 20).in) return false; // ni plage ni mer
     if (track.noPlant?.(x, z)) return false;
+    if (track.desertAt(x, z)) return false;
     if (Math.hypot(x - track.cx[brI], z - track.cz[brI]) < 40) return false; // queue et cou du brachio
     if (track.rails) {
       // la vue de côté du looping doit rester dégagée
@@ -228,6 +244,7 @@ const meteor = createMeteorite({ scene, volcano: VOLCANO, top: world.top, realGl
 const mega = createMegalodon({ scene, lake: LAKE, model: dinoModels.mega, rng: decoRng });
 // nids de dinos sur la ligne droite après le départ (où était le diplodocus)
 const nests = createNests({ scene, track, look: LOOK, rng: decoRng, from: track.at(1, 30), to: track.at(2, 70), triceModel: dinoModels.trice });
+createBones({ scene, track, look: LOOK, rng: decoRng, from: track.desertRange[0], to: track.desertRange[1], heightAt: world.heightAt, isDesert: track.desertAt });
 const tentacles = createTentacles({ scene, look: LOOK, lake: LAKE });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, renderer: three.renderer };
@@ -573,20 +590,17 @@ function roadAt(s) {
   return roadPt;
 }
 
-function railKart(k, dt) {
+/** Pose sur les rails à la distance g : position, cap, tangage (looping), roulis (vrille). */
+const railOut = { x: 0, y: 0, z: 0, ang: 0, pitch: 0, roll: 0, lat: 0, i: 0, f: 0, rx: 0, rz: 0 };
+function railPose(g, lat0, out) {
   const R = track.rails, sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-  const v = Math.max(16, Math.min(k.speed, TUNING.vmax));
-  k.speed = v;
-  k.railG += v * dt;
-  const g = k.railG;
+  g = Math.max(0, g);
   let s, lat = 0, y = 0, pitch = 0, roll = 0;
   const gLoop = R.ELAN, gAfter = R.ELAN + R.LB, gV = gAfter + R.AVANT, gOut = gV + R.LONGV;
-  k.railPhase = g > gLoop - 9 && g < gAfter + 4 ? 1 : g >= gV && g < gOut ? 2 : 0;
   if (g < gLoop) {
     s = g;
-    lat = k.railLat0 + (R.VOIE - k.railLat0) * sm(g / R.ELAN);
+    lat = lat0 + (R.VOIE - lat0) * sm(g / R.ELAN);
   } else if (g < gAfter) {
-    // looping : tour complet dans le plan vertical, le ruban glisse de gauche à droite
     const th = R.thetaOf(g - gLoop);
     s = R.ELAN + R.RR * Math.sin(th);
     lat = R.latLoop(th);
@@ -596,21 +610,44 @@ function railKart(k, dt) {
     s = R.ELAN + (g - gAfter);
     lat = -R.VOIE * (1 - sm((g - gAfter) / R.AVANT));
   } else if (g < gOut) {
-    // vrille : la route fait un tour sur elle-même, le kart passe la tête en bas
     const u = (g - gV) / R.LONGV, ph = Math.PI * 2 * sm(u);
     s = R.ELAN + R.AVANT + (g - gV);
     lat = R.AXE * Math.sin(ph);
     y = R.AXE * (1 - Math.cos(ph));
     roll = ph;
-  } else {
-    s = R.ELAN + R.AVANT + R.LONGV + (g - gOut);
-  }
+  } else s = R.ELAN + R.AVANT + R.LONGV + (g - gOut);
   const p = roadAt(s);
+  out.rx = p.x;
+  out.rz = p.z;
+  out.x = p.x + p.nx * lat;
+  out.z = p.z + p.nz * lat;
+  out.y = p.h + y;
+  out.ang = p.ang;
+  out.pitch = pitch;
+  out.roll = roll;
+  out.lat = lat;
+  out.i = p.i;
+  out.f = p.f;
+  return out;
+}
+
+function railKart(k, dt) {
+  const R = track.rails;
+  const v = Math.max(16, Math.min(k.speed, TUNING.vmax));
+  k.speed = v;
+  k.railG += v * dt;
+  const g = k.railG;
+  const gLoop = R.ELAN, gAfter = R.ELAN + R.LB, gV = gAfter + R.AVANT, gOut = gV + R.LONGV;
+  k.railPhase = g > gLoop - 9 && g < gAfter + 4 ? 1 : g >= gV && g < gOut ? 2 : 0;
+  const o = railPose(g, k.railLat0, railOut);
+  const p = { x: o.rx, z: o.rz, nx: 0, nz: 0, h: 0, ang: o.ang, i: o.i, f: o.f };
+  const lat = o.lat, y = 0, pitch = o.pitch, roll = o.roll;
   k.roadX = p.x;
   k.roadZ = p.z;
-  k.x = p.x + p.nx * lat;
-  k.z = p.z + p.nz * lat;
-  k.y = p.h + y;
+  k.x = o.x;
+  k.z = o.z;
+  k.y = o.y;
+  void y;
   k.lat = lat;
   k.ang = p.ang;
   k.railPitch = pitch;
@@ -1113,7 +1150,7 @@ function updateCamera(dt) {
   // sur les rails : caméra reculée et haute, on voit le looping en entier
   // looping : caméra derrière, reculée et un peu plus haute (on voit le kart faire le tour)
   game.camSide = damp(game.camSide, k.rails ? 1 : 0, 2.5, dt);
-  const dist = TUNING.camDist + game.camLift * 6 + game.camSide * 9;
+  const dist = TUNING.camDist + game.camLift * 6;
   // sur les rails, la caméra suit la route (pas le kart qui fait le tour) : on voit tout le looping
   const fx = k.rails ? k.roadX : k.x, fz = k.rails ? k.roadZ : k.z;
   const tx = fx - Math.sin(game.camAng) * dist;
@@ -1122,7 +1159,7 @@ function updateCamera(dt) {
   game.camZ = damp(game.camZ, tz, 10, dt);
   const g = k.carry ? k.y : k.rails ? track.hill[k.idx] : track.groundAt(k.idx, k.f, k.lat);
   const ky = k.rails ? g : k.y;
-  game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight + game.camSide * 4 - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
+  game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
   game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0), 4, dt);
 }
 
@@ -1219,9 +1256,11 @@ function render() {
     const tall = camera.aspect < 1 ? 1 : 0;
     camera.position.set(game.camX, game.camY + tall * 3, game.camZ);
     const ahead = 5 + tall * 6;
-    const lx = player.rails ? player.roadX : player.x, lz = player.rails ? player.roadZ : player.z;
-    const ly = player.rails ? track.hill[player.idx] + Math.min(player.y - track.hill[player.idx], track.rails.RR * 2) * 0.55 : player.y;
-    tmpV2.set(lx + Math.sin(game.camAng) * ahead, ly + 1.2 - tall * 1.2 - game.camLift * 1.5, lz + Math.cos(game.camAng) * ahead);
+    const lx = player.x, lz = player.z;
+    // sur les rails, la caméra vise le kart lui-même (elle lève les yeux pour le suivre dans la boucle)
+    const ly = player.y;
+    const ah = ahead * (1 - game.camSide);
+    tmpV2.set(lx + Math.sin(game.camAng) * ah, ly + 1.2 - tall * 1.2 - game.camLift * 1.5, lz + Math.cos(game.camAng) * ah);
     camera.lookAt(tmpV2);
   }
   if (false && game.camSide > 0.001 && track.rails) { // (ancienne vue de côté, retirée)
@@ -1235,6 +1274,29 @@ function render() {
     tmpV2.set(tmpV2.x + (ccx - tmpV2.x) * w, tmpV2.y + (ccy - tmpV2.y) * w, tmpV2.z + (ccz - tmpV2.z) * w);
     camera.lookAt(tmpV2);
   }
+  if (player.rails && game.mode !== 'title') {
+    railPose(player.railG - 7, player.railLat0, railOut);
+    // (inclinaison : celle du kart, pas celle du point de derrière : la caméra tourne avec lui dans la vrille)
+    tmpE.set((railOut.pitch + player.railPitch) / 2, railOut.ang, player.railRoll, 'YXZ');
+    tmpQ.setFromEuler(tmpE);
+    camUp.set(0, 1, 0).applyQuaternion(tmpQ);
+    tmpE.set(player.railPitch, player.ang, player.railRoll, 'YXZ');
+    tmpQ.setFromEuler(tmpE);
+    camFwd.set(0, 0, 1).applyQuaternion(tmpQ);
+    // looping : la caméra reste sur la boucle derrière le kart ; vrille (axe droit) : derrière lui dans son repère
+    const cp = player.railPhase === 1
+      ? tmpV.set(railOut.x, railOut.y, railOut.z).addScaledVector(camUp, 2.8)
+      : tmpV.set(player.x, player.y, player.z).addScaledVector(camFwd, -7).addScaledVector(camUp, 2.8);
+    // (entrée et sortie des rails : on part de la caméra normale)
+    const w = game.camSide * game.camSide * (3 - 2 * game.camSide);
+    camera.position.lerp(cp, w);
+    camera.up.copy(camUpWorld).lerp(camUp, w).normalize();
+    tmpE.set(player.railPitch, player.ang, player.railRoll, 'YXZ');
+    tmpQ.setFromEuler(tmpE);
+    camFwd.set(0, 0, 1).applyQuaternion(tmpQ);
+    tmpV2.set(player.x, player.y, player.z).addScaledVector(camUp, 1.2).addScaledVector(camFwd, 4);
+    camera.lookAt(tmpV2);
+  } else camera.up.copy(camUpWorld);
   // un adversaire qui frôle la caméra masquerait l'écran : on le cache un instant
   // (nettement plus près de la caméra que le joueur)
   const pdx = player.x - camera.position.x, pdz = player.z - camera.position.z;

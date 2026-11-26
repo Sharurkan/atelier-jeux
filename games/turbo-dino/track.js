@@ -174,15 +174,40 @@ export function buildTrack(def, colors) {
   const bridgeWide = new Uint8Array(N);
   for (let i = 0; i < N; i++) if (bridge[i]) for (let k = -6; k <= 6; k++) bridgeWide[(i + k + N) % N] = 1;
 
-  // ---------- Aquarium : tunnel de verre au fond d'un bassin (sur une portion en tranchée) ----------
+  // ---------- Mer : tout un côté de la carte est la mer (rivage ondulé) ----------
+  // Le tuyau de verre commence sur la plage, plonge dans la mer, fait le virage sous l'eau et remonte.
   const aq = def.aquarium;
   const aqua = new Uint8Array(N);
   let aqStart = -1, aqEnd = -1;
-  if (aq) {
-    aqStart = at(aq.from, aq.fromOff);
-    aqEnd = at(aq.to, aq.toOff);
-    for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) aqua[i] = 1;
-    aqua[aqEnd] = 1;
+  let seaDist = () => -999;
+  if (aq && aq.sea) {
+    const [ax, az] = aq.sea.a, [bx, bz] = aq.sea.b;
+    const dl = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / dl, uz = (bz - az) / dl;
+    const [mx, mz] = aq.sea.inSea;
+    const sgn = Math.sign((mx - ax) * uz - (mz - az) * ux) || 1;
+    /** Distance signée au rivage (> 0 : dans la mer), avec un rivage qui ondule. */
+    seaDist = (x, z) => {
+      const along = (x - ax) * ux + (z - az) * uz;
+      return sgn * ((x - ax) * uz - (z - az) * ux) + Math.sin(along * 0.021) * 9 + Math.sin(along * 0.057 + 1.3) * 4;
+    };
+    // tuyau : la portion de route qui passe sous la mer (+ quelques mètres sur la plage)
+    const iMid = at(aq.sea.midPt, 0);
+    if (seaDist(cx[iMid], cz[iMid]) > 0) {
+      let s = iMid, e = iMid;
+      while (seaDist(cx[(s - 1 + N) % N], cz[(s - 1 + N) % N]) > -aq.beach) s = (s - 1 + N) % N;
+      while (seaDist(cx[(e + 1) % N], cz[(e + 1) % N]) > -aq.beach) e = (e + 1) % N;
+      aqStart = s;
+      aqEnd = e;
+      for (let i = s; i !== e; i = (i + 1) % N) aqua[i] = 1;
+      aqua[e] = 1;
+      // la route descend avec la plage, puis reste à aq.depth sous la surface
+      for (let i = s; ; i = (i + 1) % N) {
+        const d = seaDist(cx[i], cz[i]) + aq.beach;
+        hill[i] = -aq.depth * smooth(Math.min(1, Math.max(0, d / aq.slope)));
+        height[i] = hill[i] + ramp[i];
+        if (i === e) break;
+      }
+    }
   }
 
   // ---------- Flèches turbo ----------
@@ -332,10 +357,6 @@ export function buildTrack(def, colors) {
         flat(i, j, side * out, side * (out + 8), 0.07, colors.coping);
       }
     }
-    // bouts du tuyau : il entre dans la rive ; au-dessus de l'entrée, la berge (terre)
-    if (aq) for (const i of [aqStart, aqEnd]) {
-      pushQuad(pos, cols, P(i, -out, 0.1), P(i, out, 0.1), P(i, -out, hill[i] + TUNNEL_H), P(i, out, hill[i] + TUNNEL_H), colors.trench);
-    }
     meshOf(pos, cols, THREE.DoubleSide);
   }
   if (aq) {
@@ -356,21 +377,18 @@ export function buildTrack(def, colors) {
     gg.computeVertexNormals();
     group.add(new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ color: colors.glass, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })));
     meshOf(rpos, rcols, THREE.DoubleSide);
-    // surface de l'eau (vue d'en haut comme d'en dessous)
-    const wpos = [];
-    const s = aq.side;
-    for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) {
-      const j = (i + 1) % N;
-      // (la surface déborde : là où le terrain dépasse l'eau, il la cache et dessine la rive)
-      const o1 = aq.outer + 14, o2 = aq.inner + 14;
-      const a = P(i, s * o1, SURF), b = P(i, -s * o2, SURF), c = P(j, s * o1, SURF), d = P(j, -s * o2, SURF);
-      wpos.push(...a, ...b, ...c, ...b, ...d, ...c);
-    }
+    // surface de la mer : un grand plan du rivage jusqu'à l'horizon (le terrain de la plage dessine la côte)
+    const [ax, az] = aq.sea.a, [bx, bz] = aq.sea.b;
+    const dl = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / dl, uz = (bz - az) / dl;
+    let nxs = uz, nzs = -ux;
+    if (seaDist(ax + nxs * 50, az + nzs * 50) < seaDist(ax - nxs * 50, az - nzs * 50)) { nxs = -nxs; nzs = -nzs; }
+    const cxs = (ax + bx) / 2, czs = (az + bz) / 2, L2 = 1600, W1 = -25, W2 = 1400;
+    const q = (u, v) => [cxs + ux * u + nxs * v, SURF, czs + uz * u + nzs * v];
+    const wpos = [...q(-L2, W1), ...q(L2, W1), ...q(-L2, W2), ...q(L2, W1), ...q(L2, W2), ...q(-L2, W2)];
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
     wg.computeVertexNormals();
-    // semi-transparente : d'en haut on devine le tuyau et les poissons
-    waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.25, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false });
+    waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.25, side: THREE.DoubleSide, transparent: true, opacity: 0.86, depthWrite: false });
     group.add(new THREE.Mesh(wg, waterMat));
   }
 
@@ -503,34 +521,23 @@ export function buildTrack(def, colors) {
   };
   /** Le point (x, z) est-il dans le bassin de l'aquarium ? (rend aussi le latéral et l'échantillon) */
   const basin = { in: false, lat: 0, i: 0, along: 0 };
-  /** Fond du lac en (x, z) : cuvette, au niveau du tuyau au milieu, qui remonte jusqu'aux rives. */
+  /** Fond marin en (x, z) : plage qui descend, fond plat au large, le tuyau posé dessus. */
   function lakeFloor(x, z) {
-    const b = basinAt(x, z, 14);
-    if (!b.in) return 0;
-    const edge = Math.min(b.lat + aq.inner + 14, aq.outer + 14 - b.lat, b.along + 14);
-    const deep = hill[b.i] - 0.6;
-    if (Math.abs(b.lat) < wallAt + 1.5) return deep; // sous le tuyau
-    return SURF + 1.2 + (deep - SURF - 1.2) * smooth(Math.min(1, edge / 22));
-  }
-  function basinAt(x, z, margin = 0) {
-    basin.in = false;
-    if (!aq) return basin;
+    const d = seaDist(x, z);
+    let h = 0.4 - 1.2 - (aq.depth + 3.5) * smooth(Math.min(1, Math.max(0, (d + 6) / (aq.slope + 25))));
     const n = nearest(x, z);
-    let i = n.i;
-    if (!aqua[i] && aqua[(i + 1) % N]) i = (i + 1) % N;
-    if (!aqua[i] && margin > 0) {
-      // juste avant / après le bassin : on se rattache au bout le plus proche
-      if ((aqStart - i + N) % N < margin / step + 2) i = aqStart;
-      else if ((i - aqEnd + N) % N < margin / step + 2) i = aqEnd;
+    if (aqua[n.i] && n.d < wallAt + 2) h = Math.min(h, hill[n.i] - 0.6); // sous le tuyau
+    return h;
+  }
+  /** Le point (x, z) est-il dans la mer (avec une marge de plage) ? Rend aussi l'échantillon du tuyau le plus proche. */
+  function basinAt(x, z, margin = 0) {
+    basin.in = seaDist(x, z) > -margin;
+    if (basin.in && aqStart >= 0) {
+      const n = nearest(x, z);
+      basin.i = n.i;
+      basin.lat = ((x - cx[n.i]) * nx[n.i] + (z - cz[n.i]) * nz[n.i]) * aq.side;
+      basin.along = 0;
     }
-    if (!aqua[i]) return basin;
-    const dx = x - cx[i], dz = z - cz[i];
-    const lat = (dx * nx[i] + dz * nz[i]) * aq.side, along = -dx * nz[i] + dz * nx[i];
-    if ((i === aqStart && along < -margin) || (i === aqEnd && along > margin)) return basin;
-    basin.in = lat <= aq.outer + margin && lat >= -aq.inner - margin;
-    basin.along = Math.min((i - aqStart + N) % N, (aqEnd - i + N) % N) * step;
-    basin.lat = lat;
-    basin.i = i;
     return basin;
   }
 
@@ -538,7 +545,7 @@ export function buildTrack(def, colors) {
     N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
     rails, vrille, railFunnel,
     diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
-    aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
+    aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, seaDist: (x, z) => seaDist(x, z), waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
   };
 }

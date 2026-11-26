@@ -54,12 +54,25 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
   // plat près de la piste, vallonné au loin, creux sous le lac, se relève au pied du volcan
   function heightAt(x, z) {
     // bassin de l'aquarium : fond de sable ; tranchée : le terrain descend au niveau de la route
-    if (track.basinAt(x, z, 14).in) return track.lakeFloor(x, z); // lac naturel : cuvette
+    // mer : plage puis fond marin ; le volcan au large devient une île
+    if (track.basinAt(x, z, 30).in) {
+      const dv = Math.hypot(x - volcano.x, z - volcano.z);
+      const island = dv < volcano.r + 60 ? 1.5 - 14 * smooth((dv - volcano.r) / 60) : -99;
+      const sea = track.lakeFloor(x, z);
+      const land = track.seaDist(x, z) < 0 ? Math.max(sea, 0.2 * smooth(-track.seaDist(x, z) / 30)) : sea;
+      // près de la route (et du tuyau) : le terrain reste sous la chaussée, sans couper le tunnel
+      const nr = track.nearest(x, z);
+      const lim = track.aqua[nr.i] ? track.hill[nr.i] - 0.6 : track.hill[nr.i] - 0.08;
+      const k = smooth((nr.d - track.wallAt - 4) / 14);
+      const hh = Math.max(land, island);
+      return nr.d < track.wallAt + 4 ? Math.min(hh, lim) : Math.min(hh, lim + (hh - lim) * k + (hh > lim ? 0 : 0));
+    }
     const nn = track.nearest(x, z);
     const hl = track.hill[nn.i];
     if (hl < -0.05 && nn.d < track.wallAt + 4) return hl - 0.6;
     const c = track.clearance(x, z) - track.wallAt;
     let h = smooth((c - 10) / 70) * (fbm(x * 0.012, z * 0.012) * 26 - 4);
+    if (track.desertAt?.(x, z)) h = smooth((c - 8) / 40) * (Math.sin(x * 0.05 + z * 0.02) * 0.5 + 0.5) * 6; // dunes douces
     const dl = Math.hypot(x - lake.x, z - lake.z);
     if (dl < lake.r + 10) h = Math.min(h, -2.2 * smooth((lake.r + 10 - dl) / 12));
     const dv = Math.hypot(x - volcano.x, z - volcano.z);
@@ -75,6 +88,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     const cols = new Float32Array(pos.count * 3);
     const cGrass = new THREE.Color(look.ground), cGrass2 = new THREE.Color(look.ground2), cDirt = new THREE.Color(look.dirt);
     const cSand = new THREE.Color(look.sand), c = new THREE.Color();
+    const cDesert = new THREE.Color(look.desertSand), cAsh = new THREE.Color(look.desertAsh);
     for (let v = 0; v < pos.count; v++) {
       const x = pos.getX(v), z = pos.getZ(v);
       const h = heightAt(x, z);
@@ -85,7 +99,8 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       if (clear < 6) c.lerp(cDirt, 0.55 * Math.min(1, 1 - clear / 6)); // terre battue au bord de la piste
       if (h < 0.2 && Math.hypot(x - lake.x, z - lake.z) < lake.r + 12) c.lerp(cSand, 0.85);
       if (h > 12) c.lerp(cDirt, smooth((h - 12) / 10) * 0.6);
-      if (h < -0.2 && track.basinAt(x, z, 14).in) c.lerp(cSand, Math.min(1, -h / 2)); // fond et rives du lac
+      if (track.basinAt(x, z, 22).in) c.copy(cSand).lerp(cDirt, smooth(-h / 12) * 0.35); // plage et fond marin
+      if (track.desertAt?.(x, z)) c.copy(cDesert).lerp(cAsh, smooth((fbm(x * 0.03, z * 0.03) - 0.35) * 2.5) * 0.7); // désert : sable et cendre
       cols[v * 3] = c.r;
       cols[v * 3 + 1] = c.g;
       cols[v * 3 + 2] = c.b;
@@ -317,8 +332,9 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       if (c < minC || c > maxC) continue;
       if (Math.hypot(x - volcano.x, z - volcano.z) < volcano.r + 4) continue;
       if (Math.hypot(x - lake.x, z - lake.z) < lake.r + 3 + avoid) continue;
-      if (track.basinAt(x, z, 4).in) continue;
+      if (track.basinAt(x, z, 20).in) continue; // (rien sur la plage ni dans la mer)
       if (track.noPlant?.(x, z)) continue;
+      if (track.desertAt?.(x, z)) continue;
       if (clump && !inClump(x, z)) continue; // (petites plantes : en touffes, pas partout)
       out.push([x, z, heightAt(x, z)]);
     }
@@ -382,6 +398,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     const mts = [];
     for (let k = 0; k < 30; k++) {
       const a = (k / 30) * Math.PI * 2, r = rng.range(430, 500), h = rng.range(60, 130);
+      if (track.seaDist(ox + Math.cos(a) * r, oz + Math.sin(a) * r) > -40) continue; // pas de montagnes dans la mer
       mts.push(paint(new THREE.ConeGeometry(rng.range(50, 90), h, 5).translate(ox + Math.cos(a) * r, h / 2 - 4, oz + Math.sin(a) * r), look.mountains));
     }
     scene.add(new THREE.Mesh(mergeGeometries(mts), lambert({ flatShading: true, fog: false })));

@@ -208,8 +208,8 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   mosa.play('Nager');
   scene.add(mosa.root);
   // circuit fermé du mosasaure (en m) : D = longueur d'une ligne droite, R = rayon des demi-tours
-  const LEN_M = len * track.step, MARGIN = 30, AHEAD = 42;
-  const LOOP = { s0: MARGIN, s1: LEN_M - 18, R: 9, latF: 15, latC: 24 }; // (à côté du tuyau, côté large du lac)
+  const LEN_M = len * track.step, MARGIN = 45, AHEAD = 12; // (juste devant, sur le côté : bien visible)
+  const LOOP = { s0: MARGIN, s1: LEN_M - 45, R: 9, latF: 15, latC: 24 }; // (le long du tuyau, à hauteur des vitres)
   LOOP.D = LOOP.s1 - LOOP.s0;
   LOOP.P = 2 * LOOP.D + 2 * Math.PI * LOOP.R;
   const tmpLoop = { x: 0, z: 0, h: 0 };
@@ -245,16 +245,17 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     if (ps < LEN_M + 10) {
       // dans le tunnel : il garde sa place, AHEAD m devant le joueur (écart signé le plus court sur le circuit)
       // (vers la fin il se rapproche : on le voit faire son demi-tour juste devant)
-      const want = Math.min(ps + AHEAD * clamp((LOOP.D - ps) / 80, 0.55, 1), LOOP.D);
+      // (le circuit du mosasaure commence à LOOP.s0 m dans le tuyau)
+      const want = clamp(ps - LOOP.s0 + AHEAD, 0, LOOP.D);
       let e = ((want - ms.p) % LOOP.P + LOOP.P) % LOOP.P;
       if (e > LOOP.P / 2) e -= LOOP.P;
       v = clamp(player.speed + e * 0.9, 6, 45);
-      if (ps + AHEAD > LOOP.D) v = Math.max(v, 16); // au bout : il fait son demi-tour devant le joueur, sans ralentir
+      if (ps - LOOP.s0 + AHEAD > LOOP.D) v = Math.max(v, 16); // au bout : il fait son demi-tour devant le joueur, sans ralentir
     } else if (near) {
       // avant l'entrée : il règle sa vitesse pour arriver à AHEAD m au moment où le joueur entre
       const toEntry = N * track.step - ps;
       const T = toEntry / Math.max(10, player.speed);
-      let d = ((AHEAD - ms.p) % LOOP.P + LOOP.P) % LOOP.P;
+      let d = ((0 - ms.p) % LOOP.P + LOOP.P) % LOOP.P; // (au début de son circuit quand le joueur entre)
       if (d / T < 6) d += LOOP.P; // trop lent : il fait un tour de plus (il ne s'arrête jamais)
       v = clamp(d / T, 6, 45);
     }
