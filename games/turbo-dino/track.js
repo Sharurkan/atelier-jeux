@@ -9,6 +9,80 @@ const smooth = (t) => t * t * (3 - 2 * t);
  * Les repères (pt) sont des indices de points de contrôle : l'échantillon le plus proche est utilisé.
  * Convention : lateral > 0 = côté gauche (sens de la course).
  */
+const BRIDGE = {};
+
+/** Texture de route (canvas) : la largeur de la route en u, 16 m en v. */
+function roadTexture(style) {
+  const W = 256, H = 512, c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const speckle = (n, cols, s0, s1) => {
+    for (let k = 0; k < n; k++) {
+      g.fillStyle = cols[(rnd() * cols.length) | 0];
+      const s = s0 + rnd() * (s1 - s0);
+      g.fillRect(rnd() * W, rnd() * H, s, s);
+    }
+  };
+  if (style === 'bitume') {
+    g.fillStyle = '#55545a';
+    g.fillRect(0, 0, W, H);
+    speckle(9000, ['#4a494f', '#5f5e64', '#68676d', '#46454b'], 1, 3);
+    g.fillStyle = '#f2efe6';
+    g.fillRect(10, 0, 7, H);
+    g.fillRect(W - 17, 0, 7, H);
+    g.fillStyle = '#f5c542';
+    g.fillRect(124, 0, 8, H / 2);
+  } else if (style === 'pave') {
+    g.fillStyle = '#6e655a';
+    g.fillRect(0, 0, W, H);
+    const rows = 26, rh = H / rows;
+    for (let r = 0; r < rows; r++) {
+      let x = (r % 2) * -12;
+      while (x < W) {
+        const w = 20 + rnd() * 14;
+        const t = rnd();
+        g.fillStyle = t < 0.33 ? '#a89a86' : t < 0.66 ? '#9b8d78' : '#b4a790';
+        g.beginPath();
+        g.roundRect(x + 2, r * rh + 2, w - 4, rh - 4, 5);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        g.fillRect(x + 4, r * rh + 3, w - 8, 3);
+        x += w;
+      }
+    }
+    g.fillStyle = 'rgba(60,50,40,0.35)';
+    g.fillRect(0, 0, 14, H);
+    g.fillRect(W - 14, 0, 14, H);
+  } else if (style === 'terre') {
+    g.fillStyle = '#b08a5c';
+    g.fillRect(0, 0, W, H);
+    speckle(7000, ['#a07c50', '#bd9868', '#9a774c', '#c4a274'], 1, 4);
+    for (const x0 of [72, 184]) {
+      const gr = g.createLinearGradient(x0 - 22, 0, x0 + 22, 0);
+      gr.addColorStop(0, 'rgba(90,64,38,0)');
+      gr.addColorStop(0.5, 'rgba(90,64,38,0.45)');
+      gr.addColorStop(1, 'rgba(90,64,38,0)');
+      g.fillStyle = gr;
+      g.fillRect(x0 - 22, 0, 44, H);
+    }
+    speckle(160, ['#d9c7a6', '#8c7a62', '#e6dcc8'], 3, 7);
+  } else {
+    g.fillStyle = '#c9b28f';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#efe2c8';
+    g.fillRect(96, 0, 32, H / 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 /** Boîte non indexée (positions, couleurs) pour les meshOf du circuit. */
 function paintBox(w, h, d, x, y, z, color) {
   const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
@@ -18,6 +92,10 @@ function paintBox(w, h, d, x, y, z, color) {
 }
 
 export function buildTrack(def, colors) {
+  // styles de pont : couleurs du flanc (alternées), du dessous, des poteaux et garde-corps
+  BRIDGE.actuel = { side: () => colors.bridge, bottom: colors.bridgeDark };
+  BRIDGE.pierre = { side: (alt) => (alt ? '#a89c8a' : '#968a78'), bottom: '#6e6458' };
+  BRIDGE.bois = { side: (alt) => (alt ? '#8a5a33' : '#7a4e2c'), bottom: '#5a3a20', post: '#6b4426', rail: '#9a6a3c' };
   const pts = def.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
   const N = def.samples;
@@ -143,6 +221,18 @@ export function buildTrack(def, colors) {
     rails = { iR, iB, iV, nV, RR, VOIE, ELAN, AVANT, LONGV, AXE, SORTIE, DEMIR, LB, latLoop, thetaOf,
       total: ELAN + LB + AVANT + LONGV + SORTIE, roadLen: ELAN + AVANT + LONGV + SORTIE };
   }
+  // pont en tronc : sur toute la portion haute, on roule sur le tronc (pas de chaussée, ni bordures, ni murs)
+  const trunk = new Uint8Array(N);
+  let trunkFrom = -1, trunkTo = -1;
+  if (def.bridgeStyle === 'tronc' && def.trunkZone) {
+    for (let i = at(def.trunkZone[0]); i !== at(def.trunkZone[1]); i = (i + 1) % N) {
+      if (hill[i] > 3) {
+        trunk[i] = 1;
+        if (trunkFrom < 0) trunkFrom = i;
+        trunkTo = i;
+      }
+    }
+  }
   const height = new Float32Array(N); // route = colline + tremplin
   for (let i = 0; i < N; i++) height[i] = hill[i] + ramp[i];
 
@@ -258,23 +348,33 @@ export function buildTrack(def, colors) {
   // Route + bordures + damier
   {
     const pos = [], cols = [];
+    const rpos = [], ruv = []; // chaussée texturée
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      if (gap[i] || gap[j] || diplo[i] || diplo[j]) continue;
+      if (gap[i] || gap[j] || diplo[i] || diplo[j] || trunk[i] || trunk[j]) continue;
       const start = i < 3;
       const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
-      for (let b = 0; b < 8; b++) {
-        const oA = half - (b * 2 * half) / 8, oB = half - ((b + 1) * 2 * half) / 8;
-        let c = colors.road;
-        if (start) c = (b + i) % 2 ? colors.line : colors.lineDark;
-        else if (b === 3 && (i >> 2) % 3 === 0) c = colors.roadMark;
-        pushQuad(pos, cols, P(i, oA, hi + 0.02), P(i, oB, hi + 0.02), P(j, oA, hj + 0.02), P(j, oB, hj + 0.02), c);
+      if (start) {
+        for (let b = 0; b < 8; b++) {
+          const oA = half - (b * 2 * half) / 8, oB = half - ((b + 1) * 2 * half) / 8;
+          pushQuad(pos, cols, P(i, oA, hi + 0.02), P(i, oB, hi + 0.02), P(j, oA, hj + 0.02), P(j, oB, hj + 0.02), (b + i) % 2 ? colors.line : colors.lineDark);
+        }
+      } else {
+        const a = P(i, half, hi + 0.02), b = P(i, -half, hi + 0.02), c = P(j, half, hj + 0.02), d = P(j, -half, hj + 0.02);
+        const v0 = (i * step) / 16, v1 = ((i + 1) * step) / 16;
+        rpos.push(...a, ...b, ...c, ...b, ...d, ...c);
+        ruv.push(0, v0, 1, v0, 0, v1, 1, v0, 1, v1, 0, v1);
       }
       const k = (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
       pushQuad(pos, cols, P(i, wallAt, hill[i] + 0.03), P(i, half, hill[i] + 0.03), P(j, wallAt, hill[j] + 0.03), P(j, half, hill[j] + 0.03), k);
       pushQuad(pos, cols, P(i, -half, hill[i] + 0.03), P(i, -wallAt, hill[i] + 0.03), P(j, -half, hill[j] + 0.03), P(j, -wallAt, hill[j] + 0.03), k);
     }
     meshOf(pos, cols);
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
+    rg.computeVertexNormals();
+    group.add(new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: roadTexture(def.roadStyle) })));
   }
 
   // Murs bas arrondis (boudins), qui suivent le relief
@@ -289,6 +389,8 @@ export function buildTrack(def, colors) {
       for (let i = 0; i < N; i++) {
         const j = (i + 1) % N;
         if (gap[i] || gap[j] || diplo[i] || diplo[j]) continue;
+        if (def.bridgeStyle !== 'actuel' && bridgeWide[i] && hill[i] > 2) continue; // (parapet du pont à la place)
+        if (trunk[i] || trunk[j]) continue; // (sur le tronc : pas de murs)
         const c = Math.floor(i / 6) % 2 ? colors.wallA : colors.wallB;
         for (let k = 0; k < prof.length - 1; k++) {
           const Q = (n, q) => P(n, side * (wallAt + prof[q][0]), hill[n] + prof[q][1]);
@@ -307,12 +409,15 @@ export function buildTrack(def, colors) {
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       if ((hill[i] < 0.05 && hill[j] < 0.05) || diplo[i] || diplo[j]) continue;
+      if (trunk[i] || trunk[j]) continue; // (c'est le tronc qui porte la route)
       if (bridgeWide[i]) {
         // flancs verticaux du tablier (épaisseur 1,2 m) et dessous
+        const BS = BRIDGE[def.bridgeStyle] ?? BRIDGE.actuel;
+        const sideC = BS.side((i >> 1) % 2), botC = BS.bottom;
         for (const s of [1, -1]) {
-          pushQuad(pos, cols, P(i, s * out, hill[i] + 0.7), P(i, s * out, hill[i] - 1.2), P(j, s * out, hill[j] + 0.7), P(j, s * out, hill[j] - 1.2), colors.bridge);
+          pushQuad(pos, cols, P(i, s * out, hill[i] + 0.7), P(i, s * out, hill[i] - 1.2), P(j, s * out, hill[j] + 0.7), P(j, s * out, hill[j] - 1.2), sideC);
         }
-        pushQuad(pos, cols, P(i, -out, hill[i] - 1.2), P(i, out, hill[i] - 1.2), P(j, -out, hill[j] - 1.2), P(j, out, hill[j] - 1.2), colors.bridgeDark);
+        pushQuad(pos, cols, P(i, -out, hill[i] - 1.2), P(i, out, hill[i] - 1.2), P(j, -out, hill[j] - 1.2), P(j, out, hill[j] - 1.2), botC);
         if (i % 9 === 0) pillars.push(i);
         continue;
       }
@@ -436,13 +541,100 @@ export function buildTrack(def, colors) {
     for (let j = 0; j < N && free; j++) if (hill[j] < 1 && (cx[j] - x) ** 2 + (cz[j] - z) ** 2 < (wallAt + 2) ** 2) free = false;
     if (free) spots.push([x, z, hill[i] - 1.2]);
   }
-  if (spots.length) {
+  const BS = BRIDGE[def.bridgeStyle] ?? BRIDGE.actuel;
+  if (def.bridgeStyle === 'actuel' && spots.length) {
     const geo = new THREE.CylinderGeometry(0.9, 1.2, 1, 8).translate(0, 0.5, 0);
     const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: colors.bridge, flatShading: true }), spots.length);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
     spots.forEach(([x, z, h], n) => m.setMatrixAt(n, M.compose(v.set(x, 0, z), q, s.set(1, h, 1))));
     m.computeBoundingSphere();
     group.add(m);
+  }
+  if (def.bridgeStyle === 'pierre' || def.bridgeStyle === 'bois') buildBridgeDeco(def.bridgeStyle);
+
+  /** Pont en pierre (arches + parapet crénelé) ou en bois (tréteaux + garde-corps). */
+  function buildBridgeDeco(style) {
+    const pos = [], cols = [];
+    const out = wallAt + 0.8;
+    const box = (w, h, d, x, y, z, yaw, c) => {
+      const g = new THREE.BoxGeometry(w, h, d).rotateY(yaw).translate(x, y, z).toNonIndexed();
+      const col = new THREE.Color(c), p = g.attributes.position.array;
+      for (let k = 0; k < p.length; k++) pos.push(p[k]);
+      for (let k = 0; k < p.length / 3; k++) cols.push(col.r, col.g, col.b);
+    };
+    // la route du dessous passe-t-elle ici ?
+    const overRoad = (x, z) => {
+      for (let j = 0; j < N; j += 2) if (hill[j] < 1 && (cx[j] - x) ** 2 + (cz[j] - z) ** 2 < (wallAt + 3) ** 2) return true;
+      return false;
+    };
+    for (let i = 0; i < N; i++) {
+      if (!bridgeWide[i] || hill[i] < 2) continue;
+      const yaw = ang[i];
+      // parapet / garde-corps le long des deux bords
+      for (const s of [1, -1]) {
+        const [x, , z] = P(i, s * (wallAt + 0.3), 0);
+        if (style === 'pierre') {
+          box(0.8, 0.9, step * 1.02, x, hill[i] + 0.45, z, yaw, BS.side(i % 3 === 0));
+          if (i % 3 === 0) box(0.9, 0.6, 0.9, x, hill[i] + 1.2, z, yaw, BS.side(true)); // créneaux
+        } else {
+          if (i % 3 === 0) box(0.3, 1.3, 0.3, x, hill[i] + 0.65, z, yaw, BS.post);
+          box(0.15, 0.15, step * 1.02, x, hill[i] + 1.15, z, yaw, BS.rail);
+          box(0.12, 0.12, step * 1.02, x, hill[i] + 0.6, z, yaw, BS.rail);
+        }
+      }
+      // piles sous le tablier (là où la route du dessous ne passe pas)
+      if (i % 9 !== 0) continue;
+      const deck = hill[i] - 1.2;
+      for (const s of [1, -1]) {
+        const [x, , z] = P(i, s * (out - 0.6), 0);
+        if (overRoad(x, z)) continue;
+        if (style === 'pierre') {
+          box(2.0, deck, 2.6, x, deck / 2, z, yaw, BS.side(false));
+          box(2.4, 0.5, 3.0, x, deck - 0.25, z, yaw, BS.side(true)); // chapiteau
+        } else {
+          // tréteau : deux poteaux en X
+          for (const d of [-0.8, 0.8]) {
+            const g = new THREE.BoxGeometry(0.35, Math.hypot(deck, 2), 0.35).rotateZ(Math.atan2(2, deck) * Math.sign(d)).rotateY(yaw).translate(x, deck / 2, z);
+            const col = new THREE.Color(BS.post), p = g.toNonIndexed().attributes.position.array;
+            for (let k = 0; k < p.length; k++) pos.push(p[k]);
+            for (let k = 0; k < p.length / 3; k++) cols.push(col.r, col.g, col.b);
+          }
+          box(0.4, deck, 0.4, x, deck / 2, z, yaw, BS.post);
+        }
+      }
+      // arches entre deux piles (pierre) : demi-anneau sous le tablier, de chaque côté
+      if (style === 'pierre') {
+        const j = (i + 9) % N;
+        if (!bridgeWide[j] || hill[j] < 2) continue;
+        for (const s of [1, -1]) {
+          const [xa, , za] = P(i, s * out, 0), [xb, , zb] = P(j, s * out, 0);
+          if (overRoad((xa + xb) / 2, (za + zb) / 2)) continue;
+          const span = Math.hypot(xb - xa, zb - za), r = span / 2 - 0.9;
+          const top = Math.min(hill[i], hill[j]) - 1.2;
+          if (top - r < 0.5) continue;
+          const shape = new THREE.Shape();
+          shape.moveTo(-span / 2, 0);
+          shape.lineTo(-span / 2, top);
+          shape.lineTo(span / 2, top);
+          shape.lineTo(span / 2, 0);
+          shape.lineTo(r, 0);
+          shape.lineTo(r, top - r - 0.6);
+          shape.absarc(0, top - r - 0.6, r, 0, Math.PI, false);
+          shape.lineTo(-r, 0);
+          shape.lineTo(-span / 2, 0);
+          const g = new THREE.ExtrudeGeometry(shape, { depth: 0.8, bevelEnabled: false, curveSegments: 10 })
+            .translate(0, 0, -0.4).rotateY(Math.atan2(xb - xa, zb - za) - Math.PI / 2).translate((xa + xb) / 2, 0, (za + zb) / 2);
+          const col = new THREE.Color(BS.side(false)), p = g.toNonIndexed().attributes.position.array;
+          for (let k = 0; k < p.length; k++) pos.push(p[k]);
+          for (let k = 0; k < p.length / 3; k++) cols.push(col.r, col.g, col.b);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })));
   }
 
   // Flèches turbo (chevrons) : matériau basique, couleur animée par le jeu
@@ -544,6 +736,7 @@ export function buildTrack(def, colors) {
   return {
     N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
     rails, vrille, railFunnel,
+    bridgeWide, trunk, trunkFrom, trunkTo,
     diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
     aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, seaDist: (x, z) => seaDist(x, z), waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,

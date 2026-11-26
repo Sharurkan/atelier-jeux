@@ -393,16 +393,6 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     });
   }
 
-  // Montagnes à l'horizon
-  {
-    const mts = [];
-    for (let k = 0; k < 30; k++) {
-      const a = (k / 30) * Math.PI * 2, r = rng.range(430, 500), h = rng.range(60, 130);
-      if (track.seaDist(ox + Math.cos(a) * r, oz + Math.sin(a) * r) > -40) continue; // pas de montagnes dans la mer
-      mts.push(paint(new THREE.ConeGeometry(rng.range(50, 90), h, 5).translate(ox + Math.cos(a) * r, h / 2 - 4, oz + Math.sin(a) * r), look.mountains));
-    }
-    scene.add(new THREE.Mesh(mergeGeometries(mts), lambert({ flatShading: true, fog: false })));
-  }
 
   // ---------- Animation du décor (visuel seulement) ----------
   const puffs = Array.from({ length: PUFFS }, (_, k) => ({ t: k / PUFFS, a: k * 2.4 }));

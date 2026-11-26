@@ -49,6 +49,10 @@ Licence : https://creativecommons.org/licenses/by/4.0/
   https://sketchfab.com/3d-models/zheltovsky-volcano-fbe039ada6544e1da210f38381d78e9a
   volcan.glb (découpé, cratère creusé, textures réduites)
 
+"Mossy old tree log" — Julian Malik
+  https://sketchfab.com/3d-models/mossy-old-tree-log-c65a00ca4a174653beb4c59cb42b9143
+  tronc.glb (pont : plié le long de la route, élargi)
+
 === CC0 ===
 ambientCG — Rock 031 (roche-volcan.jpg), Gravel 024 (cendre-volcan.jpg) : roche et cendres du volcan
 ambientCG — Lava 001 (roche-lave.jpg, roche-lave-braise.jpg), Lava 004 (lave.jpg) : monde en lave du 3e tour

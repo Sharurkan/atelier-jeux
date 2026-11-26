@@ -17,6 +17,7 @@ import { createAquarium } from './aquarium.js';
 import { createTentacles } from './tentacles.js';
 import { createNests } from './nests.js';
 import { createBones } from './bones.js';
+import { placeTrunk } from './trunk.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
 import { initLava, resetLava, startLava, updateLava, LAVA } from './lava.js';
@@ -91,9 +92,13 @@ const TRACK_DEF = {
     [90, 6], [30, 0], [-30, 0], [-90, -8], [-135, -40], [-150, -95], [-125, -150], [-70, -178], [-20, -170], [5, -140],
   ],
   samples: 1000,
+  // styles (à choisir) : ?road=clair|bitume|pave|terre  ?bridge=actuel|pierre|bois
+  roadStyle: params.get('road', 'pave'),
+  bridgeStyle: params.get('bridge', 'tronc'),
+  trunkZone: [7, 12], // (pont en tronc : portion haute entre ces repères)
   width: 15,
   wall: 1.6,
-  elevation: [[7, 0], [9, 7, -12], [11, 7], [11, 0, 40]],
+  elevation: [[7, 0], [9, 12, -12], [11, 12], [11, 0, 52]], // (pont assez haut pour le tronc : la route du dessous passe sous lui)
   // looping + vrille sur des rails
   rails: { pt: 9, off: -12 }, // sur le pont : le looping est au-dessus de la ligne droite de départ
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
@@ -141,8 +146,8 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
 const texLd = new THREE.TextureLoader();
-const [dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex] = await Promise.all([
-  loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
+const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex] = await Promise.all([
+  loader.loadAsync(url('tronc.glb')), loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
   Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')), loader.loadAsync(url('volcan.glb')),
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
 ]);
@@ -179,6 +184,8 @@ LAKE.seen = (ax, az, ay, bx, bz) => {
     return (n.i - n0 + N) % N < (n1 - n0 + N) % N && n.d < track.wallAt + 14;
   };
 }
+// pont en tronc d'arbre : sur toute la portion haute du pont
+if (track.trunkFrom >= 0) placeTrunk({ scene, track, gltf: trunkGltf, from: track.trunkFrom, to: track.trunkTo });
 const world = buildWorld({ scene, track, look: LOOK, rng: decoRng, spots: { volcano: VOLCANO, lake: LAKE }, veg: veg.scene, volcanoGltf, volcanoTex: { rock: rockTex, ash: ashTex, lava: lavaTex } });
 // les effets (météorite, fumée, lave) partent du vrai cratère
 VOLCANO.x = world.crater.x;
@@ -1189,7 +1196,7 @@ let lastCenter = '';
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
 credits.className = 'td-credits';
-credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
+credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
 document.body.appendChild(credits);
 let creditsShown = true;
 
@@ -1238,6 +1245,20 @@ function render() {
     if (view === 'top') {
       camera.position.set(c.x, 430, c.z + 1);
       camera.lookAt(c.x, 0, c.z);
+    } else if (view === 'bridge') {
+      // caméra de contrôle : le pont vu de trois quarts depuis le bas, là où il enjambe la route
+      let bi = -1, lj = 0, bd = 1e9;
+      for (let i = 0; i < N; i += 2) {
+        if (!track.bridge[i]) continue;
+        for (let j = 0; j < N; j += 2) {
+          if (track.hill[j] > 1) continue;
+          const d = (track.cx[i] - track.cx[j]) ** 2 + (track.cz[i] - track.cz[j]) ** 2;
+          if (d < bd) { bd = d; bi = i; lj = j; }
+        }
+      }
+      const c0 = (lj - params.num('k', 28) + N) % N, sd = params.num('s', -11);
+      camera.position.set(track.cx[c0] + track.nx[c0] * sd, 4.5, track.cz[c0] + track.nz[c0] * sd);
+      camera.lookAt(track.cx[bi], 4, track.cz[bi]);
     } else if (view === 'mega') {
       const s = mega.state;
       camera.position.set(s.x + Math.cos(s.ang) * 26, Math.max(s.y, 0) + 9, s.z - Math.sin(s.ang) * 26);
