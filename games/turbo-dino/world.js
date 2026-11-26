@@ -6,6 +6,13 @@ import { burnable } from './lava.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
+/** Touffes : vrai dans environ 45 % de la carte (taches de 20 à 40 m), faux dans les clairières. */
+export function inClump(x, z) {
+  const n = Math.sin(x * 0.045 + 1.3) * Math.sin(z * 0.05 - 0.7) + 0.6 * Math.sin(x * 0.11 - z * 0.09 + 2.1);
+  return n > 0.15;
+}
+
+
 // Bruit de valeur 2D (déterministe, sans dépendance)
 function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -301,7 +308,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
   }
 
   // ---------- Placement du décor ----------
-  const placeAll = (count, minC, maxC, avoid = 0) => {
+  const placeAll = (count, minC, maxC, avoid = 0, clump = false) => {
     const out = [];
     let guard = 0;
     while (out.length < count && guard++ < count * 60) {
@@ -311,6 +318,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       if (Math.hypot(x - volcano.x, z - volcano.z) < volcano.r + 4) continue;
       if (Math.hypot(x - lake.x, z - lake.z) < lake.r + 3 + avoid) continue;
       if (track.basinAt(x, z, 8).in) continue;
+      if (clump && !inClump(x, z)) continue; // (petites plantes : en touffes, pas partout)
       out.push([x, z, heightAt(x, z)]);
     }
     return out;
@@ -331,12 +339,12 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
   // Plantes Quaternius (fougères, herbes, fleurs, champignons) : beaucoup, près de la piste
   if (veg) {
     const kinds = {
-      Fern_1: [90, 1.5, 30, [1.2, 2.2]],
-      Grass_Common_Tall: [180, 1.2, 25, [1.4, 2.4]],
-      Plant_1: [70, 2, 40, [1.5, 2.6]],
+      Fern_1: [45, 1.5, 30, [1.6, 2.6]],
+      Grass_Common_Tall: [90, 1.2, 25, [1.8, 2.8]],
+      Plant_1: [40, 2, 40, [1.9, 3]],
       Plant_1_Big: [80, 4, 60, [1.2, 2]],
-      Flower_3_Group: [70, 1.2, 18, [1.2, 1.8]],
-      Flower_4_Group: [70, 1.2, 18, [1.2, 1.8]],
+      Flower_3_Group: [40, 1.2, 18, [1.5, 2.2]],
+      Flower_4_Group: [40, 1.2, 18, [1.5, 2.2]],
       Mushroom_Common: [60, 3, 40, [1.2, 2.2]],
     };
     veg.updateMatrixWorld(true);
@@ -363,7 +371,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
         mat.userData.soft = true;
       }
       // mêmes places, tailles et rotations pour les primitives d'un même modèle
-      node.userData.spots ??= placeAll(k[0], k[1], k[2], 2).map((p) => [...p, rng.range(k[3][0], k[3][1]), rng.range(0, Math.PI * 2)]);
+      node.userData.spots ??= placeAll(k[0], k[1], k[2], 2, true).map((p) => [...p, rng.range(k[3][0], k[3][1]), rng.range(0, Math.PI * 2)]);
       instanced(geo, mat, node.userData.spots, k[3]);
     });
   }

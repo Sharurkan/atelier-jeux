@@ -319,13 +319,13 @@ function placeOnGrid() {
   karts.forEach((k, r) => {
     // le joueur part 4e sur 5 : il a des karts à doubler dès le départ
     const slot = [3, 0, 1, 2, 4][r];
-    const back = 8 + slot * 5;
-    const i = N - back;
+    // grille juste après la ligne (le dernier tremplin est juste avant) : le 1er tour est déjà commencé
+    const i = 26 - slot * 5;
     const lat = slot % 2 ? -3.2 : 3.2;
     k.x = track.cx[i] + track.nx[i] * lat;
     k.z = track.cz[i] + track.nz[i] * lat;
     k.y = 0; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
-    k.idx = i; k.lat = lat; k.lap = 0; k.air = false; k.spin = 0; k.boostT = 0; k.gauge = 0;
+    k.idx = i; k.lat = lat; k.lap = 1; k.air = false; k.spin = 0; k.boostT = 0; k.gauge = 0;
     k.carry = false;
     k.rails = false;
     k.driftT = 0; k.driftLvl = 0; k.finished = false; k.time = 0; k.pushX = k.pushZ = 0;
@@ -340,6 +340,7 @@ function start() {
   for (const r of rocks) r.state = 0;
   game.mode = 'count';
   meteor.reset();
+  dinos.startCrossing(32); // la meute traverse juste devant la grille
   resetLava(VOLCANO.x, VOLCANO.z);
   game.lavaSky = 0;
   game.count = params.test ? 1 : TUNING.countdown;
@@ -949,6 +950,8 @@ function update(dt) {
       if (game.count > 0) tone({ type: 'square', freq: 440, dur: 0.15, vol: 0.18 });
       else tone({ type: 'square', freq: 880, dur: 0.4, vol: 0.2 });
     }
+    // « Partez ! » seulement quand la route est libre
+    if (game.count <= 0 && !dinos.startClear()) game.count = 0.0001;
     if (game.count <= 0) game.mode = 'race';
     updateCamera(dt);
     return;

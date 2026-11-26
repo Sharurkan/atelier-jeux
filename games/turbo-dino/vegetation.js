@@ -6,6 +6,7 @@
 //   scannés (Poly Haven, CC0), en InstancedMesh.
 import { THREE } from '@kit/three.js';
 import { burnable } from './lava.js';
+import { inClump } from './world.js';
 
 const VUES = 8;
 // teinte multipliée par arbre (un peu moins de jaune sur les sapins), comme dans l'original
@@ -188,18 +189,19 @@ export function plantVegetation({ scene, track, rng, heightAt, free, info, textu
       scene.add(im);
     }
   };
-  const scatter = (count, minC, maxC, sMin, sMax) => {
+  const scatter = (count, minC, maxC, sMin, sMax, clump = false) => {
     const out = [];
     for (let guard = 0; out.length < count && guard < count * 60; guard++) {
       const x = center.x + (rng.next() - 0.5) * 2 * R, z = center.z + (rng.next() - 0.5) * 2 * R;
       const d = clear(x, z);
       if (d < minC || d > maxC || !free(x, z, 2)) continue;
+      if (clump && !inClump(x, z)) continue;
       out.push([x, z, sMin + rng.next() * (sMax - sMin), rng.next() * 6.283]);
     }
     return out;
   };
-  instanced('Fougere', scatter(320, 1.2, 30, 1.2, 2.4)); // (moins nombreuses mais un peu plus grandes)
-  instanced('Cycas', scatter(110, 2.5, 60, 0.8, 1.4));
+  instanced('Fougere', scatter(150, 1.2, 30, 1.6, 3, true)); // (peu nombreuses, grandes, en touffes)
+  instanced('Cycas', scatter(75, 2.5, 60, 1, 1.6, true));
   instanced('Gros_Rocher', scatter(40, 4, 120, 0.8, 1.8));
   for (const r of ['Rocher_Mousse_A', 'Rocher_Mousse_B', 'Rocher_Mousse_C', 'Rocher_07']) instanced(r, scatter(45, 2.5, 100, 0.7, 1.6));
   for (const r of ['Caillou_A', 'Caillou_B']) instanced(r, scatter(120, 1, 20, 0.8, 1.6));

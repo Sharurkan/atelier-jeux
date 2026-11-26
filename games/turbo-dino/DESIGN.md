@@ -41,6 +41,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Looping (16 m) et vrille sur le pont, au-dessus de la ligne droite de départ : entonnoir de plots, puis chaque kart est pris sur des rails ; vue de côté sur le looping, petit coup de vitesse à la sortie.
 - Volcan réaliste de l'original (380 m de large, 140 m de haut) à l'ouest, hors du circuit : roche volcanique sombre et cendres plaquées sur le modèle, lave qui pulse dans le cratère, 7 coulées de lave qui suivent la vraie pente et défilent vers le bas, fumée.
 - Météorite : elle brille au loin pendant le 1er tour, tombe sur le volcan au 2e tour (boule de feu, flash, secousse, rochers sur la piste) ; au 3e tour une vague part du volcan et le monde passe en lave (sol en roche craquelée, mares de lave, arbres calcinés avec braises, ciel rouge, cendres).
+- Départ : la grille est juste après la ligne ; pendant le compte à rebours, la meute de raptors traverse devant les karts et « Partez ! » attend que la route soit libre.
 - Ailerons de requins qui tournent dans le lac, avec leur écume.
 - Dernier tremplin (plus haut) juste avant l'arrivée : on saute au-dessus d'une meute de 7 raptors qui traverse la route, avec un court ralenti.
 - Aquarium : la grande courbe autour du volcan descend en tranchée (-7 m) et passe dans un tunnel de verre d'environ 280 m au fond d'une cuve (eau à 8 m au-dessus du sol). Dans le tunnel : brouillard bleu, algues qui ondulent, coraux, 6 bancs de poissons, bulles, et un mosasaure géant (46 m) qui nage juste au-dessus de la voûte et accompagne le joueur tout le long, sans jamais sortir de la cuve.
@@ -55,7 +56,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon) sur l'écran titre.
 
 ## Perf (mesurée)
-- 105 à 115 draw calls, ~750 000 triangles (moitié moins d'herbes et de fougères qu'avant), aucune ombre calculée.
+- 105 à 120 draw calls, ~600 000 à 670 000 triangles : petites plantes peu nombreuses, grandes, regroupées en touffes avec des clairières entre elles.
 - Tous les shaders sont préparés au chargement (renderer.compile) : aucun nouveau programme pendant la course (vérifié : 41 programmes du départ à l'arrivée).
 - `snap --perf` : 0,9 ms par frame en moyenne (p95 1,1 ms) côté CPU, surtout l'animation des squelettes.
 - Dinos animés seulement à moins de 280 m de la caméra.

@@ -225,7 +225,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   const crossers = [];
   if (spots.jumpI != null) {
     for (let n = 0; n < 7; n++) {
-      const d = add('raptor', 2.6, 0, 0, 0, { type: 'cross', k: n, s: 5 + (n % 3) * 4.5, lat: -45 + n * 13 }, 'Run');
+      const d = add('raptor', 2.6, 0, 0, 0, { type: 'cross', k: n, s: 5 + (n % 3) * 4.5, lat: -45 + n * 13, start: false }, 'Run');
       d.action.timeScale = 1.6;
       crossers.push(d);
     }
@@ -326,6 +326,19 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         if (b.peel > 2.2) {
           b.active = false;
           d.root.visible = false;
+        }
+      } else if (b.type === 'cross' && b.start) {
+        // départ : une seule traversée, juste devant la grille, puis retour au tremplin
+        b.lat += 20 * dt;
+        const i = (startI + b.k % 3) % N;
+        d.x = track.cx[i] + track.nx[i] * b.lat;
+        d.z = track.cz[i] + track.nz[i] * b.lat;
+        d.y = track.hill[i];
+        d.ang = Math.atan2(track.nx[i], track.nz[i]);
+        d.root.visible = true;
+        if (b.lat > 46) {
+          b.start = false;
+          b.lat = -46 + b.k * 13;
         }
       } else if (b.type === 'cross') {
         // de gauche à droite en travers de la route, en boucle, à ~16 m/s
@@ -450,5 +463,16 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   }
 
   const dbg = () => all.map((d) => [Math.round(d.x), Math.round(d.z), +d.y.toFixed(1), d.root.visible, d.key, d.current]);
-  return { update, render, events, trex, overJump, count: all.length, dbg, all };
+  // traversée du départ (les karts attendent qu'elle soit finie)
+  let startI = 0;
+  function startCrossing(i) {
+    startI = i;
+    crossers.forEach((d, n) => {
+      d.behaviour.start = true;
+      d.behaviour.lat = -30 - n * 4.5;
+    });
+  }
+  /** Vrai quand tous les raptors du départ ont quitté la route. */
+  const startClear = () => crossers.every((d) => !d.behaviour.start || d.behaviour.lat > track.wallAt + 3);
+  return { update, render, events, trex, overJump, startCrossing, startClear, count: all.length, dbg, all };
 }
