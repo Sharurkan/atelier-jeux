@@ -8,6 +8,8 @@ import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const JAW_AXIS = new THREE.Vector3(0, 0, 1), JAW_OPEN = 0.75; // axe local de l'os bn_Jaw qui abaisse la mâchoire // rad : gueule grande ouverte
+const jawQ = new THREE.Quaternion();
 
 /**
  * Point d'un cercle (centre cx, cz, rayon R) le plus en face du joueur, pour qu'un saut
@@ -197,7 +199,13 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   const trex = (() => {
     const i = spots.trexI, lat = spots.trexLat;
     const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
-    return add('trex', 14, x, z, faceTrack(x, z), { type: 'trex', i, base: faceTrack(x, z), roared: false, clac: false, timer: 0, lean: 0 });
+    const t = add('trex', 14, x, z, faceTrack(x, z), { type: 'trex', i, base: faceTrack(x, z), roared: false, clac: false, timer: 0, lean: 0, jaw: 0, shut: 0 });
+    // mâchoire pilotée par le jeu (os bn_Jaw), comme dans l'original
+    t.model.traverse((o) => {
+      if (o.isBone && !t.jawBone && o.name.startsWith('bn_Jaw')) t.jawBone = o;
+    });
+    if (t.jawBone) t.jawRest = t.jawBone.quaternion.clone();
+    return t;
   })();
   // Meute de raptors (cachés tant que le joueur n'est pas sur leur ligne droite)
   const pack = [];
@@ -319,13 +327,18 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         b.lean += (want - b.lean) * Math.min(1, dt * 5);
         if (coming && ahead <= BITE_AT && !b.clac) {
           b.clac = true;
+          b.shut = 0.35; // CLAC : gueule fermée d'un coup un court instant
           events.clac++;
         }
+        // gueule : s'ouvre en grand en se penchant, claque, puis se rouvre (rugissement)
+        if (b.shut > 0) b.shut -= dt;
+        const wantJaw = b.shut > 0 ? 0 : Math.min(1, b.lean * 1.4 + (b.timer > 0 ? 0.35 : 0));
+        b.jaw += (wantJaw - b.jaw) * Math.min(1, dt * (b.shut > 0 ? 30 : 6));
         // la tête suit le kart
         const ai = (player.idx + 12) % N;
         const target = coming || passed ? Math.atan2(track.cx[ai] - d.x, track.cz[ai] - d.z) : b.base;
         d.ang += wrap(target - d.ang) * Math.min(1, dt * 3);
-        d.pitch = b.lean * 0.85; // penché au-dessus de la route, la tête vers le kart
+        d.pitch = b.lean * 0.48; // penché au-dessus de la route : la gueule s arrête à ~2 m du sol
         if (b.timer > 0 && (b.timer -= dt) <= 0) d.play('Idle');
         if (!coming && !passed) b.roared = b.clac = false;
       } else if (b.type === 'brachio') {
@@ -382,7 +395,15 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
       }
       // animation seulement si proche de la caméra
       const cdx = d.x - camera.position.x, cdz = d.z - camera.position.z;
-      if (cdx * cdx + cdz * cdz < 280 * 280 && d.root.visible) d.mixer.update(dt);
+      if (cdx * cdx + cdz * cdz < 280 * 280 && d.root.visible) {
+        // (la mâchoire repart de sa pose de repos avant le mixer : sinon nos rotations s'additionnent)
+        if (d.jawBone) d.jawBone.quaternion.copy(d.jawRest);
+        d.mixer.update(dt);
+        if (d.jawBone) {
+          jawQ.setFromAxisAngle(JAW_AXIS, d.behaviour.jaw * JAW_OPEN);
+          d.jawBone.quaternion.multiply(jawQ);
+        }
+      }
     }
   }
 
