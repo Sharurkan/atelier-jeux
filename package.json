@@ -1,0 +1,20 @@
+{
+  "name": "atelier-jeux",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "new": "node scripts/new-game.mjs",
+    "snap": "node scripts/snap.mjs",
+    "check": "node scripts/snap.mjs --all --frames 90"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "^8.3.8"
+  }
+}
