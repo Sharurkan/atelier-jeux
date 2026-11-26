@@ -16,7 +16,7 @@ export function createBones({ scene, track, look, rng, from, to, heightAt, isDes
   {
     const parts = [];
     const w = track.wallAt + 2.5;
-    const i0 = (from + Math.round(span * 0.28)) % N;
+    const i0 = (from + Math.round(span * 0.5)) % N;
     for (let k = 0; k < 7; k++) {
       const i = (i0 + k * 4) % N;
       const r = w * (1 - Math.abs(k - 3) * 0.06);

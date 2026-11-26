@@ -209,7 +209,8 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   scene.add(mosa.root);
   // circuit fermé du mosasaure (en m) : D = longueur d'une ligne droite, R = rayon des demi-tours
   const LEN_M = len * track.step, MARGIN = 45, AHEAD = 12; // (juste devant, sur le côté : bien visible)
-  const LOOP = { s0: MARGIN, s1: LEN_M - 45, R: 9, latF: 15, latC: 24 }; // (le long du tuyau, à hauteur des vitres)
+  // (assez loin du tuyau : le corps reste droit alors que le tuyau tourne, et les nageoires sont larges)
+  const LOOP = { s0: MARGIN, s1: LEN_M - 45, R: 8, latF: 23, latC: 31 };
   LOOP.D = LOOP.s1 - LOOP.s0;
   LOOP.P = 2 * LOOP.D + 2 * Math.PI * LOOP.R;
   const tmpLoop = { x: 0, z: 0, h: 0 };

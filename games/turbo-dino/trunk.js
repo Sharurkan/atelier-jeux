@@ -51,7 +51,18 @@ export function placeTrunk({ scene, track, gltf, from, to, thick = 6 }) {
   const W = track.wallAt + 1.6;
   const vMid = (vMin + vMax) / 2;
   const absV = Array.from(V, (x) => Math.abs(x - vMid)).sort((a, b) => a - b);
-  const vHalf = absV[Math.floor(absV.length * 0.8)]; // (80 % des sommets : le corps du tronc)
+  const vHalfAll = absV[Math.floor(absV.length * 0.8)]; // (80 % des sommets : le corps du tronc)
+  // largeur tranche par tranche : les bouts effilés du tronc sont élargis comme le milieu (route pleine largeur partout)
+  const BINS = 24, binHalf = new Float32Array(BINS), binTop = new Float32Array(BINS).fill(-1e9), binList = Array.from({ length: BINS }, () => []);
+  for (let k = 0; k < cnt; k++) {
+    const b = Math.min(BINS - 1, Math.floor(((U[k] - uMin) / (uMax - uMin)) * BINS));
+    binList[b].push(Math.abs(V[k] - vMid));
+    binTop[b] = Math.max(binTop[b], Y[k]); // (dessus de chaque tranche : le tronc reste au ras de la route jusqu'au bout)
+  }
+  for (let b = 0; b < BINS; b++) {
+    const l = binList[b].sort((x, y) => x - y);
+    binHalf[b] = l.length ? Math.max(vHalfAll * 0.35, l[Math.floor(l.length * 0.85)]) : vHalfAll;
+  }
   const yTop = yMax; // (tout le tronc sous la chaussée)
   const ky = thick / (yMax - yMin);
   const v = new THREE.Vector3();
@@ -62,8 +73,9 @@ export function placeTrunk({ scene, track, gltf, from, to, thick = 6 }) {
     const ia = ((from + i0) % N + N) % N, ib = (ia + 1) % N;
     const x = track.cx[ia] + (track.cx[ib] - track.cx[ia]) * fr, z = track.cz[ia] + (track.cz[ib] - track.cz[ia]) * fr;
     const h = track.hill[ia] + (track.hill[ib] - track.hill[ia]) * fr;
+    const vHalf = binHalf[Math.min(BINS - 1, Math.floor(t * BINS))];
     const lat = ((V[k] - vMid) / vHalf) * W;
-    let y = h - 0.05 + (Y[k] - yTop) * ky - outside * 6; // (bouts enfoncés dans le sol)
+    let y = h - 0.05 + (Y[k] - binTop[Math.min(BINS - 1, Math.floor(t * BINS))]) * ky - outside * 6; // (bouts enfoncés dans le sol)
     // dessus aplani sur la largeur de la route : on roule sur l'écorce
     if (!outside && y > h - 1.4 && Math.abs(lat) < track.half + 1) y = h - 0.05 - Math.max(0, h - 1.4 - y) * 0.2 + (y - h) * 0.04;
     v.set(x + track.nx[ia] * lat, y, z + track.nz[ia] * lat);

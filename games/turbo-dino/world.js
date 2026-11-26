@@ -65,6 +65,8 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       const lim = track.aqua[nr.i] ? track.hill[nr.i] - 0.6 : track.hill[nr.i] - 0.08;
       const k = smooth((nr.d - track.wallAt - 4) / 14);
       const hh = Math.max(land, island);
+      // chenal sec du tuyau : terrain sous la route sur toute la largeur des murets (la grille du terrain est grossière)
+      if (track.dryTube?.[nr.i] && nr.d < track.wallAt + 16) return Math.min(hh, lim);
       return nr.d < track.wallAt + 4 ? Math.min(hh, lim) : Math.min(hh, lim + (hh - lim) * k + (hh > lim ? 0 : 0));
     }
     const nn = track.nearest(x, z);

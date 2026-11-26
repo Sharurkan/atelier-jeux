@@ -300,6 +300,12 @@ export function buildTrack(def, colors) {
     }
   }
 
+  // portions du tuyau encore hors de l'eau (entrée et sortie) : chenal sec entre deux digues
+  const dryTube = new Uint8Array(N);
+  if (aqStart >= 0) for (let i = aqStart; ; i = (i + 1) % N) {
+    if (hill[i] + 5.8 + 0.8 > (aq.surface ?? -0.4)) dryTube[i] = 1;
+    if (i === aqEnd) break;
+  }
   // ---------- Flèches turbo ----------
   const pads = def.pads.map((p) => ({ i: at(p.pt, p.off), lat: p.side * half * 0.45, len: Math.round(6 / step), half: 2.6 }));
 
@@ -494,7 +500,45 @@ export function buildTrack(def, colors) {
     wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
     wg.computeVertexNormals();
     waterMat = new THREE.MeshLambertMaterial({ color: colors.water, emissive: colors.water, emissiveIntensity: 0.25, side: THREE.DoubleSide, transparent: true, opacity: 0.86, depthWrite: false });
+    // découpe de la surface au-dessus des parties sèches du tuyau (segments, en xz)
+    const segs = [];
+    for (const dir of [1, -1]) {
+      const pts = [];
+      for (let i = dir > 0 ? aqStart : aqEnd, k = 0; dryTube[i] && k < 400; i = (i + dir + N) % N, k++) if (k % 4 === 0) pts.push(i);
+      for (let k = 0; k + 1 < pts.length && segs.length < 40; k++) segs.push(new THREE.Vector4(cx[pts[k]], cz[pts[k]], cx[pts[k + 1]], cz[pts[k + 1]]));
+    }
+    while (segs.length < 40) segs.push(new THREE.Vector4(1e6, 1e6, 1e6 + 1, 1e6));
+    const cutR = wallAt + 3.2;
+    waterMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uCut = { value: segs };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWxz;\nuniform vec4 uCut[40];')
+        .replace('void main() {', `void main() {
+          for (int k = 0; k < 40; k++) {
+            vec2 a = uCut[k].xy, b = uCut[k].zw, ab = b - a;
+            float t = clamp(dot(vWxz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+            if (distance(vWxz, a + ab * t) < ${cutR.toFixed(1)}) discard;
+          }`);
+    };
     group.add(new THREE.Mesh(wg, waterMat));
+  }
+
+  // Parties sèches du tuyau (entrée / sortie) : deux murets de sable qui retiennent la mer, du fond
+  // jusqu'au-dessus de la surface, avec un dessus plat (la surface de l'eau est découpée entre eux)
+  if (aq && aqStart >= 0) {
+    const pos = [], cols = [];
+    const o = wallAt + 1.4, top = (aq.surface ?? -0.4) + 0.6, bot = -14;
+    for (let i = aqStart; ; i = (i + 1) % N) {
+      const j = (i + 1) % N;
+      if (dryTube[i] && dryTube[j]) for (const s of [1, -1]) {
+        pushQuad(pos, cols, P(i, s * o, top), P(i, s * o, bot), P(j, s * o, top), P(j, s * o, bot), colors.dike);
+        pushQuad(pos, cols, P(i, s * o, top), P(i, s * (o + 1.6), top), P(j, s * o, top), P(j, s * (o + 1.6), top), colors.dikeTop);
+        pushQuad(pos, cols, P(i, s * (o + 1.6), top), P(i, s * (o + 1.6), bot), P(j, s * (o + 1.6), top), P(j, s * (o + 1.6), bot), colors.dike);
+      }
+      if (i === aqEnd) break;
+    }
+    meshOf(pos, cols, THREE.DoubleSide);
   }
 
   // Looping et vrille : rubans à couleurs de sommets (route au milieu, bordures alternées)
@@ -738,7 +782,7 @@ export function buildTrack(def, colors) {
     rails, vrille, railFunnel,
     bridgeWide, trunk, trunkFrom, trunkTo,
     diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
-    aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, seaDist: (x, z) => seaDist(x, z), waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
+    aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, dryTube, seaDist: (x, z) => seaDist(x, z), waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
   };
 }

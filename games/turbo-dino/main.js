@@ -77,7 +77,7 @@ const LOOKS = {
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
     jelly: '#ffb3d9', octopus: '#c2553a', ray: '#3b4a5a', tentacle: '#7a3d5c', tentacleIn: '#e8b4a8',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347',
-    finColor: '#4f5f6e', lavaSky: '#8a3a1e', ash: '#3a3330',
+    finColor: '#4f5f6e', lavaSky: '#8a3a1e', ash: '#3a3330', dike: '#c9ad7c', dikeTop: '#e2c99a',
     bank: '#6f8a3a', bridge: '#b59a72', bridgeDark: '#6b5640', bone: '#f2e6c9', bannerBg: '#2a1e17', bannerFg: '#ffd23f',
   },
 };
@@ -100,7 +100,6 @@ const TRACK_DEF = {
   wall: 1.6,
   elevation: [[7, 0], [9, 12, -12], [11, 12], [11, 0, 52]], // (pont assez haut pour le tronc : la route du dessous passe sous lui)
   // looping + vrille sur des rails
-  rails: { pt: 6, off: -10 }, // dans le désert, avant la montée vers le tronc
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
   // mer à l'ouest : le rivage passe par a et b ; le tuyau sort de la plage, fait le virage sous la mer et remonte
   aquarium: { sea: { a: [-82, 60], b: [-26, -250], inSea: [-150, -95], midPt: 14 }, beach: 6, slope: 55, depth: 10, outer: 42, inner: 18, side: 1, surface: -0.4 },
@@ -1043,7 +1042,6 @@ function update(dt) {
     // 2e tour : la météorite tombe sur le volcan (les rochers partent à l'impact) ;
     // 3e tour : nouvelle éruption et le monde passe en lave
     if (lead !== 2) {
-      dropRocks();
       startLava();
       game.events.lava++;
     }
@@ -1066,7 +1064,6 @@ function update(dt) {
     fxPos.set(VOLCANO.x, world.top + 4, VOLCANO.z);
     particles.burst({ position: fxPos, count: 220, colors: [LOOK.lava, PAL.secondary, '#ffffff', LOOK.volcano], speed: [10, 30], lift: 18, lifeTime: [1.2, 2.6], gravity: -12 });
     game.erupt = 12;
-    dropRocks();
   }
   me2.whoosh = me2.impact = 0;
   // monde en lave : la vague avance, le ciel rougit, des cendres tombent
