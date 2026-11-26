@@ -1,0 +1,41 @@
+/* HUD de course : gros, lisible par un enfant, rien au centre de la route. */
+.hud { align-items: flex-start; }
+.td-place {
+  font-size: clamp(44px, 9vw, 84px); line-height: 1; color: var(--secondary);
+  transform-origin: left top; -webkit-text-stroke: 2px var(--bg);
+}
+.td-place small { font-size: 0.45em; }
+.td-lap { text-align: center; font-size: clamp(16px, 3vw, 24px); }
+.td-lap span { font-size: 0.8em; opacity: 0.85; }
+.td-gauge {
+  display: flex; gap: 6px; align-items: center; transform-origin: right top;
+  padding: 6px 10px; border-radius: 14px; background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+.td-gauge i {
+  display: block; width: clamp(22px, 4vw, 34px); height: clamp(22px, 4vw, 34px); border-radius: 50%;
+  border: 3px solid var(--fg);
+  background: conic-gradient(var(--primary) calc(var(--f) * 360deg), transparent 0);
+}
+.td-gauge b { font-size: 0.7em; margin-left: 4px; opacity: 0.6; }
+.td-gauge.ready b { opacity: 1; color: var(--secondary); }
+
+.td-center {
+  position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 4;
+}
+.td-count {
+  font: bold clamp(70px, 16vw, 160px) var(--font); color: var(--secondary);
+  -webkit-text-stroke: 4px var(--bg); text-shadow: 0 8px 0 rgba(0, 0, 0, 0.3);
+  animation: td-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.td-count.go { color: var(--primary); font-size: clamp(50px, 11vw, 120px); }
+@keyframes td-pop { from { transform: scale(2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Boutons tactiles plus gros : des pouces d'enfant sur une tablette */
+.touch-btn {
+  width: 96px; height: 96px; font-size: 34px;
+  background: color-mix(in srgb, var(--bg) 45%, transparent); border: 3px solid color-mix(in srgb, var(--fg) 50%, transparent);
+}
+.touch-btn.on { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.touch-right .touch-btn {
+  width: 120px; height: 120px; font-size: 20px; background: color-mix(in srgb, var(--primary) 55%, transparent);
+}
