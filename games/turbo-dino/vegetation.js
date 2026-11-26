@@ -5,6 +5,7 @@
 // - modèles réalistes (assets/realiste.glb) : cycas (Valykor, CC-BY 4.0), fougère et rochers
 //   scannés (Poly Haven, CC0), en InstancedMesh.
 import { THREE } from '@kit/three.js';
+import { burnable } from './lava.js';
 
 const VUES = 8;
 // teinte multipliée par arbre (un peu moins de jaune sur les sapins), comme dans l'original
@@ -31,6 +32,7 @@ function impostorMaterial(info, texture) {
   const vues = [];
   for (const n of names) for (const v of info.sprites[n].vues) vues.push(new THREE.Vector4(...v));
   const mat = new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, alphaToCoverage: true });
+  queueMicrotask(() => burnable(mat, 'impostor')); // (après la mise en place de son propre shader)
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uVues = { value: vues };
     sh.uniforms.uTaille = { value: new THREE.Vector2(...info.taille) };
@@ -99,6 +101,7 @@ function prepareModels(gltf) {
         alphaTest: leaves ? Math.max(0.4, old.alphaTest || 0.5) : 0, side: leaves ? THREE.DoubleSide : THREE.FrontSide,
       });
       if (m.map) m.map.anisotropy = 4;
+      burnable(m, 'plant');
       pieces.push({ geo: g, mat: m });
     });
     // rayon au sol (hauteur 1) : 85 % des sommets sont plus près de l'axe

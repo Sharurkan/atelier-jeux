@@ -45,7 +45,13 @@ Licence : https://creativecommons.org/licenses/by/4.0/
   https://sketchfab.com/3d-models/sago-palm-game-ready-low-poly-baked-textures-85c86658224a4fe493f0f35091635555
   realiste.glb (cycas)
 
+"Zheltovsky volcano" — SebastianSosnowski
+  https://sketchfab.com/3d-models/zheltovsky-volcano-fbe039ada6544e1da210f38381d78e9a
+  volcan.glb (découpé, cratère creusé, textures réduites)
+
 === CC0 ===
+ambientCG — Rock 031 (roche-volcan.jpg), Gravel 024 (cendre-volcan.jpg) : roche et cendres du volcan
+ambientCG — Lava 001 (roche-lave.jpg, roche-lave-braise.jpg), Lava 004 (lave.jpg) : monde en lave du 3e tour
 Poly Haven — rochers (rock_moss_set_01, rock_07), fougère (fern_02) : realiste.glb
 Poly Haven — arbres photographiés sous 8 angles (Fir Tree 01, Island Tree 01, Jacaranda Tree, Tree Small 02,
   Pachira Aquatica 01, Calathea Orbifolia 01, Anthurium Botany 01) : arbres.webp + arbres.json

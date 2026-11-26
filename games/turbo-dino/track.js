@@ -9,6 +9,14 @@ const smooth = (t) => t * t * (3 - 2 * t);
  * Les repères (pt) sont des indices de points de contrôle : l'échantillon le plus proche est utilisé.
  * Convention : lateral > 0 = côté gauche (sens de la course).
  */
+/** Boîte non indexée (positions, couleurs) pour les meshOf du circuit. */
+function paintBox(w, h, d, x, y, z, color) {
+  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+  const c = new THREE.Color(color), pos = Array.from(g.attributes.position.array), col = [];
+  for (let k = 0; k < pos.length / 3; k++) col.push(c.r, c.g, c.b);
+  return { pos, col };
+}
+
 export function buildTrack(def, colors) {
   const pts = def.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
@@ -99,6 +107,41 @@ export function buildTrack(def, colors) {
       diplo[i] = 1;
       hill[i] = 4 * Math.pow(Math.sin((Math.PI * k) / diploLen), 0.8);
     }
+  }
+  // ---------- Looping + vrille (sur des rails, comme dans l'original) ----------
+  // Repère : g = distance parcourue sur les rails. Élan sur la route (on rejoint la voie de gauche),
+  // looping (le ruban se décale de gauche à droite pendant le tour), route, vrille (la route fait
+  // un tour complet sur elle-même autour d'un axe à AXE m au-dessus), route, puis on rend la main.
+  let rails = null;
+  const vrille = new Uint8Array(N);
+  if (def.rails) {
+    const RR = 8, VOIE = 3.6, ELAN = 14, AVANT = 12, LONGV = 40, AXE = 3.5, SORTIE = 10, DEMIR = 3.2;
+    const iR = at(def.rails.pt, def.rails.off);
+    const iB = (iR + Math.round(ELAN / step)) % N;
+    const iV = (iB + Math.round(AVANT / step)) % N;
+    const nV = Math.round(LONGV / step);
+    for (let k = 0; k <= nV; k++) vrille[(iV + k) % N] = 1;
+    const latLoop = (th) => VOIE * (1 - 2 * smooth(th / (Math.PI * 2)));
+    // longueur parcourue sur la boucle en fonction de θ (tableau, pour retrouver θ depuis g)
+    const K = 720, LEN = new Float32Array(K + 1);
+    for (let k = 1, pv = [0, VOIE, 0]; k <= K; k++) {
+      const th = (k / K) * Math.PI * 2;
+      const p = [RR * Math.sin(th), latLoop(th), RR * (1 - Math.cos(th))];
+      LEN[k] = LEN[k - 1] + Math.hypot(p[0] - pv[0], p[1] - pv[1], p[2] - pv[2]);
+      pv = p;
+    }
+    const LB = LEN[K];
+    const thetaOf = (g) => {
+      let a = 0, b = K;
+      while (b - a > 1) {
+        const m = (a + b) >> 1;
+        if (LEN[m] <= g) a = m;
+        else b = m;
+      }
+      return ((a + (g - LEN[a]) / Math.max(1e-6, LEN[b] - LEN[a])) / K) * Math.PI * 2;
+    };
+    rails = { iR, iB, iV, nV, RR, VOIE, ELAN, AVANT, LONGV, AXE, SORTIE, DEMIR, LB, latLoop, thetaOf,
+      total: ELAN + LB + AVANT + LONGV + SORTIE, roadLen: ELAN + AVANT + LONGV + SORTIE };
   }
   const height = new Float32Array(N); // route = colline + tremplin
   for (let i = 0; i < N; i++) height[i] = hill[i] + ramp[i];
@@ -342,6 +385,41 @@ export function buildTrack(def, colors) {
     group.add(new THREE.Mesh(wg, waterMat));
   }
 
+  // Looping et vrille : rubans à couleurs de sommets (route au milieu, bordures alternées)
+  if (rails) {
+    const pos = [], cols = [];
+    const { iB, iV, nV, RR, AXE, DEMIR, latLoop } = rails;
+    const tB = [-nz[iB], nx[iB]];
+    const ribbon = (A, B, wA, wB, k) => {
+      // A, B : centres ; wA, wB : vecteurs de largeur (unitaires) ; on découpe en 4 bandes
+      const bands = [[-1, -0.78], [-0.78, 0.78], [0.78, 1]];
+      bands.forEach(([u0, u1], bi) => {
+        const c = bi === 1 ? colors.road : (k >> 1) % 2 ? colors.kerbA : colors.kerbB;
+        const q = (C, w, u) => [C[0] + w[0] * u * DEMIR, C[1] + w[1] * u * DEMIR, C[2] + w[2] * u * DEMIR];
+        pushQuad(pos, cols, q(A, wA, u1), q(A, wA, u0), q(B, wB, u1), q(B, wB, u0), c);
+      });
+    };
+    // looping
+    const SEG = 72;
+    const loopPt = (th) => {
+      const l = latLoop(th), s = RR * Math.sin(th);
+      return [cx[iB] + tB[0] * s + nx[iB] * l, hill[iB] + RR * (1 - Math.cos(th)) + 0.04, cz[iB] + tB[1] * s + nz[iB] * l];
+    };
+    const wL = [nx[iB], 0, nz[iB]];
+    for (let k = 0; k < SEG; k++) ribbon(loopPt((k / SEG) * Math.PI * 2), loopPt(((k + 1) / SEG) * Math.PI * 2), wL, wL, k);
+    // vrille
+    const vPt = (k) => {
+      const i = (iV + k) % N, ph = Math.PI * 2 * smooth(k / nV);
+      const l = AXE * Math.sin(ph), y = hill[i] + AXE * (1 - Math.cos(ph)) + 0.04;
+      return { c: [cx[i] + nx[i] * l, y, cz[i] + nz[i] * l], w: [nx[i] * Math.cos(ph), Math.sin(ph), nz[i] * Math.cos(ph)] };
+    };
+    for (let k = 0; k < nV; k++) {
+      const a = vPt(k), b = vPt(k + 1);
+      ribbon(a.c, b.c, a.w, b.w, k);
+    }
+    meshOf(pos, cols, THREE.DoubleSide);
+  }
+
   // Piliers du pont (colonnes de pierre)
   // on ne garde que les piliers qui ne tombent pas sur la route du dessous
   const spots = [];
@@ -384,7 +462,13 @@ export function buildTrack(def, colors) {
   /** Demi-largeur où l'on peut rouler (barrières) : étroite sur le dos du diplodocus. */
   // entonnoir avant le diplodocus : la voie se resserre jusqu'à la largeur de sa tête
   const funnelLen = def.diplo ? Math.round(def.diplo.funnel / step) : 0;
+  const railFunnel = rails ? Math.round(30 / step) : 0;
   const limitAt = (i) => {
+    if (rails) {
+      // entonnoir de plots avant les rails : la voie se resserre jusqu'à la largeur du ruban
+      const before = (rails.iR - i + N) % N;
+      if (before <= railFunnel) return rails.DEMIR + 0.4 + (wallAt - rails.DEMIR - 0.4) * smooth(Math.min(1, before / (railFunnel * 0.7)));
+    }
     if (!def.diplo) return wallAt;
     if (diplo[i]) return def.diplo.ride;
     const before = (diploStart - i + N) % N;
@@ -453,6 +537,7 @@ export function buildTrack(def, colors) {
 
   return {
     N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
+    rails, vrille, railFunnel,
     diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
     aqua, aqStart, aqEnd, aquarium: aq, basinAt, waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,

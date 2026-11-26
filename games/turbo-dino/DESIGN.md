@@ -38,6 +38,9 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 ## Circuit et décor
 - Tracé en 8 (~1 090 m) : la ligne droite de départ passe sous un pont à 7 m, avec talus et piliers.
 - Traversée du lac : la ligne droite du haut s'arrête sur un tremplin au bord de l'eau ; un ptéranodon attrape chaque kart et le porte de l'autre côté (9 m de haut). Pendant la traversée du joueur, le mégalodon jaillit à la verticale, gueule ouverte, et ses mâchoires claquent juste sous le kart. La caméra recule et passe sous les ailes.
+- Looping (16 m) et vrille après la descente du pont : entonnoir de plots, puis chaque kart est pris sur des rails ; vue de côté sur le looping, petit coup de vitesse à la sortie.
+- Volcan réaliste de l'original (380 m de large, 140 m de haut) à l'ouest, hors du circuit : roche volcanique sombre et cendres plaquées sur le modèle, lave qui pulse dans le cratère, 7 coulées de lave qui suivent la vraie pente et défilent vers le bas, fumée.
+- Météorite : elle brille au loin pendant le 1er tour, tombe sur le volcan au 2e tour (boule de feu, flash, secousse, rochers sur la piste) ; au 3e tour une vague part du volcan et le monde passe en lave (sol en roche craquelée, mares de lave, arbres calcinés avec braises, ciel rouge, cendres).
 - Aquarium : la grande courbe autour du volcan descend en tranchée (-7 m) et passe dans un tunnel de verre d'environ 150 m au fond d'une cuve (eau à 8 m au-dessus du sol). Dans le tunnel : brouillard bleu, algues qui ondulent, coraux, 6 bancs de poissons, bulles, et un mosasaure géant (46 m) qui nage juste au-dessus de la voûte et accompagne le joueur tout le long, sans jamais sortir de la cuve.
 - 2 tremplins, 4 flèches turbo, 9 rangées de bonbons, rochers du volcan sur 4 zones à partir du tour 2.
 - Végétation réaliste reprise de l'original : jungle d'« imposteurs » (arbres Poly Haven photographiés sous 8 angles, 1 draw call pour toute la forêt), cycas, fougères et rochers scannés.
@@ -46,7 +49,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Décor vivant : troupeau de sauropodes derrière le lac, tricératops et stégosaures qui marchent, parasaurolophus au lac, 4 ptéranodons autour du volcan.
 - Les sauts du lac se déclenchent seulement quand le joueur regarde le lac (cône de vision + talus et pont qui cachent la vue).
 - Versions « loin » (3 fois moins de triangles) pour les troupeaux éloignés.
-- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `brachio.js` (porté de l'original), `diplodocus.js`, `models.js` (karts, bonbons, arbres).
+- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `brachio.js` (porté de l'original), `diplodocus.js`, `models.js` (karts, bonbons, arbres).
 - Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon) sur l'écran titre.
 
 ## Perf (mesurée)

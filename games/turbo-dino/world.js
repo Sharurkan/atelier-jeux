@@ -2,6 +2,7 @@
 // Tout est construit une fois au chargement ; le répété passe par InstancedMesh.
 import { THREE } from '@kit/three.js';
 import { paint, mergeGeometries } from './models.js';
+import { burnable } from './lava.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -22,7 +23,13 @@ const fbm = (x, z) => noise(x, z) * 0.55 + noise(x * 2.1, z * 2.1) * 0.3 + noise
  * spots : { volcano: {x, z, r}, lake: {x, z, r} }
  * veg : scène GLB des plantes (Quaternius, CC0)
  */
-export function buildWorld({ scene, track, look, rng, spots, veg }) {
+export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, volcanoTex }) {
+  // (textures chargées avant la course par main.js ; lues sans conversion sRGB, comme dans l'original)
+  for (const t of [volcanoTex.rock, volcanoTex.ash]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = 4;
+  }
   const { volcano, lake } = spots;
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3();
   const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
@@ -78,7 +85,9 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     g.computeVertexNormals();
-    scene.add(new THREE.Mesh(g, lambert()));
+    const groundMat = lambert();
+    burnable(groundMat, 'ground'); // devient roche volcanique au 3e tour
+    scene.add(new THREE.Mesh(g, groundMat));
   }
 
   // ---------- Lac ----------
@@ -100,65 +109,132 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
     scene.add(m);
   }
 
-  // ---------- Volcan ----------
-  const top = 46;
+  // ---------- Volcan : modèle réaliste « Zheltovsky volcano » (SebastianSosnowski, CC-BY 4.0), repris de l'original ----------
+  // 380 m de large, 140 m de haut ; le pied du modèle plonge sous le sol (pas de bord visible).
+  let top = 140, crater = { x: volcano.x, z: volcano.z, r: 25 }, volcanoModel = null;
   {
-    const g = new THREE.CylinderGeometry(9, volcano.r, top, 16, 6, true).translate(volcano.x, top / 2 - 1, volcano.z);
-    const p = g.attributes.position;
-    for (let v = 0; v < p.count; v++) {
-      const x = p.getX(v), y = p.getY(v), z = p.getZ(v);
-      if (y > top - 2) continue; // bord du cratère net
-      const k = 1 + (fbm(x * 0.15, z * 0.15 + y * 0.1) - 0.5) * 0.35;
-      p.setX(v, volcano.x + (x - volcano.x) * k);
-      p.setZ(v, volcano.z + (z - volcano.z) * k);
-    }
-    const ng = g.toNonIndexed();
-    const pp = ng.attributes.position;
-    const cols = new Float32Array(pp.count * 3);
-    const c0 = new THREE.Color(look.volcano), c1 = new THREE.Color(look.volcanoTop), c = new THREE.Color();
-    for (let v = 0; v < pp.count; v++) {
-      c.copy(c0).lerp(c1, smooth(pp.getY(v) / top));
-      cols[v * 3] = c.r;
-      cols[v * 3 + 1] = c.g;
-      cols[v * 3 + 2] = c.b;
-    }
-    ng.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    ng.deleteAttribute('uv');
-    ng.computeVertexNormals();
-    scene.add(new THREE.Mesh(ng, lambert({ flatShading: true })));
-  }
-  // lave du cratère + coulées (matériau sans lumière : elles brillent)
-  const lavaMat = new THREE.MeshBasicMaterial({ color: look.lava });
-  {
-    const parts = [new THREE.CircleGeometry(9.5, 16).rotateX(-Math.PI / 2).translate(volcano.x, top - 2, volcano.z)];
-    for (let f = 0; f < 5; f++) {
-      const a0 = (f / 5) * Math.PI * 2 + rng.range(-0.3, 0.3);
-      const pos = [];
-      const steps = 12;
-      for (let s = 0; s < steps; s++) {
-        const t0 = s / steps, t1 = (s + 1) / steps;
-        const ring = (t, side) => {
-          const r = 9 + (volcano.r - 9) * t * 0.92 + 0.6;
-          const a = a0 + Math.sin(t * 6 + f) * 0.08 + side * (0.05 + t * 0.06) / (1 + t);
-          return [volcano.x + Math.cos(a) * r, top - 1.5 - t * (top - 3) * 0.92, volcano.z + Math.sin(a) * r];
-        };
-        const A = ring(t0, -1), B = ring(t0, 1), C = ring(t1, -1), D = ring(t1, 1);
-        pos.push(...A, ...C, ...B, ...B, ...C, ...D);
+    const model = volcanoGltf.scene;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const old = o.material;
+      // comme dans l'original : la photo du modèle garde ses formes (ravines, arêtes), la couleur vient
+      // de photos de roche volcanique sombre (ambientCG Rock031) et de cendres (Gravel024) plaquées en triplanaire
+      o.material = new THREE.MeshLambertMaterial({ map: old.map ?? null, normalMap: old.normalMap ?? null });
+      if (old.normalMap) o.material.normalScale.copy(old.normalScale).multiplyScalar(1.3);
+      o.material.onBeforeCompile = (sh) => {
+        sh.uniforms.tRocheV = { value: volcanoTex.rock };
+        sh.uniforms.tCendre = { value: volcanoTex.ash };
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vMonde, vNormalMonde;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvNormalMonde = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vMonde, vNormalMonde;\nuniform sampler2D tRocheV, tCendre;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float lumP = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
+            vec3 nW = normalize(vNormalMonde + vec3(0.0, 1e-3, 0.0));
+            vec3 bw = abs(nW); bw *= bw; bw *= bw; bw /= max(bw.x + bw.y + bw.z, 1e-4);
+            vec3 det = texture2D(tRocheV, vMonde.zy / 11.0).rgb * bw.x + texture2D(tRocheV, vMonde.xz / 11.0).rgb * bw.y + texture2D(tRocheV, vMonde.xy / 11.0).rgb * bw.z;
+            vec3 det2 = texture2D(tRocheV, vMonde.xz / 63.0 + 0.4).rgb;
+            vec3 roche = det * (0.3 + 2.6 * lumP * lumP) * (0.7 + 2.0 * dot(det2, vec3(0.33)));
+            vec3 cendre = texture2D(tCendre, vMonde.xz / 6.0).rgb * (0.5 + lumP);
+            diffuseColor.rgb = mix(roche, cendre, clamp(smoothstep(0.78, 0.95, nW.y) * 0.7, 0.0, 1.0));`);
+      };
+      o.material.fog = false; // (le brouillard le blanchissait de loin)
+      if (o.material.map) o.material.map.anisotropy = 4;
+    });
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const sh = 380 / Math.max(size.x, size.z), sv = 140 / size.y;
+    model.scale.set(sh, sv, sh);
+    model.position.set(volcano.x, -2, volcano.z);
+    scene.add(model);
+    model.updateMatrixWorld(true);
+    volcanoModel = model;
+    // bord du cratère : sommets les plus hauts (centre et rayon)
+    const v = new THREE.Vector3(), pts = [];
+    let yMax = -Infinity;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const p = o.geometry.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld);
+        yMax = Math.max(yMax, v.y);
+        pts.push(v.x, v.y, v.z);
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      parts.push(g);
+    });
+    let sx = 0, sz = 0, n = 0;
+    for (let k = 0; k < pts.length; k += 3) if (pts[k + 1] > yMax - 7) { sx += pts[k]; sz += pts[k + 2]; n++; }
+    crater.x = sx / n;
+    crater.z = sz / n;
+    let sr = 0;
+    for (let k = 0; k < pts.length; k += 3) if (pts[k + 1] > yMax - 7) sr += Math.hypot(pts[k] - crater.x, pts[k + 2] - crater.z);
+    crater.r = sr / n;
+    top = yMax;
+  }
+  // lave du cratère (matériau sans lumière : elle brille, pulse avec l'éruption)
+  const lavaMat = new THREE.MeshBasicMaterial({ color: look.lava, fog: false });
+  {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(crater.r * 0.8, 24).rotateX(-Math.PI / 2).translate(crater.x, top - 6, crater.z), lavaMat);
+    scene.add(m);
+  }
+  // Coulées de lave sur les flancs (comme dans l'original) : depuis le bord du cratère, chaque coulée
+  // descend en suivant la plus forte pente du vrai relief (relevé par rayons sur le modèle) ; ruban
+  // texturé « Lava 004 » (ambientCG, CC0) qui défile vers le bas, sans lumière : il brille.
+  const flowTex = volcanoTex.lava.clone();
+  flowTex.wrapS = flowTex.wrapT = THREE.RepeatWrapping;
+  flowTex.colorSpace = THREE.SRGBColorSpace;
+  flowTex.needsUpdate = true;
+  const flowMat = new THREE.MeshBasicMaterial({ map: flowTex, color: '#ffffff', fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
+  {
+    const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+    const H = (x, z) => {
+      ray.set(from.set(x, 400, z), down);
+      const hit = ray.intersectObject(volcanoModel, true)[0];
+      return hit ? hit.point.y : -100;
+    };
+    // vers où regarde le circuit (les coulées sont surtout sur la face visible)
+    const toTrack = Math.atan2(oz - crater.z, ox - crater.x);
+    const pos = [], uv = [];
+    const flows = [-0.9, -0.45, -0.1, 0.3, 0.7, 1.15, 2.6];
+    for (let f = 0; f < flows.length; f++) {
+      let ang = toTrack + flows[f] + rng.range(-0.12, 0.12);
+      let r = crater.r * 0.95, x = crater.x + Math.cos(ang) * r, z = crater.z + Math.sin(ang) * r;
+      let y = H(x, z), s = 0, prev = null;
+      for (let k = 0; k < 70; k++) {
+        // pas suivant : la direction la plus en pente parmi 5 essais autour du cap
+        let best = null;
+        for (const da of [-0.5, -0.25, 0, 0.25, 0.5]) {
+          const a = ang + da, nx = x + Math.cos(a) * 4, nz = z + Math.sin(a) * 4, ny = H(nx, nz);
+          if (ny < -50) continue;
+          const score = y - ny - Math.abs(da) * 0.6; // préfère tout droit à pente égale
+          if (!best || score > best.score) best = { a, x: nx, z: nz, y: ny, score };
+        }
+        if (!best || best.y < 3) break;
+        ang += (best.a - ang) * 0.6;
+        const t = k / 70, half = 2 + t * 6 + Math.sin(k * 0.7 + f) * 0.8;
+        const px = -Math.sin(ang) * half, pz = Math.cos(ang) * half;
+        const cur = [x + px, y + 0.5, z + pz, x - px, y + 0.5, z - pz, s];
+        if (prev) {
+          pos.push(prev[0], prev[1], prev[2], prev[3], prev[4], prev[5], cur[0], cur[1], cur[2]);
+          pos.push(prev[3], prev[4], prev[5], cur[3], cur[4], cur[5], cur[0], cur[1], cur[2]);
+          uv.push(0, prev[6], 1, prev[6], 0, cur[6], 1, prev[6], 1, cur[6], 0, cur[6]);
+        }
+        prev = cur;
+        s += 4 / 14;
+        x = best.x;
+        z = best.z;
+        y = best.y;
+      }
     }
-    for (const g of parts) {
-      const m = new THREE.Mesh(g, lavaMat);
-      m.material.side = THREE.DoubleSide;
-      scene.add(m);
-    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    scene.add(new THREE.Mesh(g, flowMat));
   }
   // fumée : quelques boules grises qui montent et grossissent (1 draw call)
   const PUFFS = 10;
   const puffMesh = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(4, 1),
+    new THREE.IcosahedronGeometry(11, 1),
     new THREE.MeshLambertMaterial({ color: look.smoke, transparent: true, opacity: 0.55, flatShading: true }),
     PUFFS,
   );
@@ -258,6 +334,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
       mw.elements[14] -= np.z;
       const geo = o.geometry.clone().applyMatrix4(mw);
       const mat = o.material;
+      burnable(mat, 'plant');
       mat.side = THREE.DoubleSide;
       // couleurs de dessin animé adoucies (comme dans l'original) pour aller avec les plantes réalistes
       if (!mat.userData.soft) {
@@ -286,16 +363,18 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
   function update(dt, t, erupting) {
     const pulse = 0.8 + Math.sin(t * 2.3) * 0.2;
     lavaMat.color.set(look.lava).multiplyScalar(pulse + (erupting ? 0.3 : 0));
+    flowTex.offset.y -= dt * (erupting ? 0.5 : 0.18); // la lave coule vers le bas
+    flowMat.color.setScalar(0.9 + 0.25 * pulse + (erupting ? 0.4 : 0));
     for (let k = 0; k < PUFFS; k++) {
       const p = puffs[k];
       p.t += dt * (erupting ? 0.35 : 0.09);
       if (p.t > 1) p.t -= 1;
       const s = 0.6 + p.t * 2.4;
-      tmpV.set(volcano.x + Math.cos(p.a) * p.t * 10 + p.t * 18, top + p.t * 60, volcano.z + Math.sin(p.a) * p.t * 10);
+      tmpV.set(crater.x + Math.cos(p.a) * p.t * 25 + p.t * 50, top + p.t * 150, crater.z + Math.sin(p.a) * p.t * 25);
       puffMesh.setMatrixAt(k, tmpM.compose(tmpV, tmpQ.identity(), tmpS.setScalar(s)));
     }
     puffMesh.instanceMatrix.needsUpdate = true;
   }
 
-  return { heightAt, update, top, center: { x: ox, z: oz } };
+  return { heightAt, update, top, crater, center: { x: ox, z: oz } };
 }
