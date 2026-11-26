@@ -38,18 +38,20 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 ## Circuit et décor
 - Tracé en 8 (~1 090 m) : la ligne droite de départ passe sous un pont à 7 m, avec talus et piliers.
 - Traversée du lac : la ligne droite du haut s'arrête sur un tremplin au bord de l'eau ; un ptéranodon attrape chaque kart et le porte de l'autre côté (9 m de haut). Pendant la traversée du joueur, le mégalodon jaillit à la verticale, gueule ouverte, et ses mâchoires claquent juste sous le kart. La caméra recule et passe sous les ailes.
-- Aquarium : la grande courbe autour du volcan descend en tranchée (-7 m) et passe dans un tunnel de verre au fond d'un bassin (34 m côté extérieur). Dans le tunnel : brouillard bleu, algues qui ondulent, coraux, 6 bancs de poissons, bulles, et un mosasaure de 26 m qui nage à côté du joueur derrière la vitre, tout le long.
+- Aquarium : la grande courbe autour du volcan descend en tranchée (-7 m) et passe dans un tunnel de verre d'environ 150 m au fond d'une cuve (eau à 8 m au-dessus du sol). Dans le tunnel : brouillard bleu, algues qui ondulent, coraux, 6 bancs de poissons, bulles, et un mosasaure géant (46 m) qui nage juste au-dessus de la voûte et accompagne le joueur tout le long, sans jamais sortir de la cuve.
 - 2 tremplins, 4 flèches turbo, 9 rangées de bonbons, rochers du volcan sur 4 zones à partir du tour 2.
+- Végétation réaliste reprise de l'original : jungle d'« imposteurs » (arbres Poly Haven photographiés sous 8 angles, 1 draw call pour toute la forêt), cycas, fougères et rochers scannés.
 - Terrain vallonné à couleurs de sommets, lac avec nénuphars, volcan (coulées de lave, fumée), arche de côtes à l'arrivée.
-- 27 animaux animés (modèles réalistes texturés de l'original) : brachio géant de 18 m près du pont, troupeau de sauropodes derrière le lac, tricératops et stégosaures qui marchent, parasaurolophus qui boivent, T-rex qui rugit, meute de 5 raptors, mosasaure qui saute hors du lac, mégalodon (construit en code, ~18 m) dont l'aileron fend l'eau et qui jaillit gueule ouverte, 4 ptéranodons autour du volcan.
+- Scènes de dinos (reprises de l'original) : brachio géant debout au-dessus de la route juste après le départ, qui baisse le cou pour faire coucou ; diplodocus couché sur lequel on roule, tête en premier : la route se resserre entre des rochers jusqu'à la largeur de sa tête, puis une butte de terre fait monter sur son museau ; meute de 5 raptors qui court à côté du kart, foulée accordée à la vitesse ; T-rex géant au bord de la route qui rugit et se penche pour croquer le kart.
+- Décor vivant : troupeau de sauropodes derrière le lac, tricératops et stégosaures qui marchent, parasaurolophus au lac, 4 ptéranodons autour du volcan.
 - Les sauts du lac se déclenchent seulement quand le joueur regarde le lac (cône de vision + talus et pont qui cachent la vue).
 - Versions « loin » (3 fois moins de triangles) pour les troupeaux éloignés.
-- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin), `aquarium.js` (vie du bassin, mosasaure géant), `models.js` (karts, bonbons, arbres).
+- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `brachio.js` (porté de l'original), `diplodocus.js`, `models.js` (karts, bonbons, arbres).
 - Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon) sur l'écran titre.
 
 ## Perf (mesurée)
-- 65 à 90 draw calls, ~590 000 triangles (végétation instanciée + dinos), aucune ombre calculée.
-- `snap --perf` : 0,8 ms par frame en moyenne (p95 1 ms) côté CPU, surtout l'animation des squelettes.
+- 110 à 120 draw calls, ~1 060 000 triangles (jungle dense) (végétation instanciée + dinos), aucune ombre calculée.
+- `snap --perf` : 0,9 ms par frame en moyenne (p95 1,1 ms) côté CPU, surtout l'animation des squelettes.
 - Dinos animés seulement à moins de 280 m de la caméra.
 
 ## Moments de juice
@@ -58,7 +60,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 | Turbo | champ de vision qui s'ouvre, flammes, souffle |
 | T-rex | rugissement grave + secousse quand on passe devant |
 | Raptors | cris aigus quand la meute démarre à côté du kart |
-| Mosasaure | gerbe d'eau et plouf quand il sort du lac et y retombe |
+| Brachio | « hou-hou » grave quand il baisse la tête |
 | Mégalodon | sillage derrière l'aileron, saut gueule ouverte, grosse gerbe et plouf grave |
 | Aquarium | « bloup » étouffé et petites bulles en entrant, tout devient bleu |
 | Ptéranodon | cri aigu quand il attrape le kart, battements d'ailes rapides |
@@ -77,5 +79,5 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 
 ## Assets externes
 Repris de `mon-jeu-kart/public`, rangés dans `assets/` :
-- Dinos, mosasaure, ptéranodon : modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms affichés sur l'écran titre).
+- Dinos, mosasaure, ptéranodon, mégalodon : modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms affichés sur l'écran titre).
 - `jurassique.glb` (fougères, herbes, fleurs, champignons) : Quaternius, Stylized Nature MegaKit, CC0.

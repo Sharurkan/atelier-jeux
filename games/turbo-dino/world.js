@@ -1,7 +1,7 @@
 // Décor de l'île : terrain vallonné, lac, volcan (coulées + fumée), arche de départ, végétation.
 // Tout est construit une fois au chargement ; le répété passe par InstancedMesh.
 import { THREE } from '@kit/three.js';
-import { paint, mergeGeometries, treeGeometry, palmGeometry } from './models.js';
+import { paint, mergeGeometries } from './models.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -40,7 +40,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
   // plat près de la piste, vallonné au loin, creux sous le lac, se relève au pied du volcan
   function heightAt(x, z) {
     // bassin de l'aquarium : fond de sable ; tranchée : le terrain descend au niveau de la route
-    if (track.basinAt(x, z, 7).in) return track.floorY + 0.1; // (creusé un peu au-delà des murs : les margelles cachent la pente)
+    if (track.basinAt(x, z, 6).in) return track.floorY + 0.1; // (creusé un peu au-delà des murs : une bordure cache la pente)
     const nn = track.nearest(x, z);
     const hl = track.hill[nn.i];
     if (hl < -0.05 && nn.d < track.wallAt + 4) return hl - 0.6;
@@ -230,32 +230,18 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
     scene.add(m);
     return m;
   };
-  const flat = lambert({ flatShading: true });
-  instanced(treeGeometry(look.trunk, look.leaves, look.leaves2), flat, placeAll(260, 26, 220), [0.9, 1.9]);
-  instanced(palmGeometry(look.trunk, look.leaves2), flat, placeAll(70, 8, 50), [0.8, 1.3]);
-  // palmiers au bord du lac
-  {
-    const s = [];
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2 + rng.range(-0.15, 0.15), r = lake.r + rng.range(5, 10);
-      const x = lake.x + Math.cos(a) * r, z = lake.z + Math.sin(a) * r;
-      if (track.clearance(x, z) - track.wallAt > 4) s.push([x, z, heightAt(x, z)]);
-    }
-    instanced(palmGeometry(look.trunk, look.leaves2), flat, s, [0.9, 1.3]);
-  }
-  instanced(paint(new THREE.DodecahedronGeometry(1.2, 0), look.rock), flat, placeAll(120, 3, 120), [0.6, 2.6]);
+  // (arbres, cycas, rochers : végétation réaliste, voir vegetation.js)
 
   // Plantes Quaternius (fougères, herbes, fleurs, champignons) : beaucoup, près de la piste
   if (veg) {
     const kinds = {
-      Fern_1: [260, 1.5, 30, [1.2, 2.2]],
+      Fern_1: [160, 1.5, 30, [1.2, 2.2]],
       Grass_Common_Tall: [420, 1.2, 25, [1.2, 2.2]],
       Plant_1: [120, 2, 40, [1.5, 2.6]],
       Plant_1_Big: [80, 4, 60, [1.2, 2]],
       Flower_3_Group: [120, 1.2, 18, [1.2, 1.8]],
       Flower_4_Group: [120, 1.2, 18, [1.2, 1.8]],
       Mushroom_Common: [60, 3, 40, [1.2, 2.2]],
-      RockPath_Round_Small_1: [50, 1, 20, [1.5, 3]],
     };
     veg.updateMatrixWorld(true);
     veg.traverse((o) => {
@@ -273,6 +259,12 @@ export function buildWorld({ scene, track, look, rng, spots, veg }) {
       const geo = o.geometry.clone().applyMatrix4(mw);
       const mat = o.material;
       mat.side = THREE.DoubleSide;
+      // couleurs de dessin animé adoucies (comme dans l'original) pour aller avec les plantes réalistes
+      if (!mat.userData.soft) {
+        const hsl = mat.color.getHSL({});
+        mat.color.setHSL(hsl.h, hsl.s * 0.7, hsl.l * 0.92);
+        mat.userData.soft = true;
+      }
       // mêmes places, tailles et rotations pour les primitives d'un même modèle
       node.userData.spots ??= placeAll(k[0], k[1], k[2], 2).map((p) => [...p, rng.range(k[3][0], k[3][1]), rng.range(0, Math.PI * 2)]);
       instanced(geo, mat, node.userData.spots, k[3]);

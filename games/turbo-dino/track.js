@@ -70,8 +70,9 @@ export function buildTrack(def, colors) {
   // ---------- Relief : collines (toute la largeur) + tremplins (sur la route) ----------
   const hill = new Float32Array(N);
   for (let e = 0; e < def.elevation.length - 1; e++) {
-    const [p0, h0] = def.elevation[e], [p1, h1] = def.elevation[e + 1];
-    const i0 = ptIdx[p0], n = (ptIdx[p1] - i0 + N) % N;
+    // [repère, hauteur, décalage en m (facultatif)]
+    const [p0, h0, o0 = 0] = def.elevation[e], [p1, h1, o1 = 0] = def.elevation[e + 1];
+    const i0 = at(p0, o0), n = (at(p1, o1) - i0 + N) % N;
     for (let k = 0; k <= n; k++) hill[(i0 + k) % N] = h0 + (h1 - h0) * smooth(k / n);
   }
   const ramp = new Float32Array(N);
@@ -84,6 +85,19 @@ export function buildTrack(def, colors) {
       const i = (i0 + k) % N;
       ramp[i] = (k / n) * r.h;
       isRamp[i] = 1;
+    }
+  }
+  // Diplodocus couché : on roule sur son dos (pas de route, ni bordures, ni murs visibles ici).
+  // Bosse provisoire ; la vraie hauteur est relevée sur le modèle une fois chargé (setDiploHeights).
+  const diplo = new Uint8Array(N);
+  let diploStart = -1, diploLen = 0;
+  if (def.diplo) {
+    diploStart = at(def.diplo.pt, def.diplo.off);
+    diploLen = Math.round(def.diplo.len / step);
+    for (let k = 0; k <= diploLen; k++) {
+      const i = (diploStart + k) % N;
+      diplo[i] = 1;
+      hill[i] = 4 * Math.pow(Math.sin((Math.PI * k) / diploLen), 0.8);
     }
   }
   const height = new Float32Array(N); // route = colline + tremplin
@@ -106,7 +120,7 @@ export function buildTrack(def, colors) {
   for (let i = 0; i < N; i++) {
     if (hill[i] < 3) continue;
     for (let j = 0; j < N; j += 2) {
-      if (hill[j] > 1) continue;
+      if (hill[j] > 1 || diplo[i]) continue;
       if ((cx[i] - cx[j]) ** 2 + (cz[i] - cz[j]) ** 2 < (wallAt + 8) ** 2) {
         bridge[i] = 1;
         break;
@@ -178,7 +192,7 @@ export function buildTrack(def, colors) {
     const pos = [], cols = [];
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      if (gap[i] || gap[j]) continue;
+      if (gap[i] || gap[j] || diplo[i] || diplo[j]) continue;
       const start = i < 3;
       const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
       for (let b = 0; b < 8; b++) {
@@ -206,7 +220,7 @@ export function buildTrack(def, colors) {
     for (const side of [1, -1]) {
       for (let i = 0; i < N; i++) {
         const j = (i + 1) % N;
-        if (gap[i] || gap[j]) continue;
+        if (gap[i] || gap[j] || diplo[i] || diplo[j]) continue;
         const c = Math.floor(i / 6) % 2 ? colors.wallA : colors.wallB;
         for (let k = 0; k < prof.length - 1; k++) {
           const Q = (n, q) => P(n, side * (wallAt + prof[q][0]), hill[n] + prof[q][1]);
@@ -224,7 +238,7 @@ export function buildTrack(def, colors) {
     const out = wallAt + 0.8;
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      if (hill[i] < 0.05 && hill[j] < 0.05) continue;
+      if ((hill[i] < 0.05 && hill[j] < 0.05) || diplo[i] || diplo[j]) continue;
       if (bridgeWide[i]) {
         // flancs verticaux du tablier (épaisseur 1,2 m) et dessous
         for (const s of [1, -1]) {
@@ -257,7 +271,7 @@ export function buildTrack(def, colors) {
 
   // Tranchée (route sous le sol) : murs de soutènement + margelle qui cache le terrain creusé.
   // Aquarium : murs du bassin, surface de l'eau, voûte de verre au-dessus de la route.
-  const TUNNEL_H = 5.8, FLOOR = -9.6;
+  const TUNNEL_H = 5.8, FLOOR = -9.6, SURF = aq?.surface ?? -0.3;
   let waterMat = null;
   {
     const pos = [], cols = [];
@@ -270,9 +284,13 @@ export function buildTrack(def, colors) {
       if (hill[i] > -0.05 && hill[j] > -0.05) continue;
       if (aqua[i] && aqua[j]) {
         // bassin : parois extérieure et intérieure, margelles
+        // cuve : les murs montent au-dessus du sol jusqu'à la surface (l'eau est à SURF)
         for (const o of [s * aq.outer, -s * aq.inner]) {
-          wall(i, j, o, FLOOR, 0.05, FLOOR, 0.05, colors.basin);
-          flat(i, j, o, o + Math.sign(o) * 6, 0.07, colors.coping);
+          const so = Math.sign(o);
+          wall(i, j, o, FLOOR, SURF + 0.6, FLOOR, SURF + 0.6, colors.basin);
+          wall(i, j, o + so * 1.2, 0, SURF + 0.6, 0, SURF + 0.6, colors.basin);
+          flat(i, j, o, o + so * 1.2, SURF + 0.6, colors.coping);
+          flat(i, j, o + so * 1.2, o + so * 8, 0.06, colors.skirt); // cache le terrain creusé au pied
         }
         continue;
       }
@@ -284,9 +302,9 @@ export function buildTrack(def, colors) {
     // murs du bout du bassin, avec l'ouverture du tunnel
     if (aq) for (const i of [aqStart, aqEnd]) {
       const cross = (oA, oB, yTop, yBot) => pushQuad(pos, cols, P(i, oA, yTop), P(i, oB, yTop), P(i, oA, yBot), P(i, oB, yBot), colors.basin);
-      cross(s * out, s * aq.outer, 0.05, FLOOR);
-      cross(-s * aq.inner, -s * out, 0.05, FLOOR);
-      cross(-out, out, 0.05, hill[i] + TUNNEL_H);
+      cross(s * out, s * (aq.outer + 1.2), SURF + 0.6, FLOOR);
+      cross(-s * (aq.inner + 1.2), -s * out, SURF + 0.6, FLOOR);
+      cross(-out, out, SURF + 0.6, hill[i] + TUNNEL_H);
       cross(-out, out, hill[i] - 0.05, FLOOR);
     }
     meshOf(pos, cols, THREE.DoubleSide);
@@ -314,7 +332,7 @@ export function buildTrack(def, colors) {
     const s = aq.side;
     for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) {
       const j = (i + 1) % N;
-      const a = P(i, s * aq.outer, -0.3), b = P(i, -s * aq.inner, -0.3), c = P(j, s * aq.outer, -0.3), d = P(j, -s * aq.inner, -0.3);
+      const a = P(i, s * aq.outer, SURF), b = P(i, -s * aq.inner, SURF), c = P(j, s * aq.outer, SURF), d = P(j, -s * aq.inner, SURF);
       wpos.push(...a, ...b, ...c, ...b, ...d, ...c);
     }
     const wg = new THREE.BufferGeometry();
@@ -363,6 +381,32 @@ export function buildTrack(def, colors) {
     group.add(new THREE.Mesh(g, padMat));
   }
 
+  /** Demi-largeur où l'on peut rouler (barrières) : étroite sur le dos du diplodocus. */
+  // entonnoir avant le diplodocus : la voie se resserre jusqu'à la largeur de sa tête
+  const funnelLen = def.diplo ? Math.round(def.diplo.funnel / step) : 0;
+  const limitAt = (i) => {
+    if (!def.diplo) return wallAt;
+    if (diplo[i]) return def.diplo.ride;
+    const before = (diploStart - i + N) % N;
+    if (before > 0 && before <= funnelLen) return def.diplo.ride + (wallAt - def.diplo.ride) * smooth(Math.min(1, (before - 1) / (funnelLen * 0.6)));
+    return wallAt;
+  };
+  /** Hauteurs relevées sur le dos du modèle (une par échantillon de la zone). */
+  // + butte de terre devant le museau : on monte dessus pour arriver sur la tête
+  const moundLen = def.diplo ? Math.round(def.diplo.mound / step) : 0;
+  function setDiploHeights(h) {
+    for (let k = 0; k <= diploLen; k++) {
+      const i = (diploStart + k) % N;
+      hill[i] = h[k];
+      height[i] = h[k] + ramp[i];
+    }
+    for (let k = 1; k <= moundLen; k++) {
+      const i = (diploStart - k + N) % N;
+      hill[i] = h[0] * smooth(1 - k / moundLen);
+      height[i] = hill[i] + ramp[i];
+    }
+  }
+
   /** Distance d'un point (x, z) à la piste et hauteur de la piste à cet endroit. */
   const near = { d: 0, i: 0 };
   function nearest(x, z) {
@@ -409,6 +453,7 @@ export function buildTrack(def, colors) {
 
   return {
     N, step, length, cx, cz, nx, nz, ang, half, wallAt, height, hill, isRamp, bridge, gap, gapStart, gapEnd,
+    diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
     aqua, aqStart, aqEnd, aquarium: aq, basinAt, waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
     groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
   };

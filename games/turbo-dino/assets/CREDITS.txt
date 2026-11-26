@@ -27,7 +27,7 @@ Licence : https://creativecommons.org/licenses/by/4.0/
 
 "Brachiosaurus_AR card" — Zinaida.Kovrova
   https://sketchfab.com/3d-models/brachiosaurus-ar-card-751b32784e1a4ddd9c95aa88d7640ab7
-  sauropode-troupeau.glb, sauropode-troupeau-loin.glb
+  sauropode-troupeau.glb, sauropode-troupeau-loin.glb, diplodocus.glb (couché dans Blender)
 
 "Pteranodon (Animated)" — DogexorRexUwU
   https://sketchfab.com/3d-models/pteranodon-animated-7d7683df41d1405283f160e81a5dff1b
@@ -37,5 +37,16 @@ Licence : https://creativecommons.org/licenses/by/4.0/
   https://sketchfab.com/3d-models/mosasaurus-684754a2ad8c46aca0634326b53d1f04
   mosasaure.glb
 
+"Megalodon" — Sealife Fan 3
+  https://sketchfab.com/3d-models/megalodon-dc2b75f091964c26b05544f6a990e7ac
+  megalodon.glb (version textures 1024 px)
+
+"Sago Palm, Game ready, Low poly, baked textures." — Valykor
+  https://sketchfab.com/3d-models/sago-palm-game-ready-low-poly-baked-textures-85c86658224a4fe493f0f35091635555
+  realiste.glb (cycas)
+
 === CC0 ===
+Poly Haven — rochers (rock_moss_set_01, rock_07), fougère (fern_02) : realiste.glb
+Poly Haven — arbres photographiés sous 8 angles (Fir Tree 01, Island Tree 01, Jacaranda Tree, Tree Small 02,
+  Pachira Aquatica 01, Calathea Orbifolia 01, Anthurium Botany 01) : arbres.webp + arbres.json
 Quaternius — Stylized Nature MegaKit (version gratuite) : jurassique.glb

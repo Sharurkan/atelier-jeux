@@ -41,6 +41,7 @@ export const SPECIES = {
   trice: { file: 'triceratops-lp.glb', height: 3.6, relief: 0.25, root: 'Root001_01' },
   mosa: { file: 'mosasaure.glb', length: 16, relief: 1 },
   ptero: { file: 'pteranodon.glb', span: 13, relief: 1 },
+  mega: { file: 'megalodon.glb', length: 18, relief: 1 },
 };
 
 // Marche « sur place » : sur l'os racine, la composante de position qui varie le plus est figée.
@@ -81,7 +82,7 @@ function prepare(gltf, sp) {
   if (sp.root) for (const c of gltf.animations) if (c.name === 'Walk' || c.name === 'Run') inPlace(c, sp.root);
   if (sp.span) for (const c of gltf.animations) c.tracks = c.tracks.filter((t) => t.name.endsWith('.quaternion'));
   // mesure dans la pose de repos animée (la pose de liaison n'est pas debout sur le sol)
-  const pose = gltf.animations.find((a) => a.name === 'Idle' || a.name === 'Nager' || a.name === 'plane') ?? gltf.animations[0];
+  const pose = gltf.animations.find((a) => ['Idle', 'Nager', 'plane'].includes(a.name) || a.name.endsWith('|Swim')) ?? gltf.animations[0];
   const mixer = new THREE.AnimationMixer(gltf.scene);
   if (pose) mixer.clipAction(pose).play();
   mixer.setTime(sp.measure ?? 0);
@@ -110,13 +111,18 @@ export async function loadDinoModels(loader, url) {
 }
 
 /** Une copie animée. size : hauteur (dinos), longueur (mosasaure) ou envergure (ptéro), en m. */
-export function makeDino(m, size, rng) {
+export function makeDino(m, size, rng, center = false) {
   const model = cloneSkinned(m.scene);
   const sp = m.sp;
   const ref = sp.span ? m.size.x : sp.length ? Math.max(m.size.x, m.size.z) : m.size.y;
   const k = size / ref;
   model.scale.setScalar(k);
   model.position.y = sp.length || sp.span ? -((m.box.min.y + m.box.max.y) / 2) * k : -m.box.min.y * k;
+  if (center) {
+    // centré en largeur et en longueur (le brachio enjambe la route)
+    model.position.x = -((m.box.min.x + m.box.max.x) / 2) * k;
+    model.position.z = -((m.box.min.z + m.box.max.z) / 2) * k;
+  }
   model.rotation.y = sp.yaw ?? 0;
   const root = new THREE.Group();
   root.add(model);
@@ -146,8 +152,8 @@ export function makeDino(m, size, rng) {
  */
 export function createDinos({ scene, track, models, rng, place, spots, blobMat }) {
   const all = [];
-  const add = (key, size, x, z, ang, behaviour, anim = 'Idle') => {
-    const d = makeDino(models[key], size, rng);
+  const add = (key, size, x, z, ang, behaviour, anim = 'Idle', center = false) => {
+    const d = makeDino(models[key], size, rng, center);
     Object.assign(d, { x, z, y: 0, ang, behaviour, key });
     d.play(anim);
     d.desync();
@@ -161,8 +167,6 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   };
   const H = (key) => SPECIES[key].height;
 
-  // Brachio géant près du pont : il regarde passer les karts
-  add('sauro', 18, spots.giant.x, spots.giant.z, faceTrack(spots.giant.x, spots.giant.z), { type: 'idle' });
   // Troupeau de sauropodes de l'autre côté du lac (version allégée)
   for (let n = 0; n < 3; n++) {
     const a = spots.lakeAng + Math.PI + (n - 1) * 0.45;
@@ -189,16 +193,19 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
     add('para', H('para') * rng.range(0.9, 1.1), x, z, Math.atan2(spots.lake.x - x, spots.lake.z - z), { type: 'idle' }, n === 1 ? 'Eat' : 'Idle');
   }
   // T-rex au bord de la piste
-  const trex = add('trex', 8, spots.trex.x, spots.trex.z, faceTrack(spots.trex.x, spots.trex.z), { type: 'trex', roared: false, timer: 0 });
+  // (géant, au bord de la route : il se penche au-dessus et tente de croquer le kart)
+  const trex = (() => {
+    const i = spots.trexI, lat = spots.trexLat;
+    const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
+    return add('trex', 14, x, z, faceTrack(x, z), { type: 'trex', i, base: faceTrack(x, z), roared: false, clac: false, timer: 0, lean: 0 });
+  })();
   // Meute de raptors (cachés tant que le joueur n'est pas sur leur ligne droite)
   const pack = [];
   for (let n = 0; n < 5; n++) {
-    const d = add('raptor', 2.4, 0, 0, 0, { type: 'raptor', s: 0, lat: 0, speed: 0, active: false, k: n }, 'Run');
+    const d = add('raptor', 2.6, 0, 0, 0, { type: 'raptor', s: 0, lat: 0, speed: 0, active: false, k: n, off: [-2, 4, 9, -6, 14][n], peel: 0 }, 'Run');
     d.root.visible = false;
     pack.push(d);
   }
-  // Mosasaure dans le lac
-  const mosa = add('mosa', 16, spots.lake.x, spots.lake.z, 0, { type: 'mosa', phase: 0, jump: -1, wait: 4 }, 'Nager');
   // Ptéranodons autour du volcan
   for (let n = 0; n < 4; n++) {
     add('ptero', SPECIES.ptero.span * rng.range(0.85, 1.15), 0, 0, 0, {
@@ -221,7 +228,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   blobs.frustumCulled = false;
   scene.add(blobs);
 
-  const events = { roar: 0, raptors: 0, splash: 0, splashX: 0, splashZ: 0 };
+  const events = { roar: 0, raptors: 0, splash: 0, splashX: 0, splashZ: 0, clac: 0, coucou: 0 };
   let armed = true; // la meute repart à chaque passage sur sa ligne droite
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3();
   const UP = THREE.Object3D.DEFAULT_UP;
@@ -257,9 +264,11 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
       for (const d of pack) {
         const b = d.behaviour;
         b.active = true;
-        b.s = player.idx + 4 + b.k * 7 - 10 * (b.k % 2);
-        b.lat = (track.wallAt + 5 + (b.k % 3) * 2.5) * (b.k % 2 ? 1 : -1);
-        b.speed = 27 + b.k * 0.8;
+        // ils arrivent de derrière en courant, puis tiennent leur place à côté du kart
+        b.s = player.idx + player.f - 18 - b.k * 4;
+        b.lat = (track.wallAt + 3 + (b.k % 3) * 2.2) * (b.k % 2 ? 1 : -1);
+        b.speed = player.speed;
+        b.peel = 0;
         d.root.visible = true;
       }
     }
@@ -271,27 +280,65 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         d.z = b.cz + Math.sin(b.phase) * b.radius;
         d.ang = Math.atan2(-Math.sin(b.phase), Math.cos(b.phase));
       } else if (b.type === 'raptor' && b.active) {
+        // vitesse : celle du joueur, plus un rattrapage vers leur place (écart signé le plus court)
+        const ps = player.idx + player.f;
+        const gap = ((((ps + b.off - b.s) % N) + N * 1.5) % N) - N / 2;
+        if (!inSeg(player.idx)) b.peel += dt; // fin de la ligne droite : ils s'écartent et ralentissent
+        const want = b.peel > 0 ? player.speed * 0.5 : Math.max(6, player.speed + gap * 2.2);
+        b.speed += (want - b.speed) * Math.min(1, dt * 3);
         b.s += (b.speed * dt) / track.step;
-        const i = ((Math.floor(b.s) % N) + N) % N;
-        d.x = track.cx[i] + track.nx[i] * b.lat;
-        d.z = track.cz[i] + track.nz[i] * b.lat;
-        d.y = Math.max(0, track.hill[i] - Math.abs(b.lat) * 0.3);
-        d.ang = track.ang[i];
-        if (!inSeg(i)) {
+        if (b.peel > 0) b.lat += Math.sign(b.lat) * 7 * dt;
+        // position et cap interpolés entre deux échantillons : mouvement fluide
+        const fi = Math.floor(b.s), f = b.s - fi;
+        const i = ((fi % N) + N) % N, j = (i + 1) % N;
+        const nxs = track.nx[i] + (track.nx[j] - track.nx[i]) * f, nzs = track.nz[i] + (track.nz[j] - track.nz[i]) * f;
+        d.x = track.cx[i] + (track.cx[j] - track.cx[i]) * f + nxs * b.lat;
+        d.z = track.cz[i] + (track.cz[j] - track.cz[i]) * f + nzs * b.lat;
+        d.y = 0;
+        const a0 = track.ang[i];
+        d.ang = a0 + wrap(track.ang[j] - a0) * f + (b.peel > 0 ? Math.sign(b.lat) * -0.35 : 0);
+        // foulée accordée à la vitesse (les pattes ne glissent pas)
+        d.action.timeScale = Math.min(2.6, Math.max(0.5, b.speed / 11));
+        if (b.peel > 2.2) {
           b.active = false;
           d.root.visible = false;
         }
       } else if (b.type === 'trex') {
-        const dx = player.x - d.x, dz = player.z - d.z, dist = Math.hypot(dx, dz);
-        if (dist < 50) d.ang += wrap(Math.atan2(dx, dz) - d.ang) * Math.min(1, dt * 2);
-        if (!b.roared && dist < 46) {
+        // approche : échantillons avant son point de la route ; passé : échantillons après
+        const ahead = (b.i - player.idx + N) % N, after = (player.idx - b.i + N) % N;
+        const coming = ahead < 70, passed = after < 40;
+        if (coming && !b.roared && ahead < 55) {
           b.roared = true;
-          b.timer = 2.4;
-          d.play('Attack', 0.15);
+          b.timer = 3;
+          d.play('Attack', 0.15); // rugit, gueule ouverte
           events.roar++;
         }
+        // il se penche au-dessus de la route quand le kart arrive, CLAC au passage
+        const BITE_AT = 14; // échantillons avant le kart (~15 m) : la gueule claque devant lui, bien visible
+        const want = coming ? (ahead > BITE_AT ? Math.max(0, 1 - (ahead - BITE_AT) / 26) : Math.max(0, ahead / BITE_AT)) : 0;
+        b.lean += (want - b.lean) * Math.min(1, dt * 5);
+        if (coming && ahead <= BITE_AT && !b.clac) {
+          b.clac = true;
+          events.clac++;
+        }
+        // la tête suit le kart
+        const ai = (player.idx + 12) % N;
+        const target = coming || passed ? Math.atan2(track.cx[ai] - d.x, track.cz[ai] - d.z) : b.base;
+        d.ang += wrap(target - d.ang) * Math.min(1, dt * 3);
+        d.pitch = b.lean * 0.85; // penché au-dessus de la route, la tête vers le kart
         if (b.timer > 0 && (b.timer -= dt) <= 0) d.play('Idle');
-        if (dist > 90) b.roared = false;
+        if (!coming && !passed) b.roared = b.clac = false;
+      } else if (b.type === 'brachio') {
+        const ahead = (b.i - player.idx + N) % N, after = (player.idx - b.i + N) % N;
+        if (ahead < 75 && !b.waved) {
+          b.waved = true;
+          d.play('Eat', 0.8); // il baisse la tête vers la route : coucou !
+          events.coucou++;
+        }
+        if (after > 25 && after < 200 && b.waved) {
+          b.waved = false;
+          d.play('Idle', 1.2);
+        }
       } else if (b.type === 'mosa') {
         // nage en rond, le dos à fleur d'eau ; saute quand le joueur est assez près pour le voir
         const L = spots.lake;
@@ -354,5 +401,5 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   }
 
   const dbg = () => all.map((d) => [Math.round(d.x), Math.round(d.z), +d.y.toFixed(1), d.root.visible, d.key, d.current]);
-  return { update, render, events, trex, mosa, count: all.length, dbg, all };
+  return { update, render, events, trex, count: all.length, dbg, all };
 }

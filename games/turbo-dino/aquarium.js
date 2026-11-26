@@ -113,7 +113,8 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   });
 
   // ---------- Mosasaure géant ----------
-  const mosa = makeDino(mosaModel, 26, rng);
+  const MOSA_LEN = 46;
+  const mosa = makeDino(mosaModel, MOSA_LEN, rng); // géant : il passe au-dessus de la voûte
   mosa.play('Nager');
   scene.add(mosa.root);
   const ms = { s: len * 0.5, dir: 1, x: 0, y: -4, z: 0, ang: 0, t: 0 };
@@ -124,27 +125,33 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     const rel = (player.idx - track.aqStart + N) % N; // échantillons depuis l'entrée
     const coming = (track.aqStart - player.idx + N) % N; // échantillons avant l'entrée
     let target;
-    if (rel <= len) target = rel + 16 + Math.sin(t * 0.45) * 6;
+    if (rel <= len) target = rel + 34 + Math.sin(t * 0.45) * 5; // assez loin devant pour le voir en entier
     else if (coming < 70) target = 18 - coming * 0.15;
     else target = len * (0.5 + 0.42 * Math.sin(t * 0.05));
-    target = clamp(target, 8, len - 8);
+    // il reste entièrement dans la cuve : son centre ne s'approche pas des bouts à moins d'une demi-longueur
+    const halfS = (MOSA_LEN / 2 + 4) / track.step;
+    target = clamp(target, halfS, len - halfS);
     const vmax = (34 / track.step) * dt;
     const ds = clamp(target - ms.s, -vmax, vmax);
     if (Math.abs(ds) > vmax * 0.05) ms.dir = ds > 0 ? 1 : -1;
     ms.s += ds;
     ms.t += dt;
-    const i = (track.aqStart + Math.floor(ms.s)) % N;
-    const lat = (out + 6.5 + Math.sin(ms.t * 0.4) * 2.5) * side;
-    ms.x = track.cx[i] + track.nx[i] * lat;
-    ms.z = track.cz[i] + track.nz[i] * lat;
-    ms.y = track.hill[i] + 3.2 + Math.sin(ms.t * 0.7) * 1.2; // à mi-eau, à hauteur de la vitre
-    ms.ang = track.ang[i] + (ms.dir < 0 ? Math.PI : 0);
+    // position interpolée entre deux échantillons (mouvement fluide)
+    const f = ms.s - Math.floor(ms.s);
+    const i = (track.aqStart + Math.floor(ms.s)) % N, j = (i + 1) % N;
+    const lat = (6 + Math.sin(ms.t * 0.35) * 4) * side; // il ondule au-dessus du tunnel, sans toucher les murs de la cuve
+    const lx = track.cx[i] + (track.cx[j] - track.cx[i]) * f, lz = track.cz[i] + (track.cz[j] - track.cz[i]) * f;
+    ms.x = lx + track.nx[i] * lat;
+    ms.z = lz + track.nz[i] * lat;
+    ms.y = track.hill[i] + track.tunnelH + 9 + Math.sin(ms.t * 0.6) * 1.2; // bien au-dessus de la voûte, à mi-hauteur de la cuve
+    const a0 = track.ang[i], a1 = track.ang[j];
+    ms.ang = a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * f + (ms.dir < 0 ? Math.PI : 0);
     mosa.mixer.update(dt);
 
     // bulles qui montent
     for (const b of bub) {
       b.y += b.v * dt;
-      if (b.y > -0.6) b.y = track.floorY;
+      if (b.y > aq.surface - 0.5) b.y = track.floorY;
     }
   }
 

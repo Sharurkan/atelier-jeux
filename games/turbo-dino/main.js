@@ -14,6 +14,10 @@ import { buildWorld } from './world.js';
 import { createDinos, loadDinoModels } from './dinos.js';
 import { createMegalodon } from './megalodon.js';
 import { createAquarium } from './aquarium.js';
+import { placeDiplodocus } from './diplodocus.js';
+import { createBrachio } from './brachio.js';
+import { plantVegetation } from './vegetation.js';
+import treeAtlas from './assets/arbres.json'; // (importé : inclus dans le build)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
@@ -63,9 +67,8 @@ const LOOKS = {
     karts: ['#ff5d3a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
     ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
-    basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
+    skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347',
-    megaTop: '#4f5f6e', megaBelly: '#e9e4d8', megaDark: '#141414', megaTeeth: '#fff6e5', megaMouth: '#7a2a2a',
     bank: '#6f8a3a', bridge: '#b59a72', bridgeDark: '#6b5640', bone: '#f2e6c9', bannerBg: '#2a1e17', bannerFg: '#ffd23f',
   },
 };
@@ -82,17 +85,19 @@ const TRACK_DEF = {
   samples: 1000,
   width: 15,
   wall: 1.6,
-  elevation: [[7, 0], [9, 7], [11, 7], [13, 0], [14, -7], [16, -7], [17, 0]],
+  elevation: [[7, 0], [9, 7], [11, 7], [13, 0], [13, -7, 50], [16, -7, 30], [17, 0, 10]],
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
-  aquarium: { from: 14, fromOff: 12, to: 16, toOff: -8, outer: 34, inner: 12, side: 1 },
+  aquarium: { from: 13, fromOff: 58, to: 16, toOff: 24, outer: 38, inner: 14, side: 1, surface: 16 }, // cuve : l'eau monte à 16 m au-dessus du sol
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 30, len: 12, h: 1.4 }],
   pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 6, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
-  candies: [[1, 0], [3, -12], [6, -10], [8, 0], [10, 0], [12, 12], [14, 0], [16, 0], [17, 15]],
+  candies: [[1, 0], [6, 8], [6, -10], [8, 0], [10, 0], [12, 12], [14, 0], [16, 0], [17, 15]],
   // zones où les rochers peuvent tomber (entre deux repères, loin des tremplins)
   rockZones: [[6, 7], [9, 10], [11, 12], [17, 18]],
   raptors: [17, 2], // ligne droite où la meute court à côté du kart
+  // diplodocus couché : on roule sur son dos (ride = demi-largeur où l'on peut rouler)
+  diplo: { pt: 2, off: 30, len: 60, ride: 3.4, funnel: 55, mound: 12 },
 };
 
 // ---------- Mise en place ----------
@@ -125,7 +130,11 @@ const decoRng = createRng(7);
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
-const [dinoModels, veg] = await Promise.all([loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb'))]);
+const [dinoModels, veg, diploGltf, realGltf, treeInfo, treeTex] = await Promise.all([
+  loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('diplodocus.glb')), loader.loadAsync(url('realiste.glb')),
+  Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')),
+]);
+placeDiplodocus({ scene, track, gltf: diploGltf, dirt: LOOK.dirt });
 // volcan au cœur de la boucle sud-ouest, lac dans la boucle nord-est (taille selon la place libre)
 const spotIn = (x, z, margin, max) => ({ x, z, r: Math.min(max, track.clearance(x, z) - track.wallAt - margin) });
 const VOLCANO = spotIn(-72, -92, 14, 40);
@@ -157,9 +166,24 @@ const freeSpot = (minC, maxC) => {
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { giant: { x: 36, z: 42 }, trex: { x: -112, z: 24 }, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { trexI: track.at(6, 28), trexLat: -(track.wallAt + 2), lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
-const mega = createMegalodon({ scene, look: LOOK, lake: LAKE });
+// végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
+{
+  const herds = dinos.all.filter((d) => d.behaviour.type === 'circle').map((d) => d.behaviour);
+  const brI = track.at(0, 55);
+  const free = (x, z, r) => {
+    if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r + 6 + r) return false;
+    if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 4 + r) return false;
+    if (track.basinAt(x, z, 8).in) return false;
+    if (Math.hypot(x - track.cx[brI], z - track.cz[brI]) < 40) return false; // queue et cou du brachio
+    for (const h of herds) if (Math.hypot(x - h.cx, z - h.cz) < h.radius + 9) return false;
+    return true;
+  };
+  plantVegetation({ scene, track, rng: decoRng, heightAt: world.heightAt, free, info: treeInfo, texture: treeTex, realGltf, center: world.center });
+}
+const brachio = createBrachio({ scene, track, model: dinoModels.sauro, iAv: track.at(0, 55) });
+const mega = createMegalodon({ scene, lake: LAKE, model: dinoModels.mega, rng: decoRng });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega };
 const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1])];
@@ -378,7 +402,7 @@ function updateKart(k, dt, steerIn, turbo) {
   }
 
   // murs : rebond doux, le kart se remet dans le sens de la piste
-  const lim = track.wallAt - T.kartRadius;
+  const lim = track.limitAt(k.idx) - T.kartRadius;
   if (Math.abs(k.lat) > lim) {
     const s = Math.sign(k.lat), over = Math.abs(k.lat) - lim;
     k.x -= track.nx[k.idx] * s * over;
@@ -461,6 +485,7 @@ function startCarry(k) {
     game.events.grab++;
     game.stats.carried++;
     // le mégalodon vise le milieu de la traversée, quand le kart y passera
+    // il jaillit un peu devant le kart (bien visible de la caméra) au moment où le kart passe la moitié du lac
     const sMid = (k.carryS0 + k.carryS1) / 2, iMid = Math.floor(sMid) % N;
     const lat = k.carryLat0 * 0.5;
     mega.attack(track.cx[iMid] + track.nx[iMid] * lat, track.cz[iMid] + track.nz[iMid] * lat, track.ang[iMid] + Math.PI / 2,
@@ -484,6 +509,7 @@ function carryKart(k, dt) {
   k.steer = 0;
   k.air = true;
   k.vy = 0;
+  if (k.player) mega.follow(k.x + Math.sin(k.ang) * 9, k.z + Math.cos(k.ang) * 9); // devant : le kart passe au-dessus de la gueule
   if (u >= 1) {
     // lâché juste après la rive : petite chute, atterrissage normal
     k.carry = false;
@@ -523,7 +549,8 @@ function aiInput(k, dt) {
     const ahead = (rk.idx - k.idx + N) % N;
     if (ahead < 30 && Math.abs(ai.laneTarget - rk.lat) < 3) ai.laneTarget = rk.lat + (rk.lat > 0 ? -4 : 4);
   }
-  ai.lane = damp(ai.lane, ai.laneTarget, 1.2, dt);
+  if (track.diplo[(k.idx + 25) % N] || track.diplo[k.idx]) ai.laneTarget = 0;
+  ai.lane = damp(ai.lane, ai.laneTarget, track.diplo[k.idx] ? 4 : 1.2, dt);
   const look = 7 + k.speed * 0.45;
   const j = (k.idx + Math.round(look / track.step)) % N;
   const tx = track.cx[j] + track.nx[j] * ai.lane, tz = track.cz[j] + track.nz[j] * ai.lane;
@@ -686,6 +713,11 @@ function update(dt) {
   world.update(dt, game.t, game.erupt > 0);
   dinos.update(dt, player, camera, raptorSeg, karts);
   aquarium.update(dt, player, game.t);
+  brachio.update(dt, player);
+  if (brachio.events.coucou) {
+    dinos.events.coucou++;
+    brachio.events.coucou = 0;
+  }
   // entrée dans le tunnel de l'aquarium : « bloup » étouffé et petites bulles
   const inWater = game.underwater > 0.5;
   if (inWater !== game.wasUnderwater) {
@@ -728,7 +760,13 @@ function update(dt) {
     fxPos.set(f.x, -0.2, f.z);
     particles.burst({ position: fxPos, count: 2, colors: ['#ffffff', '#bfe9f5'], speed: [0.5, 1.5], lift: 1.2, lifeTime: [0.4, 0.8], gravity: -4 });
   }
-  de.roar = de.raptors = de.splash = 0;
+  if (de.clac) game.events.clac++; // le T-rex claque des mâchoires au-dessus du kart
+  if (de.coucou) {
+    // le brachio baisse la tête : grand « hou-hou » grave et doux
+    tone({ type: 'sine', freq: 180, to: 120, dur: 0.5, vol: 0.25 });
+    tone({ type: 'sine', freq: 200, to: 140, dur: 0.6, vol: 0.25, delay: 0.55 });
+  }
+  de.roar = de.raptors = de.splash = de.clac = de.coucou = 0;
   // bonbons qui reviennent
   for (const c of candies) if (!c.active && (c.t -= dt) <= 0) c.active = true;
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
@@ -870,7 +908,7 @@ let lastCenter = '';
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
 credits.className = 'td-credits';
-credits.textContent = 'Dinos 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika · Plantes : Quaternius (CC0)';
+credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
 document.body.appendChild(credits);
 let creditsShown = true;
 
@@ -1028,6 +1066,7 @@ const loop = startGame({
     volcanoR: Math.round(VOLCANO.r),
     lakeR: Math.round(LAKE.r),
     dinos: dinos.count,
+    trex: { lean: +dinos.trex.behaviour.lean.toFixed(2), ahead: (dinos.trex.behaviour.i - player.idx + N) % N },
     splashes: game.stats.splash,
     megaJumps: game.jumpLog,
     roars: game.stats.roar,
