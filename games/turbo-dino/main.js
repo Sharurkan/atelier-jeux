@@ -20,6 +20,7 @@ import { createBones } from './bones.js';
 import { placeTrunk } from './trunk.js';
 import { createBelly, INSIDE } from './belly.js';
 import { createDesert } from './desert.js';
+import { decorateTrunk } from './trunkdeco.js';
 import { water } from './water.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
@@ -107,7 +108,7 @@ const TRACK_DEF = {
   trunkZone: [7, 12], // (pont en tronc : portion haute entre ces repères)
   width: 15,
   wall: 1.6,
-  elevation: [[7, 0], [9, 12, -12], [11, 12], [11, 0, 52]], // (pont assez haut pour le tronc : la route du dessous passe sous lui)
+  elevation: [[7, 0], [9, 10, -12], [11, 10, -14], [11, 0, 25]], // (pont : la route du dessous passe sous le tronc ; redescendu à plat avant le tuyau de la mer)
   // looping + vrille sur des rails
   // aquarium : la grande courbe autour du volcan passe en tranchée, dans un tunnel de verre au fond d'un bassin
   // mer à l'ouest : le rivage passe par a et b ; le tuyau sort de la plage, fait le virage sous la mer et remonte
@@ -205,7 +206,7 @@ LAKE.seen = (ax, az, ay, bx, bz) => {
   };
 }
 // pont en tronc d'arbre : sur toute la portion haute du pont
-if (track.trunkFrom >= 0) placeTrunk({ scene, track, gltf: trunkGltf, from: track.trunkFrom, to: track.trunkTo });
+const trunkMesh = track.trunkFrom >= 0 ? placeTrunk({ scene, track, gltf: trunkGltf, from: track.trunkFrom, to: track.trunkTo }) : null;
 const world = buildWorld({ scene, track, look: LOOK, rng: decoRng, spots: { volcano: VOLCANO, lake: LAKE }, veg: veg.scene, volcanoGltf, volcanoTex: { rock: rockTex, ash: ashTex, lava: lavaTex } });
 // les effets (météorite, fumée, lave) partent du vrai cratère
 VOLCANO.x = world.crater.x;
@@ -227,10 +228,11 @@ const freeSpot = (minC, maxC) => {
 const TREX = { i: track.at(9, 40), lat: -(track.wallAt + 16), size: 24 }; // (loin du tronc : pieds et queue ne le touchent jamais)
 TREX.x = track.cx[TREX.i] + track.nx[TREX.i] * TREX.lat;
 TREX.z = track.cz[TREX.i] + track.nz[TREX.i] * TREX.lat;
+const trunkDeco = track.trunkFrom >= 0 ? decorateTrunk({ scene, track, trunkMesh, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf, from: track.trunkFrom, to: track.trunkTo }) : { perch: [] };
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexLean: 0.05, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexLean: 0.05, perch: trunkDeco.perch, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
 // végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
 {
@@ -1021,6 +1023,10 @@ function update(dt) {
     }
   }
   const de = dinos.events;
+  if (de.flap) {
+    de.flap = 0;
+    if (game.mode === 'race') tone({ noise: true, freq: 1400, to: 500, dur: 0.5, vol: 0.18 }); // (envol : battements d'ailes)
+  }
   if (de.roar) {
     game.stats.roar++;
     // rugissement : grondement grave + souffle, la caméra tremble

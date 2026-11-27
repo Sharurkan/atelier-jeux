@@ -223,6 +223,15 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
     }, n % 2 ? 'battement' : 'plane');
   }
 
+  // Ptéranodons posés sur le pont en tronc : ils s'envolent quand le joueur arrive
+  const perched = [];
+  for (const p of spots.perch ?? []) {
+    const d = add('ptero', 6.5 * rng.range(0.9, 1.1), p.x, p.z, p.ang, { type: 'perch', ...p, t: -1, dir: rng.sign() }, 'plane');
+    d.y = p.y;
+    d.action.timeScale = 0;
+    perched.push(d);
+  }
+
   // Meute qui traverse la route juste après le dernier tremplin : on saute par-dessus
   const crossers = [];
   if (spots.jumpI != null) {
@@ -243,7 +252,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   }
 
   // Ombres pastille (dinos au sol seulement)
-  const grounded = all.filter((d) => !['ptero', 'mosa', 'carrier'].includes(d.behaviour.type));
+  const grounded = all.filter((d) => !['ptero', 'mosa', 'carrier', 'perch'].includes(d.behaviour.type));
   /** L'échantillon i est-il sur le dernier tremplin (celui des raptors) ? */
   const overJump = (i) => {
     if (spots.jumpI == null) return false;
@@ -428,6 +437,32 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
             events.splash++;
             events.splashX = d.x;
             events.splashZ = d.z;
+          }
+        }
+      } else if (b.type === 'perch') {
+        // posé (ailes repliées, immobile) ; envol quand le joueur est à moins de 45 échantillons
+        const ahead = (b.i - player.idx + N) % N;
+        if (b.t < 0 && ahead < 45) {
+          b.t = 0;
+          d.play('battement', 0.15);
+          d.action.timeScale = 1.8;
+          events.flap = (events.flap || 0) + 1;
+        }
+        if (b.t >= 0) {
+          b.t += dt;
+          const k = b.t;
+          d.x = b.x + b.nx * b.dir * k * k * 4 + Math.sin(b.ang) * k * 9;
+          d.z = b.z + b.nz * b.dir * k * k * 4 + Math.cos(b.ang) * k * 9;
+          d.y = b.y + k * 6 + k * k * 2;
+          d.ang = b.ang + b.dir * Math.min(1.2, k * 0.8);
+          d.pitch = -0.3;
+          if (b.t > 9) d.root.visible = false;
+          if (ahead > 300 && ahead < 600) { // (loin derrière : il revient se poser pour le tour suivant)
+            b.t = -1;
+            d.x = b.x; d.z = b.z; d.y = b.y; d.ang = b.ang; d.pitch = 0;
+            d.root.visible = true;
+            d.play('plane');
+            d.action.timeScale = 0;
           }
         }
       } else if (b.type === 'ptero') {

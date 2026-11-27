@@ -45,9 +45,20 @@ export function createBones({ scene, track, look, rng, from, to, heightAt, isDes
       if (!isDesert(x, z) || avoid(x, z)) continue;
       if (track.clearance(x, z) - track.wallAt < F.lat[0] - 2) continue;
       if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 26)) continue;
+      const s = F.scale[0] + rng.next() * (F.scale[1] - F.scale[0]), a = rng.next() * 6.283;
+      // tout le squelette (de la tête au bout de la queue) doit rester loin de la route et dans le désert
+      const bb = md.geo.boundingBox, ca = Math.cos(a), sa = Math.sin(a);
+      let ok = true;
+      for (let q = 0; q <= 8 && ok; q++) {
+        const lz = (bb.min.z + (bb.max.z - bb.min.z) * (q / 8)) * s;
+        for (const lx of [bb.min.x * s, 0, bb.max.x * s]) {
+          const px = x + lx * ca + lz * sa, pz = z - lx * sa + lz * ca;
+          if (track.clearance(px, pz) - track.wallAt < 4 || avoid(px, pz) || !isDesert(px, pz)) { ok = false; break; }
+        }
+      }
+      if (!ok) continue;
       placed.push([x, z]);
-      const s = F.scale[0] + rng.next() * (F.scale[1] - F.scale[0]);
-      list.push({ x, z, s, a: rng.next() * 6.283, tilt: (rng.next() - 0.5) * 0.15 });
+      list.push({ x, z, s, a, tilt: (rng.next() - 0.5) * 0.15 });
     }
     if (!list.length) continue;
     const im = new THREE.InstancedMesh(md.geo, md.mat, list.length);

@@ -66,6 +66,7 @@ export function placeTrunk({ scene, track, gltf, from, to, thick = 6 }) {
   const yTop = yMax; // (tout le tronc sous la chaussée)
   const ky = thick / (yMax - yMin);
   const v = new THREE.Vector3();
+  const uvs = new Float32Array(cnt * 2), mossy = new Float32Array(cnt);
   for (let k = 0; k < cnt; k++) {
     const t = (U[k] - uMin) / (uMax - uMin);
     const EXT = 0.06, f = (t * (1 + 2 * EXT) - EXT) * n, i0 = Math.floor(f), fr = f - i0;
@@ -80,17 +81,84 @@ export function placeTrunk({ scene, track, gltf, from, to, thick = 6 }) {
     if (!outside && y > h - 1.4 && Math.abs(lat) < track.half + 1) y = h - 0.05 - Math.max(0, h - 1.4 - y) * 0.2 + (y - h) * 0.04;
     v.set(x + track.nx[ia] * lat, y, z + track.nz[ia] * lat);
     pos.setXYZ(k, v.x, v.y, v.z);
+    const yc = h - thick * 0.5, a = Math.atan2((y - yc) / (thick * 0.5), lat / W); // angle autour du tronc
+    uvs[k * 2] = ((from + f) * track.step) / 5;
+    uvs[k * 2 + 1] = (a * (W + thick) * 0.5) / 5;
+    mossy[k] = Math.max(0, Math.sin(a)) * (0.5 + 0.5 * Math.sin(f * 0.21 + a * 3)); // (mousse sur le haut des flancs)
   }
   pos.needsUpdate = true;
   // (les tangentes du fichier ne correspondent plus au tronc plié : sans elles, le relief est calculé à l'écran)
   for (const a of ['tangent', 'uv1', 'uv2', 'uv3']) if (geo.attributes[a]) geo.deleteAttribute(a);
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  // couleur : écorce, mousse verte par endroits sur les flancs
+  {
+    const col = new Float32Array(cnt * 3), c = new THREE.Color(), moss = new THREE.Color('#7f9a4a');
+    for (let k = 0; k < cnt; k++) {
+      c.setRGB(1, 1, 1).lerp(moss, Math.min(0.75, Math.max(0, mossy[k] - 0.35) * 2));
+      col.set([c.r, c.g, c.b], k * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   const m0 = mesh.material;
-  const mat = new THREE.MeshLambertMaterial({ map: m0.map ?? null, normalMap: m0.normalMap ?? null, color: m0.map ? '#ffffff' : m0.color, side: THREE.DoubleSide });
-  mat.color.multiplyScalar(1.7); // (la photo du tronc est très sombre)
-  if (mat.map) mat.map.anisotropy = 8;
+  // écorce générée (répétée, nette de près) ; un peu d'émissif pour que le dessous ne soit jamais noir
+  const bark = barkTexture();
+  const mat = new THREE.MeshLambertMaterial({ map: bark, vertexColors: true, side: THREE.DoubleSide, emissive: '#5a4634', emissiveMap: bark, emissiveIntensity: 0.6 });
+mat.color.multiplyScalar(1.15);
   const out = new THREE.Mesh(geo, mat);
   scene.add(out);
   return out;
+}
+
+/** Écorce de vieil arbre : sillons verticaux sombres, plaques, lichen. Répétable (bords raccordés). */
+function barkTexture() {
+  const W = 512, H = 512, cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#4e4033';
+  g.fillRect(0, 0, W, H);
+  let seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const wrap = (fn) => { for (const dx of [0, -W, W]) for (const dy of [0, -H, H]) fn(dx, dy); };
+  // fines fibres de bois le long du tronc (u = longueur), tons gris-brun variés
+  for (let k = 0; k < 2600; k++) {
+    const x = rnd() * W, y = rnd() * H, len = 20 + rnd() * 90, w = 1 + rnd() * 3.5;
+    const l = 55 + rnd() * 75, gr = rnd() * 14;
+    g.strokeStyle = `rgba(${l + 18 + gr},${l + 8 + gr},${l - 6},${0.25 + rnd() * 0.45})`;
+    g.lineWidth = w;
+    const bend = (rnd() - 0.5) * 6;
+    wrap((dx, dy) => {
+      g.beginPath();
+      g.moveTo(x + dx, y + dy);
+      g.quadraticCurveTo(x + dx + len / 2, y + dy + bend, x + dx + len, y + dy + bend * 0.3);
+      g.stroke();
+    });
+  }
+  // fentes profondes de l'écorce
+  for (let k = 0; k < 140; k++) {
+    const x = rnd() * W, y = rnd() * H, len = 30 + rnd() * 140;
+    g.strokeStyle = `rgba(18,12,8,${0.5 + rnd() * 0.4})`;
+    g.lineWidth = 1.5 + rnd() * 3;
+    wrap((dx, dy) => {
+      g.beginPath();
+      g.moveTo(x + dx, y + dy);
+      let yy = y + dy;
+      for (let xx = x + dx; xx < x + dx + len; xx += 10) { yy += (rnd() - 0.5) * 4; g.lineTo(xx, yy); }
+      g.stroke();
+    });
+  }
+  // lichen et mousse en petites taches
+  for (let k = 0; k < 220; k++) {
+    const r = rnd();
+    g.fillStyle = r < 0.4 ? 'rgba(150,160,110,0.35)' : r < 0.7 ? 'rgba(95,115,60,0.35)' : 'rgba(190,185,160,0.25)';
+    const x = rnd() * W, y = rnd() * H, s = 1 + rnd() * 5;
+    wrap((dx, dy) => { g.beginPath(); g.ellipse(x + dx, y + dy, s * 1.6, s, 0, 0, Math.PI * 2); g.fill(); });
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
