@@ -6,6 +6,8 @@
 import { THREE } from '@kit/three.js';
 
 const uTime = { value: 0 };
+/** Temps des vagues (partagé avec les reflets au fond du lac). */
+export const waterTime = uTime;
 
 /**
  * Matériau d'eau. `extra(sh)` permet d'ajouter un patch de shader en plus (ex : découpe de la mer).

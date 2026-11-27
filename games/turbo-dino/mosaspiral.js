@@ -7,8 +7,8 @@ import { THREE } from '@kit/three.js';
 export const SPIRAL = {
   length: 55, // m (le corps fait alors environ 8 m d'épaisseur)
   side: 30, // m : distance au centre du tuyau quand il nage à côté
-  radiusLat: 19.5, // m : demi-largeur de l'ellipse de la spirale (le tuyau fait 9,9 m de demi-largeur)
-  radiusUp: 11.5, // m : demi-hauteur de l'ellipse (la voûte monte à 5,8 m au-dessus de la route)
+  radiusLat: 20.5, // m : demi-largeur de l'ellipse de la spirale (le tuyau fait 9,9 m de demi-largeur)
+  radiusUp: 12.3, // m : demi-hauteur de l'ellipse (la voûte monte à 5,8 m au-dessus de la route)
   centerUp: 1.7, // m : centre de la spirale au-dessus de la route
   pitch: 75, // m de tuyau par tour (environ)
   ahead: 26, // m : la tête reste devant le joueur

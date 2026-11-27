@@ -183,15 +183,16 @@ export function createSeaLife({ scene, track, rng, heightAt, models, avoid = nul
     };
   }
   // ---------- tortues et raies : grands passages sous la route et le long du tuyau ----------
+  // (centre du cercle à plus de rayon + 5 m du tuyau : elles ne le traversent jamais)
   for (let n = 0; n < SEALIFE.tortue.count; n++) {
     const a = make('tortue');
     if (n === 0) crossing(a, crossI(), 3, 0.09, 40);
-    else { const s = besideSpot(6, 26); circle(a, s.x, s.z, 14, Math.min(SURF - 2.5, s.floor + 4), 0.06 * (n % 2 ? 1 : -1)); }
+    else { const s = besideSpot(14 + 5, 34); circle(a, s.x, s.z, 14, Math.min(SURF - 2.5, s.floor + 4), 0.06 * (n % 2 ? 1 : -1)); }
   }
   for (let n = 0; n < SEALIFE.raie.count; n++) {
     const a = make('raie');
     if (n < 2) crossing(a, crossI(), 4 + n, 0.11 + n * 0.03, 42);
-    else { const s = besideSpot(5, 24); circle(a, s.x, s.z, 12, s.floor + 2, 0.09 * (n % 2 ? 1 : -1)); }
+    else { const s = besideSpot(12 + 5, 32); circle(a, s.x, s.z, 12, s.floor + 2, 0.09 * (n % 2 ? 1 : -1)); }
   }
   // ---------- épave posée sur le fond, bien visible depuis le tuyau ----------
   if (models.epave) {

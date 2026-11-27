@@ -401,7 +401,9 @@ export function buildTrack(def, colors) {
         rpos.push(...a, ...b, ...c, ...b, ...d, ...c);
         ruv.push(0, v0, 1, v0, 0, v1, 1, v0, 1, v1, 0, v1);
       }
-      const k = covered[i] ? ((i >> 1) % 2 ? colors.flesh : colors.fleshDark) : (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
+      // (bordures couleur chair dans le T-rex, sauf les 14 derniers mètres : pas de bande rouge à la sortie)
+      const fleshKerb = covered[i] && ((i - belly.i0 + N) % N) * step < belly.len - 14;
+      const k = fleshKerb ? ((i >> 1) % 2 ? colors.flesh : colors.fleshDark) : (i >> 1) % 2 ? colors.kerbA : colors.kerbB;
       // (dans la gueule du T-rex : chaussée et bordures étroites, entre les crocs)
       const oi = roadOpen(i), oj = roadOpen(j);
       const hi2 = belly ? belly.mouth + (half - belly.mouth) * oi : half, hj2 = belly ? belly.mouth + (half - belly.mouth) * oj : half;

@@ -4,6 +4,7 @@ import { THREE } from '@kit/three.js';
 import { waterMaterial } from './water.js';
 import { paint, mergeGeometries } from './models.js';
 import { burnable } from './lava.js';
+import { groundDetail } from './ground.js';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -53,7 +54,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
 
   // ---------- Hauteur du terrain ----------
   // plat près de la piste, vallonné au loin, creux sous le lac, se relève au pied du volcan
-  let groundMesh = null;
+  let groundMesh = null, meshH = null;
   function heightAt(x, z) {
     // bassin de l'aquarium : fond de sable ; tranchée : le terrain descend au niveau de la route
     // mer : plage puis fond marin ; le volcan au large devient une île
@@ -93,7 +94,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     const size = 1000, seg = 140;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).translate(ox, 0, oz);
     const pos = g.attributes.position;
-    const cols = new Float32Array(pos.count * 3);
+    const cols = new Float32Array(pos.count * 3), soil = new Float32Array(pos.count);
     const cGrass = new THREE.Color(look.ground), cGrass2 = new THREE.Color(look.ground2), cDirt = new THREE.Color(look.dirt);
     const cSand = new THREE.Color(look.sand), c = new THREE.Color(), cSea = new THREE.Color(look.seabed);
     const cDesert = new THREE.Color(look.desertSand), cAsh = new THREE.Color(look.desertAsh);
@@ -105,8 +106,12 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       const n = fbm(x * 0.05, z * 0.05);
       c.copy(cGrass).lerp(cGrass2, smooth((n - 0.35) * 3));
       if (clear < 6) c.lerp(cDirt, 0.55 * Math.min(1, 1 - clear / 6)); // terre battue au bord de la piste
-      if (h < 0.2 && Math.hypot(x - lake.x, z - lake.z) < lake.r + 12) c.lerp(cSand, 0.85);
+      let sw = 0; // (poids « sable » : texture de sable au lieu d'herbe)
+      if (h < 0.2 && Math.hypot(x - lake.x, z - lake.z) < lake.r + 12) { c.lerp(cSand, 0.85); sw = 1; }
       if (h > 12) c.lerp(cDirt, smooth((h - 12) / 10) * 0.6);
+      if (track.basinAt(x, z, 22).in) sw = 1;
+      if (track.desertAt?.(x, z)) sw = 1;
+      soil[v] = sw;
       if (track.basinAt(x, z, 22).in) c.copy(cSand).lerp(cDirt, smooth(-h / 12) * 0.35).lerp(cSea, smooth((-h - 6) / 10) * 0.75); // plage et fond marin (plus sombre en profondeur)
       if (track.desertAt?.(x, z)) c.copy(cDesert).lerp(cAsh, smooth((fbm(x * 0.03, z * 0.03) - 0.35) * 2.5) * 0.7); // désert : sable et cendre
       cols[v * 3] = c.r;
@@ -114,17 +119,63 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       cols[v * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.setAttribute('aSoil', new THREE.BufferAttribute(soil, 1));
     g.computeVertexNormals();
     const groundMat = lambert();
+    groundDetail(groundMat, { lake, waterY: -0.35 });
     burnable(groundMat, 'ground'); // devient roche volcanique au 3e tour
     groundMesh = new THREE.Mesh(g, groundMat);
+    // hauteur réelle du maillage (triangles de la grille), pour trouver la vraie rive du lac
+    meshH = (x, z) => {
+      const gx = ((x - ox) / size + 0.5) * seg, gz = ((z - oz) / size + 0.5) * seg;
+      const ix = Math.min(seg - 1, Math.max(0, Math.floor(gx))), iz = Math.min(seg - 1, Math.max(0, Math.floor(gz)));
+      const fx = gx - ix, fz = gz - iz, Y = (i, j) => pos.getY(j * (seg + 1) + i);
+      const a = Y(ix, iz), b = Y(ix, iz + 1), c = Y(ix + 1, iz + 1), d = Y(ix + 1, iz);
+      return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz);
+    };
     scene.add(groundMesh);
   }
 
   // ---------- Lac ----------
+  // bord : eau turquoise peu profonde, ligne d'écume qui va et vient, bord adouci ; milieu plus sombre
+  const shallow = new THREE.Color(look.shallowWater);
+  // rive : pour 64 directions, distance au centre où le sol sort de l'eau (le bord du disque sinon)
+  const SHORE = 64, shoreR = new Float32Array(SHORE);
+  for (let k = 0; k < SHORE; k++) {
+    const a = (k / SHORE) * Math.PI * 2 - Math.PI;
+    let r = lake.r + 6;
+    while (r > 0 && meshH(lake.x + Math.cos(a) * r, lake.z + Math.sin(a) * r) > -0.35) r -= 0.2;
+    shoreR[k] = r;
+  }
+  const lakeShore = (sh) => {
+    sh.uniforms.uShore = { value: shoreR };
+    sh.fragmentShader = sh.fragmentShader.replace('uniform vec3 uSky, uDeep;', 'uniform vec3 uSky, uDeep;\nuniform float uShore[64];');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      {
+        vec2 dp = vWPos.xz - vec2(${lake.x.toFixed(1)}, ${lake.z.toFixed(1)});
+        float dl = length(dp), an = atan(dp.y, dp.x);
+        float fi = (an / 6.2832 + 0.5) * 64.0;
+        int i0 = int(floor(fi));
+        float sr = mix(uShore[i0 % 64], uShore[(i0 + 1) % 64], fract(fi));
+        float edge = sr - dl;
+        // eau colorée : bleu-vert profond au milieu, turquoise au bord (au lieu du reflet pâle du ciel) ;
+        // la lumière des vagues est gardée (luminance)
+        float lum = dot(outgoingLight, vec3(0.3, 0.45, 0.25));
+        vec3 base = mix(vec3(0.05, 0.36, 0.47), vec3(${shallow.r.toFixed(3)}, ${shallow.g.toFixed(3)}, ${shallow.b.toFixed(3)}), 1.0 - smoothstep(1.0, 12.0, edge));
+        outgoingLight = mix(outgoingLight, base * (0.45 + 0.85 * lum), 0.7);
+        float swash = 1.8 + 0.8 * sin(uTime * 0.9 + an * 3.0) + 0.45 * sin(an * 17.0 - uTime * 0.6);
+        float lace = 0.5 + 0.5 * sin(an * 41.0 + wh * 25.0 + uTime * 1.7);
+        diffuseColor.a *= mix(1.0, 0.55, 1.0 - smoothstep(0.5, 7.0, edge)); // (peu profond : on voit le fond)
+        float foam = (1.0 - smoothstep(0.0, swash, edge)) * smoothstep(-0.05, 0.4, edge) * (0.55 + 0.45 * lace);
+        foam += (1.0 - smoothstep(swash + 0.6, swash + 1.8, edge)) * smoothstep(swash + 0.1, swash + 0.6, edge) * 0.6 * lace;
+        outgoingLight = mix(outgoingLight, vec3(0.97, 1.0, 1.0), clamp(foam, 0.0, 1.0));
+        diffuseColor.a = max(diffuseColor.a, foam);
+      }
+      #include <opaque_fragment>`);
+  };
   const water = new THREE.Mesh(
     new THREE.CircleGeometry(lake.r + 6, 40).rotateX(-Math.PI / 2).translate(lake.x, -0.35, lake.z),
-    waterMaterial({ color: look.water, deep: look.deepWater, sky: new THREE.Color(look.sky).lerp(new THREE.Color('#bfe6f2'), 0.55), alpha: [0.72, 0.97] }),
+    waterMaterial({ color: look.water, deep: look.deepWater, sky: new THREE.Color(look.sky).lerp(new THREE.Color('#bfe6f2'), 0.55), alpha: [0.72, 0.97], extra: lakeShore }),
   );
   water.renderOrder = 1;
   scene.add(water);
@@ -155,8 +206,31 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }),
     FINS,
   );
-  finMesh.frustumCulled = foamMesh.frustumCulled = false;
-  scene.add(finMesh, foamMesh);
+  // sillages : traînées d'écume douce derrière chaque aileron (et derrière le mégalodon quand il fend l'eau)
+  const TRAIL = 14, MEGA_TRAIL = 18;
+  const wakeTex = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cv);
+  })();
+  const wakeMesh = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: wakeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    FINS * TRAIL + MEGA_TRAIL,
+  );
+  wakeMesh.renderOrder = 2;
+  const wakeCol = new THREE.Color();
+  for (let k = 0; k < wakeMesh.count; k++) wakeMesh.setColorAt(k, wakeCol.setScalar(0));
+  const megaWake = Array.from({ length: MEGA_TRAIL }, () => ({ x: 0, z: 0, age: 99 }));
+  let megaHead = 0, megaT = 0;
+  finMesh.frustumCulled = foamMesh.frustumCulled = wakeMesh.frustumCulled = false;
+  scene.add(finMesh, foamMesh, wakeMesh);
   const fins = Array.from({ length: FINS }, (_, n) => ({
     r: lake.r * (0.3 + n * 0.12), phase: rng.range(0, Math.PI * 2), speed: rng.range(0.25, 0.4) * (n % 2 ? 1 : -1), s: rng.range(0.9, 1.4),
   }));
@@ -406,7 +480,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
 
   // ---------- Animation du décor (visuel seulement) ----------
   const puffs = Array.from({ length: PUFFS }, (_, k) => ({ t: k / PUFFS, a: k * 2.4 }));
-  function update(dt, t, erupting) {
+  function update(dt, t, erupting, megaFin = null) {
     const pulse = 0.8 + Math.sin(t * 2.3) * 0.2;
     lavaMat.color.set(look.lava).multiplyScalar(pulse + (erupting ? 0.3 : 0));
     flowTex.offset.y -= dt * (erupting ? 0.5 : 0.18); // la lave coule vers le bas
@@ -431,6 +505,37 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, head + Math.PI);
       foamMesh.setMatrixAt(k, tmpM.compose(tmpV.set(x, -0.28, z), tmpQ, tmpS.set(f.s * 1.3, 1, f.s * (1.6 + 0.3 * Math.sin(t * 6 + k)))));
     }
+    // traînées des ailerons : points déjà parcourus sur leur cercle, qui s'élargissent et s'effacent
+    for (let k = 0; k < FINS; k++) {
+      const f = fins[k], sg = Math.sign(f.speed);
+      for (let j = 0; j < TRAIL; j++) {
+        const u = (j + 1) / TRAIL, ph = f.phase - sg * (j + 1) * (0.75 / f.r);
+        const x = lake.x + Math.cos(ph) * f.r, z = lake.z + Math.sin(ph) * f.r;
+        tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -ph);
+        const w = f.s * (1.1 + u * 2.6), n = k * TRAIL + j;
+        wakeMesh.setMatrixAt(n, tmpM.compose(tmpV.set(x, -0.3, z), tmpQ, tmpS.set(w, 1, f.s * 1.4)));
+        wakeMesh.setColorAt(n, wakeCol.setScalar(0.55 * (1 - u) * (0.8 + 0.2 * Math.sin(t * 7 + j))));
+      }
+    }
+    // mégalodon : un point d'écume toutes les 0,06 s tant que l'aileron fend l'eau
+    megaT -= dt;
+    if (megaFin && megaT <= 0) {
+      megaT = 0.06;
+      const p = megaWake[megaHead];
+      p.x = megaFin.x;
+      p.z = megaFin.z;
+      p.age = 0;
+      megaHead = (megaHead + 1) % MEGA_TRAIL;
+    }
+    for (let j = 0; j < MEGA_TRAIL; j++) {
+      const p = megaWake[j];
+      p.age += dt;
+      const u = Math.min(1, p.age / 1.1), n = FINS * TRAIL + j;
+      wakeMesh.setMatrixAt(n, tmpM.compose(tmpV.set(p.x, -0.3, p.z), tmpQ.identity(), tmpS.set(2 + u * 5, 1, 2 + u * 5)));
+      wakeMesh.setColorAt(n, wakeCol.setScalar(0.7 * (1 - u)));
+    }
+    wakeMesh.instanceMatrix.needsUpdate = true;
+    wakeMesh.instanceColor.needsUpdate = true;
     finMesh.instanceMatrix.needsUpdate = true;
     foamMesh.instanceMatrix.needsUpdate = true;
   }

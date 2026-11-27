@@ -78,7 +78,7 @@ const LOOKS = {
     dino: '#5f9b6b', dinoBelly: '#b9d98b', mountains: '#9a8a74', candyA: '#ff4f8b', candyB: '#ffd23f',
     karts: ['#ff5d3a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
-    ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
+    ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', shallowWater: '#5fd8cf', smoke: '#8a7d72', volcanoTop: '#3a2a22',
     skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#cfd9de', glassRoad: '#5fb4d6', glassLine: '#eaf8ff', glassSeam: '#9fc7d6', seabed: '#5e7a6e', lightRay: '#bfefff', seaRock: '#d6cdb6', glass: '#cdeffa', deepWater: '#1f6f96',
     desertSand: '#e2c38f', desertAsh: '#9c8a74', boneDark: '#a8957a',
     // ventre du T-rex couché (et le dehors du tunnel, couleur de sa peau : dos, ventre)
@@ -529,8 +529,6 @@ function updateKart(k, dt, steerIn, turbo) {
     k.vy = k.wasRamp ? k.speed * T.rampLift : 0;
     if (k.wasRamp) k.squash = 1.3;
     if (k.player && k.wasRamp && dinos.overJump(k.idx)) {
-      loop.timeScale = 0.5; // ralenti au-dessus de la meute
-      juice.after(0.5, () => (loop.timeScale = 1));
       game.events.raptorJump++;
     }
   } else k.y = ground;
@@ -869,9 +867,6 @@ function updateRocks(dt) {
 
 // ---------- Juice ----------
 function juiceFinish() {
-  // ralenti sur la ligne
-  loop.timeScale = 0.35;
-  juice.after(0.45, () => (loop.timeScale = 1));
   sfx.powerup();
   tone({ type: 'square', freq: 523, dur: 0.12, vol: 0.15, delay: 0.25 });
   tone({ type: 'square', freq: 659, dur: 0.12, vol: 0.15, delay: 0.37 });
@@ -985,7 +980,7 @@ function update(dt) {
   game.t += dt;
   // décor vivant (visuel) : fumée, lave, dinos
   if (game.erupt > 0) game.erupt -= dt;
-  world.update(dt, game.t, game.erupt > 0);
+  world.update(dt, game.t, game.erupt > 0, mega.events.wake ? mega.finPos() : null);
   water.tick(dt);
   seaDeco.update(dt);
   seaLife.update(dt, camera.position);

@@ -86,14 +86,17 @@ export function createBelly({ scene, track, look, gltf, center }) {
     return point(d, Math.cos(a) * W * b, Math.sin(a) * H * b, v);
   };
   let tube = null, skin = null;
+  const tmpC = new THREE.Color(), peauDedans = new THREE.Color(look.trexHide[1]).multiplyScalar(0.35);
   function buildTube() {
     const pos = [], col = [];
     const A = new THREE.Vector3(), Bv = new THREE.Vector3(), Cv = new THREE.Vector3(), D = new THREE.Vector3();
     const n = Math.ceil((LT - V.dGorge) / step);
     for (let k = 0; k < n; k++) {
       const d0 = V.dGorge + k * step, d1 = Math.min(LT, d0 + step);
+      // (sortie : la chair vire au ton sombre de l'intérieur de la peau, sans rebord rouge qui dépasse du corps)
+      const fin = doux(LT - 9, LT - 1, d0);
       for (let m = 0; m < M; m++) {
-        const c = couleurChair(k, m);
+        const c = tmpC.copy(couleurChair(k, m)).lerp(peauDedans, fin);
         ptParoi(d0, m, A); ptParoi(d1, m, Bv); ptParoi(d0, m + 1, Cv); ptParoi(d1, m + 1, D);
         for (const p of [A, Bv, Cv, Bv, D, Cv]) {
           pos.push(p.x, p.y, p.z);
