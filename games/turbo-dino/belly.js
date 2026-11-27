@@ -85,7 +85,7 @@ export function createBelly({ scene, track, look, gltf, center }) {
     const b = 1 + 0.035 * Math.sin(d * 0.9 + m * 1.7) + 0.025 * Math.sin(d * 2.3 - m * 3.1); // plis de chair
     return point(d, Math.cos(a) * W * b, Math.sin(a) * H * b, v);
   };
-  let tube = null;
+  let tube = null, skin = null;
   function buildTube() {
     const pos = [], col = [];
     const A = new THREE.Vector3(), Bv = new THREE.Vector3(), Cv = new THREE.Vector3(), D = new THREE.Vector3();
@@ -110,7 +110,7 @@ export function createBelly({ scene, track, look, gltf, center }) {
     group.add(tube);
     // dehors du tunnel couleur peau : là où il dépasse du corps (sous la gorge), on voit une gorge épaisse
     {
-      const top = new THREE.Color(look.trexHide[0]), low = new THREE.Color(look.trexHide[1]), c = new THREE.Color();
+      const top = new THREE.Color(look.trexHide[0]), low = new THREE.Color(look.trexHide[1]), c = new THREE.Color(), mouthCol = new THREE.Color(look.trexMouth);
       const pa = g.attributes.position, hc = new Float32Array(pa.count * 3);
       for (let k = 0; k < pa.count; k++) {
         const m = Math.floor(k / 6) % M; // (6 sommets par case, M cases par anneau)
@@ -120,8 +120,28 @@ export function createBelly({ scene, track, look, gltf, center }) {
       const hg = new THREE.BufferGeometry();
       hg.setAttribute('position', pa);
       hg.setAttribute('normal', g.attributes.normal);
+      // texture de la peau : chaque point du dehors prend les coordonnées de texture du point de peau le plus
+      // proche (sous la gorge, le tunnel se fond dans le cou au lieu de faire un bloc uni)
+      if (false && skin) { // (essai : texture de la peau voisine ; les coutures de la texture faisaient un patchwork)
+        const sp = skin.pos, su = skin.uv, ns = sp.length / 3, uv = new Float32Array(pa.count * 2);
+        for (let k = 0; k < pa.count; k++) {
+          const x = pa.getX(k), y = pa.getY(k), z = pa.getZ(k);
+          let best = Infinity, bi = 0;
+          for (let q = 0; q < ns; q++) {
+            const dx = sp[q * 3] - x, dy = sp[q * 3 + 1] - y, dz = sp[q * 3 + 2] - z, dd = dx * dx + dy * dy + dz * dz;
+            if (dd < best) { best = dd; bi = q; }
+          }
+          uv[k * 2] = su[bi * 2];
+          uv[k * 2 + 1] = su[bi * 2 + 1];
+          // dans la gueule ouverte : sombre, comme l'intérieur des joues
+          const dk = V.dGorge + Math.floor(k / (6 * M)) * step, mk = doux(V.dGorge + 9, V.dGorge + 16, dk);
+          c.setRGB(1, 1, 1).lerp(mouthCol, 1 - mk);
+          hc.set([c.r, c.g, c.b], k * 3);
+        }
+        hg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      }
       hg.setAttribute('color', new THREE.BufferAttribute(hc, 3));
-      group.add(new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide })));
+      group.add(new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ map: skin?.map ?? null, vertexColors: true, side: THREE.BackSide })));
     }
     // côtes blanches qui enjambent la route
     const ribs = [];
@@ -208,13 +228,51 @@ export function createBelly({ scene, track, look, gltf, center }) {
     for (let k = 1; k < ys.length; k++) if (ys[k] - ys[k - 1] > gapM) { gapM = ys[k] - ys[k - 1]; yF = ys[k - 1]; }
     const gape = gapM * S;
     topGorge = Math.min(9.2, Math.max(5.5, gape - 0.6));
+    // fond de la gueule (la gorge) : là où le vide entre les mâchoires se referme, sur l'axe.
+    // Le tunnel ne commence qu'ici : la gueule reste la vraie bouche du modèle.
+    {
+      const gapAt = (d0) => {
+        const yy = [];
+        for (let k = 0; k < n; k++) {
+          const d = (zS - pa.getZ(k)) * S;
+          if (Math.abs(d - d0) < 0.8 && Math.abs(pa.getX(k) - xm) * S < 1.5) yy.push((pa.getY(k) - yF) * S);
+        }
+        yy.sort((a, b) => a - b);
+        let g = 0;
+        for (let q = 1; q < yy.length; q++) if (yy[q] > -0.5) g = Math.max(g, yy[q] - Math.max(-0.5, yy[q - 1]));
+        return g;
+      };
+      let open = false, dG = 6;
+      for (let d = 2; d < 45; d += 0.5) {
+        const g = gapAt(d);
+        if (g > 4) open = true;
+        else if (open && g < 3) { dG = d; break; }
+      }
+      V.dGorge = dG;
+      V.dTube = dG + 5;
+      V.dJoint = dG + 12;
+      V.dLarge = dG + 18;
+      group.userData.gorge = dG;
+    }
     const side = ext; // la queue s'enroule côté extérieur du circuit
     const D = new Float32Array(n), Lt = new Float32Array(n), Y = new Float32Array(n);
+    const nrm = geo.attributes.normal, LT0 = L * 0.9; // (fin du tunnel estimée avant la mesure : le bassin)
     const v = new THREE.Vector3();
     for (let k = 0; k < n; k++) {
       D[k] = (zS - pa.getZ(k)) * S;
       Lt[k] = (pa.getX(k) - xm) * S * WS * side;
       Y[k] = (pa.getY(k) - yF) * S - 0.05;
+      const wI = doux(V.dGorge + 3, V.dGorge + 9, D[k]) * (1 - doux(LT0 - 4, LT0 + 2, D[k]));
+      if (wI > 0 && Y[k] > 0.2 && nrm) {
+        const { W, H } = paroi(D[k]), Wt = W + 1.3, Ht = H + 1.3;
+        const e = (Lt[k] / Wt) ** 2 + (Y[k] / Ht) ** 2;
+        const out = nrm.getX(k) * side * Lt[k] / (Wt * Wt) + nrm.getY(k) * Y[k] / (Ht * Ht); // (peau : normale vers le dehors)
+        if (e < 1 && out > 0) {
+          const kk = 1 + (1 / Math.sqrt(Math.max(e, 0.05)) - 1) * wI;
+          Lt[k] *= kk;
+          Y[k] *= kk;
+        }
+      }
       point(D[k], Lt[k], Y[k], v);
       pa.setXYZ(k, v.x, v.y, v.z);
     }
@@ -269,8 +327,8 @@ export function createBelly({ scene, track, look, gltf, center }) {
     track.belly.fit = (d) => (d < V.dGorge ? 99 : paroi(d).W - 1.4);
     // ce qui gêne la route
     const remove = (d, l, y) => {
-      if (d > -4 && d < V.dGorge + 2 && Math.abs(l) < B.mouth + 0.9 && y > -0.5 && y < 3.4) return true; // crocs dans la voie
-      if (d > LT - 1 && d < LT + 40 && Math.abs(l) < track.wallAt + 0.5 && y > -1 && y < 7.5) return true; // (rien ne pend dans la voie à la sortie)
+      if (d > -4 && d < V.dGorge + 3 && Math.abs(l) < B.mouth + 0.9 && y > -0.5 && y < 3.4) return true; // crocs dans la voie
+      if (d > LT + 0.5 && d < LT + 40 && Math.abs(l) < track.wallAt + 0.5 && y > -1 && y < 7.5) return true; // (rien ne pend dans la voie à la sortie)
       if (d < V.dGorge || d > LT + 0.5) return false;
       const { W, H } = paroi(d);
       return y > -0.5 && (l / W) ** 2 + (Math.max(0, y) / H) ** 2 < 1.02; // dans le tunnel
@@ -288,6 +346,20 @@ export function createBelly({ scene, track, look, gltf, center }) {
     const mat = new THREE.MeshLambertMaterial({ map: m0.map ?? null, color: m0.map ? '#ffffff' : m0.color, side: THREE.DoubleSide });
     if (mat.map) mat.map.anisotropy = 4;
     group.add(new THREE.Mesh(geo, mat));
+    // points de la peau (dehors du corps, au-dessus du sol) : servent à texturer le dehors du tunnel
+    {
+      const pos = [], uvs = [], uvA = geo.attributes.uv;
+      for (let k = 0; k < n; k++) {
+        if (Y[k] < -0.3 || !uvA) continue;
+        if (D[k] > V.dGorge && D[k] < LT) {
+          const { W, H } = paroi(D[k]);
+          if ((Lt[k] / W) ** 2 + (Math.max(0, Y[k]) / H) ** 2 < 1.1) continue; // (pas l'intérieur de la bouche)
+        }
+        pos.push(pa.getX(k), pa.getY(k), pa.getZ(k));
+        uvs.push(uvA.getX(k), uvA.getY(k));
+      }
+      skin = { pos: Float32Array.from(pos), uv: Float32Array.from(uvs), map: mat.map };
+    }
     group.userData.gape = gape;
     group.userData.scale = S;
   }

@@ -77,7 +77,7 @@ const LOOKS = {
     skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
     desertSand: '#e2c38f', desertAsh: '#9c8a74', boneDark: '#a8957a',
     // ventre du T-rex couché (et le dehors du tunnel, couleur de sa peau : dos, ventre)
-    trexHide: ['#46676c', '#c8bc98'],
+    trexHide: ['#46676c', '#c8bc98'], trexMouth: '#5a1a22',
     flesh: '#9c2238', fleshLight: '#c23a58', fleshDark: '#6a1428', fleshPink: '#e0708a', fleshGlow: '#2a0610', bellyFog: '#3d0c18',
     bellyGlow: ['#b2f2bb', '#ffec99', '#ffc9c9', '#d0bfff'],
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
@@ -112,7 +112,7 @@ const TRACK_DEF = {
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
   // T-rex couché dans le désert : on entre par sa gueule (voie étroite entre les crocs), on ressort sous sa queue
-  belly: { pt: 5, off: 40, len: 66, funnel: 30, mouth: 4.4, wideFrom: 13, wideTo: 30 },
+  belly: { pt: 5, off: 30, len: 88, funnel: 30, mouth: 4.4, wideFrom: 13, wideTo: 30 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
   pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 8, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
   candies: [[1, 0], [6, 8], [6, -10], [8, 0], [5, 30], [7, 0], [14, 0], [16, 0], [2, 20]],
