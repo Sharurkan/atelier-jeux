@@ -16,6 +16,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Aide au volant : sans appui, le kart se remet doucement dans le sens de la piste.
 
 ## Règles
+- Avant la course : on choisit son pilote (la famille : Viggo, Harry, Maman, Bryan, Mamy) puis son kart (fusée, dino, pompiers, licorne, baignoire, classique), le kart tourne en 3D derrière ; choix mémorisé. Les 4 adversaires prennent les autres pilotes et karts. Repris de l'original (`karts.js`, `picker.js`).
 - Score : place à l'arrivée (5 karts), temps total, record du meilleur temps.
 - Défaite : aucune. On finit toujours la course. 5e = « Encore une ! ».
 - Difficulté qui monte : tour 1 calme, tour 2 des rochers tombent du volcan sur la piste, tour 3 les adversaires roulent au maximum.
@@ -58,7 +59,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Décor vivant : troupeau de sauropodes derrière le lac, tricératops et stégosaures qui marchent, parasaurolophus au lac, 4 ptéranodons autour du volcan.
 - Les sauts du lac se déclenchent seulement quand le joueur regarde le lac (cône de vision + talus et pont qui cachent la vue).
 - Versions « loin » (3 fois moins de triangles) pour les troupeaux éloignés.
-- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `brachio.js` (porté de l'original), `tentacles.js`, `nests.js`, `bones.js`, `trunk.js`, `models.js` (karts, bonbons, arbres).
+- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `brachio.js` (porté de l'original), `tentacles.js`, `nests.js`, `bones.js`, `trunk.js`, `karts.js` (karts et pilotes de l'original), `picker.js` (écran de choix), `models.js` (bonbons, arbres).
 - Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon) sur l'écran titre.
 
 ## Perf (mesurée)

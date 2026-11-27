@@ -41,30 +41,6 @@ export function paint(geo, color) {
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 
-/** Kart tourné vers +Z, posé sur y = 0. colors : { body, accent, suit, helmet, dark, tire } */
-export function kartGeometry(c) {
-  const parts = [
-    box(1.5, 0.3, 2.3, 0, 0.42, 0, c.body), // châssis
-    box(1.1, 0.26, 0.7, 0, 0.38, 1.35, c.body), // nez
-    box(1.7, 0.12, 0.35, 0, 0.32, 1.72, c.accent), // pare-chocs avant
-    box(1.0, 0.55, 0.18, 0, 0.82, -0.62, c.dark), // dossier
-    box(1.9, 0.1, 0.45, 0, 1.18, -1.15, c.accent), // aileron
-    box(0.1, 0.5, 0.1, 0.55, 0.9, -1.1, c.dark),
-    box(0.1, 0.5, 0.1, -0.55, 0.9, -1.1, c.dark),
-    paint(new THREE.CylinderGeometry(0.3, 0.34, 0.55, 8).translate(0, 0.84, -0.25), c.suit), // pilote
-    paint(new THREE.SphereGeometry(0.36, 10, 8).translate(0, 1.38, -0.22), c.helmet), // casque
-    box(0.5, 0.16, 0.2, 0, 1.38, 0.08, c.dark), // visière
-    paint(new THREE.TorusGeometry(0.22, 0.05, 5, 10).rotateX(-0.9).translate(0, 0.92, 0.35), c.dark), // volant
-  ];
-  const wheel = new THREE.CylinderGeometry(0.38, 0.38, 0.34, 10).rotateZ(Math.PI / 2);
-  for (const [x, z, r] of [[0.85, 0.85, 0.34], [-0.85, 0.85, 0.34], [0.88, -0.8, 0.4], [-0.88, -0.8, 0.4]]) {
-    parts.push(paint(wheel.clone().scale(1, r / 0.38, r / 0.38).translate(x, r, z), c.tire));
-  }
-  const g = mergeGeometries(parts);
-  g.computeVertexNormals();
-  return g;
-}
-
 /** Bonbon emballé (boule + deux papillotes). */
 export function candyGeometry(main, wrap) {
   const g = mergeGeometries([

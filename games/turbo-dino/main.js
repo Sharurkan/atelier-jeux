@@ -9,7 +9,7 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { buildTrack } from './track.js';
-import { kartGeometry, candyGeometry, blobTexture, paint, mergeGeometries } from './models.js';
+import { candyGeometry, blobTexture, paint, mergeGeometries } from './models.js';
 import { buildWorld } from './world.js';
 import { createDinos, loadDinoModels } from './dinos.js';
 import { createMegalodon } from './megalodon.js';
@@ -30,6 +30,8 @@ import { plantVegetation } from './vegetation.js';
 import { initLava, resetLava, startLava, updateLava, LAVA } from './lava.js';
 import { createMeteorite } from './meteorite.js';
 import treeAtlas from './assets/arbres.json'; // (importé : inclus dans le build)
+import { PILOTES, KARTS, loadKartAssets, buildKart, setKartTime } from './karts.js';
+import { createPicker } from './picker.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
@@ -138,7 +140,8 @@ const ui = createUI();
 const bellyFogColor = new THREE.Color(LOOK.bellyFog);
 const skyColor = new THREE.Color(LOOK.sky), deepColor = new THREE.Color(LOOK.deepWater), lavaSkyColor = new THREE.Color(LOOK.lavaSky);
 const particles = createParticles3D(scene, { max: 1500, size: 0.35 });
-createTouchControls({ left: ['left', 'right'], right: ['action'], labels: { action: 'TURBO' } });
+// une flèche de chaque côté (un pouce chacun), le turbo au-dessus de la flèche droite
+createTouchControls({ left: ['left'], right: ['action', 'right'], labels: { action: 'TURBO' } });
 
 const track = buildTrack(TRACK_DEF, LOOK);
 scene.add(track.group);
@@ -161,12 +164,13 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
 const texLd = new THREE.TextureLoader();
-const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf, skelTrex, skelTrice, seaGltfs] = await Promise.all([
+const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf, skelTrex, skelTrice, seaGltfs, kartAssets] = await Promise.all([
   loader.loadAsync(url('tronc.glb')), loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
   Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')), loader.loadAsync(url('volcan.glb')),
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
   loader.loadAsync(url('trex-couche.glb')), loader.loadAsync(url('squelette-trex.glb')), loader.loadAsync(url('squelette-trice.glb')),
   Promise.all(['pieuvre', 'poissons', 'meduse', 'tortue', 'raie', 'epave', 'algue', 'corail'].map((k) => loader.loadAsync(url('mer-' + k + '.glb')))),
+  loadKartAssets(loader, url),
 ]);
 // volcan réaliste géant à l'ouest, hors du circuit (r : rayon de son pied) ; lac dans la boucle nord-est
 const VOLCANO = { x: 420, z: -10, r: 165 }; // (à l est, dans les terres : la mer reste libre à l ouest)
@@ -328,14 +332,18 @@ blobs.frustumCulled = false;
 scene.add(blobs);
 
 // ---------- Karts ----------
-const kartMat = lambert({ flatShading: true });
-const NAMES = ['Toi', 'Rex', 'Ptéra', 'Tricé', 'Stégo'];
-const karts = LOOK.karts.map((body, n) => {
-  const geo = kartGeometry({ body, accent: n === 0 ? PAL.secondary : '#fff6e5', suit: n === 0 ? PAL.accent : body, helmet: n === 0 ? PAL.secondary : '#fff6e5', dark: PAL.bg, tire: '#2a2420' });
-  const mesh = new THREE.Mesh(geo, kartMat);
+// pilotes et karts de Super Kart Famille : le joueur choisit (mémorisé), les autres prennent le reste
+const choice = {
+  pilot: params.get('pilote') ?? store.get('pilote', PILOTES[0].id),
+  kart: params.get('kart') ?? store.get('kart', KARTS[0].id),
+};
+if (!PILOTES.some((p) => p.id === choice.pilot)) choice.pilot = PILOTES[0].id;
+if (!KARTS.some((k) => k.id === choice.kart)) choice.kart = KARTS[0].id;
+const karts = [0, 1, 2, 3, 4].map((n) => {
+  const mesh = new THREE.Group(); // (contient le kart habillé : voir dressKarts)
   scene.add(mesh);
   return {
-    n, name: NAMES[n], player: n === 0, mesh,
+    n, name: '', player: n === 0, mesh, rig: null, pilot: '', kartType: '', roll: 0,
     x: 0, z: 0, y: 0, vy: 0, ang: 0, speed: 0, steer: 0, idx: 0, lat: 0, f: 0, lap: 0,
     air: false, wasRamp: false, spin: 0, boostT: 0, gauge: 0, driftT: 0, driftLvl: 0,
     wallCd: 0, padCd: 0, turboCd: 0, factor: 1, pushX: 0, pushZ: 0, finished: false, time: 0,
@@ -822,7 +830,53 @@ function aiInput(k, dt) {
 }
 const aiOut = { steer: 0, turbo: false };
 // vu du ventre du T-rex : seulement la route, les karts, les bonbons, les effets et le sol (tout le reste est caché)
-for (const o of [track.group, blobs, candyMesh, particles.points, three.hemi, three.sun, world.ground, ...karts.map((k) => k.mesh)]) o?.traverse((c) => c.layers.enable(INSIDE));
+for (const o of [track.group, blobs, candyMesh, particles.points, three.hemi, three.sun, world.ground]) o?.traverse((c) => c.layers.enable(INSIDE));
+
+/** Habille les karts selon le choix du joueur (les adversaires prennent les autres pilotes et karts). */
+function dressKarts() {
+  const pilots = [choice.pilot, ...PILOTES.map((p) => p.id).filter((id) => id !== choice.pilot)];
+  const types = [choice.kart, ...KARTS.map((k) => k.id).filter((id) => id !== choice.kart)];
+  karts.forEach((k, n) => {
+    if (k.pilot === pilots[n] && k.kartType === types[n]) return;
+    if (k.rig) k.mesh.remove(k.rig.group);
+    k.pilot = pilots[n];
+    k.kartType = types[n];
+    k.name = n === 0 ? 'Toi' : PILOTES.find((p) => p.id === k.pilot).nom;
+    k.rig = buildKart(kartAssets, k.kartType, k.pilot);
+    k.rig.group.traverse((c) => c.layers.enable(INSIDE));
+    k.mesh.add(k.rig.group);
+  });
+}
+dressKarts();
+
+// ---------- Choix du pilote puis du kart (avant chaque course depuis l'écran titre) ----------
+const KART_ICONS = { fusee: '🚀', dino: '🦖', pompier: '🚒', licorne: '🦄', baignoire: '🛁', classique: '🏁' };
+const picker = createPicker({
+  steps: [
+    { title: 'Choisis ton pilote', value: choice.pilot, items: PILOTES.map((p) => ({ id: p.id, label: p.nom, img: url(`pilote-${p.id}_face_volant.webp`) })) },
+    { title: 'Choisis ton kart', value: choice.kart, items: KARTS.map((k) => ({ id: k.id, label: k.nom, icon: KART_ICONS[k.id], color: k.color })) },
+  ],
+  onChange(step, id) {
+    if (step === 0) choice.pilot = id;
+    else choice.kart = id;
+    dressKarts();
+  },
+  onMove(next) {
+    if (next) sfx.select();
+    else sfx.click();
+  },
+  onDone() {
+    store.set('pilote', choice.pilot);
+    store.set('kart', choice.kart);
+    start();
+  },
+});
+function openPicker() {
+  ui.hide();
+  placeOnGrid(); // (le kart du joueur attend sur la grille, la caméra tourne autour)
+  picker.show();
+  sfx.select();
+}
 
 // ---------- Rochers ----------
 function dropRocks() {
@@ -1080,7 +1134,12 @@ function update(dt) {
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
   if (game.mode === 'title') {
-    if (input.pressed('action')) start();
+    if (picker.open) {
+      if (input.pressed('left')) picker.move(-1);
+      if (input.pressed('right')) picker.move(1);
+      if (input.pressed('action')) picker.confirm();
+      else if (input.pressed('action2')) picker.back();
+    } else if (input.pressed('action')) openPicker();
     return;
   }
   // écran de fin : la course continue derrière, Espace pour rejouer
@@ -1147,6 +1206,7 @@ function update(dt) {
     }
   }
   updateRocks(dt);
+  for (const k of karts) k.roll = (k.roll + (k.speed * dt) / k.rig.rayon) % (Math.PI * 2);
 
   for (const k of karts) {
     if (k.player && game.mode === 'race') {
@@ -1261,7 +1321,7 @@ let lastCenter = '';
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
 credits.className = 'td-credits';
-credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik, Rigsters, HighPolyDensity, LasquetiSpice, n-, Ra_in_coat, kenchoo, compost the second, Sharon Kunne, rkuhlf · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
+credits.textContent = 'Modèles 3D (CC-BY 4.0) : CaptCaviness (kart), quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik, Rigsters, HighPolyDensity, LasquetiSpice, n-, Ra_in_coat, kenchoo, compost the second, Sharon Kunne, rkuhlf · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
 document.body.appendChild(credits);
 let creditsShown = true;
 
@@ -1276,6 +1336,10 @@ function render() {
     else tmpE.set(k.air ? -k.vy * 0.015 : -Math.atan(track.slopeAt(k.idx)), k.ang + spin, roll, 'YXZ');
     k.mesh.rotation.copy(tmpE);
     k.mesh.scale.set(2 - k.squash, k.squash, 2 - k.squash);
+    const rig = k.rig;
+    for (const w of rig.wheels.rear) w.rotation.x = k.roll;
+    for (const w of rig.wheels.front) { w.rotation.x = k.roll; w.rotation.y = k.steer * 0.35; }
+    if (rig.steer) rig.steer.rotation.z = -k.steer * 1.4;
     tmpQ.identity();
     const s = 2.6 - Math.min(1.2, k.y * 0.3);
     blobs.setMatrixAt(n, tmpM.compose(tmpV.set(k.x, 0.06 + groundY(k), k.z), tmpQ, tmpS.set(s, 1, s * 1.3)));
@@ -1307,7 +1371,13 @@ function render() {
     const a = game.t * 0.12;
     const c = world.center;
     const view = params.get('view');
-    if (view === 'top') {
+    if (picker.open) {
+      // choix du pilote / du kart : la caméra tourne lentement autour du kart du joueur
+      // (point visé sous le kart : il apparaît dans le haut de l'écran, au-dessus du bandeau de choix)
+      const tall = camera.aspect < 1, r = tall ? 7 : 6.2, b = player.ang + 0.6 + Math.sin(game.t * 0.4) * 1.1;
+      camera.position.set(player.x + Math.sin(b) * r, player.y + (tall ? 3.4 : 2.8), player.z + Math.cos(b) * r);
+      camera.lookAt(player.x, player.y - (tall ? 3.2 : 0.8), player.z);
+    } else if (view === 'top') {
       camera.position.set(c.x, 430, c.z + 1);
       camera.lookAt(c.x, 0, c.z);
     } else if (view === 'bridge') {
@@ -1400,6 +1470,13 @@ function render() {
       blobs.setMatrixAt(n, tmpM.makeScale(0, 0, 0));
       blobs.instanceMatrix.needsUpdate = true;
     }
+  }
+  // pilotes : de face ou de dos selon la caméra (une fois la caméra placée)
+  setKartTime(game.t);
+  for (const k of karts) {
+    if (!k.mesh.visible) continue;
+    const spin = k.spin > 0 ? (k.spin / TUNING.spinTime) * Math.PI * 4 : 0;
+    k.rig.pilot.orient(camera, k.ang + spin);
   }
   const portrait = camera.aspect < 1;
   const fov = (title ? 50 : game.fov) * (portrait ? 1.45 : 1);
@@ -1508,7 +1585,8 @@ const loop = startGame({
     splashes: game.stats.splash,
     megaJumps: game.jumpLog,
     roars: game.stats.roar,
-    ai: karts.slice(1).map((k) => ({ lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
+    pilot: player.pilot, kart: player.kartType,
+    ai: karts.slice(1).map((k) => ({ pilot: k.pilot, kart: k.kartType, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),
   onPause(paused) {
     if (game.mode !== 'race') return;
@@ -1523,6 +1601,10 @@ ui.show({
   text: (isTouch ? 'Le kart accélère tout seul.\n◀ ▶ pour tourner, TURBO pour foncer.' : 'Le kart accélère tout seul.\n← → pour tourner, Espace pour le turbo.') +
     '\nLes bonbons remplissent le turbo !' +(game.best ? `\nRecord : ${fmt(game.best)}` : ''),
   button: 'Jouer',
-  onClick: start,
+  onClick: openPicker,
 });
-if (params.test && params.get('screen') !== 'title') start();
+if (params.get('screen') === 'pick') {
+  openPicker();
+  if (params.num('pickstep', 0)) picker.confirm();
+}
+if (params.test && !['title', 'pick'].includes(params.get('screen'))) start();

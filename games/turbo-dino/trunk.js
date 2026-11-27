@@ -53,32 +53,53 @@ export function placeTrunk({ scene, track, gltf, from, to, thick = 6 }) {
   const absV = Array.from(V, (x) => Math.abs(x - vMid)).sort((a, b) => a - b);
   const vHalfAll = absV[Math.floor(absV.length * 0.8)]; // (80 % des sommets : le corps du tronc)
   // largeur tranche par tranche : les bouts effilés du tronc sont élargis comme le milieu (route pleine largeur partout)
-  const BINS = 24, binHalf = new Float32Array(BINS), binTop = new Float32Array(BINS).fill(-1e9), binList = Array.from({ length: BINS }, () => []);
+  const BINS = 24, binHalf = new Float32Array(BINS), binList = Array.from({ length: BINS }, () => []), binYs = Array.from({ length: BINS }, () => []);
   for (let k = 0; k < cnt; k++) {
     const b = Math.min(BINS - 1, Math.floor(((U[k] - uMin) / (uMax - uMin)) * BINS));
-    binList[b].push(Math.abs(V[k] - vMid));
-    binTop[b] = Math.max(binTop[b], Y[k]); // (dessus de chaque tranche : le tronc reste au ras de la route jusqu'au bout)
+    binList[b].push(V[k]);
+    binYs[b].push(Y[k]);
+  }
+  // le tronc du fichier est un peu courbé : chaque tranche a son propre milieu (sinon il déborde
+  // d'un côté et la route passe dans le vide de l'autre)
+  const binMid = new Float32Array(BINS).fill(vMid), binYMid = new Float32Array(BINS), binYHalf = new Float32Array(BINS);
+  for (let b = 0; b < BINS; b++) {
+    // (idem en hauteur : milieu et demi-épaisseur de chaque tranche, le tronc ondule aussi verticalement)
+    const l = binYs[b].sort((x, y) => x - y);
+    if (!l.length) { binYMid[b] = (yMin + yMax) / 2; binYHalf[b] = (yMax - yMin) / 2; continue; }
+    const lo = l[Math.floor(l.length * 0.05)], hi = l[Math.floor(l.length * 0.95)];
+    binYMid[b] = (lo + hi) / 2;
+    binYHalf[b] = Math.max((yMax - yMin) * 0.15, (hi - lo) / 2);
   }
   for (let b = 0; b < BINS; b++) {
     const l = binList[b].sort((x, y) => x - y);
-    binHalf[b] = l.length ? Math.max(vHalfAll * 0.35, l[Math.floor(l.length * 0.85)]) : vHalfAll;
+    if (!l.length) { binHalf[b] = vHalfAll; continue; }
+    const lo = l[Math.floor(l.length * 0.08)], hi = l[Math.floor(l.length * 0.92)];
+    binMid[b] = (lo + hi) / 2;
+    binHalf[b] = Math.max(vHalfAll * 0.35, (hi - lo) / 2);
   }
-  const yTop = yMax; // (tout le tronc sous la chaussée)
-  const ky = thick / (yMax - yMin);
+  // valeur d'une tranche, interpolée entre les centres de tranches (pas de marches)
+  const lerpBin = (arr, t) => {
+    const x = Math.min(BINS - 1, Math.max(0, t * BINS - 0.5)), b0 = Math.floor(x), b1 = Math.min(BINS - 1, b0 + 1);
+    return arr[b0] + (arr[b1] - arr[b0]) * (x - b0);
+  };
   const v = new THREE.Vector3();
   const uvs = new Float32Array(cnt * 2), mossy = new Float32Array(cnt);
   for (let k = 0; k < cnt; k++) {
     const t = (U[k] - uMin) / (uMax - uMin);
-    const EXT = 0.06, f = (t * (1 + 2 * EXT) - EXT) * n, i0 = Math.floor(f), fr = f - i0;
-    const outside = f < 0 ? -f / (EXT * n) : f > n ? (f - n) / (EXT * n) : 0;
+    // bouts du modèle enfoncés dans le sol (avant/après le pont) ; celui de départ, cassé et irrégulier,
+    // plus longuement : la partie pleine du tronc commence dès le pied de la montée
+    const E0 = 0.14, E1 = 0.06, f = (t * (1 + E0 + E1) - E0) * n, i0 = Math.floor(f), fr = f - i0;
+    const outside = f < 0 ? -f / (E0 * n) : f > n ? (f - n) / (E1 * n) : 0;
     const ia = ((from + i0) % N + N) % N, ib = (ia + 1) % N;
     const x = track.cx[ia] + (track.cx[ib] - track.cx[ia]) * fr, z = track.cz[ia] + (track.cz[ib] - track.cz[ia]) * fr;
     const h = track.hill[ia] + (track.hill[ib] - track.hill[ia]) * fr;
-    const vHalf = binHalf[Math.min(BINS - 1, Math.floor(t * BINS))];
-    const lat = ((V[k] - vMid) / vHalf) * W;
-    let y = h - 0.05 + (Y[k] - binTop[Math.min(BINS - 1, Math.floor(t * BINS))]) * ky - outside * 6; // (bouts enfoncés dans le sol)
+    const lat = ((V[k] - lerpBin(binMid, t)) / lerpBin(binHalf, t)) * W;
+    // section ramenée à une ellipse de demi-axes W (travers) et thick/2 (hauteur), dessus au ras de la route
+    const dy = (Y[k] - lerpBin(binYMid, t)) / lerpBin(binYHalf, t);
+    let y = h - 0.05 - thick * 0.5 + dy * thick * 0.5 - outside * 6; // (bouts enfoncés dans le sol)
     // dessus aplani sur la largeur de la route : on roule sur l'écorce
-    if (!outside && y > h - 1.4 && Math.abs(lat) < track.half + 1) y = h - 0.05 - Math.max(0, h - 1.4 - y) * 0.2 + (y - h) * 0.04;
+    // (toute la moitié haute de la section, sur la largeur de la route : pas de creux sous un bord)
+    if (!outside && dy > 0 && Math.abs(lat) < track.wallAt + 0.3) y = h - 0.05 - (1 - Math.min(1, dy)) * 0.25;
     v.set(x + track.nx[ia] * lat, y, z + track.nz[ia] * lat);
     pos.setXYZ(k, v.x, v.y, v.z);
     const yc = h - thick * 0.5, a = Math.atan2((y - yc) / (thick * 0.5), lat / W); // angle autour du tronc

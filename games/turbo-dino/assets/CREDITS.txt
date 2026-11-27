@@ -5,6 +5,11 @@ animations raccourcies ou ajoutées, versions « -loin » allégées)
 === CC-BY 4.0 (attribution obligatoire) ===
 Licence : https://creativecommons.org/licenses/by/4.0/
 
+"Cartoonish Go-Kart" — CaptCaviness
+  https://sketchfab.com/3d-models/cartoonish-go-kart-cb5b6546a26d48cd8c80320c11d24737
+  kart.glb (roues et volant séparés, simplifié, carrosserie recolorable)
+  (kart-themes.glb, kart-volant.glb : faits dans Blender pour Super Kart Famille ; pilote-*.webp : dessins de la famille)
+
 "Randaling T- Rex, animated!" — quander
   https://sketchfab.com/3d-models/randaling-t-rex-animated-09a3632365344a99bb88e3dd0b684c89
   trex-realiste.glb, trex-realiste-loin.glb, trex-couche.glb (le même, couché dans Blender pour le tunnel)
