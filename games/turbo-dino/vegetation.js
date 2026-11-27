@@ -81,7 +81,7 @@ function impostorMaterial(info, texture) {
 }
 
 /** Modèles réalistes : { nom: { pieces: [{ geo, mat }], radius } }, normalisés (hauteur 1, posés au sol). */
-function prepareModels(gltf) {
+export function prepareModels(gltf) {
   const out = {};
   gltf.scene.updateMatrixWorld(true);
   for (const root of gltf.scene.children) {
@@ -117,7 +117,7 @@ function prepareModels(gltf) {
   return out;
 }
 
-const HEIGHTS = { Fougere: 1.05, Cycas: 3.2, Gros_Rocher: 3.4, Rocher_Mousse_A: 2.2, Rocher_Mousse_B: 1.6, Rocher_Mousse_C: 1.8, Rocher_07: 1.8, Caillou_A: 0.3, Caillou_B: 0.26 };
+export const HEIGHTS = { Fougere: 1.05, Cycas: 3.2, Gros_Rocher: 3.4, Rocher_Mousse_A: 2.2, Rocher_Mousse_B: 1.6, Rocher_Mousse_C: 1.8, Rocher_07: 1.8, Caillou_A: 0.3, Caillou_B: 0.26 };
 
 /**
  * scene, track, rng ; heightAt(x, z) ; free(x, z, r) : faux si le point est réservé (volcan, lac, troupeaux...)

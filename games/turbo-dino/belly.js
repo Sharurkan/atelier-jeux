@@ -173,28 +173,20 @@ export function createBelly({ scene, track, look, gltf, center }) {
   bubbles.frustumCulled = false;
   group.add(bubbles);
 
-  // rochers le long de l'entonnoir : ce sont eux qui resserrent la voie jusqu'à la gueule
+  // places des rochers le long de l'entonnoir (ce sont eux qui resserrent la voie jusqu'à la gueule) :
+  // les vrais rochers sont posés par desert.js
+  const funnelSpots = [];
   {
-    const parts = [];
     let seed = 11;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let k = 2; k <= B.funnelN; k += 3) {
       const i = (B.i0 - k + N) % N, lim = track.limitAt(i);
       if (lim > track.wallAt - 0.4) continue;
       for (const s of [1, -1]) {
-        const r = 1.5 + rnd() * 0.9;
-        const g = new THREE.DodecahedronGeometry(r, 0).scale(1, 0.8 + rnd() * 0.4, 1).rotateY(rnd() * 6);
-        g.translate(cx[i] + nx[i] * s * (lim + r * 0.8), r * 0.45, cz[i] + nz[i] * s * (lim + r * 0.8));
-        const n = g.index ? g.toNonIndexed() : g;
-        const cc = new THREE.Color(rnd() < 0.5 ? look.rock : look.boneDark), cnt = n.attributes.position.count, col = new Float32Array(cnt * 3);
-        for (let q = 0; q < cnt; q++) col.set([cc.r, cc.g, cc.b], q * 3);
-        n.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        n.deleteAttribute('uv');
-        n.deleteAttribute('normal');
-        parts.push(n);
+        const r = 1.6 + rnd() * 1.0;
+        funnelSpots.push({ x: cx[i] + nx[i] * s * (lim + r * 0.9), z: cz[i] + nz[i] * s * (lim + r * 0.9), r, a: rnd() * 6.283 });
       }
     }
-    if (parts.length) group.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   }
   // ---------- le T-rex couché : le T-rex du pont, couché dans Blender (assets/trex-couche.glb) ----------
   // Le modèle (museau vers +z) est posé dans le repère de la route et plié pour suivre le virage :
@@ -380,6 +372,7 @@ export function createBelly({ scene, track, look, gltf, center }) {
   };
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3();
   return {
+    funnelSpots,
     events,
     dOf,
     /** Ambiance (0 dehors, 1 dans le ventre) et « on ne voit plus dehors », d'après la caméra (d). */

@@ -13,7 +13,7 @@ const uTime = { value: 0 };
  */
 export function waterMaterial({ color, deep, sky, scale = 1, alpha = [0.62, 0.96], extra = null, side = THREE.FrontSide }) {
   const mat = new THREE.MeshPhongMaterial({
-    color, emissive: color, emissiveIntensity: 0.12, specular: '#fff6dc', shininess: 90,
+    color, emissive: color, emissiveIntensity: 0.12, specular: '#9c968a', shininess: 55, // (reflets du soleil discrets)
     transparent: true, depthWrite: false, side,
   });
   mat.onBeforeCompile = (sh) => {
@@ -46,7 +46,7 @@ export function waterMaterial({ color, deep, sky, scale = 1, alpha = [0.62, 0.96
           g += wave(p, vec2(-0.71, -0.70), 1.7, 0.022, 3.4, wh);
           g += wave(p, vec2(0.20, 0.98), 0.9, 0.012, 4.6, wh);
           g += wave(p + vec2(sin(p.y * 0.7), cos(p.x * 0.6)) * 0.8, vec2(0.6, -0.8), 0.55, 0.008, 6.0, wh);
-          return g * S * 1.8;
+          return g * S * 1.3;
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 wg = waves(vWPos.xz);

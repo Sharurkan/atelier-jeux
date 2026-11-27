@@ -19,6 +19,7 @@ import { createNests } from './nests.js';
 import { createBones } from './bones.js';
 import { placeTrunk } from './trunk.js';
 import { createBelly, INSIDE } from './belly.js';
+import { createDesert } from './desert.js';
 import { water } from './water.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
@@ -78,6 +79,8 @@ const LOOKS = {
     desertSand: '#e2c38f', desertAsh: '#9c8a74', boneDark: '#a8957a',
     // ventre du T-rex couché (et le dehors du tunnel, couleur de sa peau : dos, ventre)
     trexHide: ['#46676c', '#c8bc98'], trexMouth: '#5a1a22',
+    // désert : grès des rochers, bois mort, plantes sèches, poussière de sable
+    sandstone: '#e0b483', sandstone2: '#c99a6c', deadWood: '#6b5a48', deadWood2: '#9a8670', dryPlant: '#a8642e', sandDust: '#e8d2a6', fossil: '#f2e4c6',
     flesh: '#9c2238', fleshLight: '#c23a58', fleshDark: '#6a1428', fleshPink: '#e0708a', fleshGlow: '#2a0610', bellyFog: '#3d0c18',
     bellyGlow: ['#b2f2bb', '#ffec99', '#ffc9c9', '#d0bfff'],
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
@@ -112,7 +115,7 @@ const TRACK_DEF = {
   // le lac coupe la ligne droite du haut : tremplin au bord, un ptéranodon porte le kart de l'autre côté
   gap: { x: 85, z: 150, r: 33 },
   // T-rex couché dans le désert : on entre par sa gueule (voie étroite entre les crocs), on ressort sous sa queue
-  belly: { pt: 5, off: 30, len: 88, funnel: 30, mouth: 4.4, wideFrom: 13, wideTo: 30 },
+  belly: { pt: 5, off: 48, len: 70, funnel: 22, mouth: 4.4, wideFrom: 13, wideTo: 30 },
   ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
   pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 8, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
   candies: [[1, 0], [6, 8], [6, -10], [8, 0], [5, 30], [7, 0], [14, 0], [16, 0], [2, 20]],
@@ -154,11 +157,11 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
 const texLd = new THREE.TextureLoader();
-const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf] = await Promise.all([
+const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf, skelTrex, skelTrice] = await Promise.all([
   loader.loadAsync(url('tronc.glb')), loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
   Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')), loader.loadAsync(url('volcan.glb')),
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
-  loader.loadAsync(url('trex-couche.glb')),
+  loader.loadAsync(url('trex-couche.glb')), loader.loadAsync(url('squelette-trex.glb')), loader.loadAsync(url('squelette-trice.glb')),
 ]);
 // volcan réaliste géant à l'ouest, hors du circuit (r : rayon de son pied) ; lac dans la boucle nord-est
 const VOLCANO = { x: 420, z: -10, r: 165 }; // (à l est, dans les terres : la mer reste libre à l ouest)
@@ -190,7 +193,7 @@ LAKE.seen = (ax, az, ay, bx, bz) => {
   const B = track.belly, a = (B.i0 - 6 + N) % N, span = B.n + Math.round(40 / track.step);
   track.bellyAt = (x, z, margin = 0) => {
     const n = track.nearest(x, z);
-    return (n.i - a + N) % N < span && n.d < 45 + margin; // (corps, pattes et queue enroulée)
+    return (n.i - a + N) % N < span && n.d < 70 + margin; // (corps, pattes étalées et queue)
   };
 }
 // clairière des nids : pas de plantes le long de la route entre ces deux repères
@@ -274,8 +277,14 @@ const meteor = createMeteorite({ scene, volcano: VOLCANO, top: world.top, realGl
 const mega = createMegalodon({ scene, lake: LAKE, model: dinoModels.mega, rng: decoRng });
 // nids de dinos sur la ligne droite après le départ (où était le diplodocus)
 const nests = createNests({ scene, track, look: LOOK, rng: decoRng, from: track.at(1, 30), to: track.at(2, 70), triceModel: dinoModels.trice });
-createBones({ scene, track, look: LOOK, rng: decoRng, from: track.desertRange[0], to: track.desertRange[1], heightAt: world.heightAt, isDesert: track.desertAt, avoid: (x, z) => track.bellyAt(x, z, 6) });
+createBones({ scene, track, look: LOOK, rng: decoRng, from: track.desertRange[0], to: track.desertRange[1], heightAt: world.heightAt, isDesert: (x, z) => track.desertAt(x, z) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 14, avoid: (x, z) => track.bellyAt(x, z, 4), trexGltf: skelTrex, triceGltf: skelTrice });
 const belly = createBelly({ scene, track, look: LOOK, gltf: headGltf, center: world.center });
+const desert = createDesert({
+  scene, track, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf, funnelSpots: belly.funnelSpots,
+  isDesert: (x, z) => track.desertAt(x, z) && world.heightAt(x, z) < 3 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > VOLCANO.r + 15,
+  avoid: (x, z, m = 8) => track.bellyAt(x, z, m), from: track.desertRange[0], to: track.desertRange[1],
+  farFromWater: (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 30,
+});
 const tentacles = createTentacles({ scene, look: LOOK, lake: LAKE });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, renderer: three.renderer };
@@ -963,6 +972,7 @@ function update(dt) {
   if (game.erupt > 0) game.erupt -= dt;
   world.update(dt, game.t, game.erupt > 0);
   water.tick(dt);
+  desert.update(dt, camera.position);
   belly.update(dt, player.idx);
   if (belly.events.roar) {
     belly.events.roar = 0;
@@ -1235,7 +1245,7 @@ let lastCenter = '';
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
 credits.className = 'td-credits';
-credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
+credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik, Rigsters · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
 document.body.appendChild(credits);
 let creditsShown = true;
 
