@@ -4,7 +4,7 @@
 import { THREE } from '@kit/three.js';
 import { prepareModels } from './vegetation.js';
 
-export const SEADECO = { rays: 46, vents: 14, perVent: 10, seabedRocks: 60, underRocks: 90 };
+export const SEADECO = { rays: 46, vents: 14, perVent: 10, seabedRocks: 110, underRocks: 90 };
 
 export function createSeaDeco({ scene, track, look, rng, heightAt, realGltf }) {
   const aq = track.aquarium;

@@ -77,6 +77,14 @@ Licence : https://creativecommons.org/licenses/by/4.0/
   https://sketchfab.com/3d-models/dc14bf79a89042b097f04ab83102e856
   mer-epave.glb (épave) (textures réduites)
 
+"Coral Piece" — Sharon Kunne
+  https://sketchfab.com/3d-models/bd879158d2c9496fa40eb9a8fd8e75f8
+  mer-corail.glb (simplifié, sans son panneau)
+
+"Sea Weed" — rkuhlf
+  https://sketchfab.com/3d-models/d97c596b189845b681cc8eef8a3ab429
+  mer-algue.glb (algues)
+
 === CC0 ===
 ambientCG — Rock 031 (roche-volcan.jpg), Gravel 024 (cendre-volcan.jpg) : roche et cendres du volcan
 ambientCG — Lava 001 (roche-lave.jpg, roche-lave-braise.jpg), Lava 004 (lave.jpg) : monde en lave du 3e tour

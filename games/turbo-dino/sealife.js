@@ -6,9 +6,9 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 export const SEALIFE = {
   // count, taille (m, plus grande dimension), animation, vitesse d'animation, lacet du modèle (rad)
-  pieuvre: { count: 3, size: 7, anim: 'Swim_Forward', idle: 'Idle_1', speed: 1, yaw: 0 },
+  pieuvre: { count: 6, size: 9, anim: 'Swim_Forward', idle: 'Idle_1', speed: 1, yaw: 0 },
   poissons: { count: 5, size: 10, anim: 'Animation', speed: 1, yaw: 0 },
-  meduse: { count: 7, size: 3.5, anim: '100', speed: 0.8, yaw: 0 },
+  meduse: { count: 16, size: 5, anim: '100', speed: 0.8, yaw: 0 },
   tortue: { count: 3, size: 3.6, anim: 'Swim_cycle', speed: 1, yaw: 0 },
   raie: { count: 4, size: 6.5, anim: 'Swim_F_IP', speed: 1, yaw: 0 },
   showDist: 95, // m : au-delà, un animal est caché et n'est plus animé
@@ -41,6 +41,9 @@ function prepare(gltf, animName) {
 }
 
 export function createSeaLife({ scene, track, rng, heightAt, models }) {
+  // méduses plus visibles (lueur rosée), pieuvres plus claires que le fond
+  models.meduse.scene.traverse((o) => { if (o.isMesh) { o.material.opacity = 0.88; o.material.emissive = new THREE.Color('#d98cc8'); o.material.emissiveIntensity = 0.55; } });
+  models.pieuvre.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#7a2a1e'); o.material.emissiveIntensity = 0.5; } });
   const aq = track.aquarium;
   if (!aq || track.aqStart < 0) return { update() {} };
   const N = track.N, side = aq.side, len = (track.aqEnd - track.aqStart + N) % N, out = track.wallAt + 0.8;
@@ -71,6 +74,7 @@ export function createSeaLife({ scene, track, rng, heightAt, models }) {
     yawG.rotation.y = S.yaw;
     yawG.add(model);
     const root = new THREE.Group();
+    root.name = key;
     root.add(yawG);
     scene.add(root);
     const mixer = new THREE.AnimationMixer(model);
@@ -117,29 +121,58 @@ export function createSeaLife({ scene, track, rng, heightAt, models }) {
   // ---------- pieuvres : deux posées sur le fond près du tuyau, deux qui nagent sous la route ----------
   for (let n = 0; n < SEALIFE.pieuvre.count; n++) {
     const a = make('pieuvre');
-    if (n < 2) crossing(a, crossI(), 3.4, 0.16 + n * 0.05, 28);
+    if (n < 2) crossing(a, crossI(), 6.5, 0.16 + n * 0.05, 28);
     else {
-      const s = besideSpot(3, 10);
-      a.move = (t) => { a.x = s.x; a.z = s.z; a.y = s.floor + 0.8; a.ang = t * 0.05 + n; };
+      const s = besideSpot(7.5, 10);
+      const iy = track.nearest(s.x, s.z).i;
+      a.move = (t) => { a.x = s.x; a.z = s.z; a.y = Math.max(s.floor + 1.5, track.hill[iy] + 1.5) + Math.sin(t * 0.8 + n) * 0.4; a.ang = Math.atan2(track.cx[iy] - s.x, track.cz[iy] - s.z); }; // (elle regarde le tuyau)
       const idle = models.pieuvre.animations.find((c) => c.name === SEALIFE.pieuvre.idle);
       if (idle) { a.mixer.stopAllAction(); a.mixer.clipAction(idle).play(); }
     }
   }
+  // deux pieuvres agrippées sur le dessus du tuyau (on les voit à travers la voûte en passant dessous)
+  for (const f of [0.3, 0.68]) {
+    const a = make('pieuvre');
+    a.root.scale.setScalar(0.7);
+    const i = (track.aqStart + Math.round(len * f)) % N;
+    a.move = (t) => {
+      a.x = track.cx[i]; a.z = track.cz[i];
+      a.y = track.hill[i] + track.tunnelH + 3.8 + Math.sin(t * 0.9) * 0.2;
+      a.ang = track.ang[i] + Math.sin(t * 0.3) * 0.3;
+    };
+    const idle = models.pieuvre.animations.find((c) => c.name === SEALIFE.pieuvre.idle);
+    if (idle) { a.mixer.stopAllAction(); a.mixer.clipAction(idle).play(); }
+  }
+  // méduses au-dessus de la voûte, tout le long (bien visibles devant nous)
+  for (let n = 0; n < 8; n++) {
+    const a = make('meduse');
+    const i = (track.aqStart + 20 + Math.round((n + 0.5) / 8 * (len - 40))) % N;
+    const lat0 = (n % 2 ? 1 : -1) * rng.range(2, 7);
+    // (assez haut : les tentacules pendent sous la cloche ; là où l'eau est trop basse, sur le côté du tuyau)
+    const deep = SURF - 2.5 - (track.hill[i] + track.tunnelH) > 6.5;
+    const base = deep ? track.hill[i] + track.tunnelH + 6.5 : track.hill[i] + 3;
+    const deepI = SURF - 2.5 - (track.hill[i] + track.tunnelH) > 6.5;
+    const [x, z] = P(i, deepI ? lat0 : Math.sign(lat0) * (out + 6));
+    a.move = (t) => {
+      a.x = x + Math.sin(t * 0.3 + n) * 0.8; a.z = z + Math.cos(t * 0.25 + n) * 0.8;
+      a.y = Math.min(SURF - 2.5, base + Math.sin(t * 0.4 + n) * 1.2); a.ang = t * 0.1;
+    };
+  }
   // ---------- bancs de poissons : en rond à côté du tuyau, deux qui traversent dessous ----------
   for (let n = 0; n < SEALIFE.poissons.count; n++) {
     const a = make('poissons');
-    if (n < 2) crossing(a, crossI(), 2.6, 0.22 + n * 0.04, 36);
+    if (n < 2) crossing(a, crossI(), 4.5, 0.22 + n * 0.04, 36);
     else {
-      const s = besideSpot(4, 20);
-      circle(a, s.x, s.z, 6 + rng.next() * 6, Math.min(SURF - 2, s.floor + 3 + rng.next() * 5), (rng.next() < 0.5 ? -1 : 1) * (0.25 + rng.next() * 0.15));
+      const s = besideSpot(16, 28); // (le banc tourne en rond : assez loin pour ne jamais toucher le tuyau)
+      circle(a, s.x, s.z, 4 + rng.next() * 4, Math.min(SURF - 2, s.floor + 3 + rng.next() * 5), (rng.next() < 0.5 ? -1 : 1) * (0.25 + rng.next() * 0.15));
     }
   }
   // ---------- méduses : elles dérivent lentement vers le haut, puis repartent du fond ----------
   for (let n = 0; n < SEALIFE.meduse.count; n++) {
     const a = make('meduse');
     const under = n % 4 === 0;
-    const s = under ? (() => { const i = wetI(), [x, z] = P(i, rng.range(-6, 6)); return { x, z, floor: heightAt(x, z), top: track.hill[i] - 1.5 }; })() : { ...besideSpot(2, 22), top: SURF - 1.5 };
-    const h0 = s.floor + 1, span = Math.max(1, s.top - h0), sp = 0.25 + rng.next() * 0.2;
+    const s = under ? (() => { const i = wetI(), [x, z] = P(i, rng.range(-6, 6)); return { x, z, floor: heightAt(x, z), top: track.hill[i] - 5.5 }; })() : { ...besideSpot(4.5, 13), top: SURF - 2 };
+    const h0 = Math.max(s.floor + 1, under ? s.floor + 1 : -12), span = Math.max(1, s.top - h0), sp = 0.22 + rng.next() * 0.18;
     a.move = (t) => {
       a.x = s.x + Math.sin(t * 0.3) * 0.8;
       a.z = s.z + Math.cos(t * 0.27) * 0.8;

@@ -7,7 +7,25 @@ import { damp } from '@kit/index.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-export function createAquarium({ scene, track, look, rng, mosaModel }) {
+/** Géométrie d'un modèle (toutes ses pièces, sauf celles nommées dans skip), posée au sol, hauteur 1, couleur par pièce. */
+function modelGeometry(gltf, skip = [], tint = null) {
+  const parts = [];
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh || skip.some((s) => o.name.includes(s) || o.material?.name?.includes(s))) return;
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const c = new THREE.Color(tint ?? o.material.color ?? '#ffffff');
+    parts.push(paint(g.index ? g.toNonIndexed() : g, c));
+  });
+  const g = mergeGeometries(parts);
+  g.computeBoundingBox();
+  const b = g.boundingBox, h = b.max.y - b.min.y;
+  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2).scale(1 / h, 1 / h, 1 / h);
+  g.computeVertexNormals();
+  return g;
+}
+
+export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, coralGltf }) {
   const aq = track.aquarium;
   if (!aq) return { update() {}, render() {} };
   const N = track.N, side = aq.side, len = (track.aqEnd - track.aqStart + N) % N;
@@ -15,6 +33,28 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3();
   const UP = THREE.Object3D.DEFAULT_UP;
   const uTime = { value: 0 };
+  const tmpC = new THREE.Color();
+  // une instance (géométrie + matrice) entre-t-elle dans le tuyau ? (quelques sommets testés)
+  const tv = new THREE.Vector3();
+  const hitsTube = (geo, mat) => {
+    const pa = geo.attributes.position, step = Math.max(1, Math.floor(pa.count / 160));
+    for (let k = 0; k < pa.count; k += step) {
+      tv.fromBufferAttribute(pa, k).applyMatrix4(mat);
+      const nr = track.nearest(tv.x, tv.z);
+      if (!track.aqua[nr.i] || track.dryTube[nr.i]) continue;
+      if (tv.y > track.hill[nr.i] - 0.2 && tv.y < track.hill[nr.i] + track.tunnelH + 0.5 && nr.d < out + 0.4) return true;
+    }
+    return false;
+  };
+  /** Pose l'instance ; si elle touche le tuyau, elle rétrécit (3 essais) puis disparaît. */
+  const placeSafe = (m, k, pos, q, sc) => {
+    for (let t = 0; t < 4; t++) {
+      tmpM.compose(pos, q, sc);
+      if (!hitsTube(m.geometry, tmpM)) { m.setMatrixAt(k, tmpM); return; }
+      sc.multiplyScalar(0.7);
+    }
+    m.setMatrixAt(k, tmpM.makeScale(0, 0, 0));
+  };
 
   /** Un point au hasard dans l'eau du bassin, de part et d'autre du tunnel. */
   const spot = (margin = 1.5) => {
@@ -39,11 +79,11 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
 
   // ---------- Algues (1 draw call, ondulent dans le shader) ----------
   {
-    const geo = mergeGeometries([
+    const geo = algaeGltf ? modelGeometry(algaeGltf, [], look.seaweed) : mergeGeometries([
       paint(new THREE.BoxGeometry(0.5, 1, 0.12, 1, 5).translate(0, 0.5, 0), look.seaweed),
       paint(new THREE.BoxGeometry(0.35, 0.8, 0.1, 1, 4).translate(0.3, 0.4, 0.2).rotateY(1.2), look.seaweed2),
     ]);
-    const n = 440;
+    const n = 180;
     const m = new THREE.InstancedMesh(geo, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.12), n);
     for (let k = 0; k < n; k++) {
       let p = spot();
@@ -55,27 +95,36 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       const roof = k % 5 === 0 ? track.hill[p.i] - 1 : aq.surface - 1;
       const h = Math.max(0.01, Math.min(rng.range(2.5, 8), roof - p.y)); // (jamais au-dessus de l'eau ni à travers la route)
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
-      m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.set(rng.range(0.8, 1.6), h, 1)));
+      let w = h * rng.range(0.7, 1.1);
+      if (k % 5 !== 0) {
+        // (les lames s'écartent d'environ la moitié de la largeur : elles ne doivent pas entrer dans le tuyau)
+        const room = track.nearest(p.x, p.z).d - out - 0.6;
+        if (room < 0.4) { m.setMatrixAt(k, tmpM.makeScale(0, 0, 0)); continue; }
+        w = Math.min(w, room * 2 / 0.95);
+      }
+      placeSafe(m, k, tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.set(w, h, w));
+      m.setColorAt(k, tmpC.set(k % 3 ? look.seaweed : look.seaweed2));
     }
     m.computeBoundingSphere();
     scene.add(m);
   }
   // ---------- Coraux et rochers ----------
   {
-    const geo = mergeGeometries([
+    const geo = coralGltf ? modelGeometry(coralGltf, ['planes'], '#ffffff') : mergeGeometries([
       paint(new THREE.DodecahedronGeometry(1, 0).scale(1.2, 0.7, 1), '#ffffff'),
       paint(new THREE.ConeGeometry(0.3, 1.6, 5).translate(0.4, 1, 0.2), '#ffffff'),
       paint(new THREE.ConeGeometry(0.25, 1.3, 5).translate(-0.5, 0.8, -0.1), '#ffffff'),
     ]);
-    const n = 130;
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), n);
-    const cols = [look.coral, look.coral2, look.rock, look.candyA];
+    const n = coralGltf ? 90 : 0; // (coraux : modèle libre « Coral Piece », sans son panneau de fond)
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, n));
+    m.count = n;
+    const cols = [look.coral, look.coral2, look.coral3, look.coral4];
     const c = new THREE.Color();
     for (let k = 0; k < n; k++) {
       const p = spot();
-      const s = Math.max(0.01, Math.min(rng.range(0.7, 2.4), (aq.surface - 0.8 - p.y) / 1.8));
+      const s = Math.max(0.01, Math.min(rng.range(1.5, 3.6), aq.surface - 1 - p.y, (track.nearest(p.x, p.z).d - out - 0.6) * 1.4));
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
-      m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.setScalar(s)));
+      placeSafe(m, k, tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.setScalar(s));
       m.setColorAt(k, c.set(cols[k % cols.length]));
     }
     m.computeBoundingSphere();
@@ -83,7 +132,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   }
 
   // ---------- Bancs de poissons (1 draw call) ----------
-  const SCHOOLS = 3, PER = 18; // (petits poissons argentés en plus des bancs de sealife.js)
+  const SCHOOLS = 0, PER = 18; // (petits poissons argentés en plus des bancs de sealife.js)
   const fishGeo = mergeGeometries([
     paint(new THREE.SphereGeometry(0.5, 7, 5).scale(0.35, 0.6, 1.1), '#ffffff'),
     paint(new THREE.ConeGeometry(0.35, 0.6, 4).rotateX(Math.PI / 2).translate(0, 0, -0.75), '#ffffff'),
@@ -214,10 +263,11 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   mosa.play('Nager');
   scene.add(mosa.root);
   // circuit fermé du mosasaure (en m) : D = longueur d'une ligne droite, R = rayon des demi-tours
-  const LEN_M = len * track.step, MARGIN = 45, AHEAD = 12; // (juste devant, sur le côté : bien visible)
+  const LEN_M = len * track.step, MARGIN = 66, AHEAD = 30; // (juste devant, sur le côté : bien visible)
   // (assez loin du tuyau : le corps reste droit alors que le tuyau tourne, et les nageoires sont larges)
   // (le demi-tour du bout est avant le haut-fond de la sortie : la queue ne touche jamais le fond)
-  const LOOP = { s0: MARGIN, s1: LEN_M - 90, R: 10, latF: 23, latC: 33 };
+  // (virages larges : en pivotant, le corps de 46 m balaie loin derrière lui ; la queue doit rester loin de la vitre)
+  const LOOP = { s0: MARGIN, s1: LEN_M - 45, R: 18, latF: 35, latC: 53 }; // (réglé par calcul : loin de la vitre en virage, demi-tour juste avant la sortie)
   LOOP.D = LOOP.s1 - LOOP.s0;
   LOOP.P = 2 * LOOP.D + 2 * Math.PI * LOOP.R;
   const tmpLoop = { x: 0, z: 0, h: 0 };
@@ -257,24 +307,25 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
       const want = clamp(ps - LOOP.s0 + AHEAD, 0, LOOP.D);
       let e = ((want - ms.p) % LOOP.P + LOOP.P) % LOOP.P;
       if (e > LOOP.P / 2) e -= LOOP.P;
-      v = clamp(player.speed + e * 0.9, 6, 45);
+      v = clamp(player.speed + e * 1.6, 6, 70); // (rattrape vite : même au turbo, le joueur ne le double pas)
       if (ps - LOOP.s0 + AHEAD > LOOP.D) v = Math.max(v, 16); // au bout : il fait son demi-tour devant le joueur, sans ralentir
     } else if (near) {
       // avant l'entrée : il règle sa vitesse pour arriver à AHEAD m au moment où le joueur entre
       const toEntry = N * track.step - ps;
       const T = toEntry / Math.max(10, player.speed);
       let d = ((0 - ms.p) % LOOP.P + LOOP.P) % LOOP.P; // (au début de son circuit quand le joueur entre)
-      if (d / T < 6) d += LOOP.P; // trop lent : il fait un tour de plus (il ne s'arrête jamais)
-      v = clamp(d / T, 6, 45);
+      if (d > LOOP.P - 80) d -= LOOP.P; // (il vient de passer son départ : il nage tout doucement en attendant)
+      else if (d / T < 4) d += LOOP.P; // trop lent : il fait un tour de plus (il ne s'arrête jamais)
+      v = d < 0 ? 3 : clamp(d / T, 3, 60);
     }
     ms.dbg = [Math.round(ps), near, Math.round(v)];
-    ms.v = damp(ms.v, v, 2, dt);
+    ms.v = damp(ms.v, v, 5, dt);
     ms.p = (ms.p + ms.v * dt) % LOOP.P;
     ms.t += dt;
     loopPoint(ms.p, tmpLoop);
     ms.x = tmpLoop.x;
     ms.z = tmpLoop.z;
-    ms.y = tmpLoop.h + 3.2 + Math.sin(ms.t * 0.6) * 0.8; // à hauteur des vitres du tuyau
+    ms.y = tmpLoop.h + 5.6 + Math.sin(ms.t * 0.6) * 0.5; // à hauteur des vitres du tuyau (au-dessus du sable)
     // cap : direction du mouvement, lissé
     const dx = ms.x - ms.px, dz = ms.z - ms.pz;
     if (dx * dx + dz * dz > 1e-6) {
