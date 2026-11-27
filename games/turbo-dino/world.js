@@ -65,11 +65,13 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       // près de la route (et du tuyau) : le terrain reste sous la chaussée, sans couper le tunnel
       const nr = track.nearest(x, z);
       // sous la route de verre du tuyau : le fond est creusé (des poissons passent dessous)
-      const lim = track.aqua[nr.i] ? track.hill[nr.i] - (track.dryTube?.[nr.i] ? 0.6 : 6) : track.hill[nr.i] - 0.08;
+      const lim = track.aqua[nr.i] ? track.hill[nr.i] - (track.dryTube?.[nr.i] ? 0.6 : 11) : track.hill[nr.i] - 0.08;
       const k = smooth((nr.d - track.wallAt - 4) / 14);
       const hh = Math.max(land, island);
       // chenal sec du tuyau : terrain sous la route sur toute la largeur des murets (la grille du terrain est grossière)
       if (track.dryTube?.[nr.i] && nr.d < track.wallAt + 16) return Math.min(hh, lim);
+      // (fosse sous le tuyau, large : le mosasaure passe dessous en s'enroulant)
+      if (track.aqua[nr.i] && !track.dryTube?.[nr.i] && nr.d < track.wallAt + 28) return Math.min(hh, lim - 7 + smooth((nr.d - track.wallAt - 16) / 12) * (hh - lim + 7));
       return nr.d < track.wallAt + 4 ? Math.min(hh, lim) : Math.min(hh, lim + (hh - lim) * k + (hh > lim ? 0 : 0));
     }
     const nn = track.nearest(x, z);

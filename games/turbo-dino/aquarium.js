@@ -3,6 +3,7 @@
 import { THREE } from '@kit/three.js';
 import { paint, mergeGeometries } from './models.js';
 import { makeDino } from './dinos.js';
+import { createSpiralMosa, SPIRAL } from './mosaspiral.js';
 import { damp } from '@kit/index.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -90,9 +91,9 @@ export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, 
       if (k % 5 === 0) { // (sous la route de verre : elles restent sous la dalle)
         const i = (track.aqStart + 4 + Math.floor(rng.range(0, len - 8))) % N, lat = rng.range(-track.wallAt, track.wallAt);
         const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
-        p = { i, x, z, y: Math.min(track.lakeFloor(x, z), track.hill[i] - 6) };
+        p = { i, x, z, y: Math.min(track.lakeFloor(x, z), track.hill[i] - 11) };
       }
-      const roof = k % 5 === 0 ? track.hill[p.i] - 1 : aq.surface - 1;
+      const roof = k % 5 === 0 ? track.hill[p.i] - 8.5 : aq.surface - 1;
       const h = Math.max(0.01, Math.min(rng.range(2.5, 8), roof - p.y)); // (jamais au-dessus de l'eau ni à travers la route)
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
       let w = h * rng.range(0.7, 1.1);
@@ -258,10 +259,11 @@ export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, 
   const rays = Array.from({ length: RAYS }, (_, k) => ({ lat: (k % 2 ? 22 : 30) + rng.range(-2, 2), y: rng.range(2, 6), speed: rng.range(0.04, 0.07) * (k % 2 ? 1 : -1), phase: rng.range(0, 6.3), s: rng.range(1.2, 1.8) }));
 
   // ---------- Mosasaure géant ----------
-  const MOSA_LEN = 46;
+  const MOSA_LEN = SPIRAL.length;
   const mosa = makeDino(mosaModel, MOSA_LEN, rng); // géant : il passe au-dessus de la voûte
   mosa.play('Nager');
   scene.add(mosa.root);
+  const spiral = createSpiralMosa({ track, mosa }); // (il s'enroule autour du tuyau ; null si le squelette n'est pas reconnu)
   // circuit fermé du mosasaure (en m) : D = longueur d'une ligne droite, R = rayon des demi-tours
   const LEN_M = len * track.step, MARGIN = 66, AHEAD = 30; // (juste devant, sur le côté : bien visible)
   // (assez loin du tuyau : le corps reste droit alors que le tuyau tourne, et les nageoires sont larges)
@@ -297,6 +299,13 @@ export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, 
     // Le mosasaure nage sur un circuit fermé dans la cuve, sans jamais faire marche arrière :
     // aller juste au-dessus de la voûte, demi-tour en douceur au bout, retour côté extérieur.
     // Quand le joueur est dans le tunnel (ou y arrive), il règle sa vitesse pour rester devant lui.
+    if (spiral) {
+      spiral.update(dt, player);
+      mosa.mixer.update(dt);
+      Object.assign(ms, { p: spiral.state.p, v: spiral.state.v, x: spiral.state.x, z: spiral.state.z, dbg: spiral.state.dbg });
+      for (const b of bub) { b.y += b.v * dt; if (b.y > aq.surface - 0.5) b.y = b.y0; }
+      return;
+    }
     const ps = ((player.idx - track.aqStart + N) % N) * track.step; // m depuis l'entrée
     const near = ps < LEN_M + 10 || ps > N * track.step - 500; // (il se met en place bien avant que le joueur arrive)
     let v = 11;
@@ -349,8 +358,11 @@ export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, 
   }
 
   function render(t) {
-    mosa.root.position.set(ms.x, ms.y, ms.z);
-    mosa.root.rotation.set(0, ms.ang, Math.sin(ms.t * 0.7) * 0.08 + clamp((ms.v - 11) * 0.01, -0.1, 0.1), 'YXZ');
+    if (spiral) spiral.pose(t);
+    else {
+      mosa.root.position.set(ms.x, ms.y, ms.z);
+      mosa.root.rotation.set(0, ms.ang, Math.sin(ms.t * 0.7) * 0.08 + clamp((ms.v - 11) * 0.01, -0.1, 0.1), 'YXZ');
+    }
     // poissons : chaque banc fait des allers-retours le long du tunnel
     for (let s = 0; s < SCHOOLS; s++) {
       const sc = schools[s];
@@ -392,5 +404,5 @@ export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, 
     rayMesh.instanceMatrix.needsUpdate = true;
   }
 
-  return { update, render, mosa: ms, mosaRoot: mosa.root };
+  return { update, render, mosa: ms, mosaRoot: mosa.root, spiralZone: spiral ? [spiral.u0 - 45, spiral.u1 + 45] : null };
 }

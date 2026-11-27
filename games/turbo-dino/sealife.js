@@ -40,7 +40,7 @@ function prepare(gltf, animName) {
   return { scene: gltf.scene, animations: gltf.animations, box, size: box.getSize(new THREE.Vector3()) };
 }
 
-export function createSeaLife({ scene, track, rng, heightAt, models }) {
+export function createSeaLife({ scene, track, rng, heightAt, models, avoid = null }) {
   // méduses plus visibles (lueur rosée), pieuvres plus claires que le fond
   models.meduse.scene.traverse((o) => { if (o.isMesh) { o.material.opacity = 0.88; o.material.emissive = new THREE.Color('#d98cc8'); o.material.emissiveIntensity = 0.55; } });
   models.pieuvre.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#7a2a1e'); o.material.emissiveIntensity = 0.5; } });
@@ -51,10 +51,12 @@ export function createSeaLife({ scene, track, rng, heightAt, models }) {
   const all = [];
   const P = (i, lat) => [track.cx[i] + track.nx[i] * lat * side, track.cz[i] + track.nz[i] * lat * side];
   let crossK = 0;
-  const crossI = () => {
-    const i = (track.aqStart + 25 + Math.round(((crossK++ * 0.618) % 1) * (len - 50))) % N;
-    return track.dryTube[i] ? wetI() : i;
-  };
+  // zone où le mosasaure s'enroule autour du tuyau (en m depuis l'entrée) : rien ne passe sous la route ni sur la voûte
+  const inZone = (k) => avoid && k * track.step > avoid[0] && k * track.step < avoid[1];
+  const freeK = [];
+  for (let k = 8; k < len - 8; k++) if (!track.dryTube[(track.aqStart + k) % N] && !inZone(k)) freeK.push(k);
+  const freeI = (f) => (track.aqStart + (freeK.length ? freeK[Math.min(freeK.length - 1, Math.floor(f * freeK.length))] : len >> 1)) % N;
+  const crossI = () => freeI((crossK++ * 0.618) % 1);
   const wetI = () => {
     for (let g = 0; g < 60; g++) {
       const i = (track.aqStart + 15 + Math.floor(rng.next() * (len - 30))) % N;
@@ -131,10 +133,10 @@ export function createSeaLife({ scene, track, rng, heightAt, models }) {
     }
   }
   // deux pieuvres agrippées sur le dessus du tuyau (on les voit à travers la voûte en passant dessous)
-  for (const f of [0.3, 0.68]) {
+  for (const f of [0.15, 0.85]) {
     const a = make('pieuvre');
     a.root.scale.setScalar(0.7);
-    const i = (track.aqStart + Math.round(len * f)) % N;
+    const i = freeI(f);
     a.move = (t) => {
       a.x = track.cx[i]; a.z = track.cz[i];
       a.y = track.hill[i] + track.tunnelH + 3.8 + Math.sin(t * 0.9) * 0.2;
@@ -146,7 +148,7 @@ export function createSeaLife({ scene, track, rng, heightAt, models }) {
   // méduses au-dessus de la voûte, tout le long (bien visibles devant nous)
   for (let n = 0; n < 8; n++) {
     const a = make('meduse');
-    const i = (track.aqStart + 20 + Math.round((n + 0.5) / 8 * (len - 40))) % N;
+    const i = freeI((n + 0.5) / 8);
     const lat0 = (n % 2 ? 1 : -1) * rng.range(2, 7);
     // (assez haut : les tentacules pendent sous la cloche ; là où l'eau est trop basse, sur le côté du tuyau)
     const deep = SURF - 2.5 - (track.hill[i] + track.tunnelH) > 6.5;

@@ -294,7 +294,7 @@ const tentacles = createTentacles({ scene, look: LOOK, lake: LAKE });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa, algaeGltf: seaGltfs[6], coralGltf: seaGltfs[7] });
 const seaModels = {};
 ['pieuvre', 'poissons', 'meduse', 'tortue', 'raie', 'epave'].forEach((k, n) => (seaModels[k] = prepareSeaModel(seaGltfs[n], SEALIFE[k]?.anim)));
-const seaLife = createSeaLife({ scene, track, rng: decoRng, heightAt: world.heightAt, models: seaModels });
+const seaLife = createSeaLife({ scene, track, rng: decoRng, heightAt: world.heightAt, models: seaModels, avoid: aquarium.spiralZone });
 const seaDeco = createSeaDeco({ scene, track, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf });
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, world, seaLife, renderer: three.renderer };
 // plots orange et blancs de l'entonnoir avant le looping
