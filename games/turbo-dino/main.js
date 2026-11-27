@@ -21,6 +21,8 @@ import { placeTrunk } from './trunk.js';
 import { createBelly, INSIDE } from './belly.js';
 import { createDesert } from './desert.js';
 import { decorateTrunk } from './trunkdeco.js';
+import { createSeaDeco } from './seadeco.js';
+import { createSeaLife, prepareSeaModel, SEALIFE } from './sealife.js';
 import { water } from './water.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
@@ -76,7 +78,7 @@ const LOOKS = {
     karts: ['#ff5d3a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
     ground2: '#5f8a33', dirt: '#a8865c', sand: '#e6cf98', water: '#3fa7c9', smoke: '#8a7d72', volcanoTop: '#3a2a22',
-    skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#2f3b44', glass: '#cdeffa', deepWater: '#1f6f96',
+    skirt: '#7f9f3c', basin: '#5d5a52', coping: '#b8a27a', trench: '#8a7a5e', rib: '#cfd9de', glassRoad: '#5fb4d6', glassLine: '#eaf8ff', glassSeam: '#9fc7d6', seabed: '#5e7a6e', lightRay: '#bfefff', seaRock: '#d6cdb6', glass: '#cdeffa', deepWater: '#1f6f96',
     desertSand: '#e2c38f', desertAsh: '#9c8a74', boneDark: '#a8957a',
     // ventre du T-rex couché (et le dehors du tunnel, couleur de sa peau : dos, ventre)
     trexHide: ['#46676c', '#c8bc98'], trexMouth: '#5a1a22',
@@ -158,11 +160,12 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = new GLTFLoader();
 const texLd = new THREE.TextureLoader();
-const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf, skelTrex, skelTrice] = await Promise.all([
+const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf, skelTrex, skelTrice, seaGltfs] = await Promise.all([
   loader.loadAsync(url('tronc.glb')), loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),
   Promise.resolve(treeAtlas), new THREE.TextureLoader().loadAsync(url('arbres.webp')), loader.loadAsync(url('volcan.glb')),
   texLd.loadAsync(url('roche-volcan.jpg')), texLd.loadAsync(url('cendre-volcan.jpg')), texLd.loadAsync(url('lave.jpg')),
   loader.loadAsync(url('trex-couche.glb')), loader.loadAsync(url('squelette-trex.glb')), loader.loadAsync(url('squelette-trice.glb')),
+  Promise.all(['pieuvre', 'poissons', 'meduse', 'tortue', 'raie', 'epave'].map((k) => loader.loadAsync(url('mer-' + k + '.glb')))),
 ]);
 // volcan réaliste géant à l'ouest, hors du circuit (r : rayon de son pied) ; lac dans la boucle nord-est
 const VOLCANO = { x: 420, z: -10, r: 165 }; // (à l est, dans les terres : la mer reste libre à l ouest)
@@ -289,7 +292,11 @@ const desert = createDesert({
 });
 const tentacles = createTentacles({ scene, look: LOOK, lake: LAKE });
 const aquarium = createAquarium({ scene, track, look: LOOK, rng: decoRng, mosaModel: dinoModels.mosa });
-if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, renderer: three.renderer };
+const seaModels = {};
+['pieuvre', 'poissons', 'meduse', 'tortue', 'raie', 'epave'].forEach((k, n) => (seaModels[k] = prepareSeaModel(seaGltfs[n], SEALIFE[k]?.anim)));
+const seaLife = createSeaLife({ scene, track, rng: decoRng, heightAt: world.heightAt, models: seaModels });
+const seaDeco = createSeaDeco({ scene, track, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf });
+if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, world, seaLife, renderer: three.renderer };
 // plots orange et blancs de l'entonnoir avant le looping
 if (track.rails) {
   const cones = [];
@@ -974,6 +981,8 @@ function update(dt) {
   if (game.erupt > 0) game.erupt -= dt;
   world.update(dt, game.t, game.erupt > 0);
   water.tick(dt);
+  seaDeco.update(dt);
+  seaLife.update(dt, camera.position);
   desert.update(dt, camera.position);
   belly.update(dt, player.idx);
   if (belly.events.roar) {
@@ -1251,7 +1260,7 @@ let lastCenter = '';
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
 credits.className = 'td-credits';
-credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik, Rigsters · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
+credits.textContent = 'Modèles 3D (CC-BY 4.0) : quander, Ferocious Industries, ichigo15, Legendary Claws, Zinaida Kovrova, DogexorRexUwU, Alexey Zaika, Sealife Fan 3, Valykor, Julian Malik, Rigsters, HighPolyDensity, LasquetiSpice, n-, Ra_in_coat, kenchoo, compost the second · Arbres, rochers : Poly Haven (CC0) · Plantes : Quaternius (CC0)';
 document.body.appendChild(credits);
 let creditsShown = true;
 

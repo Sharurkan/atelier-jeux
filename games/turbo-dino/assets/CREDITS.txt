@@ -53,6 +53,30 @@ Licence : https://creativecommons.org/licenses/by/4.0/
   https://sketchfab.com/3d-models/mossy-old-tree-log-c65a00ca4a174653beb4c59cb42b9143
   tronc.glb (pont : plié le long de la route, élargi)
 
+"Lurker - Rigged and Animated" — HighPolyDensity
+  https://sketchfab.com/3d-models/28b3e1a216904de7ad212368fb9d8f59
+  mer-pieuvre.glb (pieuvres) (textures réduites)
+
+"Animated Swimming Tropical Fish School Loop" — LasquetiSpice
+  https://sketchfab.com/3d-models/62ccf83b35c744d7b5ffb7be80d4ea99
+  mer-poissons.glb (bancs de poissons) (textures réduites)
+
+"Liriope Jellyfish (Trachymedusae)" — n-
+  https://sketchfab.com/3d-models/6649338cf4314901a2f9251ddf489f8a
+  mer-meduse.glb (méduses) (textures réduites)
+
+"Loggerhead Turtle" — Ra_in_coat
+  https://sketchfab.com/3d-models/42aaed2a8085424b9aeaa3f3394eeb3a
+  mer-tortue.glb (tortues) (textures réduites)
+
+"Cownose Ray" — kenchoo
+  https://sketchfab.com/3d-models/c7c51649007e4afba58416b15d891bf4
+  mer-raie.glb (raies) (textures réduites)
+
+"shipwreck low poly" — compost the second
+  https://sketchfab.com/3d-models/dc14bf79a89042b097f04ab83102e856
+  mer-epave.glb (épave) (textures réduites)
+
 === CC0 ===
 ambientCG — Rock 031 (roche-volcan.jpg), Gravel 024 (cendre-volcan.jpg) : roche et cendres du volcan
 ambientCG — Lava 001 (roche-lave.jpg, roche-lave-braise.jpg), Lava 004 (lave.jpg) : monde en lave du 3e tour

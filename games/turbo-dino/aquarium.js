@@ -46,8 +46,14 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
     const n = 440;
     const m = new THREE.InstancedMesh(geo, sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.12), n);
     for (let k = 0; k < n; k++) {
-      const p = spot();
-      const h = Math.max(0.01, Math.min(rng.range(2.5, 8), aq.surface - 1 - p.y)); // (jamais au-dessus de l'eau)
+      let p = spot();
+      if (k % 5 === 0) { // (sous la route de verre : elles restent sous la dalle)
+        const i = (track.aqStart + 4 + Math.floor(rng.range(0, len - 8))) % N, lat = rng.range(-track.wallAt, track.wallAt);
+        const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
+        p = { i, x, z, y: Math.min(track.lakeFloor(x, z), track.hill[i] - 6) };
+      }
+      const roof = k % 5 === 0 ? track.hill[p.i] - 1 : aq.surface - 1;
+      const h = Math.max(0.01, Math.min(rng.range(2.5, 8), roof - p.y)); // (jamais au-dessus de l'eau ni à travers la route)
       tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
       m.setMatrixAt(k, tmpM.compose(tmpV.set(p.x, p.y - 0.2, p.z), tmpQ, tmpS.set(rng.range(0.8, 1.6), h, 1)));
     }
@@ -77,7 +83,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   }
 
   // ---------- Bancs de poissons (1 draw call) ----------
-  const SCHOOLS = 9, PER = 22;
+  const SCHOOLS = 3, PER = 18; // (petits poissons argentés en plus des bancs de sealife.js)
   const fishGeo = mergeGeometries([
     paint(new THREE.SphereGeometry(0.5, 7, 5).scale(0.35, 0.6, 1.1), '#ffffff'),
     paint(new THREE.ConeGeometry(0.35, 0.6, 4).rotateX(Math.PI / 2).translate(0, 0, -0.75), '#ffffff'),
@@ -115,7 +121,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   });
 
   // ---------- Méduses (transparentes, qui pulsent et dérivent vers le haut) ----------
-  const JELLY = 24;
+  const JELLY = 0; // (remplacées par les méduses de sealife.js)
   const jellyGeo = mergeGeometries([
     paint(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), look.jelly),
     ...Array.from({ length: 6 }, (_, k) => {
@@ -144,7 +150,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   });
 
   // ---------- Pieuvres posées sur le fond (tentacules qui ondulent) ----------
-  const OCTO = 8;
+  const OCTO = 0; // (remplacées par les pieuvres de sealife.js)
   const octoParts = [paint(new THREE.SphereGeometry(1, 12, 8).scale(1, 1.25, 1).translate(0, 1.9, 0), look.octopus)];
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2;
@@ -179,7 +185,7 @@ export function createAquarium({ scene, track, look, rng, mosaModel }) {
   scene.add(octoMesh);
 
   // ---------- Raies manta qui planent (battement des ailes dans le shader) ----------
-  const RAYS = 4;
+  const RAYS = 0; // (remplacées par les raies de sealife.js)
   const rayShape = new THREE.Shape();
   rayShape.moveTo(0, 1.6);
   rayShape.quadraticCurveTo(1.2, 0.6, 2.8, -0.3);

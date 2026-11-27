@@ -64,7 +64,8 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       const land = track.seaDist(x, z) < 0 ? Math.max(sea, 0.2 * smooth(-track.seaDist(x, z) / 30)) : sea;
       // près de la route (et du tuyau) : le terrain reste sous la chaussée, sans couper le tunnel
       const nr = track.nearest(x, z);
-      const lim = track.aqua[nr.i] ? track.hill[nr.i] - 0.6 : track.hill[nr.i] - 0.08;
+      // sous la route de verre du tuyau : le fond est creusé (des poissons passent dessous)
+      const lim = track.aqua[nr.i] ? track.hill[nr.i] - (track.dryTube?.[nr.i] ? 0.6 : 6) : track.hill[nr.i] - 0.08;
       const k = smooth((nr.d - track.wallAt - 4) / 14);
       const hh = Math.max(land, island);
       // chenal sec du tuyau : terrain sous la route sur toute la largeur des murets (la grille du terrain est grossière)
@@ -92,7 +93,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
     const pos = g.attributes.position;
     const cols = new Float32Array(pos.count * 3);
     const cGrass = new THREE.Color(look.ground), cGrass2 = new THREE.Color(look.ground2), cDirt = new THREE.Color(look.dirt);
-    const cSand = new THREE.Color(look.sand), c = new THREE.Color();
+    const cSand = new THREE.Color(look.sand), c = new THREE.Color(), cSea = new THREE.Color(look.seabed);
     const cDesert = new THREE.Color(look.desertSand), cAsh = new THREE.Color(look.desertAsh);
     for (let v = 0; v < pos.count; v++) {
       const x = pos.getX(v), z = pos.getZ(v);
@@ -104,7 +105,7 @@ export function buildWorld({ scene, track, look, rng, spots, veg, volcanoGltf, v
       if (clear < 6) c.lerp(cDirt, 0.55 * Math.min(1, 1 - clear / 6)); // terre battue au bord de la piste
       if (h < 0.2 && Math.hypot(x - lake.x, z - lake.z) < lake.r + 12) c.lerp(cSand, 0.85);
       if (h > 12) c.lerp(cDirt, smooth((h - 12) / 10) * 0.6);
-      if (track.basinAt(x, z, 22).in) c.copy(cSand).lerp(cDirt, smooth(-h / 12) * 0.35); // plage et fond marin
+      if (track.basinAt(x, z, 22).in) c.copy(cSand).lerp(cDirt, smooth(-h / 12) * 0.35).lerp(cSea, smooth((-h - 6) / 10) * 0.75); // plage et fond marin (plus sombre en profondeur)
       if (track.desertAt?.(x, z)) c.copy(cDesert).lerp(cAsh, smooth((fbm(x * 0.03, z * 0.03) - 0.35) * 2.5) * 0.7); // désert : sable et cendre
       cols[v * 3] = c.r;
       cols[v * 3 + 1] = c.g;

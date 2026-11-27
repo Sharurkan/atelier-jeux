@@ -372,11 +372,23 @@ export function buildTrack(def, colors) {
   {
     const pos = [], cols = [];
     const rpos = [], ruv = []; // chaussée texturée
+    const glassFloor = [], glassCols = []; // chaussée de verre dans le tuyau
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       if (gap[i] || gap[j] || diplo[i] || diplo[j] || trunk[i] || trunk[j]) continue;
       const start = i < 3;
       const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
+      if (aqua[i] && aqua[j] && !dryTube[i] && !dryTube[j]) {
+        // verre : dalle teintée + liserés et pointillés clairs pour bien voir la route
+        pushQuad(glassFloor, glassCols, P(i, wallAt, hi + 0.02), P(i, -wallAt, hi + 0.02), P(j, wallAt, hj + 0.02), P(j, -wallAt, hj + 0.02), colors.glassRoad);
+        for (const s of [1, -1]) pushQuad(pos, cols, P(i, s * half, hill[i] + 0.04), P(i, s * (half - 0.35), hill[i] + 0.04), P(j, s * half, hill[j] + 0.04), P(j, s * (half - 0.35), hill[j] + 0.04), colors.glassLine);
+        if ((i >> 1) % 3 === 0) pushQuad(pos, cols, P(i, 0.18, hill[i] + 0.04), P(i, -0.18, hill[i] + 0.04), P(j, 0.18, hill[j] + 0.04), P(j, -0.18, hill[j] + 0.04), colors.glassLine);
+        if (i % 5 === 0) { // joints entre les dalles de verre
+          const lerp = (a, b) => a.map((v, q) => v + (b[q] - v) * 0.12);
+          pushQuad(pos, cols, P(i, half, hill[i] + 0.035), P(i, -half, hill[i] + 0.035), lerp(P(i, half, hill[i] + 0.035), P(j, half, hill[j] + 0.035)), lerp(P(i, -half, hill[i] + 0.035), P(j, -half, hill[j] + 0.035)), colors.glassSeam);
+        }
+        continue;
+      }
       if (start) {
         for (let b = 0; b < 8; b++) {
           const oA = half - (b * 2 * half) / 8, oB = half - ((b + 1) * 2 * half) / 8;
@@ -403,6 +415,14 @@ export function buildTrack(def, colors) {
     rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
     rg.computeVertexNormals();
     group.add(new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: roadTexture(def.roadStyle) })));
+    if (glassFloor.length) {
+      const gf = new THREE.BufferGeometry();
+      gf.setAttribute('position', new THREE.Float32BufferAttribute(glassFloor, 3));
+      gf.computeVertexNormals();
+      const gm = new THREE.Mesh(gf, new THREE.MeshPhongMaterial({ color: colors.glassRoad, specular: '#ffffff', shininess: 80, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+      gm.renderOrder = 2;
+      group.add(gm);
+    }
   }
 
   // Murs bas arrondis (boudins), qui suivent le relief
@@ -504,12 +524,16 @@ export function buildTrack(def, colors) {
     for (let i = aqStart; i !== aqEnd; i = (i + 1) % N) {
       const j = (i + 1) % N;
       for (let k = 0; k < SEG; k++) gpos.push(...arch(i, k), ...arch(i, k + 1), ...arch(j, k), ...arch(i, k + 1), ...arch(j, k + 1), ...arch(j, k));
-      if ((i - aqStart + N) % N % 14 === 0) for (let k = 0; k < SEG; k++) pushQuad(rpos, rcols, arch(i, k, 1.01), arch(i, k + 1, 1.01), arch(j, k, 1.01), arch(j, k + 1, 1.01), colors.rib);
+      if ((i - aqStart + N) % N % 22 === 0) {
+        // arceau fin : 25 cm de large (entre i et un quart de l'échantillon suivant)
+        const lerp = (a, b) => a.map((v, q) => v + (b[q] - v) * 0.22);
+        for (let k = 0; k < SEG; k++) pushQuad(rpos, rcols, arch(i, k, 1.01), arch(i, k + 1, 1.01), lerp(arch(i, k, 1.01), arch(j, k, 1.01)), lerp(arch(i, k + 1, 1.01), arch(j, k + 1, 1.01)), colors.rib);
+      }
     }
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3));
     gg.computeVertexNormals();
-    group.add(new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ color: colors.glass, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })));
+    group.add(new THREE.Mesh(gg, new THREE.MeshPhongMaterial({ color: colors.glass, specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })));
     meshOf(rpos, rcols, THREE.DoubleSide);
     // surface de la mer : un grand plan du rivage jusqu'à l'horizon (le terrain de la plage dessine la côte)
     const [ax, az] = aq.sea.a, [bx, bz] = aq.sea.b;
