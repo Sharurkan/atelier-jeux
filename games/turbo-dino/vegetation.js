@@ -144,13 +144,13 @@ export function plantVegetation({ scene, track, rng, heightAt, free, info, textu
       // densités (par m²) selon la distance à la route ; près de la route, des trouées pour voir les dinos
       const opening = 0.5 + 0.5 * Math.sin(x * 0.021 + z * 0.017) * Math.sin(x * 0.013 - z * 0.019);
       const o = opening > 0.62 ? 0.85 : 0;
-      const dSous = (d < 26 ? 0.22 : d < 70 ? 0.04 : 0) * (1 - o);
+      const dSous = (d < 7 ? 0 : d < 26 ? 0.16 : d < 70 ? 0.04 : 0) * (1 - o); // (rien de plat au bord de la route : vus de près, ils font carton)
       let dTree = d < 30 ? 1 / 16 : d < 60 ? 1 / 24 : d < 90 ? 1 / 40 : d < 170 ? 1 / 95 : 1 / 220;
       dTree *= 1 - o * 0.9;
       const list = d < 90 ? ARBRES_PROCHES : ARBRES_LOIN;
       for (let n = dSous * C * C; n > 0; n--) if (rng.next() < n) add(x + (rng.next() - 0.5) * C, z + (rng.next() - 0.5) * C, weighted(rng, SOUS_BOIS), d);
       // grands arbres pas trop près : ils ne doivent pas cacher la route à la caméra
-      if (d > 7 && rng.next() < dTree * C * C) add(x, z, weighted(rng, list), d, d > 170 ? 0.92 : 1);
+      if (d > 12 && rng.next() < dTree * C * C) add(x, z, weighted(rng, list), d, d > 170 ? 0.92 : 1);
     }
   }
   // du plus près au plus loin : le GPU ne colorie pas deux fois les mêmes pixels
@@ -200,8 +200,8 @@ export function plantVegetation({ scene, track, rng, heightAt, free, info, textu
     }
     return out;
   };
-  instanced('Fougere', scatter(150, 1.2, 30, 1.6, 3, true)); // (peu nombreuses, grandes, en touffes)
-  instanced('Cycas', scatter(75, 2.5, 60, 1, 1.6, true));
+  instanced('Fougere', scatter(320, 1.2, 14, 1.4, 2.8, false)); // (en vrai 3D au bord de la route, à la place des arbres plats) // (peu nombreuses, grandes, en touffes)
+  instanced('Cycas', scatter(160, 2.5, 20, 1, 1.8, false));
   instanced('Gros_Rocher', scatter(40, 4, 120, 0.8, 1.8));
   for (const r of ['Rocher_Mousse_A', 'Rocher_Mousse_B', 'Rocher_Mousse_C', 'Rocher_07']) instanced(r, scatter(45, 2.5, 100, 0.7, 1.6));
   for (const r of ['Caillou_A', 'Caillou_B']) instanced(r, scatter(120, 1, 20, 0.8, 1.6));

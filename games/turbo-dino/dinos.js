@@ -223,6 +223,11 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
     }, n % 2 ? 'battement' : 'plane');
   }
 
+  // Public de l'arrivée : herbivores qui regardent la course (animation de repos)
+  for (const c of spots.crowd ?? []) {
+    const d = add(c.key, H(c.key) * rng.range(0.9, 1.15), c.x, c.z, c.ang, { type: 'idle' }, rng.chance(0.5) ? 'Idle' : 'Eat');
+    d.y = 0;
+  }
   // Ptéranodons posés sur le pont en tronc : ils s'envolent quand le joueur arrive
   const perched = [];
   for (const p of spots.perch ?? []) {

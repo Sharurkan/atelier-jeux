@@ -111,10 +111,11 @@ export function createSeaDeco({ scene, track, look, rng, heightAt, realGltf }) {
     const pts = [];
     for (let i = dir > 0 ? track.aqStart : track.aqEnd, k = 0; track.dryTube[i] && k < 200; i = (i + dir + N) % N, k++) pts.push(i);
     pts.forEach((i, k) => {
-      if (k % 4) return;
+      if (k % 6) return;
+      if (dir < 0 && track.hill[i] > -1) return; // (sortie : pas de gros rochers sur la plage)
       for (const s of [1, -1]) {
         const name = k % 8 ? 'Gros_Rocher' : 'Rocher_07';
-        const h = 5 + rng.next() * 3 + Math.max(0, -track.hill[i]) * 0.6, w = h * 1.1;
+        const h = (dir < 0 ? 3 : 4) + rng.next() * 2.5 + Math.max(0, -track.hill[i]) * 0.6, w = h * 1.1;
         // (le bord du rocher reste derrière le mur du tuyau : décalé de son rayon)
         const [x, z] = P(i, s * (out + 1.2 + models[name].radius * w * 1.15 + rng.next() * 2));
         addRock(name, x, z, Math.min(track.hill[i], heightAt(x, z)) - 1.5, w, h, w, rng.next() * 6.28);

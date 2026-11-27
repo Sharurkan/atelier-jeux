@@ -23,6 +23,7 @@ import { createDesert } from './desert.js';
 import { decorateTrunk } from './trunkdeco.js';
 import { createSeaDeco } from './seadeco.js';
 import { createSeaLife, prepareSeaModel, SEALIFE } from './sealife.js';
+import { createFinishDeco } from './finishdeco.js';
 import { water } from './water.js';
 import { createBrachio } from './brachio.js';
 import { plantVegetation } from './vegetation.js';
@@ -83,7 +84,7 @@ const LOOKS = {
     // ventre du T-rex couché (et le dehors du tunnel, couleur de sa peau : dos, ventre)
     trexHide: ['#46676c', '#c8bc98'], trexMouth: '#5a1a22',
     // désert : grès des rochers, bois mort, plantes sèches, poussière de sable
-    sandstone: '#e0b483', sandstone2: '#c99a6c', deadWood: '#6b5a48', deadWood2: '#9a8670', dryPlant: '#a8642e', sandDust: '#e8d2a6', fossil: '#f2e4c6',
+    sandstone: '#e0b483', sandstone2: '#c99a6c', deadWood: '#6b5a48', deadWood2: '#9a8670', dryPlant: '#a8642e', sandDust: '#e8d2a6', fossil: '#f2e4c6', signWood: '#b98a55', signEdge: '#5a3a1e', signInk: '#3a2410',
     flesh: '#9c2238', fleshLight: '#c23a58', fleshDark: '#6a1428', fleshPink: '#e0708a', fleshGlow: '#2a0610', bellyFog: '#3d0c18',
     bellyGlow: ['#b2f2bb', '#ffec99', '#ffc9c9', '#d0bfff'],
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
@@ -232,10 +233,13 @@ const TREX = { i: track.at(9, 40), lat: -(track.wallAt + 16), size: 24 }; // (lo
 TREX.x = track.cx[TREX.i] + track.nx[TREX.i] * TREX.lat;
 TREX.z = track.cz[TREX.i] + track.nz[TREX.i] * TREX.lat;
 const trunkDeco = track.trunkFrom >= 0 ? decorateTrunk({ scene, track, trunkMesh, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf, from: track.trunkFrom, to: track.trunkTo }) : { perch: [] };
+const jumpIdx = (track.at(17, 34) + Math.round(14 / track.step)) % N;
+const finishDeco = createFinishDeco({ scene, track, look: LOOK, rng: decoRng, heightAt: world.heightAt, jumpI: jumpIdx });
+// la mer vue depuis la plage de sortie : un point au large (pêcheur, mosasaure qui saute)
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexLean: 0.05, perch: trunkDeco.perch, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexLean: 0.05, perch: trunkDeco.perch, crowd: finishDeco.crowd, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
 // végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
 {
@@ -249,6 +253,7 @@ const dinos = createDinos({
     if (track.desertAt(x, z)) return false;
     if (Math.hypot(x - track.cx[brI], z - track.cz[brI]) < 40) return false; // queue et cou du brachio
     if (Math.hypot(x - TREX.x, z - TREX.z) < 16 + r) return false; // place du T-rex
+    if (finishDeco.crowd.some((c) => Math.hypot(x - c.x, z - c.z) < 5 + r)) return false; // (le public de l'arrivée reste visible)
     if (track.rails) {
       // la vue de côté du looping doit rester dégagée
       const b = track.rails.iB;
@@ -501,6 +506,7 @@ function updateKart(k, dt, steerIn, turbo) {
   k.f = loc.f;
   if (prev > N * 0.8 && k.idx < N * 0.2) {
     k.lap++;
+    if (k.player) finishDeco.confetti(particles, k, [PAL.primary, PAL.secondary, PAL.accent, '#ffffff', LOOK.candyA]); // (confettis à chaque passage de ligne)
     if (k.lap > T.laps && !k.finished) finishKart(k);
   } else if (prev < N * 0.2 && k.idx > N * 0.8) k.lap--;
 
