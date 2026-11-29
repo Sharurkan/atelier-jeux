@@ -20,7 +20,7 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 - `npm run new -- <slug> <2d|3d> "Titre"` : crée `games/<slug>/` depuis un gabarit
 - `npm run snap -- <slug> [options]` : joue le jeu en headless, fait des captures, sort l'état et les erreurs
   - `--actions "right*30,action,wait*60"` : touches tenues N frames (actions : left right up down action action2)
-  - `--frames 120` `--shots 3` `--seed 1` `--mobile` `--title` (écran titre) `--cover` (vignette galerie) `--perf`
+  - `--frames 120` `--shots 3` `--seed 1` `--mobile` `--title` (écran titre) `--cover` (vignette galerie) `--perf` `--query "veh=train"` (paramètres d'URL en plus)
   - sortie : `.snaps/<slug>/*.png` + `rapport.json`
 - `npm run check` : capture rapide de tous les jeux (erreurs console)
 - `npm run build` : site statique dans `dist/`

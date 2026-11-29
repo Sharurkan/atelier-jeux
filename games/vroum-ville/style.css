@@ -1,0 +1,82 @@
+.hud { align-items: flex-start; }
+.vv-veh { display: flex; flex-direction: column; line-height: 1.1; }
+.vv-veh small { font-size: 0.62em; opacity: 0.85; }
+.vv-mis {
+  flex: 1; text-align: center; font-size: 0.9em;
+  background: color-mix(in srgb, var(--bg) 55%, transparent); border-radius: 14px; padding: 4px 14px;
+  max-width: 46vw; margin: 0 auto;
+}
+.vv-right { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.vv-time { font-size: 1.3em; }
+.vv-time.warn { color: var(--danger); animation: vv-beat 0.5s infinite alternate; }
+.vv-star { color: var(--secondary); }
+@keyframes vv-beat { to { transform: scale(1.18); } }
+
+.vv-toast {
+  position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-size: clamp(30px, 7vw, 58px); font-weight: bold; pointer-events: none; opacity: 0;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.3);
+  z-index: 6;
+}
+.vv-toast span { font-size: 0.55em; }
+.vv-toast .vv-stars { font-size: 1em; color: var(--secondary); letter-spacing: 6px; }
+.vv-toast .vv-stars i { font-style: normal; color: rgba(255, 255, 255, 0.3); }
+.vv-toast.on { animation: vv-toast 2s ease-out forwards; }
+@keyframes vv-toast {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  20% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+}
+
+.vv-pop {
+  position: fixed; left: 50%; top: 44%; transform: translateX(-50%);
+  font-size: clamp(22px, 4.5vw, 34px); font-weight: bold; color: var(--secondary);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); pointer-events: none; opacity: 0; z-index: 6;
+}
+.vv-pop.on { animation: vv-pop 0.9s ease-out forwards; }
+@keyframes vv-pop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -40px) scale(1); }
+}
+
+.vv-garage {
+  position: fixed; left: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 64px); z-index: 7;
+  font: inherit; font-weight: bold; font-size: 16px; padding: 8px 16px; border: none; border-radius: 999px;
+  background: var(--primary); color: var(--bg); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3); cursor: pointer;
+}
+.vv-garage.hidden { display: none; }
+
+.vv-pick {
+  position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; overflow-y: auto;
+  background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(4px);
+}
+.vv-pick.hidden { display: none; }
+.vv-pick-panel { padding: 20px; max-width: 1100px; text-align: center; animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.vv-pick-panel h2 { font-size: clamp(30px, 6vw, 52px); margin: 0 0 14px; color: var(--primary); text-shadow: 0 4px 0 rgba(0, 0, 0, 0.3); }
+.vv-pick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 700px) { .vv-pick-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
+.vv-card {
+  font: inherit; color: var(--fg); cursor: pointer; border: 3px solid transparent; border-radius: 16px;
+  background: color-mix(in srgb, var(--muted) 70%, transparent); padding: 6px 6px 8px;
+  display: flex; flex-direction: column; align-items: center; transition: transform 0.12s;
+}
+.vv-card img { width: 100%; max-width: 220px; aspect-ratio: 240 / 150; }
+.vv-card b { font-size: 16px; }
+.vv-card small { opacity: 0.75; font-size: 13px; }
+.vv-card:hover { transform: translateY(-3px); }
+.vv-card.on { border-color: var(--secondary); background: color-mix(in srgb, var(--primary) 45%, transparent); transform: scale(1.04); }
+.vv-pick-help { opacity: 0.8; margin: 12px 0 0; }
+.vv-star.pop { animation: vv-starpop 0.5s ease-out; }
+@keyframes vv-starpop { 30% { transform: scale(1.6) rotate(-8deg); color: #fff; } }
+
+/* Boutons tactiles : ◀ ▶ à gauche ; à droite ▼ ▲ en bas et A au-dessus de ▲ */
+.touch-right { display: grid; grid-template-columns: auto auto; gap: 12px; }
+.touch-right .touch-btn:nth-child(1) { grid-column: 1; grid-row: 2; }
+.touch-right .touch-btn:nth-child(2) { grid-column: 2; grid-row: 2; }
+.touch-right .touch-btn:nth-child(3) { grid-column: 2; grid-row: 1; background: color-mix(in srgb, var(--secondary) 55%, transparent); }
+@media (max-width: 500px) { .touch-btn { width: 66px; height: 66px; } .touch-left { gap: 10px; } }
+.vv-pop { text-shadow: 0 3px 0 rgba(0, 0, 0, 0.55), 0 0 10px rgba(0, 0, 0, 0.5); }

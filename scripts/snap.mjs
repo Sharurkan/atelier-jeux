@@ -12,6 +12,7 @@
 //   --cover           copie la capture dans games/<slug>/cover.png (vignette galerie)
 //   --perf            mesure le temps par frame (moyenne, p95)
 //   --all             tous les jeux
+//   --query "a=1&b=2"  paramètres d'URL en plus (lus par le jeu via params.get)
 //
 // Sorties : .snaps/<slug>/*.png et .snaps/<slug>/rapport.json. Code de sortie 1 si erreur.
 import { createServer } from 'vite';
@@ -20,7 +21,7 @@ import { mkdirSync, readdirSync, existsSync, writeFileSync, copyFileSync, readFi
 import { join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
-const opt = { frames: 120, shots: 1, seed: 1, actions: '', look: '', variants: '', mobile: false, title: false, cover: false, perf: false, all: false };
+const opt = { frames: 120, shots: 1, seed: 1, actions: '', look: '', variants: '', mobile: false, title: false, cover: false, perf: false, all: false, query: '' };
 const games = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -71,6 +72,7 @@ async function run(slug, look, outDir) {
   if (opt.title) q.push('screen=title');
   if (opt.mobile) q.push('touch');
   if (look) q.push(`look=${encodeURIComponent(look)}`);
+  if (opt.query) q.push(opt.query);
   const prefix = `${opt.mobile ? 'mobile-' : ''}${look ? `${look}-` : ''}`;
   const shots = [];
   let state = null;
