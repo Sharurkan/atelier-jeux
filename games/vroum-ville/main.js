@@ -739,6 +739,8 @@ function orbitCamera(dt) {
 }
 
 // ---------- Dessin ----------
+let shownMode = null;
+const mapArgs = { visible: false, x: 0, z: 0, a: 0, mission: null, t: 0 }; // réutilisé à chaque image
 function render() {
   const m = player.model;
   if (m) {
@@ -784,9 +786,18 @@ function render() {
   camera.position.y -= o.y * 0.03;
 
   ui.syncFlash();
-  garageBtn.classList.toggle('hidden', game.mode !== 'play');
-  creditsEl.classList.toggle('hidden', game.mode !== 'title');
-  minimap.draw({ visible: game.mode === 'play', x: player.x, z: player.z, a: camA, mission: game.mission, t: game.t });
+  if (game.mode !== shownMode) {
+    shownMode = game.mode; // le DOM ne change qu'au changement d'écran
+    garageBtn.classList.toggle('hidden', game.mode !== 'play');
+    creditsEl.classList.toggle('hidden', game.mode !== 'title');
+  }
+  mapArgs.visible = game.mode === 'play';
+  mapArgs.x = player.x;
+  mapArgs.z = player.z;
+  mapArgs.a = camA;
+  mapArgs.mission = game.mission;
+  mapArgs.t = game.t;
+  minimap.draw(mapArgs);
   if (game.mode === 'play') {
     const label = game.mission ? game.mission.label() : '...';
     const t = game.mission ? Math.ceil(game.mTime) : '';
