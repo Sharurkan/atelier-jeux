@@ -55,7 +55,7 @@ Noms génériques, sans marques ni logos.
 ## Hors périmètre (v1)
 - Piétons, circulation, feux rouges.
 - Dégâts, essence, argent, boutique.
-- Mini-carte (la flèche suffit).
+- (Mini-carte ajoutée après la v1 : ronde, tournée dans le sens du véhicule, objectifs en jaune.)
 - Multijoueur.
 
 ## Tests

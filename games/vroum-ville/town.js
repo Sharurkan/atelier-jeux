@@ -686,7 +686,7 @@ export function buildTown(scene, LOOK, rng) {
 
   return {
     rail, stations, ramps, RAMP, houses, buildings, binSpots, depot, nodes, fieldCells, wheat, setWheat,
-    surfaceAt, heightAt, collide, blocked, nearestNode, FIELD, CROSS,
+    surfaceAt, heightAt, collide, blocked, nearestNode, FIELD, CROSS, LAKE, roadRects,
     spawn: { x: -40, z: 50, a: 0 }, // devant le garage
   };
 }

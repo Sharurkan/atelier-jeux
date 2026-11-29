@@ -10,6 +10,7 @@ import meta from './game.json';
 import { buildTown } from './town.js';
 import { VEHICLES, VEHICLE, createModels } from './vehicles.js';
 import { createMissions } from './missions.js';
+import { createMinimap } from './minimap.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -69,6 +70,7 @@ const ui = createUI();
 const particles = createParticles3D(scene, { max: 2500, size: 0.35 });
 const town = buildTown(scene, LOOK, createRng(7)); // même ville à chaque partie
 const models = createModels(C, LOOK.flat);
+const minimap = createMinimap({ town, C });
 createTouchControls({ left: ['left', 'right'], right: ['down', 'up', 'action'], labels: { up: '▲', down: '▼', action: 'A' } });
 
 const tmpV = new THREE.Vector3();
@@ -753,6 +755,7 @@ function render() {
 
   ui.syncFlash();
   garageBtn.classList.toggle('hidden', game.mode !== 'play');
+  minimap.draw({ visible: game.mode === 'play', x: player.x, z: player.z, a: camA, mission: game.mission, t: game.t });
   if (game.mode === 'play') {
     const label = game.mission ? game.mission.label() : '...';
     const t = game.mission ? Math.ceil(game.mTime) : '';
