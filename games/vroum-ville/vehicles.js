@@ -1,5 +1,42 @@
 // Les véhicules : réglages de conduite + modèles 3D en formes simples (avant = +z, sol = y 0).
 import { THREE } from '@kit/three.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Modèles réalistes (Sketchfab CC-BY, voir assets/CREDITS.txt), préparés dans Blender :
+// avant = +z, posés au sol, taille réelle. Si un fichier manque, la forme simple en code est utilisée.
+const REAL_IDS = ['pompier', 'police', 'poubelle', 'tracteur', 'f1', 'sportive', 'supercar', 'cross', 'moto', 'camion', 'train', 'wagon'];
+export async function loadRealModels() {
+  const loader = new GLTFLoader();
+  const out = {};
+  await Promise.all(REAL_IDS.map(async (id) => {
+    try {
+      const g = await loader.loadAsync(new URL(`./assets/${id}.glb`, import.meta.url).href);
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        // sans carte d'environnement, le métal pur paraît noir : on l'adoucit
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if ('metalness' in m) {
+            m.metalness = Math.min(m.metalness, 0.35);
+            m.roughness = Math.max(m.roughness, 0.35);
+          }
+        }
+      });
+      out[id] = g.scene;
+    } catch (e) {
+      console.warn(`Modèle ${id} non chargé : forme simple utilisée`, e);
+    }
+  }));
+  // tailles de collision tirées des modèles (les motos gardent une largeur fine)
+  const size = new THREE.Vector3();
+  for (const v of VEHICLES) {
+    if (!out[v.id]) continue;
+    new THREE.Box3().setFromObject(out[v.id]).getSize(size);
+    v.len = +size.z.toFixed(2);
+    if (!v.moto) v.width = +size.x.toFixed(2);
+  }
+  return out;
+}
 
 // maxSpeed m/s, accel m/s², turn rad/s, offroad 0..1 (1 = aussi rapide dans l'herbe), len/width (collisions)
 export const VEHICLES = [
@@ -17,7 +54,7 @@ export const VEHICLES = [
 ];
 export const VEHICLE = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 
-export function createModels(C, flat = true) {
+export function createModels(C, flat = true, real = {}) {
   const mats = new Map();
   const M = (color, extra) => {
     const key = color + (extra ? JSON.stringify(extra) : '');
@@ -384,5 +421,48 @@ export function createModels(C, flat = true) {
     return v;
   }
 
-  return { build: (id, ...a) => B[id](...a), M };
+  // ----- modèles réalistes : le glb + gyrophares, lance, pilote selon le véhicule -----
+  const ray = new THREE.Raycaster();
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const from = new THREE.Vector3();
+  function realBuild(id) {
+    const v = make();
+    const m = real[id].clone(true);
+    v.body.add(m);
+    v.root.updateMatrixWorld(true);
+    const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+    const L = size.z;
+    // hauteur du dessus du modèle en (x, z) : pour poser gyrophares, lance, pilote
+    const top = (z, x = 0) => {
+      ray.set(from.set(x, 20, z), DOWN);
+      const hit = ray.intersectObject(m, true)[0];
+      return hit ? hit.point.y : size.y;
+    };
+    v.extra.size = size;
+    v.extra.cargoY = size.y + 0.9;
+    if (id === 'police') {
+      const y = top(-0.2) + 0.1;
+      v.lights.push(lamp(v, C.red, -0.3, y, -0.2, 0.13), lamp(v, C.blue, 0.3, y, -0.2, 0.13));
+    } else if (id === 'pompier') {
+      const z = L / 2 - 1.1;
+      const y = top(z) + 0.12;
+      v.lights.push(lamp(v, C.blue, -0.6, y, z, 0.16), lamp(v, C.blue, 0.6, y, z, 0.16));
+      const nz = L / 2 - 2.6;
+      v.extra.nozzle = cyl(v.body, 0.1, 0.9, C.grey, 0, top(nz) + 0.25, nz, 'z', 8);
+    } else if (id === 'poubelle') {
+      const z = L / 2 - 0.9;
+      v.lights.push(lamp(v, C.orange, 0, top(z) + 0.14, z, 0.17));
+    } else if (id === 'camion') {
+      v.extra.cargoY = top(-1) + 0.9;
+    } else if (id === 'cross' || id === 'moto') {
+      const y = top(-0.25);
+      v.extra.rider = rider(v, id === 'cross' ? C.blue : C.white, id === 'cross' ? C.yellow : C.red, { y: y - 0.05, z: -0.3, tuck: id === 'moto' ? 0.95 : 0.35 });
+    } else if (id === 'wagon') {
+      v.extra.heads = [];
+    }
+    return v;
+  }
+  const realId = (id) => (id === 'voleur' ? 'sportive' : id);
+
+  return { build: (id, ...a) => (real[realId(id)] ? realBuild(realId(id)) : B[id](...a)), M };
 }

@@ -1,0 +1,36 @@
+Vroum Ville : crédits des modèles 3D des véhicules
+
+=== CC-BY 4.0 (attribution obligatoire) ===
+Licence : https://creativecommons.org/licenses/by/4.0/
+
+Modifications pour le jeu (Blender, script de préparation) : orientés (avant = +Z),
+mis à l'échelle réelle, posés au sol, maillages fusionnés, textures réduites à 512 px et converties en WebP.
+Le wagon a été élargi pour s'accorder à la locomotive. Dans le jeu, les véhicules portent des noms génériques.
+
+pompier.glb  — "Zil 131 AC 40" par Phobos (@1majaxed)
+  https://sketchfab.com/3d-models/zil-131-ac-40-aac70737c4f5478ebf9e14387a123214
+police.glb   — "Fairheaven LT '80 Cop Cruiser - Low poly model" par Daniel Zhabotinsky
+  https://sketchfab.com/3d-models/fairheaven-lt-80-cop-cruiser-low-poly-model-61766c1e6e1e4b2b803c174f33433a74
+poubelle.glb — "Garbage Truck" par iedalton
+  https://sketchfab.com/3d-models/garbage-truck-abc7705b46bd4e9fa7a245ea15f9d89a
+tracteur.glb — "Tractor" par le0tard
+  https://sketchfab.com/3d-models/tractor-278fc1e0516c401eba358d3aa2e55635
+f1.glb       — "Formula 1 Car" par silentsheri
+  https://sketchfab.com/3d-models/formula-1-car-194a3431ef6b4ca4bbcb6bbadd0a9f8d
+sportive.glb — "Porsche 911 GT3 RS (991.1) '16" par Mona x Supercars (@Car2022)
+  https://sketchfab.com/3d-models/porsche-911-gt3-rs-9911-16-c08b312e73754d0db8ab1e266eca8a28
+supercar.glb — "Lamborghini Aventador" par Arion Digital (@andrewswihart)
+  https://sketchfab.com/3d-models/lamborghini-aventador-888e37a3641d4f7b94bc1a39396e2441
+cross.glb    — "Yz250" par e-restrepo1114 (@EmanuelRestrepoVelez)
+  https://sketchfab.com/3d-models/yz250-127c9d767260468f821da3cba9d7db7e
+moto.glb     — "Cagiva v593" par Yudha Mfr (@yudhamfr)
+  https://sketchfab.com/3d-models/cagiva-v593-c700e7c131454303b3a87d7a264e7252
+camion.glb   — "LCT 3000 '95 - Low poly model" par Daniel Zhabotinsky
+  https://sketchfab.com/3d-models/lct-3000-95-low-poly-model-663a0953c038434a918cb85725c88ffa
+train.glb    — "Locomotive" par yanix
+  https://sketchfab.com/3d-models/locomotive-d89f7d5a37ef43119e7b6c37b41c69cb
+wagon.glb    — "Passenger wagon | low-poly model" par Nikcore (@nikcore76)
+  https://sketchfab.com/3d-models/passenger-wagon-low-poly-model-31c0e3e63ae84771869c8ac7d89c9018
+
+Les pilotes des motos, les gyrophares et la lance à eau sont ajoutés en formes simples dans le code.
+Fichiers d'origine (non versionnés) : Téléchargements/assets-libres/vroum-ville/.

@@ -8,7 +8,7 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { buildTown } from './town.js';
-import { VEHICLES, VEHICLE, createModels } from './vehicles.js';
+import { VEHICLES, VEHICLE, createModels, loadRealModels } from './vehicles.js';
 import { createMissions } from './missions.js';
 import { createMinimap } from './minimap.js';
 
@@ -69,7 +69,9 @@ sun.shadow.camera.updateProjectionMatrix();
 const ui = createUI();
 const particles = createParticles3D(scene, { max: 2500, size: 0.35 });
 const town = buildTown(scene, LOOK, createRng(7)); // même ville à chaque partie
-const models = createModels(C, LOOK.flat);
+const realModels = await loadRealModels(); // ~12 Mo de modèles réalistes
+document.getElementById('vv-load')?.remove();
+const models = createModels(C, LOOK.flat, realModels);
 const minimap = createMinimap({ town, C });
 createTouchControls({ left: ['left', 'right'], right: ['down', 'up', 'action'], labels: { up: '▲', down: '▼', action: 'A' } });
 
@@ -121,6 +123,12 @@ const game = {
   wasGas: false,
 };
 
+// ---------- Crédits (écran titre) ----------
+const creditsEl = document.createElement('div');
+creditsEl.className = 'vv-credits';
+creditsEl.textContent = 'Véhicules 3D (CC-BY 4.0, Sketchfab) : Phobos, Daniel Zhabotinsky, iedalton, le0tard, silentsheri, Mona x Supercars, Arion Digital, e-restrepo1114, Yudha Mfr, yanix, Nikcore';
+document.body.appendChild(creditsEl);
+
 // ---------- Messages ----------
 const toastEl = document.createElement('div');
 toastEl.className = 'vv-toast';
@@ -148,7 +156,7 @@ const ctx = {
   t: 0, fxTick: 0, fxR: () => fxRng.next(), spraying: false,
   attachCargo(obj) {
     player.model.body.add(obj);
-    obj.position.set(0, 4.6, -1);
+    obj.position.set(0, player.model.extra.cargoY ?? 4.6, -1);
     obj.rotation.set(0, 0, 0);
   },
   detachCargo(obj) {
@@ -611,7 +619,8 @@ function driveTrain(dt) {
   player.lean = 0;
   // Fumée de la cheminée
   if (fxTick % (player.speed > 2 ? 3 : 8) === 0) {
-    tmpV.set(player.x + Math.sin(player.a) * 2.2, 4, player.z + Math.cos(player.a) * 2.2);
+    const ch = v.len / 2 - 2; // cheminée vers l'avant de la locomotive
+    tmpV.set(player.x + Math.sin(player.a) * ch, 4, player.z + Math.cos(player.a) * ch);
     particles.burst({ position: tmpV, count: 2, colors: [C.smoke, C.white], speed: [0.3, 1], lift: 3, gravity: 1.5, lifeTime: [1, 1.8] });
   }
 }
@@ -672,16 +681,16 @@ let camA = 0;
 function snapCamera() {
   camA = player.a;
   const v = player.veh;
-  const dist = v.rail ? 12 : TUNING.camDist + v.len * 0.55;
-  camera.position.set(player.x - Math.sin(camA) * dist, v.rail ? 8.5 : TUNING.camHeight + v.len * 0.25, player.z - Math.cos(camA) * dist);
+  const dist = v.rail ? 21 : TUNING.camDist + v.len * 0.55;
+  camera.position.set(player.x - Math.sin(camA) * dist, v.rail ? 11 : TUNING.camHeight + v.len * 0.25, player.z - Math.cos(camA) * dist);
 }
 function updateCamera(dt) {
   const v = player.veh;
   let da = player.a - camA;
   da = Math.atan2(Math.sin(da), Math.cos(da));
   camA += da * Math.min(1, TUNING.camLag * dt);
-  const dist = v.rail ? 12 : TUNING.camDist + v.len * 0.55;
-  const h = v.rail ? 8.5 : TUNING.camHeight + v.len * 0.25;
+  const dist = v.rail ? 21 : TUNING.camDist + v.len * 0.55;
+  const h = v.rail ? 11 : TUNING.camHeight + v.len * 0.25;
   tmpV2.set(player.x - Math.sin(camA) * dist, h + player.y * 0.6, player.z - Math.cos(camA) * dist);
   // un bâtiment entre le véhicule et la caméra : on rapproche la caméra
   for (let k = 1; k <= 12; k++) {
@@ -722,7 +731,9 @@ function render() {
     m.body.scale.set(1 + (1 - player.squash) * 0.5, player.squash, 1 + (1 - player.squash) * 0.5);
     if (player.veh.rail) {
       for (let i = 0; i < wagons.length; i++) {
-        town.rail.sample(player.s - 6.4 - i * 6, railOut);
+        // wagons collés à la locomotive (longueurs tirées des modèles)
+        const lw = wagons[0].extra.size ? wagons[0].extra.size.z : 5.4;
+        town.rail.sample(player.s - (VEHICLE.train.len + lw) / 2 - 0.6 - i * (lw + 0.6), railOut);
         wagons[i].root.position.set(railOut.x, 0, railOut.z);
         wagons[i].root.rotation.y = Math.atan2(railOut.dx, railOut.dz);
       }
@@ -755,6 +766,7 @@ function render() {
 
   ui.syncFlash();
   garageBtn.classList.toggle('hidden', game.mode !== 'play');
+  creditsEl.classList.toggle('hidden', game.mode !== 'title');
   minimap.draw({ visible: game.mode === 'play', x: player.x, z: player.z, a: camA, mission: game.mission, t: game.t });
   if (game.mode === 'play') {
     const label = game.mission ? game.mission.label() : '...';

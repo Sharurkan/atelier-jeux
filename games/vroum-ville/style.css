@@ -90,3 +90,6 @@
 @media (max-width: 700px) {
   .vv-map { width: 112px; height: 112px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 112px); left: 14px; }
 }
+
+.vv-credits { position: fixed; left: 12px; right: 48px; bottom: 10px; z-index: 11; font-size: 12px; opacity: 0.75; text-align: center; pointer-events: none; }
+.vv-credits.hidden { display: none; }
