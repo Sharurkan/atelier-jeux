@@ -585,6 +585,25 @@ function drive(dt) {
       const vn = (dx * h.nx + dz * h.nz) * player.speed;
       if (vn < 0) hit = vn;
     }
+    // obstacles de la mission (poubelles) : solides aussi
+    const obs = game.mission?.obstacles;
+    if (obs) {
+      for (const o of obs) {
+        const ox2 = tmpV.x - o.x, oz2 = tmpV.z - o.z;
+        const d = Math.hypot(ox2, oz2), min = r + o.r;
+        if (d >= min || d < 1e-4) continue;
+        const nx = ox2 / d, nz = oz2 / d;
+        player.x += nx * (min - d);
+        player.z += nz * (min - d);
+        tmpV.x += nx * (min - d);
+        tmpV.z += nz * (min - d);
+        const vn = (dx * nx + dz * nz) * player.speed;
+        if (vn < 0) {
+          game.mission.bumped?.(o, -vn);
+          player.speed *= 0.3;
+        }
+      }
+    }
   }
   if (hit !== null) {
     if (-hit > TUNING.bumpSpeed) bump(-hit);

@@ -20,7 +20,7 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 | Moto cross | agile, à l'aise hors route | sauter sur les tremplins pour attraper les étoiles |
 | Moto de course | très rapide, glisse dans l'herbe | anneaux chronométrés |
 | Camion | lourd, large | charger une caisse à l'entrepôt et la livrer |
-| Camion poubelle | lourd | ramasser les poubelles des trottoirs |
+| Camion poubelle | lourd | s'arrêter à côté de chaque poubelle : le bras la vide à l'arrière (lui foncer dedans ne marche pas, elle est solide) |
 | Camion de pompiers | moyen | éteindre la maison en feu (lance à eau) |
 | Voiture de police | rapide | rattraper la voiture du voleur |
 | Train | sur rails : avancer / freiner | s'arrêter pile en gare pour prendre les passagers |

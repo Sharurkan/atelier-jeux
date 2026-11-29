@@ -88,7 +88,7 @@ export function createMissions(ctx) {
   const binLid = new THREE.BoxGeometry(1.25, 0.14, 1.25).translate(0, 1.36, 0);
   const bins = Array.from({ length: 12 }, () => {
     const g = new THREE.Group();
-    const b = new THREE.Mesh(binBody, M(C.greenDark));
+    const b = new THREE.Mesh(binBody, M(C.blue)); // bleue : ressort sur le camion vert
     const l = new THREE.Mesh(binLid, M(C.yellow));
     b.castShadow = l.castShadow = true;
     g.add(b, l);
@@ -96,8 +96,14 @@ export function createMissions(ctx) {
     scene.add(g);
     return g;
   });
+  // On s'arrête à côté d'une poubelle : le bras la soulève, la vide à l'arrière du camion et la repose.
+  // Les poubelles sont solides : leur foncer dedans les fait seulement vaciller.
+  const LIFT_TIME = 1.7;
+  const EMPTY_LID = M(C.grey);
+  const FULL_LID = M(C.yellow);
   const poubelles = {
-    list: [], got: 0,
+    list: [], got: 0, near: false, lifting: null,
+    obstacles: [],
     start(level) {
       const n = Math.min(4 + level, 12);
       const spots = town.binSpots
@@ -105,32 +111,87 @@ export function createMissions(ctx) {
         .filter((o) => o.d > 10 && o.d < 85);
       rng.shuffle(spots);
       this.list.length = 0;
+      this.obstacles.length = 0;
       for (let k = 0; k < n && k < spots.length; k++) {
         const s = spots[k].s;
         const g = bins[k];
         g.visible = true;
         g.position.set(s.x, 0, s.z);
+        g.rotation.set(0, 0, 0);
         g.scale.setScalar(1);
-        this.list.push({ g, x: s.x, z: s.z, got: false });
+        g.children[1].material = FULL_LID;
+        const b = { g, x: s.x, z: s.z, r: 0.65, got: false, t: 0, wob: 0 };
+        this.list.push(b);
+        this.obstacles.push(b);
       }
       this.got = 0;
-      return 22 + n * 9;
+      this.lifting = null;
+      return 30 + n * 11;
     },
-    update() {
+    // distance de la poubelle au flanc du camion (0 = collée)
+    gap(b) {
+      const dx = Math.sin(player.a), dz = Math.cos(player.a);
+      const rx = b.x - player.x, rz = b.z - player.z;
+      const half = player.veh.len / 2;
+      const u = Math.max(-half, Math.min(half, rx * dx + rz * dz));
+      return d2(b.x, b.z, player.x + dx * u, player.z + dz * u) - player.veh.width / 2;
+    },
+    // choc contre une poubelle (appelé par la conduite)
+    bumped(b, force) {
+      if (b.got || b === this.lifting) return;
+      b.wob = Math.min(1, b.wob + force / 8);
+      if (force > 2) {
+        tone({ type: 'square', freq: 140, to: 90, dur: 0.12, vol: 0.14, noise: 0.6 });
+        ctx.pop('Doucement ! Arrête-toi à côté');
+      }
+    },
+    update(dt) {
+      this.near = false;
       for (const b of this.list) {
-        if (b.got) continue;
-        if (d2(player.x, player.z, b.x, b.z) < 4.6) {
-          b.got = true;
-          this.got++;
-          sfx.coin();
-          tone({ type: 'square', freq: 180, to: 90, dur: 0.18, vol: 0.18, noise: 0.5 });
-          juice.tween(b.g.position, { y: 3 }, 0.25, juice.ease.outQuad);
-          juice.tween(b.g.scale, { x: 0.01, y: 0.01, z: 0.01 }, 0.35, juice.ease.inQuad, () => (b.g.visible = false));
-          tmp.set(b.x, 1.5, b.z);
-          particles.burst({ position: tmp, count: 20, colors: [C.greenDark, C.yellow, C.grey], speed: [2, 6] });
-          ctx.pop(`${this.got} / ${this.list.length}`);
-          if (this.got >= this.list.length) return 'done';
+        // vacillement après un choc
+        if (b.wob > 0 && b !== this.lifting) {
+          b.wob = Math.max(0, b.wob - dt * 1.5);
+          b.g.rotation.z = Math.sin(ctx.t * 22) * b.wob * 0.25;
         }
+        if (b.got || this.lifting) continue;
+        if (this.gap(b) < 2.6) {
+          this.near = true;
+          if (Math.abs(player.speed) < 2.5) {
+            this.lifting = b;
+            b.t = 0;
+            b.g.rotation.z = 0;
+            tone({ type: 'sawtooth', freq: 70, to: 140, dur: 0.6, vol: 0.08 }); // vérin
+          }
+        }
+      }
+      const b = this.lifting;
+      if (!b) return null;
+      // le bras : la poubelle monte à l'arrière du camion, se renverse, redescend à sa place
+      b.t += dt / LIFT_TIME;
+      const dx = Math.sin(player.a), dz = Math.cos(player.a);
+      const back = player.veh.len / 2 + 0.4;
+      const hx = player.x - dx * back, hz = player.z - dz * back;
+      const k = b.t < 0.35 ? juice.ease.inOutQuad(b.t / 0.35) : b.t < 0.65 ? 1 : 1 - juice.ease.inOutQuad((b.t - 0.65) / 0.35);
+      b.g.position.set(b.x + (hx - b.x) * k, 3.0 * k, b.z + (hz - b.z) * k);
+      const tilt = b.t < 0.35 ? 0 : b.t < 0.5 ? (b.t - 0.35) / 0.15 : b.t < 0.65 ? 1 : 0;
+      b.g.rotation.set(0, player.a, 0);
+      b.g.rotateX(tilt * 2.3);
+      if (b.t >= 0.4 && b.t < 0.6 && ctx.fxTick % 2 === 0) {
+        tmp.set(hx, 3.2, hz);
+        particles.burst({ position: tmp, count: 4, colors: [C.greenDark, C.grey, C.trunk, C.yellow], speed: [0.5, 2], lift: 0.5, gravity: -14, lifeTime: [0.3, 0.6] });
+        if (ctx.fxTick % 8 === 0) tone({ type: 'square', freq: 160, to: 70, dur: 0.1, vol: 0.1, noise: 0.8, vary: 0.3 });
+      }
+      if (b.t >= 1) {
+        b.g.position.set(b.x, 0, b.z);
+        b.g.rotation.set(0, 0, 0);
+        b.g.children[1].material = EMPTY_LID; // couvercle gris : vidée
+        b.got = true;
+        this.got++;
+        this.lifting = null;
+        sfx.coin();
+        juice.punch(b.g.scale, 'y', 0.25);
+        ctx.pop(`${this.got} / ${this.list.length}`);
+        if (this.got >= this.list.length) return 'done';
       }
       return null;
     },
@@ -151,10 +212,14 @@ export function createMissions(ctx) {
       return tgt;
     },
     label() {
+      if (this.lifting) return 'Le bras vide la poubelle...';
+      if (this.near) return 'Arrête-toi à côté (↓) pour la ramasser';
       return `Ramasse les poubelles ${this.got} / ${this.list.length}`;
     },
     stop() {
       bins.forEach((g) => (g.visible = false));
+      this.obstacles.length = 0;
+      this.lifting = null;
     },
   };
 
