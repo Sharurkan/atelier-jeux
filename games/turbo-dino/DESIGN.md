@@ -53,6 +53,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Dernier tremplin (plus haut) juste avant l'arrivée : on saute au-dessus d'une meute de 7 raptors qui traverse la route, avec un court ralenti.
 - Entrée et sortie du tuyau : tant qu'il dépasse de l'eau, il passe dans un chenal sec entre deux murets de sable (la surface de la mer est découpée au-dessus).
 - Mer et tuyau transparent : tout l'ouest de l'île est la mer (rivage ondulé, plage de sable, pas de végétation, rien jusqu'à l'horizon). Après le pont, la route arrive sur la plage, le tuyau de verre plonge dans la mer (-10 m), fait tout le virage en U sous l'eau et remonte sur la plage avant la jungle (~300 m). On double comme ailleurs. Dedans : fond de sable, algues, coraux, poissons, méduses, pieuvres, raies, et le mosasaure géant qui nage à ~20 m, le long du tuyau.
+- Faune et flore du Crétacé dans la mer (`cretace.js`, tout dessiné en code, low poly) : ammonites (coquille en spirale, bras qui traînent), bancs de bélemnites, Xiphactinus (grand poisson à gueule de bouledogue), requins Cretoxyrhina, plésiosaures au long cou, tortues géantes Archelon ; sur le fond, crinoïdes (lys de mer qui ondulent), éponges en vase, ammonites fossiles et inocérames (grands bivalves), aussi sous la route de verre. Les nageurs restent à plus de 26 m du tuyau (la spirale du mosasaure prend la place autour) et ne sont animés que près de la mer. 9 draw calls en tout (1 InstancedMesh par espèce), nage et battement des nageoires dans le shader.
 - 2 tremplins, 4 flèches turbo, 9 rangées de bonbons, (plus de rochers qui tombent)
 - Végétation réaliste reprise de l'original : jungle d'« imposteurs » (arbres Poly Haven photographiés sous 8 angles, 1 draw call pour toute la forêt), cycas, fougères et rochers scannés.
 - Terrain vallonné à couleurs de sommets, lac avec nénuphars, volcan (coulées de lave, fumée), arche de côtes à l'arrivée.
@@ -60,14 +61,15 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Décor vivant : troupeau de sauropodes derrière le lac, tricératops et stégosaures qui marchent, parasaurolophus au lac, 4 ptéranodons autour du volcan.
 - Les sauts du lac se déclenchent seulement quand le joueur regarde le lac (cône de vision + talus et pont qui cachent la vue).
 - Versions « loin » (3 fois moins de triangles) pour les troupeaux éloignés.
-- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `sky.js` (ciel), `brachio.js` (porté de l'original), `tentacles.js`, `nests.js`, `bones.js`, `trunk.js`, `karts.js` (karts et pilotes de l'original), `picker.js` (écran de choix), `models.js` (bonbons, arbres).
-- Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon) sur l'écran titre.
+- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `sky.js` (ciel), `brachio.js` (porté de l'original), `tentacles.js`, `nests.js`, `bones.js`, `trunk.js`, `karts.js` (karts et pilotes de l'original), `picker.js` (écran de choix), `models.js` (bonbons, arbres), `cretace.js` (faune et flore du Crétacé dans la mer).
+- Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon), `?view=cretace&i=N&r=1.6` (caméra sur une espèce du Crétacé : 0 ammonite, 1 bélemnite, 2 Xiphactinus, 3 requin, 4 plésiosaure, 5 Archelon) sur l'écran titre. Le tuyau va de l'échantillon `aqStart` à `aqEnd` (dans `state()`) : `--query "at=680"` fait partir dedans.
 
 ## Perf (mesurée)
 - 105 à 120 draw calls, ~600 000 à 670 000 triangles : petites plantes peu nombreuses, grandes, regroupées en touffes avec des clairières entre elles.
 - Tous les shaders sont préparés au chargement (renderer.compile) : aucun nouveau programme pendant la course (vérifié : 41 programmes du départ à l'arrivée).
 - `snap --perf` : 0,9 ms par frame en moyenne (p95 1,1 ms) côté CPU, surtout l'animation des squelettes.
 - Dinos animés seulement à moins de 280 m de la caméra.
+- Dans le tuyau : ~370 draw calls (desktop), ~300 (mobile), surtout les animaux à squelette de `sealife.js`. La faune du Crétacé n'en ajoute que 9 et ne change pas le temps CPU (2,5 ms par frame avec ou sans).
 
 ## Moments de juice
 | Moment | Effet |
