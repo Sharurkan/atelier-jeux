@@ -9,7 +9,7 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-export const MEGA_SCALE = 2; // essai : mégalodon deux fois plus grand (36 m)
+export const MEGA_SCALE = 4; // essai : mégalodon quatre fois plus grand (72 m)
 
 export function createMegalodon({ scene, lake, model, rng }) {
   const S = MEGA_SCALE; // (taille : 1 = 18 m)
@@ -27,7 +27,8 @@ export function createMegalodon({ scene, lake, model, rng }) {
   const atk = { on: false, x: 0, z: 0, ang: 0, top: 0, delay: 0, t: 0, D: 2.0, clac: false, out: false };
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
-    Object.assign(atk, { on: true, x, z, ang, top: kartY - 5.5 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    // (la gueule s'arrête juste sous le kart, quelle que soit la taille)
+    Object.assign(atk, { on: true, x, z, ang, top: kartY - 1.5 - 4.5 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
