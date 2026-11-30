@@ -7,8 +7,9 @@
 import { THREE } from '@kit/three.js';
 
 export const CRETACE = {
-  ammonite: 40, belemniteSchools: 7, belemnitePer: 9, xipha: 6, shark: 3, plesio: 3, archelon: 3,
-  crinoid: 170, sponge: 100, shells: 100,
+  ammonite: 40, belemniteSchools: 7, belemnitePer: 9, xipha: 8, shark: 4, plesio: 5, archelon: 5,
+  ichthyo: 6, enchodusSchools: 8, enchodusPer: 14,
+  crinoid: 170, sponge: 100, shells: 100, urchin: 90, starfish: 70,
 };
 
 const C = new THREE.Color();
@@ -254,6 +255,56 @@ function makeShells() {
   return merge(parts);
 }
 
+function makeIchthyo() {
+  // ichtyosaure (Platypterygius, 5 m) : corps de dauphin, long rostre fin, gros œil, queue en croissant vertical
+  const L = 5, r = profile([[0, 0.03], [0.1, 0.06], [0.2, 0.3], [0.45, 0.62], [0.65, 0.55], [0.85, 0.22], [1, 0.08]]);
+  const zOf = (t) => lerp(-L / 2, L / 2, t);
+  const parts = [loft(20, 8, (t) => ({ x: 0, y: 0, z: zOf(t), r: r(1 - t), sx: 0.8, sy: 1 }), counter('#3d5a73', '#e4ecef'))];
+  // (le rostre est devant, en +z)
+  const zt = -L / 2;
+  parts.push(fin([[0, 0, zt + 0.35], [0, 1.1, zt - 0.45], [0, 0.1, zt - 0.05], [0, -1.1, zt - 0.45]], '#3d5a73')); // queue
+  parts.push(fin([[0, 0.55, 0.1], [0, 1.15, -0.5], [0, 0.5, -0.75]], '#3d5a73')); // dorsale
+  for (const s of [1, -1]) {
+    parts.push(fin([[s * 0.4, -0.35, 1.0], [s * 1.3, -0.75, 0.55], [s * 1.1, -0.7, 0.25], [s * 0.4, -0.4, 0.55]], '#5a7a8c')); // palettes avant
+    parts.push(fin([[s * 0.3, -0.3, -0.9], [s * 0.85, -0.55, -1.15], [s * 0.3, -0.35, -1.25]], '#5a7a8c'));
+    parts.push(solid(new THREE.SphereGeometry(0.16, 8, 6).translate(s * 0.24, 0.12, 1.55), '#f2e4c6')); // gros œil
+    parts.push(solid(new THREE.SphereGeometry(0.09, 6, 4).translate(s * 0.31, 0.12, 1.6), '#101820'));
+  }
+  return merge(parts, (x, y, z) => { const u = Math.max(0, 0.55 - (z + L / 2) / L); return [u * u * 1.1, Math.abs(x) > 0.45 ? (Math.abs(x) - 0.45) * 0.25 : 0]; });
+}
+function makeEnchodus() {
+  // Enchodus (60 cm) : petit poisson argenté aux grands crocs, nage en bancs serrés
+  const r = profile([[0, 0.02], [0.15, 0.07], [0.5, 0.11], [0.8, 0.08], [1, 0.03]]);
+  const parts = [loft(10, 6, (t) => ({ x: 0, y: 0, z: lerp(-0.3, 0.3, t), r: r(t), sx: 0.55, sy: 1 }), counter('#7f97a8', '#f4f8f8'))];
+  parts.push(fin([[0, 0, -0.27], [0, 0.13, -0.42], [0, -0.13, -0.42]], '#9fb4c2'));
+  parts.push(fin([[0, 0.09, 0.02], [0, 0.17, -0.06], [0, 0.08, -0.12]], '#9fb4c2'));
+  parts.push(solid(new THREE.ConeGeometry(0.015, 0.07, 3).rotateX(Math.PI).translate(0, -0.06, 0.25), '#ffffff')); // crocs
+  for (const s of [1, -1]) parts.push(solid(new THREE.SphereGeometry(0.025, 5, 3).translate(s * 0.045, 0.03, 0.22), '#101418'));
+  return merge(parts, (x, y, z) => [z < 0 ? -z * 0.35 : 0, 0]);
+}
+function makeUrchin() {
+  // oursin : boule et piquants (hauteur ~0,5)
+  const parts = [solid(new THREE.IcosahedronGeometry(0.22, 1).scale(1, 0.8, 1).translate(0, 0.16, 0), '#ffffff')];
+  const v = new THREE.Vector3();
+  const ico = new THREE.IcosahedronGeometry(1, 1), pa = ico.attributes.position;
+  for (let k = 0; k < pa.count; k += 3) {
+    v.fromBufferAttribute(pa, k).normalize();
+    if (v.y < -0.3) continue;
+    parts.push(solid(along(new THREE.ConeGeometry(0.018, 0.32, 3).translate(0, 0.16, 0), [v.x * 0.2, 0.16 + v.y * 0.16, v.z * 0.2], [v.x, v.y, v.z]), '#ffffff'));
+  }
+  ico.dispose();
+  return merge(parts);
+}
+function makeStarfish() {
+  // étoile de mer à cinq bras, posée à plat, bouts relevés
+  const parts = [solid(new THREE.CylinderGeometry(0.16, 0.18, 0.08, 10).translate(0, 0.04, 0), '#ffffff')];
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    parts.push(loft(6, 5, (t) => ({ x: Math.cos(a) * t * 0.5, y: 0.04 + t * t * 0.06, z: Math.sin(a) * t * 0.5, r: lerp(0.1, 0.025, t), sx: 1, sy: 0.45 }), () => '#ffffff', [0, 1, 0]));
+    for (let q = 1; q < 4; q++) parts.push(solid(new THREE.SphereGeometry(0.02, 4, 3).translate(Math.cos(a) * q * 0.12, 0.09 + q * 0.008, Math.sin(a) * q * 0.12), '#f2e4c6')); // petites bosses
+  }
+  return merge(parts);
+}
 /** Matériau Lambert animé : ondulation latérale (aB.x) et battement vertical (aB.y). */
 function animMat(uTime, { f = 3, k = 1, ff = 1.5, sway = 0, side = THREE.DoubleSide, glow = '#000000' } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side, emissive: glow });
@@ -380,6 +431,12 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
     { latMin: 44, latMax: 64, ra: [22, 30], rb: [5, 9], depth: [5, 10], speed: [0.03, 0.045] }, [0.9, 1.1]);
   addSwimmers('archelon', makeArchelon(), animMat(uTime, { glow: SWIM_GLOW, f: 1, k: 1, ff: 0.9 }), CRETACE.archelon, 5,
     { latMin: 34, latMax: 50, ra: [14, 22], rb: [3, 6], depth: [4, 9], speed: [0.035, 0.05] }, [0.9, 1.1]);
+  addSwimmers('ichthyosaure', makeIchthyo(), animMat(uTime, { glow: SWIM_GLOW, f: 3, k: 1.2, ff: 2 }), CRETACE.ichthyo, 5,
+    (k) => (k % 3 === 0 ? { latMin: 30, latMax: 38, ra: [14, 22], rb: [2, 4], depth: [3, 6], speed: [0.07, 0.1] }
+      : { latMin: 38, latMax: 58, ra: [16, 26], rb: [3, 7], depth: [4, 9], speed: [0.07, 0.1] }));
+  addSwimmers('enchodus', makeEnchodus(), animMat(uTime, { glow: SWIM_GLOW, f: 7, k: 12 }), CRETACE.enchodusSchools, 0.6,
+    (k) => (k % 2 ? { latMin: 29, latMax: 34, ra: [8, 14], rb: [1, 2.5], depth: [2, 4], speed: [0.09, 0.13] }
+      : { latMin: 32, latMax: 46, ra: [8, 16], rb: [2, 5], depth: [3, 8], speed: [0.1, 0.15] }), [0.8, 1.25], CRETACE.enchodusPer);
 
   // ---------- fond : crinoïdes, éponges, coquillages ----------
   /** Un point du fond : au large (le plus souvent), contre le tuyau, ou sous la route de verre. */
@@ -428,6 +485,10 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
     ['#ffb347', '#f0c05a', '#c9a96b', '#e0708a', '#b06ad6'], (k) => (k % 5 === 0 ? 'under' : k % 2 ? 'near' : 'far'));
   placeFloor('coquillages', makeShells(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), CRETACE.shells, [0.7, 1.6],
     ['#ffffff', '#f2e4c6', '#e6cf98'], (k) => (k % 3 === 0 ? 'under' : k % 3 === 1 ? 'near' : 'far'));
+  placeFloor('oursin', makeUrchin(), new THREE.MeshLambertMaterial({ vertexColors: true }), CRETACE.urchin, [1, 2],
+    ['#6a3a8a', '#2a2238', '#b03a4a', '#3a5a8a'], (k) => (k % 3 === 0 ? 'under' : k % 3 === 1 ? 'near' : 'far'));
+  placeFloor('etoile', makeStarfish(), new THREE.MeshLambertMaterial({ vertexColors: true }), CRETACE.starfish, [0.55, 1.1],
+    ['#ff7a3a', '#ffb347', '#e0485a', '#c88bff', '#ffd23f'], (k) => (k % 3 === 0 ? 'under' : k % 3 === 1 ? 'near' : 'far'));
 
   // ---------- animation ----------
   const pose = (a, t) => {
