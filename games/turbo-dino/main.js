@@ -1758,4 +1758,6 @@ if (params.test && !['title', 'pick'].includes(params.get('screen'))) start();
 if (params.get('visite') !== null) {
   toggleVisit();
   visit.placeOnTrack(params.num('at', player.idx - 8));
+  // ?visite&vx=..&vy=..&vz=..&yaw=..&pitch=.. : caméra à un endroit précis (yaw : 0 = vers +z)
+  if (params.get('vx') !== null) visit.placeAt(params.num('vx', 0), params.num('vy', 5), params.num('vz', 0), params.num('yaw', 0), params.num('pitch', -0.1));
 }

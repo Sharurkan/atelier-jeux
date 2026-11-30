@@ -143,6 +143,12 @@ export function createVisit({ camera, track, canvas }) {
       document.body.classList.remove('td-visiting');
     },
     placeOnTrack,
+    /** Place la caméra à un endroit précis (x, y, z, cap, regard vers le haut / bas). */
+    placeAt(x, y, z, yw = yaw, p = pitch) {
+      pos.set(x, y, z);
+      yaw = yw;
+      pitch = p;
+    },
     update(dt) {
       // regarder
       yaw -= dragX * V.drag;

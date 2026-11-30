@@ -121,12 +121,11 @@ export function createSeaDeco({ scene, track, look, rng, heightAt, realGltf }) {
         addRock(name, x, z, Math.min(track.hill[i], heightAt(x, z)) - 1.5, w, h, w, rng.next() * 6.28);
       }
     });
-    // voûte au-dessus du tuyau, là où il plonge sous l'eau
-    const iA = pts[Math.max(0, pts.length - 3)] ?? (dir > 0 ? track.aqStart : track.aqEnd);
+    // (ancienne voûte de rochers au-dessus du tuyau : ils semblaient flotter, retirés ;
+    // les tirages sont gardés pour ne pas déplacer le reste du décor)
     for (let q = -1; q <= 1; q++) {
-      const [x, z] = P(iA, q * 6);
-      const h = 7 + rng.next() * 2;
-      addRock('Gros_Rocher', x, z, track.hill[iA] + track.tunnelH + 0.6, 9, h * 0.55, 8, rng.next() * 6.28);
+      rng.next();
+      rng.next();
     }
   }
   // sous la route de verre : rochers et pierres posés au fond (on sent qu'on roule au-dessus du vide)

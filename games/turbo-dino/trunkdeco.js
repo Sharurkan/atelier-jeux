@@ -65,6 +65,8 @@ export function decorateTrunk({ scene, track, trunkMesh, look, rng, heightAt, re
     for (let k = 0; k < 11; k++) {
       const a = (k / 11) * Math.PI * 2, r = W * 0.75;
       const x = Math.cos(a) * r, y = Math.sin(a) * thick * 0.45;
+      // (le tronc finit au ras du sol : une écharde sur la largeur de la route la traverserait)
+      if (Math.abs(x) < track.wallAt + 0.5) continue;
       const p = P(i, x, h - thick * 0.5 + y).addScaledVector(t, 0.5);
       const g = new THREE.ConeGeometry(0.9 + rng.next() * 0.6, 2 + rng.next() * 3, 5);
       g.rotateX(Math.PI / 2).rotateY(Math.atan2(t.x, t.z)).translate(p.x + t.x * 1.2, p.y, p.z + t.z * 1.2);

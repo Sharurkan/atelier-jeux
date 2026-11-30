@@ -373,9 +373,11 @@ export function buildTrack(def, colors) {
     const pos = [], cols = [];
     const rpos = [], ruv = []; // chaussée texturée
     const glassFloor = [], glassCols = []; // chaussée de verre dans le tuyau
+    const onTrunk = (k) => trunk[k] && (trunkTo - k + N) % N >= 7;
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      if (gap[i] || gap[j] || diplo[i] || diplo[j] || trunk[i] || trunk[j]) continue;
+      // (bout du tronc : la chaussée commence déjà dessous, sinon on tombe dans un creux de sable entre les deux)
+      if (gap[i] || gap[j] || diplo[i] || diplo[j] || onTrunk(i) || onTrunk(j)) continue;
       const start = i < 3;
       const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
       if (aqua[i] && aqua[j] && !dryTube[i] && !dryTube[j]) {
