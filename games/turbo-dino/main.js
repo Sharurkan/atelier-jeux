@@ -1605,8 +1605,8 @@ function render() {
   scene.fog.color.copy(skyColor).lerp(lavaSkyColor, game.lavaSky * 0.85).lerp(deepColor, w).lerp(bellyFogColor, bf);
   three.hemi.intensity = LOOK.light[0] * (1 - 0.35 * game.lavaSky) * (1 - 0.35 * bf);
   three.sun.intensity = LOOK.light[1] * (1 - 0.3 * game.lavaSky) * (1 - 0.8 * bf);
-  scene.fog.near = 160 + (2 - 160) * w + (8 - 160) * bf;
-  scene.fog.far = 520 + (75 - 520) * w + (80 - 520) * bf;
+  scene.fog.near = 160 + (2 - 160) * w + (35 - 160) * bf; // (ventre : brouillard léger, on voit la sortie)
+  scene.fog.far = 520 + (75 - 520) * w + (220 - 520) * bf;
   camera.layers.set(amb.deep ? INSIDE : 0); // (dans le ventre : le reste du monde n'est pas dessiné)
   if (amb.deep) camera.layers.enable(INSIDE);
   else camera.layers.enableAll();
@@ -1702,6 +1702,7 @@ const loop = startGame({
     mosa: { p: Math.round(aquarium.mosa.p), v: +aquarium.mosa.v.toFixed(1), d: Math.round(Math.hypot(aquarium.mosa.x - player.x, aquarium.mosa.z - player.z)), dbg: aquarium.mosa.dbg },
     aqLen: Math.round(((track.aqEnd - track.aqStart + N) % N) * track.step),
     aqStart: track.aqStart, aqEnd: track.aqEnd, N, cretace: cretace.counts,
+    belly: track.belly ? { i0: track.belly.i0, len: Math.round(track.belly.len) } : null,
     railsAt: track.rails ? Math.round(track.rails.iR * track.step) : 0,
     lavaR: Math.round(LAVA.uniforms.uLavaR.value),
     trex: { lean: +dinos.trex.behaviour.lean.toFixed(2), ahead: (dinos.trex.behaviour.i - player.idx + N) % N },

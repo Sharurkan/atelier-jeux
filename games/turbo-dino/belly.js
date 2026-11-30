@@ -381,7 +381,8 @@ export function createBelly({ scene, track, look, gltf, center }) {
     /** Ambiance (0 dehors, 1 dans le ventre) et « on ne voit plus dehors », d'après la caméra (d). */
     ambiance(d) {
       const f = doux(V.dTube - 8, V.dTube + 6, d) * (1 - doux(LT - 10, LT + 4, d));
-      return { f, deep: d > V.dTube + 6 && d < LT - 30 };
+      // (deep : plus utilisé, la sortie doit rester visible au bout du tunnel)
+      return { f, deep: false };
     },
     update(dt, playerIdx) {
       const d = dOf(playerIdx);
