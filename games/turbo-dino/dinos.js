@@ -393,7 +393,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         // point visé : sur la route, un peu devant le kart (la gueule claque devant lui, bien visible)
         const ti = (player.idx + (b.phase === 2 ? 9 : 12)) % N;
         const roadY = track.height[ti];
-        let tx = track.cx[ti], tz = track.cz[ti], ty = roadY + 4, gain = 2.5;
+        let tx = track.cx[ti], tz = track.cz[ti], ty = roadY + 8.5, gain = 2.5;
         if (b.phase === 1) {
           // tête en arrière et en hauteur, au bord de la route
           tx = track.cx[b.i] - b.dx * 11; tz = track.cz[b.i] - b.dz * 11; ty = roadY + 9; gain = 3;
@@ -402,7 +402,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
           b.strikeT += dt;
           if (d.headBone) {
             d.headBone.getWorldPosition(headP);
-            const near = Math.hypot(headP.x - tx, headP.z - tz) < 4.5 && headP.y < ty + 1.2;
+            const near = Math.hypot(headP.x - tx, headP.z - tz) < 4.5 && headP.y < ty + 1.5;
             if (!b.clac && (near || b.strikeT > 0.6)) {
               b.clac = true;
               b.shut = 0.3; // CLAC : gueule fermée d'un coup
@@ -422,7 +422,9 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
           const along = (headP.x - tx) * b.dx + (headP.z - tz) * b.dz; // > 0 : la tête a dépassé le point vers la route
           const resting = (!coming && !passed) || b.phase === 3; // (après la morsure : il se redresse vite, on revoit la route)
           b.lunge = clamp(b.lunge + (resting ? -b.lunge * 3 : -along * gain) * dt, 0, 13);
-          b.pitch = clamp(b.pitch + (resting ? -b.pitch * 3 : (headP.y - ty) * gain * (b.phase === 2 ? 0.07 : 0.03)) * dt, -0.25, 0.5);
+          // (la tête — l'os du crâne — reste à plus de 7,5 m au-dessus de la route : gueule ouverte, la mâchoire ne touche pas le tronc)
+          const floorErr = Math.min(0, headP.y - (roadY + 7.5));
+          b.pitch = clamp(b.pitch + (resting ? -b.pitch * 3 : (headP.y - ty) * gain * (b.phase === 2 ? 0.07 : 0.03) + floorErr * 2) * dt, -0.25, 0.3);
         }
         d.x = b.x0 + b.dx * b.lunge;
         d.z = b.z0 + b.dz * b.lunge;
