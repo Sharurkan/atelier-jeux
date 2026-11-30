@@ -72,3 +72,33 @@
 .td-pick-card.on { border-color: var(--secondary); background: color-mix(in srgb, var(--c) 65%, var(--bg)); transform: scale(1.08); }
 .td-pick-nav { display: flex; gap: 12px; justify-content: center; margin-top: 12px; }
 .td-pick-nav .btn { margin: 0; white-space: nowrap; font-size: clamp(16px, 4.6vw, 24px); padding: 10px 22px; }
+
+/* Visite libre : petit panneau d'aide en haut, croix de déplacement en bas (tactile) */
+.td-visit-open {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 12;
+  font-size: 16px; padding: 8px 16px;
+}
+.td-visiting .touch, .td-visiting .hud { display: none; }
+.td-visit-panel {
+  position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 12;
+  display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center;
+  padding: 8px 12px; border-radius: 12px; font-size: 13px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--fg);
+}
+.td-visit-panel b { color: var(--secondary); font-size: 15px; }
+.td-visit-help { opacity: 0.85; flex: 1 1 320px; }
+.td-visit-pos { font-variant-numeric: tabular-nums; color: var(--accent); }
+.td-visit-quit { font-size: 14px; padding: 6px 12px; margin-left: auto; }
+.td-visit-pad .touch-btn { width: 72px; height: 72px; font-size: 28px; }
+.td-visit-cross {
+  position: fixed; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 6;
+  display: grid; grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(3, 72px); gap: 4px;
+}
+.td-visit-cross .u { grid-area: 1 / 2; }
+.td-visit-cross .l { grid-area: 2 / 1; }
+.td-visit-cross .r { grid-area: 2 / 3; }
+.td-visit-cross .d { grid-area: 3 / 2; }
+.td-visit-side {
+  position: fixed; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 6;
+  display: flex; flex-direction: column; gap: 6px;
+}

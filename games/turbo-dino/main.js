@@ -34,6 +34,7 @@ import treeAtlas from './assets/arbres.json'; // (importé : inclus dans le buil
 import { PILOTES, KARTS, loadKartAssets, buildKart, setKartTime } from './karts.js';
 import { createPicker } from './picker.js';
 import { createSky } from './sky.js';
+import { createVisit } from './visit.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
@@ -150,6 +151,24 @@ createTouchControls({ left: ['left'], right: ['action', 'right'], labels: { acti
 const track = buildTrack(TRACK_DEF, LOOK);
 scene.add(track.group);
 const N = track.N;
+const visit = createVisit({ camera, track, canvas: three.renderer.domElement });
+const visitBtn = document.createElement('button');
+visitBtn.className = 'btn td-visit-open';
+visitBtn.textContent = 'Visite libre';
+visitBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+visitBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!visit.on) toggleVisit();
+});
+document.body.appendChild(visitBtn);
+let visitBtnShown = true;
+function syncVisitButton() {
+  const show = !visit.on && ((game.mode === 'title' && !picker.open) || game.mode === 'results');
+  if (show !== visitBtnShown) {
+    visitBtnShown = show;
+    visitBtn.style.display = show ? '' : 'none';
+  }
+}
 
 // Objets temporaires réutilisés (aucune allocation dans la boucle)
 const tmpV = new THREE.Vector3();
@@ -1039,6 +1058,11 @@ const turboOf = () => input.pressed('action') || input.pressed('up');
 
 function update(dt) {
   game.t += dt;
+  // visite libre (V, ou bouton) : la course s'arrête, le décor continue de vivre
+  if (input.pressed('visit') && !picker.open) toggleVisit();
+  if (visit.on) visit.update(dt);
+  // en visite, les scènes réagissent au visiteur (au plus près de la caméra) au lieu du kart
+  const who = visit.on ? visit.viewer : player;
   // décor vivant (visuel) : fumée, lave, dinos
   if (game.erupt > 0) game.erupt -= dt;
   world.update(dt, game.t, game.erupt > 0, mega.events.wake ? mega.finPos() : null);
@@ -1047,7 +1071,7 @@ function update(dt) {
   seaLife.update(dt, camera.position);
   cretace.update(dt, camera.position);
   desert.update(dt, camera.position);
-  belly.update(dt, player.idx);
+  belly.update(dt, who.idx);
   if (belly.events.roar) {
     belly.events.roar = 0;
     if (game.mode === 'race') {
@@ -1057,14 +1081,14 @@ function update(dt) {
       juice.shake(0.5);
     }
   }
-  dinos.update(dt, player, camera, raptorSeg, karts);
-  aquarium.update(dt, player, game.t);
+  dinos.update(dt, who, camera, raptorSeg, karts);
+  aquarium.update(dt, who, game.t);
   tentacles.update(dt, game.t);
-  nests.update(dt, player, game.t);
+  nests.update(dt, who, game.t);
   const ne = nests.events;
   if (ne.crack) tone({ noise: true, freq: 2600, to: 900, dur: 0.07, vol: 0.18 }); // crac de coquille
   if (ne.chirp) tone({ type: 'square', freq: 1600, to: 2400, dur: 0.07, vol: 0.06, vary: 0.15 }); // piou !
-  if (ne.gold) {
+  if (ne.gold && !visit.on) {
     // œuf d'or : turbo complet
     player.gauge = Math.min(TUNING.gaugeMax, player.gauge + 1);
     game.events.ready++;
@@ -1079,7 +1103,7 @@ function update(dt) {
   if (te.splash) splash(te.x, te.z, 0.8);
   if (te.grab) tone({ noise: true, freq: 700, to: 120, dur: 0.35, vol: 0.3 }); // fouettement dans l'air
   te.splash = te.grab = 0;
-  brachio.update(dt, player);
+  brachio.update(dt, who);
   if (brachio.events.coucou) {
     dinos.events.coucou++;
     brachio.events.coucou = 0;
@@ -1112,7 +1136,7 @@ function update(dt) {
   }
   if (de.splash) splash(de.splashX, de.splashZ, 1);
   // mégalodon : aileron qui fend l'eau (sillage), saut gueule ouverte
-  mega.update(dt, player);
+  mega.update(dt, who);
   const me = mega.events;
   if (me.clac) {
     game.events.clac++;
@@ -1141,6 +1165,11 @@ function update(dt) {
   for (const c of candies) if (!c.active && (c.t -= dt) <= 0) c.active = true;
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
+  if (visit.on) {
+    // sous l'eau (mer, lac, tuyau) : brouillard bleu comme dans le tuyau
+    game.underwater = damp(game.underwater, visit.pos.y < -1.5 ? 1 : 0, 4, dt);
+    return;
+  }
   if (game.mode === 'title') {
     if (picker.open) {
       if (input.pressed('left')) picker.move(-1);
@@ -1375,7 +1404,8 @@ function render() {
 
   // caméra
   const title = game.mode === 'title';
-  if (title) {
+  if (visit.on) visit.sync();
+  else if (title) {
     const a = game.t * 0.12;
     const c = world.center;
     const view = params.get('view');
@@ -1450,7 +1480,7 @@ function render() {
     tmpV2.set(tmpV2.x + (ccx - tmpV2.x) * w, tmpV2.y + (ccy - tmpV2.y) * w, tmpV2.z + (ccz - tmpV2.z) * w);
     camera.lookAt(tmpV2);
   }
-  if (player.rails && game.mode !== 'title') {
+  if (player.rails && game.mode !== 'title' && !visit.on) {
     railPose(player.railG - 7, player.railLat0, railOut);
     // (inclinaison : celle du kart, pas celle du point de derrière : la caméra tourne avec lui dans la vrille)
     tmpE.set((railOut.pitch + player.railPitch) / 2, railOut.ang, player.railRoll, 'YXZ');
@@ -1494,14 +1524,14 @@ function render() {
     k.rig.pilot.orient(camera, k.ang + spin);
   }
   const portrait = camera.aspect < 1;
-  const fov = (title ? 50 : game.fov) * (portrait ? 1.45 : 1);
+  const fov = (visit.on ? TUNING.fov : title ? 50 : game.fov) * (portrait ? 1.45 : 1);
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
   // brouillard : ciel normal, bleu profond dans le tuyau de la mer, rouge sombre dans le ventre du T-rex
   const w = game.underwater;
-  const bd = title ? -1e3 : belly.dOf(player.idx) - TUNING.camDist * 0.8, amb = belly.ambiance(bd), bf = amb.f;
+  const bd = visit.on ? (visit.viewer.d < 10 && visit.pos.y < visit.viewer.y + 8 ? belly.dOf(visit.viewer.idx) : -1e3) : title ? -1e3 : belly.dOf(player.idx) - TUNING.camDist * 0.8, amb = belly.ambiance(bd), bf = amb.f;
   scene.fog.color.copy(skyColor).lerp(lavaSkyColor, game.lavaSky * 0.85).lerp(deepColor, w).lerp(bellyFogColor, bf);
   three.hemi.intensity = LOOK.light[0] * (1 - 0.35 * game.lavaSky) * (1 - 0.35 * bf);
   three.sun.intensity = LOOK.light[1] * (1 - 0.3 * game.lavaSky) * (1 - 0.8 * bf);
@@ -1528,7 +1558,7 @@ function render() {
   ui.syncFlash();
 
   // HUD
-  if (game.mode === 'count' || game.mode === 'race' || game.mode === 'finish') {
+  if (!visit.on && (game.mode === 'count' || game.mode === 'race' || game.mode === 'finish')) {
     const lap = clamp(player.lap, 1, TUNING.laps);
     const segs = [0, 1, 2].map((i) => `<i style="--f:${clamp(player.gauge - i, 0, 1).toFixed(2)}"></i>`).join('');
     ui.setHud(
@@ -1537,11 +1567,12 @@ function render() {
       `<div class="td-gauge${player.gauge >= 1 ? ' ready' : ''}" style="transform:scale(${game.gaugePunch.toFixed(2)})">${segs}<b>TURBO</b></div>`,
     );
   } else ui.setHud('');
-  const center = game.mode === 'count' ? `<span class="td-count">${Math.ceil(game.count)}</span>`
+  const center = visit.on ? '' : game.mode === 'count' ? `<span class="td-count">${Math.ceil(game.count)}</span>`
     : game.mode === 'race' && game.raceTime < 0.8 ? '<span class="td-count go">Partez !</span>'
     : game.mode === 'finish' ? `<span class="td-count go">Arrivée !</span>` : '';
-  if ((game.mode === 'title') !== creditsShown) {
-    creditsShown = game.mode === 'title';
+  syncVisitButton();
+  if ((game.mode === 'title' && !visit.on) !== creditsShown) {
+    creditsShown = game.mode === 'title' && !visit.on;
     credits.style.display = creditsShown ? '' : 'none';
   }
   if (center !== lastCenter) {
@@ -1602,26 +1633,53 @@ const loop = startGame({
     splashes: game.stats.splash,
     megaJumps: game.jumpLog,
     roars: game.stats.roar,
+    visit: visit.on ? visit.state() : null,
     pilot: player.pilot, kart: player.kartType,
     ai: karts.slice(1).map((k) => ({ pilot: k.pilot, kart: k.kartType, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),
   onPause(paused) {
-    if (game.mode !== 'race') return;
+    if (game.mode !== 'race' || visit.on) return;
     loop.pause(paused);
     if (paused) ui.show({ title: 'Pause', button: 'Reprendre', onClick: () => { loop.pause(false); ui.hide(); } });
     else ui.hide();
   },
 });
 
-ui.show({
-  title: meta.title,
-  text: (isTouch ? 'Le kart accélère tout seul.\n◀ ▶ pour tourner, TURBO pour foncer.' : 'Le kart accélère tout seul.\n← → pour tourner, Espace pour le turbo.') +
-    '\nLes bonbons remplissent le turbo !' +(game.best ? `\nRecord : ${fmt(game.best)}` : ''),
-  button: 'Jouer',
-  onClick: openPicker,
-});
+function showTitle() {
+  ui.show({
+    title: meta.title,
+    text: (isTouch ? 'Le kart accélère tout seul.\n◀ ▶ pour tourner, TURBO pour foncer.' : 'Le kart accélère tout seul.\n← → pour tourner, Espace pour le turbo.') +
+      '\nLes bonbons remplissent le turbo !' + (game.best ? `\nRecord : ${fmt(game.best)}` : ''),
+    button: 'Jouer',
+    onClick: openPicker,
+  });
+}
+
+// ---------- Visite libre ----------
+// On y entre avec V (n'importe quand) ou le bouton « Visite libre » (titre, fin de course).
+// En sortant, la course reprend là où elle était.
+function toggleVisit() {
+  if (visit.on) {
+    visit.exit();
+    if (game.mode === 'title') showTitle();
+    else if (game.mode === 'results') showResults();
+    return;
+  }
+  visit.enter();
+  // depuis l'écran titre : on part de la ligne de départ, à hauteur de kart
+  if (game.mode === 'title') visit.placeOnTrack(player.idx - 8);
+  ui.hide();
+}
+visit.onQuit = toggleVisit;
+
+showTitle();
 if (params.get('screen') === 'pick') {
   openPicker();
   if (params.num('pickstep', 0)) picker.confirm();
 }
 if (params.test && !['title', 'pick'].includes(params.get('screen'))) start();
+// ?visite : arrive directement en visite libre (?visite&at=N : à l'échantillon N de la piste)
+if (params.get('visite') !== null) {
+  toggleVisit();
+  visit.placeOnTrack(params.num('at', player.idx - 8));
+}
