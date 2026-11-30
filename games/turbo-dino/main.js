@@ -35,6 +35,7 @@ import { PILOTES, KARTS, loadKartAssets, buildKart, setKartTime } from './karts.
 import { createPicker } from './picker.js';
 import { createSky } from './sky.js';
 import { createVisit } from './visit.js';
+import { createTubeBreach } from './breach.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
@@ -69,6 +70,7 @@ const TUNING = {
   trexJumpDown: 12, // m entre la gueule et l'atterrissage
   trexJumpSpeed: 22, // m/s pendant le bond
   slowmo: 0.5, // vitesse du temps pendant le bond (ralenti)
+  breakLap: 3, // tour où le mosasaure a cassé le tuyau
   rocksPerLap: 3,
   rockWarn: 1.2, // s entre l'ombre et l'impact
   aiBase: [0.86, 0.9, 0.93, 0.96], // vitesse des 4 adversaires (× vmax)
@@ -341,6 +343,8 @@ const seaLife = createSeaLife({ scene, track, rng: decoRng, heightAt: world.heig
 const seaDeco = createSeaDeco({ scene, track, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf });
 // faune et flore du Crétacé dans la mer (ammonites, plésiosaures, crinoïdes...)
 const cretace = createCretace({ scene, track, rng: decoRng, heightAt: world.heightAt, avoid: aquarium.spiralZone });
+// 3e tour : le mosasaure a cassé le tuyau (sa tête passe à travers la vitre, l'eau gicle) ; ?casse : dès le 1er tour
+const tubeBreach = aquarium.breach ? createTubeBreach({ scene, track, look: LOOK, breach: aquarium.breach }) : null;
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, world, seaLife, renderer: three.renderer };
 // plots orange et blancs de l'entonnoir avant le looping
 if (track.rails) {
@@ -1218,7 +1222,18 @@ function update(dt) {
     }
   }
   dinos.update(dt, who, camera, raptorSeg, karts);
+  const broken = !!tubeBreach && (params.get('casse') !== null || (game.mode !== 'title' && player.lap >= TUNING.breakLap));
+  aquarium.setBreach(broken);
   aquarium.update(dt, who, game.t);
+  if (tubeBreach) {
+    tubeBreach.update(dt, broken);
+    // on roule dans la flaque : ça éclabousse
+    if (broken && game.mode === 'race' && Math.abs(((player.idx - tubeBreach.i0 + N + N / 2) % N) - N / 2) < tubeBreach.half && (game.splashT = (game.splashT ?? 0) - dt) <= 0) {
+      game.splashT = 0.05;
+      fxPos.set(player.x, player.y + 0.2, player.z);
+      particles.burst({ position: fxPos, count: 6, colors: [LOOK.shallowWater, '#ffffff', '#bfe9f5'], speed: [2, 5], lift: 4, lifeTime: [0.3, 0.6], gravity: -14 });
+    }
+  }
   tentacles.update(dt, game.t);
   nests.update(dt, who, game.t);
   const ne = nests.events;
@@ -1728,6 +1743,7 @@ function render() {
   tentacles.render();
   meteor.render(game.t);
   aquarium.render(game.t);
+  if (tubeBreach) tubeBreach.render();
   mega.render();
   three.render();
   camera.position.x -= o.x * 0.02;
@@ -1808,7 +1824,7 @@ const loop = startGame({
     meteorI,
     mosa: { p: Math.round(aquarium.mosa.p), v: +aquarium.mosa.v.toFixed(1), d: Math.round(Math.hypot(aquarium.mosa.x - player.x, aquarium.mosa.z - player.z)), dbg: aquarium.mosa.dbg },
     aqLen: Math.round(((track.aqEnd - track.aqStart + N) % N) * track.step),
-    aqStart: track.aqStart, aqEnd: track.aqEnd, N, cretace: cretace.counts,
+    aqStart: track.aqStart, aqEnd: track.aqEnd, N, cretace: cretace.counts, breachI: tubeBreach ? tubeBreach.i0 : -1,
     belly: track.belly ? { i0: track.belly.i0, len: Math.round(track.belly.len) } : null,
     railsAt: track.rails ? Math.round(track.rails.iR * track.step) : 0,
     lavaR: Math.round(LAVA.uniforms.uLavaR.value),

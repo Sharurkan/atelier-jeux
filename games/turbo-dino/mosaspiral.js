@@ -16,6 +16,9 @@ export const SPIRAL = {
   underDepth: 9, // m : au début, il nage sous la route de verre (centre du corps sous la route)
   underEnd: 25, // m avant le début de la spirale : il commence à remonter
   underBlend: 30, // m pour passer de dessous à la spirale
+  breachLat: 5, // m : 3e tour, la tête a cassé la vitre et entre dans le tuyau (le mur est à 9,9 m du centre)
+  breachUp: 3.4, // m : hauteur de la tête au-dessus de la route
+  breachSlope: 0.8, // le corps arrive en biais depuis le large (m d'écart par m de tuyau)
 };
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -29,10 +32,29 @@ export function createSpiralMosa({ track, mosa }) {
   for (let k = len - 1; k >= 0; k--) if (!track.dryTube[(track.aqStart + k) % N]) { wet1 = k * track.step; break; }
   const u0 = wet0 + 38, u1raw = wet1 - 45;
   const turns = Math.max(1, Math.round((u1raw - u0) / S.pitch)), pitch = (u1raw - u0) / turns, u1 = u0 + turns * pitch;
+  // (la casse : à mi-chemin de la spirale, dans la partie sous l'eau)
+  const breachU = (u0 + u1raw) / 2;
 
   // ---------- le trajet : point, « dehors » (radial) et poids de spirale selon u (m le long du tuyau) ----------
   const tmp = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, w: 0 };
+  // casse du tuyau (3e tour) : point du tuyau où la tête est passée (au milieu de la spirale)
+  const breach = { on: false, u: breachU, t: 0, x: 0, y: 0, z: 0, i: (track.aqStart + Math.round(breachU / track.step)) % N, nx: 0, nz: 0, h: 0 };
+  breach.nx = track.nx[breach.i] * sd; breach.nz = track.nz[breach.i] * sd; breach.h = track.hill[breach.i];
+  breach.x = track.cx[breach.i] + breach.nx * 9.6; breach.z = track.cz[breach.i] + breach.nz * 9.6; breach.y = breach.h + S.breachUp; // (trou dans la vitre)
   function pathAt(u, out = tmp) {
+    // 3e tour : il a cassé le tuyau. Le corps arrive en biais depuis le large et la tête passe à travers la vitre.
+    if (breach.on && u <= breach.u + 0.5) {
+      const fs = Math.max(0, Math.min(len - 1.001, u / track.step)), k = Math.floor(fs), f = fs - k;
+      const i = (track.aqStart + k) % N, j = (i + 1) % N;
+      const cx = track.cx[i] + (track.cx[j] - track.cx[i]) * f, cz = track.cz[i] + (track.cz[j] - track.cz[i]) * f;
+      const h = track.hill[i] + (track.hill[j] - track.hill[i]) * f;
+      const d = Math.max(0, breach.u - u), lat = S.breachLat + d * S.breachSlope;
+      out.x = cx + track.nx[i] * sd * lat;
+      out.z = cz + track.nz[i] * sd * lat;
+      out.y = h + S.breachUp + Math.min(d, 20) * 0.08 + Math.sin(breach.t * 3 + d * 0.3) * 0.25 * Math.min(1, d / 8);
+      out.rx = 0; out.ry = 1; out.rz = 0; out.w = 0;
+      return out;
+    }
     const fs = Math.max(0, Math.min(len - 1.001, u / track.step)), k = Math.floor(fs), f = fs - k;
     const i = (track.aqStart + k) % N, j = (i + 1) % N;
     const cx = track.cx[i] + (track.cx[j] - track.cx[i]) * f, cz = track.cz[i] + (track.cz[j] - track.cz[i]) * f;
@@ -207,10 +229,20 @@ export function createSpiralMosa({ track, mosa }) {
 
   return {
     state: st,
+    breach,
+    /** 3e tour : la tête passe à travers la vitre (true) ; sinon il s'enroule autour du tuyau. */
+    setBreach(on) { breach.on = on; },
     u0, u1, turns,
     /** player.idx, player.speed ; avance de la tête pour rester devant le joueur. */
     update(dt, player) {
       st.t += dt;
+      if (breach.on) {
+        // la tête reste coincée dans le trou de la vitre ; elle s'agite un peu (pathAt)
+        breach.t += dt;
+        st.uh = breach.u; st.v = 0; st.p = st.uh;
+        mosa.root.visible = true;
+        return;
+      }
       let ps = ((player.idx - track.aqStart + N) % N) * track.step;
       if (typeof window !== 'undefined' && window.__spiralU != null) { ps = window.__spiralU; player = { speed: 0, idx: player.idx }; st.uh = ps + S.ahead; } // (contrôle de test)
       const inTube = ps < LEN + 30;

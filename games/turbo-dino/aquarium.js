@@ -404,5 +404,5 @@ export function createAquarium({ scene, track, look, rng, mosaModel, algaeGltf, 
     rayMesh.instanceMatrix.needsUpdate = true;
   }
 
-  return { update, render, mosa: ms, mosaRoot: mosa.root, spiralZone: spiral ? [spiral.u0 - 45, spiral.u1 + 45] : null };
+  return { update, render, mosa: ms, mosaRoot: mosa.root, spiralZone: spiral ? [spiral.u0 - 45, spiral.u1 + 45] : null, breach: spiral?.breach ?? null, setBreach: (on) => spiral?.setBreach(on) };
 }
