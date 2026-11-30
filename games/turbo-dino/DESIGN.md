@@ -34,7 +34,8 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 ## Direction artistique
 - Style en 3 mots : chaud, low poly, jungle (dinos réalistes texturés, à la demande).
 - Look retenu (LOOKS dans main.js) : `jurassique` (choisi contre `jouet` pastel et `nuit` volcanique).
-- Palette : fond `#2a1e17`, texte `#fff6e5`, joueur `#ff5d3a`, bonus `#ffd23f`, effets `#5ad1e8`, décor `#6f8f3a`. Ciel `#ffcf8a`.
+- Palette : fond `#2a1e17`, texte `#fff6e5`, joueur `#ff5d3a`, bonus `#ffd23f`, effets `#5ad1e8`, décor `#6f8f3a`. Ciel : horizon `#ffcf8a` (= brouillard), bande crème `#ffe2b0`, zénith `#3f8fc8`, soleil `#fff1c9`, nuages `#fff6e5` / `#e9a97c`.
+- Ciel (`sky.js`) : dôme qui suit la caméra, 1 draw call, shader sans texture. Dégradé horizon -> crème -> bleu, soleil bas à l'est-nord-est (halo + disque), nuages qui dérivent et voile de cirrus (bruit dans le shader). L'horizon est le même objet couleur que le brouillard : le lointain se fond dans le ciel. Monde en lave : zénith brun-noir, nuages de cendre, soleil rouge voilé. Sous l'eau et dans le ventre du T-rex : le ciel prend la couleur du brouillard.
 
 ## Circuit et décor
 - Tracé en 8 (~1 090 m) : la ligne droite de départ passe sous un pont à 7 m, avec talus et piliers.
@@ -59,7 +60,7 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Décor vivant : troupeau de sauropodes derrière le lac, tricératops et stégosaures qui marchent, parasaurolophus au lac, 4 ptéranodons autour du volcan.
 - Les sauts du lac se déclenchent seulement quand le joueur regarde le lac (cône de vision + talus et pont qui cachent la vue).
 - Versions « loin » (3 fois moins de triangles) pour les troupeaux éloignés.
-- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `brachio.js` (porté de l'original), `tentacles.js`, `nests.js`, `bones.js`, `trunk.js`, `karts.js` (karts et pilotes de l'original), `picker.js` (écran de choix), `models.js` (bonbons, arbres).
+- Fichiers : `track.js` (circuit), `world.js` (décor), `dinos.js` (dinos), `megalodon.js` (requin, modèle « Megalodon » de Sealife Fan 3), `aquarium.js` (vie du bassin, mosasaure géant), `meteorite.js`, `lava.js` (monde en lave), `sky.js` (ciel), `brachio.js` (porté de l'original), `tentacles.js`, `nests.js`, `bones.js`, `trunk.js`, `karts.js` (karts et pilotes de l'original), `picker.js` (écran de choix), `models.js` (bonbons, arbres).
 - Contrôle : `?view=top` (vue de dessus), `?view=dino&i=N` (caméra sur un dino), `?view=mega` (caméra sur le mégalodon) sur l'écran titre.
 
 ## Perf (mesurée)

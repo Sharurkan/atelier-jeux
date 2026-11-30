@@ -32,6 +32,7 @@ import { createMeteorite } from './meteorite.js';
 import treeAtlas from './assets/arbres.json'; // (importé : inclus dans le build)
 import { PILOTES, KARTS, loadKartAssets, buildKart, setKartTime } from './karts.js';
 import { createPicker } from './picker.js';
+import { createSky } from './sky.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
@@ -74,7 +75,8 @@ const TUNING = {
 const LOOKS = {
   jurassique: {
     palette: { bg: '#2a1e17', fg: '#fff6e5', primary: '#ff5d3a', secondary: '#ffd23f', accent: '#5ad1e8', danger: '#7a3b22', muted: '#6f8f3a' },
-    sky: '#ffcf8a', ground: '#7f9f3c', road: '#c9b28f', roadMark: '#efe2c8', kerbA: '#ff5d3a', kerbB: '#fff6e5',
+    sky: '#ffcf8a', skyMid: '#ffe2b0', skyTop: '#3f8fc8', sunColor: '#fff1c9', sunDir: [0.89, 0.2, 0.45], cloud: '#fff6e5', cloudShade: '#e9a97c',
+    ground: '#7f9f3c', road: '#c9b28f', roadMark: '#efe2c8', kerbA: '#ff5d3a', kerbB: '#fff6e5',
     wallA: '#8a5a33', wallB: '#c99559', ramp: '#8a5a33', pad: '#5ad1e8', line: '#fff6e5', lineDark: '#2a1e17',
     trunk: '#7a4e2c', leaves: '#3f7a2e', leaves2: '#5c9a35', rock: '#7d6a5a', volcano: '#5a4436', lava: '#ff7a1f',
     dino: '#5f9b6b', dinoBelly: '#b9d98b', mountains: '#9a8a74', candyA: '#ff4f8b', candyB: '#ffd23f',
@@ -92,7 +94,7 @@ const LOOKS = {
     nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#ff9f43', '#5ad1e8', '#c88bff', '#ffd23f'], mouth: '#5a1a22',
     jelly: '#ffb3d9', octopus: '#c2553a', ray: '#3b4a5a', tentacle: '#7a3d5c', tentacleIn: '#e8b4a8',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347', coral3: '#b06ad6', coral4: '#f0c05a',
-    finColor: '#4f5f6e', lavaSky: '#8a3a1e', ash: '#3a3330', dike: '#c9ad7c', dikeTop: '#e2c99a',
+    finColor: '#4f5f6e', lavaSky: '#8a3a1e', lavaSkyMid: '#6a2a16', lavaSkyTop: '#2a1410', lavaCloud: '#5a3428', lavaCloudShade: '#2e1a14', ash: '#3a3330', dike: '#c9ad7c', dikeTop: '#e2c99a',
     bank: '#6f8a3a', bridge: '#b59a72', bridgeDark: '#6b5640', bone: '#f2e6c9', bannerBg: '#2a1e17', bannerFg: '#ffd23f',
   },
 };
@@ -139,6 +141,7 @@ three.sun.position.set(60, 100, 30);
 const ui = createUI();
 const bellyFogColor = new THREE.Color(LOOK.bellyFog);
 const skyColor = new THREE.Color(LOOK.sky), deepColor = new THREE.Color(LOOK.deepWater), lavaSkyColor = new THREE.Color(LOOK.lavaSky);
+const sky = createSky({ scene, look: LOOK, horizon: scene.fog.color });
 const particles = createParticles3D(scene, { max: 1500, size: 0.35 });
 // une flèche de chaque côté (un pouce chacun), le turbo au-dessus de la flèche droite
 createTouchControls({ left: ['left'], right: ['action', 'right'], labels: { action: 'TURBO' } });
@@ -1502,6 +1505,7 @@ function render() {
   const o = juice.offset;
   camera.position.x += o.x * 0.02;
   camera.position.y += o.y * 0.02;
+  sky.render(camera, game.t, game.lavaSky, scene.fog.color, Math.max(w, bf));
   dinos.render();
   nests.render(game.t);
   tentacles.render();
