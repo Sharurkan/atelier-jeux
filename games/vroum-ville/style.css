@@ -87,6 +87,8 @@
   border-radius: 50%; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); pointer-events: none;
 }
 .vv-map.hidden { display: none; }
+/* Écran tactile large (tablette) : les flèches ◀ ▶ prennent le bas à gauche, la carte monte sous Garage */
+.has-touch .vv-map { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 112px); }
 @media (max-width: 700px) {
   .vv-map { width: 112px; height: 112px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 112px); left: 14px; }
 }
