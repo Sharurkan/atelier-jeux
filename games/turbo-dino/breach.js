@@ -113,6 +113,10 @@ export function createTubeBreach({ scene, track, look, breach }) {
   return {
     /** Centre de la flaque (échantillon de piste) : main.js fait éclabousser le kart qui la traverse. */
     i0, half: Math.round(B.puddle / track.step / 2),
+    // obstacle : côté de la route (signe du lat des karts) et bout du museau (m du centre)
+    side: Math.sign(breach.nx * track.nx[i0] + breach.nz * track.nz[i0]) || 1,
+    headLat: breach.lat - 0.6,
+    headHalf: Math.ceil(2 / track.step),
     update(dt, on) {
       group.visible = on;
       if (!on) return;

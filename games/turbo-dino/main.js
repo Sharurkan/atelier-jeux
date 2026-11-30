@@ -678,6 +678,25 @@ function updateKart(k, dt, steerIn, turbo) {
     k.wallCd = 0.3;
   }
 
+  // 3e tour : la tête du mosasaure dans le tuyau est un obstacle (on ne passe pas au travers : on rebondit dessus)
+  if (game.broken && !k.air) {
+    const d = ((k.idx - tubeBreach.i0 + N + N / 2) % N) - N / 2;
+    const hl = tubeBreach.headLat - T.kartRadius;
+    if (Math.abs(d) <= tubeBreach.headHalf && tubeBreach.side * k.lat > hl) {
+      const over = tubeBreach.side * k.lat - hl;
+      k.x -= track.nx[k.idx] * tubeBreach.side * over;
+      k.z -= track.nz[k.idx] * tubeBreach.side * over;
+      k.lat = tubeBreach.side * hl;
+      k.pushX = -track.nx[k.idx] * tubeBreach.side * 6;
+      k.pushZ = -track.nz[k.idx] * tubeBreach.side * 6;
+      if (k.wallCd <= 0) {
+        k.speed *= 0.8;
+        if (k.player) { game.events.wall++; juice.shake(0.3); }
+      }
+      k.wallCd = 0.3;
+    }
+  }
+
   // virage tenu : étincelles puis mini-turbo en sortie
   if (!k.air && k.spin <= 0 && Math.abs(k.steer) > 0.65 && k.speed > T.vmax * 0.55) {
     k.driftT += dt;
@@ -897,18 +916,21 @@ function startTrexJump(k) {
   k.tjSA = k.tjS0 + ((TREX.i - k.idx + N) % N); // (sommet du bond : pile au point de la gueule)
   k.tjS1 = k.tjSA + TUNING.trexJumpDown / track.step;
   k.tjLat0 = k.lat;
+  k.tjV = clamp(k.speed, 16, TUNING.trexJumpSpeed); // (même vitesse qu'en arrivant : pas d'à-coup)
   k.tjY0 = k.y;
   k.boostT = k.spin = k.driftT = k.driftLvl = 0;
-  game.slowTarget = TUNING.slowmo;
+  game.slowTarget = 1;
   game.events.jump++;
   game.stats.trexMouth = (game.stats.trexMouth ?? 0) + 1;
   sfx.jump();
 }
 function trexJumpKart(k, dt) {
   const T = TUNING;
-  k.tjS += (T.trexJumpSpeed * dt) / track.step;
+  k.tjS += (k.tjV * dt) / track.step;
   const u = Math.min(1, (k.tjS - k.tjS0) / (k.tjS1 - k.tjS0));
   k.tjU = u;
+  // ralenti en cloche : il s'installe à la montée, au plus fort dans la gueule, et repart en douceur
+  game.slowTarget = 1 - (1 - T.slowmo) * Math.sin(Math.PI * Math.min(1, u * 1.15));
   const i = Math.floor(k.tjS) % N, i1 = Math.floor(k.tjS1) % N;
   k.idx = i;
   k.f = k.tjS - Math.floor(k.tjS);
@@ -924,7 +946,7 @@ function trexJumpKart(k, dt) {
   k.vy = (y - k.y) / Math.max(dt, 1e-4); // (pour l'inclinaison du kart)
   k.y = Math.max(y, base);
   k.ang = track.ang[i];
-  k.speed = T.trexJumpSpeed;
+  k.speed = k.tjV;
   k.steer = 0;
   k.air = true;
   // la gueule se referme juste derrière le kart
@@ -936,7 +958,6 @@ function trexJumpKart(k, dt) {
     k.tj = false;
     k.vy = -2;
     k.wasRamp = false;
-    k.speed = T.vmax;
     game.slowTarget = 1;
   }
 }
@@ -977,6 +998,8 @@ function aiInput(k, dt) {
   {
     const lim = Math.max(0, Math.min(track.limitAt((k.idx + 20) % N), track.limitAt(k.idx)) - TUNING.kartRadius - 1.2);
     if (Math.abs(ai.laneTarget) > lim) ai.laneTarget = Math.sign(ai.laneTarget) * lim;
+    // (3e tour : ils contournent la tête du mosasaure)
+    if (game.broken && ((tubeBreach.i0 - k.idx + N) % N) < 40 && tubeBreach.side * ai.laneTarget > tubeBreach.headLat - 2.5) ai.laneTarget = tubeBreach.side * (tubeBreach.headLat - 2.5);
   }
   ai.lane = damp(ai.lane, ai.laneTarget, track.diplo[k.idx] || track.covered[(k.idx + 20) % N] ? 4 : 1.2, dt);
   const look = 7 + k.speed * 0.45;
@@ -1195,7 +1218,7 @@ const turboOf = () => input.pressed('action') || input.pressed('up');
 
 function update(dt) {
   // ralenti (bond dans la gueule du T-rex) : tout le jeu tourne moins vite un instant
-  game.slow = damp(game.slow, game.slowTarget, 8, dt);
+  game.slow = damp(game.slow, game.slowTarget, 5, dt);
   dt *= game.slow;
   game.t += dt;
   // visite libre (V, ou bouton) : la course s'arrête, le décor continue de vivre
@@ -1222,7 +1245,7 @@ function update(dt) {
     }
   }
   dinos.update(dt, who, camera, raptorSeg, karts);
-  const broken = !!tubeBreach && (params.get('casse') !== null || (game.mode !== 'title' && player.lap >= TUNING.breakLap));
+  const broken = game.broken = !!tubeBreach && (params.get('casse') !== null || (game.mode !== 'title' && player.lap >= TUNING.breakLap));
   aquarium.setBreach(broken);
   aquarium.update(dt, who, game.t);
   if (tubeBreach) {
@@ -1464,9 +1487,6 @@ function updateCamera(dt) {
   const k = player;
   game.camAng += wrap(k.ang - game.camAng) * (1 - Math.exp(-dt * 5));
   game.camLift = damp(game.camLift, k.carry ? 1 : 0, 2.5, dt);
-  // bond dans la gueule du T-rex : la caméra s'arrête dehors, juste avant sa tête, et regarde le kart y plonger
-  // (elle repart quand le kart retombe : sinon elle traverserait la tête)
-  if (k.tj && k.tjU > 0.3) return;
   // sous l'eau : la caméra (un peu derrière le kart) est dans le tunnel
   const behind = (k.idx - 5 + N) % N;
   game.underwater = damp(game.underwater, track.aqua[behind] && k.y < -3 ? 1 : 0, 4, dt);
@@ -1476,13 +1496,20 @@ function updateCamera(dt) {
   const dist = TUNING.camDist + game.camLift * 6;
   // sur les rails, la caméra suit la route (pas le kart qui fait le tour) : on voit tout le looping
   const fx = k.rails ? k.roadX : k.x, fz = k.rails ? k.roadZ : k.z;
-  const tx = fx - Math.sin(game.camAng) * dist;
-  const tz = fz - Math.cos(game.camAng) * dist;
+  // bond dans la gueule du T-rex : la caméra glisse en douceur vers un point fixe juste avant sa tête,
+  // regarde le kart y plonger, puis le rattrape (sinon elle traverserait la tête)
+  game.tjCam = damp(game.tjCam ?? 0, k.tj ? 1 : 0, k.tj ? 2.6 : 1.6, dt);
+  const tjI = (TREX.i - Math.round(15 / track.step) + N) % N, tjW = game.tjCam * game.tjCam * (3 - 2 * game.tjCam);
+  let tx = fx - Math.sin(game.camAng) * dist;
+  let tz = fz - Math.cos(game.camAng) * dist;
+  tx += (track.cx[tjI] - tx) * tjW;
+  tz += (track.cz[tjI] - tz) * tjW;
   game.camX = damp(game.camX, tx, 10, dt);
   game.camZ = damp(game.camZ, tz, 10, dt);
   const g = k.carry || k.tj ? k.y : k.rails ? track.hill[k.idx] : track.groundAt(k.idx, k.f, k.lat);
   const ky = k.rails ? g : k.y;
-  game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
+  const cy = g + (ky - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6; // (sous les ailes du ptéranodon)
+  game.camY = damp(game.camY, cy + (track.height[tjI] + 5.5 - cy) * tjW, 6, dt);
   game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0) + TUNING.fovSpeed * clamp(k.speed / TUNING.vmax, 0, 1), 4, dt);
 }
 

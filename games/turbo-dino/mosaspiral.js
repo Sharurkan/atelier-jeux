@@ -16,9 +16,9 @@ export const SPIRAL = {
   underDepth: 9, // m : au début, il nage sous la route de verre (centre du corps sous la route)
   underEnd: 25, // m avant le début de la spirale : il commence à remonter
   underBlend: 30, // m pour passer de dessous à la spirale
-  breachLat: 5, // m : 3e tour, la tête a cassé la vitre et entre dans le tuyau (le mur est à 9,9 m du centre)
+  breachLat: 4.2, // m : 3e tour, la tête a cassé la vitre et entre dans le tuyau (le mur est à 9,9 m du centre)
   breachUp: 3.4, // m : hauteur de la tête au-dessus de la route
-  breachSlope: 0.8, // le corps arrive en biais depuis le large (m d'écart par m de tuyau)
+  breachSlope: 4, // le corps arrive presque à angle droit (m d'écart par m de tuyau)
 };
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -38,20 +38,22 @@ export function createSpiralMosa({ track, mosa }) {
   // ---------- le trajet : point, « dehors » (radial) et poids de spirale selon u (m le long du tuyau) ----------
   const tmp = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, w: 0 };
   // casse du tuyau (3e tour) : point du tuyau où la tête est passée (au milieu de la spirale)
+  const BK = Math.hypot(1, S.breachSlope);
   const breach = { on: false, u: breachU, t: 0, x: 0, y: 0, z: 0, i: (track.aqStart + Math.round(breachU / track.step)) % N, nx: 0, nz: 0, h: 0 };
+  breach.lat = S.breachLat;
   breach.nx = track.nx[breach.i] * sd; breach.nz = track.nz[breach.i] * sd; breach.h = track.hill[breach.i];
   breach.x = track.cx[breach.i] + breach.nx * 9.6; breach.z = track.cz[breach.i] + breach.nz * 9.6; breach.y = breach.h + S.breachUp; // (trou dans la vitre)
   function pathAt(u, out = tmp) {
     // 3e tour : il a cassé le tuyau. Le corps arrive en biais depuis le large et la tête passe à travers la vitre.
-    if (breach.on && u <= breach.u + 0.5) {
+    if (breach.on && u <= breach.u + 6) {
       const fs = Math.max(0, Math.min(len - 1.001, u / track.step)), k = Math.floor(fs), f = fs - k;
       const i = (track.aqStart + k) % N, j = (i + 1) % N;
       const cx = track.cx[i] + (track.cx[j] - track.cx[i]) * f, cz = track.cz[i] + (track.cz[j] - track.cz[i]) * f;
       const h = track.hill[i] + (track.hill[j] - track.hill[i]) * f;
-      const d = Math.max(0, breach.u - u), lat = S.breachLat + d * S.breachSlope;
+      const d = breach.u - u, lat = S.breachLat + d * S.breachSlope; // (d < 0 : juste devant le museau, dans le prolongement)
       out.x = cx + track.nx[i] * sd * lat;
       out.z = cz + track.nz[i] * sd * lat;
-      out.y = h + S.breachUp + Math.min(d, 20) * 0.08 + Math.sin(breach.t * 3 + d * 0.3) * 0.25 * Math.min(1, d / 8);
+      out.y = h + S.breachUp + Math.max(0, Math.min(d, 20)) * 0.3 + Math.sin(breach.t * 3 + d * 0.3) * 0.25 * Math.max(0, Math.min(1, d / 8)); // (le corps remonte un peu vers le large)
       out.rx = 0; out.ry = 1; out.rz = 0; out.w = 0;
       return out;
     }
@@ -180,7 +182,8 @@ export function createSpiralMosa({ track, mosa }) {
   const pA = new THREE.Vector3(), pB = new THREE.Vector3(), upS = new THREE.Vector3(), side = new THREE.Vector3();
   /** Point du trajet à s m derrière la tête, avec l'ondulation de nage ; up = dos à cet endroit. */
   function pAt(Ah, s, t, out, up) {
-    pathAt(uOfArc(Ah - s), pt);
+    // (casse : trajet en ligne droite, s m le long du corps = s / BK m le long du tuyau)
+    pathAt(breach.on ? breach.u - s / BK : uOfArc(Ah - s), pt);
     out.set(pt.x, pt.y, pt.z);
     if (up) up.set(pt.rx, pt.ry, pt.rz).normalize();
     return out;
