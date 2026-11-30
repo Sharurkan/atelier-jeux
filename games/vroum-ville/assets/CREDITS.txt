@@ -4,7 +4,7 @@ Vroum Ville : crédits des modèles 3D des véhicules
 Licence : https://creativecommons.org/licenses/by/4.0/
 
 Modifications pour le jeu (Blender, script de préparation) : orientés (avant = +Z),
-mis à l'échelle réelle, posés au sol, maillages fusionnés, textures réduites à 512 px et converties en WebP.
+mis à l'échelle réelle, posés au sol, maillages fusionnés (roues à part pour qu'elles tournent), textures réduites à 512 px et converties en WebP.
 Le wagon a été élargi pour s'accorder à la locomotive. Dans le jeu, les véhicules portent des noms génériques.
 
 pompier.glb  — "Zil 131 AC 40" par Phobos (@1majaxed)

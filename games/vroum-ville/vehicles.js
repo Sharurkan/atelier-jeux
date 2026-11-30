@@ -440,6 +440,21 @@ export function createModels(C, flat = true, real = {}) {
     };
     v.extra.size = size;
     v.extra.cargoY = size.y + 0.9;
+    // roues séparées dans le glb (wheel_F*, wheel_R*, origine sur l'axe) : elles tournent, celles de devant braquent
+    const named = [];
+    m.traverse((o) => { if (/^wheel_[FR]/.test(o.name)) named.push(o); });
+    for (const w of named) {
+      const r = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()).y / 2;
+      if (w.name[6] === 'F' && id !== 'train' && id !== 'wagon') {
+        const steer = new THREE.Group();
+        steer.position.copy(w.position);
+        w.parent.add(steer);
+        steer.add(w);
+        w.position.set(0, 0, 0);
+        v.steer.push(steer);
+      }
+      v.wheels.push({ obj: w, r: Math.max(0.1, r) });
+    }
     if (id === 'police') {
       const y = top(-0.2) + 0.1;
       v.lights.push(lamp(v, C.red, -0.3, y, -0.2, 0.13), lamp(v, C.blue, 0.3, y, -0.2, 0.13));

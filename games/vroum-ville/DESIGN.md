@@ -63,7 +63,7 @@ Noms génériques, sans marques ni logos.
 - En mode test, `window.__vv` donne accès au joueur et aux missions (`tp(x, z, a)` pour téléporter).
 
 ## Assets externes
-- Véhicules : 12 modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms sur l'écran titre). Préparés avec `outils/pack_vehicules.py` (Blender) : avant = +z, taille réelle, textures WebP 512 px. ~12 Mo.
+- Véhicules : 12 modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms sur l'écran titre). Préparés avec `outils/pack_vehicules.py` (Blender) : avant = +z, taille réelle, roues séparées (`wheel_F*` / `wheel_R*`, origine sur l'axe : elles tournent, celles de devant braquent), textures WebP 512 px. ~12 Mo. Roues des motos mesurées à la main (`WHEELS` dans le script).
 - Si un fichier manque, le véhicule en formes simples (code) est utilisé.
 - Pilotes des motos, gyrophares, lance à eau : formes simples ajoutées dans le code.
 - La ville reste en formes simples (style jouet).
