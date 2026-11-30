@@ -22,6 +22,14 @@ export function createMinimap({ town, C }) {
   g.beginPath();
   g.arc(P(L.x), P(L.z), L.r * PPM, 0, Math.PI * 2);
   g.fill();
+  // rivière
+  g.strokeStyle = C.water;
+  g.lineWidth = town.RIVER_W * PPM;
+  g.lineCap = g.lineJoin = 'round';
+  g.beginPath();
+  town.RIVER.forEach(([x, z], i) => (i ? g.lineTo(P(x), P(z)) : g.moveTo(P(x), P(z))));
+  g.stroke();
+  g.lineCap = 'butt';
   // rails
   const r = town.rail;
   g.strokeStyle = C.trunk;
@@ -36,6 +44,17 @@ export function createMinimap({ town, C }) {
   // routes
   g.fillStyle = C.road;
   for (const [x0, z0, x1, z1] of town.roadRects) g.fillRect(P(x0), P(z0), (x1 - x0) * PPM, (z1 - z0) * PPM);
+  for (const [x0, z0, x1, z1] of town.lots) g.fillRect(P(x0), P(z0), (x1 - x0) * PPM, (z1 - z0) * PPM);
+  for (const r of town.roundabouts) {
+    g.fillStyle = C.road;
+    g.beginPath();
+    g.arc(P(r.x), P(r.z), r.r * PPM, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = C.grassLight;
+    g.beginPath();
+    g.arc(P(r.x), P(r.z), r.island * PPM, 0, Math.PI * 2);
+    g.fill();
+  }
   // bâtiments
   for (const b of town.buildings) {
     g.fillStyle = b.kind === 'maison' ? C.houses[3] : b.color;
