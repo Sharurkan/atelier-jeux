@@ -935,17 +935,20 @@ function trexJumpKart(k, dt) {
   k.idx = i;
   k.f = k.tjS - Math.floor(k.tjS);
   k.lat = k.tjLat0 * (1 - smoothstep(Math.min(1, u * 2.2))); // (recentré avant la gueule)
-  k.x = track.cx[i] + track.nx[i] * k.lat;
-  k.z = track.cz[i] + track.nz[i] * k.lat;
+  // (position interpolée entre deux points de la piste : sinon le kart avance par bonds d'un mètre)
+  const j = (i + 1) % N, f = k.f;
+  const nx = track.nx[i] + (track.nx[j] - track.nx[i]) * f, nz = track.nz[i] + (track.nz[j] - track.nz[i]) * f;
+  k.x = track.cx[i] + (track.cx[j] - track.cx[i]) * f + nx * k.lat;
+  k.z = track.cz[i] + (track.cz[j] - track.cz[i]) * f + nz * k.lat;
   // montée depuis le tremplin jusqu'au sommet (dans la gueule), puis descente jusqu'à la route
-  const base = track.height[i];
+  const base = track.height[i] + (track.height[j] - track.height[i]) * f;
   const yA = track.height[Math.floor(k.tjSA) % N] + T.trexJumpH;
   let y;
   if (k.tjS < k.tjSA) { const r = (k.tjS - k.tjS0) / (k.tjSA - k.tjS0); y = k.tjY0 + (yA - k.tjY0) * (1 - (1 - r) * (1 - r)); }
   else { const r = Math.min(1, (k.tjS - k.tjSA) / (k.tjS1 - k.tjSA)); y = yA + (track.height[i1] - yA) * r * r; }
   k.vy = (y - k.y) / Math.max(dt, 1e-4); // (pour l'inclinaison du kart)
   k.y = Math.max(y, base);
-  k.ang = track.ang[i];
+  k.ang = track.ang[i] + wrap(track.ang[j] - track.ang[i]) * f;
   k.speed = k.tjV;
   k.steer = 0;
   k.air = true;
@@ -1754,8 +1757,8 @@ function render() {
   scene.fog.color.copy(skyColor).lerp(lavaSkyColor, game.lavaSky * 0.85).lerp(deepColor, w).lerp(bellyFogColor, bf);
   three.hemi.intensity = LOOK.light[0] * (1 - 0.35 * game.lavaSky) * (1 - 0.35 * bf);
   three.sun.intensity = LOOK.light[1] * (1 - 0.3 * game.lavaSky) * (1 - 0.8 * bf);
-  scene.fog.near = 160 + (2 - 160) * w + (35 - 160) * bf; // (ventre : brouillard léger, on voit la sortie)
-  scene.fog.far = 520 + (75 - 520) * w + (220 - 520) * bf;
+  scene.fog.near = 160 + (60 - 160) * w + (35 - 160) * bf; // (ventre : brouillard léger, on voit la sortie)
+  scene.fog.far = 520 + (360 - 520) * w + (220 - 520) * bf; // (tuyau : on voit jusqu'au bout)
   camera.layers.set(amb.deep ? INSIDE : 0); // (dans le ventre : le reste du monde n'est pas dessiné)
   if (amb.deep) camera.layers.enable(INSIDE);
   else camera.layers.enableAll();
