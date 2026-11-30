@@ -41,14 +41,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TUNING = {
   laps: 3,
   countdown: 3,
-  vmax: 17, // m/s sur la route (environ 1 min le tour : on profite du décor)
-  vBoost: 25,
-  accel: 11,
-  turn: 1.5, // rad/s à pleine direction
+  vmax: 25, // m/s sur la route (lignes droites sans scène)
+  vBoost: 34,
+  scenicSlow: 0.38, // devant les scènes (brachio, nids, T-rex) : vitesse × (1 - scenicSlow)
+  tubeSlow: 0.25, // dans le tuyau sous la mer
+  scenicRamp: 30, // m pour ralentir / réaccélérer en douceur
+  accel: 13,
+  turn: 1.7, // rad/s à pleine direction
   steerResp: 9, // lissage de la direction
   assist: 0.9, // rad/s : aide au volant sans appui (joueur)
   gravity: 32,
-  rampLift: 0.5, // vitesse verticale au décollage = vitesse × rampLift (sauts aussi hauts qu'avant)
+  rampLift: 0.36, // vitesse verticale au décollage = vitesse × rampLift
   kartRadius: 1.1,
   turboTime: 1.3, // s par segment de jauge
   gaugeMax: 3,
@@ -67,10 +70,12 @@ const TUNING = {
   aiLap3: 0.04, // bonus au dernier tour
   rubber: 0.6, // élastique : écart en tours × rubber
   rubberMax: 0.14,
-  camDist: 7.5,
+  camDist: 6.4, // caméra plus près : la route défile plus vite à l'écran
   camHeight: 3.3,
   fov: 62,
   fovBoost: 14,
+  fovSpeed: 6, // champ de vision qui s'ouvre avec la vitesse
+  speedLines: 0.7, // lignes de vitesse au bord de l'écran (0 = aucune) dès vmax × speedLines
 };
 
 // ---------- Variantes visuelles (?look=xxx) ----------
@@ -347,6 +352,32 @@ if (track.rails) {
 }
 const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1])];
 
+// Zones « panorama » : le kart (et les adversaires) ralentit tout seul devant les scènes,
+// et file sur les parties sans rien (0 = pleine vitesse ; TUNING.scenicSlow = ralenti max).
+const scenic = new Float32Array(N);
+{
+  const m = (x) => Math.round(x / track.step);
+  const raw = new Float32Array(N);
+  const zone = (a, b, k) => {
+    for (let i = (a + N) % N, n = 0; n < N; i = (i + 1) % N, n++) {
+      raw[i] = Math.max(raw[i], k);
+      if (i === (b + N) % N) break;
+    }
+  };
+  const brachioI = track.at(0, 55);
+  zone(brachioI - m(60), brachioI + m(15), TUNING.scenicSlow); // brachio qui fait coucou
+  zone(track.at(1, 20), track.at(2, 70), TUNING.scenicSlow); // nids de bébés dinos
+  zone(TREX.i - m(55), TREX.i + m(15), TUNING.scenicSlow); // T-rex qui croque
+  if (track.aqStart >= 0) zone(track.aqStart, track.aqEnd, TUNING.tubeSlow); // tuyau sous la mer
+  // entrée et sortie en douceur : moyenne glissante
+  const r = Math.max(1, m(TUNING.scenicRamp / 2));
+  for (let i = 0; i < N; i++) {
+    let s = 0;
+    for (let j = -r; j <= r; j++) s += raw[(i + j + N) % N];
+    scenic[i] = s / (2 * r + 1);
+  }
+}
+
 // ---------- Ombres pastille (karts + rochers) ----------
 const MAX_ROCKS = TUNING.rocksPerLap * 2;
 const blobs = new THREE.InstancedMesh(
@@ -508,8 +539,9 @@ function updateKart(k, dt, steerIn, turbo) {
   }
 
   // vitesse : gaz automatique
-  let vmax = T.vmax * k.factor;
-  if (k.boostT > 0) vmax = T.vBoost * Math.min(1, k.factor + 0.08);
+  const sc = scenic[k.idx]; // zone panorama : on ralentit devant les scènes
+  let vmax = T.vmax * k.factor * (1 - sc);
+  if (k.boostT > 0) vmax = T.vBoost * Math.min(1, k.factor + 0.08) * (1 - sc * 0.5);
   if (k.spin > 0) vmax = T.vmax * 0.3;
   if (k.speed < vmax) k.speed = Math.min(vmax, k.speed + T.accel * (k.boostT > 0 ? 2.2 : 1 - 0.5 * k.speed / T.vmax) * dt);
   else k.speed = damp(k.speed, vmax, 2.5, dt);
@@ -1329,7 +1361,7 @@ function updateCamera(dt) {
   const g = k.carry ? k.y : k.rails ? track.hill[k.idx] : track.groundAt(k.idx, k.f, k.lat);
   const ky = k.rails ? g : k.y;
   game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
-  game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0), 4, dt);
+  game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0) + TUNING.fovSpeed * clamp(k.speed / TUNING.vmax, 0, 1), 4, dt);
 }
 
 function showResults() {
@@ -1354,6 +1386,44 @@ const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')
 const hud = document.createElement('div');
 hud.className = 'td-center';
 document.body.appendChild(hud);
+// lignes de vitesse : traits fins qui filent vers les bords de l'écran (le centre reste libre)
+const speedCv = document.createElement('canvas');
+speedCv.className = 'td-speed';
+document.body.appendChild(speedCv);
+const speedCtx = speedCv.getContext('2d');
+const SL = 46, slAng = new Float32Array(SL), slLen = new Float32Array(SL), slOff = new Float32Array(SL);
+for (let n = 0; n < SL; n++) {
+  slAng[n] = (n / SL) * Math.PI * 2 + fxRng.range(-0.06, 0.06);
+  slLen[n] = fxRng.range(0.08, 0.2);
+  slOff[n] = fxRng.range(0, 1);
+}
+let speedShown = 0;
+function drawSpeedLines(a) {
+  const w = Math.round(innerWidth / 2), h = Math.round(innerHeight / 2);
+  if (speedCv.width !== w || speedCv.height !== h) {
+    speedCv.width = w;
+    speedCv.height = h;
+    speedShown = 1;
+  }
+  if (a < 0.02 && speedShown === 0) return;
+  speedCtx.clearRect(0, 0, w, h);
+  speedShown = a >= 0.02 ? 1 : 0;
+  if (!speedShown) return;
+  const cx = w / 2, cy = h * 0.46, R = Math.hypot(w, h) / 2;
+  speedCtx.strokeStyle = PAL.fg;
+  speedCtx.lineWidth = 2;
+  speedCtx.globalAlpha = 0.6 * a;
+  speedCtx.beginPath();
+  for (let n = 0; n < SL; n++) {
+    const u = (slOff[n] + game.t * (1.2 + a * 1.5)) % 1; // part du bord intérieur, file vers l'extérieur
+    const r0 = R * (0.6 + u * 0.45), r1 = r0 + R * slLen[n] * (0.5 + a);
+    const c = Math.cos(slAng[n]), s = Math.sin(slAng[n]);
+    speedCtx.moveTo(cx + c * r0, cy + s * r0);
+    speedCtx.lineTo(cx + c * r1, cy + s * r1);
+  }
+  speedCtx.stroke();
+  speedCtx.globalAlpha = 1;
+}
 let lastCenter = '';
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
@@ -1556,6 +1626,11 @@ function render() {
   camera.position.x -= o.x * 0.02;
   camera.position.y -= o.y * 0.02;
   ui.syncFlash();
+
+  // lignes de vitesse (course seulement)
+  const vs = TUNING.vmax * TUNING.speedLines;
+  const racing = !visit.on && TUNING.speedLines > 0 && (game.mode === 'race' || game.mode === 'finish');
+  drawSpeedLines(racing ? clamp((player.speed - vs) / (TUNING.vBoost - vs), 0, 1) : 0);
 
   // HUD
   if (!visit.on && (game.mode === 'count' || game.mode === 'race' || game.mode === 'finish')) {
