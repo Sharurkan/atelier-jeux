@@ -89,10 +89,12 @@ function robotInPage() {
     },
     depannage(m) {
       if (m.phase === 0) { const t = m.target; tp(t.x + Math.sin(m.a) * 5, t.z + Math.cos(m.a) * 5, m.a); return; }
-      // on remorque : on roule doucement vers le garage
+      // on remorque vers le garage
       const dx = m.drop.x - P.x, dz = m.drop.z - P.z, d = Math.hypot(dx, dz);
       shot ||= d < 60;
-      if (d > 3) tp(P.x + (dx / d) * Math.min(d, 0.25), P.z + (dz / d) * Math.min(d, 0.25), Math.atan2(dx, dz));
+      // en ligne droite on bute sur les maisons (ville agrandie) : on saute à 12 m du garage, puis on roule doucement
+      if (d > 12) tp(m.drop.x - (dx / d) * 12, m.drop.z - (dz / d) * 12, Math.atan2(dx, dz));
+      else if (d > 3) tp(P.x + (dx / d) * Math.min(d, 0.25), P.z + (dz / d) * Math.min(d, 0.25), Math.atan2(dx, dz));
     },
     taxi(m) {
       if (m.phase === 0) tp(m.pick.x + 2.5, m.pick.z);
