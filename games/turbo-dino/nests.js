@@ -1,7 +1,7 @@
 // Nids de dinosaures le long de la ligne droite après le départ : quand le joueur approche, les œufs
 // éclosent (la coquille s'ouvre), des bébés sortent la tête, piaillent et le suivent du regard.
 // Une maman tricératops monte la garde. Un œuf d'or au milieu de la route donne un turbo.
-// Tout en InstancedMesh (nids, coquilles, chapeaux de coquille, bébés en 3 parties, œuf d'or : 7 draw calls).
+// Tout en InstancedMesh (nids, coquilles, chapeaux de coquille, bébés (1 par espèce), œuf d'or : 7 draw calls).
 import { THREE } from '@kit/three.js';
 import { paint, mergeGeometries } from './models.js';
 import { makeDino } from './dinos.js';
@@ -15,12 +15,12 @@ const NEST = {
   hatchDist: 85, // m devant le kart : les œufs commencent à trembler
   shakeTime: 0.9, // s de tremblement avant l'éclosion
   popTime: 0.55, // s pour que le bébé sorte de l'œuf
-  babyScale: 1.25,
+  babyRise: 1.3, // m de sortie hors de l'œuf
   nestScale: 1.2,
   roadGap: 3.6, // m entre le mur et le centre du nid (+ jusqu'à 1.2 m au hasard)
 };
 
-export function createNests({ scene, track, look, rng, from, to, triceModel }) {
+export function createNests({ scene, track, look, rng, from, to, triceModel, babyGltf, open = false }) {
   const N = track.N;
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpE = new THREE.Euler();
 
@@ -61,64 +61,54 @@ export function createNests({ scene, track, look, rng, from, to, triceModel }) {
   const eggMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
   const bottoms = new THREE.InstancedMesh(bottomGeo, eggMat, EGGS);
   const caps = new THREE.InstancedMesh(capGeo, eggMat, EGGS);
-  // bébés dinos (face à +z, pieds à l'origine) en 3 maillages instanciés :
-  //  corps teinté (couleur du nid ; les crêtes peintes en gris sortent plus foncées),
-  //  détails à couleurs fixes (yeux, ventre, joues, fond de gueule), mâchoire du bas teintée qui s'ouvre (piou !)
-  const sph = (r, sx, sy, sz, x, y, z, c, w = 10, h = 8) => paint(new THREE.SphereGeometry(r, w, h).scale(sx, sy, sz).translate(x, y, z), c);
-  const spike = (h, x, y, z, rx, c) => paint(new THREE.ConeGeometry(0.11, h, 5).rotateX(rx).translate(x, y, z), c);
-  const babyGeo = mergeGeometries([
-    sph(0.45, 1, 1.15, 0.95, 0, 0.45, 0, '#ffffff'), // corps
-    sph(0.52, 1, 0.92, 1, 0, 1.15, 0.1, '#ffffff', 12, 10), // grosse tête
-    sph(0.3, 0.85, 0.55, 1.55, 0, 1.08, 0.62, '#ffffff'), // long museau (mâchoire du haut)
-    paint(new THREE.CapsuleGeometry(0.08, 0.26, 2, 6).rotateX(1.1).translate(0.36, 0.68, 0.32), '#ffffff'), // petits bras
-    paint(new THREE.CapsuleGeometry(0.08, 0.26, 2, 6).rotateX(1.1).translate(-0.36, 0.68, 0.32), '#ffffff'),
-    spike(0.3, 0, 1.68, -0.02, -0.25, '#8a8a8a'), // crête sur la tête et le dos
-    spike(0.26, 0, 1.5, -0.33, -0.8, '#8a8a8a'),
-    spike(0.22, 0, 1.18, -0.5, -1.3, '#8a8a8a'),
-    spike(0.18, 0, 0.8, -0.45, -1.7, '#8a8a8a'),
-  ]);
-  const detailGeo = mergeGeometries([
-    sph(0.19, 1, 1.1, 0.8, 0.24, 1.3, 0.47, '#ffffff'), // blancs des yeux
-    sph(0.19, 1, 1.1, 0.8, -0.24, 1.3, 0.47, '#ffffff'),
-    sph(0.11, 1, 1.15, 0.6, 0.25, 1.29, 0.6, '#1a1410', 8, 6), // pupilles
-    sph(0.11, 1, 1.15, 0.6, -0.25, 1.29, 0.6, '#1a1410', 8, 6),
-    sph(0.04, 1, 1, 1, 0.21, 1.36, 0.66, '#ffffff', 6, 4), // reflets
-    sph(0.04, 1, 1, 1, -0.29, 1.36, 0.66, '#ffffff', 6, 4),
-    sph(0.1, 1, 0.6, 0.4, 0.38, 1.05, 0.42, look.blush, 6, 4), // joues
-    sph(0.1, 1, 0.6, 0.4, -0.38, 1.05, 0.42, look.blush, 6, 4),
-    sph(0.34, 0.95, 1.15, 0.45, 0, 0.5, 0.3, look.egg), // ventre clair
-    sph(0.24, 0.8, 0.3, 1.4, 0, 0.98, 0.6, look.mouth, 8, 6), // fond de la gueule
-    sph(0.035, 1, 1, 1, 0.09, 1.2, 1.04, '#1a1410', 5, 3), // narines
-    sph(0.035, 1, 1, 1, -0.09, 1.2, 1.04, '#1a1410', 5, 3),
-  ]);
-  // mâchoire du bas : pivot au fond de la gueule
-  const JAW = new THREE.Vector3(0, 0.98, 0.3);
-  const jawGeo = mergeGeometries([
-    sph(0.26, 0.8, 0.32, 1.5, 0, -0.07, 0.38, '#ffffff'),
-    sph(0.2, 0.75, 0.2, 1.3, 0, 0, 0.38, look.mouth, 8, 4), // langue / intérieur
-  ]);
-  const babyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const babies = new THREE.InstancedMesh(babyGeo, babyMat, EGGS);
-  const details = new THREE.InstancedMesh(detailGeo, babyMat, EGGS);
-  const jaws = new THREE.InstancedMesh(jawGeo, babyMat, EGGS);
-  for (const m of [bottoms, caps, babies, details, jaws]) {
+  // bébés dinos : modèles low-poly Quaternius (CC0) mis en pose « bébé » dans Blender (grosse tête, queue courte,
+  // redressés ; voir assets/bebes-dinos-blender.py). Une pose fixe par espèce, couleurs de la palette cuites
+  // dans les sommets : 1 InstancedMesh par espèce. Nids 0 et 3 : T-rex, 1 et 4 : raptors, 2 et 5 : tricératops (près de la maman).
+  const dark = '#1a1410';
+  const eyes = { EyeWhite: '#ffffff', Pupil: dark }; // gros yeux ajoutés dans Blender
+  const SPECIES = [
+    { name: 'bebe-trex', h: 2.5, sink: 0.95, colors: { Green: look.babies[0], LightGreen: look.babies[3], Black: dark, Red: look.mouth, LightYellow: '#ffffff', ...eyes } },
+    { name: 'bebe-raptor', h: 2.5, sink: 0.95, colors: { Brown: look.babies[1], LightBrown: look.babies[3], Black: dark, ...eyes } },
+    { name: 'bebe-trice', h: 2.3, sink: 0.85, colors: { Purple: look.babies[2], Brown: look.babies[3], LightBrown: look.bone, ...eyes } },
+  ];
+  const babyMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  babyGltf.scene.updateMatrixWorld(true);
+  const babyMeshes = SPECIES.map((sp) => {
+    const parts = [];
+    babyGltf.scene.getObjectByName(sp.name).traverse((o) => {
+      if (!o.isMesh) return;
+      const g = new THREE.BufferGeometry().setAttribute('position', o.geometry.attributes.position.clone());
+      if (o.geometry.index) g.setIndex(o.geometry.index.clone());
+      g.applyMatrix4(o.matrixWorld);
+      parts.push(paint(g, sp.colors[o.material.name.replace(/\.\d+$/, '')] ?? look.babies[0]));
+    });
+    const geo = mergeGeometries(parts);
+    // pieds à l'origine, centré, hauteur sp.h
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox, s = sp.h / (bb.max.y - bb.min.y);
+    geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2).scale(s, s, s);
+    const m = new THREE.InstancedMesh(geo, babyMat, (NESTS / SPECIES.length) * PER);
+    m.userData.n = 0;
+    m.userData.sink = sp.sink; // profondeur des pieds sous le centre de l'œuf
+    return m;
+  });
+  for (const m of [bottoms, caps, ...babyMeshes]) {
     m.frustumCulled = false;
     scene.add(m);
   }
-  const jawM = new THREE.Matrix4(), jawR = new THREE.Matrix4(), jawT = new THREE.Matrix4().makeTranslation(JAW.x, JAW.y, JAW.z);
   const col = new THREE.Color();
   const eggs = [];
   for (let n = 0; n < NESTS; n++) {
-    const babyCol = look.babies[n % look.babies.length];
+    const sp = n % SPECIES.length;
     for (let k = 0; k < PER; k++) {
       const a = nests[n].r + (k / PER) * Math.PI * 2, r = 1.3;
-      const e = { x: nests[n].x + Math.cos(a) * r, z: nests[n].z + Math.sin(a) * r, y: nests[n].y + 1.15, nest: n, delay: k * 0.18 + rng.range(0, 0.15), t: -1, tilt: rng.range(-0.2, 0.2), look: 0 };
+      const e = { x: nests[n].x + Math.cos(a) * r, z: nests[n].z + Math.sin(a) * r, y: nests[n].y + 1.15, nest: n, delay: k * 0.18 + rng.range(0, 0.15), t: open ? 5 : -1, tilt: rng.range(-0.2, 0.2), look: 0 };
+      e.mesh = babyMeshes[sp];
+      e.slot = e.mesh.userData.n++;
       eggs.push(e);
       const id = n * PER + k;
       bottoms.setColorAt(id, col.set(look.egg).offsetHSL(0, 0, rng.range(-0.05, 0.05)));
       caps.setColorAt(id, col);
-      babies.setColorAt(id, col.set(babyCol));
-      jaws.setColorAt(id, col);
     }
   }
 
@@ -140,7 +130,7 @@ export function createNests({ scene, track, look, rng, from, to, triceModel }) {
   const events = { crack: 0, chirp: 0, gold: 0, x: 0, z: 0 };
 
   function reset() {
-    for (const e of eggs) e.t = -1;
+    for (const e of eggs) e.t = open ? 5 : -1; // (?nids=ouverts : déjà éclos, pour les tests)
     goldSt.taken = false;
     goldSt.lap = -1;
   }
@@ -206,22 +196,17 @@ export function createNests({ scene, track, look, rng, from, to, triceModel }) {
       tmpQ.setFromEuler(tmpE);
       const off = u * 1.6;
       caps.setMatrixAt(id, tmpM.compose(tmpV.set(e.x + Math.sin(e.look + 2) * off, e.y + Math.sin(u * Math.PI) * 2 - u * 1.1, e.z + Math.cos(e.look + 2) * off), tmpQ, tmpS.setScalar(1)));
-      // bébé : jaillit de l'œuf avec un rebond, dodeline et piaille
+      // bébé : jaillit de l'œuf avec un rebond, dodeline et piaille (petits coups de tête vers le haut)
       const pop = backOut(h);
-      const bob = h > 0 ? Math.abs(Math.sin(time * 5 + id)) * 0.12 : 0;
-      tmpE.set(Math.sin(time * 3 + id) * 0.12 * h - 0.1, e.look, Math.sin(time * 2.3 + id * 1.7) * 0.12 * h);
+      const bob = h > 0 ? Math.abs(Math.sin(time * 5 + id)) * 0.1 : 0;
+      const chirp = Math.max(0, Math.sin(time * 1.6 + id * 2.1)) * Math.abs(Math.sin(time * 14 + id));
+      tmpE.set(-0.25 * chirp * h + Math.sin(time * 3 + id) * 0.08 * h, e.look, Math.sin(time * 2.3 + id * 1.7) * 0.12 * h);
       tmpQ.setFromEuler(tmpE);
-      tmpV.set(e.x, e.y - 1.3 + pop * 0.95 + bob, e.z);
-      tmpM.compose(tmpV, tmpQ, tmpS.setScalar(h > 0 ? NEST.babyScale * (0.7 + 0.3 * pop) : 0.0001));
-      babies.setMatrixAt(id, tmpM);
-      details.setMatrixAt(id, tmpM);
-      // gueule : s'ouvre et se ferme par petites salves (piou piou)
-      const chirp = Math.min(1, Math.max(0, Math.sin(time * 1.6 + id * 2.1) + 0.4));
-      const open = h > 0 ? 0.1 + 0.6 * chirp * Math.abs(Math.sin(time * 16 + id)) : 0;
-      jawR.makeRotationX(open);
-      jaws.setMatrixAt(id, jawM.multiplyMatrices(tmpM, jawT).multiply(jawR));
+      tmpV.set(e.x, e.y - e.mesh.userData.sink - (1 - pop) * NEST.babyRise + bob, e.z);
+      e.mesh.setMatrixAt(e.slot, tmpM.compose(tmpV, tmpQ, tmpS.setScalar(h > 0 ? 0.7 + 0.3 * pop : 0.0001)));
     }
-    bottoms.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = babies.instanceMatrix.needsUpdate = details.instanceMatrix.needsUpdate = jaws.instanceMatrix.needsUpdate = true;
+    for (const m of babyMeshes) m.instanceMatrix.needsUpdate = true;
+    bottoms.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true;
     mom.root.position.set(momAway.x, track.hill[momN.i], momAway.z);
     mom.root.rotation.y = momSt.ang;
     tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, time * 1.5);

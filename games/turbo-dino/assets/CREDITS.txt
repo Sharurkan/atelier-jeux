@@ -98,3 +98,6 @@ Poly Haven — arbres photographiés sous 8 angles (Fir Tree 01, Island Tree 01,
   Pachira Aquatica 01, Calathea Orbifolia 01, Anthurium Botany 01) : arbres.webp + arbres.json
 Quaternius — Stylized Nature MegaKit (version gratuite) : jurassique.glb
 
+Quaternius — Animated LowPoly Dinosaurs (déc. 2018, https://quaternius.itch.io/animated-lowpoly-dinosaurs) :
+  bebes-dinos.glb (T-rex, vélociraptor, tricératops en pose « bébé » : grosse tête, queue courte,
+  redressés pour sortir de l'œuf, gros yeux ajoutés ; pose fixe sans squelette, faite par bebes-dinos-blender.py)
