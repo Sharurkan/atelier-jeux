@@ -11,6 +11,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const JAW_AXIS = new THREE.Vector3(0, 0, 1), JAW_OPEN = 0.75; // axe local de l'os bn_Jaw qui abaisse la mâchoire // rad : gueule grande ouverte
 const jawQ = new THREE.Quaternion();
+const headP = new THREE.Vector3(); // (position de la tête du T-rex, pour viser le kart)
 
 /**
  * Point d'un cercle (centre cx, cz, rayon R) le plus en face du joueur, pour qu'un saut
@@ -200,10 +201,16 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
   const trex = (() => {
     const i = spots.trexI, lat = spots.trexLat;
     const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
-    const t = add('trex', spots.trexSize ?? 14, x, z, faceTrack(x, z), { type: 'trex', i, base: faceTrack(x, z), roared: false, clac: false, timer: 0, lean: 0, jaw: 0, shut: 0 });
-    // mâchoire pilotée par le jeu (os bn_Jaw), comme dans l'original
+    const sg = Math.sign(lat) || 1;
+    const t = add('trex', spots.trexSize ?? 14, x, z, faceTrack(x, z), {
+      type: 'trex', i, base: faceTrack(x, z), roared: false, clac: false, timer: 0, lean: 0, jaw: 0, shut: 0,
+      // attaque : il recule la tête, se jette vers la route (lunge, m), plonge (pitch) et claque juste devant le kart
+      x0: x, z0: z, dx: -track.nx[i] * sg, dz: -track.nz[i] * sg, lunge: 0, pitch: 0, phase: 0, strikeT: 0, recoil: 0,
+    });
+    // mâchoire pilotée par le jeu (os bn_Jaw), comme dans l'original ; tête (bn_Head) pour viser le kart
     t.model.traverse((o) => {
       if (o.isBone && !t.jawBone && o.name.startsWith('bn_Jaw')) t.jawBone = o;
+      if (o.isBone && !t.headBone && o.name.startsWith('bn_Head')) t.headBone = o;
     });
     if (t.jawBone) t.jawRest = t.jawBone.quaternion.clone();
     t.y = spots.trexY ?? 0;
@@ -371,34 +378,67 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
       } else if (b.type === 'trex') {
         // approche : échantillons avant son point de la route ; passé : échantillons après
         const ahead = (b.i - player.idx + N) % N, after = (player.idx - b.i + N) % N;
-        const coming = ahead < 70, passed = after < 40;
-        if (coming && !b.roared && ahead < 55) {
+        const coming = ahead < 80, passed = after < 45;
+        if (coming && !b.roared && ahead < 60) {
           b.roared = true;
-          b.timer = 3;
+          b.timer = 2.2;
           d.play('Attack', 0.15); // rugit, gueule ouverte
           events.roar++;
         }
-        // il se penche au-dessus de la route quand le kart arrive, CLAC au passage
-        const BITE_AT = 14; // échantillons avant le kart (~15 m) : la gueule claque devant lui, bien visible
-        const want = coming ? (ahead > BITE_AT ? Math.max(0, 1 - (ahead - BITE_AT) / 26) : Math.max(0, ahead / BITE_AT)) : 0;
-        b.lean += (want - b.lean) * Math.min(1, dt * 5);
-        if (coming && ahead <= BITE_AT && !b.clac) {
-          b.clac = true;
-          b.shut = 0.35; // CLAC : gueule fermée d'un coup un court instant
-          events.clac++;
+        // 1. il guette (tête qui suit le kart) ; 2. il recule la tête, gueule grande ouverte (on le voit venir) ;
+        // 3. il se jette vers la route et plonge la tête juste devant le kart : CLAC ! ; 4. raté : il secoue la tête et se redresse
+        const STRIKE_AT = 13; // échantillons : il part quand le kart est à ~14 m de son point de morsure
+        if (coming && ahead <= STRIKE_AT && b.phase < 2 && !b.clac) { b.phase = 2; b.strikeT = 0; d.play('Attack', 0.08); }
+        else if (coming && ahead <= 34 && b.phase === 0) b.phase = 1;
+        // point visé : sur la route, un peu devant le kart (la gueule claque devant lui, bien visible)
+        const ti = (player.idx + (b.phase === 2 ? 9 : 12)) % N;
+        const roadY = track.height[ti];
+        let tx = track.cx[ti], tz = track.cz[ti], ty = roadY + 4, gain = 2.5;
+        if (b.phase === 1) {
+          // tête en arrière et en hauteur, au bord de la route
+          tx = track.cx[b.i] - b.dx * 11; tz = track.cz[b.i] - b.dz * 11; ty = roadY + 9; gain = 3;
+        } else if (b.phase === 2) {
+          gain = 9;
+          b.strikeT += dt;
+          if (d.headBone) {
+            d.headBone.getWorldPosition(headP);
+            const near = Math.hypot(headP.x - tx, headP.z - tz) < 4.5 && headP.y < ty + 1.2;
+            if (!b.clac && (near || b.strikeT > 0.6)) {
+              b.clac = true;
+              b.shut = 0.3; // CLAC : gueule fermée d'un coup
+              events.clac++;
+              b.phase = 3;
+              b.recoil = 1;
+            }
+          }
+        } else {
+          // (il guette, ou il revient à sa place après la morsure)
+          // retour à sa place
+          tx = b.x0 + b.dx * 14; tz = b.z0 + b.dz * 14; ty = roadY + 8; gain = 2;
         }
-        // gueule : s'ouvre en grand en se penchant, claque, puis se rouvre (rugissement)
+        // asservissement : on avance / recule (lunge) et on plonge (pitch) jusqu'à ce que la tête soit sur le point visé
+        if (d.headBone && (coming || passed || b.lunge > 0.05 || Math.abs(b.pitch) > 0.01)) {
+          d.headBone.getWorldPosition(headP);
+          const along = (headP.x - tx) * b.dx + (headP.z - tz) * b.dz; // > 0 : la tête a dépassé le point vers la route
+          const resting = (!coming && !passed) || b.phase === 3; // (après la morsure : il se redresse vite, on revoit la route)
+          b.lunge = clamp(b.lunge + (resting ? -b.lunge * 3 : -along * gain) * dt, 0, 13);
+          b.pitch = clamp(b.pitch + (resting ? -b.pitch * 3 : (headP.y - ty) * gain * (b.phase === 2 ? 0.07 : 0.03)) * dt, -0.25, 0.5);
+        }
+        d.x = b.x0 + b.dx * b.lunge;
+        d.z = b.z0 + b.dz * b.lunge;
+        d.pitch = b.pitch;
+        b.lean = clamp(b.lunge / 13, 0, 1); // (lu par les tests)
+        // gueule : grande ouverte en guettant et en se jetant, CLAC, puis rouverte pour rugir
         if (b.shut > 0) b.shut -= dt;
-        const wantJaw = b.shut > 0 ? 0 : Math.min(1, b.lean * 1.4 + (b.timer > 0 ? 0.35 : 0));
-        b.jaw += (wantJaw - b.jaw) * Math.min(1, dt * (b.shut > 0 ? 30 : 6));
-        // la tête suit le kart
-        const ai = (player.idx + 12) % N;
-        const target = coming || passed ? Math.atan2(track.cx[ai] - d.x, track.cz[ai] - d.z) : b.base;
-        const aim = b.base + clamp(wrap(target - b.base), -0.9, 0.9); // (il ne pivote pas trop : sa queue reste loin de la route)
-        d.ang += wrap(aim - d.ang) * Math.min(1, dt * 3);
-        d.pitch = b.lean * (spots.trexLean ?? 0.48); // il plonge la tête vers la route (au pont : juste au ras du tronc)
+        const wantJaw = b.shut > 0 ? 0 : b.phase === 1 || b.phase === 2 ? 1 : b.timer > 0 ? 0.6 : 0.15;
+        b.jaw += (wantJaw - b.jaw) * Math.min(1, dt * (b.shut > 0 ? 35 : 7));
+        // la tête vise le point (il ne pivote pas trop : sa queue reste loin de la route) ; raté : il secoue la tête
+        const target = coming || passed ? Math.atan2(tx - d.x, tz - d.z) : b.base;
+        if (b.recoil > 0) b.recoil = Math.max(0, b.recoil - dt * 1.2);
+        const aim = b.base + clamp(wrap(target - b.base), -0.9, 0.9) + Math.sin(b.recoil * 30) * 0.18 * b.recoil;
+        d.ang += wrap(aim - d.ang) * Math.min(1, dt * (b.phase === 2 ? 8 : 4));
         if (b.timer > 0 && (b.timer -= dt) <= 0) d.play('Idle');
-        if (!coming && !passed) b.roared = b.clac = false;
+        if (!coming && !passed) { b.roared = b.clac = false; b.phase = 0; }
       } else if (b.type === 'brachio') {
         const ahead = (b.i - player.idx + N) % N, after = (player.idx - b.i + N) % N;
         if (ahead < 75 && !b.waved) {
