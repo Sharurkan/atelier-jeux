@@ -1577,6 +1577,11 @@ function drawSpeedLines(a) {
   speedCtx.globalAlpha = 1;
 }
 let lastCenter = '';
+// sous l'eau : voile bleuté et lueurs qui ondulent par-dessus la 3D (on se sent dans l'eau, sans cacher le bout du tuyau)
+const waterTint = document.createElement('div');
+waterTint.className = 'td-water';
+document.body.appendChild(waterTint);
+let waterShown = -1;
 // crédits des modèles 3D (CC-BY 4.0 : attribution obligatoire), affichés sur l'écran titre
 const credits = document.createElement('div');
 credits.className = 'td-credits';
@@ -1757,8 +1762,8 @@ function render() {
   scene.fog.color.copy(skyColor).lerp(lavaSkyColor, game.lavaSky * 0.85).lerp(deepColor, w).lerp(bellyFogColor, bf);
   three.hemi.intensity = LOOK.light[0] * (1 - 0.35 * game.lavaSky) * (1 - 0.35 * bf);
   three.sun.intensity = LOOK.light[1] * (1 - 0.3 * game.lavaSky) * (1 - 0.8 * bf);
-  scene.fog.near = 160 + (60 - 160) * w + (35 - 160) * bf; // (ventre : brouillard léger, on voit la sortie)
-  scene.fog.far = 520 + (360 - 520) * w + (220 - 520) * bf; // (tuyau : on voit jusqu'au bout)
+  scene.fog.near = 160 + (6 - 160) * w + (35 - 160) * bf; // (ventre : brouillard léger, on voit la sortie)
+  scene.fog.far = 520 + (230 - 520) * w + (220 - 520) * bf; // (tuyau : on voit jusqu'au bout)
   camera.layers.set(amb.deep ? INSIDE : 0); // (dans le ventre : le reste du monde n'est pas dessiné)
   if (amb.deep) camera.layers.enable(INSIDE);
   else camera.layers.enableAll();
@@ -1780,6 +1785,8 @@ function render() {
   camera.position.y -= o.y * 0.02;
   ui.syncFlash();
 
+  const wt = Math.round(game.underwater * 20) / 20;
+  if (wt !== waterShown) { waterShown = wt; waterTint.style.opacity = wt; }
   // lignes de vitesse (course seulement)
   const vs = TUNING.vmax * TUNING.speedLines;
   const racing = !visit.on && TUNING.speedLines > 0 && (game.mode === 'race' || game.mode === 'finish');

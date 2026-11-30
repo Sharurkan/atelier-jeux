@@ -74,10 +74,12 @@ export function createTubeBreach({ scene, track, look, breach }) {
   group.add(drop);
   const jets = [];
   for (let k = 0; k < NJ; k++) {
-    const a = (k / NJ) * Math.PI * 2 + 0.3;
-    const o = C.clone().addScaledVector(A, Math.cos(a) * 2.1).addScaledVector(E, Math.sin(a) * 2.1);
+    const a = -0.5 + (k / (NJ - 1)) * (Math.PI + 1); // (moitié haute : au-dessus de la route)
+    // (les filets partent des fêlures de la vitre, autour du trou et à l'écart de la tête : pas du mosasaure)
+    const rr = 3.6 + (k % 3) * 1.1, dA = (k % 2 ? 1 : -1) * 2.5; // (décalés le long du tuyau, devant et derrière la tête)
+    const o = C.clone().addScaledVector(A, Math.cos(a) * rr + dA).addScaledVector(E, Math.sin(a) * rr * 0.8).addScaledVector(Nin, 0.1);
     // vers l'intérieur du tuyau, un peu vers l'extérieur du trou
-    const v = Nin.clone().multiplyScalar(6.5 + (k % 3) * 1.2).addScaledVector(A, Math.cos(a) * 1.6).addScaledVector(E, Math.sin(a) * 1.6);
+    const v = Nin.clone().multiplyScalar(5.5 + (k % 3) * 1.2).addScaledVector(A, Math.cos(a) * 0.8 + dA * 0.2).addScaledVector(E, Math.sin(a) * 0.6);
     jets.push({ o, v, ph: k * 0.37 });
   }
   const GRAV = 9.8;

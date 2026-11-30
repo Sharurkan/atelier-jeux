@@ -202,6 +202,9 @@ export function createSpiralMosa({ track, mosa }) {
     return qS.setFromRotationMatrix(mB.multiply(restBodyInv));
   }
 
+  const jawB = mosa.root.getObjectByName('Bone026_029'), jawRest = jawB ? jawB.quaternion.clone() : null;
+  const jawQ = new THREE.Quaternion(), JAW_X = new THREE.Vector3(1, 0, 0);
+  let jawOpen = 0;
   function pose(t) {
     const Ah = arcOf(st.uh);
     // racine : la jonction tombe sur son point du trajet
@@ -228,6 +231,11 @@ export function createSpiralMosa({ track, mosa }) {
     st.x = v1.x;
     st.y = v1.y;
     st.z = v1.z;
+    // gueule : grande ouverte quand la tête passe à travers la vitre (os de la mâchoire inférieure, trouvé à la main : Bone026)
+    if (jawB) {
+      jawOpen += ((breach.on ? 1 : 0) - jawOpen) * 0.08;
+      jawB.quaternion.copy(jawRest).multiply(jawQ.setFromAxisAngle(JAW_X, jawOpen * (0.55 + Math.sin(t * 2.5) * 0.08)));
+    }
   }
 
   return {
