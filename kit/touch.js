@@ -1,10 +1,12 @@
-// Boutons tactiles reliés aux actions. Affichés seulement sur écran tactile (ou ?touch).
+// Boutons tactiles reliés aux actions. Affichés sur écran tactile (ou ?touch).
+// Si la détection rate, ils apparaissent au premier toucher de l'écran.
+// Quand ils sont visibles, <body> a la classe `has-touch` (pour placer le HUD autour).
 import { input, isTouch } from './input.js';
 
 const LABELS = { left: '◀', right: '▶', up: '▲', down: '▼', action: 'A', action2: 'B' };
 
 export function createTouchControls({ left = ['left', 'right'], right = ['action'], labels = {} } = {}) {
-  if (!isTouch && !new URLSearchParams(location.search).has('touch')) return null;
+  const wanted = isTouch || new URLSearchParams(location.search).has('touch');
   const wrap = document.createElement('div');
   wrap.className = 'touch';
   const group = (side, actions) => {
@@ -32,6 +34,19 @@ export function createTouchControls({ left = ['left', 'right'], right = ['action
     return g;
   };
   wrap.append(group('left', left), group('right', right));
-  document.body.appendChild(wrap);
+  const show = () => {
+    if (wrap.isConnected) return;
+    document.body.appendChild(wrap);
+    document.body.classList.add('has-touch');
+  };
+  if (wanted) show();
+  else {
+    const onTouch = (e) => {
+      if (e.pointerType !== 'touch') return;
+      removeEventListener('pointerdown', onTouch, true);
+      show();
+    };
+    addEventListener('pointerdown', onTouch, true);
+  }
   return wrap;
 }

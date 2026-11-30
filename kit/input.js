@@ -92,7 +92,11 @@ function bindPointer(el, map) {
 
 setMap(DEFAULT_MAP);
 
-export const isTouch = matchMedia('(pointer: coarse)').matches;
+// Écran tactile ? `pointer: coarse` seul ne suffit pas : une tablette avec clavier,
+// trackpad ou stylet, ou un iPad en « site pour ordinateur » (il se présente comme un Mac),
+// déclare un pointeur principal fin. On regarde aussi tous les pointeurs et les points de contact.
+export const isTouch = matchMedia('(pointer: coarse), (any-pointer: coarse)').matches
+  || (navigator.maxTouchPoints || 0) > 0;
 
 export const input = {
   down: (a) => get(a).down,
