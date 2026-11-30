@@ -1374,7 +1374,8 @@ function render() {
     if (picker.open) {
       // choix du pilote / du kart : la caméra tourne lentement autour du kart du joueur
       // (point visé sous le kart : il apparaît dans le haut de l'écran, au-dessus du bandeau de choix)
-      const tall = camera.aspect < 1, r = tall ? 7 : 6.2, b = player.ang + 0.6 + Math.sin(game.t * 0.4) * 1.1;
+      // (de face, en balançant un peu : jamais de profil, les pilotes sont des dessins)
+      const tall = camera.aspect < 1, r = tall ? 7 : 6.2, b = player.ang + Math.sin(game.t * 0.4) * 0.45;
       camera.position.set(player.x + Math.sin(b) * r, player.y + (tall ? 3.4 : 2.8), player.z + Math.cos(b) * r);
       camera.lookAt(player.x, player.y - (tall ? 3.2 : 0.8), player.z);
     } else if (view === 'top') {

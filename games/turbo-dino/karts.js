@@ -37,7 +37,7 @@ export function setKartTime(t) {
 const TAILLE = 1.6, BAS = -0.15;
 const POINGS = { y: BAS + (TAILLE * (512 - 372)) / 512, z: 0.19 };
 const SIEGE = [0, 0.48, -0.25]; // creux du baquet du kart.glb
-const SUIVI = 0.3; // part de l'angle vers la caméra que le panneau rattrape (lisible de profil)
+const SUIVI = 1; // le panneau se tourne toujours en entier vers la caméra : jamais vu par la tranche
 const AVANCE_MAINS = POINGS.z + 0.08;
 const geoPilote = new THREE.PlaneGeometry(TAILLE, TAILLE).translate(0, TAILLE / 2, 0);
 const tmpV = new THREE.Vector3();
