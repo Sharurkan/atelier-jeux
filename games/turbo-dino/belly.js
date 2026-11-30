@@ -174,6 +174,7 @@ export function createBelly({ scene, track, look, gltf, center }) {
     }
   }
   bubbles.frustumCulled = false;
+  bubbles.visible = false;
   group.add(bubbles);
 
   // places des rochers le long de l'entonnoir (ce sont eux qui resserrent la voie jusqu'à la gueule) :
@@ -393,7 +394,10 @@ export function createBelly({ scene, track, look, gltf, center }) {
       if (d > 0) roared = false;
     },
     render(t, visible) {
+      // (bulles posées seulement une fois dans le ventre : avant, elles restaient toutes à l'origine du monde, sur la route des nids)
+      bubbles.visible = visible;
       if (!visible) return;
+
       for (let n = 0; n < NB; n++) {
         const b = bubbleInfo[n];
         tmpS.setScalar(b.s * (0.75 + 0.25 * Math.sin(t * 2.2 + b.ph)));
