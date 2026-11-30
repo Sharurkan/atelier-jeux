@@ -590,7 +590,7 @@ function updateKart(k, dt, steerIn, turbo) {
         k.landed = 1;
       }
     }
-  } else if (ground < k.y - 0.3 && k.speed > 5) {
+  } else if (ground < k.y - (k.wasRamp ? 0.3 : 1.2) && k.speed > 5) { // (descente : le kart colle à la route, il ne décolle que des tremplins ou d'une vraie marche)
     k.air = true;
     k.vy = k.wasRamp ? k.speed * T.rampLift : 0;
     if (k.wasRamp) k.squash = 1.3;
