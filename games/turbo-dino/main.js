@@ -89,7 +89,7 @@ const LOOKS = {
     sandstone: '#e0b483', sandstone2: '#c99a6c', deadWood: '#6b5a48', deadWood2: '#9a8670', dryPlant: '#a8642e', sandDust: '#e8d2a6', fossil: '#f2e4c6', signWood: '#b98a55', signEdge: '#5a3a1e', signInk: '#3a2410',
     flesh: '#9c2238', fleshLight: '#c23a58', fleshDark: '#6a1428', fleshPink: '#e0708a', fleshGlow: '#2a0610', bellyFog: '#3d0c18',
     bellyGlow: ['#b2f2bb', '#ffec99', '#ffc9c9', '#d0bfff'],
-    nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#7cc96b', '#ff9f43', '#5ad1e8', '#c88bff'],
+    nest: '#7a5530', nestIn: '#c9a96b', egg: '#f2ead6', gold: '#ffc531', babies: ['#ff9f43', '#5ad1e8', '#c88bff', '#ffd23f'], blush: '#e0708a', mouth: '#5a1a22',
     jelly: '#ffb3d9', octopus: '#c2553a', ray: '#3b4a5a', tentacle: '#7a3d5c', tentacleIn: '#e8b4a8',
     accentFish: '#5ad1e8', seaweed: '#3f8f4a', seaweed2: '#6fbf5a', coral: '#ff7a5c', coral2: '#ffb347', coral3: '#b06ad6', coral4: '#f0c05a',
     finColor: '#4f5f6e', lavaSky: '#8a3a1e', ash: '#3a3330', dike: '#c9ad7c', dikeTop: '#e2c99a',
