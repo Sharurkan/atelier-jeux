@@ -164,6 +164,7 @@ export function buildTrack(def, colors) {
   }
   const ramp = new Float32Array(N);
   const isRamp = new Uint8Array(N);
+  const rampW = new Float32Array(N); // demi-largeur d'un tremplin étroit (0 : toute la route)
   for (const r of def.ramps) {
     const n = Math.round(r.len / step);
     // tremplin collé au bord du lac (il se termine juste avant le trou)
@@ -172,6 +173,7 @@ export function buildTrack(def, colors) {
       const i = (i0 + k) % N;
       ramp[i] = (k / n) * r.h;
       isRamp[i] = 1;
+      rampW[i] = r.w ?? 0;
     }
   }
   // T-rex couché : la route entre dans sa gueule (entre les dents, voie étroite), traverse son ventre
@@ -257,7 +259,7 @@ export function buildTrack(def, colors) {
   function groundAt(i, f, lat) {
     const j = (i + 1) % N;
     const h = hill[i] + (hill[j] - hill[i]) * f;
-    if (Math.abs(lat) >= half) return h;
+    if (Math.abs(lat) >= half || (rampW[i] && Math.abs(lat) >= rampW[i])) return h;
     // au bord haut d'un tremplin, pas d'interpolation vers 0 : c'est une falaise
     const r = ramp[i] > 0 && ramp[j] === 0 ? ramp[i] : ramp[i] + (ramp[j] - ramp[i]) * f;
     return h + r;
@@ -482,7 +484,7 @@ export function buildTrack(def, colors) {
     // côtés des tremplins
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      if (ramp[i] === 0 && ramp[j] === 0) continue;
+      if ((ramp[i] === 0 && ramp[j] === 0) || rampW[i] || rampW[j]) continue; // (tremplin étroit : dessiné à part)
       if (ramp[i] > 0 && ramp[j] === 0) {
         // face avant du tremplin
         pushQuad(pos, cols, P(i, half, hill[i]), P(i, -half, hill[i]), P(i, half, height[i]), P(i, -half, height[i]), colors.ramp);
@@ -843,6 +845,6 @@ export function buildTrack(def, colors) {
     bridgeWide, trunk, trunkFrom, trunkTo,
     covered, belly, diplo, diploStart, diploLen, limitAt, setDiploHeights, funnelLen, moundLen,
     aqua, aqStart, aqEnd, aquarium: aq, basinAt, lakeFloor, dryTube, seaDist: (x, z) => seaDist(x, z), waterMat, tunnelH: TUNNEL_H, floorY: FLOOR,
-    groundAt, slopeAt, pads, padMat, locate, nearest, clearance, at, group,
+    groundAt, slopeAt, rampW, pads, padMat, locate, nearest, clearance, at, group,
   };
 }

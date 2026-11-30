@@ -136,7 +136,7 @@ const TRACK_DEF = {
   gap: { x: 85, z: 150, r: 33 },
   // T-rex couché dans le désert : on entre par sa gueule (voie étroite entre les crocs), on ressort sous sa queue
   belly: { pt: 5, off: 48, len: 70, funnel: 22, mouth: 4.4, wideFrom: 13, wideTo: 30 },
-  ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }, { pt: 9, off: 40 - 17 - 8, len: 8, h: 1.4 }], // (le 3e : sur le tronc, le bond dans la gueule du T-rex, 17 m avant lui) // (le dernier : on saute au-dessus d'une meute de raptors)
+  ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }, { pt: 9, off: 40 - 17 - 8, len: 8, h: 1.4, w: 2.2 }], // (le 3e : sur le tronc, le bond dans la gueule du T-rex, 17 m avant lui) // (le dernier : on saute au-dessus d'une meute de raptors)
   pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 8, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
   candies: [[1, 0], [6, 8], [6, -10], [8, 0], [5, 30], [7, 0], [14, 0], [16, 0], [2, 20]],
   // zones où les rochers peuvent tomber (entre deux repères, loin des tremplins)
@@ -361,7 +361,7 @@ const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1]
 {
   const parts = [], arrows = [];
   const iEnd = (TREX.i - Math.round(TUNING.trexJumpUp / track.step) + N) % N, n = Math.round(8 / track.step);
-  const W = track.half + 0.3;
+  const W = 2.2; // (tremplin étroit, au milieu : à côté, on passe sous la tête du T-rex)
   const P = (i, lat, y) => new THREE.Vector3(track.cx[i] + track.nx[i] * lat, y, track.cz[i] + track.nz[i] * lat);
   const quad = (a, b, c, d, col) => {
     const g = new THREE.BufferGeometry().setFromPoints([a, b, c, b, d, c]);
@@ -380,7 +380,7 @@ const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1]
   for (let c = 0; c < 4; c++) {
     const i = (iEnd - 1 - c * 3 + N) % N, a = track.ang[i], y = track.height[i] + 0.14;
     for (const s of [1, -1]) {
-      const g = new THREE.PlaneGeometry(3.4, 0.9).rotateX(-Math.PI / 2).rotateY(s * 0.55).translate(s * 1.35, 0, -0.6);
+      const g = new THREE.PlaneGeometry(2.2, 0.6).rotateX(-Math.PI / 2).rotateY(s * 0.55).translate(s * 0.85, 0, -0.4);
       g.rotateY(a).translate(track.cx[i], y, track.cz[i]);
       arrows.push(paint(g, '#ffffff'));
     }
@@ -557,7 +557,7 @@ function updateKart(k, dt, steerIn, turbo) {
   if (k.carry) return carryKart(k, dt);
   // flèche-tremplin du T-rex : bond guidé entre ses mâchoires (joueur seulement, une fois par tour)
   if (k.tj) return trexJumpKart(k, dt);
-  if (k.player && game.mode === 'race' && k.tjLap !== k.lap && (TREX.i - Math.round(T.trexJumpUp / track.step) - k.idx + N) % N <= 1) return startTrexJump(k);
+  if (k.player && game.mode === 'race' && k.tjLap !== k.lap && Math.abs(k.lat) < 2.4 && k.wasRamp && (TREX.i - Math.round(T.trexJumpUp / track.step) - k.idx + N) % N <= 1) return startTrexJump(k);
   // looping + vrille : le kart est pris sur des rails jusqu'à la sortie
   if (k.rails) return railKart(k, dt);
   if (track.rails && (k.idx - track.rails.iR + N) % N <= 1 && !k.air) return startRails(k);
@@ -642,7 +642,7 @@ function updateKart(k, dt, steerIn, turbo) {
       game.events.raptorJump++;
     }
   } else k.y = ground;
-  k.wasRamp = track.isRamp[k.idx] === 1 && Math.abs(k.lat) < track.half;
+  k.wasRamp = track.isRamp[k.idx] === 1 && Math.abs(k.lat) < (track.rampW[k.idx] || track.half);
 
   // flèches turbo
   if (!k.air) {
