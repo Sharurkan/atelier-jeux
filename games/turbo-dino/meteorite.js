@@ -25,18 +25,53 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
   const rock = new THREE.Mesh(geo, mat);
   root.add(rock);
   // halo de feu autour (petit, rouge-orangé, qui vacille : pas un disque rond comme le soleil)
-  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), new THREE.MeshBasicMaterial({ color: '#ff4a10', transparent: true, opacity: 0.25, depthWrite: false, fog: false }));
+  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), new THREE.MeshBasicMaterial({ color: '#ff4a10', transparent: true, opacity: 0.15, depthWrite: false, fog: false }));
   root.add(halo);
-  // longue traînée de feu et de fumée derrière elle (cônes emboîtés, du jaune au rouge sombre)
+  // longue traînée : des bouffées floues qui partent de la roche, feu jaune puis orange, rouge, et fumée grise
+  // qui gonfle et s'efface (1 seul draw call : des points avec un disque doux dans le shader)
+  const PUFFS = 140, TAIL_LEN = 28; // (la caméra voit jusqu'à 800 m : la traînée part sur le côté, pas vers le fond) // (en unités de la roche, ×26 m)
   const tail = new THREE.Group();
-  const tailParts = [];
-  for (const [len, r, color, op] of [[10, 1.1, '#ffcf6a', 0.55], [18, 1.0, '#ff7a1f', 0.42], [28, 0.95, '#d23a12', 0.3], [42, 1.3, '#5a4a40', 0.3]]) {
-    const g = new THREE.ConeGeometry(r, len, 10, 1, true).translate(0, len / 2, 0); // (base contre la roche, pointe au bout de la traînée)
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, fog: false, side: THREE.DoubleSide }));
-    tail.add(m);
-    tailParts.push(m);
-  }
+  const pPos = new Float32Array(PUFFS * 3), pCol = new Float32Array(PUFFS * 3), pSize = new Float32Array(PUFFS), pAlpha = new Float32Array(PUFFS);
+  const seed = new Float32Array(PUFFS * 3);
+  for (let k = 0; k < PUFFS; k++) { seed[k * 3] = k / PUFFS; seed[k * 3 + 1] = Math.sin(k * 12.9898) * 43758.5453 % 1; seed[k * 3 + 2] = Math.sin(k * 78.233) * 12345.678 % 1; }
+  const tailGeo = new THREE.BufferGeometry();
+  tailGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage));
+  tailGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3).setUsage(THREE.DynamicDrawUsage));
+  tailGeo.setAttribute('size', new THREE.BufferAttribute(pSize, 1).setUsage(THREE.DynamicDrawUsage));
+  tailGeo.setAttribute('alpha', new THREE.BufferAttribute(pAlpha, 1).setUsage(THREE.DynamicDrawUsage));
+  const uPx = { value: 600 };
+  const tailMat = new THREE.ShaderMaterial({
+    uniforms: { uPx },
+    vertexShader: `attribute float size; attribute float alpha; varying vec3 vC; varying float vA;
+      void main() { vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = size * uPx / -mv.z; gl_Position = projectionMatrix * mv; }`.replace('void main', 'uniform float uPx;\nvoid main'),
+    fragmentShader: `varying vec3 vC; varying float vA;
+      void main() { vec2 p = gl_PointCoord - 0.5; float d = length(p) * 2.0; if (d > 1.0) discard;
+        float a = pow(1.0 - d, 1.6) * vA; gl_FragColor = vec4(vC, a); }`,
+    vertexColors: true, transparent: true, depthWrite: false,
+  });
+  const puffs = new THREE.Points(tailGeo, tailMat);
+  puffs.frustumCulled = false;
+  tail.add(puffs);
   root.add(tail);
+  const FIRE = [new THREE.Color('#fff1c9'), new THREE.Color('#ffb347'), new THREE.Color('#ff5a10'), new THREE.Color('#8a3a1e'), new THREE.Color('#8c847a'), new THREE.Color('#c4bdb2')];
+  const tc = new THREE.Color();
+  /** Bouffées : chacune part de la roche et file vers le bout de la traînée en boucle (visuel seulement). */
+  function puffTail(t) {
+    uPx.value = innerHeight * Math.min(devicePixelRatio || 1, 2) * 0.83;
+    for (let k = 0; k < PUFFS; k++) {
+      const u = (seed[k * 3] + t * 0.35) % 1, a = seed[k * 3 + 1] * 6.283 + t * 0.6, r = (0.15 + u * 2.2) * (0.6 + Math.abs(seed[k * 3 + 2]) * 0.8);
+      pPos[k * 3] = Math.cos(a) * r;
+      pPos[k * 3 + 1] = u * u * TAIL_LEN * 0.55 + u * TAIL_LEN * 0.45;
+      pPos[k * 3 + 2] = Math.sin(a) * r;
+      const f = Math.min(FIRE.length - 1.001, u * 9);
+      tc.copy(FIRE[Math.floor(f)]).lerp(FIRE[Math.floor(f) + 1], f % 1);
+      pCol[k * 3] = tc.r; pCol[k * 3 + 1] = tc.g; pCol[k * 3 + 2] = tc.b;
+      pSize[k] = (2.2 + u * 9) * 26; // (en mètres : la roche est mise à l'échelle ×26)
+      pAlpha[k] = (u < 0.04 ? u / 0.04 : 1) * Math.pow(1 - u, 0.7) * (u < 0.25 ? 0.9 : 0.6);
+    }
+    for (const n of ['position', 'color', 'size', 'alpha']) tailGeo.attributes[n].needsUpdate = true;
+  }
   root.scale.setScalar(26);
 
   const target = new THREE.Vector3(volcano.x, top, volcano.z);
@@ -45,7 +80,7 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
   // la traînée pointe vers là d'où elle vient (+y des cônes -> direction cible -> départ)
   // (vue de la route, elle arrive presque de face : on penche la traînée vers le haut et sur le côté pour qu'on la voie bien)
   const back = start.clone().sub(target).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
-  tail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back.add(new THREE.Vector3(0, 0.7, 0)).addScaledVector(side, 1.6).normalize());
+  tail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back.multiplyScalar(0.25).add(new THREE.Vector3(0, 0.55, 0)).addScaledVector(side, 1).normalize());
   // boule de feu à l'impact : sphère lumineuse qui gonfle puis s'éteint (sans lumière ajoutée)
   const fireMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), fireMat);
@@ -99,7 +134,7 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
     root.position.set(st.x, st.y, st.z);
     rock.rotation.set(t * 0.7, t * 0.4, 0);
     halo.scale.setScalar(1 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.05);
-    for (let k = 0; k < tailParts.length; k++) tailParts[k].scale.set(1, 1 + Math.sin(t * (7 + k * 3) + k) * 0.12, 1); // (la traînée vacille)
+    if (root.visible) puffTail(t);
     mat.emissiveIntensity = 0.3 + Math.sin(t * 6) * 0.12; // (braises qui pulsent : la roche sombre reste visible)
     if (fireT >= 0) {
       const u = fireT / 2.2;
