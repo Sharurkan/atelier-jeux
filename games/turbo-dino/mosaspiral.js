@@ -13,6 +13,9 @@ export const SPIRAL = {
   pitch: 75, // m de tuyau par tour (environ)
   ahead: 26, // m : la tête reste devant le joueur
   undulation: 0.9, // m : ondulation de nage (vers la queue)
+  underDepth: 9, // m : au début, il nage sous la route de verre (centre du corps sous la route)
+  underEnd: 25, // m avant le début de la spirale : il commence à remonter
+  underBlend: 30, // m pour passer de dessous à la spirale
 };
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -41,7 +44,12 @@ export function createSpiralMosa({ track, mosa }) {
     let lat = S.side + (S.radiusLat - S.side) * w, up = S.radiusUp * w;
     // au bout : il s'écarte du tuyau et repart au large
     lat += smooth((u - (wet1 - 10)) / 50) * 45;
-    const yc = h + 5 + (S.centerUp - 5) * w;
+    let yc = h + 5 + (S.centerUp - 5) * w;
+    // au début : il nage juste sous le tuyau (on le voit à travers la route de verre), puis remonte s'enrouler
+    const under = 1 - smooth((u - (u0 - S.underEnd)) / S.underBlend);
+    lat *= 1 - under;
+    up *= 1 - under;
+    yc += (h - S.underDepth - yc) * under;
     out.x = cx + nx * c * lat;
     out.z = cz + nz * c * lat;
     out.y = yc + s * up;
