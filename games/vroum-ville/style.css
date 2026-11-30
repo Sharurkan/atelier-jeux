@@ -93,3 +93,13 @@
 
 .vv-credits { position: fixed; left: 12px; right: 48px; bottom: 10px; z-index: 11; font-size: 12px; opacity: 0.75; text-align: center; pointer-events: none; }
 .vv-credits.hidden { display: none; }
+
+/* Compteur de vitesse : en bas à droite sur PC, en haut à droite sous le chrono sur téléphone */
+.vv-speedo {
+  position: fixed; right: 16px; bottom: 16px; width: 150px; height: 150px; z-index: 5;
+  border-radius: 50%; pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+}
+.vv-speedo.hidden { display: none; }
+@media (max-width: 700px), (pointer: coarse) {
+  .vv-speedo { width: 96px; height: 96px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 70px); right: 12px; }
+}

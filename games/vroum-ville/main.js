@@ -11,6 +11,7 @@ import { buildTown } from './town.js';
 import { VEHICLES, VEHICLE, createModels, loadRealModels } from './vehicles.js';
 import { createMissions } from './missions.js';
 import { createMinimap } from './minimap.js';
+import { createSpeedo } from './speedo.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -73,6 +74,7 @@ const realModels = await loadRealModels(); // ~12 Mo de modèles réalistes
 document.getElementById('vv-load')?.remove();
 const models = createModels(C, LOOK.flat, realModels);
 const minimap = createMinimap({ town, C });
+const speedo = createSpeedo({ C });
 createTouchControls({ left: ['left', 'right'], right: ['down', 'up', 'action'], labels: { up: '▲', down: '▼', action: 'A' } });
 
 const tmpV = new THREE.Vector3();
@@ -798,6 +800,7 @@ function render() {
   mapArgs.mission = game.mission;
   mapArgs.t = game.t;
   minimap.draw(mapArgs);
+  speedo.draw(mapArgs.visible, player.speed, player.veh ? player.veh.maxSpeed : 30);
   if (game.mode === 'play') {
     const label = game.mission ? game.mission.label() : '...';
     const t = game.mission ? Math.ceil(game.mTime) : '';
