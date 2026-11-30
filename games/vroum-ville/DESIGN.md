@@ -7,25 +7,50 @@ Une petite ville 3D où l'on choisit son véhicule (tracteur, bolide, moto, cami
 
 ## Boucle de 30 secondes
 On roule librement dans la ville. Une flèche montre la mission du véhicule. On y va, on fait l'action
-(arroser le feu, attraper le voleur, ramasser les poubelles, moissonner, passer les anneaux, sauter, livrer, s'arrêter en gare),
+(arroser le feu, sauver un chat, attraper le voleur, flasher les chauffards, ramasser les poubelles, moissonner,
+rentrer le foin, passer les anneaux, battre un rival, conduire un client, sauter, livrer, remorquer, faire monter les passagers),
 on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu plus dure.
 
 ## Véhicules et métiers
-| Véhicule | Conduite | Mission |
+| Véhicule | Conduite | Missions (1re au niveau 1, 2e au niveau 2, puis au hasard) |
 |---|---|---|
-| Tracteur | lent, à l'aise dans l'herbe | moissonner le champ de blé |
-| Bolide F1 | très rapide, nerveux | anneaux chronométrés |
-| Sportive | rapide, équilibrée | anneaux chronométrés |
-| Supercar | rapide, grosse accélération | anneaux chronométrés |
-| Moto cross | agile, à l'aise hors route | sauter sur les tremplins pour attraper les étoiles |
-| Moto de course | très rapide, glisse dans l'herbe | anneaux chronométrés |
-| Camion | lourd, large | charger une caisse à l'entrepôt et la livrer |
-| Camion poubelle | lourd | s'arrêter à côté de chaque poubelle : le bras la vide à l'arrière (lui foncer dedans ne marche pas, elle est solide) |
-| Camion de pompiers | moyen | éteindre la maison en feu (lance à eau) |
-| Voiture de police | rapide | rattraper la voiture du voleur |
-| Train | sur rails : avancer / freiner | s'arrêter pile en gare pour prendre les passagers |
+| Tracteur | lent, à l'aise dans l'herbe | moisson ; bottes de foin |
+| Bolide F1 | très rapide, nerveux | course chrono ; rival |
+| Sportive | rapide, équilibrée | course chrono ; taxi ; rival |
+| Supercar | rapide, grosse accélération | course chrono ; rival ; taxi |
+| Moto cross | agile, à l'aise hors route | sauts ; rival |
+| Moto de course | très rapide, glisse dans l'herbe | course chrono ; taxi ; rival |
+| Camion | lourd, large | livraison ; dépannage |
+| Camion poubelle | lourd | tournée des poubelles ; grand nettoyage |
+| Camion de pompiers | moyen | feu ; chat sur le toit |
+| Voiture de police | rapide | poursuite ; contrôle radar |
+| Train | sur rails : avancer / freiner | gares avec passagers |
 
 Noms génériques, sans marques ni logos.
+
+## Les missions (`missions.js`)
+Tirage avec `rng`, jamais deux fois la même de suite. Table `TYPES` en haut du fichier. `?mission=xxx` force un type (tests).
+
+| Mission | Ce qu'on fait | Ce qui monte avec le niveau |
+|---|---|---|
+| course | passer les anneaux sur les rues | plus d'anneaux, moins de marge |
+| rival | anneaux contre une voiture pilotée (3-2-1, « Tu passes devant ! ») ; si elle finit avant : raté | plus d'anneaux, rival plus rapide (un peu d'élastique) |
+| poubelles | s'arrêter à côté de chaque poubelle : le bras la vide (elle est solide) | plus de poubelles |
+| nettoyage | rouler sur les papiers envolés dans la rue, combos | plus de papiers, plus de rues |
+| feu | arroser la maison (Espace / A) | feu plus gros ; 2 maisons (niv. 3), 3 (niv. 6) |
+| chat | s'arrêter au pied de la maison, tenir Espace : l'échelle monte, le chat descend ; le ramener à son maître | moins de temps |
+| poursuite | rattraper le voleur | voleur plus rapide |
+| radar | se garer sur le rond jaune, Espace quand un chauffard (> 50 km/h) passe ; flasher une voiture sage = −5 s | plus de flashs, vitesses plus proches de 50, plus d'indice après le niv. 3 |
+| moisson | faucher le blé | plus de blé |
+| foin | ramasser les bottes une par une, les empiler contre la grange | plus de bottes |
+| livraison | charger à l'entrepôt, livrer chaque maison | 2 caisses (niv. 2), 3 (niv. 5) |
+| dépannage | s'arrêter devant la voiture en panne (fumée), la remorquer au garage | moins de temps |
+| taxi | le client fait signe, il monte ; on le dépose, il rentre chez lui | 2 clients (niv. 2), 3 (niv. 5) |
+| sauts | sauter pour attraper l'étoile au bout du tremplin | plus d'étoiles |
+| gare | s'arrêter en gare : ceux du train descendent, ceux du quai montent ; compteur « Passagers » dans le texte de mission ; ils descendent à la gare suivante | plus de monde ; 2 gares (niv. 3), 3 (niv. 6) |
+
+Personnages (quai, taxi, maître du chat) : pool de 48 figurines jouet en InstancedMesh (jambes, corps coloré, tête, cheveux).
+Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, textes qui pop, toast de fin propre à la mission.
 
 ## Contrôles
 - Clavier : ↑ accélérer, ↓ freiner / reculer, ← → tourner, Espace = action du véhicule (eau, sirène, klaxon), X = garage (changer de véhicule).
@@ -33,8 +58,8 @@ Noms génériques, sans marques ni logos.
 
 ## Règles
 - Score : étoiles (1 à 3 par mission selon le temps restant), total gardé en mémoire, et record par véhicule (niveau atteint).
-- Défaite : aucune. Temps écoulé = « Raté », la mission recommence.
-- Difficulté qui monte : chaque mission réussie monte le niveau du véhicule (plus d'anneaux, de poubelles, voleur plus rapide, feu plus gros, moins de temps).
+- Défaite : aucune. Temps écoulé (ou rival arrivé avant) = « Raté », la mission recommence.
+- Difficulté qui monte : chaque mission réussie monte le niveau du véhicule (voir le tableau des missions).
 - Collisions : on rebondit sur les maisons (pas de dégâts). Tout le monde peut sauter sur les tremplins.
 
 ## Direction artistique
@@ -69,14 +94,15 @@ Noms génériques, sans marques ni logos.
 - Perf : tout le petit décor tient en 2 InstancedMesh (boîtes et cylindres, couleur par instance). Les panneaux sont dans un seul atlas. Les fenêtres gardent leur taille (shader). Les collisions sont rangées dans une grille de 16 m. 30 à 95 draw calls selon le véhicule.
 
 ## Hors périmètre (v1)
-- Piétons, circulation, feux rouges.
+- Circulation libre, feux rouges (seuls piétons et voitures : ceux des missions).
 - Dégâts, essence, argent, boutique.
 - (Mini-carte ajoutée après la v1 : ronde, tournée dans le sens du véhicule, objectifs en jaune.)
 - Multijoueur.
 
 ## Tests
 - `npm run snap -- vroum-ville --query "veh=train"` : démarre avec un véhicule donné.
-- En mode test, `window.__vv` donne accès au joueur et aux missions (`tp(x, z, a)` pour téléporter).
+- En mode test, `window.__vv` donne accès au joueur et aux missions (`tp(x, z, a)` pour téléporter). `state().mi` = état de la mission en cours.
+- `node games/vroum-ville/outils/robot-missions.mjs [mission...] [--level 5] [--mobile]` (depuis la racine) : un robot joue chaque type de mission jusqu'à « réussie » (`rival-perd` : le rival doit gagner). Captures dans `.snaps/vroum-ville-robot/`.
 
 ## Assets externes
 - Véhicules : 12 modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms sur l'écran titre). Préparés avec `outils/pack_vehicules.py` (Blender) : avant = +z, taille réelle, roues séparées (`wheel_F*` / `wheel_R*`, origine sur l'axe : elles tournent, celles de devant braquent), textures WebP 512 px. ~12 Mo. Roues des motos mesurées à la main (`WHEELS` dans le script).

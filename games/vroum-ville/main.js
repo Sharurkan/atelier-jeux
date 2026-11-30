@@ -155,7 +155,10 @@ function pop(text) {
 let fxTick = 0;
 const ctx = {
   scene, town, models, particles, C, rng, sfx, tone, juice, player, input, pop,
-  t: 0, fxTick: 0, fxR: () => fxRng.next(), spraying: false,
+  t: 0, fxTick: 0, fxR: () => fxRng.next(), spraying: false, wagons,
+  addTime(s) {
+    game.mTime = clamp(game.mTime + s, 0.5, game.mMax);
+  },
   attachCargo(obj) {
     player.model.body.add(obj);
     obj.position.set(0, player.model.extra.cargoY ?? 4.6, -1);
@@ -171,15 +174,12 @@ function level() {
   return game.levels[player.id] ?? 0;
 }
 
-const MISSION_TITLES = {
-  feu: 'Au feu !', poursuite: 'Un voleur !', poubelles: 'Tournée des poubelles', moisson: 'La moisson',
-  course: 'Course chrono !', sauts: 'Saute les tremplins !', livraison: 'Une livraison', gare: 'En voiture !',
-};
 function startMission() {
-  game.mission = missions[player.veh.mission];
+  // plusieurs types de mission par véhicule (missions.js) ; ?mission=xxx force un type (tests)
+  game.mission = missions.pick(player.id, level(), params.get('mission'));
   game.mMax = game.mTime = Math.max(15, game.mission.start(level()));
   game.between = 0;
-  pop(MISSION_TITLES[player.veh.mission]);
+  pop(game.mission.title);
   tone({ type: 'triangle', freq: 523, dur: 0.1, vol: 0.14 });
   tone({ type: 'triangle', freq: 784, dur: 0.16, vol: 0.14, delay: 0.1 });
 }
@@ -202,16 +202,16 @@ function missionDone() {
   juice.shake(0.25);
   tmpV.set(player.x, player.y + 3, player.z);
   particles.burst({ position: tmpV, count: 80, colors: [C.yellow, C.white, PAL.primary, C.orange], speed: [4, 12], lift: 6 });
-  toast(`<b>Bravo !</b><span class="vv-stars">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></span>`);
+  toast(`<b>${game.mission.doneText ?? 'Bravo !'}</b><span class="vv-stars">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></span>`);
   game.mission.stop();
   game.mission = null;
   game.between = TUNING.between;
 }
 
-function missionFail() {
+function missionFail(text = 'Temps écoulé !') {
   game.failed++;
   sfx.lose();
-  toast('<b>Temps écoulé !</b><span>On recommence</span>');
+  toast(`<b>${text}</b><span>On recommence</span>`);
   game.mission.stop();
   game.mission = null;
   game.between = TUNING.between;
@@ -444,8 +444,9 @@ function update(dt) {
   const m = player.model;
   // Action du véhicule
   const act = input.down('action');
-  game.spraying = ctx.spraying = player.id === 'pompier' && act;
-  if (input.pressed('action')) {
+  const own = !!game.mission?.ownsAction; // la mission utilise Espace (échelle, radar)
+  game.spraying = ctx.spraying = player.id === 'pompier' && act && !own;
+  if (input.pressed('action') && !own) {
     if (player.id === 'police') {
       game.siren = !game.siren;
       sfx.click();
@@ -483,6 +484,7 @@ function update(dt) {
   if (game.mission) {
     const res = game.mission.update(dt);
     if (res === 'done') missionDone();
+    else if (res === 'fail') missionFail(game.mission.failText);
     else {
       game.mTime -= dt;
       if (game.mTime <= 0) {
@@ -829,7 +831,8 @@ const loop = startGame({
     speed: +player.speed.toFixed(1),
     air: player.air,
     surface: town.surfaceAt(player.x, player.z),
-    mission: game.mission ? player.veh.mission : null,
+    mission: game.mission ? game.mission.key : null,
+    mi: game.mission?.info?.() ?? null,
     label: game.mission ? game.mission.label() : null,
     missionTime: +game.mTime.toFixed(1),
     level: level(),
