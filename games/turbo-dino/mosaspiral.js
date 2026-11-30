@@ -41,6 +41,8 @@ export function createSpiralMosa({ track, mosa }) {
   const BK = Math.hypot(1, S.breachSlope);
   const breach = { on: false, u: breachU, t: 0, x: 0, y: 0, z: 0, i: (track.aqStart + Math.round(breachU / track.step)) % N, nx: 0, nz: 0, h: 0 };
   breach.lat = S.breachLat;
+  // (corps à d m du museau, le long du tuyau : écart à l'axe et hauteur au-dessus de la route, sans l'ondulation)
+  breach.bodyAt = (d) => ({ lat: S.breachLat + d * S.breachSlope, up: S.breachUp + Math.max(0, Math.min(d, 20)) * 0.3, along: -d });
   breach.nx = track.nx[breach.i] * sd; breach.nz = track.nz[breach.i] * sd; breach.h = track.hill[breach.i];
   breach.x = track.cx[breach.i] + breach.nx * 9.6; breach.z = track.cz[breach.i] + breach.nz * 9.6; breach.y = breach.h + S.breachUp; // (trou dans la vitre)
   function pathAt(u, out = tmp) {

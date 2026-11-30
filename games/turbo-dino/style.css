@@ -114,9 +114,3 @@
     linear-gradient(180deg, rgba(30, 130, 200, 0.30), rgba(20, 110, 180, 0.16) 55%, rgba(10, 70, 140, 0.30));
 
 }
-.td-water::after {
-  content: ''; position: absolute; inset: -20%;
-  background: repeating-radial-gradient(circle at 30% 20%, rgba(190, 240, 255, 0.05) 0 18px, transparent 18px 46px);
-  mix-blend-mode: screen; animation: td-caustic 7s linear infinite;
-}
-@keyframes td-caustic { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(4%, 3%) rotate(8deg); } }
