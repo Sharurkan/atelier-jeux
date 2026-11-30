@@ -27,8 +27,8 @@ export function createMegalodon({ scene, lake, model, rng }) {
   const atk = { on: false, x: 0, z: 0, ang: 0, top: 0, delay: 0, t: 0, D: 2.0 + 0.3 * S, clac: false, out: false };
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
-    // grand saut : la moitié du corps sort de l'eau, juste à côté du kart (sa gueule claque à sa hauteur)
-    Object.assign(atk, { on: true, x, z, ang, top: Math.max(kartY - 1.5 - 4.5 * S, 4.1 * S), delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    // grand saut vertical : la gueule s'ouvre à la hauteur du kart, le museau 3 m au-dessus (le kart passe dedans)
+    Object.assign(atk, { on: true, x, z, ang, top: kartY + 0.7 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
@@ -37,20 +37,20 @@ export function createMegalodon({ scene, lake, model, rng }) {
     d.mixer.update(dt);
     if (atk.on && atk.delay <= 0) {
       atk.t += dt / atk.D;
-      const u = Math.min(1, atk.t), s = Math.sin(Math.PI * u);
-      // (décalé sur le côté du trajet du kart, d'où il se penche vers lui : il ne le traverse pas)
-      const off = S > 1 ? 3 * S : 0;
-      // (et un peu devant : la caméra, derrière le kart, voit tout le saut)
-      const fwd = S > 1 ? 4 * S : 0, ta = atk.ang - Math.PI / 2;
-      st.x = atk.x - Math.sin(atk.ang) * off + Math.sin(ta) * fwd;
-      st.z = atk.z - Math.cos(atk.ang) * off + Math.cos(ta) * fwd;
+      const u = Math.min(1, atk.t);
+      // saut vertical pile sous le passage du kart : il monte, reste un instant gueule ouverte à la hauteur du kart
+      // (le kart passe dedans), claque, et retombe au même endroit (il ne sort jamais du lac)
+      const s = u < 0.38 ? Math.sin((u / 0.38) * Math.PI / 2) : u < 0.62 ? 1 : Math.cos(((u - 0.62) / 0.38) * Math.PI / 2);
+      st.x = atk.x;
+      st.z = atk.z;
       st.ang = atk.ang;
-      st.y = -9 * S + (atk.top + 9 * S) * s;
-      st.pitch = -1.25 * Math.sqrt(s); // presque à la verticale, le museau vers le kart
+      st.y = -9 * S + (atk.top + 9 * S) * s + (u >= 0.38 && u < 0.62 ? Math.sin(((u - 0.38) / 0.24) * Math.PI) * 0.4 * S : 0);
+      st.pitch = -Math.PI / 2 * Math.min(1, s * 1.3);
       st.roll = 0;
-      // morsure synchronisée : la gueule se referme au moment où il touche presque le kart
-      if (u > 0.25 && d.current !== BITE) d.play(BITE, 0.15);
-      if (!atk.clac && u >= 0.53) {
+      // gueule grande ouverte en montant, CLAC une fois le kart passé dedans
+      if (u > 0.2 && u < 0.5 && d.current !== FAST) d.play(FAST, 0.15);
+      if (u >= 0.36 && d.current !== BITE) d.play(BITE, 0.1);
+      if (!atk.clac && u >= 0.56) {
         atk.clac = true;
         events.clac++;
       }
@@ -127,10 +127,8 @@ export function createMegalodon({ scene, lake, model, rng }) {
   };
 
   /** Pendant l'attaque : le point visé suit le kart (le requin reste sous lui, un peu devant). */
-  function follow(x, z) {
-    if (!atk.on) return;
-    atk.x = x;
-    atk.z = z;
+  function follow() {
+    return; // (saut vertical : il reste pile sous le point de passage du kart, calculé par attack())
   }
 
   return { update, render, events, finPos, attack, follow, state: st, root };

@@ -13,6 +13,7 @@ import { candyGeometry, blobTexture, paint, mergeGeometries } from './models.js'
 import { buildWorld } from './world.js';
 import { createDinos, loadDinoModels } from './dinos.js';
 import { createMegalodon } from './megalodon.js';
+const MEGA_FACE = Math.PI;
 import { createAquarium } from './aquarium.js';
 import { createTentacles } from './tentacles.js';
 import { createNests } from './nests.js';
@@ -64,7 +65,7 @@ const TUNING = {
   mini1: 0.45, // durée du mini-turbo
   mini2: 0.9,
   spinTime: 0.9, // toupie après un rocher
-  carryHeight: 9, // hauteur de vol au-dessus du lac (porté par le ptéranodon)
+  carryHeight: 22, // hauteur de vol au-dessus du lac (porté par le ptéranodon, au-dessus du saut du mégalodon)
   trexJumpH: 7.2, // m : hauteur du bond à travers la gueule du T-rex (au-dessus de la route)
   trexJumpUp: 17, // m entre le bout du tremplin et la gueule (doit suivre le 3e tremplin de TRACK_DEF)
   trexJumpDown: 12, // m entre la gueule et l'atterrissage
@@ -874,7 +875,7 @@ function startCarry(k) {
     const sMid = (k.carryS0 + k.carryS1) / 2, iMid = Math.floor(sMid) % N;
     const lat = k.carryLat0 * 0.5;
     tentacles.attack(k.x, k.z, track.ang[k.idx], ((k.carryS1 - k.carryS0) * track.step) / k.carrySpeed, k.carrySpeed);
-    mega.attack(track.cx[iMid] + track.nx[iMid] * lat, track.cz[iMid] + track.nz[iMid] * lat, track.ang[iMid] + Math.PI / 2,
+    mega.attack(track.cx[iMid] + track.nx[iMid] * lat, track.cz[iMid] + track.nz[iMid] * lat, track.ang[iMid] + MEGA_FACE, // (gueule tournée vers le kart qui arrive)
       k.carryY0 * 0.5 + TUNING.carryHeight, ((sMid - k.carryS0) * track.step) / k.carrySpeed);
   }
 }
