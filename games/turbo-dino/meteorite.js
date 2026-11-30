@@ -16,7 +16,7 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
   realGltf.scene.traverse((o) => {
     if (!rockNode && o.isMesh && /rock_07/i.test(o.name + (o.parent?.name ?? ''))) rockNode = o;
   });
-  const mat = new THREE.MeshLambertMaterial({ color: '#3a2a22', emissive: '#ff5a10', emissiveIntensity: 0.55 });
+  const mat = new THREE.MeshLambertMaterial({ color: '#3a2a22', emissive: '#ff5a10', emissiveIntensity: 0.35 });
   if (rockNode?.material?.map) mat.map = rockNode.material.map;
   const geo = rockNode ? rockNode.geometry.clone() : new THREE.IcosahedronGeometry(1, 2);
   geo.computeBoundingBox();
@@ -24,14 +24,28 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
   geo.translate(-c.x, -c.y, -c.z).scale(2 / s.x, 1.8 / s.y, 2 / s.z);
   const rock = new THREE.Mesh(geo, mat);
   root.add(rock);
-  // halo de feu autour (sphère sans lumière, transparente)
-  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 2), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+  // halo de feu autour (petit, rouge-orangé, qui vacille : pas un disque rond comme le soleil)
+  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), new THREE.MeshBasicMaterial({ color: '#ff4a10', transparent: true, opacity: 0.25, depthWrite: false, fog: false }));
   root.add(halo);
+  // longue traînée de feu et de fumée derrière elle (cônes emboîtés, du jaune au rouge sombre)
+  const tail = new THREE.Group();
+  const tailParts = [];
+  for (const [len, r, color, op] of [[10, 1.1, '#ffcf6a', 0.55], [18, 1.0, '#ff7a1f', 0.42], [28, 0.95, '#d23a12', 0.3], [42, 1.3, '#5a4a40', 0.3]]) {
+    const g = new THREE.ConeGeometry(r, len, 10, 1, true).translate(0, len / 2, 0); // (base contre la roche, pointe au bout de la traînée)
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    tail.add(m);
+    tailParts.push(m);
+  }
+  root.add(tail);
   root.scale.setScalar(26);
 
   const target = new THREE.Vector3(volcano.x, top, volcano.z);
   // au-delà du volcan, dans l'axe pont → volcan (on la voit arriver de face), pas trop haut dans le ciel
-const start = new THREE.Vector3(volcano.x + dir.x * 450, top + 220, volcano.z + dir.z * 450);
+  const start = new THREE.Vector3(volcano.x + dir.x * 450, top + 220, volcano.z + dir.z * 450);
+  // la traînée pointe vers là d'où elle vient (+y des cônes -> direction cible -> départ)
+  // (vue de la route, elle arrive presque de face : on penche la traînée vers le haut et sur le côté pour qu'on la voie bien)
+  const back = start.clone().sub(target).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
+  tail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back.add(new THREE.Vector3(0, 0.7, 0)).addScaledVector(side, 1.6).normalize());
   // boule de feu à l'impact : sphère lumineuse qui gonfle puis s'éteint (sans lumière ajoutée)
   const fireMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), fireMat);
@@ -84,8 +98,9 @@ const start = new THREE.Vector3(volcano.x + dir.x * 450, top + 220, volcano.z + 
   function render(t) {
     root.position.set(st.x, st.y, st.z);
     rock.rotation.set(t * 0.7, t * 0.4, 0);
-    halo.scale.setScalar(1 + Math.sin(t * 9) * 0.08);
-    mat.emissiveIntensity = 0.5 + Math.sin(t * 6) * 0.15;
+    halo.scale.setScalar(1 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.05);
+    for (let k = 0; k < tailParts.length; k++) tailParts[k].scale.set(1, 1 + Math.sin(t * (7 + k * 3) + k) * 0.12, 1); // (la traînée vacille)
+    mat.emissiveIntensity = 0.3 + Math.sin(t * 6) * 0.12; // (braises qui pulsent : la roche sombre reste visible)
     if (fireT >= 0) {
       const u = fireT / 2.2;
       fire.visible = u < 1;
