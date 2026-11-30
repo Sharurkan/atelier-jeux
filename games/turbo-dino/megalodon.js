@@ -2,7 +2,7 @@
 // Il tourne dans le lac, l'aileron hors de l'eau, jaillit quand le joueur passe à côté, et surtout
 // attaque le kart porté par le ptéranodon : il sort à la verticale sous lui et mord (animation « Bite »).
 import { THREE } from '@kit/three.js';
-import { makeDino, phaseInView } from './dinos.js';
+import { makeDino } from './dinos.js';
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -24,11 +24,11 @@ export function createMegalodon({ scene, lake, model, rng }) {
   const st = { phase: Math.PI, jump: -1, wait: 7.5, x: 0, y: -1.9 * S, z: 0, ang: 0, pitch: 0, roll: 0, time: 0 };
   const events = { splash: 0, x: 0, z: 0, wake: false, clac: 0 };
   // attaque : il jaillit sous le kart porté par le ptéranodon, gueule ouverte, et mord juste en dessous
-  const atk = { on: false, x: 0, z: 0, ang: 0, top: 0, delay: 0, t: 0, D: 2.0, clac: false, out: false };
+  const atk = { on: false, x: 0, z: 0, ang: 0, top: 0, delay: 0, t: 0, D: 2.0 + 0.3 * S, clac: false, out: false };
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
-    // (la gueule s'arrête juste sous le kart, quelle que soit la taille)
-    Object.assign(atk, { on: true, x, z, ang, top: kartY - 1.5 - 4.5 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    // grand saut : la moitié du corps sort de l'eau, juste à côté du kart (sa gueule claque à sa hauteur)
+    Object.assign(atk, { on: true, x, z, ang, top: Math.max(kartY - 1.5 - 4.5 * S, 4.1 * S), delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
@@ -38,8 +38,12 @@ export function createMegalodon({ scene, lake, model, rng }) {
     if (atk.on && atk.delay <= 0) {
       atk.t += dt / atk.D;
       const u = Math.min(1, atk.t), s = Math.sin(Math.PI * u);
-      st.x = atk.x;
-      st.z = atk.z;
+      // (décalé sur le côté du trajet du kart, d'où il se penche vers lui : il ne le traverse pas)
+      const off = S > 1 ? 3 * S : 0;
+      // (et un peu devant : la caméra, derrière le kart, voit tout le saut)
+      const fwd = S > 1 ? 4 * S : 0, ta = atk.ang - Math.PI / 2;
+      st.x = atk.x - Math.sin(atk.ang) * off + Math.sin(ta) * fwd;
+      st.z = atk.z - Math.cos(atk.ang) * off + Math.cos(ta) * fwd;
       st.ang = atk.ang;
       st.y = -9 * S + (atk.top + 9 * S) * s;
       st.pitch = -1.25 * Math.sqrt(s); // presque à la verticale, le museau vers le kart
@@ -77,7 +81,8 @@ export function createMegalodon({ scene, lake, model, rng }) {
       st.roll = 0;
       st.wait -= dt;
       events.wake = near;
-      const p = st.wait <= 0 && !atk.on ? phaseInView(lake.x, lake.z, R, player, lake.seen) : null;
+      // (plus de sauts au hasard : il ne jaillit que pour croquer le kart du joueur pendant la traversée)
+      const p = null;
       if (p !== null) {
         st.phase = p; // il jaillit là où le joueur regarde
         st.x = lake.x + Math.cos(p) * R;
