@@ -9,8 +9,11 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+export const MEGA_SCALE = 2; // essai : mégalodon deux fois plus grand (36 m)
+
 export function createMegalodon({ scene, lake, model, rng }) {
-  const d = makeDino(model, 18, rng);
+  const S = MEGA_SCALE; // (taille : 1 = 18 m)
+  const d = makeDino(model, 18 * S, rng);
   const anim = (suffix) => model.animations.find((a) => a.name.endsWith('|' + suffix))?.name;
   const SWIM = anim('Swim'), FAST = anim('Swim Fast'), BITE = anim('Bite');
   d.play(SWIM);
@@ -18,13 +21,13 @@ export function createMegalodon({ scene, lake, model, rng }) {
   const root = d.root;
 
   const R = lake.r * 0.75;
-  const st = { phase: Math.PI, jump: -1, wait: 7.5, x: 0, y: -1.9, z: 0, ang: 0, pitch: 0, roll: 0, time: 0 };
+  const st = { phase: Math.PI, jump: -1, wait: 7.5, x: 0, y: -1.9 * S, z: 0, ang: 0, pitch: 0, roll: 0, time: 0 };
   const events = { splash: 0, x: 0, z: 0, wake: false, clac: 0 };
   // attaque : il jaillit sous le kart porté par le ptéranodon, gueule ouverte, et mord juste en dessous
   const atk = { on: false, x: 0, z: 0, ang: 0, top: 0, delay: 0, t: 0, D: 2.0, clac: false, out: false };
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
-    Object.assign(atk, { on: true, x, z, ang, top: kartY - 5.5, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    Object.assign(atk, { on: true, x, z, ang, top: kartY - 5.5 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
@@ -37,7 +40,7 @@ export function createMegalodon({ scene, lake, model, rng }) {
       st.x = atk.x;
       st.z = atk.z;
       st.ang = atk.ang;
-      st.y = -9 + (atk.top + 9) * s;
+      st.y = -9 * S + (atk.top + 9 * S) * s;
       st.pitch = -1.25 * Math.sqrt(s); // presque à la verticale, le museau vers le kart
       st.roll = 0;
       // morsure synchronisée : la gueule se referme au moment où il touche presque le kart
@@ -68,7 +71,7 @@ export function createMegalodon({ scene, lake, model, rng }) {
     st.ang = Math.atan2(Math.sin(st.phase), -Math.cos(st.phase));
     const near = Math.hypot(player.x - lake.x, player.z - lake.z) < 150;
     if (st.jump < 0) {
-      st.y = -1.9; // seul l'aileron sort de l'eau
+      st.y = -1.9 * S; // seul l'aileron sort de l'eau
       st.pitch = 0;
       st.roll = 0;
       st.wait -= dt;
@@ -88,7 +91,7 @@ export function createMegalodon({ scene, lake, model, rng }) {
       events.wake = false;
       st.jump += dt / 2.6;
       const s = Math.sin(Math.PI * st.jump);
-      st.y = -1.9 + 17 * s;
+      st.y = -1.9 * S + 17 * S * s;
       st.pitch = -Math.cos(Math.PI * st.jump) * 1.0;
       st.roll = s * 0.35;
       if (st.jump > 0.2 && st.jump < 0.3 && d.current !== BITE) d.play(BITE, 0.2);
