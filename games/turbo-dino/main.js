@@ -561,7 +561,8 @@ function updateKart(k, dt, steerIn, turbo) {
   if (k.carry) return carryKart(k, dt);
   // flèche-tremplin du T-rex : bond guidé entre ses mâchoires (joueur seulement, une fois par tour)
   if (k.tj) return trexJumpKart(k, dt);
-  if (k.player && game.mode === 'race' && k.tjLap !== k.lap && Math.abs(k.lat) < 2.4 && k.wasRamp && (TREX.i - Math.round(T.trexJumpUp / track.step) - k.idx + N) % N <= 1) return startTrexJump(k);
+  // (déclenché sur les 3 derniers mètres du tremplin, dès qu'une roue est dessus : on ne peut pas le « traverser »)
+  if (k.player && game.mode === 'race' && k.tjLap !== k.lap && Math.abs(k.lat) < 2.2 + 0.9 && (TREX.i - Math.round(T.trexJumpUp / track.step) - k.idx + N) % N <= 2) return startTrexJump(k);
   // looping + vrille : le kart est pris sur des rails jusqu'à la sortie
   if (k.rails) return railKart(k, dt);
   if (track.rails && (k.idx - track.rails.iR + N) % N <= 1 && !k.air) return startRails(k);
@@ -646,7 +647,7 @@ function updateKart(k, dt, steerIn, turbo) {
       game.events.raptorJump++;
     }
   } else k.y = ground;
-  k.wasRamp = track.isRamp[k.idx] === 1 && Math.abs(k.lat) < (track.rampW[k.idx] || track.half);
+  k.wasRamp = track.isRamp[k.idx] === 1 && Math.abs(k.lat) < (track.rampW[k.idx] ? track.rampW[k.idx] + 0.9 : track.half); // (tremplin étroit : il suffit qu'une roue soit dessus)
 
   // flèches turbo
   if (!k.air) {

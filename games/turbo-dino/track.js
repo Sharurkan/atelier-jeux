@@ -259,7 +259,7 @@ export function buildTrack(def, colors) {
   function groundAt(i, f, lat) {
     const j = (i + 1) % N;
     const h = hill[i] + (hill[j] - hill[i]) * f;
-    if (Math.abs(lat) >= half || (rampW[i] && Math.abs(lat) >= rampW[i])) return h;
+    if (Math.abs(lat) >= half || (rampW[i] && Math.abs(lat) >= rampW[i] + 0.9)) return h;
     // au bord haut d'un tremplin, pas d'interpolation vers 0 : c'est une falaise
     const r = ramp[i] > 0 && ramp[j] === 0 ? ramp[i] : ramp[i] + (ramp[j] - ramp[i]) * f;
     return h + r;
