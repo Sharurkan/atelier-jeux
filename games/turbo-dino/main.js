@@ -41,14 +41,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TUNING = {
   laps: 3,
   countdown: 3,
-  vmax: 30, // m/s sur la route
-  vBoost: 42,
-  accel: 16,
-  turn: 1.9, // rad/s à pleine direction
+  vmax: 17, // m/s sur la route (environ 1 min le tour : on profite du décor)
+  vBoost: 25,
+  accel: 11,
+  turn: 1.5, // rad/s à pleine direction
   steerResp: 9, // lissage de la direction
   assist: 0.9, // rad/s : aide au volant sans appui (joueur)
   gravity: 32,
-  rampLift: 0.3, // vitesse verticale au décollage = vitesse × rampLift
+  rampLift: 0.5, // vitesse verticale au décollage = vitesse × rampLift (sauts aussi hauts qu'avant)
   kartRadius: 1.1,
   turboTime: 1.3, // s par segment de jauge
   gaugeMax: 3,
