@@ -5,10 +5,11 @@
 // nage et ondulation dans le shader, trajets calculés sans allocation. Les nageurs ne sont mis à jour
 // que quand la caméra est près de la mer.
 import { THREE } from '@kit/three.js';
+import { SPIRAL } from './mosaspiral.js';
 
 export const CRETACE = {
-  ammonite: 40, belemniteSchools: 7, belemnitePer: 9, xipha: 8, shark: 4, plesio: 5, archelon: 5,
-  ichthyo: 6, enchodusSchools: 8, enchodusPer: 14,
+  ammonite: 55, belemniteSchools: 10, belemnitePer: 9, xipha: 8, shark: 4, plesio: 5, archelon: 6,
+  ichthyo: 8, enchodusSchools: 12, enchodusPer: 14,
   crinoid: 170, sponge: 100, shells: 100, urchin: 90, starfish: 70,
 };
 
@@ -351,9 +352,12 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
       if (track.dryTube[n.i] && n.d < out + 8) return false;
       if (under) { if (n.d < out + 2 && y > track.hill[n.i] - 1.2 - size * 0.4) return false; }
       else if (n.d < out + size * 0.6 + 1.5) return false;
-      // (là, le mosasaure s'enroule autour du tuyau : on reste au large, ou en bas, plus loin que sa spirale)
-      if (inCoil(n.i)) { if (n.d - size * 0.5 < 26) return false; }
-      else if (inZone(n.i) && n.d < 36 && !(n.d > 27 && y + size * 0.4 < track.hill[n.i] - 8)) return false;
+      // (là, le mosasaure s'enroule autour du tuyau : on reste au large, ou en bas, plus loin que sa spirale,
+      // ou bien à l'intérieur de sa spirale, entre elle et le tuyau, sans toucher son corps : ~4 m d'épaisseur)
+      const ia = SPIRAL.radiusLat - 4 - size * 0.5 - 1, ib = SPIRAL.radiusUp - 4 - size * 0.5 - 1, dy = y - track.hill[n.i] - SPIRAL.centerUp;
+      const inside = ia > 0 && ib > 0 && (n.d / ia) ** 2 + (dy / ib) ** 2 < 1;
+      if (inCoil(n.i)) { if (!inside && n.d - size * 0.5 < 26) return false; }
+      else if (inZone(n.i) && !inside && n.d < 36 && !(n.d > 27 && y + size * 0.4 < track.hill[n.i] - 8)) return false;
     }
     if (heightAt(x, z) > y - size * 0.35) return false;
     return y + size * 0.25 < SURF - 1.2;
@@ -369,7 +373,7 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
     return true;
   };
   /** Cherche un trajet : à côté du tuyau (au large) ou en travers, sous la route de verre. */
-  const findPath = (size, { latMin, latMax, ra, rb, depth, speed, under = false, tries = 90 }) => {
+  const findPath = (size, { latMin, latMax, ra, rb, depth, speed, under = false, tries = 90, atRoad = null }) => {
     for (let g = 0; g < tries; g++) {
       const i = wetI(), outer = under || rng.next() < 0.72;
       const lat = under ? 0 : (outer ? 1 : -1) * rng.range(latMin, latMax);
@@ -383,7 +387,8 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
       };
       let floor = -99;
       for (let q = 0; q < 8; q++) { const a = (q / 8) * 6.283; floor = Math.max(floor, heightAt(cx + ux * Math.cos(a) * p.ra + p.vx * Math.sin(a) * p.rb, cz + uz * Math.cos(a) * p.ra + p.vz * Math.sin(a) * p.rb)); }
-      p.y = under ? track.hill[i] - rng.range(depth[0], depth[1]) : Math.min(SURF - 2 - size * 0.25, floor + rng.range(depth[0], depth[1]));
+      // (atRoad : à hauteur de la route, contre le tuyau ; under : sous la route de verre ; sinon : au-dessus du fond)
+      p.y = under ? track.hill[i] - rng.range(depth[0], depth[1]) : atRoad ? track.hill[i] + rng.range(atRoad[0], atRoad[1]) : Math.min(SURF - 2 - size * 0.25, floor + rng.range(depth[0], depth[1]));
       if (pathOk(p, size)) return p;
     }
     return null;
@@ -417,26 +422,38 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
   };
 
   // ---------- nageurs ----------
+  // trois sortes de trajets : contre le tuyau (on les voit de près), sous la route de verre (en travers), ou au large
+  const UNDER = (ra, rb, depth, speed) => ({ under: true, ra, rb, depth, speed, latMin: 0, latMax: 0, tries: 140 });
+  const pick = (k, near, under, far) => (k % 3 === 0 ? under : k % 3 === 1 ? near : far);
   addSwimmers('ammonite', makeAmmonite(), animMat(uTime, { glow: SWIM_GLOW, f: 3, k: 6 }), CRETACE.ammonite, 2,
-    (k) => (k % 4 === 0 ? { latMin: 29, latMax: 34, ra: [8, 16], rb: [1, 2.5], depth: [1.5, 3], speed: [0.05, 0.08] }
-      : { latMin: 29, latMax: 44, ra: [6, 14], rb: [1.5, 4], depth: [3, 9], speed: [0.05, 0.1] }), [1.1, 2.4]);
+    (k) => pick(k, { latMin: 12.8, latMax: 13.6, ra: [6, 12], rb: [0.3, 0.7], depth: [0, 0], atRoad: [-0.5, 2.5], speed: [0.05, 0.08], tries: 140 },
+      UNDER([6, 10], [2, 5], [2.3, 3.5], [0.04, 0.07]),
+      { latMin: 29, latMax: 44, ra: [6, 14], rb: [1.5, 4], depth: [3, 9], speed: [0.05, 0.1] }), [1.1, 2.4]);
   addSwimmers('belemnite', makeBelemnite(), animMat(uTime, { glow: SWIM_GLOW, f: 4, k: 8, ff: 5 }), CRETACE.belemniteSchools, 1.6,
-    (k) => (k < 2 ? { latMin: 30, latMax: 33, ra: [10, 18], rb: [0.5, 1.5], depth: [2.5, 3.5], speed: [0.07, 0.1] }
-      : { latMin: 33, latMax: 48, ra: [10, 18], rb: [2, 5], depth: [4, 9], speed: [0.08, 0.13] }), [0.9, 1.3], CRETACE.belemnitePer);
+    (k) => pick(k, { latMin: 28.5, latMax: 31, ra: [10, 16], rb: [0.5, 1.5], depth: [2, 5], speed: [0.07, 0.1] },
+      UNDER([5, 9], [2, 4], [2.6, 3.2], [0.06, 0.09]),
+      { latMin: 33, latMax: 48, ra: [10, 18], rb: [2, 5], depth: [4, 9], speed: [0.08, 0.13] }), [0.9, 1.3], CRETACE.belemnitePer);
   addSwimmers('xiphactinus', makeXiphactinus(), animMat(uTime, { glow: SWIM_GLOW, f: 3.6, k: 1.3 }), CRETACE.xipha, 5,
-    { latMin: 36, latMax: 56, ra: [16, 26], rb: [3, 7], depth: [4, 9], speed: [0.06, 0.09] });
+    (k) => (k % 2 ? { latMin: 28.5, latMax: 31, ra: [14, 22], rb: [1, 2], depth: [3, 7], speed: [0.06, 0.09] }
+      : { latMin: 36, latMax: 56, ra: [16, 26], rb: [3, 7], depth: [4, 9], speed: [0.06, 0.09] }));
   addSwimmers('cretoxyrhina', makeShark(), animMat(uTime, { glow: SWIM_GLOW, f: 2.2, k: 0.9 }), CRETACE.shark, 6,
-    { latMin: 42, latMax: 66, ra: [20, 30], rb: [5, 10], depth: [5, 10], speed: [0.04, 0.06] });
+    (k) => (k % 2 ? { latMin: 29, latMax: 32, ra: [18, 26], rb: [1, 2], depth: [4, 8], speed: [0.04, 0.06] }
+      : { latMin: 42, latMax: 66, ra: [20, 30], rb: [5, 10], depth: [5, 10], speed: [0.04, 0.06] }));
   addSwimmers('plesiosaure', makePlesio(), animMat(uTime, { glow: SWIM_GLOW, f: 0.8, k: 0.35, ff: 1.1 }), CRETACE.plesio, 8,
-    { latMin: 44, latMax: 64, ra: [22, 30], rb: [5, 9], depth: [5, 10], speed: [0.03, 0.045] }, [0.9, 1.1]);
+    (k) => (k % 2 ? { latMin: 30, latMax: 33, ra: [20, 28], rb: [1, 2], depth: [4, 8], speed: [0.03, 0.045] }
+      : { latMin: 44, latMax: 64, ra: [22, 30], rb: [5, 9], depth: [5, 10], speed: [0.03, 0.045] }), [0.9, 1.1]);
   addSwimmers('archelon', makeArchelon(), animMat(uTime, { glow: SWIM_GLOW, f: 1, k: 1, ff: 0.9 }), CRETACE.archelon, 5,
-    { latMin: 34, latMax: 50, ra: [14, 22], rb: [3, 6], depth: [4, 9], speed: [0.035, 0.05] }, [0.9, 1.1]);
+    (k) => pick(k, { latMin: 28.5, latMax: 31, ra: [12, 20], rb: [1, 2], depth: [3, 7], speed: [0.035, 0.05] },
+      { latMin: 28.5, latMax: 31, ra: [12, 20], rb: [1, 2], depth: [1.5, 3], speed: [0.035, 0.05] }, // (trop grandes pour passer sous la route : au ras du fond)
+      { latMin: 34, latMax: 50, ra: [14, 22], rb: [3, 6], depth: [4, 9], speed: [0.035, 0.05] }), [0.9, 1.1]);
   addSwimmers('ichthyosaure', makeIchthyo(), animMat(uTime, { glow: SWIM_GLOW, f: 3, k: 1.2, ff: 2 }), CRETACE.ichthyo, 5,
-    (k) => (k % 3 === 0 ? { latMin: 30, latMax: 38, ra: [14, 22], rb: [2, 4], depth: [3, 6], speed: [0.07, 0.1] }
-      : { latMin: 38, latMax: 58, ra: [16, 26], rb: [3, 7], depth: [4, 9], speed: [0.07, 0.1] }));
+    (k) => pick(k, { latMin: 28.5, latMax: 31, ra: [14, 22], rb: [1, 2], depth: [3, 6], speed: [0.07, 0.1] },
+      { latMin: 28.5, latMax: 31, ra: [14, 22], rb: [1, 2], depth: [1.5, 3], speed: [0.06, 0.09] },
+      { latMin: 38, latMax: 58, ra: [16, 26], rb: [3, 7], depth: [4, 9], speed: [0.07, 0.1] }));
   addSwimmers('enchodus', makeEnchodus(), animMat(uTime, { glow: SWIM_GLOW, f: 7, k: 12 }), CRETACE.enchodusSchools, 0.6,
-    (k) => (k % 2 ? { latMin: 29, latMax: 34, ra: [8, 14], rb: [1, 2.5], depth: [2, 4], speed: [0.09, 0.13] }
-      : { latMin: 32, latMax: 46, ra: [8, 16], rb: [2, 5], depth: [3, 8], speed: [0.1, 0.15] }), [0.8, 1.25], CRETACE.enchodusPer);
+    (k) => pick(k, { latMin: 12.5, latMax: 13.5, ra: [8, 14], rb: [0.3, 0.7], depth: [0, 0], atRoad: [-0.5, 3], speed: [0.09, 0.13], tries: 140 },
+      UNDER([6, 10], [2, 4], [2, 3.8], [0.08, 0.12]),
+      { latMin: 32, latMax: 46, ra: [8, 16], rb: [2, 5], depth: [3, 8], speed: [0.1, 0.15] }), [0.8, 1.25], CRETACE.enchodusPer);
 
   // ---------- fond : crinoïdes, éponges, coquillages ----------
   /** Un point du fond : au large (le plus souvent), contre le tuyau, ou sous la route de verre. */
@@ -480,9 +497,9 @@ export function createCretace({ scene, track, rng, heightAt, avoid = null }) {
     counts[key] = list.length;
   };
   placeFloor('crinoide', makeCrinoid(), animMat(uTime, { f: 1.4, k: 3, sway: 0.08 }), CRETACE.crinoid, [1.8, 4.5],
-    ['#e0708a', '#ffb347', '#c88bff', '#f2e4c6', '#ff7a5c', '#ffd23f'], (k) => (k % 6 === 0 ? 'under' : k % 3 === 0 ? 'near' : 'far'));
+    ['#e0708a', '#ffb347', '#c88bff', '#f2e4c6', '#ff7a5c', '#ffd23f'], (k) => (k % 3 === 0 ? 'under' : k % 3 === 1 ? 'near' : 'far'));
   placeFloor('eponge', makeSponge(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), CRETACE.sponge, [1, 2.8],
-    ['#ffb347', '#f0c05a', '#c9a96b', '#e0708a', '#b06ad6'], (k) => (k % 5 === 0 ? 'under' : k % 2 ? 'near' : 'far'));
+    ['#ffb347', '#f0c05a', '#c9a96b', '#e0708a', '#b06ad6'], (k) => (k % 3 === 0 ? 'under' : k % 3 === 1 ? 'near' : 'far'));
   placeFloor('coquillages', makeShells(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), CRETACE.shells, [0.7, 1.6],
     ['#ffffff', '#f2e4c6', '#e6cf98'], (k) => (k % 3 === 0 ? 'under' : k % 3 === 1 ? 'near' : 'far'));
   placeFloor('oursin', makeUrchin(), new THREE.MeshLambertMaterial({ vertexColors: true }), CRETACE.urchin, [1, 2],

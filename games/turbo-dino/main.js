@@ -41,17 +41,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TUNING = {
   laps: 3,
   countdown: 3,
-  vmax: 25, // m/s sur la route (lignes droites sans scène)
-  vBoost: 34,
-  scenicSlow: 0.38, // devant les scènes (brachio, nids, T-rex) : vitesse × (1 - scenicSlow)
-  tubeSlow: 0.25, // dans le tuyau sous la mer
+  vmax: 30, // m/s sur la route (lignes droites sans scène)
+  vBoost: 40,
+  scenicSlow: 0.25, // devant les scènes (brachio, nids, T-rex) : vitesse × (1 - scenicSlow)
+  tubeSlow: 0.12, // dans le tuyau sous la mer
   scenicRamp: 30, // m pour ralentir / réaccélérer en douceur
-  accel: 13,
-  turn: 1.7, // rad/s à pleine direction
+  accel: 15,
+  turn: 1.85, // rad/s à pleine direction
   steerResp: 9, // lissage de la direction
   assist: 0.9, // rad/s : aide au volant sans appui (joueur)
   gravity: 32,
-  rampLift: 0.36, // vitesse verticale au décollage = vitesse × rampLift
+  rampLift: 0.3, // vitesse verticale au décollage = vitesse × rampLift
   kartRadius: 1.1,
   turboTime: 1.3, // s par segment de jauge
   gaugeMax: 3,
