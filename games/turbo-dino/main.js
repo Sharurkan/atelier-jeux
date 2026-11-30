@@ -64,6 +64,10 @@ const TUNING = {
   mini2: 0.9,
   spinTime: 0.9, // toupie après un rocher
   carryHeight: 9, // hauteur de vol au-dessus du lac (porté par le ptéranodon)
+  trexJumpH: 7.2, // m : hauteur du bond à travers la gueule du T-rex (au-dessus de la route)
+  trexJumpHalf: 11, // échantillons entre le tremplin et la gueule
+  trexJumpSpeed: 22, // m/s pendant le bond
+  slowmo: 0.5, // vitesse du temps pendant le bond (ralenti)
   rocksPerLap: 3,
   rockWarn: 1.2, // s entre l'ombre et l'impact
   aiBase: [0.86, 0.9, 0.93, 0.96], // vitesse des 4 adversaires (× vmax)
@@ -272,7 +276,7 @@ const finishDeco = createFinishDeco({ scene, track, look: LOOK, rng: decoRng, he
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexLean: 0.05, perch: trunkDeco.perch, crowd: finishDeco.crowd, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexMouthY: TUNING.trexJumpH - 0.5, perch: trunkDeco.perch, crowd: finishDeco.crowd, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
 // végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
 {
@@ -351,6 +355,21 @@ if (track.rails) {
   scene.add(cm);
 }
 const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1])];
+// flèche-tremplin du T-rex : trois chevrons qui clignotent sur la route, juste avant le bond
+{
+  const parts = [];
+  const j0 = (TREX.i - TUNING.trexJumpHalf + N) % N;
+  for (let c = 0; c < 3; c++) {
+    const i = (j0 - 2 - c * 3 + N) % N, a = track.ang[i];
+    for (const s of [1, -1]) {
+      // (un chevron = deux bandes en V, pointe vers l'avant)
+      const g = new THREE.PlaneGeometry(3.4, 0.9).rotateX(-Math.PI / 2).rotateY(s * 0.55).translate(s * 1.35, 0, -0.6);
+      g.rotateY(a).translate(track.cx[i], track.height[i] + 0.06, track.cz[i]);
+      parts.push(paint(g, '#ffffff'));
+    }
+  }
+  scene.add(new THREE.Mesh(mergeGeometries(parts), track.padMat));
+}
 
 // Zones « panorama » : le kart (et les adversaires) ralentit tout seul devant les scènes,
 // et file sur les parties sans rien (0 = pleine vitesse ; TUNING.scenicSlow = ralenti max).
@@ -461,6 +480,8 @@ const game = {
   jumpLog: [],
   erupt: 0,
   passCd: 0,
+  slow: 1, // vitesse du temps (ralenti du bond dans la gueule du T-rex)
+  slowTarget: 1,
 };
 
 function placeOnGrid() {
@@ -475,6 +496,9 @@ function placeOnGrid() {
     k.y = track.height[i]; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
     k.idx = i; k.lat = lat; k.lap = 1; k.air = false; k.spin = 0; k.boostT = 0; k.gauge = 0;
     k.carry = false;
+    k.tj = false;
+    k.tjLap = -1;
+    game.slowTarget = 1;
     k.rails = false;
     k.driftT = 0; k.driftLvl = 0; k.finished = false; k.time = 0; k.pushX = k.pushZ = 0;
     k.ai.lane = lat; k.ai.laneTarget = lat; k.ai.next = rng.range(2, 5);
@@ -514,6 +538,9 @@ function updateKart(k, dt, steerIn, turbo) {
   const T = TUNING;
   // au bord du lac : un ptéranodon attrape le kart et le porte de l'autre côté
   if (k.carry) return carryKart(k, dt);
+  // flèche-tremplin du T-rex : bond guidé entre ses mâchoires (joueur seulement, une fois par tour)
+  if (k.tj) return trexJumpKart(k, dt);
+  if (k.player && game.mode === 'race' && !k.air && k.tjLap !== k.lap && (TREX.i - T.trexJumpHalf - k.idx + N) % N <= 1) return startTrexJump(k);
   // looping + vrille : le kart est pris sur des rails jusqu'à la sortie
   if (k.rails) return railKart(k, dt);
   if (track.rails && (k.idx - track.rails.iR + N) % N <= 1 && !k.air) return startRails(k);
@@ -836,6 +863,55 @@ function carryKart(k, dt) {
   }
 }
 
+
+// ---------- Bond à travers la gueule du T-rex (joueur seulement) ----------
+// Sur la flèche-tremplin, le kart est lancé dans un bond guidé : il se recentre, passe entre les mâchoires
+// (le T-rex a posé sa tête en travers de la route, gueule grande ouverte), et le T-rex claque juste derrière.
+const smoothstep = (u) => u * u * (3 - 2 * u);
+function startTrexJump(k) {
+  k.tj = true;
+  k.tjLap = k.lap;
+  k.tjClosed = false;
+  k.tjS0 = k.tjS = k.idx + k.f;
+  k.tjS1 = k.tjS0 + TUNING.trexJumpHalf * 2;
+  k.tjLat0 = k.lat;
+  k.tjY0 = k.y;
+  k.boostT = k.spin = k.driftT = k.driftLvl = 0;
+  game.slowTarget = TUNING.slowmo;
+  game.events.jump++;
+  game.stats.trexMouth = (game.stats.trexMouth ?? 0) + 1;
+  sfx.jump();
+}
+function trexJumpKart(k, dt) {
+  const T = TUNING;
+  k.tjS += (T.trexJumpSpeed * dt) / track.step;
+  const u = Math.min(1, (k.tjS - k.tjS0) / (k.tjS1 - k.tjS0));
+  k.tjU = u;
+  const i = Math.floor(k.tjS) % N, i1 = Math.floor(k.tjS1) % N;
+  k.idx = i;
+  k.f = k.tjS - Math.floor(k.tjS);
+  k.lat = k.tjLat0 * (1 - smoothstep(Math.min(1, u * 2.5))); // (recentré avant la gueule)
+  k.x = track.cx[i] + track.nx[i] * k.lat;
+  k.z = track.cz[i] + track.nz[i] * k.lat;
+  k.y = k.tjY0 + (track.height[i1] - k.tjY0) * u + 4 * T.trexJumpH * u * (1 - u);
+  k.vy = 4 * T.trexJumpH * (1 - 2 * u) * (T.trexJumpSpeed / ((k.tjS1 - k.tjS0) * track.step)); // (pour l'inclinaison du kart)
+  k.ang = track.ang[i];
+  k.speed = T.trexJumpSpeed;
+  k.steer = 0;
+  k.air = true;
+  // la gueule se referme juste derrière le kart
+  if (!k.tjClosed && u > 0.72) {
+    k.tjClosed = true;
+    dinos.trexClose();
+  }
+  if (u >= 1) {
+    k.tj = false;
+    k.vy = -2;
+    k.wasRamp = false;
+    k.speed = T.vmax;
+    game.slowTarget = 1;
+  }
+}
 function finishKart(k) {
   k.finished = true;
   k.time = game.raceTime;
@@ -1089,6 +1165,9 @@ const steerOf = () => input.axis('left', 'right');
 const turboOf = () => input.pressed('action') || input.pressed('up');
 
 function update(dt) {
+  // ralenti (bond dans la gueule du T-rex) : tout le jeu tourne moins vite un instant
+  game.slow = damp(game.slow, game.slowTarget, 8, dt);
+  dt *= game.slow;
   game.t += dt;
   // visite libre (V, ou bouton) : la course s'arrête, le décor continue de vivre
   if (input.pressed('visit') && !picker.open) toggleVisit();
@@ -1345,6 +1424,9 @@ function updateCamera(dt) {
   const k = player;
   game.camAng += wrap(k.ang - game.camAng) * (1 - Math.exp(-dt * 5));
   game.camLift = damp(game.camLift, k.carry ? 1 : 0, 2.5, dt);
+  // bond dans la gueule du T-rex : la caméra s'arrête dehors, juste avant sa tête, et regarde le kart y plonger
+  // (elle repart quand le kart retombe : sinon elle traverserait la tête)
+  if (k.tj && k.tjU > 0.3) return;
   // sous l'eau : la caméra (un peu derrière le kart) est dans le tunnel
   const behind = (k.idx - 5 + N) % N;
   game.underwater = damp(game.underwater, track.aqua[behind] && k.y < -3 ? 1 : 0, 4, dt);
@@ -1358,7 +1440,7 @@ function updateCamera(dt) {
   const tz = fz - Math.cos(game.camAng) * dist;
   game.camX = damp(game.camX, tx, 10, dt);
   game.camZ = damp(game.camZ, tz, 10, dt);
-  const g = k.carry ? k.y : k.rails ? track.hill[k.idx] : track.groundAt(k.idx, k.f, k.lat);
+  const g = k.carry || k.tj ? k.y : k.rails ? track.hill[k.idx] : track.groundAt(k.idx, k.f, k.lat);
   const ky = k.rails ? g : k.y;
   game.camY = damp(game.camY, g + (ky - g) * 0.5 + TUNING.camHeight - game.camLift * 1.6, 6, dt); // sous les ailes du ptéranodon
   game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0) + TUNING.fovSpeed * clamp(k.speed / TUNING.vmax, 0, 1), 4, dt);
