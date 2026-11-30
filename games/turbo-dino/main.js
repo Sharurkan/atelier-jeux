@@ -65,7 +65,8 @@ const TUNING = {
   spinTime: 0.9, // toupie après un rocher
   carryHeight: 9, // hauteur de vol au-dessus du lac (porté par le ptéranodon)
   trexJumpH: 7.2, // m : hauteur du bond à travers la gueule du T-rex (au-dessus de la route)
-  trexJumpHalf: 11, // échantillons entre le tremplin et la gueule
+  trexJumpUp: 17, // m entre le bout du tremplin et la gueule (doit suivre le 3e tremplin de TRACK_DEF)
+  trexJumpDown: 12, // m entre la gueule et l'atterrissage
   trexJumpSpeed: 22, // m/s pendant le bond
   slowmo: 0.5, // vitesse du temps pendant le bond (ralenti)
   rocksPerLap: 3,
@@ -135,7 +136,7 @@ const TRACK_DEF = {
   gap: { x: 85, z: 150, r: 33 },
   // T-rex couché dans le désert : on entre par sa gueule (voie étroite entre les crocs), on ressort sous sa queue
   belly: { pt: 5, off: 48, len: 70, funnel: 22, mouth: 4.4, wideFrom: 13, wideTo: 30 },
-  ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }], // (le dernier : on saute au-dessus d'une meute de raptors)
+  ramps: [{ gap: true, len: 14, h: 2.2 }, { pt: 17, off: 34, len: 14, h: 2.8 }, { pt: 9, off: 40 - 17 - 8, len: 8, h: 1.4 }], // (le 3e : sur le tronc, le bond dans la gueule du T-rex, 17 m avant lui) // (le dernier : on saute au-dessus d'une meute de raptors)
   pads: [{ pt: 0, off: 12, side: 1 }, { pt: 0, off: 12, side: -1 }, { pt: 8, off: 0, side: 1 }, { pt: 11, off: 30, side: -1 }],
   candies: [[1, 0], [6, 8], [6, -10], [8, 0], [5, 30], [7, 0], [14, 0], [16, 0], [2, 20]],
   // zones où les rochers peuvent tomber (entre deux repères, loin des tremplins)
@@ -276,7 +277,7 @@ const finishDeco = createFinishDeco({ scene, track, look: LOOK, rng: decoRng, he
 const dinos = createDinos({
   scene, track, rng: decoRng, place: freeSpot, blobMat,
   models: dinoModels,
-  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexMouthY: TUNING.trexJumpH - 0.5, perch: trunkDeco.perch, crowd: finishDeco.crowd, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
+  spots: { jumpI: (track.at(17, 34) + Math.round(14 / track.step)) % N, trexI: TREX.i, trexLat: TREX.lat, trexSize: TREX.size, trexY: world.heightAt(TREX.x, TREX.z), trexMouthY: TUNING.trexJumpH - 1.6, perch: trunkDeco.perch, crowd: finishDeco.crowd, lake: LAKE, lakeAng: Math.PI / 2, volcano: VOLCANO, volcanoTop: world.top },
 });
 // végétation réaliste : forêt d'imposteurs, cycas, fougères, rochers (hors des zones réservées)
 {
@@ -355,20 +356,36 @@ if (track.rails) {
   scene.add(cm);
 }
 const raptorSeg = [track.at(TRACK_DEF.raptors[0]), track.at(TRACK_DEF.raptors[1])];
-// flèche-tremplin du T-rex : trois chevrons qui clignotent sur la route, juste avant le bond
+// tremplin du T-rex : rampe en planches rayées jaune et rouge, avec des chevrons qui clignotent dessus
+// (on comprend tout de suite qu'on va sauter, et vers où : la gueule)
 {
-  const parts = [];
-  const j0 = (TREX.i - TUNING.trexJumpHalf + N) % N;
-  for (let c = 0; c < 3; c++) {
-    const i = (j0 - 2 - c * 3 + N) % N, a = track.ang[i];
+  const parts = [], arrows = [];
+  const iEnd = (TREX.i - Math.round(TUNING.trexJumpUp / track.step) + N) % N, n = Math.round(8 / track.step);
+  const W = track.half + 0.3;
+  const P = (i, lat, y) => new THREE.Vector3(track.cx[i] + track.nx[i] * lat, y, track.cz[i] + track.nz[i] * lat);
+  const quad = (a, b, c, d, col) => {
+    const g = new THREE.BufferGeometry().setFromPoints([a, b, c, b, d, c]);
+    g.computeVertexNormals();
+    parts.push(paint(g, col));
+  };
+  for (let k = 0; k < n; k++) {
+    const i = (iEnd - n + k + N) % N, j = (i + 1) % N, yi = track.height[i] + 0.08, yj = track.height[j] + 0.08;
+    // planches en travers, rayées
+    quad(P(i, -W, yi), P(i, W, yi), P(j, -W, yj), P(j, W, yj), k % 2 ? PAL.secondary : PAL.primary);
+    for (const s of [1, -1]) quad(P(i, s * W, yi), P(i, s * W, track.hill[i] - 0.2), P(j, s * W, yj), P(j, s * W, track.hill[j] - 0.2), LOOK.wallA);
+  }
+  { const i = iEnd; quad(P(i, -W, track.height[i] + 0.08), P(i, W, track.height[i] + 0.08), P(i, -W, track.hill[i] - 0.2), P(i, W, track.hill[i] - 0.2), LOOK.wallA); }
+  scene.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  // chevrons blancs qui clignotent : sur la rampe et juste avant
+  for (let c = 0; c < 4; c++) {
+    const i = (iEnd - 1 - c * 3 + N) % N, a = track.ang[i], y = track.height[i] + 0.14;
     for (const s of [1, -1]) {
-      // (un chevron = deux bandes en V, pointe vers l'avant)
       const g = new THREE.PlaneGeometry(3.4, 0.9).rotateX(-Math.PI / 2).rotateY(s * 0.55).translate(s * 1.35, 0, -0.6);
-      g.rotateY(a).translate(track.cx[i], track.height[i] + 0.06, track.cz[i]);
-      parts.push(paint(g, '#ffffff'));
+      g.rotateY(a).translate(track.cx[i], y, track.cz[i]);
+      arrows.push(paint(g, '#ffffff'));
     }
   }
-  scene.add(new THREE.Mesh(mergeGeometries(parts), track.padMat));
+  scene.add(new THREE.Mesh(mergeGeometries(arrows), track.padMat));
 }
 
 // Zones « panorama » : le kart (et les adversaires) ralentit tout seul devant les scènes,
@@ -540,7 +557,7 @@ function updateKart(k, dt, steerIn, turbo) {
   if (k.carry) return carryKart(k, dt);
   // flèche-tremplin du T-rex : bond guidé entre ses mâchoires (joueur seulement, une fois par tour)
   if (k.tj) return trexJumpKart(k, dt);
-  if (k.player && game.mode === 'race' && !k.air && k.tjLap !== k.lap && (TREX.i - T.trexJumpHalf - k.idx + N) % N <= 1) return startTrexJump(k);
+  if (k.player && game.mode === 'race' && k.tjLap !== k.lap && (TREX.i - Math.round(T.trexJumpUp / track.step) - k.idx + N) % N <= 1) return startTrexJump(k);
   // looping + vrille : le kart est pris sur des rails jusqu'à la sortie
   if (k.rails) return railKart(k, dt);
   if (track.rails && (k.idx - track.rails.iR + N) % N <= 1 && !k.air) return startRails(k);
@@ -873,7 +890,8 @@ function startTrexJump(k) {
   k.tjLap = k.lap;
   k.tjClosed = false;
   k.tjS0 = k.tjS = k.idx + k.f;
-  k.tjS1 = k.tjS0 + TUNING.trexJumpHalf * 2;
+  k.tjSA = k.tjS0 + ((TREX.i - k.idx + N) % N); // (sommet du bond : pile au point de la gueule)
+  k.tjS1 = k.tjSA + TUNING.trexJumpDown / track.step;
   k.tjLat0 = k.lat;
   k.tjY0 = k.y;
   k.boostT = k.spin = k.driftT = k.driftLvl = 0;
@@ -890,17 +908,23 @@ function trexJumpKart(k, dt) {
   const i = Math.floor(k.tjS) % N, i1 = Math.floor(k.tjS1) % N;
   k.idx = i;
   k.f = k.tjS - Math.floor(k.tjS);
-  k.lat = k.tjLat0 * (1 - smoothstep(Math.min(1, u * 2.5))); // (recentré avant la gueule)
+  k.lat = k.tjLat0 * (1 - smoothstep(Math.min(1, u * 2.2))); // (recentré avant la gueule)
   k.x = track.cx[i] + track.nx[i] * k.lat;
   k.z = track.cz[i] + track.nz[i] * k.lat;
-  k.y = k.tjY0 + (track.height[i1] - k.tjY0) * u + 4 * T.trexJumpH * u * (1 - u);
-  k.vy = 4 * T.trexJumpH * (1 - 2 * u) * (T.trexJumpSpeed / ((k.tjS1 - k.tjS0) * track.step)); // (pour l'inclinaison du kart)
+  // montée depuis le tremplin jusqu'au sommet (dans la gueule), puis descente jusqu'à la route
+  const base = track.height[i];
+  const yA = track.height[Math.floor(k.tjSA) % N] + T.trexJumpH;
+  let y;
+  if (k.tjS < k.tjSA) { const r = (k.tjS - k.tjS0) / (k.tjSA - k.tjS0); y = k.tjY0 + (yA - k.tjY0) * (1 - (1 - r) * (1 - r)); }
+  else { const r = Math.min(1, (k.tjS - k.tjSA) / (k.tjS1 - k.tjSA)); y = yA + (track.height[i1] - yA) * r * r; }
+  k.vy = (y - k.y) / Math.max(dt, 1e-4); // (pour l'inclinaison du kart)
+  k.y = Math.max(y, base);
   k.ang = track.ang[i];
   k.speed = T.trexJumpSpeed;
   k.steer = 0;
   k.air = true;
   // la gueule se referme juste derrière le kart
-  if (!k.tjClosed && u > 0.72) {
+  if (!k.tjClosed && k.tjS > k.tjSA + 3.5) {
     k.tjClosed = true;
     dinos.trexClose();
   }
@@ -912,6 +936,7 @@ function trexJumpKart(k, dt) {
     game.slowTarget = 1;
   }
 }
+
 function finishKart(k) {
   k.finished = true;
   k.time = game.raceTime;

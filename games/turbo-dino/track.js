@@ -377,7 +377,7 @@ export function buildTrack(def, colors) {
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       // (bout du tronc : la chaussée commence déjà dessous, sinon on tombe dans un creux de sable entre les deux)
-      if (gap[i] || gap[j] || diplo[i] || diplo[j] || onTrunk(i) || onTrunk(j)) continue;
+      if (gap[i] || gap[j] || diplo[i] || diplo[j] || ((onTrunk(i) || onTrunk(j)))) continue; // (le tremplin posé sur le tronc est dessiné par main.js)
       const start = i < 3;
       const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
       if (aqua[i] && aqua[j] && !dryTube[i] && !dryTube[j]) {
