@@ -23,6 +23,7 @@ import { createDesert } from './desert.js';
 import { decorateTrunk } from './trunkdeco.js';
 import { createSeaDeco } from './seadeco.js';
 import { createSeaLife, prepareSeaModel, SEALIFE } from './sealife.js';
+import { createCretace } from './cretace.js';
 import { createFinishDeco } from './finishdeco.js';
 import { water } from './water.js';
 import { createBrachio } from './brachio.js';
@@ -306,6 +307,8 @@ const seaModels = {};
 ['pieuvre', 'poissons', 'meduse', 'tortue', 'raie', 'epave'].forEach((k, n) => (seaModels[k] = prepareSeaModel(seaGltfs[n], SEALIFE[k]?.anim)));
 const seaLife = createSeaLife({ scene, track, rng: decoRng, heightAt: world.heightAt, models: seaModels, avoid: aquarium.spiralZone });
 const seaDeco = createSeaDeco({ scene, track, look: LOOK, rng: decoRng, heightAt: world.heightAt, realGltf });
+// faune et flore du Crétacé dans la mer (ammonites, plésiosaures, crinoïdes...)
+const cretace = createCretace({ scene, track, rng: decoRng, heightAt: world.heightAt, avoid: aquarium.spiralZone });
 if (params.debug) window.__td = { THREE, scene, dinos, camera, mega, track, aquarium, world, seaLife, renderer: three.renderer };
 // plots orange et blancs de l'entonnoir avant le looping
 if (track.rails) {
@@ -1039,6 +1042,7 @@ function update(dt) {
   water.tick(dt);
   seaDeco.update(dt);
   seaLife.update(dt, camera.position);
+  cretace.update(dt, camera.position);
   desert.update(dt, camera.position);
   belly.update(dt, player.idx);
   if (belly.events.roar) {
@@ -1405,6 +1409,12 @@ function render() {
       const s = mega.state;
       camera.position.set(s.x + Math.cos(s.ang) * 26, Math.max(s.y, 0) + 9, s.z - Math.sin(s.ang) * 26);
       camera.lookAt(s.x, Math.max(s.y, 0) + 1, s.z);
+    } else if (view === 'cretace') {
+      // caméra de contrôle : un animal du Crétacé (?i = espèce), vu de trois quarts
+      const f = cretace.focus(params.num('i', 0)), r = params.num('r', 9) * f[4], a = f[3] + params.num('a', 2.2);
+      camera.position.set(f[0] + Math.sin(a) * r, f[1] + r * 0.25, f[2] + Math.cos(a) * r);
+      camera.lookAt(f[0], f[1], f[2]);
+      ui.hide();
     } else if (view === 'dino') {
       // caméra de contrôle : regarde le dino n° ?i de trois quarts
       const d = dinos.dbg()[params.num('i', 0)];
@@ -1581,6 +1591,7 @@ const loop = startGame({
     meteorI,
     mosa: { p: Math.round(aquarium.mosa.p), v: +aquarium.mosa.v.toFixed(1), d: Math.round(Math.hypot(aquarium.mosa.x - player.x, aquarium.mosa.z - player.z)), dbg: aquarium.mosa.dbg },
     aqLen: Math.round(((track.aqEnd - track.aqStart + N) % N) * track.step),
+    aqStart: track.aqStart, aqEnd: track.aqEnd, N, cretace: cretace.counts,
     railsAt: track.rails ? Math.round(track.rails.iR * track.step) : 0,
     lavaR: Math.round(LAVA.uniforms.uLavaR.value),
     trex: { lean: +dinos.trex.behaviour.lean.toFixed(2), ahead: (dinos.trex.behaviour.i - player.idx + N) % N },
