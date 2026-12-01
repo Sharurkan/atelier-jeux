@@ -381,7 +381,7 @@ Object.assign(snd, {
     tagged.roar = null;
   },
   /** Mosasaure dont la tête a traversé le tuyau : grondement sourd (étouffé par l'eau). */
-  mosa: (vol = 1) => pick('mosa', { dur: 2.6, vol }) || synth.roar(2.6, 1.2 * vol),
+  mosa: (vol = 1) => pick('mosa', { dur: 3.6, vol }) || synth.roar(3.6, 1.2 * vol),
   raptors(n = 3) {
     if (cfg.raptors.clip === 'synth') return synth.raptors(n);
     for (let k = 0; k < n; k++) pick('raptors', { rate: 1 + (Math.random() - 0.5) * 0.2, delay: k * 0.18 });
