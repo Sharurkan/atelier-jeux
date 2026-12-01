@@ -400,7 +400,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         // 1. il guette ; 2. il lève la tête, gueule ouverte (on le voit venir) ;
         // 3. il pose la tête en travers de la route, gueule grande ouverte : le kart du joueur saute entre ses mâchoires (main.js) ;
         // 4. CLAC juste derrière le kart (close()), il secoue la tête et se redresse
-        if (b.phase < 4 && b.phase !== 3 && coming && ahead <= 42) { b.phase = 4; b.strikeT = 0; b.timer = 0; d.play('Idle', 0.4); } // (pas d'animation d'attaque : elle jette la tête en avant)
+        if (b.phase < 4 && b.phase !== 3 && coming && ahead <= 42) { b.phase = 4; b.strikeT = 0; b.timer = 0; d.play('Idle', 0.25); if (d.action) d.action.time = 0; } // (pas d'animation d'attaque : elle jette la tête en avant)
         else if (b.phase === 0 && coming && ahead <= 48) b.phase = 1;
         if (b.phase === 4 && (passed && after >= 6)) close(d); // (si le kart n'a pas sauté : il claque quand même, derrière lui)
         const roadY = track.height[b.i];
@@ -420,9 +420,9 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
           tx = b.x0 + b.dx * 14; tz = b.z0 + b.dz * 14; ty = roadY + 8;
         }
         // pose tenue : une fois la tête en place, elle ne bouge plus du tout (animation figée) jusqu'au CLAC
-        const frozen = b.phase === 4 && b.strikeT > 0.9;
+        const frozen = b.phase === 4 && b.strikeT > 0.3; // (pose figée toujours au même instant de l'animation : tête droite, pas tournée au hasard)
         if (d.action) d.action.timeScale = frozen ? 0 : 1;
-        if (!frozen && ctrl && (coming || passed || b.lunge > 0.05 || Math.abs(b.pitch) > 0.01)) {
+        if (!(b.phase === 4 && b.strikeT > 0.9) && ctrl && (coming || passed || b.lunge > 0.05 || Math.abs(b.pitch) > 0.01)) {
           ctrl.getWorldPosition(headP);
           const along = (headP.x - tx) * b.dx + (headP.z - tz) * b.dz; // > 0 : le point a dépassé la cible vers la route
           const resting = (!coming && !passed) || b.phase === 3; // (après la morsure : il se redresse vite, on revoit la route)
