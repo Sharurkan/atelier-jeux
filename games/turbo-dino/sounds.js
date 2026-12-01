@@ -198,10 +198,16 @@ export const snd = {
     osc({ f0: 1250, f1: 750, vol: 0.05, a: 0.02, dur: 0.35, delay: 0.17, vib: 0.03, vibF: 18, lp: 2500 });
   },
   wings: () => { for (let k = 0; k < 4; k++) noise({ type: 'lowpass', f0: 600, f1: 250, vol: 0.07, a: 0.04, dur: 0.18, delay: k * 0.22 }); },
-  /** Mâchoires qui claquent : choc sourd + claquement court. */
-  clac() {
-    osc({ f0: 75, f1: 38, vol: 0.28, a: 0.003, dur: 0.4 });
-    noise({ f0: 1400, f1: 600, q: 1.5, vol: 0.16, a: 0.002, dur: 0.07 });
+  /** Mâchoires qui claquent : souffle de la gueule qui se ferme, claquement sec des dents (os contre os,
+   *  plusieurs petits chocs résonnants), choc sourd du crâne et petit craquement. */
+  clac(big = 1) {
+    noise({ f0: 500, f1: 1400, q: 0.9, vol: 0.07 * big, a: 0.05, dur: 0.1 }); // (la gueule fend l'air)
+    for (const [d, f, v] of [[0.07, 2300, 0.22], [0.078, 3400, 0.14], [0.09, 1700, 0.1]]) {
+      noise({ f0: f, f1: f * 0.85, q: 9, vol: v * big, a: 0.001, dur: 0.045, delay: d }); // (dents qui s'entrechoquent)
+    }
+    osc({ type: 'triangle', f0: 260, f1: 140, vol: 0.12 * big, a: 0.001, dur: 0.09, delay: 0.07 }); // (résonance de l'os)
+    osc({ f0: 70 / Math.sqrt(big), f1: 38, vol: 0.22 * big, a: 0.002, dur: 0.35, delay: 0.07 }); // (choc sourd)
+    noise({ brown: true, type: 'lowpass', f0: 900, f1: 200, vol: 0.12 * big, a: 0.002, dur: 0.14, delay: 0.075 }); // (craquement)
   },
   loop: () => noise({ f0: 300, f1: 1500, q: 0.8, vol: 0.1, a: 0.2, dur: 1.2 }),
   /** Rugissement de grand dinosaure : grondement grave modulé + souffle à formants (« ahhhr »). */
