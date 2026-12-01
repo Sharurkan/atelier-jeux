@@ -4,7 +4,7 @@ import { playClip, snd, reloadChoices } from './sounds.js';
 
 const t = document.getElementById('t');
 let cur = choix();
-const groups = { 'SuperTuxKart (karts)': 'stk', 'T-rex': 'trex', Moteur: 'moteur', Kenney: 'k:' };
+const groups = { 'Morsures (Freesound)': 'jaw', 'SuperTuxKart (karts)': 'stk', 'T-rex': 'trex', Moteur: 'moteur', Kenney: 'k:' };
 // pour « Synthèse » : la fonction de l'ancien son
 const SYNTH = {
   moteur: null, bip: () => snd.countdown(false), go: () => snd.countdown(true), menu: () => snd.select(), clic: () => snd.click(),

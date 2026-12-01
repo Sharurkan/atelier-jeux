@@ -17,3 +17,7 @@
   select_001, click_001, pluck_001, maximize_003, confirmation_002, drop_002 (menus, bonbons, turbo prÃªt, bulles)
   impactPunch_heavy_000, impactSoft_heavy_000, impactSoft_medium_000, impactMining_000,
   impactWood_heavy_000/001, impactGlass_light_001 (chocs, atterrissages, rochers, mÃ¢choires, coquilles)
+
+"Jaw or teeth bite at air" — Wigglesworth (Freesound, CC0)
+  https://freesound.org/people/Wigglesworth/sounds/830093/
+  morsure-air.mp3 (version d'écoute HQ) : claquements de mâchoires

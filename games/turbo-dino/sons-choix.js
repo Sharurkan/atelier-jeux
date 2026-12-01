@@ -20,7 +20,7 @@ const TREX = [
   [19.46, 2.6, 'mugissement A'], [23.0, 2.6, 'mugissement B'], [26.18, 4.2, 'rugissement A (début)'], [30.4, 4.8, 'rugissement A (fin)'],
   [36.58, 4.2, 'rugissement B (début)'], [40.8, 5.1, 'rugissement B (fin)'],
 ];
-export const FILES = { stk: 'supertuxkart-sfx.mp3', trex: 't-rex-calls.mp3' };
+export const FILES = { stk: 'supertuxkart-sfx.mp3', trex: 't-rex-calls.mp3', jaw: 'morsure-air.mp3' };
 for (let n = 0; n < 6; n++) FILES['moteur' + n] = `moteur-${['0', '1_0', '2_0', '3_0', '4_0', '5_0'][n]}.wav`;
 for (const k of kenney) FILES['k:' + k] = `kenney/${k}.ogg`;
 
@@ -28,6 +28,8 @@ for (const k of kenney) FILES['k:' + k] = `kenney/${k}.ogg`;
 export const CLIPS = {};
 STK.forEach(([at, dur, label], n) => { CLIPS['stk' + n] = { file: 'stk', at, dur, label: 'SuperTuxKart : ' + label }; });
 TREX.forEach(([at, dur, label], n) => { CLIPS['trex' + n] = { file: 'trex', at, dur, label: 'T-rex : ' + label }; });
+// (« Jaw or teeth bite at air », Wigglesworth, Freesound, CC0 : 13 claquements de dents)
+[8.17, 1.13, 0.11, 2.29, 2.93, 9.03, 5.31, 7.39, 6.83, 1.61].forEach((at, n) => { CLIPS['jaw' + n] = { file: 'jaw', at, dur: 0.4, label: 'Morsure (dents) ' + (n + 1) }; });
 for (let n = 0; n < 6; n++) CLIPS['moteur' + n] = { file: 'moteur' + n, at: 0, dur: 0, label: `Moteur (boucle ${n})` };
 for (const k of kenney) CLIPS['k:' + k] = { file: 'k:' + k, at: 0, dur: 0, label: 'Kenney : ' + k };
 
@@ -59,7 +61,7 @@ export const DEFAUTS = {
   choc: {clip: "k:impactSoft_heavy_000",vol: 0.5,rate: 1},
   rocher: {clip: "k:impactMining_000",vol: 0.5,rate: 0.7},
   double: {clip: "aucun",vol: 0.3,rate: 1},
-  machoire: {clip: "k:impactMetal_heavy_000",vol: 0.55,rate: 0.6},
+  machoire: {clip: "jaw0",vol: 1,rate: 0.75},
   trex: {clip: "trex9",vol: 0.55,rate: 1},
   ventre: {clip: "aucun",vol: 0.55,rate: 1},
   raptors: {clip: "aucun",vol: 0.5,rate: 1},
