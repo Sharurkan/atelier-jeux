@@ -9,6 +9,7 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+export const MEGA_GAPE = -1.8; // décalage (× taille) entre l'axe du corps et l'ouverture de la gueule
 export const MEGA_SCALE = 4; // essai : mégalodon quatre fois plus grand (72 m)
 
 export function createMegalodon({ scene, lake, model, rng }) {
@@ -31,7 +32,7 @@ export function createMegalodon({ scene, lake, model, rng }) {
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
     // grand saut vertical : la gueule s'ouvre à la hauteur du kart, le museau 3 m au-dessus (le kart passe dedans)
-    Object.assign(atk, { on: true, x, z, ang, top: kartY + 1.25 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    Object.assign(atk, { on: true, x, z, ang, top: kartY + 2.5 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
@@ -45,8 +46,9 @@ export function createMegalodon({ scene, lake, model, rng }) {
       // saut vertical pile sous le passage du kart : il monte, reste un instant gueule ouverte à la hauteur du kart
       // (le kart passe dedans), claque, et retombe au même endroit (il ne sort jamais du lac)
       const s = u < 0.38 ? Math.sin((u / 0.38) * Math.PI / 2) : u < 0.62 ? 1 : Math.cos(((u - 0.62) / 0.38) * Math.PI / 2);
-      st.x = atk.x;
-      st.z = atk.z;
+      // (de profil : décalé côté dos pour que l'ouverture de la gueule, côté ventre, tombe pile sur le trajet du kart)
+      st.x = atk.x + Math.sin(atk.ang) * MEGA_GAPE * S;
+      st.z = atk.z + Math.cos(atk.ang) * MEGA_GAPE * S;
       st.ang = atk.ang;
       st.y = -9 * S + (atk.top + 9 * S) * s + (u >= 0.38 && u < 0.62 ? Math.sin(((u - 0.38) / 0.24) * Math.PI) * 0.4 * S : 0);
       st.pitch = -Math.PI / 2 * Math.min(1, s * 1.3);
