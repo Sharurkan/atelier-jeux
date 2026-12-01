@@ -11,6 +11,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const JAW_AXIS = new THREE.Vector3(0, 0, 1), JAW_OPEN = 0.75; // axe local de l'os bn_Jaw qui abaisse la mâchoire // rad : gueule grande ouverte
 const jawQ = new THREE.Quaternion();
+const TREX_SHUT = -0.45; // (gueule du T-rex fermée hors attaque)
 const headP = new THREE.Vector3(), headP2 = new THREE.Vector3(); // (position de la tête du T-rex, pour viser le kart)
 
 /**
@@ -393,7 +394,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         if (coming && !b.roared && ahead < 60) {
           b.roared = true;
           b.timer = 2.2;
-          d.play('Attack', 0.15); // rugit, gueule ouverte
+          // (rugit gueule presque fermée : pas d'animation d'attaque, elle ouvrirait la gueule trop tôt)
           events.roar++;
         }
         // 1. il guette ; 2. il lève la tête, gueule ouverte (on le voit venir) ;
@@ -437,7 +438,8 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         b.lean = clamp(b.lunge / 14, 0, 1); // (lu par les tests)
         // gueule : ouverte en guettant, très grande ouverte en posant la tête, CLAC, puis rouverte pour rugir
         if (b.shut > 0) b.shut -= dt;
-        const wantJaw = b.shut > 0 ? 0 : b.phase === 4 ? 1.0 : b.phase === 1 ? 1 : b.timer > 0 ? 0.6 : 0.15;
+        // (gueule fermée en guettant : elle ne s'ouvre en grand qu'au moment de poser la tête, juste avant le bond)
+        const wantJaw = b.shut > 0 ? 0 : b.phase === 4 ? 1.0 : b.phase === 3 && b.timer > 0 ? 0.2 : TREX_SHUT; // (l'animation de repos a la gueule ouverte : on la referme)
         b.jaw += (wantJaw - b.jaw) * Math.min(1, dt * (b.shut > 0 ? 35 : 7));
         // la tête reste en travers de la route (museau vers l'autre bord) ; raté : il secoue la tête
         if (b.recoil > 0) b.recoil = Math.max(0, b.recoil - dt * 1.2);
