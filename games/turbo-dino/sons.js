@@ -10,7 +10,7 @@ const SYNTH = {
   moteur: null, bip: () => snd.countdown(false), go: () => snd.countdown(true), menu: () => snd.select(), clic: () => snd.click(),
   bonbon: () => snd.candy(0), pret: () => snd.ready(), turbo: () => snd.turbo(), mini: () => snd.mini(), derapage: () => snd.drift(1),
   saut: () => snd.jump(), atterrissage: () => snd.land(), choc: () => snd.hit(), rocher: () => snd.rockLand(1), double: () => snd.pass(),
-  machoire: () => snd.clac(), trex: () => snd.roar(1.3), ventre: () => snd.roar(1.5), raptors: () => snd.raptors(3), brachio: () => snd.coucou(),
+  dents_trex: () => snd.clac(1), dents_requin: () => snd.clac(2), trex: () => snd.roar(1.3), ventre: () => snd.roar(1.5), raptors: () => snd.raptors(3), brachio: () => snd.coucou(),
   ptero: () => snd.ptero(), ailes: () => snd.wings(), coquille: () => snd.crack(), bebe: () => snd.chirp(), tentacule: () => snd.whip(),
   bulles: () => snd.bloop(), plouf: () => snd.splash(1, 1), meteore: () => snd.meteorWhoosh(), boum: () => snd.boom(), volcan: () => snd.rumble(1.4, 0.3),
   arrivee: () => snd.finish(), mosa: () => snd.roar(1.6, 1.2),

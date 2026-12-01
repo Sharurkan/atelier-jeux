@@ -400,7 +400,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         // 1. il guette ; 2. il lève la tête, gueule ouverte (on le voit venir) ;
         // 3. il pose la tête en travers de la route, gueule grande ouverte : le kart du joueur saute entre ses mâchoires (main.js) ;
         // 4. CLAC juste derrière le kart (close()), il secoue la tête et se redresse
-        if (b.phase < 4 && b.phase !== 3 && coming && ahead <= 30) { b.phase = 4; b.strikeT = 0; b.timer = 0; d.play('Idle', 0.4); } // (pas d'animation d'attaque : elle jette la tête en avant)
+        if (b.phase < 4 && b.phase !== 3 && coming && ahead <= 42) { b.phase = 4; b.strikeT = 0; b.timer = 0; d.play('Idle', 0.4); } // (pas d'animation d'attaque : elle jette la tête en avant)
         else if (b.phase === 0 && coming && ahead <= 48) b.phase = 1;
         if (b.phase === 4 && (passed && after >= 6)) close(d); // (si le kart n'a pas sauté : il claque quand même, derrière lui)
         const roadY = track.height[b.i];
@@ -447,7 +447,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         // (pose : museau bien perpendiculaire à la route, le kart traverse la gueule de côté, juste derrière les dents de devant)
         const across = b.phase === 4 ? wrap(Math.atan2(b.dx, b.dz) - b.base) : 0;
         const aim = b.base + follow + across + Math.sin(b.recoil * 30) * 0.18 * b.recoil;
-        d.ang += wrap(aim - d.ang) * Math.min(1, dt * 4);
+        d.ang += wrap(aim - d.ang) * Math.min(1, dt * (b.phase === 4 ? 9 : 4)); // (pose : il se met vite en travers, toujours tourné vers la route)
         if (b.timer > 0 && (b.timer -= dt) <= 0) d.play('Idle');
         if (!coming && !passed) { b.roared = b.clac = false; b.phase = 0; }
       } else if (b.type === 'brachio') {

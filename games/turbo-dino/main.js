@@ -531,6 +531,7 @@ function placeOnGrid() {
 }
 
 function start() {
+  if (params.get('boum') !== null) setTimeout(() => meteor.fall(), 0); // (?boum : la météorite tombe tout de suite, pour tester l'explosion)
   placeOnGrid();
   for (const c of candies) c.active = true;
   for (const r of rocks) r.state = 0;
@@ -1169,7 +1170,8 @@ function playerFeedback(dt) {
   }
   if (e.clac) {
     // CLAC ! les mâchoires du mégalodon se referment juste sous le kart
-    snd.clac();
+    if (game.clacTrex) { snd.stopRoar(); snd.clac(1); } else snd.clac(2); // (T-rex : son cri s'arrête net au CLAC ; sinon le mégalodon)
+    game.clacTrex = false;
     juice.shake(0.6);
     juice.hitstop(0.06);
     juice.flash('#ffffff', 0.12, 0.35);
@@ -1324,7 +1326,7 @@ function update(dt) {
     fxPos.set(f.x, -0.2, f.z);
     particles.burst({ position: fxPos, count: 2, colors: ['#ffffff', '#bfe9f5'], speed: [0.5, 1.5], lift: 1.2, lifeTime: [0.4, 0.8], gravity: -4 });
   }
-  if (de.clac) game.events.clac++; // le T-rex claque des mâchoires au-dessus du kart
+  if (de.clac) { game.events.clac++; game.clacTrex = true; } // le T-rex claque des mâchoires au-dessus du kart
   if (de.coucou) {
     // le brachio baisse la tête : grand « hou-hou » grave et doux
     snd.coucou();
@@ -1388,11 +1390,11 @@ function update(dt) {
   if (me2.impact) {
     game.stats.impact++;
     juice.flash('#fff3d6', 0.6, 0.85);
-    juice.shake(0.9);
+    juice.shake(1.4);
     juice.hitstop(0.08);
     snd.boom();
     fxPos.set(VOLCANO.x, world.top + 4, VOLCANO.z);
-    particles.burst({ position: fxPos, count: 220, colors: [LOOK.lava, PAL.secondary, '#ffffff', LOOK.volcano], speed: [10, 30], lift: 18, lifeTime: [1.2, 2.6], gravity: -12 });
+    particles.burst({ position: fxPos, count: 400, colors: [LOOK.lava, PAL.secondary, '#ffffff', LOOK.volcano], speed: [15, 45], lift: 26, lifeTime: [1.5, 3.2], gravity: -12 });
     game.erupt = 12;
   }
   me2.whoosh = me2.impact = 0;

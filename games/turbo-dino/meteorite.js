@@ -88,6 +88,77 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
   fire.visible = false;
   scene.add(fire);
   let fireT = -1;
+  // ---------- explosion « wow » : cœur blanc, boule orange, onde de choc au sol, champignon de fumée, bombes de lave ----------
+  const cx = volcano.x, cz = volcano.z, cy = top + 6;
+  const coreMat = new THREE.MeshBasicMaterial({ color: '#fffbe8', transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), coreMat);
+  core.position.set(cx, cy, cz);
+  core.visible = false;
+  scene.add(core);
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 96).rotateX(-Math.PI / 2), ringMat);
+  ring.position.set(cx, top - 10, cz);
+  ring.visible = false;
+  scene.add(ring);
+  // champignon : bouffées grises qui montent en colonne puis s'étalent en chapeau
+  const SM = 46;
+  const smokeMat = new THREE.MeshLambertMaterial({ color: '#5a4f48', emissive: '#ff6a20', emissiveIntensity: 0, transparent: true, opacity: 0.85, depthWrite: false });
+  const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), smokeMat, SM);
+  smoke.frustumCulled = false;
+  smoke.visible = false;
+  scene.add(smoke);
+  const puff = [];
+  for (let k = 0; k < SM; k++) {
+    const cap = k >= 22, a = (k * 2.399) % 6.283;
+    puff.push({ cap, a, r: cap ? 30 + (k % 5) * 14 : (k % 4) * 6, h: cap ? 210 + (k % 3) * 18 : (k / 22) * 210, s: cap ? 34 + (k % 4) * 8 : 24 + (k % 3) * 6, d: cap ? 0.6 + (k % 6) * 0.08 : (k / 22) * 0.9 });
+  }
+  // bombes de lave : boules incandescentes en arc, qui retombent sur les flancs
+  const LB = 28;
+  const bombMat = new THREE.MeshBasicMaterial({ color: '#ff8a2a', fog: false });
+  const bombs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), bombMat, LB);
+  bombs.frustumCulled = false;
+  bombs.visible = false;
+  scene.add(bombs);
+  const bomb = [];
+  for (let k = 0; k < LB; k++) {
+    const a = (k / LB) * 6.283 + Math.sin(k * 7.1) * 0.3, sp = 40 + ((k * 37) % 50);
+    bomb.push({ vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 70 + ((k * 53) % 60), s: 4 + (k % 4) * 2.5 });
+  }
+  const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), bv = new THREE.Vector3(), bs = new THREE.Vector3();
+  function boomRender(T) {
+    const on = T >= 0 && T < 10;
+    core.visible = ring.visible = smoke.visible = bombs.visible = on;
+    if (!on) return;
+    // cœur blanc aveuglant (0,6 s)
+    const uc = Math.min(1, T / 0.6);
+    core.scale.setScalar(25 + 90 * Math.sqrt(uc));
+    coreMat.opacity = 1 - uc;
+    // onde de choc qui file sur les flancs et la plaine (2,5 s, jusqu'à 520 m)
+    const ur = Math.min(1, T / 2.5);
+    ring.scale.setScalar(20 + 500 * (1 - (1 - ur) * (1 - ur)));
+    ringMat.opacity = 0.8 * (1 - ur);
+    // champignon : monte, s'étale, s'assombrit puis se dissipe
+    const glow = Math.max(0, 1 - T / 2.5);
+    smokeMat.emissiveIntensity = glow * 1.2;
+    smokeMat.opacity = 0.85 * Math.min(1, (10 - T) / 3);
+    for (let k = 0; k < SM; k++) {
+      const p = puff[k], g = Math.max(0, Math.min(1, (T - p.d) / 3));
+      const e = 1 - (1 - g) * (1 - g);
+      const r = p.r * e * (p.cap ? 1 + T * 0.08 : 1);
+      bv.set(cx + Math.cos(p.a) * r, cy + p.h * e, cz + Math.sin(p.a) * r);
+      bs.setScalar(g <= 0 ? 0.001 : p.s * (0.4 + 0.6 * e) * (1 + T * 0.05));
+      smoke.setMatrixAt(k, bm.compose(bv, bq, bs));
+    }
+    smoke.instanceMatrix.needsUpdate = true;
+    // bombes de lave (balistique, 5 s)
+    for (let k = 0; k < LB; k++) {
+      const b = bomb[k], tt = Math.min(T, 5);
+      bv.set(cx + b.vx * tt, cy + b.vy * tt - 0.5 * 32 * tt * tt, cz + b.vz * tt);
+      bs.setScalar(T > 5 || bv.y < top - 120 ? 0.001 : b.s);
+      bombs.setMatrixAt(k, bm.compose(bv, bq, bs));
+    }
+    bombs.instanceMatrix.needsUpdate = true;
+  }
   const st = { phase: 'sky', a: 0, t: 0, x: start.x, y: start.y, z: start.z };
   const events = { impact: 0, whoosh: 0 };
   const tmp = new THREE.Vector3();
@@ -95,6 +166,7 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
   function reset() {
     fireT = -1;
     fire.visible = false;
+    boomRender(-1);
     st.phase = 'sky';
     st.a = 0;
     st.t = 0;
@@ -137,9 +209,10 @@ export function createMeteorite({ scene, volcano, top, realGltf, from }) {
     if (root.visible) puffTail(t);
     mat.emissiveIntensity = 0.3 + Math.sin(t * 6) * 0.12; // (braises qui pulsent : la roche sombre reste visible)
     if (fireT >= 0) {
-      const u = fireT / 2.2;
+      boomRender(fireT);
+      const u = fireT / 3;
       fire.visible = u < 1;
-      fire.scale.setScalar(20 + 130 * Math.sqrt(u));
+      fire.scale.setScalar(30 + 190 * Math.sqrt(u));
       fireMat.opacity = 0.95 * (1 - u) * (1 - u);
       fireMat.color.setRGB(1, 0.85 - 0.45 * u, 0.5 - 0.45 * u);
     }

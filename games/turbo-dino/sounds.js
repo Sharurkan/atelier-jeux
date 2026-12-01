@@ -67,9 +67,11 @@ function loadSamples() {
   cfg = choix();
   for (const c of Object.values(cfg)) if (CLIPS[c.clip]) loadFile(CLIPS[c.clip].file);
   loadFile('k:impactPunch_heavy_000'); // (coup sourd sous les mâchoires)
+  for (let k = 0; k < 5; k++) loadFile('k:impactMining_00' + k); // (pluie de rochers de l'explosion)
 }
 /** Joue un son du catalogue. Renvoie false s'il n'est pas (encore) chargé. */
-export function playClip(id, { vol = 0.5, rate = 1, delay = 0, dur = 0, fade = 0.06, vary = 0.04 } = {}) {
+const tagged = {};
+export function playClip(id, { vol = 0.5, rate = 1, delay = 0, dur = 0, fade = 0.06, vary = 0.04, tag = null } = {}) {
   const c = ensure();
   const clip = CLIPS[id];
   if (!c || !clip) return false;
@@ -85,14 +87,15 @@ export function playClip(id, { vol = 0.5, rate = 1, delay = 0, dur = 0, fade = 0
   g.gain.linearRampToValueAtTime(0.0001, t + len);
   s.connect(g).connect(out);
   s.start(t, clip.at, len * rate + 0.02);
+  if (tag) tagged[tag] = { s, g };
   return true;
 }
 /** Son choisi pour un événement : true si joué (ou silence voulu), false = utiliser la synthèse. */
-function pick(ev, { vol = 1, rate = 1, delay = 0, dur = 0 } = {}) {
+function pick(ev, { vol = 1, rate = 1, delay = 0, dur = 0, tag = null } = {}) {
   const c = cfg[ev];
   if (!c || c.clip === 'synth') return false;
   if (c.clip === 'aucun') return true;
-  return playClip(c.clip, { vol: c.vol * vol, rate: c.rate * rate, delay, dur });
+  return playClip(c.clip, { vol: c.vol * vol, rate: c.rate * rate, delay, dur, tag });
 }
 /** (page sons.html) relit les choix sauvegardés. */
 export function reloadChoices() { cfg = choix(); loadSamples(); }
@@ -335,7 +338,12 @@ Object.assign(snd, {
   },
   turbo: () => pick('turbo') || synth.turbo(),
   mini: () => pick('mini') || synth.mini(),
-  candy: (n) => pick('bonbon', { rate: 1 + (n % 5) * 0.06 }) || synth.candy(n),
+  /** Bonbon : deux notes qui montent (petit arpège joyeux), un peu plus haut à chaque bonbon de la série. */
+  candy(n) {
+    const r = 1 + (n % 5) * 0.06;
+    if (!pick('bonbon', { rate: r })) return synth.candy(n);
+    pick('bonbon', { rate: r * 1.5, delay: 0.07, vol: 0.8 });
+  },
   ready: () => pick('pret') || synth.ready(),
   jump: () => pick('saut') || synth.jump(),
   land: () => pick('atterrissage') || synth.land(),
@@ -350,15 +358,30 @@ Object.assign(snd, {
   rockLand: (k = 1) => pick('rocher', { vol: k }) || synth.rockLand(k),
   ptero: () => pick('ptero') || synth.ptero(),
   wings: () => pick('ailes') || synth.wings(),
-  /** Mâchoires : le claquement choisi, avec dessous un coup sourd (le poids d'un gros crâne). */
+  /** Mâchoires : deux claquements très rapprochés (dents du haut et du bas), un choc sourd et grave dessous ;
+   *  pour le requin, en plus, l'eau qui gicle. big > 1 : mégalodon. */
   clac(big = 1) {
-    if (!pick('machoire', { rate: 1 / Math.sqrt(big) })) return synth.clac(big);
-    playClip('k:impactPunch_heavy_000', { vol: 0.5, rate: 0.5, delay: 0.005 });
-    osc({ f0: 70, f1: 36, vol: 0.25, a: 0.002, dur: 0.35, delay: 0.005 });
+    const ev = big > 1 ? 'dents_requin' : 'dents_trex';
+    if (!pick(ev)) return synth.clac(big);
+    pick(ev, { delay: 0.035, vol: 0.7, rate: 1.15 });
+    playClip('k:impactPunch_heavy_000', { vol: 0.55, rate: 0.45, delay: 0.01 });
+    osc({ f0: 65, f1: 32, vol: 0.3, a: 0.002, dur: 0.45, delay: 0.01 });
+    if (big > 1) synth.splash(0.6, 1);
   },
-  roar: (dur = 1.3, vol = 1) => pick(dur > 1.4 ? 'ventre' : 'trex', { vol, dur: dur > 1.4 ? 0 : 2.8 }) || synth.roar(dur, vol),
+  // (le cri du T-rex dure jusqu'au CLAC : stopRoar() le coupe net quand les mâchoires se ferment)
+  roar: (dur = 1.3, vol = 1) => pick(dur > 1.4 ? 'ventre' : 'trex', { vol, dur: dur > 1.4 ? 0 : 8, tag: dur > 1.4 ? null : 'roar' }) || synth.roar(dur, vol),
+  stopRoar() {
+    const r = tagged.roar;
+    if (!r || !ctx) return;
+    const t = ctx.currentTime;
+    r.g.gain.cancelScheduledValues(t);
+    r.g.gain.setValueAtTime(r.g.gain.value, t);
+    r.g.gain.linearRampToValueAtTime(0.0001, t + 0.08);
+    r.s.stop(t + 0.1);
+    tagged.roar = null;
+  },
   /** Mosasaure dont la tête a traversé le tuyau : grondement sourd (étouffé par l'eau). */
-  mosa: () => pick('mosa') || synth.roar(1.6, 1.2),
+  mosa: () => pick('mosa', { dur: 1.6 }) || synth.roar(1.6, 1.2),
   raptors(n = 3) {
     if (cfg.raptors.clip === 'synth') return synth.raptors(n);
     for (let k = 0; k < n; k++) pick('raptors', { rate: 1 + (Math.random() - 0.5) * 0.2, delay: k * 0.18 });
@@ -370,5 +393,13 @@ Object.assign(snd, {
   bloop: () => pick('bulles') || synth.bloop(),
   splash: (v = 1, big = 1) => pick('plouf', { vol: v, rate: big > 1 ? 0.8 : 1 }) || synth.splash(v, big),
   meteorWhoosh: () => pick('meteore') || synth.meteorWhoosh(),
-  boom: () => pick('boum') || synth.boom(),
+  /** Explosion du volcan : déflagration, grondement très grave qui dure, craquements, puis pluie de rochers. */
+  boom() {
+    if (pick('boum')) return;
+    noise({ type: 'lowpass', f0: 2400, f1: 300, vol: 0.5, a: 0.005, dur: 0.6 }); // (la déflagration)
+    noise({ brown: true, type: 'lowpass', f0: 700, f1: 35, vol: 0.6, a: 0.01, dur: 4.5 }); // (le souffle)
+    osc({ f0: 55, f1: 22, vol: 0.4, a: 0.01, dur: 3.5, am: 0.3, amF: 7 }); // (le sol qui tremble)
+    for (let k = 0; k < 7; k++) noise({ f0: 900 + k * 200, f1: 300, q: 1.5, vol: 0.12, a: 0.002, dur: 0.12, delay: 0.15 + k * 0.11 }); // (craquements)
+    for (let k = 0; k < 9; k++) playClip('k:impactMining_00' + (k % 5), { vol: 0.35 - k * 0.025, rate: 0.5 + (k % 3) * 0.1, delay: 1.2 + k * 0.35 + Math.random() * 0.2 }); // (rochers qui retombent)
+  },
 });
