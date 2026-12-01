@@ -1245,6 +1245,9 @@ function update(dt) {
   aquarium.update(dt, who, game.t);
   if (tubeBreach) {
     tubeBreach.update(dt, broken);
+    // le mosasaure gronde quand on approche de sa tête, une fois par tour
+    const toHead = (tubeBreach.i0 - player.idx + N) % N;
+    if (broken && game.mode === 'race' && toHead < 60 && game.mosaLap !== player.lap) { game.mosaLap = player.lap; snd.mosa(); juice.shake(0.3); }
     // on roule dans la flaque : ça éclabousse
     if (broken && game.mode === 'race' && Math.abs(((player.idx - tubeBreach.i0 + N + N / 2) % N) - N / 2) < tubeBreach.half && (game.splashT = (game.splashT ?? 0) - dt) <= 0) {
       game.splashT = 0.05;

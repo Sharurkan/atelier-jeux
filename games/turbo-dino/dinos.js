@@ -391,10 +391,10 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         // approche : échantillons avant son point de la route ; passé : échantillons après
         const ahead = (b.i - player.idx + N) % N, after = (player.idx - b.i + N) % N;
         const coming = ahead < 80, passed = after < 45;
-        if (coming && !b.roared && ahead < 60) {
+        if (coming && !b.roared && ahead < 78) {
           b.roared = true;
-          b.timer = 2.2;
-          // (rugit gueule presque fermée : pas d'animation d'attaque, elle ouvrirait la gueule trop tôt)
+          b.timer = 2.6; // (durée du cri : la gueule reste grande ouverte, il pose la tête ensuite)
+          // (il rugit bien avant le bond, gueule grande ouverte qui vibre pendant tout le cri)
           events.roar++;
         }
         // 1. il guette ; 2. il lève la tête, gueule ouverte (on le voit venir) ;
@@ -439,7 +439,7 @@ export function createDinos({ scene, track, models, rng, place, spots, blobMat }
         // gueule : ouverte en guettant, très grande ouverte en posant la tête, CLAC, puis rouverte pour rugir
         if (b.shut > 0) b.shut -= dt;
         // (gueule fermée en guettant : elle ne s'ouvre en grand qu'au moment de poser la tête, juste avant le bond)
-        const wantJaw = b.shut > 0 ? 0 : b.phase === 4 ? 1.0 : b.phase === 3 && b.timer > 0 ? 0.2 : TREX_SHUT; // (l'animation de repos a la gueule ouverte : on la referme)
+        const wantJaw = b.shut > 0 ? 0 : b.phase === 4 ? 1.0 : b.timer > 0 && b.phase !== 3 ? 0.85 + 0.15 * Math.sin(b.timer * 11) : TREX_SHUT; // (l'animation de repos a la gueule ouverte : on la referme)
         b.jaw += (wantJaw - b.jaw) * Math.min(1, dt * (b.shut > 0 ? 35 : 7));
         // la tête reste en travers de la route (museau vers l'autre bord) ; raté : il secoue la tête
         if (b.recoil > 0) b.recoil = Math.max(0, b.recoil - dt * 1.2);

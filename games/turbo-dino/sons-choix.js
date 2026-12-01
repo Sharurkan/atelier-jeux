@@ -39,7 +39,7 @@ export const EVENTS = {
   bonbon: 'Bonbon ramassé', pret: 'Turbo prêt', turbo: 'Turbo lancé', mini: 'Mini-turbo (flèche, dérapage)', derapage: 'Étincelles de dérapage',
   saut: 'Saut (tremplin)', atterrissage: 'Atterrissage', choc: 'Choc contre un mur', rocher: 'Rocher qui tombe', double: 'Dépassement',
   machoire: 'Mâchoires qui claquent (T-rex, mégalodon)', trex: 'Rugissement du T-rex', ventre: 'Rugissement du T-rex couché (tunnel)',
-  raptors: 'Cris des raptors', brachio: 'Brachiosaure qui fait coucou', ptero: 'Cri du ptéranodon', ailes: "Ptéranodons qui s'envolent",
+  raptors: 'Cris des raptors', mosa: 'Mosasaure dans le tuyau cassé (3e tour)', brachio: 'Brachiosaure qui fait coucou', ptero: 'Cri du ptéranodon', ailes: "Ptéranodons qui s'envolent",
   coquille: 'Coquille qui casse (nids)', bebe: 'Bébé dino qui piaille', tentacule: 'Tentacule qui fouette', bulles: "Entrée sous l'eau",
   plouf: 'Plouf (eau)', meteore: 'Météorite qui arrive', boum: 'Explosion du volcan', volcan: 'Grondement du volcan', arrivee: 'Arrivée',
 };
@@ -65,6 +65,7 @@ export const DEFAUTS = {
   trex: {clip: "trex9",vol: 0.55,rate: 1},
   ventre: {clip: "aucun",vol: 0.55,rate: 1},
   raptors: {clip: "aucun",vol: 0.5,rate: 1},
+  mosa: {clip: "trex7",vol: 0.7,rate: 0.55},
   brachio: {clip: "trex5",vol: 0.4,rate: 0.7},
   ptero: {clip: "synth",vol: 0.5,rate: 1},
   ailes: {clip: "synth",vol: 0.5,rate: 1},

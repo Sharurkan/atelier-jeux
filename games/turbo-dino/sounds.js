@@ -66,6 +66,7 @@ function loadSamples() {
   if (!ctx) return;
   cfg = choix();
   for (const c of Object.values(cfg)) if (CLIPS[c.clip]) loadFile(CLIPS[c.clip].file);
+  loadFile('k:impactPunch_heavy_000'); // (coup sourd sous les mâchoires)
 }
 /** Joue un son du catalogue. Renvoie false s'il n'est pas (encore) chargé. */
 export function playClip(id, { vol = 0.5, rate = 1, delay = 0, dur = 0, fade = 0.06, vary = 0.04 } = {}) {
@@ -349,8 +350,15 @@ Object.assign(snd, {
   rockLand: (k = 1) => pick('rocher', { vol: k }) || synth.rockLand(k),
   ptero: () => pick('ptero') || synth.ptero(),
   wings: () => pick('ailes') || synth.wings(),
-  clac: (big = 1) => pick('machoire', { rate: 1 / Math.sqrt(big) }) || synth.clac(big),
-  roar: (dur = 1.3, vol = 1) => pick(dur > 1.4 ? 'ventre' : 'trex', { vol }) || synth.roar(dur, vol),
+  /** Mâchoires : le claquement choisi, avec dessous un coup sourd (le poids d'un gros crâne). */
+  clac(big = 1) {
+    if (!pick('machoire', { rate: 1 / Math.sqrt(big) })) return synth.clac(big);
+    playClip('k:impactPunch_heavy_000', { vol: 0.5, rate: 0.5, delay: 0.005 });
+    osc({ f0: 70, f1: 36, vol: 0.25, a: 0.002, dur: 0.35, delay: 0.005 });
+  },
+  roar: (dur = 1.3, vol = 1) => pick(dur > 1.4 ? 'ventre' : 'trex', { vol, dur: dur > 1.4 ? 0 : 2.8 }) || synth.roar(dur, vol),
+  /** Mosasaure dont la tête a traversé le tuyau : grondement sourd (étouffé par l'eau). */
+  mosa: () => pick('mosa') || synth.roar(1.6, 1.2),
   raptors(n = 3) {
     if (cfg.raptors.clip === 'synth') return synth.raptors(n);
     for (let k = 0; k < n; k++) pick('raptors', { rate: 1 + (Math.random() - 0.5) * 0.2, delay: k * 0.18 });

@@ -13,7 +13,7 @@ const SYNTH = {
   machoire: () => snd.clac(), trex: () => snd.roar(1.3), ventre: () => snd.roar(1.5), raptors: () => snd.raptors(3), brachio: () => snd.coucou(),
   ptero: () => snd.ptero(), ailes: () => snd.wings(), coquille: () => snd.crack(), bebe: () => snd.chirp(), tentacule: () => snd.whip(),
   bulles: () => snd.bloop(), plouf: () => snd.splash(1, 1), meteore: () => snd.meteorWhoosh(), boum: () => snd.boom(), volcan: () => snd.rumble(1.4, 0.3),
-  arrivee: () => snd.finish(),
+  arrivee: () => snd.finish(), mosa: () => snd.roar(1.6, 1.2),
 };
 
 function options(sel) {
