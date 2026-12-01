@@ -19,6 +19,9 @@ export function createMegalodon({ scene, lake, model, rng }) {
   d.play(SWIM);
   scene.add(d.root);
   const root = d.root;
+  // mâchoire (os jaw) : on l'ouvre plus grand que l'animation pendant le saut, le kart passe dedans
+  const jaw = root.getObjectByName('jaw_016'), jawRest = jaw ? jaw.quaternion.clone() : null, jawQ = new THREE.Quaternion(), JAW_X = new THREE.Vector3(1, 0, 0);
+  let jawOpen = 0;
 
   const R = lake.r * 0.75;
   const st = { phase: Math.PI, jump: -1, wait: 7.5, x: 0, y: -1.9 * S, z: 0, ang: 0, pitch: 0, roll: 0, time: 0 };
@@ -28,12 +31,13 @@ export function createMegalodon({ scene, lake, model, rng }) {
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
     // grand saut vertical : la gueule s'ouvre à la hauteur du kart, le museau 3 m au-dessus (le kart passe dedans)
-    Object.assign(atk, { on: true, x, z, ang, top: kartY + 0.7 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    Object.assign(atk, { on: true, x, z, ang, top: kartY + 1.25 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
   function update(dt, player) {
     st.time += dt;
+    if (jaw) jaw.quaternion.copy(jawRest); // (repart de la pose de repos : sinon nos rotations s'additionnent)
     d.mixer.update(dt);
     if (atk.on && atk.delay <= 0) {
       atk.t += dt / atk.D;
@@ -48,8 +52,11 @@ export function createMegalodon({ scene, lake, model, rng }) {
       st.pitch = -Math.PI / 2 * Math.min(1, s * 1.3);
       st.roll = 0;
       // gueule grande ouverte en montant, CLAC une fois le kart passé dedans
-      if (u > 0.2 && u < 0.5 && d.current !== FAST) d.play(FAST, 0.15);
-      if (u >= 0.36 && d.current !== BITE) d.play(BITE, 0.1);
+      if (u > 0.15 && u < 0.56 && d.current !== FAST) d.play(FAST, 0.15);
+      if (u >= 0.56 && d.current !== BITE) d.play(BITE, 0.05);
+      // gueule grande ouverte de la montée jusqu'au passage du kart, puis CLAC
+      jawOpen += ((u > 0.12 && u < 0.56 ? 1 : 0) - jawOpen) * Math.min(1, dt * (u < 0.56 ? 6 : 25));
+      if (jaw) jaw.quaternion.multiply(jawQ.setFromAxisAngle(JAW_X, jawOpen * 0.75));
       if (!atk.clac && u >= 0.56) {
         atk.clac = true;
         events.clac++;
