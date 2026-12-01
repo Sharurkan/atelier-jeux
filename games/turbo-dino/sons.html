@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Turbo Dino : choix des sons</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; background: #2a1e17; color: #fff6e5; margin: 0; padding: 16px 20px 60px; }
+    h1 { margin: 0 0 4px; color: #ffd23f; font-size: 22px; }
+    p { margin: 4px 0 14px; opacity: 0.85; }
+    table { border-collapse: collapse; width: 100%; }
+    td { padding: 5px 6px; border-bottom: 1px solid #ffffff1a; vertical-align: middle; }
+    td:first-child { width: 290px; }
+    select { width: 100%; padding: 4px; background: #3a2c22; color: #fff6e5; border: 1px solid #ffffff33; border-radius: 6px; }
+    button { background: #ff5d3a; color: #2a1e17; border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+    button.sec { background: #5ad1e8; }
+    input[type=range] { width: 110px; }
+    .bar { position: sticky; top: 0; background: #2a1e17; padding: 8px 0; display: flex; gap: 10px; align-items: center; z-index: 2; }
+    .ok { color: #5ad1e8; }
+    textarea { width: 100%; height: 120px; background: #3a2c22; color: #fff6e5; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Choix des sons de Turbo Dino</h1>
+  <p>Pour chaque moment du jeu : choisis un son, écoute avec ▶, règle le volume et la hauteur. Les choix sont gardés dans ce navigateur et utilisés tout de suite par le jeu (recharge la page du jeu). « Synthèse » = l'ancien son fabriqué par le code, « Aucun » = silence.</p>
+  <div class="bar">
+    <button id="save">Enregistrer</button>
+    <button class="sec" id="copy">Copier mes choix (pour Claude)</button>
+    <button class="sec" id="reset">Revenir aux sons par défaut</button>
+    <span id="msg" class="ok"></span>
+  </div>
+  <table id="t"></table>
+  <textarea id="out" readonly placeholder="Après « Copier mes choix », le texte apparaît ici : colle-le à Claude."></textarea>
+  <script type="module" src="./sons.js"></script>
+</body>
+</html>

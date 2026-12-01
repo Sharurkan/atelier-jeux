@@ -1,19 +1,19 @@
-Turbo Dino : crédits des sons (tous CC0, domaine public : aucune obligation, crédits donnés par politesse)
+﻿Turbo Dino : crÃ©dits des sons (tous CC0, domaine public : aucune obligation, crÃ©dits donnÃ©s par politesse)
 
-"SuperTuxKart sound effects" — Scribe (CC0)
+"SuperTuxKart sound effects" â€” Scribe (CC0)
   https://opengameart.org/content/supertuxkart-sound-effects
-  supertuxkart-sfx.mp3 (fichier d'origine « sfx kart game.mp3 ») : compte à rebours, départ
+  supertuxkart-sfx.mp3 (fichier d'origine Â« sfx kart game.mp3 Â») : compte Ã  rebours, dÃ©part
 
-"T-rex Calls" — CaveboyTup (CC0, fait à partir d'échantillons CC0 d'alligator, de lion et d'élan)
+"T-rex Calls" â€” CaveboyTup (CC0, fait Ã  partir d'Ã©chantillons CC0 d'alligator, de lion et d'Ã©lan)
   https://opengameart.org/content/t-rex-calls
-  t-rex-calls.mp3 : rugissements du T-rex, grognements (raptors, joués aigus), mugissement (brachio, ralenti)
+  t-rex-calls.mp3 : rugissements du T-rex, grognements (raptors, jouÃ©s aigus), mugissement (brachio, ralenti)
 
 "racing car engine sound loops" (CC0)
   https://opengameart.org/content/racing-car-engine-sound-loops
   moteur-boucle.wav (loop_2), moteur-boucle-haut.wav (loop_4) : moteur des karts
 
-"Interface Sounds" et "Impact Sounds" — Kenney, www.kenney.nl (CC0)
+"Interface Sounds" et "Impact Sounds" â€” Kenney, www.kenney.nl (CC0)
   https://kenney.nl/assets/interface-sounds  https://kenney.nl/assets/impact-sounds
-  select_001, click_001, pluck_001, maximize_003, confirmation_002, drop_002 (menus, bonbons, turbo prêt, bulles)
+  select_001, click_001, pluck_001, maximize_003, confirmation_002, drop_002 (menus, bonbons, turbo prÃªt, bulles)
   impactPunch_heavy_000, impactSoft_heavy_000, impactSoft_medium_000, impactMining_000,
-  impactWood_heavy_000/001, impactGlass_light_001 (chocs, atterrissages, rochers, mâchoires, coquilles)
+  impactWood_heavy_000/001, impactGlass_light_001 (chocs, atterrissages, rochers, mÃ¢choires, coquilles)
