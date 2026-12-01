@@ -38,9 +38,53 @@ function ensure() {
   return ctx;
 }
 if (!params.mute) {
-  const unlock = () => ensure();
+  const unlock = () => { ensure(); loadSamples(); };
   addEventListener('pointerdown', unlock, { once: true });
   addEventListener('keydown', unlock, { once: true });
+}
+
+// ---------- vrais enregistrements (CC0, voir assets/sons/CREDITS.txt) ----------
+// Chaque son : [fichier, début (s), durée (s)] ; tant qu'un fichier n'est pas chargé, on garde la synthèse.
+const FILES = {
+  stk: 'supertuxkart-sfx.mp3', trex: 't-rex-calls.mp3', engine: 'moteur-boucle.wav',
+  select: 'select_001.ogg', click: 'click_001.ogg', pluck: 'pluck_001.ogg', ready: 'maximize_003.ogg', pass: 'confirmation_002.ogg', drop: 'drop_002.ogg',
+  punch: 'impactPunch_heavy_000.ogg', soft: 'impactSoft_heavy_000.ogg', softM: 'impactSoft_medium_000.ogg', mining: 'impactMining_000.ogg',
+  wood0: 'impactWood_heavy_000.ogg', wood1: 'impactWood_heavy_001.ogg', glass: 'impactGlass_light_001.ogg',
+};
+export const SAMPLES = {
+  beep: ['stk', 0, 0.55], go: ['stk', 2.0, 0.7], engineStart: ['stk', 21.1, 3.8],
+  roar: ['trex', 26.2, 4.2], roar2: ['trex', 36.6, 4.0], growl: ['trex', 0.22, 1.32], bellow: ['trex', 19.46, 2.6], huff: ['trex', 2.38, 1.02],
+};
+const bufs = {};
+let loading = false;
+function loadSamples() {
+  if (loading || !ctx) return;
+  loading = true;
+  for (const [k, f] of Object.entries(FILES)) {
+    fetch(new URL(`./assets/sons/${f}`, import.meta.url))
+      .then((r) => r.arrayBuffer())
+      .then((a) => ctx.decodeAudioData(a))
+      .then((b) => { bufs[k] = b; })
+      .catch(() => {}); // (pas de fichier : la synthèse prend le relais)
+  }
+}
+/** Joue un fichier (ou un morceau d'un fichier). Renvoie false s'il n'est pas (encore) chargé. */
+function play(key, { vol = 0.5, rate = 1, delay = 0, at = 0, dur = 0, fade = 0.08 } = {}) {
+  const c = ensure();
+  const [file, a0, d0] = SAMPLES[key] ?? [key, 0, 0];
+  const b = c && bufs[file];
+  if (!b) return false;
+  const t = c.currentTime + delay, len = (dur || d0 || b.duration - a0) / rate;
+  const s = c.createBufferSource();
+  s.buffer = b;
+  s.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(vol, t + Math.max(0, len - fade));
+  g.gain.linearRampToValueAtTime(0.0001, t + len);
+  s.connect(g).connect(out);
+  s.start(t, a0 + at, len * rate + 0.02);
+  return true;
 }
 
 // ---------- briques ----------
@@ -253,3 +297,53 @@ export const snd = {
     osc({ f0: 60, f1: 28, vol: 0.3, a: 0.01, dur: 1.8 });
   },
 };
+
+// ---------- vrais enregistrements d'abord, synthèse en repli ----------
+// (chaque fonction essaie le fichier ; s'il n'est pas chargé, elle appelle la version synthétisée)
+const synth = { ...snd };
+let engSrc = null, engGain = null;
+Object.assign(snd, {
+  engine(v, boost, on) {
+    if (!bufs.engine) return synth.engine(v, boost, on);
+    if (eng) eng.g.gain.value = 0; // (le moteur synthétisé se tait)
+    if (!engSrc) {
+      engSrc = ctx.createBufferSource();
+      engSrc.buffer = bufs.engine;
+      engSrc.loop = true;
+      engGain = ctx.createGain();
+      engGain.gain.value = 0;
+      engSrc.connect(engGain).connect(out);
+      engSrc.start();
+    }
+    const t = ctx.currentTime;
+    engSrc.playbackRate.setTargetAtTime(0.55 + v * 0.75 + (boost ? 0.15 : 0), t, 0.1);
+    engGain.gain.setTargetAtTime(on && !isMuted() ? 0.13 + v * 0.07 : 0, t, 0.15);
+  },
+  candy: (n) => play('pluck', { vol: 0.35, rate: 1 + (n % 5) * 0.06 }) || synth.candy(n),
+  ready: () => play('ready', { vol: 0.35 }) || synth.ready(),
+  land: () => play('softM', { vol: 0.45 }) || synth.land(),
+  hit: () => (play('soft', { vol: 0.5 }) && play('punch', { vol: 0.25, rate: 0.8 })) || synth.hit(),
+  select: () => play('select', { vol: 0.35 }) || synth.select(),
+  click: () => play('click', { vol: 0.35 }) || synth.click(),
+  pass: () => play('pass', { vol: 0.3 }) || synth.pass(),
+  countdown: (go) => play(go ? 'go' : 'beep', { vol: 0.45 }) || synth.countdown(go),
+  rockLand: (k = 1) => play('mining', { vol: 0.5 * k, rate: 0.7 }) || synth.rockLand(k),
+  /** Mâchoires : deux chocs de bois épais, joués graves (gros crâne), plus un coup sourd. */
+  clac(big = 1) {
+    if (!play('wood0', { vol: 0.55, rate: 0.62 / Math.sqrt(big) })) return synth.clac(big);
+    play('wood1', { vol: 0.4, rate: 0.5 / Math.sqrt(big), delay: 0.012 });
+    play('punch', { vol: 0.35, rate: 0.55, delay: 0.01 });
+  },
+  roar: (dur = 1.3, vol = 1) => play(dur > 1.4 ? 'roar2' : 'roar', { vol: 0.55 * vol, dur: Math.max(1.5, dur + 1) }) || synth.roar(dur, vol),
+  /** Raptors : grognements du T-rex joués aigus et courts, à plusieurs voix. */
+  raptors(n = 3) {
+    let ok = false;
+    for (let k = 0; k < n; k++) ok = play('growl', { vol: 0.2, rate: 2 + Math.random() * 0.5, delay: k * 0.18, dur: 0.6 }) || ok;
+    if (!ok) synth.raptors(n);
+  },
+  /** Brachiosaure : mugissement grave (cri du T-rex ralenti). */
+  coucou: () => play('bellow', { vol: 0.4, rate: 0.7 }) || synth.coucou(),
+  ptero: () => play('huff', { vol: 0.25, rate: 2.4 }) || synth.ptero(),
+  crack: () => play('glass', { vol: 0.15, rate: 0.6 }) || synth.crack(),
+  bloop: () => play('drop', { vol: 0.35, rate: 0.7 }) || synth.bloop(),
+});
