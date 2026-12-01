@@ -32,7 +32,7 @@ export function createMegalodon({ scene, lake, model, rng }) {
   /** x, z : point visé ; ang : cap ; kartY : hauteur du kart à ce moment ; tMid : dans combien de secondes. */
   function attack(x, z, ang, kartY, tMid) {
     // grand saut vertical : la gueule s'ouvre à la hauteur du kart, le museau 3 m au-dessus (le kart passe dedans)
-    Object.assign(atk, { on: true, x, z, ang, top: kartY + 2.0 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
+    Object.assign(atk, { on: true, x, z, ang, top: kartY + 1.5 * S - 4.9 * S, delay: Math.max(0, tMid - atk.D / 2), t: 0, clac: false, out: false });
     st.jump = -1;
   }
 
