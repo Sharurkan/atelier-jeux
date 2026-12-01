@@ -11,7 +11,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const JAW_AXIS = new THREE.Vector3(0, 0, 1), JAW_OPEN = 0.75; // axe local de l'os bn_Jaw qui abaisse la mâchoire // rad : gueule grande ouverte
 const jawQ = new THREE.Quaternion();
-const TREX_SHUT = -0.45; // (gueule du T-rex fermée hors attaque)
+const TREX_SHUT = -0.12; // (gueule du T-rex fermée hors attaque)
 const headP = new THREE.Vector3(), headP2 = new THREE.Vector3(); // (position de la tête du T-rex, pour viser le kart)
 
 /**
