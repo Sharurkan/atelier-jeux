@@ -69,6 +69,7 @@ const TUNING = {
   carryHeight: 22, // hauteur de vol au-dessus du lac (porté par le ptéranodon, au-dessus du saut du mégalodon)
   trexJumpH: 7.2, // m : hauteur du bond à travers la gueule du T-rex (au-dessus de la route)
   trexJumpUp: 17, // m entre le bout du tremplin et la gueule (doit suivre le 3e tremplin de TRACK_DEF)
+  trexJumpLat: 0.8, // m : décalage vers la gauche pendant le bond (milieu de la gueule)
   trexJumpDown: 12, // m entre la gueule et l'atterrissage
   trexJumpSpeed: 22, // m/s pendant le bond
   slowmo: 0.5, // vitesse du temps pendant le bond (ralenti)
@@ -937,7 +938,7 @@ function trexJumpKart(k, dt) {
   const i = Math.floor(k.tjS) % N, i1 = Math.floor(k.tjS1) % N;
   k.idx = i;
   k.f = k.tjS - Math.floor(k.tjS);
-  k.lat = k.tjLat0 * (1 - smoothstep(Math.min(1, u * 2.2))); // (recentré avant la gueule)
+  { const w = smoothstep(Math.min(1, u * 2.2)); k.lat = k.tjLat0 + (T.trexJumpLat - k.tjLat0) * w; } // (amené dans l'axe de la gueule avant d'y entrer)
   // (position interpolée entre deux points de la piste : sinon le kart avance par bonds d'un mètre)
   const j = (i + 1) % N, f = k.f;
   const nx = track.nx[i] + (track.nx[j] - track.nx[i]) * f, nz = track.nz[i] + (track.nz[j] - track.nz[i]) * f;
