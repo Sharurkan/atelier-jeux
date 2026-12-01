@@ -1247,8 +1247,8 @@ function update(dt) {
   aquarium.update(dt, who, game.t);
   if (tubeBreach) {
     tubeBreach.update(dt, broken);
-    // dans le tuyau, le mosasaure qui nage autour gronde de temps en temps (sourd, étouffé par l'eau)
-    if (game.mode === 'race' && game.underwater > 0.5 && (game.mosaT = (game.mosaT ?? 1.5) - dt) <= 0) { game.mosaT = 4 + fxRng.next() * 3; snd.mosa(0.6); }
+    // 3e tour : dans le tuyau cassé, le mosasaure gronde de temps en temps (sourd, étouffé par l'eau)
+    if (broken && game.mode === 'race' && game.underwater > 0.5 && (game.mosaT = (game.mosaT ?? 1.5) - dt) <= 0) { game.mosaT = 4 + fxRng.next() * 3; snd.mosa(0.6); }
     // le mosasaure gronde quand on approche de sa tête, une fois par tour
     const toHead = (tubeBreach.i0 - player.idx + N) % N;
     if (broken && game.mode === 'race' && toHead < 60 && game.mosaLap !== player.lap) { game.mosaLap = player.lap; snd.mosa(); juice.shake(0.3); }

@@ -67,7 +67,7 @@ function loadSamples() {
   cfg = choix();
   for (const c of Object.values(cfg)) if (CLIPS[c.clip]) loadFile(CLIPS[c.clip].file);
   loadFile('k:impactPunch_heavy_000'); // (coup sourd sous les mâchoires)
-  for (let k = 0; k < 5; k++) loadFile('k:impactMining_00' + k); // (pluie de rochers de l'explosion)
+  loadFile('k:impactSoft_heavy_000'); // (pluie de rochers de l'explosion : chocs sourds)
 }
 /** Joue un son du catalogue. Renvoie false s'il n'est pas (encore) chargé. */
 const tagged = {};
@@ -400,6 +400,6 @@ Object.assign(snd, {
     noise({ brown: true, type: 'lowpass', f0: 700, f1: 35, vol: 0.6, a: 0.01, dur: 4.5 }); // (le souffle)
     osc({ f0: 55, f1: 22, vol: 0.4, a: 0.01, dur: 3.5, am: 0.3, amF: 7 }); // (le sol qui tremble)
     for (let k = 0; k < 7; k++) noise({ f0: 900 + k * 200, f1: 300, q: 1.5, vol: 0.12, a: 0.002, dur: 0.12, delay: 0.15 + k * 0.11 }); // (craquements)
-    for (let k = 0; k < 9; k++) playClip('k:impactMining_00' + (k % 5), { vol: 0.35 - k * 0.025, rate: 0.5 + (k % 3) * 0.1, delay: 1.2 + k * 0.35 + Math.random() * 0.2 }); // (rochers qui retombent)
+    for (let k = 0; k < 9; k++) playClip(k % 2 ? 'k:impactPunch_heavy_000' : 'k:impactSoft_heavy_000', { vol: 0.4 - k * 0.03, rate: 0.4 + (k % 3) * 0.06, delay: 1.2 + k * 0.35 + Math.random() * 0.2 }); // (rochers qui retombent)
   },
 });
