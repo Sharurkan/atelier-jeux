@@ -1,0 +1,249 @@
+// Sons de Turbo Dino : synthèse plus douce et plus naturelle que les « bips » du kit.
+// Tout passe par un filtre passe-bas et un compresseur (rien d'aigu ni de criard), volumes bas.
+// Moteur continu (deux oscillateurs filtrés + grondement), cloches douces, souffles de bruit filtré,
+// rugissements = grondement grave modulé + « voyelles » de bruit filtré. Aucun fichier.
+import { params, isMuted } from '@kit/index.js';
+
+let ctx = null, out = null, noiseW = null, noiseB = null;
+function ensure() {
+  if (params.mute) return null;
+  if (!ctx) {
+    ctx = new AudioContext();
+    // chaîne de sortie : volume → passe-bas → compresseur → haut-parleurs
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 6500;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.2;
+    out = ctx.createGain();
+    out.gain.value = 0.55;
+    out.connect(lp).connect(comp).connect(ctx.destination);
+    // bruits : blanc et « brun » (plus grave, plus doux)
+    const n = ctx.sampleRate * 2;
+    noiseW = ctx.createBuffer(1, n, ctx.sampleRate);
+    noiseB = ctx.createBuffer(1, n, ctx.sampleRate);
+    const w = noiseW.getChannelData(0), b = noiseB.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      w[i] = Math.random() * 2 - 1;
+      last = (last + 0.02 * w[i]) / 1.02;
+      b[i] = last * 3.5;
+    }
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  out.gain.value = isMuted() ? 0 : 0.55;
+  return ctx;
+}
+if (!params.mute) {
+  const unlock = () => ensure();
+  addEventListener('pointerdown', unlock, { once: true });
+  addEventListener('keydown', unlock, { once: true });
+}
+
+// ---------- briques ----------
+/** Enveloppe : monte en a s, tient, redescend jusqu'à t+dur. */
+function env(c, t, vol, a, dur) {
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(out);
+  return g;
+}
+/** Bruit filtré (passe-bande ou passe-bas) dont la fréquence glisse de f0 à f1. */
+function noise({ f0 = 800, f1 = f0, q = 1, type = 'bandpass', vol = 0.2, a = 0.01, dur = 0.3, delay = 0, brown = false }) {
+  const c = ensure();
+  if (!c) return;
+  const t = c.currentTime + delay;
+  const s = c.createBufferSource();
+  s.buffer = brown ? noiseB : noiseW;
+  s.loop = true;
+  s.playbackRate.value = 0.9 + Math.random() * 0.2;
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  s.connect(f).connect(env(c, t, vol, a, dur));
+  s.start(t, Math.random());
+  s.stop(t + dur + 0.05);
+}
+/** Oscillateur (sinus doux par défaut) avec glissé, vibrato et filtre facultatifs. */
+function osc({ type = 'sine', f0 = 440, f1 = f0, vol = 0.1, a = 0.01, dur = 0.3, delay = 0, vib = 0, vibF = 6, lp = 0, am = 0, amF = 25 }) {
+  const c = ensure();
+  if (!c) return;
+  const t = c.currentTime + delay;
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  if (vib) {
+    const l = c.createOscillator(), lg = c.createGain();
+    l.frequency.value = vibF;
+    lg.gain.value = f0 * vib;
+    l.connect(lg).connect(o.frequency);
+    l.start(t);
+    l.stop(t + dur + 0.05);
+  }
+  let node = o;
+  if (lp) {
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = lp;
+    node = node.connect(f);
+  }
+  let dest = env(c, t, vol, a, dur);
+  if (am) {
+    // modulation d'amplitude (grondement « vivant » des gros animaux)
+    const g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
+    g.gain.value = 1 - am;
+    l.frequency.value = amF;
+    lg.gain.value = am;
+    l.connect(lg).connect(g.gain);
+    l.start(t);
+    l.stop(t + dur + 0.05);
+    g.connect(dest);
+    dest = g;
+  }
+  node.connect(dest);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+/** Cloche douce (marimba) : fondamentale + partiel, décroissance rapide. */
+function bell(f, vol = 0.07, delay = 0, dur = 0.5) {
+  osc({ f0: f, vol, a: 0.004, dur, delay });
+  osc({ f0: f * 3.98, vol: vol * 0.18, a: 0.002, dur: dur * 0.35, delay });
+}
+
+// ---------- moteur continu ----------
+let eng = null;
+function engineNodes() {
+  const c = ensure();
+  if (!c) return null;
+  if (eng) return eng;
+  const g = c.createGain();
+  g.gain.value = 0;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 2;
+  lp.frequency.value = 300;
+  const o1 = c.createOscillator(), o2 = c.createOscillator();
+  o1.type = 'sawtooth';
+  o2.type = 'triangle';
+  o1.connect(lp);
+  o2.connect(lp);
+  const rumble = c.createBufferSource();
+  rumble.buffer = noiseB;
+  rumble.loop = true;
+  const rf = c.createBiquadFilter();
+  rf.type = 'lowpass';
+  rf.frequency.value = 180;
+  const rg = c.createGain();
+  rg.gain.value = 0.6;
+  rumble.connect(rf).connect(rg).connect(lp);
+  lp.connect(g).connect(out);
+  o1.start();
+  o2.start();
+  rumble.start();
+  eng = { g, lp, o1, o2 };
+  return eng;
+}
+
+export const snd = {
+  /** Moteur : v = vitesse 0..1, boost, on (course en cours). À appeler à chaque image. */
+  engine(v, boost, on) {
+    if (!ctx && !on) return;
+    const e = engineNodes();
+    if (!e) return;
+    const t = ctx.currentTime, f = 42 + v * 55 + (boost ? 18 : 0);
+    e.o1.frequency.setTargetAtTime(f, t, 0.08);
+    e.o2.frequency.setTargetAtTime(f * 2.01, t, 0.08);
+    e.lp.frequency.setTargetAtTime(220 + v * 520 + (boost ? 300 : 0), t, 0.1);
+    e.g.gain.setTargetAtTime(on && !isMuted() ? 0.045 + v * 0.03 : 0, t, 0.15);
+  },
+  turbo() {
+    noise({ f0: 350, f1: 2400, q: 0.8, vol: 0.18, a: 0.05, dur: 0.7 });
+    noise({ brown: true, type: 'lowpass', f0: 300, f1: 120, vol: 0.25, a: 0.02, dur: 0.6 });
+  },
+  mini: () => noise({ f0: 500, f1: 1600, q: 1, vol: 0.1, a: 0.03, dur: 0.35 }),
+  candy: (n) => bell([784, 880, 988, 1047, 1175][n % 5], 0.06),
+  ready() { bell(660, 0.06); bell(990, 0.06, 0.1, 0.6); },
+  jump: () => noise({ f0: 300, f1: 900, q: 0.7, vol: 0.08, a: 0.02, dur: 0.25 }),
+  land() {
+    osc({ f0: 90, f1: 45, vol: 0.18, a: 0.005, dur: 0.22 });
+    noise({ brown: true, type: 'lowpass', f0: 500, f1: 150, vol: 0.18, a: 0.005, dur: 0.18 });
+  },
+  hit() {
+    osc({ f0: 130, f1: 60, vol: 0.16, a: 0.003, dur: 0.18 });
+    noise({ type: 'lowpass', f0: 900, f1: 200, vol: 0.12, a: 0.003, dur: 0.15 });
+  },
+  select: () => bell(587, 0.05, 0, 0.35),
+  click: () => bell(440, 0.04, 0, 0.25),
+  pass: () => { bell(784, 0.04); bell(1047, 0.04, 0.08); },
+  drift: (lvl) => noise({ f0: lvl === 2 ? 2600 : 1800, q: 3, vol: 0.03, a: 0.01, dur: 0.12 }), // (crissement léger)
+  countdown: (go) => (go ? bell(880, 0.08, 0, 0.9) : bell(440, 0.07, 0, 0.4)),
+  finish() { [523, 659, 784, 1047].forEach((f, k) => bell(f, 0.07, 0.12 * k, k === 3 ? 1 : 0.4)); },
+  /** Grondement de terre (volcan, rochers, vague de lave). d = durée. */
+  rumble(dur = 1.2, vol = 0.3) {
+    noise({ brown: true, type: 'lowpass', f0: 160, f1: 50, vol, a: 0.1, dur });
+    osc({ f0: 45, f1: 32, vol: vol * 0.5, a: 0.2, dur, am: 0.4, amF: 9 });
+  },
+  rockLand: (k = 1) => { osc({ f0: 80, f1: 40, vol: 0.2 * k, a: 0.004, dur: 0.3 }); noise({ brown: true, type: 'lowpass', f0: 400, f1: 80, vol: 0.2 * k, a: 0.004, dur: 0.35 }); },
+  /** Cri d'oiseau (ptéranodon) : sifflement qui monte et redescend, avec trémolo. */
+  ptero() {
+    osc({ f0: 900, f1: 1300, vol: 0.05, a: 0.02, dur: 0.18, vib: 0.03, vibF: 22, lp: 2500 });
+    osc({ f0: 1250, f1: 750, vol: 0.05, a: 0.02, dur: 0.35, delay: 0.17, vib: 0.03, vibF: 18, lp: 2500 });
+  },
+  wings: () => { for (let k = 0; k < 4; k++) noise({ type: 'lowpass', f0: 600, f1: 250, vol: 0.07, a: 0.04, dur: 0.18, delay: k * 0.22 }); },
+  /** Mâchoires qui claquent : choc sourd + claquement court. */
+  clac() {
+    osc({ f0: 75, f1: 38, vol: 0.28, a: 0.003, dur: 0.4 });
+    noise({ f0: 1400, f1: 600, q: 1.5, vol: 0.16, a: 0.002, dur: 0.07 });
+  },
+  loop: () => noise({ f0: 300, f1: 1500, q: 0.8, vol: 0.1, a: 0.2, dur: 1.2 }),
+  /** Rugissement de grand dinosaure : grondement grave modulé + souffle à formants (« ahhhr »). */
+  roar(dur = 1.3, vol = 1) {
+    osc({ type: 'sawtooth', f0: 85, f1: 48, vol: 0.12 * vol, a: 0.12, dur, lp: 380, am: 0.5, amF: 28 });
+    noise({ f0: 520, f1: 260, q: 2.5, vol: 0.14 * vol, a: 0.15, dur });
+    noise({ f0: 1100, f1: 600, q: 3, vol: 0.06 * vol, a: 0.2, dur: dur * 0.8 });
+    noise({ brown: true, type: 'lowpass', f0: 250, f1: 90, vol: 0.12 * vol, a: 0.1, dur });
+  },
+  /** Cris de raptors : appels courts et rauques (bruit filtré qui monte puis descend). */
+  raptors(n = 3) {
+    for (let k = 0; k < n; k++) {
+      const d = k * 0.16 + Math.random() * 0.05, f = 1100 + Math.random() * 300;
+      noise({ f0: f, f1: f * 1.4, q: 6, vol: 0.06, a: 0.02, dur: 0.12, delay: d });
+      noise({ f0: f * 1.4, f1: f * 0.8, q: 6, vol: 0.05, a: 0.01, dur: 0.18, delay: d + 0.11 });
+    }
+  },
+  /** « Hou-hou » grave et doux du brachiosaure. */
+  coucou() {
+    osc({ f0: 150, f1: 115, vol: 0.12, a: 0.08, dur: 0.6, lp: 500, vib: 0.02, vibF: 5 });
+    osc({ f0: 165, f1: 120, vol: 0.12, a: 0.08, dur: 0.7, delay: 0.6, lp: 500, vib: 0.02, vibF: 5 });
+  },
+  crack: () => noise({ f0: 3000, f1: 1500, q: 2, vol: 0.05, a: 0.001, dur: 0.05 }),
+  chirp: () => osc({ f0: 2100, f1: 2700, vol: 0.025, a: 0.005, dur: 0.07, vib: 0.05, vibF: 30 }),
+  whip: () => noise({ f0: 400, f1: 1800, q: 1.2, vol: 0.1, a: 0.08, dur: 0.3 }),
+  /** Entrée sous l'eau : « bloup » étouffé et bulles. */
+  bloop() {
+    osc({ f0: 380, f1: 130, vol: 0.12, a: 0.01, dur: 0.35, lp: 900 });
+    for (let k = 0; k < 4; k++) osc({ f0: 500 + k * 120, f1: 900 + k * 150, vol: 0.03, a: 0.005, dur: 0.06, delay: 0.22 + k * 0.08 });
+  },
+  /** Plouf : gerbe d'eau (bruit qui retombe) + grave pour les gros. v = volume selon la distance. */
+  splash(v = 1, big = 1) {
+    noise({ f0: 1800, f1: 400, q: 0.7, vol: 0.2 * v, a: 0.01, dur: 0.8 });
+    noise({ brown: true, type: 'lowpass', f0: 600, f1: 120, vol: 0.18 * v, a: 0.01, dur: 0.6 });
+    if (big > 1) osc({ f0: 100, f1: 45, vol: 0.18 * v, a: 0.01, dur: 0.7 });
+  },
+  meteorWhoosh() {
+    noise({ f0: 200, f1: 1800, q: 0.7, vol: 0.14, a: 1.5, dur: 3 });
+    noise({ brown: true, type: 'lowpass', f0: 120, f1: 300, vol: 0.18, a: 1.5, dur: 3 });
+  },
+  boom() {
+    noise({ brown: true, type: 'lowpass', f0: 500, f1: 40, vol: 0.45, a: 0.01, dur: 2 });
+    osc({ f0: 60, f1: 28, vol: 0.3, a: 0.01, dur: 1.8 });
+  },
+};

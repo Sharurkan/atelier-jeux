@@ -1,7 +1,7 @@
 // Turbo Dino : course de karts sur une île à dinosaures.
 // Gaz automatique, on tourne et on déclenche le turbo (rempli par les bonbons).
 import {
-  startGame, createUI, createTouchControls, input, isTouch, juice, sfx, tone, rng, fxRng, createRng, params, pickLook,
+  startGame, createUI, createTouchControls, input, isTouch, juice, rng, fxRng, createRng, params, pickLook,
   palettes, applyPalette, store, damp, clamp,
 } from '@kit/index.js';
 import { THREE, createThree, createParticles3D } from '@kit/three.js';
@@ -36,6 +36,7 @@ import { PILOTES, KARTS, loadKartAssets, buildKart, setKartTime } from './karts.
 import { createPicker } from './picker.js';
 import { createSky } from './sky.js';
 import { createVisit } from './visit.js';
+import { snd } from './sounds.js';
 import { createTubeBreach } from './breach.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -550,7 +551,7 @@ function start() {
   game.camZ = player.z - Math.cos(player.ang) * TUNING.camDist;
   game.camY = player.y + TUNING.camHeight;
   ui.hide();
-  sfx.select();
+  snd.select();
 }
 
 const progress = (k) => (k.finished ? 100 - game.finishOrder.indexOf(k) : k.lap + k.idx / N);
@@ -924,7 +925,7 @@ function startTrexJump(k) {
   game.slowTarget = 1;
   game.events.jump++;
   game.stats.trexMouth = (game.stats.trexMouth ?? 0) + 1;
-  sfx.jump();
+  snd.jump();
 }
 function trexJumpKart(k, dt) {
   const T = TUNING;
@@ -1053,8 +1054,8 @@ const picker = createPicker({
     dressKarts();
   },
   onMove(next) {
-    if (next) sfx.select();
-    else sfx.click();
+    if (next) snd.select();
+    else snd.click();
   },
   onDone() {
     store.set('pilote', choice.pilot);
@@ -1066,7 +1067,7 @@ function openPicker() {
   ui.hide();
   placeOnGrid(); // (le kart du joueur attend sur la grille, la caméra tourne autour)
   picker.show();
-  sfx.select();
+  snd.select();
 }
 
 // ---------- Rochers ----------
@@ -1104,7 +1105,7 @@ function updateRocks(dt) {
       const d = Math.hypot(rk.x - player.x, rk.z - player.z);
       if (d < 50) {
         juice.shake(0.25 * (1 - d / 50));
-        tone({ noise: true, freq: 500, to: 60, dur: 0.35, vol: 0.35 * (1 - d / 50) });
+        snd.rockLand(1 - d / 50);
       }
     }
   }
@@ -1112,10 +1113,7 @@ function updateRocks(dt) {
 
 // ---------- Juice ----------
 function juiceFinish() {
-  sfx.powerup();
-  tone({ type: 'square', freq: 523, dur: 0.12, vol: 0.15, delay: 0.25 });
-  tone({ type: 'square', freq: 659, dur: 0.12, vol: 0.15, delay: 0.37 });
-  tone({ type: 'square', freq: 784, dur: 0.35, vol: 0.15, delay: 0.49 });
+  snd.finish();
   fxPos.set(player.x, 2, player.z);
   particles.burst({ position: fxPos, count: 120, colors: [PAL.primary, PAL.secondary, PAL.accent, '#ffffff'], speed: [4, 12], lift: 8, lifeTime: [0.8, 1.6], gravity: -9 });
 }
@@ -1125,55 +1123,52 @@ function playerFeedback(dt) {
   st.turbo += e.turbo; st.mini += e.mini; st.jump += e.jump; st.wall += e.wall; st.rock += e.rock; st.pass += e.pass;
   st.maxY = Math.max(st.maxY, player.y);
   if (e.turbo) {
-    tone({ noise: true, freq: 300, to: 3000, dur: 0.5, vol: 0.35 });
-    sfx.powerup();
+    snd.turbo();
     juice.shake(0.2);
   }
-  if (e.mini) tone({ type: 'sawtooth', freq: 220, to: 660, dur: 0.25, vol: 0.12 });
+  if (e.mini) snd.mini();
   if (e.candy) {
-    tone({ type: 'square', freq: 880 + (game.candiesTaken % 5) * 110, dur: 0.08, vol: 0.12, vary: 0 });
+    snd.candy(game.candiesTaken);
     juice.punch(game, 'gaugePunch', 0.5);
   }
   if (e.jump) {
     juice.shake(0.18);
-    tone({ noise: true, freq: 900, to: 100, dur: 0.18, vol: 0.3 });
+    snd.land();
     fxPos.set(player.x, 0.3 + player.y, player.z);
     particles.burst({ position: fxPos, count: 16, colors: [LOOK.road, LOOK.ground], speed: [2, 5], lift: 1 });
   }
   if (e.wall) {
-    sfx.hit();
+    snd.hit();
     juice.shake(0.15);
   }
   if (e.rock) {
-    sfx.hit();
+    snd.hit();
+    snd.rockLand(1);
     juice.shake(0.5);
     juice.hitstop(0.06);
     juice.flash(PAL.danger, 0.15, 0.3);
   }
-  if (e.pass) sfx.select();
+  if (e.pass) snd.pass();
   if (e.ready) {
-    tone({ type: 'triangle', freq: 660, dur: 0.1, vol: 0.18, vary: 0 });
-    tone({ type: 'triangle', freq: 990, dur: 0.2, vol: 0.18, vary: 0, delay: 0.09 });
+    snd.ready();
   }
-  if (e.drift) tone({ type: 'square', freq: player.driftLvl === 2 ? 1200 : 800, dur: 0.06, vol: 0.08 });
+  if (e.drift) snd.drift(player.driftLvl);
   if (e.quake) {
     // le volcan gronde et crache : on voit d'où viennent les rochers
     juice.shake(0.35);
-    tone({ noise: true, freq: 220, to: 40, dur: 1.2, vol: 0.45 });
+    snd.rumble(1.4, 0.3);
     game.erupt = 3;
     fxPos.set(VOLCANO.x, world.top, VOLCANO.z);
     particles.burst({ position: fxPos, count: 60, colors: [LOOK.lava, PAL.secondary, LOOK.volcano], speed: [6, 16], lift: 14, lifeTime: [1, 2], gravity: -14 });
   }
   if (e.grab) {
     // le ptéranodon attrape le kart : cri aigu, petite secousse
-    tone({ type: 'square', freq: 1300, to: 2300, dur: 0.14, vol: 0.12 });
-    tone({ type: 'square', freq: 2000, to: 900, dur: 0.3, vol: 0.12, delay: 0.14 });
+    snd.ptero();
     juice.shake(0.25);
   }
   if (e.clac) {
     // CLAC ! les mâchoires du mégalodon se referment juste sous le kart
-    tone({ noise: true, freq: 3000, to: 300, dur: 0.12, vol: 0.5 });
-    tone({ type: 'sine', freq: 90, to: 40, dur: 0.5, vol: 0.45 });
+    snd.clac();
     juice.shake(0.6);
     juice.hitstop(0.06);
     juice.flash('#ffffff', 0.12, 0.35);
@@ -1181,27 +1176,22 @@ function playerFeedback(dt) {
   }
   if (e.loop) {
     // entrée dans le looping : « wiiii » qui monte
-    tone({ type: 'triangle', freq: 300, to: 1200, dur: 1.2, vol: 0.15 });
+    snd.loop();
     game.stats.loops++;
   }
   if (e.lava) {
     // la vague de lave part du volcan : grondement long
-    tone({ noise: true, freq: 160, to: 40, dur: 2.5, vol: 0.45 });
+    snd.rumble(2.6, 0.35);
     juice.shake(0.5);
   }
   if (e.raptorJump) {
-    for (let k = 0; k < 4; k++) tone({ type: 'square', freq: 1000 + k * 150, to: 1700, dur: 0.1, vol: 0.09, delay: k * 0.1 });
+    snd.raptors(4);
     game.stats.raptorJumps++;
   }
   e.turbo = e.mini = e.candy = e.jump = e.wall = e.rock = e.pass = e.ready = e.drift = e.quake = e.grab = e.clac = e.loop = e.lava = e.raptorJump = 0;
 
   // moteur : petits coups dont la hauteur suit la vitesse ("teuf-teuf" de kart)
-  game.engineT -= dt;
-  if (game.mode === 'race' && game.engineT <= 0) {
-    const v = player.speed / TUNING.vmax;
-    game.engineT = 0.11 - v * 0.05;
-    tone({ type: 'sawtooth', freq: 55 + v * 70 + (player.boostT > 0 ? 40 : 0), dur: 0.08, vol: 0.035, vary: 0.03 });
-  }
+  snd.engine(clamp(player.speed / TUNING.vBoost, 0, 1), player.boostT > 0, game.mode === 'race' || game.mode === 'count');
 
   // effets continus : flammes du turbo, étincelles
   const fwdX = Math.sin(player.ang), fwdZ = Math.cos(player.ang);
@@ -1244,8 +1234,7 @@ function update(dt) {
     belly.events.roar = 0;
     if (game.mode === 'race') {
       // le T-rex couché rugit : gueule grande ouverte devant nous
-      tone({ type: 'sawtooth', freq: 120, to: 45, dur: 1.4, vol: 0.32 });
-      tone({ noise: true, freq: 700, to: 100, dur: 1.2, vol: 0.35 });
+      snd.roar(1.5, 1.1);
       juice.shake(0.5);
     }
   }
@@ -1265,13 +1254,13 @@ function update(dt) {
   tentacles.update(dt, game.t);
   nests.update(dt, who, game.t);
   const ne = nests.events;
-  if (ne.crack) tone({ noise: true, freq: 2600, to: 900, dur: 0.07, vol: 0.18 }); // crac de coquille
-  if (ne.chirp) tone({ type: 'square', freq: 1600, to: 2400, dur: 0.07, vol: 0.06, vary: 0.15 }); // piou !
+  if (ne.crack) snd.crack(); // crac de coquille
+  if (ne.chirp) snd.chirp(); // piou !
   if (ne.gold && !visit.on) {
     // œuf d'or : turbo complet
     player.gauge = Math.min(TUNING.gaugeMax, player.gauge + 1);
     game.events.ready++;
-    sfx.powerup();
+    snd.ready();
     fxPos.set(ne.x, player.y + 1.5, ne.z);
     particles.burst({ position: fxPos, count: 40, colors: [LOOK.gold, '#ffffff', PAL.secondary], speed: [3, 8], lift: 4 });
     juice.punch(game, 'gaugePunch', 0.7);
@@ -1280,7 +1269,7 @@ function update(dt) {
   ne.crack = ne.chirp = ne.gold = 0;
   const te = tentacles.events;
   if (te.splash) splash(te.x, te.z, 0.8);
-  if (te.grab) tone({ noise: true, freq: 700, to: 120, dur: 0.35, vol: 0.3 }); // fouettement dans l'air
+  if (te.grab) snd.whip(); // fouettement dans l'air
   te.splash = te.grab = 0;
   brachio.update(dt, who);
   if (brachio.events.coucou) {
@@ -1293,25 +1282,23 @@ function update(dt) {
     game.wasUnderwater = inWater;
     if (inWater && game.mode !== 'title') {
       game.stats.aquarium++;
-      tone({ type: 'sine', freq: 420, to: 140, dur: 0.35, vol: 0.25 });
-      for (let k = 0; k < 4; k++) tone({ type: 'sine', freq: 700 + k * 180, to: 1100 + k * 200, dur: 0.06, vol: 0.08, delay: 0.25 + k * 0.09 });
+      snd.bloop();
     }
   }
   const de = dinos.events;
   if (de.flap) {
     de.flap = 0;
-    if (game.mode === 'race') tone({ noise: true, freq: 1400, to: 500, dur: 0.5, vol: 0.18 }); // (envol : battements d'ailes)
+    if (game.mode === 'race') snd.wings(); // (envol : battements d'ailes)
   }
   if (de.roar) {
     game.stats.roar++;
     // rugissement : grondement grave + souffle, la caméra tremble
-    tone({ type: 'sawtooth', freq: 140, to: 55, dur: 1.1, vol: 0.3 });
-    tone({ noise: true, freq: 900, to: 120, dur: 1.0, vol: 0.35 });
+    snd.roar(1.2, 1);
     juice.shake(0.45);
   }
   if (de.raptors) {
     game.stats.raptors++;
-    for (let k = 0; k < 3; k++) tone({ type: 'square', freq: 900, to: 1500, dur: 0.12, vol: 0.08, delay: k * 0.14 });
+    snd.raptors(3);
   }
   if (de.splash) splash(de.splashX, de.splashZ, 1);
   // mégalodon : aileron qui fend l'eau (sillage), saut gueule ouverte
@@ -1336,8 +1323,7 @@ function update(dt) {
   if (de.clac) game.events.clac++; // le T-rex claque des mâchoires au-dessus du kart
   if (de.coucou) {
     // le brachio baisse la tête : grand « hou-hou » grave et doux
-    tone({ type: 'sine', freq: 180, to: 120, dur: 0.5, vol: 0.25 });
-    tone({ type: 'sine', freq: 200, to: 140, dur: 0.6, vol: 0.25, delay: 0.55 });
+    snd.coucou();
   }
   de.roar = de.raptors = de.splash = de.clac = de.coucou = 0;
   // bonbons qui reviennent
@@ -1367,8 +1353,7 @@ function update(dt) {
     const before = Math.ceil(game.count);
     game.count -= dt;
     if (Math.ceil(game.count) !== before) {
-      if (game.count > 0) tone({ type: 'square', freq: 440, dur: 0.15, vol: 0.18 });
-      else tone({ type: 'square', freq: 880, dur: 0.4, vol: 0.2 });
+      snd.countdown(game.count <= 0);
     }
     // « Partez ! » seulement quand la route est libre
     if (game.count <= 0 && !dinos.startClear()) game.count = 0.0001;
@@ -1394,16 +1379,14 @@ function update(dt) {
   meteor.update(dt, player.lap <= 1 ? (player.lap === 1 ? player.idx / N : 0) : 1);
   const me2 = meteor.events;
   if (me2.whoosh) {
-    tone({ noise: true, freq: 200, to: 2600, dur: 3, vol: 0.3 });
-    tone({ type: 'sawtooth', freq: 90, to: 260, dur: 3, vol: 0.12 });
+    snd.meteorWhoosh();
   }
   if (me2.impact) {
     game.stats.impact++;
     juice.flash('#fff3d6', 0.6, 0.85);
     juice.shake(0.9);
     juice.hitstop(0.08);
-    sfx.explode();
-    tone({ type: 'sine', freq: 70, to: 30, dur: 1.6, vol: 0.5 });
+    snd.boom();
     fxPos.set(VOLCANO.x, world.top + 4, VOLCANO.z);
     particles.burst({ position: fxPos, count: 220, colors: [LOOK.lava, PAL.secondary, '#ffffff', LOOK.volcano], speed: [10, 30], lift: 18, lifeTime: [1.2, 2.6], gravity: -12 });
     game.erupt = 12;
@@ -1467,8 +1450,7 @@ function splash(x, z, big) {
   const d = Math.hypot(x - player.x, z - player.z);
   if (d < 170) {
     const v = 1 - d / 170;
-    tone({ noise: true, freq: 1600, to: 150, dur: 0.9, vol: 0.4 * v });
-    if (big > 1) tone({ type: 'sine', freq: 110, to: 45, dur: 0.7, vol: 0.35 * v }); // gros plouf grave
+    snd.splash(v, big);
   }
   game.stats.splash++;
 }

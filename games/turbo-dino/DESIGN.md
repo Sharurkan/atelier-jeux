@@ -72,6 +72,9 @@ passer sur les flèches et les tremplins, ramasser les rangées de bonbons, lâc
 - Dinos animés seulement à moins de 280 m de la caméra.
 - Dans le tuyau : ~370 draw calls (desktop), ~300 (mobile), surtout les animaux à squelette de `sealife.js`. La faune du Crétacé n'en ajoute que 9 et ne change pas le temps CPU (2,5 ms par frame avec ou sans).
 
+## Sons (`sounds.js`)
+Synthèse douce, aucun fichier : tout passe par un passe-bas (6,5 kHz) et un compresseur. Moteur continu (deux oscillateurs filtrés + grondement, hauteur selon la vitesse), cloches douces (bonbons, menus, compte à rebours), souffles de bruit filtré (turbo, sauts, plouf), rugissements = grondement grave modulé + « voyelles » de bruit filtré, cris de raptors rauques, cri de ptéranodon sifflé.
+
 ## Moments de juice
 | Moment | Effet |
 |---|---|
