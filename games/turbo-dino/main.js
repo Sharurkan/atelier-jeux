@@ -13,7 +13,7 @@ import { candyGeometry, blobTexture, paint, mergeGeometries } from './models.js'
 import { buildWorld } from './world.js';
 import { createDinos, loadDinoModels } from './dinos.js';
 import { createMegalodon } from './megalodon.js';
-const MEGA_FACE = Math.PI;
+const MEGA_FACE = Math.PI / 2; // (essai : mégalodon de profil, gueule ouverte sur le côté de la trajectoire)
 import { createAquarium } from './aquarium.js';
 import { createTentacles } from './tentacles.js';
 import { createNests } from './nests.js';
