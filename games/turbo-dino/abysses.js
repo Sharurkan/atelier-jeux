@@ -19,6 +19,7 @@ import { createMapButton } from './maps.js';
 import { createSquid } from './squid.js';
 import { createAbyssDeco, ABYSS_MODELS } from './abyssdeco.js';
 import { createBeasts, BEAST_MODELS } from './abyssbeasts.js';
+import { createGlassTube } from './abysstube.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -55,6 +56,7 @@ const TUNING = {
   surface: 36, // hauteur de la surface de la mer (le fond est à 0)
   pontoon: 37, // hauteur de la route sur le ponton
   headlight: 70, // intensité des phares (au fond)
+  abyss: 140, // m de gouffre sous la route de verre
   lampStep: 26, // m entre deux projecteurs (de chaque côté)
   beaconStep: 9, // m entre deux balises lumineuses au bord de la route
 };
@@ -112,6 +114,8 @@ const TRACK_DEF = {
   // ponton plat, descente en spirale jusqu'au fond, fond plat, remontée vers le ponton
   elevation: [[0, TUNING.pontoon], [1, TUNING.pontoon, -12], [SPIRAL_PTS - 1, 0, 20], [SPIRAL_PTS + 4, 0], [LAST, TUNING.pontoon, 10], [0, TUNING.pontoon]],
   ramps: [{ pt: SPIRAL_PTS + 1, off: 20, len: 14, h: 2.6 }],
+  // boucle du fond : route de verre dans un tube, suspendue au-dessus du gouffre
+  glass: { from: [SPIRAL_PTS - 1, 24], to: [SPIRAL_PTS + 4, 0] },
   pads: [{ pt: 0, off: 14, side: 1 }, { pt: 0, off: 14, side: -1 }, { pt: SPIRAL_PTS + 6, off: 0, side: 1 }, { pt: LAST - 1, off: 0, side: -1 }],
   pearls: [[1, 30], [3, 0], [5, 10], [7, 0], [SPIRAL_PTS + 2, 0], [SPIRAL_PTS + 3, 20], [SPIRAL_PTS + 5, 0], [SPIRAL_PTS + 7, 0]],
 };
@@ -152,6 +156,21 @@ const smooth = (t) => t * t * (3 - 2 * t);
 function noise2(x, z) {
   return Math.sin(x * 0.031 + 1.7) * Math.cos(z * 0.027 - 0.4) + 0.5 * Math.sin(x * 0.083 - z * 0.061 + 2.1) + 0.25 * Math.cos(x * 0.17 + z * 0.13);
 }
+// Gouffre sous la boucle de verre : le fond descend de TUNING.abyss m là où la route de verre
+// est plus proche que la route posée (la spirale, la remontée) ; plateau gardé pour le rocher du calmar.
+const glassIdx = [], solidIdx = [];
+for (let i = 0; i < N; i += 4) (track.aqua[i] ? glassIdx : solidIdx).push(i);
+const SQ_ROCK = (() => {
+  const i = track.at(SPIRAL_PTS + 3, 0), ox = track.cx[i] + track.nx[i] * 30, oz = track.cz[i] + track.nz[i] * 30;
+  const out = Math.hypot(ox, oz) > Math.hypot(track.cx[i], track.cz[i]) ? 1 : -1, d = track.wallAt + 17;
+  return { x: track.cx[i] + track.nx[i] * out * d, z: track.cz[i] + track.nz[i] * out * d };
+})();
+function abyssAt(x, z) {
+  let dg = 1e9, ds = Math.hypot(x - SQ_ROCK.x, z - SQ_ROCK.z) - 14;
+  for (const i of glassIdx) dg = Math.min(dg, (x - track.cx[i]) ** 2 + (z - track.cz[i]) ** 2);
+  for (const i of solidIdx) ds = Math.min(ds, Math.hypot(x - track.cx[i], z - track.cz[i]));
+  return smooth(clamp((ds - Math.sqrt(dg) - 14) / 60, 0, 1));
+}
 function seabedAt(x, z) {
   const r = Math.hypot(x, z);
   let h = -0.5 + noise2(x, z) * 0.8;
@@ -163,7 +182,7 @@ function seabedAt(x, z) {
   if (free > 6) h += Math.min(9, (free - 6) * 0.06) * (0.6 + 0.4 * noise2(x * 1.7, z * 1.7));
   // jamais au-dessus de la route (ni de ses bords)
   if (n.d < track.wallAt + 4) h = Math.min(h, track.hill[n.i] - 0.6);
-  return h;
+  return h - TUNING.abyss * abyssAt(x, z);
 }
 const seabed = (() => {
   const S = 1100, R = 150, g = new THREE.PlaneGeometry(S, S, R, R).rotateX(-Math.PI / 2).translate(60, 0, 40);
@@ -198,6 +217,9 @@ const seabed = (() => {
   mesh.computeBoundingSphere();
   scene.add(mesh);
 }
+
+// tube de verre de la boucle du fond, lueurs dans le gouffre
+createGlassTube({ scene, track, rng: decoRng, depth: TUNING.abyss, colors: { glass: LOOK.glass, rib: '#3b5a6a', ribGlow: '#0a1a22', ribLamp: '#9ff7ff', glows: ['#5ff2ff', '#ff7ad8', '#b0ff6a', '#ffd76a', '#7fa8ff'] } });
 
 // ---------- Surface de la mer et ponton ----------
 const surfaceTop = new THREE.Mesh(
@@ -235,7 +257,7 @@ scene.add(surfaceTop, surfaceUnder);
       const px = track.cx[i] + track.nx[i] * lp, pz = track.cz[i] + track.nz[i] * lp;
       const near = track.nearest(px, pz);
       if (near.d < track.wallAt + 2) continue; // (pas au-dessus d'une autre portion de route)
-      const gy = Math.max(seabedAt(px, pz), track.hill[near.i] + 0.7 - Math.max(0, near.d - track.wallAt - 0.8) / 1.6);
+      const gy = track.hill[near.i] > 0.5 ? Math.max(seabedAt(px, pz), track.hill[near.i] + 0.7 - Math.max(0, near.d - track.wallAt - 0.8) / 1.6) : seabedAt(px, pz);
       list.push({ i, s, hx: track.cx[i] + track.nx[i] * lw, hz: track.cz[i] + track.nz[i] * lw, hy: track.hill[i] + 1.3, px, pz, gy, beam: list.length % 4 < 2 });
     }
   }
@@ -258,7 +280,7 @@ scene.add(surfaceTop, surfaceUnder);
   list.forEach((l, n) => {
     tmpQ.setFromAxisAngle(tmpV.set(0, 1, 0), track.ang[l.i]);
     heads.setMatrixAt(n, tmpM.compose(tmpV.set(l.hx, l.hy, l.hz), tmpQ, tmpS.setScalar(1)));
-    pools.setMatrixAt(n, tmpM.compose(tmpV.set(l.px, l.gy + 0.12, l.pz), tmpQ.identity(), tmpS.set(17, 1, 17)));
+    pools.setMatrixAt(n, tmpM.compose(tmpV.set(l.px, l.gy + 0.12, l.pz), tmpQ.identity(), tmpS.setScalar(l.gy < track.hill[l.i] - 5 ? 0 : 17)));
     if (l.beam) {
       // faisceau penché vers l'extérieur (rotation autour de l'axe de la route)
       const tx = Math.sin(track.ang[l.i]), tz = Math.cos(track.ang[l.i]);

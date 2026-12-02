@@ -122,6 +122,8 @@ Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`,
 - [x] Poisson-lanterne géant (`abyssbeasts.js`) : à l'extérieur d'un virage de la boucle, gueule vers les karts, lampe qui brille ; il mord (CLAC, secousse) quand on arrive à 38 m. Test : `?at=560`, `?view=angler`.
 - [x] Baleine à bosse : grand cercle à 9 m sous la surface au-dessus de la boucle, elle se tourne vers le joueur pour passer au-dessus de lui, et chante. Test : `?view=whale&r=70`.
 - [x] Forêt d'anguilles : 90 anguilles qui sortent du sable et ondulent (1 draw call), des points 13 à 15. Test : `?at=900`.
+- [x] Mieux voir : brouillard allégé sur les créatures (`farSight`), apparition à 130 m (200 m pour poisson-lanterne et baleine), projecteurs sur le mur tournés vers l'extérieur (flaques de lumière + faisceaux).
+- [x] Tunnel de verre (`abysstube.js`, `glass` dans track.js) : la boucle du fond est une route de verre dans un tube, suspendue au-dessus d'un gouffre de 140 m (plateau gardé pour le rocher du calmar), lueurs dans le gouffre. Test : `?view=cam&i=640&lat=55&y=6&j=700&yj=-6`.
 - [ ] Les autres moments : épave à traverser, fumeurs noirs et geysers, plancton qui s'allume
 - [ ] Test en famille
 

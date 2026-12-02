@@ -86,7 +86,8 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
     return deepList[Math.floor(walk * deepList.length)];
   };
   /** Un point au bord de la route (entre a et b m derrière le mur), sur le fond. */
-  const beside = (a, b) => {
+  // swim : un animal qui nage (au-dessus du gouffre, il reste près de la route) ; sinon posé sur le fond
+  const beside = (a, b, swim = false) => {
     for (let g = 0; g < 60; g++) {
       const i = deepI(), lat = (rng.next() < 0.5 ? 1 : -1) * (track.wallAt + a + rng.next() * (b - a));
       const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
@@ -94,8 +95,9 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
       // (pas sur une autre portion de la route) ; sur le talus de la spirale : posé sur sa pente
       const n = track.nearest(x, z);
       if (n.d < track.wallAt + a * 0.5) continue;
-      const y = Math.max(heightAt(x, z), track.hill[n.i] + 0.7 - Math.max(0, n.d - track.wallAt - 0.8) / 1.6);
-      return { i, x, z, y, lat };
+      const y = track.hill[n.i] > 0.5 ? Math.max(heightAt(x, z), track.hill[n.i] + 0.7 - Math.max(0, n.d - track.wallAt - 0.8) / 1.6) : heightAt(x, z); // (talus seulement sous une route surélevée)
+      if (!swim && y < track.hill[n.i] - 4) continue; // (au-dessus du gouffre : rien à poser)
+      return { i, x, z, y: swim ? Math.max(y, track.hill[i] - 6) : y, lat };
     }
     return null;
   };
@@ -103,7 +105,7 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   // ---------- Coraux texturés (1 draw call), teintés de couleurs vives ----------
   {
     const { geo, map } = texturedGeometry(gltfs['mer-corail']);
-    const n = 120, m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map, emissive: colors.coralGlow, side: THREE.DoubleSide }), n);
+    const n = 100, m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map, emissive: colors.coralGlow, side: THREE.DoubleSide }), n);
     let k = 0;
     for (let g = 0; g < n * 3 && k < n; g++) {
       const p = beside(0.6, 13);
@@ -133,7 +135,7 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
           transformed.x += sin(uTime * 1.3 + ph) * 0.14 * sw;
           transformed.z += cos(uTime * 1.1 + ph) * 0.1 * sw;`);
     };
-    const n = 120, m = new THREE.InstancedMesh(geo, mat, n);
+    const n = 100, m = new THREE.InstancedMesh(geo, mat, n);
     let k = 0;
     for (let g = 0; g < n * 3 && k < n; g++) {
       const p = beside(0.4, 16);
@@ -218,31 +220,31 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
     a.move = (t) => { a.x = p.x; a.z = p.z; a.y = p.y + 2 + Math.sin(t * 0.8 + n) * 0.4; a.ang = look; };
   }
   for (let n = 0; n < SPEC.meduse.count; n++) {
-    const a = make('meduse'), p = beside(1, 14);
+    const a = make('meduse'), p = beside(1, 14, true);
     if (!p) continue;
     const h0 = p.y + 1, span = Math.max(4, Math.min(top, p.y + 22) - h0), sp = 0.25 + rng.next() * 0.2;
     a.move = (t) => { a.x = p.x + Math.sin(t * 0.3) * 0.8; a.z = p.z + Math.cos(t * 0.27) * 0.8; a.y = h0 + ((t * sp) % span); a.ang = t * 0.1; };
   }
   for (let n = 0; n < SPEC.raie.count; n++) {
-    const a = make('raie'), p = beside(9, 16);
+    const a = make('raie'), p = beside(9, 16, true);
     if (p) circle(a, p.x, p.z, 8, Math.min(top, p.y + 4), 0.1 * (n % 2 ? 1 : -1));
   }
   for (let n = 0; n < SPEC.tortue.count; n++) {
-    const a = make('tortue'), p = beside(8, 16);
+    const a = make('tortue'), p = beside(8, 16, true);
     if (p) circle(a, p.x, p.z, 7, Math.min(top, p.y + 5), 0.07 * (n % 2 ? 1 : -1));
   }
   for (let n = 0; n < SPEC.poissons.count; n++) {
-    const a = make('poissons'), p = beside(7, 14);
+    const a = make('poissons'), p = beside(7, 14, true);
     if (p) circle(a, p.x, p.z, 5 + rng.next() * 4, Math.min(top, p.y + 3 + rng.next() * 5), (rng.next() < 0.5 ? -1 : 1) * (0.25 + rng.next() * 0.15));
   }
   {
     // mosasaure : grand cercle au-dessus de la route en bas de la spirale
-    const a = make('mosa'), p = beside(20, 28);
+    const a = make('mosa'), p = beside(20, 28, true);
     if (p) circle(a, p.x, p.z, 26, Math.min(top - 4, p.y + 14), 0.09);
   }
   {
     // mégalodon : tourne au fond, loin du calmar
-    const a = make('mega'), p = beside(24, 32);
+    const a = make('mega'), p = beside(24, 32, true);
     if (p) circle(a, p.x, p.z, 30, p.y + 9, -0.08);
   }
 

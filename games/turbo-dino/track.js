@@ -319,6 +319,12 @@ export function buildTrack(def, colors) {
     }
   }
 
+  // Abysses : portion de route en verre, sans mer ni bassin (le tube est dessiné par la map)
+  if (def.glass) {
+    const g0 = at(...def.glass.from), g1 = at(...def.glass.to);
+    for (let i = g0; i !== g1; i = (i + 1) % N) aqua[i] = 1;
+  }
+
   // portions du tuyau encore hors de l'eau (entrée et sortie) : chenal sec entre deux digues
   const dryTube = new Uint8Array(N);
   if (aqStart >= 0) for (let i = aqStart; ; i = (i + 1) % N) {
