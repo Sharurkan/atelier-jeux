@@ -51,8 +51,12 @@ if (!games.length) {
 const server = await createServer({ logLevel: 'error', server: { port: 5199, strictPort: false, hmr: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+// Navigateur : celui de Playwright, sinon CHROMIUM_PATH ou le Chromium préinstallé des sessions cloud.
+const launchArgs = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ args: launchArgs }).catch((e) => {
+  const path = process.env.CHROMIUM_PATH || (existsSync('/opt/pw-browsers/chromium') && '/opt/pw-browsers/chromium');
+  if (!path) throw e;
+  return chromium.launch({ args: launchArgs, executablePath: path });
 });
 
 async function run(slug, look, outDir) {
@@ -64,7 +68,9 @@ async function run(slug, look, outDir) {
   const logs = [];
   page.on('console', (m) => {
     if (m.text().includes('GL Driver Message')) return; // bruit du rendu logiciel headless
-    if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}`);
+    if (m.location()?.url?.endsWith('/favicon.ico')) return; // pas une erreur du jeu
+    const where = m.text().startsWith('Failed to load resource') && m.location()?.url ? ` : ${m.location().url.replace(base, '/')}` : '';
+    if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}${where}`);
   });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 

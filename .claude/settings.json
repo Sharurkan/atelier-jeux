@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run dev*)",
+      "Bash(npm run new*)",
+      "Bash(npm run snap*)",
+      "Bash(npm run check*)",
+      "Bash(npm run build*)",
+      "Bash(npm run poids*)",
+      "Bash(npm run optimiser*)",
+      "Bash(npm ci*)",
+      "Bash(npx gltf-transform inspect*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/demarrage.mjs\"", "timeout": 300 }
+        ]
+      }
+    ]
+  }
+}

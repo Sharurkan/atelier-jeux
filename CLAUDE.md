@@ -2,9 +2,20 @@
 
 Base pour créer plein de petits jeux web. Chaque jeu vit dans `games/<slug>/` et s'appuie sur le kit partagé `kit/`.
 
-## Quand l'utilisateur propose une idée de jeu
+## Selon la demande (même sans commande tapée)
 
-Suivre le process de `.claude/commands/nouveau-jeu.md`, même s'il n'a pas tapé la commande.
+Les commandes `/…` ne sont pas toujours disponibles (ex : projets). Quand la demande correspond, **lire le fichier et suivre ses étapes** :
+
+| Demande | Fichier à suivre |
+|---|---|
+| des idées de jeu | `.claude/commands/idees.md` |
+| une idée de jeu à créer | `.claude/commands/nouveau-jeu.md` |
+| changer le style, le look, les couleurs | `.claude/commands/style.md` |
+| plus d'effets, de sons, de sensations | `.claude/commands/juice.md` |
+| « teste », « vérifie », « ça bugue » | `.claude/commands/verifier.md` |
+| « ça rame », optimiser, alléger | `.claude/commands/perf.md` |
+| ajouter un modèle 3D, un animal, un véhicule… | `.claude/commands/modele-3d.md` |
+
 Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord.
 
 ## Stack
@@ -23,6 +34,8 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
   - `--frames 120` `--shots 3` `--seed 1` `--mobile` `--title` (écran titre) `--cover` (vignette galerie) `--perf` `--query "veh=train"` (paramètres d'URL en plus)
   - sortie : `.snaps/<slug>/*.png` + `rapport.json`
 - `npm run check` : capture rapide de tous les jeux (erreurs console)
+- `npm run poids [-- <slug>]` : poids des jeux et alertes selon le budget tablette
+- `npm run optimiser -- <fichier.glb | dossier> [--essai] [--simplifier 0.5]` : compresse les modèles (gltf-transform)
 - `npm run build` : site statique dans `dist/`
 
 ## Règles
@@ -38,6 +51,8 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 9. Perf : pas d'allocation dans la boucle, pools, géométries/matériaux partagés, InstancedMesh pour les objets répétés. Voir `docs/performance.md`.
 10. Chaque action du joueur a un retour : son + effet visuel. Voir `docs/game-feel.md`.
 11. Une palette par jeu, rien en dehors. Voir `docs/direction-artistique.md`.
+12. Assets (modèles, textures, sons) : licence CC0 ou CC-BY uniquement, ligne dans `games/<slug>/assets/CREDITS.txt`. Modèles chargés avec `createGLTFLoader()` et passés par `npm run optimiser`. Budget : `npm run poids`.
+13. Cible principale : tablette Android (Chrome), PWA. Budget chiffré dans `docs/performance.md`.
 
 ## Kit (`@kit/index.js`)
 
@@ -54,6 +69,6 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 | `createTouchControls` | boutons tactiles reliés aux actions |
 | `palettes` / `applyPalette` | palettes prêtes, variables CSS |
 | `store` | sauvegarde locale (record) |
-| `@kit/three.js` | `createThree` (rendu réglé), `createParticles3D`, `THREE` |
+| `@kit/three.js` | `createThree` (rendu réglé), `createParticles3D`, `createGLTFLoader`, `THREE` |
 
 API détaillée : `docs/kit.md`. Les gabarits `templates/2d` et `templates/3d` montrent l'usage complet.

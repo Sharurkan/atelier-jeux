@@ -20,6 +20,9 @@ Pour jouer : `npm run dev` puis http://localhost:5173/ (galerie de tous les jeux
 | `/juice <jeu>` | ajoute effets, sons, sensations |
 | `/verifier <jeu>` | joue, regarde, corrige |
 | `/perf <jeu>` | mesure et optimise |
+| `/modele-3d <jeu> <besoin>` | trouve, crédite et optimise un modèle 3D |
+
+Pas de commande disponible (ex : projets) ? Demande simplement en français : `CLAUDE.md` indique à Claude quel process suivre.
 
 ## Contenu
 
@@ -35,4 +38,6 @@ Pour jouer : `npm run dev` puis http://localhost:5173/ (galerie de tous les jeux
 - `npm run new -- <slug> <2d|3d> "Titre"`
 - `npm run snap -- <slug>` (options dans `scripts/snap.mjs`)
 - `npm run check` : teste tous les jeux
+- `npm run poids` : poids des jeux et alertes (budget tablette)
+- `npm run optimiser -- <fichier.glb | dossier>` : compresse les modèles 3D
 - `npm run build` : site statique dans `dist/`, à mettre en ligne (itch.io, GitHub Pages, Netlify...)

@@ -4,7 +4,7 @@ import {
   startGame, createUI, createTouchControls, input, isTouch, juice, rng, fxRng, createRng, params, pickLook,
   palettes, applyPalette, store, damp, clamp,
 } from '@kit/index.js';
-import { THREE, createThree, createParticles3D } from '@kit/three.js';
+import { THREE, createThree, createParticles3D, createGLTFLoader } from '@kit/three.js';
 import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
@@ -38,7 +38,6 @@ import { createSky } from './sky.js';
 import { createVisit } from './visit.js';
 import { snd } from './sounds.js';
 import { createTubeBreach } from './breach.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -200,7 +199,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const decoRng = createRng(7);
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
-const loader = new GLTFLoader();
+const loader = createGLTFLoader();
 const texLd = new THREE.TextureLoader();
 const [trunkGltf, dinoModels, veg, realGltf, treeInfo, treeTex, volcanoGltf, rockTex, ashTex, lavaTex, headGltf, skelTrex, skelTrice, seaGltfs, kartAssets, babyGltf] = await Promise.all([
   loader.loadAsync(url('tronc.glb')), loadDinoModels(loader, url), loader.loadAsync(url('jurassique.glb')), loader.loadAsync(url('realiste.glb')),

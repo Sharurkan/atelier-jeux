@@ -8,12 +8,15 @@
     "preview": "vite preview",
     "new": "node scripts/new-game.mjs",
     "snap": "node scripts/snap.mjs",
-    "check": "node scripts/snap.mjs --all --frames 90"
+    "check": "node scripts/snap.mjs --all --frames 90",
+    "optimiser": "node scripts/optimiser-glb.mjs",
+    "poids": "node scripts/poids.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "playwright": "^1.65.1",
     "vite": "^8.3.8"
   }

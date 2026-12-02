@@ -1,12 +1,11 @@
 // Les véhicules : réglages de conduite + modèles 3D en formes simples (avant = +z, sol = y 0).
-import { THREE } from '@kit/three.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { THREE, createGLTFLoader } from '@kit/three.js';
 
 // Modèles réalistes (Sketchfab CC-BY, voir assets/CREDITS.txt), préparés dans Blender :
 // avant = +z, posés au sol, taille réelle. Si un fichier manque, la forme simple en code est utilisée.
 const REAL_IDS = ['pompier', 'police', 'poubelle', 'tracteur', 'f1', 'sportive', 'supercar', 'cross', 'moto', 'camion', 'train', 'wagon'];
 export async function loadRealModels() {
-  const loader = new GLTFLoader();
+  const loader = createGLTFLoader();
   const out = {};
   await Promise.all(REAL_IDS.map(async (id) => {
     try {

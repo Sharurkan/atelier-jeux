@@ -8,6 +8,19 @@
   En 3D, le rapport donne aussi `calls` (draw calls) et `tris` : c'est souvent l'indicateur le plus utile.
 - Toujours mesurer avant, puis après chaque optimisation.
 
+## Budget tablette (cible : tablette Android milieu de gamme, Chrome)
+
+| Mesure | Budget | Où le voir |
+|---|---|---|
+| Poids d'un jeu | ≤ 25 Mo | `npm run poids` |
+| Un modèle .glb | ≤ 2 Mo (après `npm run optimiser`) | `npm run poids -- <slug>` |
+| Une texture / un son | ≤ 1 Mo | `npm run poids -- <slug>` |
+| Draw calls (3D) | < 100 visé, 150 max | `debug.calls` dans le rapport de `snap` |
+| Triangles à l'écran | < 500 k | `debug.tris` |
+| Images par seconde | 60 visé, jamais < 30 | `?debug` sur la tablette |
+
+Dépassement : le signaler et proposer une piste (instancing, version « -loin », simplification, textures plus petites).
+
 ## Règles générales
 
 - **Aucune allocation dans la boucle** : pas de `new`, `[]`, `{}` ou `.map()` par frame dans `update`/`render`. Réutiliser des variables.
