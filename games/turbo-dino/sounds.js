@@ -296,6 +296,24 @@ export const snd = {
     osc({ f0: 140, f1: 260, vol: 0.12, a: 0.6, dur: 1.8, vib: 6, vibF: 4, lp: 700 });
     osc({ f0: 280, f1: 120, vol: 0.09, a: 0.5, dur: 2.2, delay: 1.6, vib: 8, vibF: 3, lp: 600 });
   },
+  /** Cris de mouettes qui s'envolent : « kia-kia » aigus, avec battements d'ailes. */
+  gulls(n = 2) {
+    for (let k = 0; k < n; k++) {
+      const d = k * 0.22 + Math.random() * 0.08, f = 1500 + Math.random() * 400;
+      osc({ type: 'triangle', f0: f, f1: f * 0.7, vol: 0.05, a: 0.01, dur: 0.16, delay: d, vib: 0.04, vibF: 25, lp: 3200 });
+      osc({ type: 'triangle', f0: f * 0.95, f1: f * 0.65, vol: 0.045, a: 0.01, dur: 0.2, delay: d + 0.18, vib: 0.04, vibF: 25, lp: 3200 });
+    }
+    for (let k = 0; k < 3; k++) noise({ type: 'lowpass', f0: 700, f1: 300, vol: 0.05, a: 0.03, dur: 0.12, delay: k * 0.14 });
+  },
+  /** Sifflements d'orques : trois appels qui montent. */
+  orca() {
+    for (let k = 0; k < 3; k++) osc({ f0: 900 + k * 150, f1: 1700 + k * 200, vol: 0.05, a: 0.05, dur: 0.35, delay: k * 0.4, vib: 0.03, vibF: 9, lp: 2600 });
+  },
+  /** Sonar du sous-marin : « ping » long et pur. */
+  ping() {
+    osc({ f0: 1250, vol: 0.06, a: 0.003, dur: 1.4 });
+    osc({ f0: 1250, vol: 0.025, a: 0.003, dur: 1.2, delay: 0.5 });
+  },
   bloop() {
     osc({ f0: 380, f1: 130, vol: 0.12, a: 0.01, dur: 0.35, lp: 900 });
     for (let k = 0; k < 4; k++) osc({ f0: 500 + k * 120, f1: 900 + k * 150, vol: 0.03, a: 0.005, dur: 0.06, delay: 0.22 + k * 0.08 });
@@ -397,6 +415,9 @@ Object.assign(snd, {
   whip: () => pick('tentacule') || synth.whip(),
   bloop: () => pick('bulles') || synth.bloop(),
   whale: () => synth.whale(),
+  gulls: (n) => synth.gulls(n),
+  orca: () => synth.orca(),
+  ping: () => synth.ping(),
   splash: (v = 1, big = 1) => pick('plouf', { vol: v, rate: big > 1 ? 0.8 : 1 }) || synth.splash(v, big),
   meteorWhoosh: () => pick('meteore') || synth.meteorWhoosh(),
   /** Explosion du volcan : déflagration, grondement très grave qui dure, craquements, puis pluie de rochers. */

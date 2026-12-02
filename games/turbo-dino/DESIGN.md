@@ -124,7 +124,13 @@ Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`,
 - [x] Forêt d'anguilles : 90 anguilles qui sortent du sable et ondulent (1 draw call), des points 13 à 15. Test : `?at=900`.
 - [x] Mieux voir : brouillard allégé sur les créatures (`farSight`), apparition à 130 m (200 m pour poisson-lanterne et baleine), projecteurs sur le mur tournés vers l'extérieur (flaques de lumière + faisceaux).
 - [x] Tunnel de verre (`abysstube.js`, `glass` dans track.js) : la boucle du fond est une route de verre dans un tube, suspendue au-dessus d'un gouffre de 140 m (plateau gardé pour le rocher du calmar), lueurs dans le gouffre. Test : `?view=cam&i=640&lat=55&y=6&j=700&yj=-6`.
-- [ ] Les autres moments : épave à traverser, fumeurs noirs et geysers, plancton qui s'allume
+- [x] Épave à traverser (`abysswreck.js`) : coque éventrée de 50 m sur la remontée, membrures au-dessus de la route, lanternes oranges. Test : `?at=1120`.
+- [x] Fumeurs noirs et geysers (`abyssfx.js`) : deux cheminées qui montent du gouffre, fumée noire ; sur la route, un geyser de bulles jaillit toutes les 4 s et fait sauter les karts. Test : `?at=700`.
+- [x] Plancton qui s'allume : 5000 points sur la spirale, allumés au passage du joueur avec une traînée (1 draw call).
+- [x] Baleineau collé à sa mère, raies (8) et requins (4) qui tournent près de la route.
+- [x] La vie autour (`abysslife.js`, 2,3 Mo de modèles) : dehors, mouettes sur les poteaux du ponton qui s'envolent quand on passe (cris), petits crabes qui dansent au bord de la route, oiseaux qui planent, bateau de pêche qui tangue ; dessous, trois orques qui tournent autour du mont (sifflements) et un sous-marin phares allumés au-dessus du gouffre (sonar). Tests : `?view=gull|crab|bird|boat|orca|sub`.
+- [x] Vrille dans le tube (pour de faux) : sur 52 m, le kart fait un tour complet le long du verre, la caméra tourne avec lui ; hélices de lampes de couleur. La course ne change pas. Test : `?at=835`.
+- Draw calls sur mobile : 150 à 158 aux endroits les plus chargés (déjà 149 à 156 avant ces ajouts), à surveiller sur la tablette.
 - [ ] Test en famille
 
 ## Retours de test

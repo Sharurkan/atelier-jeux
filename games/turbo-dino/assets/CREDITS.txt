@@ -106,3 +106,8 @@ Map Abysses (Sketchfab, licence CC-BY 4.0, compressés avec npm run optimiser) :
 - « Weird deepsea anglerfish » par RickStikkelorum, https://sketchfab.com/3d-models/weird-deepsea-anglerfish-3085eefe0bb348d89902cd51e7e91f05 : poisson-lanterne.glb
 - « Humpback Whale » par Bohdan Lvov, https://sketchfab.com/3d-models/humpback-whale-7984cdf86d6946ca8e13f94a5ad5b33c : baleine.glb
 - « Eel » par rkuhlf, https://sketchfab.com/3d-models/eel-32c101ffbccb409ebed174e0d745a1e4 : anguille.glb
+- « Orca (Killer-Whale) » par planeta-elefante, https://sketchfab.com/3d-models/orca-killer-whale-b6a855d2fd0c4e669f89b51c9615c1b9 : orque.glb
+- « Submarine » par Shivansh Singh, https://sketchfab.com/3d-models/submarine-8239a2b80ffc4cef84362bed12dc5cd9 : sous-marin.glb (mine et torpille retirées dans le jeu)
+- « Low-Poly Seagull Animated » par Jamie McFarlane, https://sketchfab.com/3d-models/low-poly-seagull-animated-bff3cd3d48e249e8b5afa7416c6c39f8 : mouette.glb (pièces fusionnées dans le jeu)
+- « Dancing Crab - Uca Mjoebergi » par Bohdan Lvov, https://sketchfab.com/3d-models/dancing-crab-uca-mjoebergi-280863886fee409ab3c8168f07caa89f : crabe.glb (sol retiré, recoloré dans le jeu)
+- « Fishing boat low polly » par wireframe, https://sketchfab.com/3d-models/fishing-boat-low-polly-8db6d2ea49054f5a9325502557ca3e5e : bateau.glb (fusionné, recoloré dans le jeu)

@@ -7,7 +7,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { paint, mergeGeometries } from './models.js';
 
 const SHOW = 130;
-const MAX_CALLS = 10; // draw calls des animaux affichés en même temps, au plus (les plus proches d'abord)
+const MAX_CALLS = 6; // draw calls des animaux affichés en même temps, au plus (les plus proches d'abord)
 export const ABYSS_MODELS = ['mer-corail', 'mer-algue', 'mer-epave', 'mer-pieuvre', 'mer-meduse', 'mer-raie', 'mer-tortue', 'mer-poissons', 'mosasaure', 'megalodon'];
 
 /** Brouillard allégé sur un matériau (k < 1 : on le voit de plus loin dans le noir). */

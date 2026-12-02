@@ -200,7 +200,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
       if (under) { w.mixer.update(dt); w.babyMixer.update(dt); }
       if (w.cd > 0) w.cd -= dt;
       const wx = w.x - pl.x, wz = w.z - pl.z;
-      if (under && pl.racing && w.cd <= 0 && wx * wx + wz * wz < 50 * 50) {
+      if (under && pl.racing && w.cd <= 0 && wx * wx + wz * wz < 70 * 70) {
         w.cd = T.whaleSongCd;
         events.song = 1;
       }

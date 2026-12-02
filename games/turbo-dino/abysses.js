@@ -22,6 +22,7 @@ import { createBeasts, BEAST_MODELS } from './abyssbeasts.js';
 import { createGlassTube } from './abysstube.js';
 import { createWreck } from './abysswreck.js';
 import { createAbyssFx } from './abyssfx.js';
+import { createLife, LIFE_MODELS } from './abysslife.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -58,7 +59,9 @@ const TUNING = {
   surface: 36, // hauteur de la surface de la mer (le fond est à 0)
   pontoon: 37, // hauteur de la route sur le ponton
   headlight: 70, // intensité des phares (au fond)
-  abyss: 140, // m de gouffre sous la route de verre
+  abyss: 140,
+  spinLen: 52, // m de la vrille dans le tube
+  spinR: 3.6, // m : rayon du tour (centre au-dessus de la route) // m de gouffre sous la route de verre
   lampStep: 26, // m entre deux projecteurs (de chaque côté)
   beaconStep: 9, // m entre deux balises lumineuses au bord de la route
 };
@@ -147,7 +150,7 @@ const decoRng = createRng(11);
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = createGLTFLoader();
-const SEA_MODELS = [...ABYSS_MODELS, ...BEAST_MODELS];
+const SEA_MODELS = [...ABYSS_MODELS, ...BEAST_MODELS, ...LIFE_MODELS];
 const [kartAssets, ...seaGltfs] = await Promise.all([loadKartAssets(loader, url), ...SEA_MODELS.map((f) => loader.loadAsync(url(f + '.glb')))]);
 const gltfs = Object.fromEntries(SEA_MODELS.map((f, n) => [f, seaGltfs[n]]));
 
@@ -221,7 +224,24 @@ const seabed = (() => {
 }
 
 // tube de verre de la boucle du fond, lueurs dans le gouffre
-createGlassTube({ scene, track, rng: decoRng, depth: TUNING.abyss, colors: { glass: LOOK.glass, rib: '#3b5a6a', ribGlow: '#0a1a22', ribLamp: '#9ff7ff', glows: ['#5ff2ff', '#ff7ad8', '#b0ff6a', '#ffd76a', '#7fa8ff'] } });
+// vrille (pour de faux) : dans le tube, le kart fait un tour complet le long du verre ;
+// la caméra tourne avec lui, c'est le monde qui tourne à l'écran (la course ne change pas)
+const VR0 = track.at(SPIRAL_PTS + 3, 30), VRN = Math.round(TUNING.spinLen / track.step);
+const spinAxis = new THREE.Vector3(), spinC = new THREE.Vector3(), spinQ = new THREE.Quaternion();
+/** Angle de la vrille (0 à 2π) pour un kart à l'échantillon idx + f ; 0 hors de la vrille. */
+function spinAngle(idx, f) {
+  const u = ((idx - VR0 + N) % N + f) / VRN;
+  return u > 0 && u < 1 ? Math.PI * 2 * u * u * (3 - 2 * u) : 0;
+}
+/** Prépare la rotation de la vrille autour de l'axe du tube à l'échantillon idx. */
+function spinAround(idx, phi) {
+  const a = track.ang[idx];
+  spinAxis.set(Math.sin(a), 0, Math.cos(a));
+  spinC.set(track.cx[idx], track.hill[idx] + TUNING.spinR, track.cz[idx]);
+  spinQ.setFromAxisAngle(spinAxis, phi);
+}
+const spinRot = (v) => v.sub(spinC).applyQuaternion(spinQ).add(spinC);
+createGlassTube({ scene, track, rng: decoRng, depth: TUNING.abyss, spin: { i0: VR0, n: VRN }, colors: { spin: ['#ff7ad8', '#ffd76a', '#5ff2ff'], glass: LOOK.glass, rib: '#3b5a6a', ribGlow: '#0a1a22', ribLamp: '#9ff7ff', glows: ['#5ff2ff', '#ff7ad8', '#b0ff6a', '#ffd76a', '#7fa8ff'] } });
 
 // ---------- Surface de la mer et ponton ----------
 const surfaceTop = new THREE.Mesh(
@@ -288,7 +308,8 @@ scene.add(surfaceTop, surfaceUnder);
       const tx = Math.sin(track.ang[l.i]), tz = Math.cos(track.ang[l.i]);
       const k = l.s * Math.sign(-track.nx[l.i] * tz + track.nz[l.i] * tx); // (vers l'extérieur de la route)
       const tilt = tmpQ.setFromAxisAngle(tmpV.set(tx, 0, tz), 0.55 * k);
-      beams.setMatrixAt(nb++, tmpM.compose(tmpV.set(l.hx, l.hy, l.hz), tilt, tmpS.setScalar(1)));
+      const len = Math.min(1, (SURF - 3 - l.hy) / 34); // (le faisceau ne sort pas de l'eau)
+      if (len > 0.25) beams.setMatrixAt(nb++, tmpM.compose(tmpV.set(l.hx, l.hy, l.hz), tilt, tmpS.set(1, len, 1)));
     }
   });
   beams.count = nb;
@@ -364,6 +385,19 @@ const fx = (() => {
     vents: [vent(SPIRAL_PTS + 2, 25, 3), vent(SPIRAL_PTS + 2, 62, -3)],
     plankFrom: track.at(1, 30), plankTo: track.at(SPIRAL_PTS - 1, 20),
     colors: { vent: '#2a2622', vent2: '#3a332c', ventTop: '#4a2a1a', ventGlow: '#ff7a2a', ventEmissive: '#0c0806', grate: '#2b3a40', grateRim: '#ffb347', plankDim: '#1d4f8a', plankLit: '#5ff2ff' },
+  });
+})();
+// la vie autour : mouettes, crabes, oiseaux et bateau dehors ; orques et sous-marin dessous
+const life = (() => {
+  const gp = POINTS.slice(SPIRAL_PTS);
+  const c = { x: gp.reduce((t, p) => t + p[0], 0) / gp.length, z: gp.reduce((t, p) => t + p[1], 0) / gp.length };
+  const r = gp.reduce((t, p) => t + Math.hypot(p[0] - c.x, p[1] - c.z), 0) / gp.length;
+  const ba = (40 * Math.PI) / 180;
+  return createLife({
+    scene, track, rng: decoRng, gltfs, surface: SURF,
+    boatAt: { x: Math.cos(ba) * 90, z: Math.sin(ba) * 90, yaw: 0.6 },
+    subC: { x: c.x, z: c.z, r: r * 0.5, y: 16 },
+    colors: { crab: '#e8673c', crabGlow: '#3a1208', boatHull: '#c8432f', boatCabin: '#f2efe6', boatGlass: '#9fd0e0', orcaGlow: '#10161c', subGlow: '#1a1a10', subLight: '#fff2b0' },
   });
 })();
 const inWreck = (x, z) => { const n = track.nearest(x, z); return n.d < track.wallAt + 14 && (n.i - wreck.i0 + N) % N <= (wreck.i1 - wreck.i0 + N) % N + 4; };
@@ -469,7 +503,7 @@ const game = {
   depth: 0, // 0 à la surface, 1 au fond (pour la caméra)
   wasUnder: false,
   events: { turbo: 0, mini: 0, pearl: 0, jump: 0, wall: 0, pass: 0, ready: 0, drift: 0 },
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0, geyserJumps: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0, geyserJumps: 0, gulls: 0, orcaCalls: 0, pings: 0, spins: 0 },
   passCd: 0,
   gaugePunch: 1,
   placePunch: 1,
@@ -769,6 +803,7 @@ function update(dt) {
   updateSquid(dt);
   deco.update(dt, game.t, camera.position, camera.position.y < SURF);
   updateBeasts(dt);
+  updateLife(dt);
   updateFx(dt);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
@@ -824,6 +859,15 @@ function update(dt) {
     game.finishT += dt;
     if (game.finishT > 3) showResults();
   }
+
+  // vrille : souffle et petite secousse en entrant
+  const inSpin = spinAngle(player.idx, player.f) > 0;
+  if (inSpin && !game.wasSpin && game.mode === 'race') {
+    snd.loop();
+    juice.shake(0.15);
+    game.stats.spins++;
+  }
+  game.wasSpin = inSpin;
 
   // plongée : « bloup » en passant sous la surface
   const under = player.y < SURF - 1.5;
@@ -893,6 +937,22 @@ function updateBeasts(dt) {
   }
   if (e.song) { snd.whale(); game.stats.whaleSongs++; }
   e.bite = e.song = 0;
+}
+
+const lifeIn = { x: 0, y: 0, z: 0, cx: 0, cz: 0, moving: false };
+function updateLife(dt) {
+  lifeIn.x = player.x; lifeIn.y = player.y; lifeIn.z = player.z; lifeIn.cx = camera.position.x; lifeIn.cz = camera.position.z; lifeIn.moving = player.speed > 2;
+  life.update(dt, game.t, lifeIn, camera.position.y < SURF);
+  const e = life.events;
+  if (e.takeoff) {
+    // envol des mouettes : cris, battements d'ailes et quelques plumes
+    snd.gulls(Math.min(3, e.takeoff));
+    for (const g of life.gulls) if (g.state === 1 && g.t === 0) particles.burst({ position: g.home, count: 6, colors: ['#ffffff', '#e8e8e8', '#cfd8dc'], speed: [1, 3], lift: 2, lifeTime: [0.6, 1.2], gravity: 2 });
+    game.stats.gulls += e.takeoff;
+  }
+  if (e.orca) { snd.orca(); game.stats.orcaCalls++; }
+  if (e.ping) { snd.ping(); game.stats.pings++; }
+  e.takeoff = e.orca = e.ping = 0;
 }
 
 const squidIn = { lap: 1, racing: false, dAhead: 999, aheadPoint: squidTargets };
@@ -1057,12 +1117,18 @@ function render() {
     tmpE.set(k.air ? -k.vy * 0.015 : -Math.atan(track.slopeAt(k.idx)), k.ang, roll, 'YXZ');
     k.mesh.rotation.copy(tmpE);
     k.mesh.scale.set(2 - k.squash, k.squash, 2 - k.squash);
+    const phi = spinAngle(k.idx, k.f);
+    if (phi) {
+      spinAround(k.idx, phi);
+      spinRot(k.mesh.position);
+      k.mesh.quaternion.premultiply(spinQ);
+    }
     const rig = k.rig;
     for (const w of rig.wheels.rear) w.rotation.x = k.roll;
     for (const w of rig.wheels.front) { w.rotation.x = k.roll; w.rotation.y = k.steer * 0.35; }
     if (rig.steer) rig.steer.rotation.z = -k.steer * 1.4;
     tmpQ.identity();
-    const s = 2.6 - Math.min(1.2, (k.y - track.groundAt(k.idx, k.f, k.lat)) * 0.3);
+    const s = phi > 0.4 && phi < 5.9 ? 0 : 2.6 - Math.min(1.2, (k.y - track.groundAt(k.idx, k.f, k.lat)) * 0.3);
     blobs.setMatrixAt(n, tmpM.compose(tmpV.set(k.x, 0.06 + track.groundAt(k.idx, k.f, k.lat), k.z), tmpQ, tmpS.set(s, 1, s * 1.3)));
   }
   blobs.instanceMatrix.needsUpdate = true;
@@ -1081,9 +1147,9 @@ function render() {
       const f = squid.focus(), r = params.num('r', 34), a = params.num('a', 0.6) + game.t * 0.05;
       camera.position.set(f.x + Math.sin(a) * r, f.y + params.num('y', 4), f.z + Math.cos(a) * r);
       camera.lookAt(f.x, f.y - 4, f.z);
-    } else if (params.get('view') === 'angler' || params.get('view') === 'whale') {
+    } else if (params.get('view') === 'angler' || params.get('view') === 'whale' || life.focus[params.get('view')]) {
       // caméra de contrôle : le poisson-lanterne ou la baleine (?r distance, ?a angle, ?y hauteur)
-      const o = params.get('view') === 'angler' ? beasts.angler.root : beasts.whale.root;
+      const o = params.get('view') === 'angler' ? beasts.angler.root : params.get('view') === 'whale' ? beasts.whale.root : life.focus[params.get('view')];
       const r = params.num('r', 40), a = params.num('a', 0.6);
       camera.position.set(o.position.x + Math.sin(a) * r, o.position.y + params.num('y', 2), o.position.z + Math.cos(a) * r);
       camera.lookAt(o.position.x, o.position.y, o.position.z);
@@ -1103,7 +1169,16 @@ function render() {
     camera.position.set(game.camX, game.camY + tall * 3, game.camZ);
     const ahead = 5 + tall * 6;
     tmpV2.set(player.x + Math.sin(game.camAng) * ahead, player.y + 1.2 - tall * 1.2, player.z + Math.cos(game.camAng) * ahead);
+    const phi = spinAngle(player.idx, player.f);
+    if (phi) {
+      // la caméra fait le tour avec le kart
+      spinAround(player.idx, phi);
+      spinRot(camera.position);
+      spinRot(tmpV2);
+      camera.up.set(0, 1, 0).applyQuaternion(spinQ);
+    }
     camera.lookAt(tmpV2);
+    camera.up.set(0, 1, 0);
   }
   // un adversaire qui frôle la caméra masquerait l'écran : on le cache un instant
   const pdx = player.x - camera.position.x, pdz = player.z - camera.position.z;
@@ -1229,6 +1304,8 @@ const loop = startGame({
     squid: squid.state(),
     deco: { n: deco.count(), seen: deco.seen() },
     beasts: beasts.state(),
+    life: life.state(),
+    spin: [VR0, VRN],
     wreckI: wreck.i0, geyserI: fx.geysers.map((g) => g.i),
     pilot: player.pilot, kart: player.kartType,
     ai: karts.slice(1).map((k) => ({ pilot: k.pilot, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
