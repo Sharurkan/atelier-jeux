@@ -3,6 +3,7 @@
 // - baleine à bosse qui tourne lentement au-dessus du circuit, chante quand elle passe au-dessus de nous ;
 // - forêt d'anguilles qui sortent du sable et ondulent des deux côtés de la route (1 draw call).
 import { THREE } from '@kit/three.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { prepare, farSight } from './abyssdeco.js';
 
 export const BEAST_MODELS = ['poisson-lanterne', 'baleine', 'anguille'];
@@ -98,7 +99,14 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     scene.add(root);
     const mixer = new THREE.AnimationMixer(g);
     if (m.animations[0]) { const a = mixer.clipAction(m.animations[0]); a.timeScale = 0.6; a.play(); }
-    return { root, mixer, th: rng.next() * Math.PI * 2, dir: 1, cd: 8, x: 0, z: 0 };
+    // baleineau : la baleine en petit, collé à sa mère (un peu en dessous, à côté de sa nageoire)
+    const baby = cloneSkinned(g);
+    baby.scale.setScalar(k * 0.32);
+    baby.position.set(-c.x * k * 0.32 + T.whaleSize * 0.32, -c.y * k * 0.32 - 7, -c.z * k * 0.32 + T.whaleSize * 0.08);
+    root.add(baby);
+    const babyMixer = new THREE.AnimationMixer(baby);
+    if (m.animations[0]) { const a = babyMixer.clipAction(m.animations[0]); a.timeScale = 1.1; a.play(); }
+    return { root, mixer, babyMixer, th: rng.next() * Math.PI * 2, dir: 1, cd: 8, x: 0, z: 0 };
   })();
 
   // ---------- Forêt d'anguilles (InstancedMesh, ondulation dans le shader) ----------
@@ -189,7 +197,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
       const sd = w.dir >= 0 ? 1 : -1;
       w.root.rotation.y = Math.atan2(-Math.sin(w.th) * sd, Math.cos(w.th) * sd); // (tangente au cercle, dans son sens)
       w.root.visible = under;
-      if (under) w.mixer.update(dt);
+      if (under) { w.mixer.update(dt); w.babyMixer.update(dt); }
       if (w.cd > 0) w.cd -= dt;
       const wx = w.x - pl.x, wz = w.z - pl.z;
       if (under && pl.racing && w.cd <= 0 && wx * wx + wz * wz < 50 * 50) {

@@ -165,14 +165,16 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   const SPEC = {
     pieuvre: { file: 'mer-pieuvre', anim: 'Idle_1', size: 8, count: 5 },
     meduse: { file: 'mer-meduse', anim: '100', size: 5, count: 10 },
-    raie: { file: 'mer-raie', anim: 'Swim_F_IP', size: 7, count: 4 },
+    raie: { file: 'mer-raie', anim: 'Swim_F_IP', size: 7, count: 8 },
     tortue: { file: 'mer-tortue', anim: 'Swim_cycle', size: 4, count: 3 },
     poissons: { file: 'mer-poissons', anim: 'Animation', size: 10, count: 5 },
     mosa: { file: 'mosasaure', anim: 'Nager', size: 18, count: 1 },
     mega: { file: 'megalodon', anim: 'Swim', size: 16, count: 1 },
+    requin: { file: 'megalodon', anim: 'Swim', size: 7, count: 4 }, // (le mégalodon en petit)
   };
   const models = {};
-  for (const [key, s] of Object.entries(SPEC)) models[key] = prepare(gltfs[s.file], s.anim);
+  const byFile = {};
+  for (const [key, s] of Object.entries(SPEC)) models[key] = byFile[s.file] ??= prepare(gltfs[s.file], s.anim);
   // méduses et pieuvres un peu lumineuses (on les voit dans le noir)
   models.meduse.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.jellyGlow); o.material.emissiveIntensity = 2.2; farSight(o.material, 0.35); } });
   models.pieuvre.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#5a1e16'); o.material.emissiveIntensity = 0.8; farSight(o.material, 0.55); } });
@@ -226,8 +228,9 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
     a.move = (t) => { a.x = p.x + Math.sin(t * 0.3) * 0.8; a.z = p.z + Math.cos(t * 0.27) * 0.8; a.y = h0 + ((t * sp) % span); a.ang = t * 0.1; };
   }
   for (let n = 0; n < SPEC.raie.count; n++) {
-    const a = make('raie'), p = beside(9, 16, true);
-    if (p) circle(a, p.x, p.z, 8, Math.min(top, p.y + 4), 0.1 * (n % 2 ? 1 : -1));
+    // (au-dessus du gouffre, elles glissent sous la route de verre)
+    const a = make('raie'), p = beside(4, 12, true);
+    if (p) circle(a, p.x, p.z, 9, Math.min(top, p.y + 3), 0.16 * (n % 2 ? 1 : -1));
   }
   for (let n = 0; n < SPEC.tortue.count; n++) {
     const a = make('tortue'), p = beside(8, 16, true);
@@ -236,6 +239,11 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   for (let n = 0; n < SPEC.poissons.count; n++) {
     const a = make('poissons'), p = beside(7, 14, true);
     if (p) circle(a, p.x, p.z, 5 + rng.next() * 4, Math.min(top, p.y + 3 + rng.next() * 5), (rng.next() < 0.5 ? -1 : 1) * (0.25 + rng.next() * 0.15));
+  }
+  for (let n = 0; n < SPEC.requin.count; n++) {
+    // requins : ils tournent vite à côté du tube, à hauteur des karts
+    const a = make('requin'), p = beside(14, 18, true);
+    if (p) circle(a, p.x, p.z, 8, track.hill[p.i] + 2 + rng.next() * 3, (n % 2 ? 1 : -1) * (0.45 + rng.next() * 0.2));
   }
   {
     // mosasaure : grand cercle au-dessus de la route en bas de la spirale

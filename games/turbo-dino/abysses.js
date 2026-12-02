@@ -20,6 +20,8 @@ import { createSquid } from './squid.js';
 import { createAbyssDeco, ABYSS_MODELS } from './abyssdeco.js';
 import { createBeasts, BEAST_MODELS } from './abyssbeasts.js';
 import { createGlassTube } from './abysstube.js';
+import { createWreck } from './abysswreck.js';
+import { createAbyssFx } from './abyssfx.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -345,12 +347,32 @@ const beasts = (() => {
     colors: { lure: '#9ff7ff', anglerSkin: '#6a2a24', whaleSkin: '#2c4258', eelGlow: '#0c2a1c', eels: ['#5fbf6a', '#9acd52', '#3f9f8a', '#c8b84a'] },
   });
 })();
+// épave géante que la route traverse (sur la remontée)
+const wreck = createWreck({
+  scene, track, rng: decoRng, i0: track.at(SPIRAL_PTS + 6, 10), len: 50,
+  colors: { wood: '#5a4632', wood2: '#4a3828', plank: '#6b5238', woodGlow: '#140d06', lamp: '#ffb347' },
+});
+// fumeurs noirs (cheminées qui sortent du gouffre) + geysers sur la route, plancton de la spirale
+const fx = (() => {
+  const vent = (pt, off, lat) => {
+    const i = track.at(pt, off);
+    const room = (sd) => track.clearance(track.cx[i] + track.nx[i] * sd * (track.wallAt + 9), track.cz[i] + track.nz[i] * sd * (track.wallAt + 9));
+    return { i, side: room(1) >= room(-1) ? 1 : -1, lat };
+  };
+  return createAbyssFx({
+    scene, track, rng: decoRng, depth: TUNING.abyss,
+    vents: [vent(SPIRAL_PTS + 2, 25, 3), vent(SPIRAL_PTS + 2, 62, -3)],
+    plankFrom: track.at(1, 30), plankTo: track.at(SPIRAL_PTS - 1, 20),
+    colors: { vent: '#2a2622', vent2: '#3a332c', ventTop: '#4a2a1a', ventGlow: '#ff7a2a', ventEmissive: '#0c0806', grate: '#2b3a40', grateRim: '#ffb347', plankDim: '#1d4f8a', plankLit: '#5ff2ff' },
+  });
+})();
+const inWreck = (x, z) => { const n = track.nearest(x, z); return n.d < track.wallAt + 14 && (n.i - wreck.i0 + N) % N <= (wreck.i1 - wreck.i0 + N) % N + 4; };
 // décor proche en modèles 3D (coraux, algues, épave, animaux)
 const deco = createAbyssDeco({
   scene, track, rng: decoRng, heightAt: seabedAt, gltfs, surface: SURF,
   colors: { coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
   deep: (i) => track.hill[i] < SURF - 10,
-  avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22 || Math.hypot(x - beasts.angler.x, z - beasts.angler.z) < 18,
+  avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22 || Math.hypot(x - beasts.angler.x, z - beasts.angler.z) < 18 || inWreck(x, z),
 });
 const strikePts = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
 /** Deux points de frappe sur la route devant le joueur : en face d'abord, puis de son côté, plus loin. */
@@ -447,7 +469,7 @@ const game = {
   depth: 0, // 0 à la surface, 1 au fond (pour la caméra)
   wasUnder: false,
   events: { turbo: 0, mini: 0, pearl: 0, jump: 0, wall: 0, pass: 0, ready: 0, drift: 0 },
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0, geyserJumps: 0 },
   passCd: 0,
   gaugePunch: 1,
   placePunch: 1,
@@ -747,6 +769,7 @@ function update(dt) {
   updateSquid(dt);
   deco.update(dt, game.t, camera.position, camera.position.y < SURF);
   updateBeasts(dt);
+  updateFx(dt);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
   if (game.mode === 'title') {
@@ -816,6 +839,42 @@ function update(dt) {
 
   playerFeedback();
   updateCamera(dt);
+}
+
+function updateFx(dt) {
+  fx.update(dt, game.t, player, three.renderer.domElement.height);
+  const R2 = fx.radius * fx.radius;
+  for (const g of fx.geysers) {
+    const dc = Math.hypot(g.x - camera.position.x, g.z - camera.position.z);
+    if (dc > 140) continue;
+    // fumée noire qui sort de la cheminée, bulles du geyser quand il jaillit
+    if (fxRng.next() < 0.5) particles.burst({ position: g.mouth, count: 1, colors: ['#0a0806', '#1a1410', '#2a2018'], speed: [0.5, 1.5], lift: 3, lifeTime: [1.5, 2.5], gravity: 1.5 });
+    if (g.on) {
+      fxPos.set(g.x, g.y + 0.3, g.z);
+      particles.burst({ position: fxPos, count: 4, colors: ['#ffffff', '#cfefff', '#9fdcff'], speed: [0.5, 2], lift: 9, lifeTime: [0.5, 1.1], gravity: 4 });
+      for (const k of karts) {
+        if (k.air || k.geyCd > 0) continue;
+        const dx = k.x - g.x, dz = k.z - g.z;
+        if (dx * dx + dz * dz > R2) continue;
+        // le jet soulève le kart
+        k.air = true;
+        k.vy = 9.5;
+        k.squash = 1.3;
+        k.geyCd = 1;
+        if (k.player) {
+          snd.bloop();
+          juice.shake(0.25);
+          game.stats.geyserJumps++;
+        }
+      }
+    }
+  }
+  for (const k of karts) if (k.geyCd > 0) k.geyCd -= dt;
+  if (fx.events.jet) {
+    const g = fx.events.jetAt;
+    if (Math.hypot(g.x - player.x, g.z - player.z) < 50) snd.bloop();
+    fx.events.jet = 0;
+  }
 }
 
 const beastIn = { x: 0, z: 0, cx: 0, cz: 0, idx: 0, racing: false };
@@ -1110,6 +1169,7 @@ function render() {
   camera.position.x += o.x * 0.02;
   camera.position.y += o.y * 0.02;
   squid.render(camera);
+  wreck.render(camera);
   sky.render(camera, game.t, 0, scene.fog.color, under ? 1 : 0);
   three.render();
   camera.position.x -= o.x * 0.02;
@@ -1169,6 +1229,7 @@ const loop = startGame({
     squid: squid.state(),
     deco: { n: deco.count(), seen: deco.seen() },
     beasts: beasts.state(),
+    wreckI: wreck.i0, geyserI: fx.geysers.map((g) => g.i),
     pilot: player.pilot, kart: player.kartType,
     ai: karts.slice(1).map((k) => ({ pilot: k.pilot, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),
