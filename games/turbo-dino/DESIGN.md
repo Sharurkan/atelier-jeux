@@ -102,7 +102,7 @@ Synthèse douce, aucun fichier : tout passe par un passe-bas (6,5 kHz) et un com
 - [x] 4. Juice + sons
 - [x] 5. Habillage : titre, fin de partie, record, consignes
 - [x] 6. Mobile / tablette vérifié (`--mobile`)
-- [ ] 7. Assets externes crédités et optimisés (`npm run poids`) : crédités, mais 28,6 Mo pour un budget de 25 Mo (mer-poissons.glb 3,9 Mo, megalodon.glb 3,2 Mo, supertuxkart-sfx.mp3 1,9 Mo, arbres.webp 1,3 Mo)
+- [x] 7. Assets externes crédités et optimisés (`npm run poids`) : 24,6 Mo pour un budget de 25 Mo (mégalodon sans les textures inutilisées + compression meshopt 3,2 → 0,8 Mo ; poissons en meshopt 3,9 → 2,3 Mo)
 - [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
 - [x] 10. Publié (en ligne sur GitHub Pages)
