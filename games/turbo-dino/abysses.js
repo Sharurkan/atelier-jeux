@@ -24,6 +24,7 @@ import { createWreck } from './abysswreck.js';
 import { createAbyssFx } from './abyssfx.js';
 import { createLife, LIFE_MODELS } from './abysslife.js';
 import { createRampNeon, createSpinRibbon } from './abyssneon.js';
+import { createWow } from './abysswow.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -418,10 +419,25 @@ const inWreck = (x, z) => { const n = track.nearest(x, z); return n.d < track.wa
 // décor proche en modèles 3D (coraux, algues, épave, animaux)
 const deco = createAbyssDeco({
   scene, track, rng: decoRng, heightAt: seabedAt, gltfs, surface: SURF,
-  colors: { fluo: ['#ff1fc8', '#00f0ff', '#7dff1f', '#ffe000', '#ff5a00', '#8a3fff'], coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
+  colors: { fluo: ['#e4ff3a', '#9dff4f', '#ffffff', '#f6ff9a', '#c8ff1f', '#eafff0'], coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
   deep: (i) => track.hill[i] < SURF - 10,
   avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22 || Math.hypot(x - beasts.angler.x, z - beasts.angler.z) < 18 || inWreck(x, z),
 });
+// les « wow » de la balade : requin géant, pieuvre géante sur le tube, méduses, tornade de poissons, squelette de baleine
+const wow = (() => {
+  /** Un point à lat m de la route, du côté opposé au mont (dehors). */
+  const outside = (i, lat) => {
+    const s = Math.hypot(track.cx[i] + track.nx[i], track.cz[i] + track.nz[i]) > Math.hypot(track.cx[i], track.cz[i]) ? 1 : -1;
+    return { x: track.cx[i] + track.nx[i] * s * lat, z: track.cz[i] + track.nz[i] * s * lat, yaw: track.ang[i] };
+  };
+  return createWow({
+    scene, track, rng: decoRng, gltfs, heightAt: seabedAt,
+    sharkI: track.at(SPIRAL_PTS + 2, 0), octoI: track.at(SPIRAL_PTS + 2, 90),
+    jellyFrom: track.at(3, 0), jellyTo: track.at(SPIRAL_PTS - 1, 0),
+    fishAt: outside(track.at(SPIRAL_PTS + 5, 20), 30), boneAt: outside(track.at(SPIRAL_PTS - 2, 30), 32),
+    colors: { shark: '#9fd8ff', octo: '#ff4fd8', jellies: ['#e4ff3a', '#ffffff', '#9dff4f', '#7ff7ff'], fish: '#dff4ff', bone: '#e8f0e0', boneGlow: '#d8ff7a' },
+  });
+})();
 const strikePts = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
 /** Deux points de frappe sur la route devant le joueur : en face d'abord, puis de son côté, plus loin. */
 function squidTargets() {
@@ -517,7 +533,7 @@ const game = {
   depth: 0, // 0 à la surface, 1 au fond (pour la caméra)
   wasUnder: false,
   events: { turbo: 0, mini: 0, pearl: 0, jump: 0, wall: 0, pass: 0, ready: 0, drift: 0 },
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0, geyserJumps: 0, gulls: 0, orcaCalls: 0, pings: 0, spins: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0, geyserJumps: 0, gulls: 0, orcaCalls: 0, pings: 0, spins: 0, bigShark: 0 },
   passCd: 0,
   gaugePunch: 1,
   placePunch: 1,
@@ -818,6 +834,8 @@ function update(dt) {
   deco.update(dt, game.t, camera.position, camera.position.y < SURF);
   updateBeasts(dt);
   updateLife(dt);
+  wow.update(dt, game.t, camera.position, beastIn, camera.position.y < SURF);
+  if (wow.events.shark) { snd.mosa(0.6); juice.shake(0.2); game.stats.bigShark++; wow.events.shark = 0; }
   updateFx(dt);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
@@ -1165,9 +1183,9 @@ function render() {
       const f = squid.focus(), r = params.num('r', 34), a = params.num('a', 0.6) + game.t * 0.05;
       camera.position.set(f.x + Math.sin(a) * r, f.y + params.num('y', 4), f.z + Math.cos(a) * r);
       camera.lookAt(f.x, f.y - 4, f.z);
-    } else if (params.get('view') === 'angler' || params.get('view') === 'whale' || life.focus[params.get('view')]) {
+    } else if (params.get('view') === 'angler' || params.get('view') === 'whale' || life.focus[params.get('view')] || wow.focus[params.get('view')]) {
       // caméra de contrôle : le poisson-lanterne ou la baleine (?r distance, ?a angle, ?y hauteur)
-      const o = params.get('view') === 'angler' ? beasts.angler.root : params.get('view') === 'whale' ? beasts.whale.root : life.focus[params.get('view')];
+      const o = params.get('view') === 'angler' ? beasts.angler.root : params.get('view') === 'whale' ? beasts.whale.root : life.focus[params.get('view')] ?? wow.focus[params.get('view')];
       const r = params.num('r', 40), a = params.num('a', 0.6);
       camera.position.set(o.position.x + Math.sin(a) * r, o.position.y + params.num('y', 2), o.position.z + Math.cos(a) * r);
       camera.lookAt(o.position.x, o.position.y, o.position.z);
@@ -1323,6 +1341,7 @@ const loop = startGame({
     deco: { n: deco.count(), seen: deco.seen() },
     beasts: beasts.state(),
     life: life.state(),
+    wow: wow.state(),
     spin: [VR0, VRN],
     wreckI: wreck.i0, geyserI: fx.geysers.map((g) => g.i),
     pilot: player.pilot, kart: player.kartType,

@@ -58,7 +58,8 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     const fx = (track.cx[i] - x) / Math.abs(lat) - (tx / tl) * 0.8, fz = (track.cz[i] - z) / Math.abs(lat) - (tz / tl) * 0.8;
     root.rotation.y = Math.atan2(fx, fz);
     scene.add(root);
-    g.traverse((o) => { if (o.isMesh) glowSkin(o.material, '#ff7a5c', 0.3, 0.5); });
+    // mode « esprit » : corps sombre et presque transparent, contour lumineux bleu-vert (comme la baleine)
+    g.traverse((o) => { if (o.isMesh) { o.material.color.multiplyScalar(0.35); o.material.transparent = true; o.material.opacity = 0.82; glowSkin(o.material, '#6ff7e8', 0.14, 0.12, 3); } });
     const mixer = new THREE.AnimationMixer(g);
     const clip = (n) => m.animations.find((a) => a.name.endsWith(n));
     const idle = mixer.clipAction(clip('Defualt') ?? m.animations[0]);
@@ -93,7 +94,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     const c = m.box.getCenter(new THREE.Vector3());
     g.scale.setScalar(k);
     g.position.set(-c.x * k, -c.y * k, -c.z * k);
-    g.traverse((o) => { if (o.isMesh) glowSkin(o.material, '#7fc8ff', 0.3, 0.35); });
+    g.traverse((o) => { if (o.isMesh) glowSkin(o.material, '#7fc8ff', 0.14, 0.35, 2.4); });
     const root = new THREE.Group();
     root.add(g);
     scene.add(root);
@@ -180,7 +181,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
         a.pend = 0.45; // (la gueule se referme)
       }
       if (a.pend >= 0 && (a.pend -= dt) < 0) events.bite = 1;
-      const dx = a.x - pl.cx, dz = a.z - pl.cz, near = dx * dx + dz * dz < 200 * 200;
+      const dx = a.x - pl.cx, dz = a.z - pl.cz, near = dx * dx + dz * dz < 320 * 320;
       a.root.visible = under && near;
       if (a.root.visible) a.mixer.update(dt);
 

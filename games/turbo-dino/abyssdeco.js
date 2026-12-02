@@ -6,7 +6,7 @@ import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { paint, mergeGeometries } from './models.js';
 
-const SHOW = 220;
+const SHOW = 320;
 const MAX_CALLS = 12; // draw calls des animaux affichés en même temps, au plus (les plus proches d'abord)
 export const ABYSS_MODELS = ['mer-corail', 'mer-algue', 'mer-epave', 'mer-pieuvre', 'mer-meduse', 'mer-raie', 'mer-tortue', 'mer-poissons', 'mosasaure', 'megalodon'];
 
@@ -23,7 +23,7 @@ export function farSight(mat, k) {
  * Peau « fluo » : contour lumineux (plus fort sur les bords, face à la caméra) + brouillard allégé (k).
  * On voit la silhouette de l'animal de loin dans le noir.
  */
-export function glowSkin(mat, rim, k = 0.3, base = 0.25) {
+export function glowSkin(mat, rim, k = 0.3, base = 0.25, str = 1.6) {
   const c = new THREE.Color(rim);
   mat.emissive = c.clone().multiplyScalar(base);
   mat.onBeforeCompile = (sh) => {
@@ -35,9 +35,9 @@ export function glowSkin(mat, rim, k = 0.3, base = 0.25) {
 uniform vec3 uRim;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float rimF = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-  totalEmissiveRadiance += uRim * (pow(rimF, 2.0) * 1.6);`);
+  totalEmissiveRadiance += uRim * (pow(rimF, 2.0) * ${str.toFixed(2)});`);
   };
-  mat.customProgramCacheKey = () => 'rim' + k + rim;
+  mat.customProgramCacheKey = () => 'rim' + k + rim + str;
 }
 
 /** Matériaux Lambert (texture couleur gardée), mesure dans la pose animée. */
@@ -223,7 +223,7 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
 
   // ---------- Animaux ----------
   const SPEC = {
-    pieuvre: { file: 'mer-pieuvre', anim: 'Idle_1', size: 17, count: 5 },
+    pieuvre: { file: 'mer-pieuvre', anim: 'Idle_1', size: 14, count: 5 },
     meduse: { file: 'mer-meduse', anim: '100', size: 5, count: 10 },
     raie: { file: 'mer-raie', anim: 'Swim_F_IP', size: 7, count: 8 },
     tortue: { file: 'mer-tortue', anim: 'Swim_cycle', size: 4, count: 3 },
@@ -232,13 +232,19 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
     mega: { file: 'megalodon', anim: 'Swim', size: 16, count: 1 },
     requin: { file: 'megalodon', anim: 'Swim', size: 7, count: 4 }, // (le mégalodon en petit)
   };
+  // pieuvre : les yeux et un bec du modèle sont mal accrochés (loin du corps) : ils faussaient sa taille (elle était minuscule)
+  {
+    const drop = [];
+    gltfs['mer-pieuvre'].scene.traverse((o) => { if (o.isMesh && (o.material?.name === 'Eyes' || o.name === 'Object_19')) drop.push(o); });
+    for (const o of drop) o.removeFromParent();
+  }
   const models = {};
   const byFile = {};
   for (const [key, s] of Object.entries(SPEC)) models[key] = byFile[s.file] ??= prepare(gltfs[s.file], s.anim);
   // méduses et pieuvres un peu lumineuses (on les voit dans le noir)
   // tous les animaux ont un contour fluo de leur couleur : on les voit de loin dans le noir
-  const RIM = { meduse: [colors.jellyGlow, 0.6], pieuvre: ['#ff4fd8', 0.55], raie: ['#4ff2ff', 0.25], tortue: ['#9dff6a', 0.25], poissons: ['#ffd84f', 0.3], mosa: ['#7f9fff', 0.25], mega: ['#ff8a4f', 0.25] };
-  for (const [key, [rim, base]] of Object.entries(RIM)) models[key].scene.traverse((o) => { if (o.isMesh) glowSkin(o.material, rim, 0.28, base); });
+  const RIM = { meduse: [colors.jellyGlow, 0.6], pieuvre: ['#ff4fd8', 0.9], raie: ['#4ff2ff', 0.25], tortue: ['#9dff6a', 0.25], poissons: ['#ffd84f', 0.3], mosa: ['#7f9fff', 0.25], mega: ['#ff8a4f', 0.25] };
+  for (const [key, [rim, base]] of Object.entries(RIM)) models[key].scene.traverse((o) => { if (o.isMesh) glowSkin(o.material, rim, 0.14, base, 2.4); });
 
   const all = [];
   const make = (key) => {
@@ -276,10 +282,10 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   };
   const top = surface - 3;
   for (let n = 0; n < SPEC.pieuvre.count; n++) {
-    const a = make('pieuvre'), p = beside(7, 14);
+    const a = make('pieuvre'), p = beside(10, 16);
     if (!p) continue;
     const look = Math.atan2(track.cx[p.i] - p.x, track.cz[p.i] - p.z);
-    a.move = (t) => { a.x = p.x; a.z = p.z; a.y = p.y + 5 + Math.sin(t * 0.8 + n) * 0.6; a.ang = look; };
+    a.move = (t) => { a.x = p.x; a.z = p.z; a.y = p.y + 8 + Math.sin(t * 0.8 + n) * 0.6; a.ang = look; };
   }
   for (let n = 0; n < SPEC.meduse.count; n++) {
     const a = make('meduse'), p = beside(1, 14, true);
