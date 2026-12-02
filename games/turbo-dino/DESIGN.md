@@ -118,6 +118,7 @@ Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`,
 - [x] Écran de choix de la map
 - [x] Circuit jouable (ponton, spirale, fond, remontée), 3 tours, vérifié (captures, mobile, 0 erreur)
 - [x] Calmar géant (`squid.js`) : tour 1 il plane au loin, yeux qui brillent ; tour 2 il traverse au-dessus de la route juste devant le joueur ; tour 3 en haut d'un pic rocheux au bord de la route, deux coups de tentacule sur la route devant le joueur (en face, puis de son côté : un kart touché fait un bond et ralentit), nuage d'encre. Tests : `?lap=2|3&at=582` (départ 220 m avant lui), `?view=squid`.
+- [x] Décor proche en vrais modèles 3D (`abyssdeco.js`, modèles déjà dans le jeu, 0 Mo de plus) : 120 coraux et 120 algues qui ondulent (1 draw call chacun), épave de 38 m, pieuvres, méduses, raies, tortues, bancs de poissons, mosasaure, mégalodon répartis le long de la route profonde. Animaux affichés à moins de 80 m, les plus proches d'abord, 10 draw calls au plus. Le lointain reste en code. Budget poids : 25 Mo **par map** (validé par Bryan).
 - [ ] Les 6 moments
 - [ ] Test en famille
 

@@ -17,6 +17,7 @@ import { createSky } from './sky.js';
 import { snd } from './sounds.js';
 import { createMapButton } from './maps.js';
 import { createSquid } from './squid.js';
+import { createAbyssDeco, ABYSS_MODELS } from './abyssdeco.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -137,7 +138,9 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const decoRng = createRng(11);
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
-const kartAssets = await loadKartAssets(createGLTFLoader(), url);
+const loader = createGLTFLoader();
+const [kartAssets, ...seaGltfs] = await Promise.all([loadKartAssets(loader, url), ...ABYSS_MODELS.map((f) => loader.loadAsync(url(f + '.glb')))]);
+const gltfs = Object.fromEntries(ABYSS_MODELS.map((f, n) => [f, seaGltfs[n]]));
 
 // ---------- Fond de la mer ----------
 // Grande grille à couleurs de sommets : mont sous-marin au centre, dunes ailleurs,
@@ -251,6 +254,13 @@ const squid = (() => {
   const zone = { x: track.cx[i], z: track.cz[i], rockDist };
   return createSquid({ scene, colors: LOOK.squid, zone, outward, rockY: seabedAt(zone.x + outward.x * rockDist, zone.z + outward.z * rockDist) - 1 });
 })();
+// décor proche en modèles 3D (coraux, algues, épave, animaux)
+const deco = createAbyssDeco({
+  scene, track, rng: decoRng, heightAt: seabedAt, gltfs, surface: SURF,
+  colors: { coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
+  deep: (i) => track.hill[i] < SURF - 10,
+  avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22,
+});
 const strikePts = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
 /** Deux points de frappe sur la route devant le joueur : en face d'abord, puis de son côté, plus loin. */
 function squidTargets() {
@@ -644,6 +654,7 @@ function update(dt) {
   game.t += dt;
   for (const c of pearls) if (!c.active && (c.t -= dt) <= 0) c.active = true;
   updateSquid(dt);
+  deco.update(dt, game.t, camera.position, camera.position.y < SURF);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
   if (game.mode === 'title') {
@@ -1040,6 +1051,7 @@ const loop = startGame({
     stats: game.stats,
     trackLength: Math.round(track.length),
     squid: squid.state(),
+    deco: { n: deco.count(), seen: deco.seen() },
     pilot: player.pilot, kart: player.kartType,
     ai: karts.slice(1).map((k) => ({ pilot: k.pilot, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),
