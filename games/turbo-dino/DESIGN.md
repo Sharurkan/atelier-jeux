@@ -107,6 +107,20 @@ Synthèse douce, aucun fichier : tout passe par un passe-bas (6,5 kHz) et un com
 - [ ] 9. Test en famille (`/retours`)
 - [x] 10. Publié (en ligne sur GitHub Pages)
 
+## Map « Abysses » (2e map, `abysses.js`)
+Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`, liste dans `maps.js`), puis pilote et kart. Chaque map est un module chargé à la demande : les fichiers de l'île ne sont pas téléchargés pour les Abysses. `?map=ile|abysses` saute l'écran ; en mode test, l'île par défaut. Bouton « Changer de map » sur le titre et l'écran de fin.
+- **Départ** : ponton au soleil au sommet d'un mont sous-marin (route à 37 m, surface à 36 m, fond à 0). La route plonge en spirale (270°) autour du mont, la lumière s'éteint petit à petit.
+- **Fond** : grande boucle en goutte dans le noir, tremplin, puis remontée en ligne droite vers le ponton (~1 180 m).
+- **Lumière** : brouillard bleu puis noir selon la profondeur, phares du joueur (SpotLight), balises cyan et jaunes le long des murs, bulles derrière le kart.
+- **Perles** à la place des bonbons (même rôle : 3 perles = 1 turbo). Record à part (`bestTime-abysses`).
+- Course partagée avec l'île en copiant la logique de kart (`updateKart`, IA, HUD) : à garder alignée si on change la conduite.
+- **À venir** : calmar géant (star : yeux qui brillent au loin au tour 1, approche au tour 2, s'enroule sur un rocher et frappe la route au tour 3 ; base possible : `tentacles.js`), poisson-lanterne géant, baleine au-dessus du circuit, forêt d'anguilles, épave à traverser, fumeurs noirs avec geysers de bulles qui font sauter, plancton bleu qui s'allume au passage. Tout dessiné en code (budget 25 Mo).
+- [x] Écran de choix de la map
+- [x] Circuit jouable (ponton, spirale, fond, remontée), 3 tours, vérifié (captures, mobile, 0 erreur)
+- [ ] Calmar géant
+- [ ] Les 6 moments
+- [ ] Test en famille
+
 ## Retours de test
 > Rempli par `/retours`.
 

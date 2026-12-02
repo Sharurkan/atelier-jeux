@@ -38,6 +38,7 @@ import { createSky } from './sky.js';
 import { createVisit } from './visit.js';
 import { snd } from './sounds.js';
 import { createTubeBreach } from './breach.js';
+import { createMapButton } from './maps.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -1566,6 +1567,7 @@ function drawSpeedLines(a) {
   speedCtx.globalAlpha = 1;
 }
 let lastCenter = '';
+const showMapBtn = createMapButton();
 // sous l'eau : voile bleuté et lueurs qui ondulent par-dessus la 3D (on se sent dans l'eau, sans cacher le bout du tuyau)
 const waterTint = document.createElement('div');
 waterTint.className = 'td-water';
@@ -1795,6 +1797,7 @@ function render() {
     : game.mode === 'race' && game.raceTime < 0.8 ? '<span class="td-count go">Partez !</span>'
     : game.mode === 'finish' ? `<span class="td-count go">Arrivée !</span>` : '';
   syncVisitButton();
+  showMapBtn(!visit.on && ((game.mode === 'title' && !picker.open) || game.mode === 'results'));
   if ((game.mode === 'title' && !visit.on) !== creditsShown) {
     creditsShown = game.mode === 'title' && !visit.on;
     credits.style.display = creditsShown ? '' : 'none';

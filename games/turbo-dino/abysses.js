@@ -1,0 +1,981 @@
+// Turbo Dino, map « Abysses » : départ sur un ponton au soleil, la route plonge en spirale autour
+// d'un mont sous-marin jusqu'au fond de l'océan, fait une grande boucle dans le noir et remonte au ponton.
+// Le calmar géant et les créatures viendront ensuite (voir DESIGN.md, section Abysses).
+// Même course que l'île (gaz auto, turbo, karts et pilotes), décor tout dessiné en code.
+import {
+  startGame, createUI, createTouchControls, input, isTouch, juice, rng, fxRng, createRng, params, pickLook,
+  applyPalette, store, damp, clamp,
+} from '@kit/index.js';
+import { THREE, createThree, createParticles3D, createGLTFLoader } from '@kit/three.js';
+import '@kit/ui.css';
+import './style.css';
+import { buildTrack } from './track.js';
+import { blobTexture, paint, mergeGeometries } from './models.js';
+import { PILOTES, KARTS, loadKartAssets, buildKart, setKartTime } from './karts.js';
+import { createPicker } from './picker.js';
+import { createSky } from './sky.js';
+import { snd } from './sounds.js';
+import { createMapButton } from './maps.js';
+
+// ---------- Réglages ----------
+const TUNING = {
+  laps: 3,
+  countdown: 3,
+  vmax: 30,
+  vBoost: 40,
+  accel: 15,
+  turn: 1.85,
+  steerResp: 9,
+  assist: 0.9,
+  gravity: 32,
+  rampLift: 0.3,
+  kartRadius: 1.1,
+  turboTime: 1.3,
+  gaugeMax: 3,
+  pearlFill: 0.34, // part de segment par perle (3 perles = 1 turbo)
+  pearlRespawn: 5,
+  padBoost: 0.9,
+  drift1: 0.7,
+  drift2: 1.5,
+  mini1: 0.45,
+  mini2: 0.9,
+  aiBase: [0.86, 0.9, 0.93, 0.96],
+  aiLap3: 0.04,
+  rubber: 0.6,
+  rubberMax: 0.14,
+  camDist: 6.4,
+  camHeight: 3.3,
+  fov: 62,
+  fovBoost: 14,
+  fovSpeed: 6,
+  speedLines: 0.7,
+  surface: 36, // hauteur de la surface de la mer (le fond est à 0)
+  pontoon: 37, // hauteur de la route sur le ponton
+  headlight: 70, // intensité des phares (au fond)
+  beaconStep: 9, // m entre deux balises lumineuses au bord de la route
+};
+
+// ---------- Palette ----------
+const LOOKS = {
+  abysses: {
+    palette: { bg: '#04101f', fg: '#e8f6ff', primary: '#ff6b4a', secondary: '#ffd23f', accent: '#2fd4ff', danger: '#7a2a4a', muted: '#1d4466' },
+    // surface : ciel d'été au-dessus de la mer
+    sky: '#9fdcf2', skyMid: '#c9ecf7', skyTop: '#2f86c8', sunColor: '#fff6d8', sunDir: [0.4, 0.55, 0.7], cloud: '#ffffff', cloudShade: '#bcd6e6',
+    lavaSkyMid: '#000000', lavaSkyTop: '#000000', lava: '#000000', lavaCloud: '#000000', lavaCloudShade: '#000000',
+    // eau : de la surface au fond
+    shallow: '#1f7fb0', mid: '#0b3a66', deep: '#020a18', surfaceTop: '#2fa3cf', surfaceUnder: '#7fd8f0',
+    // route et circuit (track.js)
+    road: '#c9b28f', roadMark: '#efe2c8', kerbA: '#2fd4ff', kerbB: '#e8f6ff', wallA: '#2a4a5e', wallB: '#4f7d8f',
+    ramp: '#2a4a5e', pad: '#2fd4ff', line: '#e8f6ff', lineDark: '#04101f', bank: '#3b4f5a', bridge: '#3b4f5a', bridgeDark: '#22323c',
+    trench: '#3b4f5a', coping: '#4f6670', water: '#1f7fb0', deepWater: '#0b3a66', glass: '#cdeffa', glassRoad: '#5fb4d6', glassLine: '#eaf8ff',
+    glassSeam: '#9fc7d6', rib: '#cfd9de', dike: '#3b4f5a', dikeTop: '#4f6670', flesh: '#9c2238', fleshDark: '#6a1428',
+    // fond de la mer
+    sand: '#8a8a78', sand2: '#5e6b6a', rock: '#2f3f48', rock2: '#46596a', deck: '#9a6a3c', deckDark: '#5a3a20',
+    pearl: '#fff4fa', pearlGlow: '#ffc2e0', beacon: '#2fd4ff', beacon2: '#ffd23f',
+    karts: ['#ff6b4a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
+    light: [1.7, 2.2],
+  },
+};
+const LOOK = pickLook(LOOKS);
+const PAL = applyPalette(LOOK.palette);
+
+// ---------- Circuit ----------
+// Mont sous-marin au centre (0, 0). Le ponton est au sommet (point 0, ligne d'arrivée).
+// 1) spirale qui descend en tournant (sens horaire) sur 270°, en s'écartant du centre ;
+// 2) grande boucle en goutte au fond, dans le quart libre ; 3) remontée en ligne droite vers le ponton.
+const SPIRAL_PTS = 9;
+function circuitPoints() {
+  const P = (r, deg) => [Math.round(r * Math.cos((deg * Math.PI) / 180)), Math.round(r * Math.sin((deg * Math.PI) / 180))];
+  const pts = [];
+  for (let k = 0; k < SPIRAL_PTS; k++) {
+    const t = k / (SPIRAL_PTS - 1);
+    pts.push(P(48 + 82 * t, 90 - 270 * t));
+  }
+  // vers le large, puis demi-tour au fond et retour (la goutte)
+  pts.push(P(185, 172), P(255, 170), P(320, 162), P(350, 145), P(330, 124), P(265, 112), P(195, 108), P(130, 104), P(80, 100));
+  return pts;
+}
+const POINTS = circuitPoints();
+const LAST = POINTS.length - 1;
+const TRACK_DEF = {
+  points: POINTS,
+  samples: 1300,
+  roadStyle: 'clair',
+  bridgeStyle: 'actuel',
+  width: 15,
+  wall: 1.6,
+  // ponton plat, descente en spirale jusqu'au fond, fond plat, remontée vers le ponton
+  elevation: [[0, TUNING.pontoon], [1, TUNING.pontoon, -12], [SPIRAL_PTS - 1, 0, 20], [SPIRAL_PTS + 4, 0], [LAST, TUNING.pontoon, 10], [0, TUNING.pontoon]],
+  ramps: [{ pt: SPIRAL_PTS + 1, off: 20, len: 14, h: 2.6 }],
+  pads: [{ pt: 0, off: 14, side: 1 }, { pt: 0, off: 14, side: -1 }, { pt: SPIRAL_PTS + 6, off: 0, side: 1 }, { pt: LAST - 1, off: 0, side: -1 }],
+  pearls: [[1, 30], [3, 0], [5, 10], [7, 0], [SPIRAL_PTS + 2, 0], [SPIRAL_PTS + 3, 20], [SPIRAL_PTS + 5, 0], [SPIRAL_PTS + 7, 0]],
+};
+
+// ---------- Mise en place ----------
+const three = createThree({ background: LOOK.sky, fog: [160, 520], shadows: false, far: 800, fov: TUNING.fov });
+const { scene, camera } = three;
+const ui = createUI();
+const sky = createSky({ scene, look: LOOK, horizon: scene.fog.color });
+const particles = createParticles3D(scene, { max: 1200, size: 0.35 });
+createTouchControls({ left: ['left'], right: ['action', 'right'], labels: { action: 'TURBO' } });
+
+const track = buildTrack(TRACK_DEF, LOOK);
+scene.add(track.group);
+const N = track.N;
+const SURF = TUNING.surface;
+
+const tmpV = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
+const tmpM = new THREE.Matrix4();
+const tmpQ = new THREE.Quaternion();
+const tmpS = new THREE.Vector3();
+const tmpE = new THREE.Euler();
+const fxPos = new THREE.Vector3();
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const decoRng = createRng(11);
+const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
+const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
+const kartAssets = await loadKartAssets(createGLTFLoader(), url);
+
+// ---------- Fond de la mer ----------
+// Grande grille à couleurs de sommets : mont sous-marin au centre, dunes ailleurs,
+// toujours sous la route (le talus de track.js fait les flancs sous la chaussée).
+const smooth = (t) => t * t * (3 - 2 * t);
+function noise2(x, z) {
+  return Math.sin(x * 0.031 + 1.7) * Math.cos(z * 0.027 - 0.4) + 0.5 * Math.sin(x * 0.083 - z * 0.061 + 2.1) + 0.25 * Math.cos(x * 0.17 + z * 0.13);
+}
+function seabedAt(x, z) {
+  const r = Math.hypot(x, z);
+  let h = -0.5 + noise2(x, z) * 0.8;
+  // mont sous-marin (sous le ponton et la spirale)
+  h = Math.max(h, (TUNING.pontoon - 3) * Math.pow(clamp((118 - r) / 76, 0, 1), 1.2) - 1.5);
+  // dunes et rochers loin de la route
+  const n = track.nearest(x, z);
+  const free = n.d - track.wallAt - track.hill[n.i] * 1.6;
+  if (free > 6) h += Math.min(9, (free - 6) * 0.06) * (0.6 + 0.4 * noise2(x * 1.7, z * 1.7));
+  // jamais au-dessus de la route (ni de ses bords)
+  if (n.d < track.wallAt + 4) h = Math.min(h, track.hill[n.i] - 0.6);
+  return h;
+}
+const seabed = (() => {
+  const S = 1100, R = 150, g = new THREE.PlaneGeometry(S, S, R, R).rotateX(-Math.PI / 2).translate(60, 0, 40);
+  const pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
+  const c = new THREE.Color(), a = new THREE.Color(LOOK.sand), b = new THREE.Color(LOOK.sand2), rk = new THREE.Color(LOOK.rock);
+  for (let v = 0; v < pos.count; v++) {
+    const x = pos.getX(v), z = pos.getZ(v), h = seabedAt(x, z);
+    pos.setY(v, h);
+    c.copy(a).lerp(b, 0.5 + 0.5 * noise2(x * 2.3, z * 2.3)).lerp(rk, clamp(h / 18, 0, 0.8));
+    cols.set([c.r, c.g, c.b], v * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lambert());
+  scene.add(m);
+  return m;
+})();
+// rochers épars sur le fond (1 draw call)
+{
+  const geo = paint(new THREE.DodecahedronGeometry(1, 0), LOOK.rock2);
+  const n = 160, mesh = new THREE.InstancedMesh(geo, lambert({ flatShading: true }), n);
+  let placed = 0;
+  for (let guard = 0; guard < 4000 && placed < n; guard++) {
+    const x = decoRng.range(-420, 520), z = decoRng.range(-460, 520);
+    const c = track.clearance(x, z) - track.wallAt;
+    if (c < 6) continue;
+    const s = decoRng.range(1.2, 5.5);
+    tmpQ.setFromEuler(tmpE.set(decoRng.range(0, 3), decoRng.range(0, 3), 0));
+    mesh.setMatrixAt(placed++, tmpM.compose(tmpV.set(x, seabedAt(x, z) + s * 0.3, z), tmpQ, tmpS.set(s, s * decoRng.range(0.5, 1), s)));
+  }
+  mesh.count = placed;
+  mesh.computeBoundingSphere();
+  scene.add(mesh);
+}
+
+// ---------- Surface de la mer et ponton ----------
+const surfaceTop = new THREE.Mesh(
+  new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2).translate(0, SURF, 0),
+  new THREE.MeshLambertMaterial({ color: LOOK.surfaceTop, transparent: true, opacity: 0.82, side: THREE.FrontSide, depthWrite: false }),
+);
+const surfaceUnder = new THREE.Mesh(
+  new THREE.PlaneGeometry(2400, 2400).rotateX(Math.PI / 2).translate(0, SURF, 0),
+  new THREE.MeshBasicMaterial({ color: LOOK.surfaceUnder, transparent: true, opacity: 0.55, depthWrite: false }),
+);
+scene.add(surfaceTop, surfaceUnder);
+// ponton : poteaux de bois sous la route du sommet, tant qu'elle est au-dessus de l'eau
+{
+  const parts = [];
+  for (let i = 0; i < N; i += 4) {
+    if (track.hill[i] < SURF - 0.5) continue;
+    for (const s of [1, -1]) {
+      const x = track.cx[i] + track.nx[i] * s * (track.wallAt + 0.4), z = track.cz[i] + track.nz[i] * s * (track.wallAt + 0.4);
+      const top = track.hill[i] + 1.1, bot = seabedAt(x, z) - 0.5;
+      parts.push(paint(new THREE.CylinderGeometry(0.28, 0.32, top - bot, 6).translate(x, (top + bot) / 2, z), LOOK.deck));
+    }
+  }
+  if (parts.length) scene.add(new THREE.Mesh(mergeGeometries(parts), lambert()));
+}
+
+// ---------- Balises lumineuses (on voit la route dans le noir) ----------
+const beacons = (() => {
+  const list = [];
+  const every = Math.max(1, Math.round(TUNING.beaconStep / track.step));
+  for (let i = 0; i < N; i += every) {
+    if (track.hill[i] > SURF - 2) continue; // (au soleil : pas besoin)
+    for (const s of [1, -1]) {
+      const l = s * (track.wallAt + 0.2);
+      list.push([track.cx[i] + track.nx[i] * l, track.hill[i] + 0.9, track.cz[i] + track.nz[i] * l, (i / every) % 4 === 0]);
+    }
+  }
+  const geo = new THREE.SphereGeometry(0.22, 8, 6);
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
+  const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+  const ca = new THREE.Color(LOOK.beacon), cb = new THREE.Color(LOOK.beacon2);
+  list.forEach(([x, y, z, gold], n) => {
+    mesh.setMatrixAt(n, tmpM.compose(tmpV.set(x, y, z), tmpQ.identity(), tmpS.setScalar(1)));
+    mesh.setColorAt(n, gold ? cb : ca);
+  });
+  mesh.computeBoundingSphere();
+  scene.add(mesh);
+  return mesh;
+})();
+
+// ---------- Ombres pastille ----------
+const blobMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false });
+const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, 5);
+blobs.frustumCulled = false;
+scene.add(blobs);
+
+// ---------- Karts ----------
+const choice = {
+  pilot: params.get('pilote') ?? store.get('pilote', PILOTES[0].id),
+  kart: params.get('kart') ?? store.get('kart', KARTS[0].id),
+};
+if (!PILOTES.some((p) => p.id === choice.pilot)) choice.pilot = PILOTES[0].id;
+if (!KARTS.some((k) => k.id === choice.kart)) choice.kart = KARTS[0].id;
+const karts = [0, 1, 2, 3, 4].map((n) => {
+  const mesh = new THREE.Group();
+  scene.add(mesh);
+  return {
+    n, name: '', player: n === 0, mesh, rig: null, pilot: '', kartType: '', roll: 0,
+    x: 0, z: 0, y: 0, vy: 0, ang: 0, speed: 0, steer: 0, idx: 0, lat: 0, f: 0, lap: 0,
+    air: false, wasRamp: false, boostT: 0, gauge: 0, driftT: 0, driftLvl: 0,
+    wallCd: 0, padCd: 0, turboCd: 0, factor: 1, pushX: 0, pushZ: 0, finished: false, time: 0,
+    ai: { lane: 0, laneTarget: 0, next: 0, base: 1 },
+    squash: 1, landed: 0,
+  };
+});
+const player = karts[0];
+
+// phares du joueur : une lampe qui éclaire la route devant lui (s'allume en descendant)
+const headlight = new THREE.SpotLight('#e8f6ff', 0, 75, 0.62, 0.55, 1);
+scene.add(headlight, headlight.target);
+
+// ---------- Perles (rangées en travers de la piste) ----------
+const pearls = [];
+for (const [pt, off] of TRACK_DEF.pearls) {
+  const i = track.at(pt, off);
+  for (let c = -2; c <= 2; c++) {
+    const lat = c * 2.6;
+    pearls.push({ x: track.cx[i] + track.nx[i] * lat, z: track.cz[i] + track.nz[i] * lat, y: 1 + track.height[i], active: true, t: 0, phase: c });
+  }
+}
+const pearlMesh = (() => {
+  const geo = mergeGeometries([paint(new THREE.SphereGeometry(0.55, 14, 10), LOOK.pearl), paint(new THREE.SphereGeometry(0.2, 8, 6).translate(-0.2, 0.25, 0.38), '#ffffff')]);
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), pearls.length);
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+})();
+// halo rose autour de chaque perle
+const pearlHalo = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: tex, color: LOOK.pearlGlow, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }), pearls.length);
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+})();
+
+// ---------- État ----------
+const game = {
+  mode: 'title',
+  t: 0,
+  count: 0,
+  raceTime: 0,
+  place: 5,
+  shownPlace: 5,
+  pearlsTaken: 0,
+  finishOrder: [],
+  finishT: 0,
+  best: store.get('bestTime-abysses', 0),
+  newBest: false,
+  camAng: 0,
+  camX: 0, camY: 0, camZ: 0,
+  fov: TUNING.fov,
+  depth: 0, // 0 à la surface, 1 au fond (pour la caméra)
+  wasUnder: false,
+  events: { turbo: 0, mini: 0, pearl: 0, jump: 0, wall: 0, pass: 0, ready: 0, drift: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99 },
+  passCd: 0,
+  gaugePunch: 1,
+  placePunch: 1,
+};
+
+function placeOnGrid() {
+  karts.forEach((k, r) => {
+    const slot = [3, 0, 1, 2, 4][r];
+    const i = (26 - slot * 5 + (params.test ? params.num('at', 0) : 0) + N) % N;
+    const lat = slot % 2 ? -3.2 : 3.2;
+    k.x = track.cx[i] + track.nx[i] * lat;
+    k.z = track.cz[i] + track.nz[i] * lat;
+    k.y = track.height[i]; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
+    k.idx = i; k.lat = lat; k.lap = 1; k.air = false; k.boostT = 0; k.gauge = 0;
+    k.driftT = 0; k.driftLvl = 0; k.finished = false; k.time = 0; k.pushX = k.pushZ = 0;
+    k.ai.lane = lat; k.ai.laneTarget = lat; k.ai.next = rng.range(2, 5);
+    k.ai.base = k.player ? 1 : TUNING.aiBase[r - 1];
+  });
+}
+
+function start() {
+  placeOnGrid();
+  for (const c of pearls) c.active = true;
+  game.mode = 'count';
+  game.count = params.test ? 1 : TUNING.countdown;
+  game.raceTime = 0;
+  game.pearlsTaken = 0;
+  game.finishOrder.length = 0;
+  game.newBest = false;
+  for (const key in game.stats) game.stats[key] = 0;
+  game.stats.minY = 99;
+  game.camAng = player.ang;
+  game.camX = player.x - Math.sin(player.ang) * TUNING.camDist;
+  game.camZ = player.z - Math.cos(player.ang) * TUNING.camDist;
+  game.camY = player.y + TUNING.camHeight;
+  ui.hide();
+  snd.select();
+}
+
+const progress = (k) => (k.finished ? 100 - game.finishOrder.indexOf(k) : k.lap + k.idx / N);
+
+// ---------- Logique d'un kart (comme sur l'île, sans les scènes) ----------
+function updateKart(k, dt, steerIn, turbo) {
+  const T = TUNING;
+  if (k.boostT > 0) k.boostT -= dt;
+  if (k.wallCd > 0) k.wallCd -= dt;
+  if (k.padCd > 0) k.padCd -= dt;
+  k.squash = damp(k.squash, 1, 12, dt);
+
+  if (k.turboCd > 0) k.turboCd -= dt;
+  if (turbo && k.gauge >= 1 && k.turboCd <= 0) {
+    k.gauge -= 1;
+    k.turboCd = 0.4;
+    k.boostT = Math.min(2 * T.turboTime, Math.max(0, k.boostT) + T.turboTime);
+    if (k.player) game.events.turbo++;
+  }
+
+  let vmax = T.vmax * k.factor;
+  if (k.boostT > 0) vmax = T.vBoost * Math.min(1, k.factor + 0.08);
+  if (k.speed < vmax) k.speed = Math.min(vmax, k.speed + T.accel * (k.boostT > 0 ? 2.2 : 1 - 0.5 * k.speed / T.vmax) * dt);
+  else k.speed = damp(k.speed, vmax, 2.5, dt);
+
+  k.steer = damp(k.steer, steerIn, T.steerResp, dt);
+  const eff = Math.min(1, k.speed / 6) * (1 - 0.25 * k.speed / T.vBoost);
+  if (!k.air) k.ang -= k.steer * T.turn * eff * dt;
+  if (k.player && steerIn === 0 && !k.air) {
+    const edge = clamp((Math.abs(k.lat) - (track.half - 2)) / 3, 0, 1) * Math.sign(k.lat);
+    const d = wrap(track.ang[k.idx] - edge * 0.25 - k.ang);
+    if (Math.abs(d) < 1.2) k.ang += Math.sign(d) * Math.min(Math.abs(d), T.assist * dt);
+  }
+
+  k.x += Math.sin(k.ang) * k.speed * dt + k.pushX * dt;
+  k.z += Math.cos(k.ang) * k.speed * dt + k.pushZ * dt;
+  const am = Math.exp(-dt * 6);
+  k.pushX *= am;
+  k.pushZ *= am;
+
+  const prev = k.idx;
+  const loc = track.locate(k.x, k.z, k.idx);
+  k.idx = loc.i;
+  k.lat = loc.lateral;
+  k.f = loc.f;
+  if (prev > N * 0.8 && k.idx < N * 0.2) {
+    k.lap++;
+    if (k.lap > T.laps && !k.finished) finishKart(k);
+  } else if (prev < N * 0.2 && k.idx > N * 0.8) k.lap--;
+
+  const ground = track.groundAt(k.idx, k.f, k.lat);
+  if (k.air) {
+    k.vy -= T.gravity * dt;
+    k.y += k.vy * dt;
+    if (k.y <= ground) {
+      k.y = ground;
+      k.air = false;
+      k.squash = 0.65;
+      if (k.player) game.events.jump++;
+    }
+  } else if (ground < k.y - (k.wasRamp ? 0.3 : 1.2) && k.speed > 5) {
+    k.air = true;
+    k.vy = k.wasRamp ? k.speed * T.rampLift : 0;
+    if (k.wasRamp) k.squash = 1.3;
+  } else k.y = ground;
+  k.wasRamp = track.isRamp[k.idx] === 1 && Math.abs(k.lat) < track.half;
+
+  if (!k.air) {
+    for (let p = 0; p < track.pads.length; p++) {
+      const pad = track.pads[p];
+      const d = (k.idx - pad.i + N) % N;
+      if (d <= pad.len && Math.abs(k.lat - pad.lat) < pad.half) {
+        if (k.padCd <= 0 && k.player) game.events.mini++;
+        k.boostT = Math.max(k.boostT, T.padBoost);
+        k.padCd = 0.5;
+      }
+    }
+  }
+
+  const lim = track.limitAt(k.idx) - T.kartRadius;
+  if (Math.abs(k.lat) > lim) {
+    const s = Math.sign(k.lat), over = Math.abs(k.lat) - lim;
+    k.x -= track.nx[k.idx] * s * over;
+    k.z -= track.nz[k.idx] * s * over;
+    k.lat = s * lim;
+    k.pushX = -track.nx[k.idx] * s * 5;
+    k.pushZ = -track.nz[k.idx] * s * 5;
+    k.ang += wrap(track.ang[k.idx] - k.ang) * 0.3;
+    if (k.wallCd <= 0) {
+      k.speed *= 0.82;
+      if (k.player) game.events.wall++;
+    }
+    k.wallCd = 0.3;
+  }
+
+  if (!k.air && Math.abs(k.steer) > 0.65 && k.speed > T.vmax * 0.55) {
+    k.driftT += dt;
+    const lvl = k.driftT > T.drift2 ? 2 : k.driftT > T.drift1 ? 1 : 0;
+    if (lvl > k.driftLvl && k.player) game.events.drift++;
+    k.driftLvl = lvl;
+  } else {
+    if (k.driftLvl > 0 && !k.air) {
+      k.boostT = Math.max(k.boostT, k.driftLvl === 2 ? T.mini2 : T.mini1);
+      if (k.player) game.events.mini++;
+    }
+    k.driftT = 0;
+    k.driftLvl = 0;
+  }
+
+  for (let c = 0; c < pearls.length; c++) {
+    const cd = pearls[c];
+    if (!cd.active) continue;
+    const dx = cd.x - k.x, dz = cd.z - k.z;
+    if (dx * dx + dz * dz < 2.6 && Math.abs(cd.y - 1 - k.y) < 1.8) {
+      cd.active = false;
+      cd.t = T.pearlRespawn;
+      const before = Math.floor(k.gauge);
+      k.gauge = Math.min(T.gaugeMax, k.gauge + T.pearlFill);
+      if (k.player && Math.floor(k.gauge) > before) game.events.ready++;
+      if (k.player) {
+        game.pearlsTaken++;
+        game.events.pearl++;
+        fxPos.set(cd.x, cd.y, cd.z);
+        particles.burst({ position: fxPos, count: 14, colors: [LOOK.pearl, LOOK.pearlGlow, PAL.accent], speed: [3, 7], lift: 2 });
+      }
+    }
+  }
+}
+
+function finishKart(k) {
+  k.finished = true;
+  k.time = game.raceTime;
+  game.finishOrder.push(k);
+  if (k.player) {
+    game.mode = 'finish';
+    game.finishT = 0;
+    game.place = game.finishOrder.length;
+    const prevBest = store.get('bestTime-abysses', 0);
+    game.newBest = !prevBest || game.raceTime < prevBest;
+    if (game.newBest) store.set('bestTime-abysses', +game.raceTime.toFixed(2));
+    game.best = store.get('bestTime-abysses', 0);
+    snd.finish();
+    fxPos.set(player.x, player.y + 2, player.z);
+    particles.burst({ position: fxPos, count: 120, colors: [PAL.primary, PAL.secondary, PAL.accent, '#ffffff'], speed: [4, 12], lift: 8, lifeTime: [0.8, 1.6], gravity: -9 });
+  }
+}
+
+// ---------- Pilote automatique ----------
+const aiOut = { steer: 0, turbo: false };
+function aiInput(k, dt) {
+  const ai = k.ai;
+  ai.next -= dt;
+  if (ai.next <= 0) {
+    ai.laneTarget = rng.range(-1, 1) * (track.half - 2.5);
+    ai.next = rng.range(3, 6);
+  }
+  ai.lane = damp(ai.lane, ai.laneTarget, 1.2, dt);
+  const look = 7 + k.speed * 0.45;
+  const j = (k.idx + Math.round(look / track.step)) % N;
+  const tx = track.cx[j] + track.nx[j] * ai.lane, tz = track.cz[j] + track.nz[j] * ai.lane;
+  const err = wrap(Math.atan2(tx - k.x, tz - k.z) - k.ang);
+  const far = (k.idx + Math.round(40 / track.step)) % N;
+  const straight = Math.abs(wrap(track.ang[far] - track.ang[k.idx])) < 0.25;
+  aiOut.steer = clamp(-err * 3, -1, 1);
+  aiOut.turbo = straight && k.gauge >= 1 && rng.chance(0.02);
+  return aiOut;
+}
+
+function dressKarts() {
+  const pilots = [choice.pilot, ...PILOTES.map((p) => p.id).filter((id) => id !== choice.pilot)];
+  const types = [choice.kart, ...KARTS.map((k) => k.id).filter((id) => id !== choice.kart)];
+  karts.forEach((k, n) => {
+    if (k.pilot === pilots[n] && k.kartType === types[n]) return;
+    if (k.rig) k.mesh.remove(k.rig.group);
+    k.pilot = pilots[n];
+    k.kartType = types[n];
+    k.name = n === 0 ? 'Toi' : PILOTES.find((p) => p.id === k.pilot).nom;
+    k.rig = buildKart(kartAssets, k.kartType, k.pilot);
+    k.mesh.add(k.rig.group);
+  });
+}
+dressKarts();
+
+// ---------- Choix du pilote puis du kart ----------
+const KART_ICONS = { fusee: '🚀', dino: '🦖', pompier: '🚒', licorne: '🦄', baignoire: '🛁', classique: '🏁' };
+const picker = createPicker({
+  steps: [
+    { title: 'Choisis ton pilote', value: choice.pilot, items: PILOTES.map((p) => ({ id: p.id, label: p.nom, img: url(`pilote-${p.id}_face_volant.webp`) })) },
+    { title: 'Choisis ton kart', value: choice.kart, items: KARTS.map((k) => ({ id: k.id, label: k.nom, icon: KART_ICONS[k.id], color: k.color })) },
+  ],
+  onChange(step, id) {
+    if (step === 0) choice.pilot = id;
+    else choice.kart = id;
+    dressKarts();
+  },
+  onMove(next) {
+    if (next) snd.select();
+    else snd.click();
+  },
+  onDone() {
+    store.set('pilote', choice.pilot);
+    store.set('kart', choice.kart);
+    start();
+  },
+});
+function openPicker() {
+  ui.hide();
+  placeOnGrid();
+  picker.show();
+  snd.select();
+}
+
+// ---------- Retours du joueur ----------
+function playerFeedback() {
+  const e = game.events, st = game.stats;
+  st.turbo += e.turbo; st.mini += e.mini; st.jump += e.jump; st.wall += e.wall; st.pass += e.pass;
+  st.minY = Math.min(st.minY, +player.y.toFixed(1));
+  if (e.turbo) { snd.turbo(); juice.shake(0.2); }
+  if (e.mini) snd.mini();
+  if (e.pearl) { snd.candy(game.pearlsTaken); juice.punch(game, 'gaugePunch', 0.5); }
+  if (e.jump) {
+    juice.shake(0.18);
+    snd.land();
+    fxPos.set(player.x, 0.3 + player.y, player.z);
+    particles.burst({ position: fxPos, count: 16, colors: [LOOK.road, LOOK.sand], speed: [2, 5], lift: 1 });
+  }
+  if (e.wall) { snd.hit(); juice.shake(0.15); }
+  if (e.pass) snd.pass();
+  if (e.ready) snd.ready();
+  if (e.drift) snd.drift(player.driftLvl);
+  e.turbo = e.mini = e.pearl = e.jump = e.wall = e.pass = e.ready = e.drift = 0;
+
+  snd.engine(clamp(player.speed / TUNING.vBoost, 0, 1), player.boostT > 0, game.mode === 'race' || game.mode === 'count');
+
+  const fwdX = Math.sin(player.ang), fwdZ = Math.cos(player.ang);
+  if (player.boostT > 0) {
+    fxPos.set(player.x - fwdX * 1.6, player.y + 0.6, player.z - fwdZ * 1.6);
+    particles.burst({ position: fxPos, count: 3, colors: [PAL.secondary, PAL.primary, '#ffffff'], speed: [1, 3], lift: 1, lifeTime: [0.15, 0.3], gravity: 0 });
+  }
+  if (player.driftLvl > 0) {
+    const side = player.steer > 0 ? 1 : -1;
+    fxPos.set(player.x - fwdX * 1 + fwdZ * 0.9 * side, player.y + 0.2, player.z - fwdZ * 1 - fwdX * 0.9 * side);
+    particles.burst({ position: fxPos, count: 2, colors: player.driftLvl === 2 ? [PAL.primary, PAL.secondary] : [PAL.accent, '#ffffff'], speed: [2, 4], lift: 1.5, lifeTime: [0.15, 0.3] });
+  }
+  // sous l'eau : petites bulles qui montent derrière le kart
+  if (player.y < SURF - 1 && (game.bubbleT = (game.bubbleT ?? 0) - 1 / 60) <= 0) {
+    game.bubbleT = player.boostT > 0 ? 0.03 : 0.08;
+    fxPos.set(player.x - fwdX * 1.4, player.y + 0.8, player.z - fwdZ * 1.4);
+    particles.burst({ position: fxPos, count: 1, colors: ['#cfefff', '#ffffff'], speed: [0.2, 0.6], lift: 2.5, lifeTime: [0.8, 1.4], gravity: 2 });
+  }
+}
+
+// ---------- Boucle ----------
+const steerOf = () => input.axis('left', 'right');
+const turboOf = () => input.pressed('action') || input.pressed('up');
+
+function update(dt) {
+  game.t += dt;
+  for (const c of pearls) if (!c.active && (c.t -= dt) <= 0) c.active = true;
+  track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
+
+  if (game.mode === 'title') {
+    if (picker.open) {
+      if (input.pressed('left')) picker.move(-1);
+      if (input.pressed('right')) picker.move(1);
+      if (input.pressed('action')) picker.confirm();
+      else if (input.pressed('action2')) picker.back();
+    } else if (input.pressed('action')) openPicker();
+    return;
+  }
+  if (game.mode === 'results' && input.pressed('action')) {
+    start();
+    return;
+  }
+  if (game.mode === 'count') {
+    const before = Math.ceil(game.count);
+    game.count -= dt;
+    if (Math.ceil(game.count) !== before) snd.countdown(game.count <= 0);
+    if (game.count <= 0) game.mode = 'race';
+    updateCamera(dt);
+    return;
+  }
+
+  game.raceTime += dt;
+  for (const k of karts) k.roll = (k.roll + (k.speed * dt) / k.rig.rayon) % (Math.PI * 2);
+  for (const k of karts) {
+    if (k.player && game.mode === 'race') {
+      updateKart(k, dt, steerOf(), turboOf());
+      continue;
+    }
+    const diff = progress(player) - progress(k);
+    const bonus = k.lap >= TUNING.laps ? TUNING.aiLap3 : 0;
+    k.factor = k.player ? 0.85 : k.ai.base + bonus + clamp(diff * TUNING.rubber, -TUNING.rubberMax, TUNING.rubberMax);
+    const a = aiInput(k, dt);
+    updateKart(k, dt, a.steer, a.turbo);
+  }
+  collideKarts();
+
+  if (game.mode === 'race') {
+    let place = 1;
+    const pp = progress(player);
+    for (const k of karts) if (k !== player && progress(k) > pp) place++;
+    if (game.passCd > 0) game.passCd -= dt;
+    if (place < game.shownPlace && game.passCd <= 0) {
+      game.events.pass++;
+      game.passCd = 0.8;
+    }
+    if (place !== game.shownPlace) juice.punch(game, 'placePunch', 0.6);
+    game.place = game.shownPlace = place;
+  } else if (game.mode === 'finish') {
+    game.finishT += dt;
+    if (game.finishT > 3) showResults();
+  }
+
+  // plongée : « bloup » en passant sous la surface
+  const under = player.y < SURF - 1.5;
+  if (under !== game.wasUnder) {
+    game.wasUnder = under;
+    if (under) {
+      snd.bloop();
+      game.stats.dives++;
+      fxPos.set(player.x, SURF, player.z);
+      particles.burst({ position: fxPos, count: 40, colors: ['#ffffff', '#cfefff', LOOK.surfaceTop], speed: [2, 6], lift: 5, lifeTime: [0.5, 1], gravity: -10 });
+    }
+  }
+
+  playerFeedback();
+  updateCamera(dt);
+}
+
+function collideKarts() {
+  for (let a = 0; a < karts.length; a++)
+    for (let b = a + 1; b < karts.length; b++) {
+      const A = karts[a], B = karts[b];
+      const dx = B.x - A.x, dz = B.z - A.z;
+      const d2 = dx * dx + dz * dz, min = TUNING.kartRadius * 2;
+      if (d2 > min * min || d2 < 1e-6 || Math.abs(A.y - B.y) > 1) continue;
+      const d = Math.sqrt(d2), push = (min - d) / 2, ux = dx / d, uz = dz / d;
+      A.x -= ux * push; A.z -= uz * push;
+      B.x += ux * push; B.z += uz * push;
+      A.pushX -= ux * 3; A.pushZ -= uz * 3;
+      B.pushX += ux * 3; B.pushZ += uz * 3;
+    }
+}
+
+function updateCamera(dt) {
+  const k = player;
+  game.camAng += wrap(k.ang - game.camAng) * (1 - Math.exp(-dt * 5));
+  const tx = k.x - Math.sin(game.camAng) * TUNING.camDist;
+  const tz = k.z - Math.cos(game.camAng) * TUNING.camDist;
+  game.camX = damp(game.camX, tx, 10, dt);
+  game.camZ = damp(game.camZ, tz, 10, dt);
+  const g = track.groundAt(k.idx, k.f, k.lat);
+  game.camY = damp(game.camY, g + (k.y - g) * 0.5 + TUNING.camHeight, 6, dt);
+  game.fov = damp(game.fov, TUNING.fov + (k.boostT > 0 ? TUNING.fovBoost : 0) + TUNING.fovSpeed * clamp(k.speed / TUNING.vmax, 0, 1), 4, dt);
+}
+
+function showResults() {
+  game.mode = 'results';
+  const titles = ['Victoire !', 'Deuxième !', 'Troisième !', 'Quatrième', 'Encore une !'];
+  ui.show({
+    title: titles[game.place - 1],
+    text: `${podium()}\n\nTemps : ${fmt(player.time)}${game.newBest ? '  (record !)' : ''}\nMeilleur temps : ${fmt(game.best)}\nPerles : ${game.pearlsTaken}`,
+    button: 'Rejouer',
+    onClick: start,
+  });
+}
+function podium() {
+  const order = [...game.finishOrder, ...karts.filter((k) => !k.finished).sort((a, b) => progress(b) - progress(a))];
+  return order.slice(0, 3).map((k, i) => `${i + 1}. ${k.name}`).join('    ');
+}
+const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+
+// ---------- Dessin ----------
+const hud = document.createElement('div');
+hud.className = 'td-center';
+document.body.appendChild(hud);
+const speedCv = document.createElement('canvas');
+speedCv.className = 'td-speed';
+document.body.appendChild(speedCv);
+const speedCtx = speedCv.getContext('2d');
+const SL = 46, slAng = new Float32Array(SL), slLen = new Float32Array(SL), slOff = new Float32Array(SL);
+for (let n = 0; n < SL; n++) {
+  slAng[n] = (n / SL) * Math.PI * 2 + fxRng.range(-0.06, 0.06);
+  slLen[n] = fxRng.range(0.08, 0.2);
+  slOff[n] = fxRng.range(0, 1);
+}
+let speedShown = 0;
+function drawSpeedLines(a) {
+  const w = Math.round(innerWidth / 2), h = Math.round(innerHeight / 2);
+  if (speedCv.width !== w || speedCv.height !== h) {
+    speedCv.width = w;
+    speedCv.height = h;
+    speedShown = 1;
+  }
+  if (a < 0.02 && speedShown === 0) return;
+  speedCtx.clearRect(0, 0, w, h);
+  speedShown = a >= 0.02 ? 1 : 0;
+  if (!speedShown) return;
+  const cx = w / 2, cy = h * 0.46, R = Math.hypot(w, h) / 2;
+  speedCtx.strokeStyle = PAL.fg;
+  speedCtx.lineWidth = 2;
+  speedCtx.globalAlpha = 0.6 * a;
+  speedCtx.beginPath();
+  for (let n = 0; n < SL; n++) {
+    const u = (slOff[n] + game.t * (1.2 + a * 1.5)) % 1;
+    const r0 = R * (0.6 + u * 0.45), r1 = r0 + R * slLen[n] * (0.5 + a);
+    const c = Math.cos(slAng[n]), s = Math.sin(slAng[n]);
+    speedCtx.moveTo(cx + c * r0, cy + s * r0);
+    speedCtx.lineTo(cx + c * r1, cy + s * r1);
+  }
+  speedCtx.stroke();
+  speedCtx.globalAlpha = 1;
+}
+let lastCenter = '';
+const waterTint = document.createElement('div');
+waterTint.className = 'td-water';
+document.body.appendChild(waterTint);
+let waterShown = -1;
+const showMapBtn = createMapButton();
+
+// couleurs de l'eau selon la profondeur
+const skyColor = new THREE.Color(LOOK.sky), shallowC = new THREE.Color(LOOK.shallow), midC = new THREE.Color(LOOK.mid), deepC = new THREE.Color(LOOK.deep);
+function waterColor(d, out) {
+  return d < 0.45 ? out.copy(shallowC).lerp(midC, d / 0.45) : out.copy(midC).lerp(deepC, (d - 0.45) / 0.55);
+}
+
+function render() {
+  for (let n = 0; n < karts.length; n++) {
+    const k = karts[n];
+    const roll = -k.steer * 0.08 * Math.min(1, k.speed / TUNING.vmax);
+    k.mesh.position.set(k.x, k.y, k.z);
+    tmpE.set(k.air ? -k.vy * 0.015 : -Math.atan(track.slopeAt(k.idx)), k.ang, roll, 'YXZ');
+    k.mesh.rotation.copy(tmpE);
+    k.mesh.scale.set(2 - k.squash, k.squash, 2 - k.squash);
+    const rig = k.rig;
+    for (const w of rig.wheels.rear) w.rotation.x = k.roll;
+    for (const w of rig.wheels.front) { w.rotation.x = k.roll; w.rotation.y = k.steer * 0.35; }
+    if (rig.steer) rig.steer.rotation.z = -k.steer * 1.4;
+    tmpQ.identity();
+    const s = 2.6 - Math.min(1.2, (k.y - track.groundAt(k.idx, k.f, k.lat)) * 0.3);
+    blobs.setMatrixAt(n, tmpM.compose(tmpV.set(k.x, 0.06 + track.groundAt(k.idx, k.f, k.lat), k.z), tmpQ, tmpS.set(s, 1, s * 1.3)));
+  }
+  blobs.instanceMatrix.needsUpdate = true;
+
+  const title = game.mode === 'title';
+  if (title) {
+    if (picker.open) {
+      const tall = camera.aspect < 1, r = tall ? 7 : 6.2, b = player.ang + Math.sin(game.t * 0.4) * 0.45;
+      camera.position.set(player.x + Math.sin(b) * r, player.y + (tall ? 3.4 : 2.8), player.z + Math.cos(b) * r);
+      camera.lookAt(player.x, player.y - (tall ? 3.2 : 0.8), player.z);
+    } else if (params.get('view') === 'top') {
+      camera.position.set(40, 620, 41);
+      camera.lookAt(40, 0, 40);
+    } else if (params.get('view') === 'cam') {
+      // caméra de contrôle : depuis l'échantillon ?i (décalé de ?lat m, à ?y m) vers l'échantillon ?j
+      const i = params.num('i', 0) % N, j = params.num('j', i + 20) % N, lat = params.num('lat', 0);
+      camera.position.set(track.cx[i] + track.nx[i] * lat, track.hill[i] + params.num('y', 3), track.cz[i] + track.nz[i] * lat);
+      camera.lookAt(track.cx[j], track.hill[j] + params.num('yj', 1), track.cz[j]);
+    } else {
+      // tour du ponton, au ras de l'eau : on voit le mont plonger dans le bleu
+      const a = game.t * 0.12;
+      camera.position.set(Math.cos(a) * 120, SURF + 22, Math.sin(a) * 120);
+      camera.lookAt(0, SURF - 6, 0);
+    }
+  } else {
+    const tall = camera.aspect < 1 ? 1 : 0;
+    camera.position.set(game.camX, game.camY + tall * 3, game.camZ);
+    const ahead = 5 + tall * 6;
+    tmpV2.set(player.x + Math.sin(game.camAng) * ahead, player.y + 1.2 - tall * 1.2, player.z + Math.cos(game.camAng) * ahead);
+    camera.lookAt(tmpV2);
+  }
+  // un adversaire qui frôle la caméra masquerait l'écran : on le cache un instant
+  const pdx = player.x - camera.position.x, pdz = player.z - camera.position.z;
+  const near = Math.min(81, (pdx * pdx + pdz * pdz) * 0.8);
+  for (let n = 1; n < karts.length; n++) {
+    const k = karts[n];
+    const cdx = k.x - camera.position.x, cdz = k.z - camera.position.z;
+    k.mesh.visible = title || cdx * cdx + cdz * cdz > near;
+    if (!k.mesh.visible) {
+      blobs.setMatrixAt(n, tmpM.makeScale(0, 0, 0));
+      blobs.instanceMatrix.needsUpdate = true;
+    }
+  }
+  setKartTime(game.t);
+  for (const k of karts) if (k.mesh.visible) k.rig.pilot.orient(camera, k.ang);
+
+  // perles qui tournent et flottent
+  for (let c = 0; c < pearls.length; c++) {
+    const cd = pearls[c];
+    const s = cd.active ? 1 : 0.001, y = cd.y + Math.sin(game.t * 3 + cd.phase) * 0.2;
+    tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, game.t * 2 + cd.phase);
+    pearlMesh.setMatrixAt(c, tmpM.compose(tmpV.set(cd.x, y, cd.z), tmpQ, tmpS.setScalar(s)));
+    pearlHalo.setMatrixAt(c, tmpM.compose(tmpV, camera.quaternion, tmpS.setScalar(s * (1 + 0.15 * Math.sin(game.t * 5 + cd.phase)))));
+  }
+  pearlMesh.instanceMatrix.needsUpdate = true;
+  pearlHalo.instanceMatrix.needsUpdate = true;
+
+  const portrait = camera.aspect < 1;
+  const fov = (title ? 50 : game.fov) * (portrait ? 1.45 : 1);
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+
+  // ambiance : la lumière s'éteint en descendant, le brouillard se resserre et fonce
+  const camY = camera.position.y;
+  const under = camY < SURF;
+  const d = clamp((SURF - camY) / (SURF - 2), 0, 1);
+  game.depth = under ? d : 0;
+  if (under) {
+    waterColor(d, scene.fog.color);
+    scene.fog.near = 6 - 4 * d;
+    scene.fog.far = 170 - 95 * d;
+  } else {
+    scene.fog.color.copy(skyColor);
+    scene.fog.near = 160;
+    scene.fog.far = 700;
+  }
+  scene.background.copy(scene.fog.color);
+  const lightK = under ? 1 - 0.85 * smooth(d) : 1;
+  three.hemi.intensity = LOOK.light[0] * lightK;
+  three.sun.intensity = LOOK.light[1] * (under ? 1 - smooth(Math.min(1, d * 1.4)) : 1);
+  // phares : s'allument sous l'eau, plus forts au fond
+  const hk = smooth(clamp((SURF - 2 - player.y) / 14, 0, 1));
+  headlight.intensity = TUNING.headlight * hk * (title && !picker.open ? 0 : 1);
+  headlight.position.set(player.x + Math.sin(player.ang) * 0.8, player.y + 2.2, player.z + Math.cos(player.ang) * 0.8);
+  headlight.target.position.set(player.x + Math.sin(player.ang) * 26, player.y - 1, player.z + Math.cos(player.ang) * 26);
+  headlight.target.updateMatrixWorld();
+  surfaceTop.visible = !under && !(title && params.get('view') === 'top');
+  surfaceUnder.visible = under;
+
+  const o = juice.offset;
+  camera.position.x += o.x * 0.02;
+  camera.position.y += o.y * 0.02;
+  sky.render(camera, game.t, 0, scene.fog.color, under ? 1 : 0);
+  three.render();
+  camera.position.x -= o.x * 0.02;
+  camera.position.y -= o.y * 0.02;
+  ui.syncFlash();
+
+  const wt = under ? Math.round((0.35 + 0.4 * d) * 20) / 20 : 0;
+  if (wt !== waterShown) { waterShown = wt; waterTint.style.opacity = wt; }
+  const vs = TUNING.vmax * TUNING.speedLines;
+  const racing = TUNING.speedLines > 0 && (game.mode === 'race' || game.mode === 'finish');
+  drawSpeedLines(racing ? clamp((player.speed - vs) / (TUNING.vBoost - vs), 0, 1) : 0);
+
+  if (game.mode === 'count' || game.mode === 'race' || game.mode === 'finish') {
+    const lap = clamp(player.lap, 1, TUNING.laps);
+    const segs = [0, 1, 2].map((i) => `<i style="--f:${clamp(player.gauge - i, 0, 1).toFixed(2)}"></i>`).join('');
+    ui.setHud(
+      `<div class="td-place" style="transform:scale(${game.placePunch.toFixed(2)})">${game.place}<small>${game.place === 1 ? 'er' : 'e'}</small></div>` +
+      `<div class="td-lap">Tour ${lap}/${TUNING.laps}<br><span>${fmt(player.finished ? player.time : game.raceTime)}</span></div>` +
+      `<div class="td-gauge${player.gauge >= 1 ? ' ready' : ''}" style="transform:scale(${game.gaugePunch.toFixed(2)})">${segs}<b>TURBO</b></div>`,
+    );
+  } else ui.setHud('');
+  const center = game.mode === 'count' ? `<span class="td-count">${Math.ceil(game.count)}</span>`
+    : game.mode === 'race' && game.raceTime < 0.8 ? '<span class="td-count go">Partez !</span>'
+    : game.mode === 'finish' ? '<span class="td-count go">Arrivée !</span>' : '';
+  if (center !== lastCenter) {
+    hud.innerHTML = center;
+    lastCenter = center;
+  }
+  showMapBtn((title && !picker.open) || game.mode === 'results');
+}
+
+// ---------- Lancement ----------
+placeOnGrid();
+three.renderer.compile(scene, camera);
+const loop = startGame({
+  update,
+  render,
+  debugInfo: three.info,
+  state: () => ({
+    map: 'abysses',
+    mode: game.mode,
+    lap: player.lap,
+    place: game.place,
+    raceTime: +game.raceTime.toFixed(2),
+    speed: +player.speed.toFixed(1),
+    gauge: +player.gauge.toFixed(2),
+    boost: +player.boostT.toFixed(2),
+    air: player.air,
+    y: +player.y.toFixed(2),
+    lat: +player.lat.toFixed(2),
+    idx: player.idx,
+    N,
+    depth: +game.depth.toFixed(2),
+    pearls: game.pearlsTaken,
+    stats: game.stats,
+    trackLength: Math.round(track.length),
+    pilot: player.pilot, kart: player.kartType,
+    ai: karts.slice(1).map((k) => ({ pilot: k.pilot, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
+  }),
+  onPause(paused) {
+    if (game.mode !== 'race') return;
+    loop.pause(paused);
+    if (paused) ui.show({ title: 'Pause', button: 'Reprendre', onClick: () => { loop.pause(false); ui.hide(); } });
+    else ui.hide();
+  },
+});
+
+function showTitle() {
+  ui.show({
+    title: 'Turbo Dino : Abysses',
+    text: (isTouch ? 'Le kart accélère tout seul.\n◀ ▶ pour tourner, TURBO pour foncer.' : 'Le kart accélère tout seul.\n← → pour tourner, Espace pour le turbo.') +
+      '\nLes perles remplissent le turbo !' + (game.best ? `\nRecord : ${fmt(game.best)}` : ''),
+    button: 'Jouer',
+    onClick: openPicker,
+  });
+}
+
+showTitle();
+if (params.get('view')) ui.hide(); // (caméras de contrôle : sans l'écran titre)
+if (params.get('screen') === 'pick') {
+  openPicker();
+  if (params.num('pickstep', 0)) picker.confirm();
+}
+if (params.test && !['title', 'pick'].includes(params.get('screen'))) start();
