@@ -6,8 +6,8 @@ import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { paint, mergeGeometries } from './models.js';
 
-const SHOW = 130;
-const MAX_CALLS = 6; // draw calls des animaux affichés en même temps, au plus (les plus proches d'abord)
+const SHOW = 220;
+const MAX_CALLS = 12; // draw calls des animaux affichés en même temps, au plus (les plus proches d'abord)
 export const ABYSS_MODELS = ['mer-corail', 'mer-algue', 'mer-epave', 'mer-pieuvre', 'mer-meduse', 'mer-raie', 'mer-tortue', 'mer-poissons', 'mosasaure', 'megalodon'];
 
 /** Brouillard allégé sur un matériau (k < 1 : on le voit de plus loin dans le noir). */
@@ -17,6 +17,27 @@ export function farSight(mat, k) {
   vFogDepth *= ${k.toFixed(2)};`);
   };
   mat.customProgramCacheKey = () => 'far' + k;
+}
+
+/**
+ * Peau « fluo » : contour lumineux (plus fort sur les bords, face à la caméra) + brouillard allégé (k).
+ * On voit la silhouette de l'animal de loin dans le noir.
+ */
+export function glowSkin(mat, rim, k = 0.3, base = 0.25) {
+  const c = new THREE.Color(rim);
+  mat.emissive = c.clone().multiplyScalar(base);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uRim = { value: c };
+    sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+  vFogDepth *= ${k.toFixed(2)};`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec3 uRim;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float rimF = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+  totalEmissiveRadiance += uRim * (pow(rimF, 2.0) * 1.6);`);
+  };
+  mat.customProgramCacheKey = () => 'rim' + k + rim;
 }
 
 /** Matériaux Lambert (texture couleur gardée), mesure dans la pose animée. */
@@ -150,6 +171,45 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
     m.computeBoundingSphere();
     scene.add(m);
   }
+  // ---------- Coraux fluo (1 draw call) : ils brillent dans le noir, sur le fond et dans le gouffre ----------
+  {
+    // corail en code, très léger (~150 triangles) : un pied et des branches qui finissent par une boule
+    const parts = [];
+    const crng = { v: 0.37, next() { this.v = (this.v * 9301 + 49297) % 233280 / 233280; return this.v; } };
+    for (let b = 0; b < 6; b++) {
+      const a = (b / 6) * Math.PI * 2 + crng.next(), tilt = 0.25 + crng.next() * 0.45, h = 0.55 + crng.next() * 0.45;
+      const br = new THREE.CylinderGeometry(0.035, 0.07, h, 5, 1).translate(0, h / 2, 0).rotateZ(tilt).rotateY(a);
+      const tip = new THREE.IcosahedronGeometry(0.09, 0).translate(0, h, 0).rotateZ(tilt).rotateY(a);
+      parts.push(br.toNonIndexed(), tip.toNonIndexed());
+    }
+    for (const p of parts) for (const k of Object.keys(p.attributes)) if (k !== 'position') p.deleteAttribute(k);
+    let cnt = 0;
+    for (const p of parts) cnt += p.attributes.position.count;
+    const pos = new Float32Array(cnt * 3);
+    let o = 0;
+    for (const p of parts) { pos.set(p.attributes.position.array, o * 3); o += p.attributes.position.count; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    farSight(mat, 0.12);
+    const n = 340, m = new THREE.InstancedMesh(geo, mat, n);
+    let k = 0;
+    for (let g = 0; g < n * 4 && k < n; g++) {
+      const i = deepI(), far = rng.next() < 0.4;
+      const lat = (rng.next() < 0.5 ? 1 : -1) * (track.wallAt + (far ? rng.range(40, 110) : rng.range(8, 40)));
+      const x = track.cx[i] + track.nx[i] * lat, z = track.cz[i] + track.nz[i] * lat;
+      if (avoid(x, z) || track.nearest(x, z).d < track.wallAt + 5) continue;
+      const y = heightAt(x, z), deepK = Math.min(1, Math.max(0, (track.hill[i] - y) / 60));
+      if (y < track.hill[i] - 70 && rng.next() < 0.75) continue; // (tout au fond du gouffre : on ne les verrait pas)
+      tmpQ.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
+      m.setMatrixAt(k, tmpM.compose(tmpV.set(x, y - 0.3, z), tmpQ, tmpS.setScalar(rng.range(2.5, 5.5) * (1 + deepK * 1.5))));
+      m.setColorAt(k, tmpC.set(colors.fluo[k % colors.fluo.length]));
+      k++;
+    }
+    m.count = k;
+    m.computeBoundingSphere();
+    scene.add(m);
+  }
   // ---------- Épave sur le fond, à côté de la route ----------
   {
     const m = prepare(gltfs['mer-epave']), g = m.scene;
@@ -163,7 +223,7 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
 
   // ---------- Animaux ----------
   const SPEC = {
-    pieuvre: { file: 'mer-pieuvre', anim: 'Idle_1', size: 8, count: 5 },
+    pieuvre: { file: 'mer-pieuvre', anim: 'Idle_1', size: 17, count: 5 },
     meduse: { file: 'mer-meduse', anim: '100', size: 5, count: 10 },
     raie: { file: 'mer-raie', anim: 'Swim_F_IP', size: 7, count: 8 },
     tortue: { file: 'mer-tortue', anim: 'Swim_cycle', size: 4, count: 3 },
@@ -176,9 +236,9 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   const byFile = {};
   for (const [key, s] of Object.entries(SPEC)) models[key] = byFile[s.file] ??= prepare(gltfs[s.file], s.anim);
   // méduses et pieuvres un peu lumineuses (on les voit dans le noir)
-  models.meduse.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.jellyGlow); o.material.emissiveIntensity = 2.2; farSight(o.material, 0.35); } });
-  models.pieuvre.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#5a1e16'); o.material.emissiveIntensity = 0.8; farSight(o.material, 0.55); } });
-  for (const k of ['raie', 'tortue', 'poissons', 'mosa', 'mega']) models[k].scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#3a5868'); farSight(o.material, 0.5); } });
+  // tous les animaux ont un contour fluo de leur couleur : on les voit de loin dans le noir
+  const RIM = { meduse: [colors.jellyGlow, 0.6], pieuvre: ['#ff4fd8', 0.55], raie: ['#4ff2ff', 0.25], tortue: ['#9dff6a', 0.25], poissons: ['#ffd84f', 0.3], mosa: ['#7f9fff', 0.25], mega: ['#ff8a4f', 0.25] };
+  for (const [key, [rim, base]] of Object.entries(RIM)) models[key].scene.traverse((o) => { if (o.isMesh) glowSkin(o.material, rim, 0.28, base); });
 
   const all = [];
   const make = (key) => {
@@ -216,10 +276,10 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   };
   const top = surface - 3;
   for (let n = 0; n < SPEC.pieuvre.count; n++) {
-    const a = make('pieuvre'), p = beside(3, 9);
+    const a = make('pieuvre'), p = beside(7, 14);
     if (!p) continue;
     const look = Math.atan2(track.cx[p.i] - p.x, track.cz[p.i] - p.z);
-    a.move = (t) => { a.x = p.x; a.z = p.z; a.y = p.y + 2 + Math.sin(t * 0.8 + n) * 0.4; a.ang = look; };
+    a.move = (t) => { a.x = p.x; a.z = p.z; a.y = p.y + 5 + Math.sin(t * 0.8 + n) * 0.6; a.ang = look; };
   }
   for (let n = 0; n < SPEC.meduse.count; n++) {
     const a = make('meduse'), p = beside(1, 14, true);

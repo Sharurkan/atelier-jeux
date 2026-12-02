@@ -9,7 +9,7 @@ const T = {
   glows: 600, // lueurs dans le gouffre
 };
 
-/** spin : { i0, n } portion de la vrille (hélice de lampes de couleur qui tourne une fois). */
+/** spin : { i0, n } portion de la vrille (arceaux de couleur à ses deux bouts). */
 export function createGlassTube({ scene, track, rng, colors, depth, spin }) {
   const { N, cx, cz, nx, nz, hill, aqua } = track;
   const out = track.wallAt + 0.9;
@@ -45,18 +45,9 @@ export function createGlassTube({ scene, track, rng, colors, depth, spin }) {
     g.computeVertexNormals();
     return g;
   };
-  // vrille : trois hélices de lampes qui font un tour complet (on voit le tube « tourner »)
+  // vrille : arceaux de lampes de couleur à l'entrée et à la sortie
   const spinDots = [];
   if (spin) {
-    for (let k = 0; k <= spin.n; k += 2) {
-      const i = (spin.i0 + k) % N;
-      for (let h = 0; h < 3; h++) {
-        const a = (k / spin.n) * Math.PI * 2 + (h * Math.PI * 2) / 3;
-        const t = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-        if (t > Math.PI) continue; // (moitié sous la route)
-        spinDots.push([arch(i, (t / Math.PI) * T.seg, 1.01), h]);
-      }
-    }
     // entrée et sortie : grands arceaux de couleur
     for (const k of [0, spin.n]) for (let q = 0; q <= T.seg; q++) spinDots.push([arch((spin.i0 + k) % N, q, 1.03), q % 3]);
   }
@@ -69,7 +60,7 @@ export function createGlassTube({ scene, track, rng, colors, depth, spin }) {
   const spinCols = (colors.spin ?? ['#ff7ad8']).map((c) => new THREE.Color(c)), white = new THREE.Color(colors.ribLamp);
   ribDots.forEach((p, n) => dots.setColorAt(n, white));
   spinDots.forEach(([p, h], n) => {
-    dots.setMatrixAt(ribDots.length + n, m.compose(new THREE.Vector3(p[0], p[1], p[2]), new THREE.Quaternion(), new THREE.Vector3(1.8, 1.8, 1.8)));
+    dots.setMatrixAt(ribDots.length + n, m.compose(new THREE.Vector3(p[0], p[1], p[2]), new THREE.Quaternion(), new THREE.Vector3(1.2, 1.2, 1.2)));
     dots.setColorAt(ribDots.length + n, spinCols[h % spinCols.length]);
   });
   dots.count = ribDots.length + spinDots.length;

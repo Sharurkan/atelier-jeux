@@ -130,7 +130,8 @@ Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`,
 - [x] Baleineau collé à sa mère, raies (8) et requins (4) qui tournent près de la route.
 - [x] La vie autour (`abysslife.js`, 2,3 Mo de modèles) : dehors, mouettes sur les poteaux du ponton qui s'envolent quand on passe (cris), petits crabes qui dansent au bord de la route, oiseaux qui planent, bateau de pêche qui tangue ; dessous, trois orques qui tournent autour du mont (sifflements) et un sous-marin phares allumés au-dessus du gouffre (sonar). Tests : `?view=gull|crab|bird|boat|orca|sub`.
 - [x] Vrille dans le tube (pour de faux) : sur 52 m, le kart fait un tour complet le long du verre, la caméra tourne avec lui ; hélices de lampes de couleur. La course ne change pas. Test : `?at=835`.
-- Draw calls sur mobile : 150 à 158 aux endroits les plus chargés (déjà 149 à 156 avant ces ajouts), à surveiller sur la tablette.
+- [x] Retours de Bryan (2 déc.) : animaux à contour fluo (`glowSkin`), visibles de plus loin (220 m, 12 draw calls) ; pieuvres géantes (17 m) roses ; 340 coraux fluo en code sur le fond et les pentes du gouffre (1 draw call) ; route de verre allongée et gouffre jusqu'au bout du tube ; tremplin néon (`abyssneon.js`) ; la vrille a sa route lumineuse qui tourne, les karts roulent dessus.
+- Mobile : 141 à 148 draw calls, 460 à 600 k triangles selon l'endroit (les animaux affichés plus loin coûtent des triangles), à surveiller sur la tablette.
 - [ ] Test en famille
 
 ## Retours de test

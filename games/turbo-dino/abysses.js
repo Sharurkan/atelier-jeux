@@ -23,6 +23,7 @@ import { createGlassTube } from './abysstube.js';
 import { createWreck } from './abysswreck.js';
 import { createAbyssFx } from './abyssfx.js';
 import { createLife, LIFE_MODELS } from './abysslife.js';
+import { createRampNeon, createSpinRibbon } from './abyssneon.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -60,7 +61,9 @@ const TUNING = {
   pontoon: 37, // hauteur de la route sur le ponton
   headlight: 70, // intensité des phares (au fond)
   abyss: 140,
+  abyssEdge: 20, // échantillons de route posée, avant et après le verre, au bord du gouffre
   spinLen: 52, // m de la vrille dans le tube
+  spinW: 3.3, // m : demi-largeur de la route de la vrille (le tube se resserre en haut)
   spinR: 3.6, // m : rayon du tour (centre au-dessus de la route) // m de gouffre sous la route de verre
   lampStep: 26, // m entre deux projecteurs (de chaque côté)
   beaconStep: 9, // m entre deux balises lumineuses au bord de la route
@@ -120,7 +123,7 @@ const TRACK_DEF = {
   elevation: [[0, TUNING.pontoon], [1, TUNING.pontoon, -12], [SPIRAL_PTS - 1, 0, 20], [SPIRAL_PTS + 4, 0], [LAST, TUNING.pontoon, 10], [0, TUNING.pontoon]],
   ramps: [{ pt: SPIRAL_PTS + 1, off: 20, len: 14, h: 2.6 }],
   // boucle du fond : route de verre dans un tube, suspendue au-dessus du gouffre
-  glass: { from: [SPIRAL_PTS - 1, 24], to: [SPIRAL_PTS + 4, 0] },
+  glass: { from: [SPIRAL_PTS - 1, 4], to: [SPIRAL_PTS + 4, 36] },
   pads: [{ pt: 0, off: 14, side: 1 }, { pt: 0, off: 14, side: -1 }, { pt: SPIRAL_PTS + 6, off: 0, side: 1 }, { pt: LAST - 1, off: 0, side: -1 }],
   pearls: [[1, 30], [3, 0], [5, 10], [7, 0], [SPIRAL_PTS + 2, 0], [SPIRAL_PTS + 3, 20], [SPIRAL_PTS + 5, 0], [SPIRAL_PTS + 7, 0]],
 };
@@ -164,7 +167,12 @@ function noise2(x, z) {
 // Gouffre sous la boucle de verre : le fond descend de TUNING.abyss m là où la route de verre
 // est plus proche que la route posée (la spirale, la remontée) ; plateau gardé pour le rocher du calmar.
 const glassIdx = [], solidIdx = [];
-for (let i = 0; i < N; i += 4) (track.aqua[i] ? glassIdx : solidIdx).push(i);
+// (la route posée juste avant et juste après le verre ne compte pas : le gouffre va jusqu'au bout du tube)
+const nearGlass = (i) => { for (let d = -TUNING.abyssEdge; d <= TUNING.abyssEdge; d += 4) if (track.aqua[(i + d + N) % N]) return true; return false; };
+for (let i = 0; i < N; i += 4) {
+  if (track.aqua[i]) glassIdx.push(i);
+  else if (!nearGlass(i)) solidIdx.push(i);
+}
 const SQ_ROCK = (() => {
   const i = track.at(SPIRAL_PTS + 3, 0), ox = track.cx[i] + track.nx[i] * 30, oz = track.cz[i] + track.nz[i] * 30;
   const out = Math.hypot(ox, oz) > Math.hypot(track.cx[i], track.cz[i]) ? 1 : -1, d = track.wallAt + 17;
@@ -174,7 +182,7 @@ function abyssAt(x, z) {
   let dg = 1e9, ds = Math.hypot(x - SQ_ROCK.x, z - SQ_ROCK.z) - 14;
   for (const i of glassIdx) dg = Math.min(dg, (x - track.cx[i]) ** 2 + (z - track.cz[i]) ** 2);
   for (const i of solidIdx) ds = Math.min(ds, Math.hypot(x - track.cx[i], z - track.cz[i]));
-  return smooth(clamp((ds - Math.sqrt(dg) - 14) / 60, 0, 1));
+  return smooth(clamp((ds - Math.sqrt(dg) - 6) / 28, 0, 1));
 }
 function seabedAt(x, z) {
   const r = Math.hypot(x, z);
@@ -242,6 +250,12 @@ function spinAround(idx, phi) {
 }
 const spinRot = (v) => v.sub(spinC).applyQuaternion(spinQ).add(spinC);
 createGlassTube({ scene, track, rng: decoRng, depth: TUNING.abyss, spin: { i0: VR0, n: VRN }, colors: { spin: ['#ff7ad8', '#ffd76a', '#5ff2ff'], glass: LOOK.glass, rib: '#3b5a6a', ribGlow: '#0a1a22', ribLamp: '#9ff7ff', glows: ['#5ff2ff', '#ff7ad8', '#b0ff6a', '#ffd76a', '#7fa8ff'] } });
+createRampNeon({ scene, track, colors: { panel: '#ff8a2a', chevron: '#fff27a', edge: '#ffd24f' } });
+createSpinRibbon({
+  scene, track, i0: VR0, n: VRN, R: TUNING.spinR, w: TUNING.spinW,
+  angle: (k) => { const u = k / VRN; return Math.PI * 2 * u * u * (3 - 2 * u); },
+  colors: { roadA: '#ff4fd8', roadB: '#7f4fff', edge: '#4ff2ff', chevron: '#fff27a' },
+});
 
 // ---------- Surface de la mer et ponton ----------
 const surfaceTop = new THREE.Mesh(
@@ -364,7 +378,7 @@ const beasts = (() => {
   return createBeasts({
     scene, track, rng: decoRng, gltfs, heightAt: seabedAt, surface: SURF,
     anglerI: ai, anglerSide: free(1) >= free(-1) ? 1 : -1, whaleC,
-    eelFrom: track.at(SPIRAL_PTS + 4, 0), eelTo: track.at(SPIRAL_PTS + 6, 0),
+    eelFrom: track.at(SPIRAL_PTS + 4, 62), eelTo: track.at(SPIRAL_PTS + 6, 0),
     colors: { lure: '#9ff7ff', anglerSkin: '#6a2a24', whaleSkin: '#2c4258', eelGlow: '#0c2a1c', eels: ['#5fbf6a', '#9acd52', '#3f9f8a', '#c8b84a'] },
   });
 })();
@@ -404,7 +418,7 @@ const inWreck = (x, z) => { const n = track.nearest(x, z); return n.d < track.wa
 // décor proche en modèles 3D (coraux, algues, épave, animaux)
 const deco = createAbyssDeco({
   scene, track, rng: decoRng, heightAt: seabedAt, gltfs, surface: SURF,
-  colors: { coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
+  colors: { fluo: ['#ff1fc8', '#00f0ff', '#7dff1f', '#ffe000', '#ff5a00', '#8a3fff'], coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
   deep: (i) => track.hill[i] < SURF - 10,
   avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22 || Math.hypot(x - beasts.angler.x, z - beasts.angler.z) < 18 || inWreck(x, z),
 });
@@ -1119,6 +1133,10 @@ function render() {
     k.mesh.scale.set(2 - k.squash, k.squash, 2 - k.squash);
     const phi = spinAngle(k.idx, k.f);
     if (phi) {
+      // (le kart se rapproche du milieu : la route de la vrille est plus étroite)
+      const pull = k.lat * Math.min(1, Math.sin(phi / 2) * 3) * (1 - TUNING.spinW / track.half * 0.8);
+      k.mesh.position.x -= track.nx[k.idx] * pull;
+      k.mesh.position.z -= track.nz[k.idx] * pull;
       spinAround(k.idx, phi);
       spinRot(k.mesh.position);
       k.mesh.quaternion.premultiply(spinQ);

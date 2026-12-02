@@ -5,7 +5,7 @@
 import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries as mergeBuffers } from 'three/addons/utils/BufferGeometryUtils.js';
-import { prepare, farSight } from './abyssdeco.js';
+import { prepare, farSight, glowSkin } from './abyssdeco.js';
 import { paint, mergeGeometries } from './models.js';
 
 export const LIFE_MODELS = ['mouette', 'crabe', 'bateau', 'orque', 'sous-marin'];
@@ -181,7 +181,7 @@ export function createLife({ scene, track, rng, gltfs, surface, boatAt, subC, co
     const swim = m.animations.find((a) => a.name.endsWith('Swim')) ?? m.animations[0];
     for (let q = 0; q < T.orcas; q++) {
       const g = cloneSkinned(m.scene);
-      g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(colors.orcaGlow); farSight(o.material, 0.45); } });
+      g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); glowSkin(o.material, '#bfe8ff', 0.3, 0.15); } });
       const f = fit(m, T.orcaSize * (q === 0 ? 1.15 : rng.range(0.75, 0.95)), 0, g);
       const mixer = new THREE.AnimationMixer(g);
       const act = mixer.clipAction(swim);

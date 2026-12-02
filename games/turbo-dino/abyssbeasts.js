@@ -4,7 +4,7 @@
 // - forêt d'anguilles qui sortent du sable et ondulent des deux côtés de la route (1 draw call).
 import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { prepare, farSight } from './abyssdeco.js';
+import { prepare, glowSkin } from './abyssdeco.js';
 
 export const BEAST_MODELS = ['poisson-lanterne', 'baleine', 'anguille'];
 
@@ -58,7 +58,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     const fx = (track.cx[i] - x) / Math.abs(lat) - (tx / tl) * 0.8, fz = (track.cz[i] - z) / Math.abs(lat) - (tz / tl) * 0.8;
     root.rotation.y = Math.atan2(fx, fz);
     scene.add(root);
-    g.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.anglerSkin); farSight(o.material, 0.45); } });
+    g.traverse((o) => { if (o.isMesh) glowSkin(o.material, '#ff7a5c', 0.3, 0.5); });
     const mixer = new THREE.AnimationMixer(g);
     const clip = (n) => m.animations.find((a) => a.name.endsWith(n));
     const idle = mixer.clipAction(clip('Defualt') ?? m.animations[0]);
@@ -93,7 +93,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     const c = m.box.getCenter(new THREE.Vector3());
     g.scale.setScalar(k);
     g.position.set(-c.x * k, -c.y * k, -c.z * k);
-    g.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.whaleSkin); farSight(o.material, 0.4); } });
+    g.traverse((o) => { if (o.isMesh) glowSkin(o.material, '#7fc8ff', 0.3, 0.35); });
     const root = new THREE.Group();
     root.add(g);
     scene.add(root);
