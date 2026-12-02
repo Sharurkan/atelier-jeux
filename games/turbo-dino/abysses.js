@@ -16,6 +16,7 @@ import { createPicker } from './picker.js';
 import { createSky } from './sky.js';
 import { snd } from './sounds.js';
 import { createMapButton } from './maps.js';
+import { createSquid } from './squid.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -71,6 +72,7 @@ const LOOKS = {
     glassSeam: '#9fc7d6', rib: '#cfd9de', dike: '#3b4f5a', dikeTop: '#4f6670', flesh: '#9c2238', fleshDark: '#6a1428',
     // fond de la mer
     sand: '#8a8a78', sand2: '#5e6b6a', rock: '#2f3f48', rock2: '#46596a', deck: '#9a6a3c', deckDark: '#5a3a20',
+    squid: { skin: '#8a2333', belly: '#d07a6a', spot: '#5a1424', fin: '#a33a48', eye: '#fff3a0', eyeGlow: '#ffd84a', sucker: '#f0b8a8', glow: '#3a0d18', rock: '#2f3f48', rock2: '#46596a' },
     pearl: '#fff4fa', pearlGlow: '#ffc2e0', beacon: '#2fd4ff', beacon2: '#ffd23f',
     karts: ['#ff6b4a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
@@ -239,6 +241,28 @@ const beacons = (() => {
   return mesh;
 })();
 
+// ---------- Calmar géant (au bout de la boucle, dans le noir) ----------
+const SQ_I = track.at(SPIRAL_PTS + 3, 0);
+const squid = (() => {
+  const i = SQ_I, ox = track.cx[i] + track.nx[i] * 30, oz = track.cz[i] + track.nz[i] * 30;
+  const out = Math.hypot(ox, oz) > Math.hypot(track.cx[i], track.cz[i]) ? 1 : -1; // côté extérieur de la boucle
+  const outward = { x: track.nx[i] * out, z: track.nz[i] * out };
+  const rockDist = track.wallAt + 17;
+  const zone = { x: track.cx[i], z: track.cz[i], rockDist };
+  return createSquid({ scene, colors: LOOK.squid, zone, outward, rockY: seabedAt(zone.x + outward.x * rockDist, zone.z + outward.z * rockDist) - 1 });
+})();
+const strikePts = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
+/** Deux points de frappe sur la route devant le joueur : en face d'abord, puis de son côté, plus loin. */
+function squidTargets() {
+  const k = player, side = k.lat > 0.5 ? 1 : k.lat < -0.5 ? -1 : (rng.chance(0.5) ? 1 : -1);
+  const ja = (k.idx + Math.round((k.speed * 1.0 + 6) / track.step)) % N;
+  const jb = (ja + Math.round((k.speed * 0.9 + 4) / track.step)) % N;
+  const set = (p, j, lat) => { p.x = track.cx[j] + track.nx[j] * lat; p.z = track.cz[j] + track.nz[j] * lat; p.y = track.height[j]; };
+  set(strikePts[0], ja, -side * 5.4);
+  set(strikePts[1], jb, side * 5.4);
+  return strikePts;
+}
+
 // ---------- Ombres pastille ----------
 const blobMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false });
 const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, 5);
@@ -259,7 +283,7 @@ const karts = [0, 1, 2, 3, 4].map((n) => {
     n, name: '', player: n === 0, mesh, rig: null, pilot: '', kartType: '', roll: 0,
     x: 0, z: 0, y: 0, vy: 0, ang: 0, speed: 0, steer: 0, idx: 0, lat: 0, f: 0, lap: 0,
     air: false, wasRamp: false, boostT: 0, gauge: 0, driftT: 0, driftLvl: 0,
-    wallCd: 0, padCd: 0, turboCd: 0, factor: 1, pushX: 0, pushZ: 0, finished: false, time: 0,
+    wallCd: 0, padCd: 0, hitCd: 0, turboCd: 0, factor: 1, pushX: 0, pushZ: 0, finished: false, time: 0,
     ai: { lane: 0, laneTarget: 0, next: 0, base: 1 },
     squash: 1, landed: 0,
   };
@@ -322,7 +346,7 @@ const game = {
   depth: 0, // 0 à la surface, 1 au fond (pour la caméra)
   wasUnder: false,
   events: { turbo: 0, mini: 0, pearl: 0, jump: 0, wall: 0, pass: 0, ready: 0, drift: 0 },
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0 },
   passCd: 0,
   gaugePunch: 1,
   placePunch: 1,
@@ -336,7 +360,7 @@ function placeOnGrid() {
     k.x = track.cx[i] + track.nx[i] * lat;
     k.z = track.cz[i] + track.nz[i] * lat;
     k.y = track.height[i]; k.vy = 0; k.ang = track.ang[i]; k.speed = 0; k.steer = 0;
-    k.idx = i; k.lat = lat; k.lap = 1; k.air = false; k.boostT = 0; k.gauge = 0;
+    k.idx = i; k.lat = lat; k.lap = params.test ? params.num('lap', 1) : 1; // (?lap=N : départ au tour N, pour les tests) k.air = false; k.boostT = 0; k.gauge = 0;
     k.driftT = 0; k.driftLvl = 0; k.finished = false; k.time = 0; k.pushX = k.pushZ = 0;
     k.ai.lane = lat; k.ai.laneTarget = lat; k.ai.next = rng.range(2, 5);
     k.ai.base = k.player ? 1 : TUNING.aiBase[r - 1];
@@ -619,6 +643,7 @@ const turboOf = () => input.pressed('action') || input.pressed('up');
 function update(dt) {
   game.t += dt;
   for (const c of pearls) if (!c.active && (c.t -= dt) <= 0) c.active = true;
+  updateSquid(dt);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
   if (game.mode === 'title') {
@@ -688,6 +713,63 @@ function update(dt) {
 
   playerFeedback();
   updateCamera(dt);
+}
+
+const squidIn = { lap: 1, racing: false, dAhead: 999, aheadPoint: squidTargets };
+function updateSquid(dt) {
+  let d = (SQ_I - player.idx + N) % N;
+  if (d > N * 0.8) d -= N; // (juste passé : négatif)
+  squidIn.lap = player.lap;
+  squidIn.racing = game.mode === 'race';
+  squidIn.dAhead = d * track.step;
+  squid.update(dt, game.t, squidIn);
+  const e = squid.events;
+  if (e.cross) {
+    // il passe au-dessus de la route : grondement sourd, nuage de bulles
+    snd.rumble(2.6, 0.35);
+    juice.shake(0.25);
+    game.stats.squidCross++;
+  }
+  if (e.swing) snd.whip();
+  if (e.impact) {
+    fxPos.set(e.ix, e.iy + 0.3, e.iz);
+    particles.burst({ position: fxPos, count: 50, colors: [LOOK.sand, LOOK.sand2, '#cfefff'], speed: [3, 10], lift: 7, lifeTime: [0.6, 1.2], gravity: -12 });
+    const dd = Math.hypot(e.ix - player.x, e.iz - player.z);
+    if (dd < 60) {
+      snd.rockLand(1);
+      juice.shake(0.6 * (1 - dd / 60) + 0.1);
+    }
+    game.stats.squidHits++;
+  }
+  if (e.ink) {
+    // il lâche un nuage d'encre en se retirant
+    const h = squid.head();
+    fxPos.set(h.x, h.y - 2, h.z);
+    particles.burst({ position: fxPos, count: 90, colors: ['#05040a', '#140c22', '#24163a'], speed: [2, 7], lift: 1, lifeTime: [1.5, 2.6], gravity: 0.5 });
+  }
+  e.cross = e.swing = e.impact = e.ink = 0;
+  // un kart qui passe sous un tentacule posé sur la route fait un bond et ralentit
+  for (const k of karts) {
+    if (k.hitCd > 0) { k.hitCd -= dt; continue; }
+    for (const h of squid.hits) {
+      if (!h.on || k.air) continue;
+      const dx = h.x - k.x, dz = h.z - k.z;
+      if (dx * dx + dz * dz < 2.1 * 2.1) {
+        k.hitCd = 1.5;
+        k.speed *= 0.55;
+        k.boostT = 0;
+        k.air = true;
+        k.vy = 7;
+        k.squash = 1.35;
+        if (k.player) {
+          snd.hit();
+          juice.shake(0.5);
+          juice.flash(PAL.danger, 0.15, 0.3);
+          game.stats.squidBumps++;
+        }
+      }
+    }
+  }
 }
 
 function collideKarts() {
@@ -814,6 +896,11 @@ function render() {
     } else if (params.get('view') === 'top') {
       camera.position.set(40, 620, 41);
       camera.lookAt(40, 0, 40);
+    } else if (params.get('view') === 'squid') {
+      // caméra de contrôle : le calmar de trois quarts (?r distance, ?a angle)
+      const f = squid.focus(), r = params.num('r', 34), a = params.num('a', 0.6) + game.t * 0.05;
+      camera.position.set(f.x + Math.sin(a) * r, f.y + params.num('y', 4), f.z + Math.cos(a) * r);
+      camera.lookAt(f.x, f.y - 4, f.z);
     } else if (params.get('view') === 'cam') {
       // caméra de contrôle : depuis l'échantillon ?i (décalé de ?lat m, à ?y m) vers l'échantillon ?j
       const i = params.num('i', 0) % N, j = params.num('j', i + 20) % N, lat = params.num('lat', 0);
@@ -895,6 +982,7 @@ function render() {
   const o = juice.offset;
   camera.position.x += o.x * 0.02;
   camera.position.y += o.y * 0.02;
+  squid.render(camera);
   sky.render(camera, game.t, 0, scene.fog.color, under ? 1 : 0);
   three.render();
   camera.position.x -= o.x * 0.02;
@@ -951,6 +1039,7 @@ const loop = startGame({
     pearls: game.pearlsTaken,
     stats: game.stats,
     trackLength: Math.round(track.length),
+    squid: squid.state(),
     pilot: player.pilot, kart: player.kartType,
     ai: karts.slice(1).map((k) => ({ pilot: k.pilot, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),

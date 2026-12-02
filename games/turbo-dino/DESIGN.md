@@ -117,7 +117,7 @@ Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`,
 - **À venir** : calmar géant (star : yeux qui brillent au loin au tour 1, approche au tour 2, s'enroule sur un rocher et frappe la route au tour 3 ; base possible : `tentacles.js`), poisson-lanterne géant, baleine au-dessus du circuit, forêt d'anguilles, épave à traverser, fumeurs noirs avec geysers de bulles qui font sauter, plancton bleu qui s'allume au passage. Tout dessiné en code (budget 25 Mo).
 - [x] Écran de choix de la map
 - [x] Circuit jouable (ponton, spirale, fond, remontée), 3 tours, vérifié (captures, mobile, 0 erreur)
-- [ ] Calmar géant
+- [x] Calmar géant (`squid.js`) : tour 1 il plane au loin, yeux qui brillent ; tour 2 il traverse au-dessus de la route juste devant le joueur ; tour 3 en haut d'un pic rocheux au bord de la route, deux coups de tentacule sur la route devant le joueur (en face, puis de son côté : un kart touché fait un bond et ralentit), nuage d'encre. Tests : `?lap=2|3&at=582` (départ 220 m avant lui), `?view=squid`.
 - [ ] Les 6 moments
 - [ ] Test en famille
 
