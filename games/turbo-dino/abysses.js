@@ -18,6 +18,7 @@ import { snd } from './sounds.js';
 import { createMapButton } from './maps.js';
 import { createSquid } from './squid.js';
 import { createAbyssDeco, ABYSS_MODELS } from './abyssdeco.js';
+import { createBeasts, BEAST_MODELS } from './abyssbeasts.js';
 
 // ---------- Réglages ----------
 const TUNING = {
@@ -139,8 +140,9 @@ const decoRng = createRng(11);
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 const loader = createGLTFLoader();
-const [kartAssets, ...seaGltfs] = await Promise.all([loadKartAssets(loader, url), ...ABYSS_MODELS.map((f) => loader.loadAsync(url(f + '.glb')))]);
-const gltfs = Object.fromEntries(ABYSS_MODELS.map((f, n) => [f, seaGltfs[n]]));
+const SEA_MODELS = [...ABYSS_MODELS, ...BEAST_MODELS];
+const [kartAssets, ...seaGltfs] = await Promise.all([loadKartAssets(loader, url), ...SEA_MODELS.map((f) => loader.loadAsync(url(f + '.glb')))]);
+const gltfs = Object.fromEntries(SEA_MODELS.map((f, n) => [f, seaGltfs[n]]));
 
 // ---------- Fond de la mer ----------
 // Grande grille à couleurs de sommets : mont sous-marin au centre, dunes ailleurs,
@@ -254,12 +256,30 @@ const squid = (() => {
   const zone = { x: track.cx[i], z: track.cz[i], rockDist };
   return createSquid({ scene, colors: LOOK.squid, zone, outward, rockY: seabedAt(zone.x + outward.x * rockDist, zone.z + outward.z * rockDist) - 1 });
 })();
+// trois moments : poisson-lanterne géant, baleine, forêt d'anguilles
+const beasts = (() => {
+  const ai = track.at(SPIRAL_PTS + 1, 30);
+  // côté du poisson-lanterne : l'extérieur du virage (en face de la caméra quand on arrive)
+  const free = (sd) => {
+    const x = track.cx[ai] + track.nx[ai] * sd * 20, z = track.cz[ai] + track.nz[ai] * sd * 20, a = (ai + 30) % N, b = (ai - 30 + N) % N;
+    return Math.hypot(x - track.cx[a], z - track.cz[a]) + Math.hypot(x - track.cx[b], z - track.cz[b]);
+  };
+  const gp = POINTS.slice(SPIRAL_PTS);
+  const whaleC = { x: gp.reduce((t, p) => t + p[0], 0) / gp.length, z: gp.reduce((t, p) => t + p[1], 0) / gp.length };
+  whaleC.r = gp.reduce((t, p) => t + Math.hypot(p[0] - whaleC.x, p[1] - whaleC.z), 0) / gp.length; // (son cercle croise la route)
+  return createBeasts({
+    scene, track, rng: decoRng, gltfs, heightAt: seabedAt, surface: SURF,
+    anglerI: ai, anglerSide: free(1) >= free(-1) ? 1 : -1, whaleC,
+    eelFrom: track.at(SPIRAL_PTS + 4, 0), eelTo: track.at(SPIRAL_PTS + 6, 0),
+    colors: { lure: '#9ff7ff', anglerSkin: '#6a2a24', whaleSkin: '#1c2c3c', eelGlow: '#0c2a1c', eels: ['#5fbf6a', '#9acd52', '#3f9f8a', '#c8b84a'] },
+  });
+})();
 // décor proche en modèles 3D (coraux, algues, épave, animaux)
 const deco = createAbyssDeco({
   scene, track, rng: decoRng, heightAt: seabedAt, gltfs, surface: SURF,
   colors: { coral: ['#ff7a5c', '#ffb347', '#c77dff', '#5ae0c8', '#ff5fa2'], coralGlow: '#2a0c1a', seaweed: ['#3f8f6a', '#2f6f7a', '#5aa05a'], jellyGlow: '#ff9ad8' },
   deep: (i) => track.hill[i] < SURF - 10,
-  avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22,
+  avoid: (x, z) => Math.hypot(x - squid.rock.x, z - squid.rock.z) < 22 || Math.hypot(x - beasts.angler.x, z - beasts.angler.z) < 18,
 });
 const strikePts = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
 /** Deux points de frappe sur la route devant le joueur : en face d'abord, puis de son côté, plus loin. */
@@ -356,7 +376,7 @@ const game = {
   depth: 0, // 0 à la surface, 1 au fond (pour la caméra)
   wasUnder: false,
   events: { turbo: 0, mini: 0, pearl: 0, jump: 0, wall: 0, pass: 0, ready: 0, drift: 0 },
-  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0 },
+  stats: { turbo: 0, mini: 0, jump: 0, wall: 0, pass: 0, dives: 0, minY: 99, squidCross: 0, squidHits: 0, squidBumps: 0, anglerBites: 0, whaleSongs: 0 },
   passCd: 0,
   gaugePunch: 1,
   placePunch: 1,
@@ -655,6 +675,7 @@ function update(dt) {
   for (const c of pearls) if (!c.active && (c.t -= dt) <= 0) c.active = true;
   updateSquid(dt);
   deco.update(dt, game.t, camera.position, camera.position.y < SURF);
+  updateBeasts(dt);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
   if (game.mode === 'title') {
@@ -724,6 +745,24 @@ function update(dt) {
 
   playerFeedback();
   updateCamera(dt);
+}
+
+const beastIn = { x: 0, z: 0, cx: 0, cz: 0, idx: 0, racing: false };
+function updateBeasts(dt) {
+  beastIn.x = player.x; beastIn.z = player.z; beastIn.cx = camera.position.x; beastIn.cz = camera.position.z; beastIn.idx = player.idx; beastIn.racing = game.mode === 'race';
+  beasts.update(dt, game.t, beastIn, camera.position.y < SURF);
+  const e = beasts.events;
+  if (e.bite) {
+    // CLAC du poisson-lanterne juste à côté de la route
+    snd.clac(2);
+    const a = beasts.angler, d = Math.hypot(a.x - player.x, a.z - player.z);
+    juice.shake(0.45 * Math.max(0.2, 1 - d / 50));
+    fxPos.set(a.x + (player.x - a.x) * 0.4, player.y + 3, a.z + (player.z - a.z) * 0.4);
+    particles.burst({ position: fxPos, count: 30, colors: ['#ffffff', '#cfefff', '#9ff7ff'], speed: [2, 6], lift: 3, lifeTime: [0.5, 1], gravity: 2 });
+    game.stats.anglerBites++;
+  }
+  if (e.song) { snd.whale(); game.stats.whaleSongs++; }
+  e.bite = e.song = 0;
 }
 
 const squidIn = { lap: 1, racing: false, dAhead: 999, aheadPoint: squidTargets };
@@ -912,6 +951,12 @@ function render() {
       const f = squid.focus(), r = params.num('r', 34), a = params.num('a', 0.6) + game.t * 0.05;
       camera.position.set(f.x + Math.sin(a) * r, f.y + params.num('y', 4), f.z + Math.cos(a) * r);
       camera.lookAt(f.x, f.y - 4, f.z);
+    } else if (params.get('view') === 'angler' || params.get('view') === 'whale') {
+      // caméra de contrôle : le poisson-lanterne ou la baleine (?r distance, ?a angle, ?y hauteur)
+      const o = params.get('view') === 'angler' ? beasts.angler.root : beasts.whale.root;
+      const r = params.num('r', 40), a = params.num('a', 0.6);
+      camera.position.set(o.position.x + Math.sin(a) * r, o.position.y + params.num('y', 2), o.position.z + Math.cos(a) * r);
+      camera.lookAt(o.position.x, o.position.y, o.position.z);
     } else if (params.get('view') === 'cam') {
       // caméra de contrôle : depuis l'échantillon ?i (décalé de ?lat m, à ?y m) vers l'échantillon ?j
       const i = params.num('i', 0) % N, j = params.num('j', i + 20) % N, lat = params.num('lat', 0);
@@ -1052,6 +1097,7 @@ const loop = startGame({
     trackLength: Math.round(track.length),
     squid: squid.state(),
     deco: { n: deco.count(), seen: deco.seen() },
+    beasts: beasts.state(),
     pilot: player.pilot, kart: player.kartType,
     ai: karts.slice(1).map((k) => ({ pilot: k.pilot, lap: k.lap, idx: k.idx, speed: +k.speed.toFixed(1) })),
   }),

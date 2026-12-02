@@ -291,6 +291,11 @@ export const snd = {
   chirp: () => osc({ f0: 2100, f1: 2700, vol: 0.025, a: 0.005, dur: 0.07, vib: 0.05, vibF: 30 }),
   whip: () => noise({ f0: 400, f1: 1800, q: 1.2, vol: 0.1, a: 0.08, dur: 0.3 }),
   /** Entrée sous l'eau : « bloup » étouffé et bulles. */
+  /** Chant de baleine : longue plainte grave qui monte puis retombe, deux fois. */
+  whale() {
+    osc({ f0: 140, f1: 260, vol: 0.12, a: 0.6, dur: 1.8, vib: 6, vibF: 4, lp: 700 });
+    osc({ f0: 280, f1: 120, vol: 0.09, a: 0.5, dur: 2.2, delay: 1.6, vib: 8, vibF: 3, lp: 600 });
+  },
   bloop() {
     osc({ f0: 380, f1: 130, vol: 0.12, a: 0.01, dur: 0.35, lp: 900 });
     for (let k = 0; k < 4; k++) osc({ f0: 500 + k * 120, f1: 900 + k * 150, vol: 0.03, a: 0.005, dur: 0.06, delay: 0.22 + k * 0.08 });
@@ -391,6 +396,7 @@ Object.assign(snd, {
   chirp: () => pick('bebe') || synth.chirp(),
   whip: () => pick('tentacule') || synth.whip(),
   bloop: () => pick('bulles') || synth.bloop(),
+  whale: () => synth.whale(),
   splash: (v = 1, big = 1) => pick('plouf', { vol: v, rate: big > 1 ? 0.8 : 1 }) || synth.splash(v, big),
   meteorWhoosh: () => pick('meteore') || synth.meteorWhoosh(),
   /** Explosion du volcan : déflagration, grondement très grave qui dure, craquements, puis pluie de rochers. */

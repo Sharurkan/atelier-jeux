@@ -11,7 +11,7 @@ const MAX_CALLS = 10; // draw calls des animaux affichés en même temps, au plu
 export const ABYSS_MODELS = ['mer-corail', 'mer-algue', 'mer-epave', 'mer-pieuvre', 'mer-meduse', 'mer-raie', 'mer-tortue', 'mer-poissons', 'mosasaure', 'megalodon'];
 
 /** Matériaux Lambert (texture couleur gardée), mesure dans la pose animée. */
-function prepare(gltf, anim) {
+export function prepare(gltf, anim) {
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const old = o.material;

@@ -119,7 +119,10 @@ Choix de Bryan (2026-12-02). Écran « Choisis ta map » en premier (`entry.js`,
 - [x] Circuit jouable (ponton, spirale, fond, remontée), 3 tours, vérifié (captures, mobile, 0 erreur)
 - [x] Calmar géant (`squid.js`) : tour 1 il plane au loin, yeux qui brillent ; tour 2 il traverse au-dessus de la route juste devant le joueur ; tour 3 en haut d'un pic rocheux au bord de la route, deux coups de tentacule sur la route devant le joueur (en face, puis de son côté : un kart touché fait un bond et ralentit), nuage d'encre. Tests : `?lap=2|3&at=582` (départ 220 m avant lui), `?view=squid`.
 - [x] Décor proche en vrais modèles 3D (`abyssdeco.js`, modèles déjà dans le jeu, 0 Mo de plus) : 120 coraux et 120 algues qui ondulent (1 draw call chacun), épave de 38 m, pieuvres, méduses, raies, tortues, bancs de poissons, mosasaure, mégalodon répartis le long de la route profonde. Animaux affichés à moins de 80 m, les plus proches d'abord, 10 draw calls au plus. Le lointain reste en code. Budget poids : 25 Mo **par map** (validé par Bryan).
-- [ ] Les 6 moments
+- [x] Poisson-lanterne géant (`abyssbeasts.js`) : à l'extérieur d'un virage de la boucle, gueule vers les karts, lampe qui brille ; il mord (CLAC, secousse) quand on arrive à 38 m. Test : `?at=560`, `?view=angler`.
+- [x] Baleine à bosse : grand cercle à 9 m sous la surface au-dessus de la boucle, elle se tourne vers le joueur pour passer au-dessus de lui, et chante. Test : `?view=whale&r=70`.
+- [x] Forêt d'anguilles : 90 anguilles qui sortent du sable et ondulent (1 draw call), des points 13 à 15. Test : `?at=900`.
+- [ ] Les autres moments : épave à traverser, fumeurs noirs et geysers, plancton qui s'allume
 - [ ] Test en famille
 
 ## Retours de test
