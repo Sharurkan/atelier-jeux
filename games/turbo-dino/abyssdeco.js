@@ -6,9 +6,18 @@ import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { paint, mergeGeometries } from './models.js';
 
-const SHOW = 80;
+const SHOW = 130;
 const MAX_CALLS = 10; // draw calls des animaux affichés en même temps, au plus (les plus proches d'abord)
 export const ABYSS_MODELS = ['mer-corail', 'mer-algue', 'mer-epave', 'mer-pieuvre', 'mer-meduse', 'mer-raie', 'mer-tortue', 'mer-poissons', 'mosasaure', 'megalodon'];
+
+/** Brouillard allégé sur un matériau (k < 1 : on le voit de plus loin dans le noir). */
+export function farSight(mat, k) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+  vFogDepth *= ${k.toFixed(2)};`);
+  };
+  mat.customProgramCacheKey = () => 'far' + k;
+}
 
 /** Matériaux Lambert (texture couleur gardée), mesure dans la pose animée. */
 export function prepare(gltf, anim) {
@@ -163,9 +172,9 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
   const models = {};
   for (const [key, s] of Object.entries(SPEC)) models[key] = prepare(gltfs[s.file], s.anim);
   // méduses et pieuvres un peu lumineuses (on les voit dans le noir)
-  models.meduse.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.jellyGlow); o.material.emissiveIntensity = 0.9; } });
-  models.pieuvre.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#5a1e16'); o.material.emissiveIntensity = 0.6; } });
-  for (const k of ['raie', 'tortue', 'poissons', 'mosa', 'mega']) models[k].scene.traverse((o) => { if (o.isMesh) o.material.emissive = new THREE.Color('#3a5868'); });
+  models.meduse.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.jellyGlow); o.material.emissiveIntensity = 2.2; farSight(o.material, 0.35); } });
+  models.pieuvre.scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#5a1e16'); o.material.emissiveIntensity = 0.8; farSight(o.material, 0.55); } });
+  for (const k of ['raie', 'tortue', 'poissons', 'mosa', 'mega']) models[k].scene.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color('#3a5868'); farSight(o.material, 0.5); } });
 
   const all = [];
   const make = (key) => {

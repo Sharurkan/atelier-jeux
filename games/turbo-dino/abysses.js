@@ -55,6 +55,7 @@ const TUNING = {
   surface: 36, // hauteur de la surface de la mer (le fond est à 0)
   pontoon: 37, // hauteur de la route sur le ponton
   headlight: 70, // intensité des phares (au fond)
+  lampStep: 26, // m entre deux projecteurs (de chaque côté)
   beaconStep: 9, // m entre deux balises lumineuses au bord de la route
 };
 
@@ -75,7 +76,7 @@ const LOOKS = {
     // fond de la mer
     sand: '#8a8a78', sand2: '#5e6b6a', rock: '#2f3f48', rock2: '#46596a', deck: '#9a6a3c', deckDark: '#5a3a20',
     squid: { skin: '#8a2333', belly: '#d07a6a', spot: '#5a1424', fin: '#a33a48', eye: '#fff3a0', eyeGlow: '#ffd84a', sucker: '#f0b8a8', glow: '#3a0d18', rock: '#2f3f48', rock2: '#46596a' },
-    pearl: '#fff4fa', pearlGlow: '#ffc2e0', beacon: '#2fd4ff', beacon2: '#ffd23f',
+    pearl: '#fff4fa', pearlGlow: '#ffc2e0', beacon: '#2fd4ff', beacon2: '#ffd23f', lamp: '#fff6d8', lampPool: '#3f8fb0', lampBeam: '#9fdcff',
     karts: ['#ff6b4a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
   },
@@ -222,6 +223,54 @@ scene.add(surfaceTop, surfaceUnder);
   if (parts.length) scene.add(new THREE.Mesh(mergeGeometries(parts), lambert()));
 }
 
+// ---------- Projecteurs sur le mur, tournés vers l'extérieur (la route reste aux phares) ----------
+// 3 draw calls : têtes de projecteur, flaques de lumière sur le fond, faisceaux qui montent en biais.
+(() => {
+  const list = [];
+  const every = Math.max(1, Math.round(TUNING.lampStep / track.step));
+  for (let i = 0; i < N; i += every) {
+    if (track.hill[i] > SURF - 8) continue;
+    for (const s of [1, -1]) {
+      const lw = s * (track.wallAt + 0.3), lp = s * (track.wallAt + 8);
+      const px = track.cx[i] + track.nx[i] * lp, pz = track.cz[i] + track.nz[i] * lp;
+      const near = track.nearest(px, pz);
+      if (near.d < track.wallAt + 2) continue; // (pas au-dessus d'une autre portion de route)
+      const gy = Math.max(seabedAt(px, pz), track.hill[near.i] + 0.7 - Math.max(0, near.d - track.wallAt - 0.8) / 1.6);
+      list.push({ i, s, hx: track.cx[i] + track.nx[i] * lw, hz: track.cz[i] + track.nz[i] * lw, hy: track.hill[i] + 1.3, px, pz, gy, beam: list.length % 4 < 2 });
+    }
+  }
+  const glow = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,0.8)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.3)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cv);
+  })();
+  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: LOOK.lamp, fog: false }), list.length);
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glow, color: LOOK.lampPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), list.length);
+  const beamGeo = new THREE.CylinderGeometry(0.2, 4, 40, 12, 1, true).translate(0, 20, 0);
+  const beams = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ color: LOOK.lampBeam, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), list.length);
+  let nb = 0;
+  list.forEach((l, n) => {
+    tmpQ.setFromAxisAngle(tmpV.set(0, 1, 0), track.ang[l.i]);
+    heads.setMatrixAt(n, tmpM.compose(tmpV.set(l.hx, l.hy, l.hz), tmpQ, tmpS.setScalar(1)));
+    pools.setMatrixAt(n, tmpM.compose(tmpV.set(l.px, l.gy + 0.12, l.pz), tmpQ.identity(), tmpS.set(17, 1, 17)));
+    if (l.beam) {
+      // faisceau penché vers l'extérieur (rotation autour de l'axe de la route)
+      const tx = Math.sin(track.ang[l.i]), tz = Math.cos(track.ang[l.i]);
+      const k = l.s * Math.sign(-track.nx[l.i] * tz + track.nz[l.i] * tx); // (vers l'extérieur de la route)
+      const tilt = tmpQ.setFromAxisAngle(tmpV.set(tx, 0, tz), 0.55 * k);
+      beams.setMatrixAt(nb++, tmpM.compose(tmpV.set(l.hx, l.hy, l.hz), tilt, tmpS.setScalar(1)));
+    }
+  });
+  beams.count = nb;
+  for (const m of [heads, pools, beams]) { m.computeBoundingSphere(); scene.add(m); }
+})();
+
 // ---------- Balises lumineuses (on voit la route dans le noir) ----------
 const beacons = (() => {
   const list = [];
@@ -271,7 +320,7 @@ const beasts = (() => {
     scene, track, rng: decoRng, gltfs, heightAt: seabedAt, surface: SURF,
     anglerI: ai, anglerSide: free(1) >= free(-1) ? 1 : -1, whaleC,
     eelFrom: track.at(SPIRAL_PTS + 4, 0), eelTo: track.at(SPIRAL_PTS + 6, 0),
-    colors: { lure: '#9ff7ff', anglerSkin: '#6a2a24', whaleSkin: '#1c2c3c', eelGlow: '#0c2a1c', eels: ['#5fbf6a', '#9acd52', '#3f9f8a', '#c8b84a'] },
+    colors: { lure: '#9ff7ff', anglerSkin: '#6a2a24', whaleSkin: '#2c4258', eelGlow: '#0c2a1c', eels: ['#5fbf6a', '#9acd52', '#3f9f8a', '#c8b84a'] },
   });
 })();
 // décor proche en modèles 3D (coraux, algues, épave, animaux)
@@ -1023,7 +1072,7 @@ function render() {
     scene.fog.far = 700;
   }
   scene.background.copy(scene.fog.color);
-  const lightK = under ? 1 - 0.85 * smooth(d) : 1;
+  const lightK = under ? 1 - 0.75 * smooth(d) : 1;
   three.hemi.intensity = LOOK.light[0] * lightK;
   three.sun.intensity = LOOK.light[1] * (under ? 1 - smooth(Math.min(1, d * 1.4)) : 1);
   // phares : s'allument sous l'eau, plus forts au fond

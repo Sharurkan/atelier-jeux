@@ -3,7 +3,7 @@
 // - baleine à bosse qui tourne lentement au-dessus du circuit, chante quand elle passe au-dessus de nous ;
 // - forêt d'anguilles qui sortent du sable et ondulent des deux côtés de la route (1 draw call).
 import { THREE } from '@kit/three.js';
-import { prepare } from './abyssdeco.js';
+import { prepare, farSight } from './abyssdeco.js';
 
 export const BEAST_MODELS = ['poisson-lanterne', 'baleine', 'anguille'];
 
@@ -57,7 +57,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     const fx = (track.cx[i] - x) / Math.abs(lat) - (tx / tl) * 0.8, fz = (track.cz[i] - z) / Math.abs(lat) - (tz / tl) * 0.8;
     root.rotation.y = Math.atan2(fx, fz);
     scene.add(root);
-    g.traverse((o) => { if (o.isMesh) o.material.emissive = new THREE.Color(colors.anglerSkin); });
+    g.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.anglerSkin); farSight(o.material, 0.45); } });
     const mixer = new THREE.AnimationMixer(g);
     const clip = (n) => m.animations.find((a) => a.name.endsWith(n));
     const idle = mixer.clipAction(clip('Defualt') ?? m.animations[0]);
@@ -92,7 +92,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     const c = m.box.getCenter(new THREE.Vector3());
     g.scale.setScalar(k);
     g.position.set(-c.x * k, -c.y * k, -c.z * k);
-    g.traverse((o) => { if (o.isMesh) o.material.emissive = new THREE.Color(colors.whaleSkin); });
+    g.traverse((o) => { if (o.isMesh) { o.material.emissive = new THREE.Color(colors.whaleSkin); farSight(o.material, 0.4); } });
     const root = new THREE.Group();
     root.add(g);
     scene.add(root);
@@ -172,7 +172,7 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
         a.pend = 0.45; // (la gueule se referme)
       }
       if (a.pend >= 0 && (a.pend -= dt) < 0) events.bite = 1;
-      const dx = a.x - pl.cx, dz = a.z - pl.cz, near = dx * dx + dz * dz < 120 * 120;
+      const dx = a.x - pl.cx, dz = a.z - pl.cz, near = dx * dx + dz * dz < 200 * 200;
       a.root.visible = under && near;
       if (a.root.visible) a.mixer.update(dt);
 
