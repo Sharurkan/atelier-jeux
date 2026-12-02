@@ -93,6 +93,23 @@ Synthèse douce, aucun fichier : tout passe par un passe-bas (6,5 kHz) et un com
 | Rocher / mur | secousse, toupie, son de choc |
 | Arrivée | confettis, fanfare, ralenti |
 
+## Avancement
+> Coché au fur et à mesure. `/suite` (ou « on en est où ? ») lit cette liste et propose l'étape suivante.
+
+- [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)
+- [x] 2. Boucle de jeu jouable (formes simples), vérifiée par captures
+- [x] 3. Style choisi sur la planche (`jurassique`)
+- [x] 4. Juice + sons
+- [x] 5. Habillage : titre, fin de partie, record, consignes
+- [x] 6. Mobile / tablette vérifié (`--mobile`)
+- [ ] 7. Assets externes crédités et optimisés (`npm run poids`) : crédités, mais 28,6 Mo pour un budget de 25 Mo (mer-poissons.glb 3,9 Mo, megalodon.glb 3,2 Mo, supertuxkart-sfx.mp3 1,9 Mo, arbres.webp 1,3 Mo)
+- [x] 8. Vignette + description (`game.json`)
+- [ ] 9. Test en famille (`/retours`)
+- [x] 10. Publié (en ligne sur GitHub Pages)
+
+## Retours de test
+> Rempli par `/retours`.
+
 ## Hors périmètre (v1)
 - Choix du pilote et du kart, boutique, plusieurs circuits.
 - Photos de la famille sur les pilotes (possible ensuite : les sprites de l'original sont réutilisables).
