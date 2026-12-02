@@ -15,6 +15,11 @@ Les commandes `/…` ne sont pas toujours disponibles (ex : projets). Quand la d
 | « teste », « vérifie », « ça bugue » | `.claude/commands/verifier.md` |
 | « ça rame », optimiser, alléger | `.claude/commands/perf.md` |
 | ajouter un modèle 3D, un animal, un véhicule… | `.claude/commands/modele-3d.md` |
+| « on en est où ? », reprendre un jeu | `.claude/commands/suite.md` |
+| retours d'un test (« les enfants trouvent que… ») | `.claude/commands/retours.md` |
+| mettre en ligne, sur la tablette, « c'est fini » | `.claude/commands/publier.md` |
+
+Le parcours complet est dans `docs/flow.md`. Après chaque étape, cocher la section « Avancement » de `games/<slug>/DESIGN.md`.
 
 Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord.
 

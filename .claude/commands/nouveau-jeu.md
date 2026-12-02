@@ -53,8 +53,10 @@ Selon la fiche et `docs/game-feel.md`. Chaque action du joueur = son + effet vis
 Remplis `description` dans `game.json` (une phrase).
 
 ## 10. Résumé
+Coche dans la section « Avancement » de `DESIGN.md` les étapes faites (1 à 8 si tout est passé).
 - Lien : http://localhost:5173/games/<slug>/ (lancer `npm run dev` s'il ne tourne pas)
 - Contrôles
 - Ce qui est fait, ce qui n'a pas pu être vérifié
 - 3 idées pour la suite
 - Proposer un commit
+- Prochaine étape : le faire tester en famille, puis `/retours` avec ce qu'ils ont dit

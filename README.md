@@ -21,6 +21,11 @@ Pour jouer : `npm run dev` puis http://localhost:5173/ (galerie de tous les jeux
 | `/verifier <jeu>` | joue, regarde, corrige |
 | `/perf <jeu>` | mesure et optimise |
 | `/modele-3d <jeu> <besoin>` | trouve, crédite et optimise un modèle 3D |
+| `/suite [jeu]` | fait le point et lance l'étape suivante |
+| `/retours <jeu> <retours>` | corrige d'après un test en famille |
+| `/publier <jeu>` | contrôles finaux et mise en ligne |
+
+**Le parcours complet, de l'idée à la tablette : [`docs/flow.md`](docs/flow.md).**
 
 Pas de commande disponible (ex : projets) ? Demande simplement en français : `CLAUDE.md` indique à Claude quel process suivre.
 
@@ -31,7 +36,7 @@ Pas de commande disponible (ex : projets) ? Demande simplement en français : `C
 - `templates/` : gabarits 2D et 3D
 - `games/` : tes jeux, un dossier chacun
 - `scripts/` : création de jeu, captures automatiques
-- `docs/` : game feel, direction artistique, performance, API du kit, recherche
+- `docs/` : parcours (flow), game feel, direction artistique, performance, API du kit, recherche
 
 ## Scripts
 
