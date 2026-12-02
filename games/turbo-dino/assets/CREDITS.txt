@@ -101,3 +101,8 @@ Quaternius — Stylized Nature MegaKit (version gratuite) : jurassique.glb
 Quaternius — Animated LowPoly Dinosaurs (déc. 2018, https://quaternius.itch.io/animated-lowpoly-dinosaurs) :
   bebes-dinos.glb (T-rex, vélociraptor, tricératops en pose « bébé » : grosse tête, queue courte,
   redressés pour sortir de l'œuf, gros yeux ajoutés ; pose fixe sans squelette, faite par bebes-dinos-blender.py)
+
+Map Abysses (Sketchfab, licence CC-BY 4.0, compressés avec npm run optimiser) :
+- « Weird deepsea anglerfish » par RickStikkelorum, https://sketchfab.com/3d-models/weird-deepsea-anglerfish-3085eefe0bb348d89902cd51e7e91f05 : poisson-lanterne.glb
+- « Humpback Whale » par Bohdan Lvov, https://sketchfab.com/3d-models/humpback-whale-7984cdf86d6946ca8e13f94a5ad5b33c : baleine.glb
+- « Eel » par rkuhlf, https://sketchfab.com/3d-models/eel-32c101ffbccb409ebed174e0d745a1e4 : anguille.glb
