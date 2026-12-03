@@ -15,6 +15,11 @@ const T = {
   jellies: 120,
   fish: 600,
   view: 340, // m : distance d'affichage
+  chargeLap: 3, // tour où le requin fonce sur le joueur
+  chargeFrom: 150, // m devant le joueur où il apparaît
+  chargeSpeed: 22, // m/s
+  chargeUp: -0.5, // m : centre du requin par rapport à la route (sa gueule arrive à hauteur de la caméra)
+  octoNear: 70, // m : la pieuvre frappe le tube quand le joueur approche
 };
 
 /** Boîte d'un clone animé (pose de repos), sans toucher au modèle d'origine. */
@@ -43,9 +48,9 @@ function fit(m, size, src) {
  * sharkI : échantillon autour duquel tourne le requin ; octoI : échantillon du tube où est la pieuvre ;
  * jellyFrom/jellyTo : portion du champ de méduses ; fishAt / boneAt : {x, z} de la tornade et du squelette.
  */
-export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, jellyFrom, jellyTo, fishAt, boneAt, colors, surface = 36 }) {
-  const { N, cx, cz, nx, nz, hill, ang } = track;
-  const events = { shark: 0 };
+export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, chargeI, jellyFrom, jellyTo, fishAt, boneAt, colors, surface = 36 }) {
+  const { N, cx, cz, nx, nz, hill, ang, step } = track;
+  const events = { shark: 0, eat: 0, charge: 0, octo: 0 };
   const uTime = { value: 0 };
   const list = []; // objets à cacher de loin
 
@@ -56,10 +61,15 @@ export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, j
     g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); glowSkin(o.material, colors.shark, 0.14, 0.2, 2.6); o.frustumCulled = false; } });
     const mixer = new THREE.AnimationMixer(g);
     const clip = m.animations.find((a) => a.name.endsWith('Swim')) ?? m.animations[0];
-    if (clip) { const a = mixer.clipAction(clip); a.timeScale = 0.5; a.play(); mixer.update(0.01); }
+    const swim = clip && mixer.clipAction(clip);
+    if (swim) { swim.timeScale = 0.5; swim.play(); mixer.update(0.01); }
+    const bc = m.animations.find((a) => a.name.endsWith('Bite'));
+    const bite = bc && mixer.clipAction(bc);
     const f = fit(measure(g), T.sharkSize, g); // (mesuré dans la pose animée)
     scene.add(f.root);
-    return { root: f.root, mixer, th: rng.range(0, Math.PI * 2), cx: cx[sharkI], cz: cz[sharkI], y: hill[sharkI] + T.sharkUp, cd: 5, x: 0, z: 0 };
+    // charge : au 3e tour, il arrive en face sur la route, gueule ouverte, et on passe au travers (c'est un esprit)
+    return { root: f.root, mixer, swim, bite, th: rng.range(0, Math.PI * 2), cx: cx[sharkI], cz: cz[sharkI], y: hill[sharkI] + T.sharkUp, cd: 5, x: 0, z: 0,
+      charge: { on: false, done: false, i: 0, hide: 0, ate: false } };
   })();
 
   // ---------- Pieuvre géante accrochée au tube ----------
@@ -68,14 +78,19 @@ export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, j
     const g = cloneSkinned(m.scene);
     g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); glowSkin(o.material, colors.octo, 0.14, 0.35, 2.6); o.frustumCulled = false; } });
     const mixer = new THREE.AnimationMixer(g);
-    const clip = m.animations.find((a) => a.name.includes('Idle')) ?? m.animations[0];
-    if (clip) { const a = mixer.clipAction(clip); a.timeScale = 0.6; a.play(); mixer.update(0.01); }
+    const act = (n) => { const c = m.animations.find((a) => a.name.endsWith(n)); return c && mixer.clipAction(c); };
+    // (nage sur place : les bras ondulent sans arrêt ; elle frappe le tube quand on approche)
+    const swim = act('Swim_Forward') ?? act('Idle_1'), hit = act('Attack_Heavy');
+    if (swim) { swim.timeScale = 0.9; swim.play(); mixer.update(0.01); }
+    if (hit) { hit.setLoop(THREE.LoopOnce, 1); hit.clampWhenFinished = false; }
     const f = fit(measure(g), T.octoSize, g);
     // posée sur le dos du tube, le corps penché d'un côté, les bras qui pendent de part et d'autre
     f.root.position.set(cx[octoI] + nx[octoI] * 3, hill[octoI] + 7.5 + f.h * 0.12, cz[octoI] + nz[octoI] * 3);
     f.root.rotation.set(0, ang[octoI] + Math.PI / 2, 0.25);
     scene.add(f.root);
-    return { root: f.root, mixer };
+    const base = f.root.position.clone();
+    mixer.addEventListener('finished', () => { if (swim) swim.reset().fadeIn(0.4).play(); });
+    return { root: f.root, mixer, swim, hit, base, yaw: ang[octoI] + Math.PI / 2, cd: 2 };
   })();
 
   // ---------- Champ de méduses lumineuses (1 draw call, pulsations dans le shader) ----------
@@ -256,21 +271,54 @@ attribute vec4 aOrbit;`)
     update(dt, time, cam, pl, under) {
       uTime.value = time;
       const near = (x, z, d = T.view) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < d * d;
-      // requin géant : grand cercle lent au-dessus de la route
-      shark.th += T.sharkSpeed * dt;
-      shark.x = shark.cx + Math.cos(shark.th) * T.sharkR;
-      shark.z = shark.cz + Math.sin(shark.th) * T.sharkR;
-      shark.root.position.set(shark.x, shark.y + Math.sin(time * 0.3) * 3, shark.z);
-      shark.root.rotation.set(0, Math.atan2(-Math.sin(shark.th), Math.cos(shark.th)), Math.sin(time * 0.5) * 0.08);
-      shark.root.visible = under && near(shark.x, shark.z);
-      if (shark.root.visible) shark.mixer.update(dt);
-      if (shark.cd > 0) shark.cd -= dt;
-      if (under && pl.racing && shark.cd <= 0 && (shark.x - pl.x) ** 2 + (shark.z - pl.z) ** 2 < 50 * 50) { shark.cd = 20; events.shark = 1; }
-      // pieuvre géante
+      const ch = shark.charge;
+      const ahead = (i) => (i - pl.idx + N * 1.5) % N - N / 2; // (échantillons devant le joueur, < 0 : derrière)
+      if (!ch.on && !ch.done && pl.racing && under && pl.lap >= T.chargeLap && chargeI !== undefined && ahead(chargeI) <= 0 && ahead(chargeI) > -40) {
+        ch.on = true; ch.i = (pl.idx + T.chargeFrom / step) % N; ch.ate = false; events.charge = 1;
+        if (shark.bite) { shark.bite.reset().play(); shark.bite.timeScale = 0.7; shark.swim?.fadeOut(0.3); }
+      }
+      if (ch.on) {
+        // charge : il remonte la route vers le joueur, au ras de la chaussée
+        ch.i = (ch.i - (T.chargeSpeed / step) * dt + N) % N;
+        const i = Math.floor(ch.i), j = (i + 1) % N, f = ch.i - i;
+        const lat = pl.lat ?? 0; // (droit sur le joueur)
+        shark.x = cx[i] + (cx[j] - cx[i]) * f + nx[i] * lat; shark.z = cz[i] + (cz[j] - cz[i]) * f + nz[i] * lat;
+        shark.root.position.set(shark.x, hill[i] + (hill[j] - hill[i]) * f + T.chargeUp, shark.z);
+        shark.root.rotation.set(0, ang[i] + Math.PI, 0);
+        shark.root.visible = true;
+        shark.mixer.update(dt);
+        const a = ahead(i);
+        if (!ch.ate && a <= 1) { ch.ate = true; events.eat = 1; }
+        if (a < -90 / step) { ch.on = false; ch.done = true; ch.hide = 4; shark.cd = 20; if (shark.bite) { shark.bite.fadeOut(0.5); shark.swim?.reset().fadeIn(0.5).play(); } }
+      } else {
+        // requin géant : grand cercle lent au-dessus de la route
+        shark.th += T.sharkSpeed * dt;
+        shark.x = shark.cx + Math.cos(shark.th) * T.sharkR;
+        shark.z = shark.cz + Math.sin(shark.th) * T.sharkR;
+        shark.root.position.set(shark.x, shark.y + Math.sin(time * 0.3) * 3, shark.z);
+        shark.root.rotation.set(0, Math.atan2(-Math.sin(shark.th), Math.cos(shark.th)), Math.sin(time * 0.5) * 0.08);
+        if (ch.hide > 0) ch.hide -= dt;
+        shark.root.visible = under && ch.hide <= 0 && near(shark.x, shark.z);
+        if (shark.root.visible) shark.mixer.update(dt);
+        if (shark.cd > 0) shark.cd -= dt;
+        if (under && pl.racing && shark.cd <= 0 && (shark.x - pl.x) ** 2 + (shark.z - pl.z) ** 2 < 50 * 50) { shark.cd = 20; events.shark = 1; }
+      }
+      // pieuvre géante : se balance sur le tube, frappe quand le joueur approche
       octo.root.visible = under && near(octo.root.position.x, octo.root.position.z);
-      if (octo.root.visible) octo.mixer.update(dt);
+      if (octo.root.visible) {
+        octo.root.position.set(octo.base.x, octo.base.y + Math.sin(time * 0.9) * 1.2, octo.base.z);
+        octo.root.rotation.set(Math.sin(time * 0.7) * 0.06, octo.yaw + Math.sin(time * 0.35) * 0.15, 0.25 + Math.sin(time * 0.6) * 0.1);
+        if (octo.cd > 0) octo.cd -= dt;
+        const dx = octo.base.x - pl.x, dz = octo.base.z - pl.z;
+        if (octo.hit && octo.cd <= 0 && dx * dx + dz * dz < T.octoNear * T.octoNear) {
+          octo.cd = 9; events.octo = 1;
+          octo.swim?.fadeOut(0.3);
+          octo.hit.reset().fadeIn(0.3).play();
+        }
+        octo.mixer.update(dt);
+      }
       for (const l of list) l.o.visible = under && near(l.x, l.z);
     },
-    state: () => ({ shark: [Math.round(shark.x), Math.round(shark.z)], octo: octoI }),
+    state: () => ({ shark: [Math.round(shark.x), Math.round(shark.z)], octo: octoI, charge: shark.charge.on ? 'on' : shark.charge.done ? 'done' : 'wait' }),
   };
 }

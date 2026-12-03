@@ -5,6 +5,7 @@
 import { THREE } from '@kit/three.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { prepare, glowSkin } from './abyssdeco.js';
+import { createEscort, faceMotion } from './abyssescort.js';
 
 export const BEAST_MODELS = ['poisson-lanterne', 'baleine', 'anguille'];
 
@@ -107,7 +108,9 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     root.add(baby);
     const babyMixer = new THREE.AnimationMixer(baby);
     if (m.animations[0]) { const a = babyMixer.clipAction(m.animations[0]); a.timeScale = 1.1; a.play(); }
-    return { root, mixer, babyMixer, th: rng.next() * Math.PI * 2, dir: 1, cd: 8, x: 0, z: 0 };
+    return { root, mixer, babyMixer, th: rng.next() * Math.PI * 2, dir: 1, cd: 8, x: 0, z: 0, prev: { x: 0, z: 0, yaw: 0 }, home: new THREE.Vector3(),
+      // (elle vient nager au-dessus et à côté du kart quand il passe près d'elle)
+      escort: createEscort(track, { near: 150, dur: 16, cd: 35, blendIn: 5, blendOut: 5, ahead: 34, lat: 30, up: 16 }) };
   })();
 
   // ---------- Forêt d'anguilles (InstancedMesh, ondulation dans le shader) ----------
@@ -194,9 +197,11 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
       w.th += T.whaleSpeed * w.dir * dt;
       w.x = whaleC.x + Math.cos(w.th) * (whaleC.r ?? T.whaleR);
       w.z = whaleC.z + Math.sin(w.th) * (whaleC.r ?? T.whaleR);
-      w.root.position.set(w.x, surface - T.whaleDepth + Math.sin(time * 0.3) * 1.5, w.z);
-      const sd = w.dir >= 0 ? 1 : -1;
-      w.root.rotation.y = Math.atan2(-Math.sin(w.th) * sd, Math.cos(w.th) * sd); // (tangente au cercle, dans son sens)
+      w.home.set(w.x, surface - T.whaleDepth + Math.sin(time * 0.3) * 1.5, w.z);
+      w.escort.update(dt, pl, w.home, null, true, under);
+      w.home.y = Math.min(w.home.y, surface - 9); // (jamais hors de l'eau)
+      w.root.position.copy(w.home);
+      faceMotion(w.root, w.prev, dt, 2); // (dans le sens où elle nage)
       w.root.visible = under;
       if (under) { w.mixer.update(dt); w.babyMixer.update(dt); }
       if (w.cd > 0) w.cd -= dt;
@@ -206,6 +211,6 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
         events.song = 1;
       }
     },
-    state: () => ({ whaleR: Math.round(whaleC.r ?? T.whaleR), anglerI: angler.i, anglerCd: Math.round(angler.cd * 10) / 10, whale: [Math.round(whale.x), Math.round(whale.z)] }),
+    state: () => ({ whaleR: Math.round(whaleC.r ?? T.whaleR), anglerI: angler.i, anglerCd: Math.round(angler.cd * 10) / 10, whale: [Math.round(whale.x), Math.round(whale.z)], whaleEscorts: whale.escort.st.count }),
   };
 }

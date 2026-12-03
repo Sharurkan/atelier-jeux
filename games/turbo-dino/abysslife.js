@@ -7,6 +7,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries as mergeBuffers } from 'three/addons/utils/BufferGeometryUtils.js';
 import { prepare, farSight, glowSkin } from './abyssdeco.js';
 import { paint, mergeGeometries } from './models.js';
+import { createEscort, faceMotion } from './abyssescort.js';
 
 export const LIFE_MODELS = ['mouette', 'crabe', 'bateau', 'orque', 'sous-marin'];
 
@@ -190,10 +191,13 @@ export function createLife({ scene, track, rng, gltfs, surface, boatAt, subC, co
       mixer.setTime(rng.next());
       scene.add(f.root);
       // en formation : décalés sur le cercle, en hauteur et sur le côté
-      orcas.push({ root: f.root, mixer, th: -q * 0.09, dr: q === 0 ? 0 : (q % 2 ? 7 : -7), dy: q * 2.5, ph: rng.range(0, 6) });
+      orcas.push({ root: f.root, mixer, th: -q * 0.09, dr: q === 0 ? 0 : (q % 2 ? 7 : -7), dy: q * 2.5, ph: rng.range(0, 6), prev: { x: 0, z: 0, yaw: 0 }, off: { ahead: -q * 7, lat: q === 0 ? 0 : (q % 2 ? 6 : -5), up: q * 2.5 } });
     }
   }
   const pod = { th: rng.range(0, Math.PI * 2), cd: 6, x: 0, z: 0 };
+  // (elles viennent nager à côté du kart quand il passe près d'elles)
+  const podEscort = createEscort(track, { near: 130, dur: 15, cd: 28, ahead: 20, lat: 15, up: 1.5 });
+  const homeV = new THREE.Vector3();
 
   // ---------- Sous-marin aux phares allumés ----------
   const sub = (() => {
@@ -306,10 +310,14 @@ export function createLife({ scene, track, rng, gltfs, surface, boatAt, subC, co
       for (const o of orcas) {
         const th = pod.th + o.th, r = T.orcaR + o.dr;
         const y = 21 + o.dy + Math.sin(time * 0.8 + o.ph) * 2.5;
-        o.root.position.set(Math.cos(th) * r, y, Math.sin(th) * r);
-        o.root.rotation.set(Math.cos(time * 0.8 + o.ph) * 0.15, Math.atan2(-Math.sin(th), Math.cos(th)), 0);
+        homeV.set(Math.cos(th) * r, y, Math.sin(th) * r);
+        const k = podEscort.update(dt, pl, homeV, o.off, o === orcas[0], under);
+        if (k > 0) homeV.y = Math.min(homeV.y + Math.sin(time * 0.8 + o.ph) * 1.2, surface - 4); // (sous l'eau)
+        o.root.position.copy(homeV);
+        faceMotion(o.root, o.prev, dt, 4);
+        o.root.rotation.x = Math.cos(time * 0.8 + o.ph) * 0.15;
         const dx = o.root.position.x - pl.cx, dz = o.root.position.z - pl.cz;
-        o.root.visible = under && dx * dx + dz * dz < 110 * 110;
+        o.root.visible = under && (k > 0 || dx * dx + dz * dz < 160 * 160);
         if (o.root.visible) o.mixer.update(dt);
       }
       pod.x = Math.cos(pod.th) * T.orcaR;
@@ -331,7 +339,7 @@ export function createLife({ scene, track, rng, gltfs, surface, boatAt, subC, co
       if (sub.cd > 0) sub.cd -= dt;
       if (under && sub.cd <= 0 && (sub.x - pl.x) ** 2 + (sub.z - pl.z) ** 2 < 60 * 60) { sub.cd = T.subPingCd; events.ping = 1; }
     },
-    state: () => ({ gullsFlying: gulls.filter((g) => g.state === 1).length, scared, crabs: crabs.length, sub: [Math.round(sub.x), Math.round(sub.z)], pod: [Math.round(pod.x), Math.round(pod.z)] }),
+    state: () => ({ gullsFlying: gulls.filter((g) => g.state === 1).length, scared, crabs: crabs.length, sub: [Math.round(sub.x), Math.round(sub.z)], pod: [Math.round(pod.x), Math.round(pod.z)], orcaEscorts: podEscort.st.count }),
     gulls,
     focus: { boat, sub: sub.root, orca: orcas[0].root, gull: gulls[0]?.root, bird: birds[0].root, crab: crabs[0]?.root },
   };

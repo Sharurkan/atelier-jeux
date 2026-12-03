@@ -436,7 +436,7 @@ const wow = (() => {
   };
   return createWow({
     scene, track, rng: decoRng, gltfs, heightAt: seabedAt, surface: SURF,
-    sharkI: track.at(SPIRAL_PTS + 2, 0), octoI: track.at(SPIRAL_PTS + 2, 90),
+    sharkI: track.at(SPIRAL_PTS + 2, 0), octoI: track.at(SPIRAL_PTS + 2, 90), chargeI: track.at(SPIRAL_PTS + 5, 0),
     jellyFrom: track.at(3, 0), jellyTo: track.at(SPIRAL_PTS - 1, 0),
     fishAt: outside(track.at(SPIRAL_PTS + 5, 20), 30), boneAt: outside(track.at(SPIRAL_PTS - 2, 30), 32),
     colors: { shark: '#9fd8ff', octo: '#ff4fd8', jellies: ['#e4ff3a', '#ffffff', '#9dff4f', '#7ff7ff'], fish: '#dff4ff', bone: '#e8f0e0', boneGlow: '#d8ff7a' },
@@ -840,6 +840,10 @@ function update(dt) {
   updateLife(dt);
   wow.update(dt, game.t, camera.position, beastIn, camera.position.y < SURF);
   if (wow.events.shark) { snd.mosa(0.6); juice.shake(0.2); game.stats.bigShark++; wow.events.shark = 0; }
+  if (wow.events.charge) { snd.mosa(0.9); wow.events.charge = 0; }
+  // (le requin nous « mange » : on passe au travers, comme un fantôme)
+  if (wow.events.eat) { snd.mosa(1); juice.shake(0.6); juice.flash('#bfe8ff', 0.5, 0.55); game.stats.sharkEat = (game.stats.sharkEat ?? 0) + 1; wow.events.eat = 0; }
+  if (wow.events.octo) { snd.mosa(0.4); if (player.y < SURF) juice.shake(0.25); game.stats.octoHits = (game.stats.octoHits ?? 0) + 1; wow.events.octo = 0; }
   updateFx(dt);
   track.padMat.color.set(Math.sin(game.t * 10) > 0 ? LOOK.pad : '#ffffff');
 
@@ -959,7 +963,7 @@ function updateFx(dt) {
 
 const beastIn = { x: 0, z: 0, cx: 0, cz: 0, idx: 0, racing: false };
 function updateBeasts(dt) {
-  beastIn.x = player.x; beastIn.z = player.z; beastIn.cx = camera.position.x; beastIn.cz = camera.position.z; beastIn.idx = player.idx; beastIn.racing = game.mode === 'race';
+  beastIn.x = player.x; beastIn.z = player.z; beastIn.cx = camera.position.x; beastIn.cz = camera.position.z; beastIn.idx = player.idx; beastIn.racing = game.mode === 'race'; beastIn.lap = player.lap; beastIn.lat = player.lat;
   beasts.update(dt, game.t, beastIn, camera.position.y < SURF);
   const e = beasts.events;
   if (e.bite) {
@@ -975,9 +979,9 @@ function updateBeasts(dt) {
   e.bite = e.song = 0;
 }
 
-const lifeIn = { x: 0, y: 0, z: 0, cx: 0, cz: 0, moving: false };
+const lifeIn = { x: 0, y: 0, z: 0, cx: 0, cz: 0, moving: false, idx: 0, racing: false };
 function updateLife(dt) {
-  lifeIn.x = player.x; lifeIn.y = player.y; lifeIn.z = player.z; lifeIn.cx = camera.position.x; lifeIn.cz = camera.position.z; lifeIn.moving = player.speed > 2;
+  lifeIn.x = player.x; lifeIn.y = player.y; lifeIn.z = player.z; lifeIn.cx = camera.position.x; lifeIn.cz = camera.position.z; lifeIn.moving = player.speed > 2; lifeIn.idx = player.idx; lifeIn.racing = game.mode === 'race';
   life.update(dt, game.t, lifeIn, camera.position.y < SURF);
   const e = life.events;
   if (e.takeoff) {
