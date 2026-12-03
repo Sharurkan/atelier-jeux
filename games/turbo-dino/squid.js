@@ -11,7 +11,7 @@ import { glowSkin } from './abyssdeco.js';
 
 const ARM_L = 17; // longueur d'un bras (m) dans la géométrie (les bras qui frappent sont étirés)
 const TENT_S = 2; // un bras qui frappe = 2 bras
-const SIZE = 1.35; // taille du kraken
+const SIZE = 2.6; // taille du kraken (le personnage principal : énorme)
 const smooth = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
@@ -63,10 +63,11 @@ function bodyGeometry(c) {
   return mergeGeometries(parts);
 }
 
-export function createSquid({ scene, colors, zone, outward, rockY }) {
+export function createSquid({ scene, colors, zone, outward, rockY, surface = 36 }) {
+  const TOP = surface - 2 - 12.2 * SIZE * 0.85; // (plus haut, le haut de sa tête sortirait de l'eau)
   const c = colors;
   // ---------- Pic rocheux du tour 3 (le calmar s'y enroule) ----------
-  const rock = { x: zone.x + outward.x * zone.rockDist, z: zone.z + outward.z * zone.rockDist, h: 24, r: 4.6 };
+  const rock = { x: zone.x + outward.x * zone.rockDist, z: zone.z + outward.z * zone.rockDist, h: 9, r: 8 };
   {
     const parts = [];
     let seed = 3;
@@ -155,7 +156,7 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
   const quat = new THREE.Quaternion();
   const tPos = new THREE.Vector3(), tQuat = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(0, 1, 0);
-  const st = { phase: 'far', splay: 0.15, curl: 0.4, crossT: -1, crossLap: -1, strikeLap: -1, blink: 0, dist: 999 };
+  const st = { escort: false, phase: 'far', splay: 0.15, curl: 0.4, crossT: -1, crossLap: -1, strikeLap: -1, blink: 0, dist: 999 };
   // les deux tentacules : état de la frappe
   const tents = [0, 1].map((k) => ({ k, t: -1, delay: 0, tx: 0, ty: 0, tz: 0, hit: false, down: false }));
   const events = { cross: 0, swing: 0, impact: 0, ix: 0, iy: 0, iz: 0, ink: 0 };
@@ -168,8 +169,9 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
   const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 
   /** dAhead : mètres de piste entre le joueur et le bout de la boucle (négatif : passé). */
-  function update(dt, time, { lap, racing, dAhead, aheadPoint }) {
+  function update(dt, time, { lap, racing, dAhead, aheadPoint, escort, px, pz }) {
     uTime.value = time;
+    st.escort = false;
     st.blink = Math.max(0, st.blink - dt);
     if (Math.sin(time * 0.7) > 0.995 && st.blink <= 0) st.blink = 0.25;
     const want = !racing || lap <= 1 ? 'far' : lap === 2 ? 'lurk' : 'rock';
@@ -196,6 +198,15 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
       st.curl += (0.3 - st.curl) * Math.min(1, dt * 3);
       k = 8;
       if (u >= 1) st.crossT = -1;
+    } else if (st.phase === 'far' && escort && escort(tPos)) {
+      // tour 1 : il nage à côté du kart, au-dessus du gouffre, ses grands yeux tournés vers le joueur
+      tPos.y += Math.sin(time * 0.5) * 2;
+      tmpE.set(-0.7 + 0.15 * Math.sin(time * 0.6), Math.atan2(px - tPos.x, pz - tPos.z), 0.08 * Math.sin(time * 0.4), 'YXZ');
+      tQuat.setFromEuler(tmpE);
+      st.splay += (1.1 + 0.2 * Math.sin(time * 1.1) - st.splay) * Math.min(1, dt * 2);
+      st.curl += (1 - st.curl) * Math.min(1, dt * 2);
+      k = 2.2;
+      st.escort = true;
     } else if (st.phase === 'far' || st.phase === 'lurk') {
       // il plane au loin (tour 1), ou attend dans la boucle (tour 2), debout, face à la route
       const from = st.phase === 'far' ? 140 : st.crossLap === 2 ? 80 : -70, y = st.phase === 'far' ? 22 : 24; // (assez haut : ses longs bras ne rentrent pas dans le sable)
@@ -207,13 +218,14 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
       k = st.phase === 'lurk' && pos.distanceTo(tPos) > 40 ? 0.35 : 0.8;
     } else {
       // tour 3 : enroulé en haut du pic, les bras serrés autour, le manteau penché en arrière
-      tPos.set(rock.x, rock.top + 1.5, rock.z);
+      tPos.set(rock.x, rock.top + 2, rock.z);
       tmpE.set(-0.45, faceRoad, 0, 'YXZ');
       tQuat.setFromEuler(tmpE);
       st.splay += (0.6 - st.splay) * Math.min(1, dt * 2);
       st.curl += (1.6 - st.curl) * Math.min(1, dt * 2);
       k = pos.distanceTo(tPos) > 30 ? 0.5 : 2;
     }
+    tPos.y = Math.min(tPos.y, TOP);
     pos.lerp(tPos, 1 - Math.exp(-dt * k));
     quat.slerp(tQuat, 1 - Math.exp(-dt * Math.max(1.2, k)));
 
@@ -317,7 +329,7 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
 
   return {
     update, render, events, hits, rock,
-    state: () => ({ phase: st.crossT >= 0 ? 'cross' : st.phase, x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), d: Math.round(st.dist), strikes: tents.map((t) => +t.t.toFixed(2)) }),
+    state: () => ({ phase: st.crossT >= 0 ? 'cross' : st.phase, escort: st.escort, x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), d: Math.round(st.dist), strikes: tents.map((t) => +t.t.toFixed(2)) }),
     focus: () => pos,
     head: () => pos,
   };

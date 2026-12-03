@@ -367,7 +367,7 @@ const squid = (() => {
   const outward = { x: track.nx[i] * out, z: track.nz[i] * out };
   const rockDist = track.wallAt + 17;
   const zone = { x: track.cx[i], z: track.cz[i], rockDist };
-  return createSquid({ scene, colors: LOOK.squid, zone, outward, rockY: seabedAt(zone.x + outward.x * rockDist, zone.z + outward.z * rockDist) - 1 });
+  return createSquid({ scene, colors: LOOK.squid, zone, outward, surface: SURF, rockY: seabedAt(zone.x + outward.x * rockDist, zone.z + outward.z * rockDist) - 1 });
 })();
 // trois moments : poisson-lanterne géant, baleine, forêt d'anguilles
 const beasts = (() => {
@@ -736,7 +736,7 @@ function aiInput(k, dt) {
   const j = (k.idx + Math.round(look / track.step)) % N;
   const tx = track.cx[j] + track.nx[j] * ai.lane, tz = track.cz[j] + track.nz[j] * ai.lane;
   const err = wrap(Math.atan2(tx - k.x, tz - k.z) - k.ang);
-  const far = (k.idx + Math.round(40 / track.step)) % N;
+  const far = (k.idx + Math.round(85 / track.step)) % N;
   const straight = Math.abs(wrap(track.ang[far] - track.ang[k.idx])) < 0.25;
   aiOut.steer = clamp(-err * 3, -1, 1);
   aiOut.turbo = straight && k.gauge >= 1 && rng.chance(0.02);
@@ -995,13 +995,23 @@ function updateLife(dt) {
   e.takeoff = e.orca = e.ping = 0;
 }
 
-const squidIn = { lap: 1, racing: false, dAhead: 999, aheadPoint: squidTargets };
+// tour 1 : le kraken nage à côté du joueur dans la boucle du fond, à l'extérieur du virage, au-dessus du gouffre
+const LOOP_C = (() => { let x = 0, z = 0, n = 0; for (let i = 0; i < N; i += 4) if (GULF[i]) { x += track.cx[i]; z += track.cz[i]; n++; } return { x: x / n, z: z / n }; })();
+function krakenEscort(out) {
+  const i = (player.idx + Math.round(85 / track.step)) % N;
+  if (!GULF[i] || !GULF[player.idx]) return false;
+  const s = (LOOP_C.x - track.cx[i]) * track.nx[i] + (LOOP_C.z - track.cz[i]) * track.nz[i] > 0 ? -1 : 1; // (côté extérieur du virage : devant la caméra)
+  out.set(track.cx[i] + track.nx[i] * s * 42, track.hill[i] + 4, track.cz[i] + track.nz[i] * s * 42);
+  return true;
+}
+const squidIn = { lap: 1, racing: false, dAhead: 999, aheadPoint: squidTargets, escort: krakenEscort, px: 0, pz: 0 };
 function updateSquid(dt) {
   let d = (SQ_I - player.idx + N) % N;
   if (d > N * 0.8) d -= N; // (juste passé : négatif)
   squidIn.lap = player.lap;
   squidIn.racing = game.mode === 'race';
   squidIn.dAhead = d * track.step;
+  squidIn.px = player.x; squidIn.pz = player.z;
   squid.update(dt, game.t, squidIn);
   const e = squid.events;
   if (e.cross) {
@@ -1203,10 +1213,17 @@ function render() {
       camera.position.set(track.cx[i] + track.nx[i] * lat, track.hill[i] + params.num('y', 3), track.cz[i] + track.nz[i] * lat);
       camera.lookAt(track.cx[j], track.hill[j] + params.num('yj', 1), track.cz[j]);
     } else {
-      // tour du ponton, au ras de l'eau : on voit le mont plonger dans le bleu
-      const a = game.t * 0.12;
-      camera.position.set(Math.cos(a) * 120, SURF + 22, Math.sin(a) * 120);
-      camera.lookAt(0, SURF - 6, 0);
+      // le kraken, personnage principal : la caméra tourne lentement autour de lui, puis le tour du ponton
+      const u = (game.t % 40) / 40;
+      if (u < 0.6) {
+        const f = squid.focus(), a = game.t * 0.1;
+        camera.position.set(f.x + Math.sin(a) * 95, Math.min(SURF - 3, f.y + 6), f.z + Math.cos(a) * 95);
+        camera.lookAt(f.x, f.y - 10, f.z);
+      } else {
+        const a = game.t * 0.12;
+        camera.position.set(Math.cos(a) * 120, SURF + 22, Math.sin(a) * 120);
+        camera.lookAt(0, SURF - 6, 0);
+      }
     }
   } else {
     const tall = camera.aspect < 1 ? 1 : 0;

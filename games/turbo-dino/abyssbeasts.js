@@ -14,7 +14,7 @@ const T = {
   anglerOff: 17, // m derrière le mur
   biteDist: 38, // m : il mord quand le joueur arrive à cette distance
   biteCd: 5, // s entre deux morsures
-  whaleSize: 42,
+  whaleSize: 68,
   whaleR: 80, // rayon de son cercle
   whaleSpeed: 0.09, // rad/s
   whaleDepth: 9, // m sous la surface
@@ -104,13 +104,13 @@ export function createBeasts({ scene, track, rng, gltfs, heightAt, surface, angl
     // baleineau : la baleine en petit, collé à sa mère (un peu en dessous, à côté de sa nageoire)
     const baby = cloneSkinned(g);
     baby.scale.setScalar(k * 0.32);
-    baby.position.set(-c.x * k * 0.32 + T.whaleSize * 0.32, -c.y * k * 0.32 - 7, -c.z * k * 0.32 + T.whaleSize * 0.08);
+    baby.position.set(-c.x * k * 0.32 + T.whaleSize * 0.32, -c.y * k * 0.32 - T.whaleSize * 0.17, -c.z * k * 0.32 + T.whaleSize * 0.08);
     root.add(baby);
     const babyMixer = new THREE.AnimationMixer(baby);
     if (m.animations[0]) { const a = babyMixer.clipAction(m.animations[0]); a.timeScale = 1.1; a.play(); }
     return { root, mixer, babyMixer, th: rng.next() * Math.PI * 2, dir: 1, cd: 8, x: 0, z: 0, prev: { x: 0, z: 0, yaw: 0 }, home: new THREE.Vector3(),
       // (elle vient nager au-dessus et à côté du kart quand il passe près d'elle)
-      escort: createEscort(track, { near: 150, dur: 16, cd: 35, blendIn: 5, blendOut: 5, ahead: 34, lat: 30, up: 16 }) };
+      escort: createEscort(track, { near: 150, dur: 16, cd: 35, blendIn: 5, blendOut: 5, ahead: 45, lat: 46, up: 18 }) };
   })();
 
   // ---------- Forêt d'anguilles (InstancedMesh, ondulation dans le shader) ----------
