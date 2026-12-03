@@ -1,22 +1,25 @@
-// Calmar géant des Abysses, tout dessiné en code. Il suit la course :
+// Kraken des Abysses (pieuvre géante), tout dessiné en code. Il suit la course :
 //  - tour 1 : il reste au loin dans le noir, on ne voit que ses deux gros yeux qui brillent ;
 //  - tour 2 : il attend près du bout de la boucle et traverse au-dessus de la route quand le joueur arrive ;
 //  - tour 3 : il est enroulé en haut d'un pic rocheux au bord de la route et ses deux longs tentacules
 //    frappent la route à côté du kart (à éviter : un kart touché fait un bond et ralentit).
-// Corps + yeux : 2 draw calls ; 8 bras + 2 tentacules : 1 InstancedMesh plié dans le shader ; halos : 1.
+// (les deux bras de devant sont ceux qui frappent ; les noms « squid » / « tentacules » sont restés du calmar)
+// Corps + yeux : 2 draw calls ; 6 bras en couronne + 2 bras qui frappent : 1 InstancedMesh plié dans le shader ; halos : 1.
 import { THREE } from '@kit/three.js';
 import { paint, mergeGeometries } from './models.js';
+import { glowSkin } from './abyssdeco.js';
 
-const ARM_L = 14; // longueur d'un bras (m) dans la géométrie (les tentacules sont étirés)
-const TENT_S = 2.4; // un tentacule = 2,4 bras
+const ARM_L = 17; // longueur d'un bras (m) dans la géométrie (les bras qui frappent sont étirés)
+const TENT_S = 2; // un bras qui frappe = 2 bras
+const SIZE = 1.35; // taille du kraken
 const smooth = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
 function armGeometry(skin, sucker) {
   // tube le long de +Y, effilé, ventouses sur la face +Z (vers l'intérieur une fois posé)
-  const parts = [paint(new THREE.CylinderGeometry(0.12, 0.85, ARM_L, 9, 28, true).translate(0, ARM_L / 2, 0), skin)];
-  for (let k = 1; k < 18; k++) {
-    const t = k / 18, r = 0.85 - t * 0.72;
+  const parts = [paint(new THREE.CylinderGeometry(0.14, 1.25, ARM_L, 10, 30, true).translate(0, ARM_L / 2, 0), skin)];
+  for (let k = 1; k < 20; k++) {
+    const t = k / 20, r = 1.25 - t * 1.08;
     parts.push(paint(new THREE.CylinderGeometry(r * 0.4, r * 0.45, 0.1, 7).rotateX(Math.PI / 2).translate(0, t * ARM_L, r * 0.9), sucker));
   }
   return mergeGeometries(parts);
@@ -26,34 +29,37 @@ function bodyGeometry(c) {
   const parts = [];
   // manteau (le long de +Y, au-dessus de la tête) : profil tourné, ventre plus clair devant
   const prof = [];
-  for (let k = 0; k <= 14; k++) {
-    const t = k / 14;
-    prof.push(new THREE.Vector2(Math.max(0.15, 3.1 * Math.sin(Math.PI * (0.12 + 0.88 * t)) ** 0.6 * (1 - t * 0.55)), 1.4 + t * 19));
+  for (let k = 0; k <= 16; k++) {
+    const t = k / 16;
+    prof.push(new THREE.Vector2(Math.max(0.12, 4.6 * Math.sin(Math.PI * (0.18 + 0.82 * t)) ** 0.75 * (1 - t * 0.15)), 1.2 + t * 11));
   }
-  const mantle = new THREE.LatheGeometry(prof, 16).toNonIndexed();
+  const mantle = new THREE.LatheGeometry(prof, 20).toNonIndexed();
+  // poche un peu bosselée (plus vivante qu'un œuf lisse)
+  {
+    const pp = mantle.attributes.position;
+    for (let v = 0; v < pp.count; v++) {
+      const x = pp.getX(v), y = pp.getY(v), z = pp.getZ(v), k = 1 + 0.06 * Math.sin(x * 1.7 + y * 0.9) * Math.sin(z * 1.9 - y * 0.6);
+      pp.setXYZ(v, x * k, y, z * k);
+    }
+  }
   {
     const pos = mantle.attributes.position, col = [];
     const a = new THREE.Color(c.skin), b = new THREE.Color(c.belly), s = new THREE.Color(c.spot), tmp = new THREE.Color();
     for (let v = 0; v < pos.count; v++) {
       const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
       tmp.copy(a).lerp(b, clamp01(z / 3) * 0.6);
-      if (Math.sin(x * 2.1 + y * 1.3) * Math.sin(y * 0.9 - z * 1.7) > 0.55) tmp.lerp(s, 0.6); // taches
+      if (Math.sin(x * 2.1 + y * 1.3) * Math.sin(y * 0.9 - z * 1.7) > 0.5) tmp.lerp(s, 0.75); // taches qui brillent
       col.push(tmp.r, tmp.g, tmp.b);
     }
     mantle.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     parts.push(mantle);
   }
-  // nageoires en losange au bout du manteau
-  for (const s of [1, -1]) {
-    const g = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 14, 0), new THREE.Vector3(s * 5.5, 18, 0), new THREE.Vector3(0, 21, 0),
-    ]);
-    g.computeVertexNormals();
-    parts.push(paint(g, c.fin));
-  }
-  // tête (sous le manteau) et couronne d'où partent les bras
-  parts.push(paint(new THREE.SphereGeometry(2.3, 14, 10).scale(1, 1.15, 1), c.skin));
-  parts.push(paint(new THREE.CylinderGeometry(1.9, 1.5, 1.6, 12).translate(0, -1.9, 0), c.skin));
+  // tête large (les yeux sur les côtés) et couronne d'où partent les bras, avec la toile entre eux
+  parts.push(paint(new THREE.SphereGeometry(3, 16, 12).scale(1.05, 1, 1), c.skin));
+  parts.push(paint(new THREE.CylinderGeometry(2.6, 3.2, 2.2, 16).translate(0, -2.2, 0), c.skin));
+  parts.push(paint(new THREE.CylinderGeometry(3.3, 4.3, 1.6, 16, 1, true).translate(0, -3.9, 0), c.belly));
+  // bourrelets au-dessus des yeux
+  for (const s of [1, -1]) parts.push(paint(new THREE.SphereGeometry(1.2, 10, 8).scale(1, 0.6, 1.2).translate(s * 2.6, 1.9, 0.6), c.skin));
   return mergeGeometries(parts);
 }
 
@@ -78,14 +84,17 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
 
   // ---------- Corps ----------
   const root = new THREE.Group();
+  root.scale.setScalar(SIZE);
   scene.add(root);
   const body = new THREE.Mesh(bodyGeometry(c), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: c.glow, side: THREE.DoubleSide }));
   root.add(body);
+  glowSkin(body.material, c.spot, 0.3, 0.12, 1.8); // (contour lumineux, comme les autres « esprits »)
   // yeux qui brillent (sans brouillard : on les voit de loin dans le noir), pupilles noires
-  const EYES = [new THREE.Vector3(2.05, 0.3, 0.9), new THREE.Vector3(-2.05, 0.3, 0.9)];
+  const EYES = [new THREE.Vector3(2.6, 0.9, 1.1), new THREE.Vector3(-2.6, 0.9, 1.1)];
   const eyeGeo = mergeGeometries([
-    ...EYES.map((e) => paint(new THREE.SphereGeometry(1.05, 14, 10).translate(e.x, e.y, e.z), c.eye)),
-    ...EYES.map((e) => paint(new THREE.SphereGeometry(0.55, 10, 8).translate(e.x + Math.sign(e.x) * 0.72, e.y, e.z + 0.25), '#05060a')),
+    ...EYES.map((e) => paint(new THREE.SphereGeometry(1.35, 14, 10).translate(e.x, e.y, e.z), c.eye)),
+    // pupille fendue (comme une vraie pieuvre)
+    ...EYES.map((e) => paint(new THREE.SphereGeometry(0.6, 10, 8).scale(1, 0.35, 1).translate(e.x + Math.sign(e.x) * 0.9, e.y, e.z + 0.35), '#05060a')),
   ]);
   const eyes = new THREE.Mesh(eyeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   root.add(eyes);
@@ -124,6 +133,14 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
           transformed.z = (1.0 - cos(ang)) / cv + z0 * cos(ang);
         }`);
   };
+  {
+    // contour lumineux en plus du pliage des bras
+    const fold = armMat.onBeforeCompile;
+    glowSkin(armMat, c.spot, 0.3, 0.12, 1.8);
+    const rim = armMat.onBeforeCompile;
+    armMat.onBeforeCompile = (sh) => { fold(sh); rim(sh); };
+    armMat.customProgramCacheKey = () => 'kraken-arm';
+  }
   const armGeo = armGeometry(c.skin, c.sucker);
   const curl = new Float32Array(COUNT), phase = new Float32Array(COUNT);
   for (let k = 0; k < COUNT; k++) phase[k] = k * 1.7;
@@ -145,8 +162,8 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
   /** Coups au sol encore actifs (pour bousculer les karts qui passent dessus) : [x, z, actif]. */
   const hits = tents.map(() => ({ x: 0, z: 0, on: false }));
 
-  const P0 = new THREE.Vector3(zone.x - outward.x * 70, rockY + 9, zone.z - outward.z * 70); // dans la boucle
-  const P1 = new THREE.Vector3(zone.x + outward.x * 70, rockY + 9, zone.z + outward.z * 70); // dehors
+  const P0 = new THREE.Vector3(zone.x - outward.x * 70, rockY + 18, zone.z - outward.z * 70); // dans la boucle
+  const P1 = new THREE.Vector3(zone.x + outward.x * 70, rockY + 18, zone.z + outward.z * 70); // dehors
   const faceRoad = Math.atan2(-outward.x, -outward.z); // +Z du calmar vers la route
   const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 
@@ -175,26 +192,26 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
       tQuat.setFromUnitVectors(Y, tmpV);
       tmpQ.setFromAxisAngle(tmpV, Math.sin(time * 2) * 0.15);
       tQuat.premultiply(tmpQ);
-      st.splay += (0.06 - st.splay) * Math.min(1, dt * 3);
-      st.curl += (0.15 - st.curl) * Math.min(1, dt * 3);
+      st.splay += (0.12 - st.splay) * Math.min(1, dt * 3);
+      st.curl += (0.3 - st.curl) * Math.min(1, dt * 3);
       k = 8;
       if (u >= 1) st.crossT = -1;
     } else if (st.phase === 'far' || st.phase === 'lurk') {
       // il plane au loin (tour 1), ou attend dans la boucle (tour 2), debout, face à la route
-      const from = st.phase === 'far' ? 140 : st.crossLap === 2 ? 80 : -70, y = st.phase === 'far' ? 9 : 12;
+      const from = st.phase === 'far' ? 140 : st.crossLap === 2 ? 80 : -70, y = st.phase === 'far' ? 22 : 24; // (assez haut : ses longs bras ne rentrent pas dans le sable)
       tPos.set(zone.x + outward.x * from + Math.sin(time * 0.21) * 12, rockY + y + Math.sin(time * 0.5) * 2.5, zone.z + outward.z * from + Math.cos(time * 0.17) * 12);
       tmpE.set(-0.9 + 0.2 * Math.sin(time * 0.4), st.phase === 'far' ? faceRoad : faceRoad + Math.PI, 0.1 * Math.sin(time * 0.3), 'YXZ');
       tQuat.setFromEuler(tmpE);
-      st.splay += (0.2 + 0.08 * Math.sin(time * 1.3) - st.splay) * Math.min(1, dt * 2);
-      st.curl += (0.5 - st.curl) * Math.min(1, dt * 2);
+      st.splay += (1.05 + 0.15 * Math.sin(time * 1.3) - st.splay) * Math.min(1, dt * 2);
+      st.curl += (1.1 - st.curl) * Math.min(1, dt * 2);
       k = st.phase === 'lurk' && pos.distanceTo(tPos) > 40 ? 0.35 : 0.8;
     } else {
       // tour 3 : enroulé en haut du pic, les bras serrés autour, le manteau penché en arrière
       tPos.set(rock.x, rock.top + 1.5, rock.z);
       tmpE.set(-0.45, faceRoad, 0, 'YXZ');
       tQuat.setFromEuler(tmpE);
-      st.splay += (0.32 - st.splay) * Math.min(1, dt * 2);
-      st.curl += (1.5 - st.curl) * Math.min(1, dt * 2);
+      st.splay += (0.6 - st.splay) * Math.min(1, dt * 2);
+      st.curl += (1.6 - st.curl) * Math.min(1, dt * 2);
       k = pos.distanceTo(tPos) > 30 ? 0.5 : 2;
     }
     pos.lerp(tPos, 1 - Math.exp(-dt * k));
@@ -244,25 +261,26 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
     // halos des yeux
     for (let e = 0; e < 2; e++) {
       tmpV.copy(EYES[e]).multiplyScalar(1.15).applyMatrix4(root.matrixWorld);
-      const s = st.blink > 0 ? 0.001 : 9;
+      const s = st.blink > 0 ? 0.001 : 12;
       halos.setMatrixAt(e, tmpM.compose(tmpV, camera.quaternion, sc.set(s, s, s)));
     }
     halos.instanceMatrix.needsUpdate = true;
     // 8 bras : en couronne sous la tête, écartés de « splay », ventouses vers l'axe
     for (let a = 0; a < 8; a++) {
-      const ang = (a / 8) * Math.PI * 2 + 0.2;
+      if (a >= 6) { arms.setMatrixAt(a, tmpM.makeScale(0, 0, 0)); continue; } // (2 instances libres)
+      const ang = Math.PI / 2 + Math.PI / 4 + (a / 5) * Math.PI * 1.5; // (de derrière à devant, la place libre devant)
       const ca = Math.cos(ang), sa = Math.sin(ang);
       by.set(Math.sin(st.splay) * ca, -Math.cos(st.splay), Math.sin(st.splay) * sa); // direction du bras
       bz.set(-ca, 0, -sa).addScaledVector(by, ca * by.x + sa * by.z).normalize(); // vers l'intérieur, ⟂ au bras
       bx.crossVectors(by, bz);
-      tmpM2.makeBasis(bx, by, bz).setPosition(ca * 1.3, -2.4, sa * 1.3);
+      tmpM2.makeBasis(bx, by, bz).setPosition(ca * 3.2, -4.6, sa * 3.2);
       arms.setMatrixAt(a, tmpM.multiplyMatrices(root.matrixWorld, tmpM2));
       curl[a] = st.curl + 0.25 * Math.sin(a * 2.3);
     }
     // 2 tentacules (devant) : pendants, ou en pleine frappe vers un point de la route
     for (let n = 0; n < 2; n++) {
       const t = tents[n], s = n ? -1 : 1;
-      base.set(s * 0.8, -2.4, 1.1).applyMatrix4(root.matrixWorld);
+      base.set(s * 1.6, -4.6, 2.6).applyMatrix4(root.matrixWorld);
       // repos : pendant vers le bas, un peu écarté
       dir.set(s * 0.25, -1, 0.35).normalize().transformDirection(root.matrixWorld);
       let len = ARM_L * TENT_S, cl = st.curl * 0.6;
@@ -290,7 +308,7 @@ export function createSquid({ scene, colors, zone, outward, rockY }) {
         }
       }
       q2.setFromUnitVectors(Y, dir);
-      arms.setMatrixAt(8 + n, tmpM.compose(base, q2, sc.set(0.75, len / ARM_L, 0.75)));
+      arms.setMatrixAt(8 + n, tmpM.compose(base, q2, sc.set(SIZE, len / ARM_L, SIZE)));
       curl[8 + n] = cl;
     }
     arms.instanceMatrix.needsUpdate = true;

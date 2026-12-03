@@ -86,7 +86,7 @@ const LOOKS = {
     glassSeam: '#9fc7d6', rib: '#cfd9de', dike: '#3b4f5a', dikeTop: '#4f6670', flesh: '#9c2238', fleshDark: '#6a1428',
     // fond de la mer
     sand: '#8a8a78', sand2: '#5e6b6a', rock: '#2f3f48', rock2: '#46596a', deck: '#9a6a3c', deckDark: '#5a3a20',
-    squid: { skin: '#8a2333', belly: '#d07a6a', spot: '#5a1424', fin: '#a33a48', eye: '#fff3a0', eyeGlow: '#ffd84a', sucker: '#f0b8a8', glow: '#3a0d18', rock: '#2f3f48', rock2: '#46596a' },
+    squid: { skin: '#5e1d52', belly: '#b0507e', spot: '#ff5fd0', fin: '#7a2a68', eye: '#fff3a0', eyeGlow: '#ffd84a', sucker: '#ffc2e0', glow: '#3a0c32', rock: '#2f3f48', rock2: '#46596a' },
     pearl: '#fff4fa', pearlGlow: '#ffc2e0', beacon: '#2fd4ff', beacon2: '#ffd23f', lamp: '#fff6d8', lampPool: '#3f8fb0', lampBeam: '#9fdcff',
     karts: ['#ff6b4a', '#3a8dde', '#ffd23f', '#9b5de5', '#2ec4b6'],
     light: [1.7, 2.2],
@@ -359,7 +359,7 @@ const beacons = (() => {
   return mesh;
 })();
 
-// ---------- Calmar géant (au bout de la boucle, dans le noir) ----------
+// ---------- Kraken, la pieuvre géante (au bout de la boucle, dans le noir) ----------
 const SQ_I = track.at(SPIRAL_PTS + 3, 0);
 const squid = (() => {
   const i = SQ_I, ox = track.cx[i] + track.nx[i] * 30, oz = track.cz[i] + track.nz[i] * 30;
