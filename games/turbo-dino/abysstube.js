@@ -10,7 +10,7 @@ const T = {
 };
 
 /** spin : { i0, n } portion de la vrille (arceaux de couleur à ses deux bouts). */
-export function createGlassTube({ scene, track, rng, colors, depth, spin }) {
+export function createGlassTube({ scene, track, rng, colors, depth, spin, gulf = track.aqua }) {
   const { N, cx, cz, nx, nz, hill, aqua } = track;
   const out = track.wallAt + 0.9;
   const P = (i, lat, y) => [cx[i] + nx[i] * lat, y, cz[i] + nz[i] * lat];
@@ -69,7 +69,7 @@ export function createGlassTube({ scene, track, rng, colors, depth, spin }) {
   // lueurs du gouffre : de petites bêtes lumineuses de plus en plus profondes (sans brouillard, plus petites au loin)
   const gl = [];
   const glassIdx = [];
-  for (let i = 0; i < N; i++) if (aqua[i]) glassIdx.push(i);
+  for (let i = 0; i < N; i++) if (gulf[i]) glassIdx.push(i);
   const cols = colors.glows.map((c) => new THREE.Color(c));
   const glows = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true, opacity: 0.85 }), T.glows);
   const q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();

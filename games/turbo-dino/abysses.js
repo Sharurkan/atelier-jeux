@@ -123,8 +123,8 @@ const TRACK_DEF = {
   // ponton plat, descente en spirale jusqu'au fond, fond plat, remontée vers le ponton
   elevation: [[0, TUNING.pontoon], [1, TUNING.pontoon, -12], [SPIRAL_PTS - 1, 0, 20], [SPIRAL_PTS + 4, 0], [LAST, TUNING.pontoon, 10], [0, TUNING.pontoon]],
   ramps: [{ pt: SPIRAL_PTS + 1, off: 20, len: 14, h: 2.6 }],
-  // boucle du fond : route de verre dans un tube, suspendue au-dessus du gouffre
-  glass: { from: [SPIRAL_PTS - 1, 4], to: [SPIRAL_PTS + 4, 36] },
+  // toute la course : route de verre dans un tube (la boucle du fond est suspendue au-dessus du gouffre)
+  glass: 'all',
   pads: [{ pt: 0, off: 14, side: 1 }, { pt: 0, off: 14, side: -1 }, { pt: SPIRAL_PTS + 6, off: 0, side: 1 }, { pt: LAST - 1, off: 0, side: -1 }],
   pearls: [[1, 30], [3, 0], [5, 10], [7, 0], [SPIRAL_PTS + 2, 0], [SPIRAL_PTS + 3, 20], [SPIRAL_PTS + 5, 0], [SPIRAL_PTS + 7, 0]],
 };
@@ -168,10 +168,13 @@ function noise2(x, z) {
 // Gouffre sous la boucle de verre : le fond descend de TUNING.abyss m là où la route de verre
 // est plus proche que la route posée (la spirale, la remontée) ; plateau gardé pour le rocher du calmar.
 const glassIdx = [], solidIdx = [];
+// (le gouffre reste sous la boucle du fond : de la fin de la spirale au début de la remontée)
+const GULF = new Uint8Array(N);
+for (let i = track.at(SPIRAL_PTS - 1, 4), e = track.at(SPIRAL_PTS + 4, 36); i !== e; i = (i + 1) % N) GULF[i] = 1;
 // (la route posée juste avant et juste après le verre ne compte pas : le gouffre va jusqu'au bout du tube)
-const nearGlass = (i) => { for (let d = -TUNING.abyssEdge; d <= TUNING.abyssEdge; d += 4) if (track.aqua[(i + d + N) % N]) return true; return false; };
+const nearGlass = (i) => { for (let d = -TUNING.abyssEdge; d <= TUNING.abyssEdge; d += 4) if (GULF[(i + d + N) % N]) return true; return false; };
 for (let i = 0; i < N; i += 4) {
-  if (track.aqua[i]) glassIdx.push(i);
+  if (GULF[i]) glassIdx.push(i);
   else if (!nearGlass(i)) solidIdx.push(i);
 }
 const SQ_ROCK = (() => {
@@ -195,7 +198,8 @@ function seabedAt(x, z) {
   const free = n.d - track.wallAt - track.hill[n.i] * 1.6;
   if (free > 6) h += Math.min(9, (free - 6) * 0.06) * (0.6 + 0.4 * noise2(x * 1.7, z * 1.7));
   // jamais au-dessus de la route (ni de ses bords)
-  if (n.d < track.wallAt + 4) h = Math.min(h, track.hill[n.i] - 0.6);
+  // (route de verre : le fond s'écarte un peu sous la chaussée, on voit qu'elle flotte)
+  if (n.d < track.wallAt + 12) h = Math.min(h, track.hill[n.i] - 0.6 - 3.5 * smooth(clamp((track.wallAt + 12 - n.d) / 10, 0, 1)));
   return h - TUNING.abyss * abyssAt(x, z);
 }
 const seabed = (() => {
@@ -250,7 +254,7 @@ function spinAround(idx, phi) {
   spinQ.setFromAxisAngle(spinAxis, phi);
 }
 const spinRot = (v) => v.sub(spinC).applyQuaternion(spinQ).add(spinC);
-createGlassTube({ scene, track, rng: decoRng, depth: TUNING.abyss, spin: { i0: VR0, n: VRN }, colors: { spin: ['#ff7ad8', '#ffd76a', '#5ff2ff'], glass: LOOK.glass, rib: '#3b5a6a', ribGlow: '#0a1a22', ribLamp: '#9ff7ff', glows: ['#5ff2ff', '#ff7ad8', '#b0ff6a', '#ffd76a', '#7fa8ff'] } });
+createGlassTube({ scene, track, rng: decoRng, depth: TUNING.abyss, gulf: GULF, spin: { i0: VR0, n: VRN }, colors: { spin: ['#ff7ad8', '#ffd76a', '#5ff2ff'], glass: LOOK.glass, rib: '#3b5a6a', ribGlow: '#0a1a22', ribLamp: '#9ff7ff', glows: ['#5ff2ff', '#ff7ad8', '#b0ff6a', '#ffd76a', '#7fa8ff'] } });
 createRampNeon({ scene, track, colors: { panel: '#ff8a2a', chevron: '#fff27a', edge: '#ffd24f' } });
 createSpinRibbon({
   scene, track, i0: VR0, n: VRN, R: TUNING.spinR, w: TUNING.spinW,
@@ -431,7 +435,7 @@ const wow = (() => {
     return { x: track.cx[i] + track.nx[i] * s * lat, z: track.cz[i] + track.nz[i] * s * lat, yaw: track.ang[i] };
   };
   return createWow({
-    scene, track, rng: decoRng, gltfs, heightAt: seabedAt,
+    scene, track, rng: decoRng, gltfs, heightAt: seabedAt, surface: SURF,
     sharkI: track.at(SPIRAL_PTS + 2, 0), octoI: track.at(SPIRAL_PTS + 2, 90),
     jellyFrom: track.at(3, 0), jellyTo: track.at(SPIRAL_PTS - 1, 0),
     fishAt: outside(track.at(SPIRAL_PTS + 5, 20), 30), boneAt: outside(track.at(SPIRAL_PTS - 2, 30), 32),

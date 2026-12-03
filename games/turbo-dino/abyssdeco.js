@@ -116,7 +116,7 @@ export function createAbyssDeco({ scene, track, rng, heightAt, gltfs, colors, de
       // (pas sur une autre portion de la route) ; sur le talus de la spirale : posé sur sa pente
       const n = track.nearest(x, z);
       if (n.d < track.wallAt + a * 0.5) continue;
-      const y = track.hill[n.i] > 0.5 ? Math.max(heightAt(x, z), track.hill[n.i] + 0.7 - Math.max(0, n.d - track.wallAt - 0.8) / 1.6) : heightAt(x, z); // (talus seulement sous une route surélevée)
+      const y = heightAt(x, z); // (route de verre partout : pas de talus)
       if (!swim && y < track.hill[n.i] - 4) continue; // (au-dessus du gouffre : rien à poser)
       return { i, x, z, y: swim ? Math.max(y, track.hill[i] - 6) : y, lat };
     }

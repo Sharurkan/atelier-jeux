@@ -320,7 +320,8 @@ export function buildTrack(def, colors) {
   }
 
   // Abysses : portion de route en verre, sans mer ni bassin (le tube est dessiné par la map)
-  if (def.glass) {
+  if (def.glass === 'all') aqua.fill(1); // (toute la course en verre)
+  else if (def.glass) {
     const g0 = at(...def.glass.from), g1 = at(...def.glass.to);
     for (let i = g0; i !== g1; i = (i + 1) % N) aqua[i] = 1;
   }
@@ -388,7 +389,7 @@ export function buildTrack(def, colors) {
       if (gap[i] || gap[j] || diplo[i] || diplo[j] || ((onTrunk(i) || onTrunk(j)))) continue; // (le tremplin posé sur le tronc est dessiné par main.js)
       const start = i < 3;
       const hi = height[i], hj = ramp[i] > 0 && ramp[j] === 0 ? hill[j] + ramp[i] : height[j];
-      if (aqua[i] && aqua[j] && !dryTube[i] && !dryTube[j]) {
+      if (aqua[i] && aqua[j] && !dryTube[i] && !dryTube[j] && !start) {
         // verre : dalle teintée + liserés et pointillés clairs pour bien voir la route
         pushQuad(glassFloor, glassCols, P(i, wallAt, hi + 0.02), P(i, -wallAt, hi + 0.02), P(j, wallAt, hj + 0.02), P(j, -wallAt, hj + 0.02), colors.glassRoad);
         for (const s of [1, -1]) pushQuad(pos, cols, P(i, s * half, hill[i] + 0.04), P(i, s * (half - 0.35), hill[i] + 0.04), P(j, s * half, hill[j] + 0.04), P(j, s * (half - 0.35), hill[j] + 0.04), colors.glassLine);
@@ -471,6 +472,7 @@ export function buildTrack(def, colors) {
       const j = (i + 1) % N;
       if ((hill[i] < 0.05 && hill[j] < 0.05) || diplo[i] || diplo[j]) continue;
       if (trunk[i] || trunk[j]) continue; // (c'est le tronc qui porte la route)
+      if (def.glass && aqua[i] && aqua[j]) continue; // (route de verre : pas de talus, on voit dessous)
       if (bridgeWide[i]) {
         // flancs verticaux du tablier (épaisseur 1,2 m) et dessous
         const BS = BRIDGE[def.bridgeStyle] ?? BRIDGE.actuel;

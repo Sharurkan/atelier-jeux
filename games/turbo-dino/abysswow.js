@@ -12,7 +12,7 @@ const T = {
   sharkSpeed: 0.1, // rad/s
   sharkUp: 15, // m au-dessus de la route
   octoSize: 38, // pieuvre géante sur le tube
-  jellies: 140,
+  jellies: 120,
   fish: 600,
   view: 340, // m : distance d'affichage
 };
@@ -43,7 +43,7 @@ function fit(m, size, src) {
  * sharkI : échantillon autour duquel tourne le requin ; octoI : échantillon du tube où est la pieuvre ;
  * jellyFrom/jellyTo : portion du champ de méduses ; fishAt / boneAt : {x, z} de la tornade et du squelette.
  */
-export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, jellyFrom, jellyTo, fishAt, boneAt, colors }) {
+export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, jellyFrom, jellyTo, fishAt, boneAt, colors, surface = 36 }) {
   const { N, cx, cz, nx, nz, hill, ang } = track;
   const events = { shark: 0 };
   const uTime = { value: 0 };
@@ -79,44 +79,88 @@ export function createWow({ scene, track, rng, gltfs, heightAt, sharkI, octoI, j
   })();
 
   // ---------- Champ de méduses lumineuses (1 draw call, pulsations dans le shader) ----------
+  // Cloche douce (bord lumineux, centre presque transparent, cœur qui luit), longs filaments
+  // qui ondulent et s'effacent vers le bout, bras frisés au centre. Toujours sous la surface.
   {
-    const parts = [new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed()];
-    for (let t = 0; t < 6; t++) {
-      const a = (t / 6) * Math.PI * 2;
-      parts.push(new THREE.ConeGeometry(0.06, 2.6, 3, 1).translate(0, -1.3, 0).translate(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6).toNonIndexed());
+    const parts = [], kinds = [];
+    const add = (g, kind) => { if (g.index) g = g.toNonIndexed(); parts.push(g); kinds.push(kind); };
+    // cloche : demi-sphère un peu aplatie, bord qui s'évase
+    const bell = new THREE.SphereGeometry(1, 20, 7, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const bp = bell.attributes.position;
+    for (let n = 0; n < bp.count; n++) {
+      const y = bp.getY(n), fl = 1 + 0.18 * Math.max(0, 0.35 - y) / 0.35;
+      bp.setXYZ(n, bp.getX(n) * fl, y * 0.72, bp.getZ(n) * fl);
+    }
+    add(bell, 0);
+    add(new THREE.SphereGeometry(0.42, 8, 4).scale(1, 0.7, 1).translate(0, 0.28, 0), 1); // cœur
+    // filaments : rubans croisés (visibles de partout), segmentés pour onduler
+    for (let t = 0; t < 8; t++) {
+      const a = (t / 8) * Math.PI * 2, len = 3.2 + (t % 3) * 0.9;
+      for (const rot of [0, Math.PI / 2]) add(new THREE.PlaneGeometry(0.08, len, 1, 6).translate(0, -len / 2, 0).rotateY(rot + a).translate(Math.cos(a) * 0.95, 0.02, Math.sin(a) * 0.95), 2);
+    }
+    // bras frisés au centre (plus larges, plus courts)
+    for (let t = 0; t < 4; t++) {
+      const a = (t / 4) * Math.PI * 2 + 0.4;
+      add(new THREE.PlaneGeometry(0.34, 2.2, 1, 5).translate(0, -1.1, 0).rotateY(a).translate(Math.cos(a) * 0.18, 0.1, Math.sin(a) * 0.18), 3);
     }
     let cnt = 0;
     for (const p of parts) cnt += p.attributes.position.count;
-    const pos = new Float32Array(cnt * 3);
+    const pos = new Float32Array(cnt * 3), kind = new Float32Array(cnt);
     let o = 0;
-    for (const p of parts) { pos.set(p.attributes.position.array, o * 3); o += p.attributes.position.count; }
+    parts.forEach((p, n) => { pos.set(p.attributes.position.array, o * 3); kind.fill(kinds[n], o, o + p.attributes.position.count); o += p.attributes.position.count; });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uTime;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
-uniform float uTime;`)
+uniform float uTime;
+attribute float aKind;
+varying float vA;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.3;
           float pulse = sin(uTime * 2.0 + ph);
-          transformed.xz *= 1.0 + 0.18 * pulse * step(0.0, position.y);
-          transformed.y += sin(uTime * 0.6 + ph) * 1.5;
-          transformed.x += position.y < 0.0 ? sin(uTime * 1.7 + ph + position.y) * 0.25 * -position.y : 0.0;`)
+          float down = max(0.0, -position.y);
+          if (aKind < 0.5) {
+            // cloche : se contracte et s'ouvre ; bord brillant, sommet translucide
+            float r = length(position.xz);
+            transformed.xz *= 1.0 + 0.16 * pulse * (1.0 - position.y);
+            transformed.y *= 1.0 - 0.1 * pulse;
+            vA = 0.12 + 0.75 * pow(clamp(r, 0.0, 1.0), 4.0);
+          } else if (aKind < 1.5) {
+            vA = 0.35 + 0.15 * pulse;
+          } else {
+            // filaments et bras : ondulent (le bout bouge plus) et s'effacent vers le bout
+            float w = aKind < 2.5 ? 0.35 : 0.22;
+            transformed.x += sin(uTime * 1.6 + ph + down * 1.3) * w * down;
+            transformed.z += cos(uTime * 1.3 + ph + down * 1.1) * w * 0.7 * down;
+            transformed.y *= 1.0 + 0.06 * pulse;
+            vA = (aKind < 2.5 ? 0.55 : 0.4) * (1.0 - smoothstep(0.0, 4.5, down));
+          }
+          transformed.y += sin(uTime * 0.6 + ph) * 1.2;`)
         .replace('#include <fog_vertex>', `#include <fog_vertex>
   vFogDepth *= 0.12;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying float vA;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.a *= vA;`);
     };
     const m = new THREE.InstancedMesh(geo, mat, T.jellies);
     const span = (jellyTo - jellyFrom + N) % N, tm = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
     let k = 0;
-    for (let g = 0; g < T.jellies * 3 && k < T.jellies; g++) {
+    for (let g = 0; g < T.jellies * 4 && k < T.jellies; g++) {
       const i = (jellyFrom + Math.floor(rng.next() * span)) % N;
       const lat = (rng.next() < 0.5 ? 1 : -1) * (track.wallAt + 3 + rng.next() * 40);
       const x = cx[i] + nx[i] * lat, z = cz[i] + nz[i] * lat;
       if (track.nearest(x, z).d < track.wallAt + 2) continue;
-      const sc = rng.range(0.8, 2.6);
-      m.setMatrixAt(k, tm.compose(v.set(x, Math.max(heightAt(x, z) + 3, hill[i] - 10) + rng.range(2, 26), z), q, s.setScalar(sc)));
+      const sc = rng.range(0.8, 2.4);
+      // (sous la surface : cloche, balancement et pulsation compris)
+      const lo = Math.max(heightAt(x, z) + 3 + sc * 4.5, hill[i] - 10), hi = surface - 3 - sc * 1.2 - 1.2;
+      if (hi < lo) continue;
+      m.setMatrixAt(k, tm.compose(v.set(x, lo + rng.next() * Math.min(24, hi - lo), z), q.setFromEuler(new THREE.Euler(rng.range(-0.2, 0.2), rng.range(0, 6.3), rng.range(-0.2, 0.2))), s.setScalar(sc)));
       m.setColorAt(k, c.set(colors.jellies[k % colors.jellies.length]));
       k++;
     }
