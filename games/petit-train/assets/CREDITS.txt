@@ -1,10 +1,30 @@
 Conducteur de train : crédits des assets
 
-arbres.webp + arbres.json (imposteurs, repris de Turbo Dino ; outils/blender/impostors_rendre.py puis impostors_atlas.py)
+arbres.webp + arbres.json (imposteurs, repris de Turbo Dino, WebP réencodé plus léger ; outils/blender/impostors_rendre.py puis impostors_atlas.py)
 Modèles photographiés sous 8 angles avec Blender, tous Poly Haven, CC0 (https://creativecommons.org/publicdomain/zero/1.0/) :
   Fir Tree 01 (Rob Tuytel, Rico Cilliers)             https://polyhaven.com/a/fir_tree_01
   Island Tree 01 (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/island_tree_01
   Jacaranda Tree (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/jacaranda_tree
   Tree Small 02 (Rico Cilliers)                       https://polyhaven.com/a/tree_small_02
 
-Le reste (cabine, voie, gares, textures) est généré par le code.
+Le reste (cabine, caténaire, signaux, abris, voyageurs) est généré par le code.
+
+Modèles et textures Poly Haven, CC0 (https://polyhaven.com, licence https://polyhaven.com/license) :
+  banc.glb        "Painted Wooden Bench" (Kirill Sannikov)        https://polyhaven.com/a/painted_wooden_bench
+  lampadaire.glb  "Street Lamp 02" (Josh Dean)                    https://polyhaven.com/a/street_lamp_02
+  poubelle.glb    "Metal Trash Can" (GurJas Studios)              https://polyhaven.com/a/metal_trash_can
+  horloge.glb     "Wall Clock" (PierreB3D)                        https://polyhaven.com/a/wall_clock
+  buisson.glb     "Shrub 02" (Rico Cilliers)                      https://polyhaven.com/a/shrub_02
+  Modifications : convertis en .glb, simplifiés (gltf-transform simplify), textures WebP 512 px,
+  version « rouillée » de la poubelle et aiguilles de l'horloge retirées, verre sans transmission.
+
+  ballast-*.webp  "Gravel Stones"       https://polyhaven.com/a/gravel_stones
+  quai-*.webp     "Concrete Pavement"   https://polyhaven.com/a/concrete_pavement
+  herbe-*.webp    "Sparse Grass"        https://polyhaven.com/a/sparse_grass
+  rouille-*.webp  "Rust Coarse 01"      https://polyhaven.com/a/rust_coarse_01
+  brique-*.webp   "Red Brick"           https://polyhaven.com/a/red_brick
+  toit-*.webp     "Grey Roof Tiles"     https://polyhaven.com/a/grey_roof_tiles
+  Modifications : couleur 1024 px, normale et ARM 512 px, WebP.
+
+  ciel.webp       "Farm Field (Pure Sky)" HDRI   https://polyhaven.com/a/farm_field_puresky
+  Modification : HDR 2k converti en image LDR (exposition, contraste), WebP 2048 × 1024.

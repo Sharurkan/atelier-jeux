@@ -3,9 +3,11 @@
 import { THREE } from '@kit/three.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
+import { propSet } from './props.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   ballastTexture, grassTexture, concreteTexture, platformEdgeTexture, speedSignTexture, plateTexture,
-  clockFaceTexture, brickTexture,
+  clockFaceTexture, brickTexture, pbrMaterial,
 } from './textures.js';
 
 export const WORLD = {
@@ -95,29 +97,24 @@ export function createWorld({ three, track }) {
     THREE.MathUtils.degToRad(WORLD.sunAzimuth),
   );
   su.sunPosition.value.copy(sunDir);
-  scene.add(sky);
-  scene.background = null;
-  const horizon = new THREE.Color('#c3cfd8');
+  // Ciel photo (Poly Haven « Farm Field (Pure Sky) », CC0) : fond et reflets
+  const skyTex = new THREE.TextureLoader().load(new URL('./assets/ciel.webp', import.meta.url).href, (t) => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromEquirectangular(t).texture;
+    scene.environmentIntensity = 0.8;
+    pmrem.dispose();
+  });
+  skyTex.mapping = THREE.EquirectangularReflectionMapping;
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyTex;
+  const horizon = new THREE.Color('#cbd3db');
   scene.fog = new THREE.Fog(horizon, 250, 2200);
   hemi.color.set('#dce8f2');
   hemi.groundColor.set('#5d5a48');
-  hemi.intensity = 1.1;
+  hemi.intensity = 1.5;
   sun.color.set('#fff2de');
   sun.intensity = 2.8;
-  renderer.toneMappingExposure = 0.9;
-  {
-    // Carte d'environnement générée depuis le ciel (une seule fois)
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new THREE.Scene();
-    const envSky = new Sky();
-    envSky.scale.setScalar(1000);
-    Object.assign(envSky.material.uniforms.sunPosition.value, sunDir);
-    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) envSky.material.uniforms[k].value = su[k].value;
-    envScene.add(envSky);
-    scene.environment = pmrem.fromScene(envScene, 0, 0.1, 2000).texture;
-    scene.environmentIntensity = 0.6;
-    pmrem.dispose();
-  }
+  renderer.toneMappingExposure = 1.1;
   const sc = sun.shadow.camera;
   sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.far = 200;
   sc.updateProjectionMatrix();
@@ -129,20 +126,21 @@ export function createWorld({ three, track }) {
   const texSleeper = concreteTexture('#6d6a64', 41);
   const texEdge = platformEdgeTexture();
   const M = {
-    ground: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
-    formation: new THREE.MeshStandardMaterial({ map: texGrass, roughness: 1 }),
-    ballast: new THREE.MeshStandardMaterial({ map: texBallast, roughness: 0.95 }),
-    rail: new THREE.MeshStandardMaterial({ color: '#7d7a76', metalness: 0.85, roughness: 0.35 }),
-    sleeper: new THREE.MeshStandardMaterial({ map: texSleeper, roughness: 0.9 }),
+    ground: pbrMaterial('herbe', { vertexColors: true, repeat: [320, 320] }),
+    formation: pbrMaterial('herbe', { color: '#ffffff' }),
+    ballast: pbrMaterial('ballast', { color: '#e2e2e2', normalScale: 1.5 }),
+    rail: pbrMaterial('rouille', { color: '#a49a92', metal: true, repeat: [1, 0.2] }),
+    sleeper: pbrMaterial('quai', { color: '#9a958d', repeat: [0.5, 0.5] }),
     steel: new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: 0.6, roughness: 0.5 }),
     darkSteel: new THREE.MeshStandardMaterial({ color: '#33363a', metalness: 0.5, roughness: 0.6 }),
     wire: new THREE.LineBasicMaterial({ color: '#2b2b2b', fog: true }),
-    platform: new THREE.MeshStandardMaterial({ map: texConcrete, roughness: 0.9 }),
-    edge: new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.8 }),
+    platform: pbrMaterial('quai', { side: THREE.DoubleSide }),
+    edge: new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.8, side: THREE.DoubleSide }),
     trunk: new THREE.MeshStandardMaterial({ color: '#4b3a2a', roughness: 1 }),
     leaves: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }),
-    brick: new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 }),
-    roof: new THREE.MeshStandardMaterial({ color: '#3d3a3a', roughness: 0.8, side: THREE.DoubleSide }),
+    brick: pbrMaterial('brique', { repeat: [3, 2] }),
+    bigBrick: pbrMaterial('brique', { repeat: [6, 3] }),
+    roof: pbrMaterial('toit', { repeat: [3, 2], side: THREE.DoubleSide }),
     glass: new THREE.MeshStandardMaterial({ color: '#7f97a8', metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.55 }),
     white: new THREE.MeshStandardMaterial({ color: '#f1f1ee', roughness: 0.6 }),
     signalHead: new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.7 }),
@@ -205,7 +203,7 @@ export function createWorld({ three, track }) {
   ], M.formation, WORLD.behind + WORLD.ahead, { uScale: 0.12, vScale: 0.12 });
   const ballast = makeRibbon([
     [-3.2, -0.1], [-1.75, 0.5], [1.75, 0.5], [3.2, -0.1],
-  ], M.ballast, WORLD.behind + WORLD.ahead, { uScale: 0.25, vScale: 0.25 });
+  ], M.ballast, WORLD.behind + WORLD.ahead, { uScale: 0.5, vScale: 0.5 });
   const railProfile = (c) => [
     [c - 0.075, 0.55], [c - 0.075, 0.57], [c - 0.01, 0.585], [c - 0.01, 0.66], [c - 0.036, 0.67], [c - 0.036, 0.72],
     [c + 0.036, 0.72], [c + 0.036, 0.67], [c + 0.01, 0.66], [c + 0.01, 0.585], [c + 0.075, 0.57], [c + 0.075, 0.55],
@@ -337,9 +335,9 @@ export function createWorld({ three, track }) {
       const fz = Math.floor((z + vnoise(z * 0.01, x * 0.01) * 60) / 220);
       const base = fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
       const v = 0.85 + vnoise(x * 0.05, z * 0.05) * 0.3;
-      col[i] = base.r * v;
-      col[i + 1] = base.g * v;
-      col[i + 2] = base.b * v;
+      col[i] = base.r * v * 3.0;
+      col[i + 1] = base.g * v * 3.0;
+      col[i + 2] = base.b * v * 3.0;
     }
     terrainGeo.attributes.position.needsUpdate = true;
     terrainGeo.attributes.color.needsUpdate = true;
@@ -604,19 +602,19 @@ export function createWorld({ three, track }) {
     back.rotation.y = Math.PI;
     const hHand = new THREE.Mesh(shelterGeo.hand, M.signalHead);
     hHand.scale.y = 0.7;
-    hHand.position.set(0, 3.6, 0.01);
+    hHand.position.set(0, 3.6, 0.07);
     const mHand = new THREE.Mesh(shelterGeo.hand, M.signalHead);
-    mHand.position.set(0, 3.6, 0.012);
+    mHand.position.set(0, 3.6, 0.072);
     clock.add(cpost, face, back, hHand, mHand);
     g.add(clock);
     // bâtiment de gare
-    const building = new THREE.Mesh(shelterGeo.building, M.brick);
+    const building = new THREE.Mesh(shelterGeo.building, M.bigBrick);
     building.castShadow = true;
     const broof = new THREE.Mesh(roofGeo, M.roof);
     g.add(building, broof);
     g.visible = false;
     scene.add(g);
-    return { group: g, top, edge, signTex, parts, marker, clock, hHand, mHand, building, broof, ref: null };
+    return { group: g, top, edge, signTex, parts, marker, clock, clockFace: face, clockBack: back, hHand, mHand, building, broof, ref: null };
   });
 
   // Place un objet à (u, latéral, hauteur), tourné face au train si `face`
@@ -652,6 +650,105 @@ export function createWorld({ three, track }) {
     t.ctx.fillText(st.name, 256, 60);
     t.tex.needsUpdate = true;
     view.group.visible = true;
+    mergeStation(view);
+  }
+
+  // Fusionne les pièces fixes d'une gare par matériau (moins de draw calls). Les originaux restent cachés
+  // et servent de modèle à la prochaine construction.
+  function mergeStation(view) {
+    if (view.merged) for (const m of view.merged) { view.group.remove(m); m.geometry.dispose(); }
+    view.merged = [];
+    const skip = new Set([view.top.mesh, view.edge.mesh, view.hHand, view.mHand, view.clockFace, view.clockBack]);
+    view.originals ??= [];
+    if (!view.originals.length) view.group.traverse((o) => { if (o.isMesh && !skip.has(o)) view.originals.push(o); });
+    view.group.updateMatrixWorld(true);
+    const byMat = new Map();
+    for (const o of view.originals) {
+      o.visible = true;
+      o.updateWorldMatrix(true, false);
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(o);
+    }
+    for (const [mat, list] of byMat) {
+      const geos = list.map((o) => {
+        const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        return g;
+      });
+      const merged = mergeGeometries(geos);
+      for (const g of geos) g.dispose();
+      if (!merged) continue;
+      for (const o of list) o.visible = false;
+      const m = new THREE.Mesh(merged, mat);
+      m.castShadow = list.some((o) => o.castShadow);
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      view.group.add(m);
+      view.merged.push(m);
+    }
+  }
+
+  // ---------- Objets 3D de quai (chargés après coup) ----------
+  let props = null;
+  const propMats = Array.from({ length: 40 }, () => new THREE.Matrix4());
+  const tmpE = new THREE.Euler();
+  function setProps(models) {
+    props = {
+      banc: propSet(scene, models.banc, 24, { shadow: false }),
+      lampadaire: propSet(scene, models.lampadaire, 9, { shadow: false }),
+      poubelle: propSet(scene, models.poubelle, 12, { shadow: false }),
+      horloge: propSet(scene, models.horloge, 3, { shadow: false }),
+      buisson: propSet(scene, models.buisson, 24, { shadow: false }),
+    };
+    for (const v of stationPool) {
+      v.clockFace.visible = false;
+      v.clockBack.visible = false;
+    }
+    lastPropKey = '';
+  }
+  // matrice d'un objet posé le long de la voie : (u, latéral, hauteur), tourné de turn par rapport au cap
+  function propMatrix(m, u, lat, y, turn, s = 1) {
+    track.frame(u, F);
+    tmpQ.setFromEuler(tmpE.set(0, F.yaw + turn, 0));
+    return m.compose(tmpP.set(F.x + F.rx * lat, y, F.z + F.rz * lat), tmpQ, tmpS.set(s, s, s));
+  }
+  let lastPropKey = '';
+  function rebuildProps() {
+    const active = stationPool.filter((v) => v.ref);
+    const key = active.map((v) => v.ref.u).join(',');
+    if (!props || key === lastPropKey) return;
+    lastPropKey = key;
+    const put = (name, fill) => {
+      let n = 0;
+      for (const v of active) n = fill(v.ref.u, n);
+      props[name].set(propMats, n);
+    };
+    const L = -Math.PI / 2; // face à la voie
+    put('lampadaire', (u, n) => {
+      // lanternes sur la façade du bâtiment de gare (côté quai)
+      for (const du of [-68, -80, -92]) propMatrix(propMats[n++], u + du, 8.85, 3.3, L);
+      return n;
+    });
+    put('banc', (u, n) => {
+      for (const du of [-28, -52, -100, -128, -170, -200]) propMatrix(propMats[n++], u + du, 5.6, 1.45, L);
+      return n;
+    });
+    put('poubelle', (u, n) => {
+      for (const du of [-24, -96, -165, -205]) propMatrix(propMats[n++], u + du, 6.2, 1.45, L + 0.4);
+      return n;
+    });
+    put('horloge', (u, n) => {
+      propMatrix(propMats[n++], u - 70, 5.6, 1.45 + 3.6 - 0.35, 0, 1);
+      return n;
+    });
+    put('buisson', (u, n) => {
+      for (let i = 0; i < 8; i++) {
+        const du = 20 - i * 30 + hash2(u, i) * 10;
+        if (du > -95 && du < -60) continue; // bâtiment de gare
+        if (n < 24) propMatrix(propMats[n++], u + du, 8.4 + hash2(i, u) * 2.5, 0, hash2(u + i, 3) * 6, 0.8 + hash2(i, 7) * 0.6);
+      }
+      return n;
+    });
   }
 
   // ---------- Fenêtre glissante ----------
@@ -676,7 +773,6 @@ export function createWorld({ three, track }) {
       updateCatenary(u0);
     }
     track.frame(camU, F);
-    sky.position.set(F.x, 0, F.z);
     const tx = Math.round(F.x / WORLD.terrainSnap) * WORLD.terrainSnap;
     const tz = Math.round((F.z - WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
     if (tx !== lastTerrain.x || tz !== lastTerrain.z) {
@@ -698,6 +794,7 @@ export function createWorld({ three, track }) {
     });
     // Gares
     assignPool(stationPool, route.stations, camU, buildStation, 300);
+    rebuildProps();
     // Horloges : aiguilles à l'heure du jeu
     const h = (clockSeconds / 3600) % 12;
     const m = (clockSeconds / 60) % 60;
@@ -735,5 +832,5 @@ export function createWorld({ three, track }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, PLAT_BACK, PLAT_FRONT };
 }

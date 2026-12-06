@@ -262,3 +262,29 @@ export function brickTexture(base = '#8a4a36') {
   }
   return toTexture(c);
 }
+
+// Textures PBR photo (Poly Haven, CC0) : couleur + normale + ARM (R = occlusion, G = rugosité, B = métal)
+const loader = new THREE.TextureLoader();
+const asset = (f) => new URL(`./assets/${f}`, import.meta.url).href;
+export function pbrMaterial(name, { repeat = [1, 1], color = '#ffffff', normalScale = 1, metal = false, ...opts } = {}) {
+  const load = (kind, srgb) => {
+    const t = loader.load(asset(`${name}-${kind}.webp`));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat[0], repeat[1]);
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const arm = load('arm', false);
+  return new THREE.MeshStandardMaterial({
+    color,
+    map: load('couleur', true),
+    normalMap: load('normale', false),
+    normalScale: new THREE.Vector2(normalScale, normalScale),
+    roughnessMap: arm,
+    metalnessMap: metal ? arm : null,
+    metalness: metal ? 1 : 0,
+    aoMap: arm,
+    ...opts,
+  });
+}

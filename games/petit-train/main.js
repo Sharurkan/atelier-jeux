@@ -10,6 +10,7 @@ import { createTrack } from './track.js';
 import { createWorld } from './world.js';
 import { createCab } from './cab.js';
 import { createTrainAudio } from './sounds.js';
+import { loadProps } from './props.js';
 
 // ---------- Réglages (unités SI : m, s, t, kN) ----------
 const TUNING = {
@@ -57,7 +58,7 @@ const NAMES = ['Ottignies', 'Mont-Saint-Guibert', 'Chastre', 'Gembloux', 'Lonzé
 // ---------- Mise en place ----------
 const three = createThree({ background: '#c3cfd8', fog: [250, 2200], fov: 62, near: 0.04, far: 4000 });
 const { scene, camera } = three;
-if (params.test) window.__scene = scene;
+if (params.test) { window.__scene = scene; window.__three = three; }
 // Champ de vision horizontal constant : en portrait, on élargit la vue verticale
 function fitFov() {
   const h = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(62) / 2) * (16 / 9));
@@ -87,6 +88,8 @@ createTouchControls({
 const track = createTrack(rng);
 const world = createWorld({ three, track });
 const cab = createCab();
+// Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
+loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
 scene.add(cab.group);
 cab.eye.add(camera);
 camera.position.set(0, 0, 0);
@@ -362,7 +365,9 @@ function start() {
   }
   if (gare >= 0) {
     game.u = R.stations[1].u - gare;
-    game.v = 60 / 3.6;
+    game.v = gare > 0 ? 60 / 3.6 : 0;
+    if (gare === 0) game.notch = -6;
+    game.look.yaw = params.num('regard', 0);
   } else if (rouge >= 0) {
     const sig = R.signals.find((s) => s.kind === 'block');
     sig.red = true;
