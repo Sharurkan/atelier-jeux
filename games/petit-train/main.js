@@ -41,16 +41,35 @@ const TUNING = {
 };
 
 // ---------- Variantes visuelles (?look=xxx) ----------
+// Chaque look : sa palette (rôles kit) + les couleurs du monde, et des formes à lui.
 const LOOKS = {
-  campagne: { palette: palettes.forest, sky: '#a9d6e5', ground: '#7fb069', ballast: '#9a8f80', wood: '#6b4a2f', loco: '#d64545', leaves: '#3f7d4e', hill: '#5f9a55', platform: '#d8cdb8' },
-  desert: { palette: palettes.desert, sky: '#f6d6a8', ground: '#e2b97f', ballast: '#b59a76', wood: '#7a5230', loco: '#2a9d8f', leaves: '#5c9e6e', hill: '#d9a066', platform: '#efe0c4' },
-  nuit: { palette: palettes.neon, sky: '#1b1840', ground: '#2a2457', ballast: '#3d3670', wood: '#3b2f7a', loco: '#ff2a6d', leaves: '#b967ff', hill: '#352d6e', platform: '#4b4290' },
+  // Jouet en bois pastel : formes douces, arbres boules, rails en bois
+  bois: {
+    palette: { bg: '#fdf3e3', fg: '#4a3b2f', primary: '#f28b82', secondary: '#ffd166', accent: '#7bdff2', danger: '#ef6f6c', muted: '#cbb89d' },
+    sky: '#cdeffd', fog: [70, 240], ground: '#bfe3a8', ballast: '#e8d5b5', rail: '#b88b5e', wood: '#c99a6b', dark: '#6d5a4b',
+    loco: '#f28b82', trim: '#7bdff2', leaves: '#8fd18b', hill: '#a8d99a', platform: '#f5e6cc', wall: '#ffd6a5',
+    roofBar: '#fdf3e3', smooth: true, trees: 'ball', cab: 'steam', snow: false,
+  },
+  // Vapeur rétro : loco noire et rouge, ciel doré de fin de journée
+  vapeur: {
+    palette: { bg: '#2a1a12', fg: '#fff1d6', primary: '#c1272d', secondary: '#e8b04a', accent: '#f6e27a', danger: '#c1272d', muted: '#6b4a32' },
+    sky: '#f2b45a', fog: [50, 210], ground: '#a7893f', ballast: '#6e5a48', rail: '#3a3330', wood: '#4a3122', dark: '#1c1716',
+    loco: '#1c1716', trim: '#c1272d', leaves: '#5e6b2a', hill: '#8a6a3a', platform: '#c9a77a', wall: '#e3c79a',
+    roofBar: '#2a1a12', smooth: false, trees: 'cone', cab: 'steam', snow: false,
+  },
+  // Train moderne bleu et blanc dans la neige
+  neige: {
+    palette: { bg: '#0f2a4a', fg: '#ffffff', primary: '#1f6fd1', secondary: '#ffc93c', accent: '#4dd6ff', danger: '#e63946', muted: '#9fb8cc' },
+    sky: '#cfe0ee', fog: [60, 230], ground: '#f4f8fb', ballast: '#8fa3b3', rail: '#5d6a75', wood: '#5a6b78', dark: '#22313f',
+    loco: '#ffffff', trim: '#1f6fd1', leaves: '#2f5d50', hill: '#e6eff6', platform: '#c8d4dd', wall: '#9fb8cc',
+    roofBar: '#0f2a4a', smooth: false, trees: 'cone', cab: 'modern', snow: true,
+  },
 };
 const LOOK = pickLook(LOOKS);
 const PAL = applyPalette(LOOK.palette);
 
 // ---------- Mise en place ----------
-const three = createThree({ background: LOOK.sky, fog: [60, 230], fov: 60 });
+const three = createThree({ background: LOOK.sky, fog: LOOK.fog, fov: 60 });
 const { scene, camera } = three;
 const ui = createUI();
 const particles = createParticles3D(scene, { size: 0.32 });
@@ -64,19 +83,20 @@ const tmpS = new THREE.Vector3(1, 1, 1);
 const tmpC = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 
-const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, ...extra });
+const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: !LOOK.smooth, ...extra });
 const M = {
   ground: mat(LOOK.ground),
   ballast: mat(LOOK.ballast),
-  rail: mat('#8a8f99', { metalness: 0.4, roughness: 0.5 }),
+  rail: mat(LOOK.rail, { metalness: 0.3, roughness: 0.6 }),
   wood: mat(LOOK.wood),
   loco: mat(LOOK.loco),
-  dark: mat('#2b2b33'),
+  dark: mat(LOOK.dark),
+  trim: mat(LOOK.trim),
   leaves: mat(LOOK.leaves),
   hill: mat(LOOK.hill),
   platform: mat(LOOK.platform),
   roof: mat(PAL.danger),
-  wall: mat(PAL.secondary),
+  wall: mat(LOOK.wall),
   zone: mat(PAL.accent, { transparent: true, opacity: 0.75 }),
   gold: mat(PAL.secondary, { emissive: PAL.secondary, emissiveIntensity: 0.4 }),
   white: mat('#ffffff'),
@@ -133,9 +153,13 @@ scene.add(scenery);
   }
   const TREES = 46;
   const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1.2, 6).translate(0, 0.6, 0);
-  const leafGeo = new THREE.ConeGeometry(1.3, 3.2, 7).translate(0, 2.6, 0);
+  const leafGeo = LOOK.trees === 'ball'
+    ? new THREE.SphereGeometry(1.3, 8, 6).translate(0, 2.4, 0)
+    : new THREE.ConeGeometry(1.3, 3.2, 7).translate(0, 2.6, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, M.wood, TREES * 3);
   const leaves = new THREE.InstancedMesh(leafGeo, M.leaves, TREES * 3);
+  // Neige : petit chapeau blanc sur chaque sapin (même matrices que les feuillages)
+  const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75, 1.3, 7).translate(0, 3.65, 0), M.white, LOOK.snow ? TREES * 3 : 0);
   const HILLS = 6;
   const hills = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.hill, HILLS * 3);
   const layout = [];
@@ -153,6 +177,7 @@ scene.add(scenery);
       tmpM.compose(tmpV.set(t.x, 0, t.z + off), tmpQ, tmpS.set(t.k, t.k, t.k));
       trunks.setMatrixAt(c * TREES + i, tmpM);
       leaves.setMatrixAt(c * TREES + i, tmpM);
+      if (LOOK.snow) caps.setMatrixAt(c * TREES + i, tmpM);
     });
     hillLayout.forEach((h, i) => {
       tmpQ.identity();
@@ -161,7 +186,7 @@ scene.add(scenery);
     });
   }
   tmpS.set(1, 1, 1);
-  for (const m of [poles, arms, trunks, leaves, hills]) {
+  for (const m of [poles, arms, trunks, leaves, caps, hills]) {
     m.computeBoundingSphere();
     scenery.add(m);
   }
@@ -293,25 +318,44 @@ scene.add(cab);
 cab.add(camera);
 camera.position.set(-0.6, TUNING.eyeHeight, 0);
 camera.rotation.set(-0.07, 0, 0);
-// Chaudière et cheminée devant la cabine
-{
+// Devant la cabine : chaudière à vapeur, ou nez de train moderne
+if (LOOK.cab === 'steam') {
   const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 3.8, 14).rotateX(Math.PI / 2), M.loco);
   boiler.position.set(0.1, 1.2, -4.4);
-  const front = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.15, 14).rotateX(Math.PI / 2), M.dark);
+  const front = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.15, 14).rotateX(Math.PI / 2), M.trim);
   front.position.set(0.1, 1.2, -6.3);
-  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.6, 10), M.dark);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 14).rotateX(Math.PI / 2), M.trim);
+  band.position.set(0.1, 1.2, -4.6);
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.6, 10), LOOK.smooth ? M.trim : M.dark);
   chimney.position.set(0.1, 1.85, -5.7);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.gold);
   dome.position.set(0.1, 1.65, -3.8);
-  const bell = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 0.1), M.loco);
+  const bell = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 0.1), M.trim);
   bell.position.set(0, 1.2, -1.4);
-  cab.add(boiler, front, chimney, dome, bell);
+  cab.add(boiler, front, band, chimney, dome, bell);
   boiler.castShadow = chimney.castShadow = true;
+} else {
+  // Capot plongeant + bande bleue + phares
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.6), M.trim);
+  hood.position.set(0.1, 1.3, -4.4);
+  hood.rotation.x = -0.12;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.16, 2.65), M.loco);
+  band.position.set(0.1, 1.2, -4.4);
+  band.rotation.x = -0.12;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.6), M.loco);
+  nose.position.set(0.1, 1.0, -5.9);
+  cab.add(hood, band, nose);
+  for (const x of [-0.45, 0.65]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M.gold);
+    lamp.position.set(x, 1.05, -6.22);
+    cab.add(lamp);
+  }
+  hood.castShadow = true;
 }
 const dash = new THREE.Group();
 camera.add(dash);
 const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 0.05), M.wood);
-const dashRoof = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.05), M.loco);
+const dashRoof = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.05), mat(LOOK.roofBar));
 // Compteur de vitesse
 const speedo = new THREE.Group();
 speedo.add(new THREE.Mesh(new THREE.CircleGeometry(0.085, 24), M.white));
@@ -325,7 +369,7 @@ const barZone = new THREE.Mesh(new THREE.PlaneGeometry(BAR_W * (TUNING.zoneHalf 
 barZone.position.set(BAR_W / 2 - (BAR_W * TUNING.zoneHalf) / TUNING.approach, 0, 0.001);
 const barGold = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.06), M.gold);
 barGold.position.set(BAR_W / 2 - (BAR_W * TUNING.zoneHalf) / TUNING.approach, 0, 0.002);
-const barTrain = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), M.loco);
+const barTrain = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), M.trim);
 barTrain.position.z = 0.004;
 distBar.add(barBg, barZone, barGold, barTrain);
 // Levier
@@ -509,6 +553,7 @@ function start() {
 
 const smokePos = new THREE.Vector3();
 function puff(count, big) {
+  if (LOOK.cab !== 'steam') return; // train moderne : pas de vapeur
   smokePos.set(0.1, 2.25, -game.s - 5.7);
   // La vapeur disparaît avant que la cabine ne la rattrape (sinon gros ronds devant les yeux)
   const k = Math.min(1.6, 4.5 / Math.max(0.1, game.v));
