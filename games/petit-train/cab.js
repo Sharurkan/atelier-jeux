@@ -1,0 +1,364 @@
+// Cabine de conduite : pare-brise, montants, essuie-glaces, pupitre et instruments.
+// Repère local : origine au niveau du rail, à l'avant de la cabine ; -z = vers l'avant, x = droite.
+import { THREE } from '@kit/three.js';
+import { dirtTexture, dialTexture } from './textures.js';
+
+const W_BOTTOM = { y: 2.12, z: -0.62, half: 1.32 };
+const W_TOP = { y: 3.2, z: -0.1, half: 1.18 };
+
+function quad(a, b, c, d) {
+  // a=bas-gauche, b=bas-droite, c=haut-droite, d=haut-gauche
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Boîte entre deux points (montants, traverses)
+function beam(p0, p1, w, d, mat) {
+  const a = new THREE.Vector3(...p0);
+  const b = new THREE.Vector3(...p1);
+  const len = a.distanceTo(b);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, d), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return m;
+}
+
+export function createCab({ livery = '#1f5fa8' } = {}) {
+  const group = new THREE.Group();
+  const M = {
+    shell: new THREE.MeshStandardMaterial({ color: '#c5c8cb', roughness: 0.75 }),
+    trim: new THREE.MeshStandardMaterial({ color: '#3a3e44', roughness: 0.6 }),
+    desk: new THREE.MeshStandardMaterial({ color: '#2b2f34', roughness: 0.55 }),
+    floor: new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.95 }),
+    rubber: new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.9 }),
+    metal: new THREE.MeshStandardMaterial({ color: '#9aa0a6', metalness: 0.8, roughness: 0.3 }),
+    needle: new THREE.MeshBasicMaterial({ color: '#ff5a1f' }),
+    livery: new THREE.MeshStandardMaterial({ color: livery, metalness: 0.3, roughness: 0.35 }),
+    white: new THREE.MeshStandardMaterial({ color: '#eceeef', metalness: 0.2, roughness: 0.4 }),
+    glass: new THREE.MeshStandardMaterial({
+      color: '#a9bfcc', metalness: 0, roughness: 0.04, transparent: true, opacity: 0.1,
+      envMapIntensity: 1.6, depthWrite: false,
+    }),
+    sideGlass: new THREE.MeshStandardMaterial({ color: '#8fa5b2', roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }),
+    dirt: new THREE.MeshBasicMaterial({ map: dirtTexture(), transparent: true, depthWrite: false, opacity: 0.55 }),
+  };
+
+  // ---------- Coque intérieure ----------
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.06, 2.6), M.floor);
+  floor.position.set(0, 1.3, 0.55);
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.08, 2.1), M.shell);
+  ceiling.position.set(0, 3.36, 0.8);
+  const ceilLight = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.4), new THREE.MeshBasicMaterial({ color: '#fdfbf4' }));
+  ceilLight.position.set(0, 3.31, 1.0);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.1, 0.06), M.shell);
+  back.position.set(0, 2.33, 1.85);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.9, 0.02), M.trim);
+  door.position.set(0.6, 2.25, 1.81);
+  group.add(floor, ceiling, ceilLight, back, door);
+
+  // Parois latérales avec fenêtre (4 morceaux autour de l'ouverture)
+  for (const sx of [-1, 1]) {
+    const x = sx * 1.45;
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 2.5), M.shell);
+    lower.position.set(x, 1.75, 0.6);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 2.5), M.shell);
+    upper.position.set(x, 3.2, 0.6);
+    const rear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.9), M.shell);
+    rear.position.set(x, 2.6, 1.4);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), M.sideGlass);
+    win.position.set(x, 2.62, 0.2);
+    win.rotation.y = sx * Math.PI / 2;
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 1.6), M.rubber);
+    frameTop.position.set(x, 3.06, 0.2);
+    const frameBot = frameTop.clone();
+    frameBot.position.y = 2.18;
+    group.add(lower, upper, rear, win, frameTop, frameBot);
+  }
+
+  // ---------- Pare-brise ----------
+  const bl = [-W_BOTTOM.half, W_BOTTOM.y, W_BOTTOM.z];
+  const br = [W_BOTTOM.half, W_BOTTOM.y, W_BOTTOM.z];
+  const tr = [W_TOP.half, W_TOP.y, W_TOP.z];
+  const tl = [-W_TOP.half, W_TOP.y, W_TOP.z];
+  const glass = new THREE.Mesh(quad(bl, br, tr, tl), M.glass);
+  glass.renderOrder = 2;
+  // saleté légèrement à l'intérieur de la vitre
+  const off = (p) => [p[0], p[1] - 0.004, p[2] + 0.006];
+  const dirt = new THREE.Mesh(quad(off(bl), off(br), off(tr), off(tl)), M.dirt);
+  dirt.renderOrder = 3;
+  group.add(glass, dirt);
+  // montants (A), traverse haute, joint bas, montant de séparation des côtés
+  group.add(
+    beam([-1.42, 2.05, -0.66], [-1.26, 3.28, -0.08], 0.2, 0.14, M.trim),
+    beam([1.42, 2.05, -0.66], [1.26, 3.28, -0.08], 0.2, 0.14, M.trim),
+    beam([-1.3, 3.27, -0.08], [1.3, 3.27, -0.08], 0.16, 0.14, M.trim),
+    beam([-1.4, 2.1, -0.64], [1.4, 2.1, -0.64], 0.06, 0.1, M.rubber),
+    beam([-1.45, 2.05, -0.62], [-1.45, 3.3, 0.0], 0.06, 0.4, M.shell),
+    beam([1.45, 2.05, -0.62], [1.45, 3.3, 0.0], 0.06, 0.4, M.shell),
+  );
+  // pare-soleil relevé
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.28), new THREE.MeshStandardMaterial({ color: '#2d3a2f', roughness: 0.4, transparent: true, opacity: 0.85 }));
+  visor.position.set(-0.45, 3.22, 0.08);
+  visor.rotation.x = 0.15;
+  group.add(visor);
+
+  // ---------- Capot visible sous le pare-brise ----------
+  const hood = new THREE.Mesh(quad([-1.4, 1.62, -1.75], [1.4, 1.62, -1.75], [1.42, 2.06, -0.66], [-1.42, 2.06, -0.66]), M.white);
+  const stripe = new THREE.Mesh(quad([-1.41, 1.7, -1.55], [1.41, 1.7, -1.55], [1.41, 1.82, -1.25], [-1.41, 1.82, -1.25]), M.livery);
+  stripe.position.y = 0.004;
+  group.add(hood, stripe);
+
+  // ---------- Essuie-glaces ----------
+  const up = new THREE.Vector3(0, W_TOP.y - W_BOTTOM.y, W_TOP.z - W_BOTTOM.z).normalize();
+  const right = new THREE.Vector3(1, 0, 0);
+  const normal = new THREE.Vector3().crossVectors(right, up); // vers l'avant/extérieur ? (right x up)
+  const basis = new THREE.Matrix4().makeBasis(right, up, normal);
+  const wipers = [];
+  for (const px of [-0.62, 0.38]) {
+    const base = new THREE.Group();
+    base.quaternion.setFromRotationMatrix(basis);
+    base.position.set(px, W_BOTTOM.y + 0.04, W_BOTTOM.z - 0.03).addScaledVector(normal, -0.03);
+    const arm = new THREE.Group();
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.85, 0.014).translate(0, 0.425, 0), M.rubber);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.7, 0.02).translate(0, 0.5, -0.012), M.rubber);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10).rotateX(Math.PI / 2), M.rubber);
+    arm.add(rod, blade, hub);
+    base.add(arm);
+    group.add(base);
+    wipers.push(arm);
+  }
+  let wiperPhase = 0;
+
+  // ---------- Pupitre ----------
+  const deskBody = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.62, 0.8), M.desk);
+  deskBody.position.set(0, 1.62, -0.2);
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.06, 0.32), M.desk);
+  sill.position.set(0, 2.08, -0.5);
+  group.add(deskBody, sill);
+
+  // Plan incliné des instruments (local : x droite, y vers le pare-brise, z vers le conducteur)
+  const panel = new THREE.Group();
+  panel.position.set(0, 2.0, -0.08);
+  panel.rotation.x = -0.95;
+  group.add(panel);
+  const PW = 2.7;
+  const PH = 0.72;
+  const panelCanvas = document.createElement('canvas');
+  panelCanvas.width = 1024;
+  panelCanvas.height = 274;
+  const pc = panelCanvas.getContext('2d');
+  const panelTex = new THREE.CanvasTexture(panelCanvas);
+  panelTex.colorSpace = THREE.SRGBColorSpace;
+  panelTex.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.6 }));
+  panel.add(face);
+  const toCanvas = (x, y) => [((x + PW / 2) / PW) * 1024, ((PH / 2 - y) / PH) * 274];
+
+  function drawPanelBase() {
+    pc.fillStyle = '#25292e';
+    pc.fillRect(0, 0, 1024, 274);
+    pc.fillStyle = '#1c1f23';
+    pc.fillRect(0, 0, 1024, 18);
+    pc.fillStyle = '#9aa1a8';
+    pc.font = '10px Arial, sans-serif';
+    pc.textAlign = 'center';
+    const label = (t, x, y) => {
+      const [cx, cy] = toCanvas(x, y);
+      pc.fillText(t, cx, cy);
+    };
+    label('VA', LIGHTS[0].x, 0.22);
+    label('PORTES', LIGHTS[1].x, 0.22);
+    label('URG.', LIGHTS[2].x, 0.22);
+    label('PANTO', LIGHTS[3].x, 0.22);
+    label('FREIN', LIGHTS[4].x, 0.22);
+    label('T', -1.02, 0.25);
+    label('0', -1.02, 0.0);
+    label('F', -1.02, -0.22);
+    label('AVERTISSEUR', 0.82, -0.25);
+    label('ESSUIE-GLACE', 1.05, -0.25);
+    // fente du manipulateur
+    const [sx, sy] = toCanvas(-0.92, 0.26);
+    const [ex, ey] = toCanvas(-0.88, -0.26);
+    pc.fillStyle = '#0c0d0f';
+    pc.fillRect(sx, sy, ex - sx, ey - sy);
+    pc.strokeStyle = '#5a6168';
+    pc.lineWidth = 1;
+    for (let i = -7; i <= 5; i++) {
+      const y = i >= 0 ? (i / 5) * 0.24 : (i / 7) * 0.24;
+      const [a, b] = toCanvas(-0.94, y);
+      const [c2] = toCanvas(-0.86, y);
+      pc.beginPath();
+      pc.moveTo(a, b);
+      pc.lineTo(c2, b);
+      pc.stroke();
+    }
+    panelTex.needsUpdate = true;
+  }
+
+  // Cadrans
+  function dial(x, y, r, opts) {
+    const g = new THREE.Group();
+    g.position.set(x, y, 0.004);
+    const faceM = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ map: dialTexture(opts) }));
+    const bezel = new THREE.Mesh(new THREE.RingGeometry(r, r * 1.1, 40), M.metal);
+    const needle = new THREE.Mesh(new THREE.BoxGeometry(r * 0.06, r * 0.82, 0.002).translate(0, r * 0.36, 0.004), M.needle);
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(r * 0.09, 16), M.rubber);
+    cap.position.z = 0.007;
+    const cover = new THREE.Mesh(new THREE.CircleGeometry(r * 1.02, 40), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.06, roughness: 0.05, depthWrite: false }));
+    cover.position.z = 0.012;
+    g.add(faceM, bezel, needle, cap, cover);
+    panel.add(g);
+    return { needle, max: opts.max };
+  }
+  const setNeedle = (d, v) => {
+    const f = Math.min(1, Math.max(0, v / d.max));
+    const a = Math.PI * 0.75 + f * Math.PI * 1.5; // angle canvas (sens horaire)
+    d.needle.rotation.z = -a - Math.PI / 2; // 3D : sens anti-horaire, aiguille le long de +y
+  };
+  const speedo = dial(-0.36, 0.0, 0.16, { max: 160, step: 10, major: 20, label: 'km/h', red: 140 });
+  const cg = dial(-0.66, 0.1, 0.075, { max: 10, step: 0.5, major: 2, label: 'CG bar' });
+  const cf = dial(-0.66, -0.12, 0.075, { max: 6, step: 0.5, major: 1, label: 'CF bar' });
+  const amp = dial(-0.06, 0.08, 0.075, { max: 1200, step: 100, major: 400, label: 'A' });
+  // repère de vitesse limite sur le tachymètre
+  const limitMark = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.002).translate(0, 0.165, 0.006), new THREE.MeshBasicMaterial({ color: '#ffcf2b' }));
+  speedo.needle.parent.add(limitMark);
+
+  // Voyants
+  const LIGHTS = [
+    { x: -0.62, color: '#ffcf2b' }, // VA
+    { x: -0.5, color: '#3ddc84' }, // portes
+    { x: -0.38, color: '#ff3b30' }, // urgence
+    { x: -0.26, color: '#4fa3ff' }, // panto
+    { x: -0.14, color: '#ff9f1a' }, // frein
+  ];
+  const lightGeo = new THREE.CircleGeometry(0.017, 16);
+  for (const L of LIGHTS) {
+    L.mat = new THREE.MeshBasicMaterial({ color: '#202326' });
+    L.on = new THREE.Color(L.color);
+    L.off = new THREE.Color('#202326');
+    const m = new THREE.Mesh(lightGeo, L.mat);
+    m.position.set(L.x, 0.27, 0.005);
+    panel.add(m);
+  }
+  drawPanelBase();
+
+  // Écran d'information
+  const screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 320;
+  screenCanvas.height = 200;
+  const scx = screenCanvas.getContext('2d');
+  const screenTex = new THREE.CanvasTexture(screenCanvas);
+  screenTex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.25), new THREE.MeshBasicMaterial({ map: screenTex }));
+  screen.position.set(0.32, 0.04, 0.005);
+  const screenFrame = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.29), M.rubber);
+  screenFrame.position.set(0.32, 0.04, 0.003);
+  panel.add(screenFrame, screen);
+
+  // Manipulateur traction / frein
+  const leverPivot = new THREE.Group();
+  leverPivot.position.set(-0.9, 0, 0.02);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 8).rotateX(Math.PI / 2).translate(0, 0, 0.08), M.metal);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 12).rotateZ(Math.PI / 2), M.rubber);
+  grip.position.set(0, 0, 0.17);
+  leverPivot.add(shaft, grip);
+  panel.add(leverPivot);
+  // Boutons
+  const hornBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2b6cd8', roughness: 0.4 }));
+  hornBtn.position.set(0.82, -0.18, 0.01);
+  const wiperKnob = new THREE.Group();
+  wiperKnob.position.set(1.05, -0.18, 0.01);
+  wiperKnob.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 16).rotateX(Math.PI / 2), M.rubber));
+  const knobMark = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.025, 0.002).translate(0, 0.012, 0.014), M.white);
+  wiperKnob.add(knobMark);
+  panel.add(hornBtn, wiperKnob);
+
+  // ---------- Siège / œil du conducteur ----------
+  const eye = new THREE.Group(); // le jeu y accroche la caméra
+  eye.position.set(-0.36, 2.72, 0.95);
+  group.add(eye);
+
+  // Tout ce qui est dans la cabine : pas d'ombres projetées (éclairage intérieur doux)
+  group.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = false;
+      o.receiveShadow = false;
+    }
+  });
+
+  let screenT = 0;
+  let lastName = null;
+  function update(dt, s) {
+    setNeedle(speedo, s.kmh);
+    setNeedle(cg, s.cg);
+    setNeedle(cf, s.cf);
+    setNeedle(amp, s.amps);
+    const lf = Math.min(1, s.limit / 160);
+    limitMark.rotation.z = -(Math.PI * 0.75 + lf * Math.PI * 1.5) - Math.PI / 2;
+    // manipulateur : avant = traction, arrière = frein
+    const lv = s.notch >= 0 ? (s.notch / 5) * 0.55 : (s.notch / 7) * 0.55;
+    leverPivot.rotation.x = -lv;
+    const lights = [s.vaWarn, s.doors, s.emergency, true, s.cf > 0.3];
+    LIGHTS.forEach((L, i) => L.mat.color.copy(lights[i] ? L.on : L.off));
+    hornBtn.position.z = s.horn ? 0.004 : 0.01;
+    wiperKnob.rotation.z = s.wipers ? -0.8 : 0;
+    // Essuie-glaces : aller-retour, s'arrêtent en position de repos
+    if (s.wipers || wiperPhase % (Math.PI * 2) > 0.02) {
+      wiperPhase += dt * 3.2;
+      if (!s.wipers && wiperPhase % (Math.PI * 2) < dt * 3.3) wiperPhase = 0;
+    }
+    const a = (1 - Math.cos(wiperPhase)) / 2; // 0 = repos, 1 = haut
+    wipers[0].rotation.z = 1.45 - a * 1.5;
+    wipers[1].rotation.z = 1.45 - a * 1.5;
+    // écran : rafraîchi 4 fois par seconde
+    screenT -= dt;
+    if (screenT <= 0 || s.nextName !== lastName) {
+      lastName = s.nextName;
+      screenT = 0.25;
+      drawScreen(s);
+    }
+  }
+
+  function drawScreen(s) {
+    const g = scx;
+    g.fillStyle = '#050a10';
+    g.fillRect(0, 0, 320, 200);
+    g.fillStyle = '#0f2236';
+    g.fillRect(0, 0, 320, 30);
+    g.fillStyle = '#cfe3f5';
+    g.font = 'bold 18px Arial, sans-serif';
+    g.textAlign = 'left';
+    g.fillText(s.clock, 10, 22);
+    g.textAlign = 'right';
+    g.fillText(s.notchLabel, 310, 22);
+    g.textAlign = 'left';
+    g.font = '16px Arial, sans-serif';
+    g.fillStyle = '#8fb3d1';
+    g.fillText('Prochain arrêt', 10, 54);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 20px Arial, sans-serif';
+    g.fillText(s.nextName, 10, 78);
+    g.font = '16px Arial, sans-serif';
+    g.fillStyle = '#8fb3d1';
+    g.fillText(`Prévu ${s.nextTime}`, 10, 102);
+    g.fillStyle = s.delayColor;
+    g.fillText(s.delay, 150, 102);
+    g.fillStyle = '#8fb3d1';
+    g.fillText(`Distance ${s.dist}`, 10, 126);
+    g.fillText(`Limite`, 10, 158);
+    g.fillStyle = '#ffcf2b';
+    g.font = 'bold 26px Arial, sans-serif';
+    g.fillText(`${s.limit}`, 70, 162);
+    g.font = '15px Arial, sans-serif';
+    g.fillStyle = '#8fb3d1';
+    g.fillText(s.nextLimit, 130, 158);
+    g.fillText(s.msg, 10, 188);
+    screenTex.needsUpdate = true;
+  }
+
+  return { group, eye, update };
+}

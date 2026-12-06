@@ -1,52 +1,58 @@
-.pt-toast {
-  position: fixed; left: 50%; top: 28%; transform: translate(-50%, -50%);
-  font-size: clamp(30px, 7vw, 60px); font-weight: bold; color: #fff;
-  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 0 12px rgba(0, 0, 0, 0.4); pointer-events: none; opacity: 0; z-index: 6; white-space: nowrap;
+/* Conducteur de train : habillage sobre, lisible, sans effets enfantins. */
+:root {
+  --bg: #15191f; --fg: #e8eaed; --primary: #2f6fb5; --secondary: #8fb6e0;
+  --accent: #f2c230; --danger: #d6453d; --muted: #6b7480;
+  font-family: 'Segoe UI', Roboto, Arial, sans-serif;
 }
-.pt-toast.on { animation: pt-toast 1.6s ease-out forwards; }
-@keyframes pt-toast {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
-  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
-  25% { transform: translate(-50%, -50%) scale(1); }
-  75% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -60%); }
-}
+.overlay .panel { background: rgba(21, 25, 31, 0.9); border-radius: 6px; max-width: 640px; text-align: left; }
+.overlay .panel h1 { font-weight: 600; letter-spacing: 0.02em; text-align: left; }
+.overlay .panel p { font-size: 15px; line-height: 1.5; color: #c5cad1; }
+.btn { border-radius: 4px; background: var(--primary); color: #fff; font-weight: 600; box-shadow: none; }
 
-.pt-hint {
-  position: fixed; left: 50%; top: 14%; transform: translateX(-50%);
-  font-size: clamp(16px, 3.4vw, 26px); font-weight: bold; color: var(--fg);
-  background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: 14px; padding: 6px 16px;
-  pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 5; text-align: center; max-width: 90vw;
+.hud { gap: 14px; font-size: 14px; }
+.hud .pt-h {
+  background: rgba(15, 18, 23, 0.72); color: var(--fg); padding: 4px 10px; border-radius: 3px;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
 }
-.pt-hint.on { opacity: 1; }
+.hud .pt-h.over { background: rgba(214, 69, 61, 0.88); }
 
-.pt-garage {
-  position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-  background: rgba(0, 0, 0, 0.45); z-index: 7;
+.pt-msg {
+  position: fixed; left: 50%; top: 54px; transform: translateX(-50%); z-index: 5;
+  background: rgba(15, 18, 23, 0.82); color: var(--fg); border-left: 4px solid var(--secondary);
+  padding: 7px 14px; font-size: 15px; border-radius: 3px; max-width: 88vw;
+  pointer-events: none; opacity: 0; transition: opacity 0.25s;
 }
-.pt-garage.on { display: flex; }
-.pt-garage h2 { margin: 0; color: #fff; font-size: clamp(28px, 6vw, 44px); }
-.pt-garage .pt-cards { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-.pt-garage button {
-  width: clamp(130px, 26vw, 210px); padding: 18px 10px; border-radius: 18px; border: 5px solid transparent;
-  background: var(--bg); color: var(--fg); font: inherit; font-size: clamp(16px, 3vw, 22px); cursor: pointer;
-  display: flex; flex-direction: column; gap: 6px; align-items: center;
-}
-.pt-garage button b { font-size: 1.35em; }
-.pt-garage button.sel { border-color: var(--accent); }
-.pt-garage button.off { opacity: 0.55; }
-.pt-garage .pt-msg { color: #fff; font-weight: bold; min-height: 1.4em; font-size: clamp(16px, 3vw, 22px); }
+.pt-msg.on { opacity: 1; }
+.pt-msg.good { border-left-color: #5cb87a; }
+.pt-msg.bad { border-left-color: var(--danger); }
 
-/* Pièce qui vole vers le compteur */
-.pt-coin {
-  position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff1d6 0 18%, var(--secondary) 20%);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--secondary) 60%, #000), 0 3px 6px rgba(0, 0, 0, 0.35);
-  pointer-events: none; opacity: 0; z-index: 8;
+.pt-depot {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(10, 12, 16, 0.6); z-index: 7;
 }
+.pt-depot.on { display: flex; }
+.pt-depot-box { background: rgba(21, 25, 31, 0.95); color: var(--fg); padding: 22px 26px; border-radius: 6px; width: min(760px, 92vw); }
+.pt-depot h2 { margin: 0 0 6px; font-weight: 600; }
+.pt-cash { color: #c5cad1; margin: 0 0 14px; }
+.pt-upgrades { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.pt-up {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left;
+  background: #20262e; color: var(--fg); border: 1px solid #343c47; border-radius: 4px; padding: 12px; font: inherit; cursor: pointer;
+}
+.pt-up span { font-size: 13px; color: #aab1ba; }
+.pt-up em { font-style: normal; font-weight: 600; color: var(--accent); margin-top: 4px; }
+.pt-up.off { opacity: 0.5; }
+.pt-up:not(.off):hover { border-color: var(--secondary); }
+.pt-depot-msg { min-height: 1.3em; color: #c5cad1; }
 
-/* Gros boutons tactiles avec un mot dedans */
-.touch-btn { width: 84px; height: 84px; font-size: 15px; line-height: 1.15; padding: 0; white-space: pre-line; }
-.touch-left .touch-btn { background: color-mix(in srgb, var(--danger) 55%, transparent); color: #fff; }
-.touch-right .touch-btn:last-child { background: color-mix(in srgb, var(--secondary) 70%, transparent); color: var(--bg); }
-.hud span:first-child { display: inline-block; }
+.touch-btn {
+  width: 86px; height: 62px; font-size: 13px; line-height: 1.15; padding: 0 4px; border-radius: 6px;
+  background: rgba(20, 24, 30, 0.6); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.touch-btn.on { background: rgba(47, 111, 181, 0.75); }
+
+/* Téléphone en portrait : boutons en colonnes sur les côtés */
+@media (orientation: portrait) {
+  .touch-left, .touch-right { flex-direction: column; bottom: 90px; }
+  .touch-btn { width: 78px; height: 52px; font-size: 12px; }
+}
