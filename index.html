@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Atelier de jeux</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#1a1c2c" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <style>
       html, body { overflow: auto !important; }
       body { padding: clamp(20px, 5vw, 56px); }
@@ -47,6 +51,10 @@
               <span class="tag">${esc(g.template)}</span></div></a>`;
           }).join('')
         : `<p class="empty">Aucun jeu pour l'instant.<br>Dans Claude Code : <code>/nouveau-jeu ton idée</code></p>`;
+      // PWA : installable sur la tablette (Chrome ⋮ → Installer l'application)
+      if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
     </script>
   </body>
 </html>
