@@ -323,3 +323,62 @@ export function reflectionTexture() {
   }
   return toTexture(c, { repeat: false });
 }
+
+// Route : enrobé gris avec lignes blanches de rive
+export function asphaltTexture() {
+  const [c, g] = canvas(128, 256);
+  const r = seeded(91);
+  g.fillStyle = '#4a4b4d';
+  g.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 2500; i++) {
+    const v = 55 + r() * 40;
+    g.fillStyle = `rgb(${v},${v},${v + 2})`;
+    g.fillRect(r() * 128, r() * 256, 1 + r() * 2, 1 + r() * 2);
+  }
+  g.fillStyle = '#d8d8d2';
+  g.fillRect(6, 0, 4, 256);
+  g.fillRect(118, 0, 4, 256);
+  for (let y = 0; y < 256; y += 64) g.fillRect(62, y, 4, 32);
+  return toTexture(c);
+}
+
+// Façades : fenêtres (2 étages) et porte, sur fond transparent
+export function facadeTexture() {
+  const [c, g] = canvas(256, 256);
+  g.clearRect(0, 0, 256, 256);
+  const win = (x, y, w, h) => {
+    g.fillStyle = '#e9e6dc';
+    g.fillRect(x - 3, y - 3, w + 6, h + 6);
+    const gr = g.createLinearGradient(x, y, x + w, y + h);
+    gr.addColorStop(0, '#3d4f5e');
+    gr.addColorStop(0.6, '#24303a');
+    gr.addColorStop(1, '#55697a');
+    g.fillStyle = gr;
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#e9e6dc';
+    g.fillRect(x + w / 2 - 1.5, y, 3, h);
+    g.fillRect(x, y + h * 0.35, w, 3);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(x - 4, y + h + 3, w + 8, 4); // appui
+  };
+  // étage
+  for (const x of [28, 108, 188]) win(x, 52, 40, 52);
+  // rez : fenêtres + porte
+  win(28, 150, 40, 56);
+  win(188, 150, 40, 56);
+  g.fillStyle = '#5a3a26';
+  g.fillRect(112, 146, 32, 110);
+  g.fillStyle = '#e9e6dc';
+  g.fillRect(108, 142, 40, 4);
+  return toTexture(c, { repeat: false });
+}
+
+// Lisse de barrière : bandes rouges et blanches
+export function barrierTexture() {
+  const [c, g] = canvas(256, 16);
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = i % 2 ? '#f3f3f0' : '#d42a22';
+    g.fillRect(i * 32, 0, 32, 16);
+  }
+  return toTexture(c, { repeat: false });
+}

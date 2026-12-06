@@ -6,6 +6,7 @@ export function createTrainAudio() {
   let ctx = null;
   let out = null;
   let nodes = null;
+  let bellNext = 0;
 
   function start() {
     if (ctx || params.mute) return;
@@ -95,7 +96,16 @@ export function createTrainAudio() {
     const pg = ctx.createGain();
     pg.gain.value = 0;
     pn.connect(pf).connect(pg).connect(out);
-    nodes = { m1, m2, mf, mg, rf, rg, bg, wf, wg, sqg, pg };
+    // Souffle du train croisé : bruit large bande, monte d'un coup
+    const xn = noise();
+    const xf = ctx.createBiquadFilter();
+    xf.type = 'bandpass';
+    xf.frequency.value = 700;
+    xf.Q.value = 0.5;
+    const xg = ctx.createGain();
+    xg.gain.value = 0;
+    xn.connect(xf).connect(xg).connect(out);
+    nodes = { m1, m2, mf, mg, rf, rg, bg, wf, wg, sqg, pg, xg };
   }
 
   // Débloque l'audio à la première interaction
@@ -125,6 +135,13 @@ export function createTrainAudio() {
     nodes.wg.gain.setTargetAtTime(Math.pow(Math.min(1, kmh / 140), 2) * 0.22, t, 0.3);
     nodes.sqg.gain.setTargetAtTime((s.curve || 0) * 0.025, t, 0.4);
     nodes.pg.gain.setTargetAtTime((s.rain || 0) * 0.07, t, 0.5);
+    nodes.xg.gain.setTargetAtTime((s.pass || 0) * 0.55, t, 0.05);
+    // sonnerie du passage à niveau : un coup de cloche toutes les 0,45 s
+    if (s.bell > 0.01 && t >= bellNext) {
+      bellNext = t + 0.45;
+      tone({ type: 'triangle', freq: 1320, to: 1300, dur: 0.35, vol: 0.09 * s.bell, vary: 0, attack: 0.002 });
+      tone({ type: 'sine', freq: 2640, dur: 0.2, vol: 0.03 * s.bell, vary: 0, attack: 0.002 });
+    }
   }
 
   const sfx = {
@@ -137,6 +154,10 @@ export function createTrainAudio() {
       tone({ type: 'sawtooth', freq: 311, dur: 0.55, vol: 0.12, vary: 0, attack: 0.03 });
       tone({ type: 'sawtooth', freq: 370, dur: 0.55, vol: 0.1, vary: 0, attack: 0.03 });
       tone({ type: 'sawtooth', freq: 262, dur: 0.6, vol: 0.12, vary: 0, attack: 0.03, delay: 0.55 });
+    },
+    hornFar: () => {
+      tone({ type: 'sawtooth', freq: 233, dur: 0.9, vol: 0.05, vary: 0, attack: 0.05 });
+      tone({ type: 'sawtooth', freq: 277, dur: 0.9, vol: 0.04, vary: 0, attack: 0.05 });
     },
     gong: () => {
       [659, 523, 392].forEach((f, i) => tone({ type: 'sine', freq: f, dur: 1.2, vol: 0.18, vary: 0, attack: 0.005, delay: i * 0.45 }));

@@ -1,6 +1,6 @@
 // Conducteur de train : simulation de conduite d'un train régional électrique, vue cabine.
 import {
-  startGame, createUI, createTouchControls, input, juice, rng, params, store, clamp, damp, isTouch,
+  startGame, createUI, createTouchControls, input, juice, rng, fxRng, params, store, clamp, damp, isTouch,
 } from '@kit/index.js';
 import { THREE, createThree } from '@kit/three.js';
 import '@kit/ui.css';
@@ -89,7 +89,7 @@ createTouchControls({
 });
 
 const track = createTrack(rng);
-const world = createWorld({ three, track });
+const world = createWorld({ three, track, opts: { croise: params.test && params.get('croise') !== null } });
 const cab = createCab();
 // Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
 loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
@@ -385,6 +385,23 @@ function start() {
     game.u = sig.u - rouge;
     game.v = 80 / 3.6;
   }
+  // ?ouvrage=pn|pont&avant=<m> : à <m> mètres du premier passage à niveau / pont, à 80 km/h
+  const ouv = params.get('ouvrage');
+  if (ouv) {
+    world.decor.layout(R);
+    const o = world.decor.list(ouv)[0];
+    if (o) {
+      R.stations[0].departed = true;
+      game.stationIdx = R.stations.findIndex((s) => s.u > o.u);
+      game.phase = 'run';
+      game.notch = 0;
+      game.brakeP = 0;
+      game.u = o.u - params.num('avant', 300);
+      game.v = 80 / 3.6;
+      game.clock = R.stations[game.stationIdx].arr - 120;
+      game.look.yaw = params.num('regard', 0);
+    }
+  }
   if (params.get('ecran') === 'depot') openDepot();
 }
 
@@ -555,8 +572,26 @@ function update(dt) {
     rain: game.rainK,
     curve: clamp((game.v * game.v) / Math.abs(track.radius(game.u)) / 0.6, 0, 1) * clamp(game.v / 8, 0, 1),
     traction: game.traction,
+    bell: bellLevel(),
+    pass: passLevel(),
     brakeFlow: clamp(Math.abs(game.brakeP - brakeTarget) * 1.5 + (game.v > 0.5 && game.brakeP > 0.2 ? 0.1 : 0), 0, 1),
   });
+}
+
+// Sonnerie du passage à niveau le plus proche (0..1) et souffle du train croisé (0..1)
+function bellLevel() {
+  const d = world.decor.nextCrossing(game.u);
+  return d > 700 ? 0 : clamp(1 - Math.abs(d) / 700, 0, 1) ** 1.5;
+}
+function passLevel() {
+  const T = world.decor.traffic;
+  if (!T.active) return 0;
+  // avertisseur du train d'en face à l'approche
+  if (!T.horned && T.u - game.u < 450 && T.u > game.u) {
+    T.horned = true;
+    if (fxRng.chance(0.5)) SFX.hornFar();
+  }
+  return clamp(1 - T.near / 60, 0, 1);
 }
 
 // ---------- Pilote automatique (tests seulement : ?test&auto) ----------
@@ -817,7 +852,7 @@ function render(alpha, delta) {
   // léger roulis dans les courbes (accélération latérale non compensée)
   const lat = (game.v * game.v) / track.radius(u) / 9.81;
   cab.group.rotation.set(0, F.yaw, clamp(lat, -0.08, 0.08) * -0.3);
-  world.update(u, game.route, game.clock);
+  world.update(u, game.route, game.clock, Math.min(delta || 1 / 60, 0.1), game.v);
 
   // Tête : balancement, vibrations, poussée à l'accélération et au freinage
   const kmh = game.v * 3.6;
