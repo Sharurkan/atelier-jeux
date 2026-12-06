@@ -1,7 +1,8 @@
 // Cabine de conduite : pare-brise, montants, essuie-glaces, pupitre et instruments.
 // Repère local : origine au niveau du rail, à l'avant de la cabine ; -z = vers l'avant, x = droite.
 import { THREE } from '@kit/three.js';
-import { dirtTexture, dialTexture } from './textures.js';
+import { dirtTexture, dialTexture, reflectionTexture } from './textures.js';
+import { fxRng } from '@kit/index.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W_BOTTOM = { y: 2.12, z: -0.62, half: 1.32 };
@@ -45,6 +46,8 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
       envMapIntensity: 1.6, depthWrite: false,
     }),
     sideGlass: new THREE.MeshStandardMaterial({ color: '#8fa5b2', roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }),
+    reflet: new THREE.MeshBasicMaterial({ map: reflectionTexture(), transparent: true, depthWrite: false, opacity: 0.16, blending: THREE.AdditiveBlending }),
+    drop: new THREE.MeshBasicMaterial({ color: '#dfe8ee', transparent: true, opacity: 0.32, depthWrite: false }),
     dirt: new THREE.MeshBasicMaterial({ map: dirtTexture(), transparent: true, depthWrite: false, opacity: 0.55 }),
   };
 
@@ -91,7 +94,10 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
   const off = (p) => [p[0], p[1] - 0.004, p[2] + 0.006];
   const dirt = new THREE.Mesh(quad(off(bl), off(br), off(tr), off(tl)), M.dirt);
   dirt.renderOrder = 3;
-  group.add(glass, dirt);
+  const off2 = (p) => [p[0], p[1] - 0.008, p[2] + 0.012];
+  const reflet = new THREE.Mesh(quad(off2(bl), off2(br), off2(tr), off2(tl)), M.reflet);
+  reflet.renderOrder = 4;
+  group.add(glass, dirt, reflet);
   // montants (A), traverse haute, joint bas, montant de séparation des côtés
   group.add(
     beam([-1.42, 2.05, -0.66], [-1.26, 3.28, -0.08], 0.2, 0.14, M.trim),
@@ -133,6 +139,65 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
     wipers.push(arm);
   }
   let wiperPhase = 0;
+
+  // ---------- Gouttes de pluie sur le pare-brise ----------
+  // repère de la vitre : x vers la droite, y vers le haut le long de la vitre (m), depuis le bas
+  const GLASS_LEN = Math.hypot(W_TOP.y - W_BOTTOM.y, W_TOP.z - W_BOTTOM.z);
+  const glassFrame = new THREE.Group();
+  glassFrame.quaternion.setFromRotationMatrix(basis);
+  glassFrame.position.set(0, W_BOTTOM.y, W_BOTTOM.z).addScaledVector(normal, -0.006);
+  group.add(glassFrame);
+  const DROPS = 260;
+  const drops = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 7), M.drop, DROPS);
+  drops.count = 0;
+  drops.frustumCulled = false;
+  drops.renderOrder = 3;
+  glassFrame.add(drops);
+  const D = Array.from({ length: DROPS }, () => ({ on: false, x: 0, y: 0, r: 0 }));
+  const dM = new THREE.Matrix4();
+  const WIPER_X = [-0.62, 0.38];
+  let spawnAcc = 0;
+  let prevTheta = 1.45;
+  function updateDrops(dt, rain, kmh, theta) {
+    // apparition : plus de gouttes avec la pluie et la vitesse
+    spawnAcc += dt * rain * (40 + kmh * 0.9);
+    while (spawnAcc >= 1) {
+      spawnAcc -= 1;
+      const d = D.find((q) => !q.on);
+      if (!d) break;
+      d.on = true;
+      d.y = fxRng.next() * GLASS_LEN;
+      d.r = 0.004 + fxRng.next() * fxRng.next() * 0.012;
+      const half = W_BOTTOM.half + (W_TOP.half - W_BOTTOM.half) * (d.y / GLASS_LEN);
+      d.x = (fxRng.next() * 2 - 1) * half;
+    }
+    // le vent remonte les gouttes à vitesse, les grosses glissent vers le bas à l'arrêt
+    const vy = kmh > 30 ? kmh * 0.0016 : -0.03;
+    const lo = Math.min(theta, prevTheta) - 0.04;
+    const hi = Math.max(theta, prevTheta) + 0.04;
+    let n = 0;
+    for (const d of D) {
+      if (!d.on) continue;
+      d.y += (d.r > 0.009 || kmh > 30 ? vy : 0) * dt;
+      if (d.y < 0 || d.y > GLASS_LEN) { d.on = false; continue; }
+      // balayage des essuie-glaces
+      if (hi - lo > 0.09 || theta < 1.4) {
+        for (const px of WIPER_X) {
+          const dx = d.x - px;
+          const dy = d.y - 0.04;
+          const len = Math.hypot(dx, dy);
+          const phi = Math.atan2(-dx, dy);
+          if (len > 0.12 && len < 0.88 && phi > lo && phi < hi) d.on = false;
+        }
+        if (!d.on) continue;
+      }
+      dM.makeScale(d.r, d.r * 1.15, 1).setPosition(d.x, d.y, 0);
+      drops.setMatrixAt(n++, dM);
+    }
+    prevTheta = theta;
+    drops.count = n;
+    drops.instanceMatrix.needsUpdate = true;
+  }
 
   // ---------- Pupitre ----------
   const deskBody = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.62, 0.8), M.desk);
@@ -315,6 +380,7 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
     const a = (1 - Math.cos(wiperPhase)) / 2; // 0 = repos, 1 = haut
     wipers[0].rotation.z = 1.45 - a * 1.5;
     wipers[1].rotation.z = 1.45 - a * 1.5;
+    updateDrops(dt, s.rain || 0, s.kmh, 1.45 - a * 1.5);
     // écran : rafraîchi 4 fois par seconde
     screenT -= dt;
     if (screenT <= 0 || s.nextName !== lastName) {

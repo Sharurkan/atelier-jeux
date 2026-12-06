@@ -288,3 +288,38 @@ export function pbrMaterial(name, { repeat = [1, 1], color = '#ffffff', normalSc
     ...opts,
   });
 }
+
+// Reflet du pupitre et du ciel dans le pare-brise (calque additif très léger)
+export function reflectionTexture() {
+  const [c, g] = canvas(512, 256);
+  g.clearRect(0, 0, 512, 256);
+  // bas de la vitre : reflet sombre/clair du pupitre (formes floues)
+  const grad = g.createLinearGradient(0, 256, 0, 120);
+  grad.addColorStop(0, 'rgba(150,160,170,0.55)');
+  grad.addColorStop(1, 'rgba(150,160,170,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 120, 512, 136);
+  g.filter = 'blur(6px)';
+  g.fillStyle = 'rgba(210,215,220,0.5)';
+  for (const [x, w] of [[90, 60], [190, 46], [300, 120]]) g.fillRect(x, 200, w, 34);
+  g.beginPath();
+  g.arc(250, 214, 26, 0, Math.PI * 2);
+  g.fill();
+  g.filter = 'none';
+  // reflets obliques (lumière du ciel sur la vitre)
+  for (const [x, w, a] of [[60, 70, 0.22], [150, 22, 0.15], [380, 90, 0.18], [470, 18, 0.12]]) {
+    const s = g.createLinearGradient(x, 0, x + w, 0);
+    s.addColorStop(0, 'rgba(255,255,255,0)');
+    s.addColorStop(0.5, `rgba(255,255,255,${a})`);
+    s.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = s;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + w, 0);
+    g.lineTo(x + w - 90, 256);
+    g.lineTo(x - 90, 256);
+    g.closePath();
+    g.fill();
+  }
+  return toTexture(c, { repeat: false });
+}

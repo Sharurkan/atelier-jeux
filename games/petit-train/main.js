@@ -11,6 +11,7 @@ import { createWorld } from './world.js';
 import { createCab } from './cab.js';
 import { createTrainAudio } from './sounds.js';
 import { loadProps } from './props.js';
+import { createRain } from './rain.js';
 
 // ---------- Réglages (unités SI : m, s, t, kN) ----------
 const TUNING = {
@@ -27,6 +28,7 @@ const TUNING = {
   brakeRelease: 2.8,
   brakePerLevel: 0.12,
   lineSpeed: 140, // km/h
+  rainGrip: 0.18, // part de freinage perdue sous la pluie
   stopTol: 2, // m : tolérance au repère d'arrêt
   stopPerfect: 0.5,
   dwell: 18, // s portes ouvertes
@@ -77,6 +79,7 @@ input.setMap({
   action: ['Space', 'Enter'],
   action2: ['KeyX', 'KeyH'],
   wipers: ['KeyE'],
+  meteo: ['KeyR'],
 });
 input.bindPointer(three.renderer.domElement);
 createTouchControls({
@@ -99,6 +102,8 @@ const SFX = audio.sfx;
 
 const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };
 const tmpV = new THREE.Vector3();
+const camPos = new THREE.Vector3();
+const rain = createRain(scene);
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpS = new THREE.Vector3();
@@ -152,6 +157,8 @@ const game = {
   doors: false,
   dwellT: 0,
   wipers: false,
+  rain: 0, // météo voulue (0 sec, 1 pluie)
+  rainK: 0, // intensité actuelle (transition douce)
   horn: 0,
   va: 0,
   vaWarn: false,
@@ -342,6 +349,9 @@ function newService() {
   game.stats = { perfect: 0, onTime: 0, passengers: 0 };
   game.look.yaw = 0;
   game.look.pitch = -0.2;
+  // météo : pluie une fois sur quatre (adhérence réduite au freinage)
+  game.rain = params.get('pluie') !== null ? 1 : rng.chance(0.25) ? 1 : 0;
+  game.rainK = game.rain;
   for (const st of game.route.stations) if (st.idx > 0) placeWaiting(st);
 }
 
@@ -349,7 +359,7 @@ function start() {
   game.mode = 'play';
   newService();
   ui.hide();
-  message(`Départ de ${game.route.stations[0].name} à ${fmt(game.route.stations[0].dep)}. Attends le signal de sortie.`, '', 5);
+  message(`Départ de ${game.route.stations[0].name} à ${fmt(game.route.stations[0].dep)}. Attends le signal de sortie.` + (game.rain ? ' Pluie : rails glissants, freine plus tôt.' : ''), '', 6);
   // Raccourcis de test : ?gare=<m> (en approche de la 2e gare, à <m> mètres, à 60 km/h)
   // ?rouge=<m> (signal rouge à <m> mètres devant, à 80 km/h), ?ecran=depot
   const R = game.route;
@@ -388,7 +398,8 @@ function updateTrain(dt) {
   game.traction = damp(game.traction, tr, 2.5, dt);
   const force = Math.min(TUNING.tractionMax * k, (TUNING.powerMax * k) / Math.max(game.v, 1)) * game.traction; // kN
   // Freinage : la décélération suit la consigne avec un retard (premier ordre)
-  const bk = 1 + game.brakes * TUNING.brakePerLevel;
+  // pluie : adhérence réduite, le freinage est moins fort
+  const bk = (1 + game.brakes * TUNING.brakePerLevel) * (1 - TUNING.rainGrip * game.rainK);
   let target = 0;
   if (game.emergency || game.notch === -7) target = TUNING.brakeEmergency * bk;
   else if (game.notch < 0) target = (-game.notch / 6) * TUNING.brakeMax * bk;
@@ -458,6 +469,7 @@ function update(dt) {
   game.look.yaw = clamp(game.look.yaw, -1.9, 1.9);
   game.look.pitch = clamp(game.look.pitch, -0.9, 0.5);
 
+  if (AUTO) autopilot();
   // Manipulateur : un cran par appui, répétition si on garde la touche
   game.notchT -= dt;
   const dir = input.down('up') ? 1 : input.down('down') ? -1 : 0;
@@ -465,6 +477,11 @@ function update(dt) {
   else if (input.pressed('down')) { changeNotch(-1); game.notchT = 0.4; }
   else if (dir && game.notchT <= 0) { changeNotch(dir); game.notchT = TUNING.notchRepeat; }
 
+  if (input.pressed('meteo')) {
+    game.rain = game.rain ? 0 : 1;
+    message(game.rain ? 'La pluie arrive : rails glissants, freine plus tôt.' : "La pluie s'arrête.", '', 3);
+  }
+  game.rainK = damp(game.rainK, game.rain, 0.25, dt);
   if (input.pressed('wipers')) { game.wipers = !game.wipers; SFX.click(); game.va = 0; }
   if (input.pressed('action2')) { SFX.horn(); game.horn = 1.1; game.va = 0; }
   if (game.horn > 0) game.horn -= dt;
@@ -535,9 +552,50 @@ function update(dt) {
   const brakeTarget = game.notch < 0 ? (-game.notch / 6) * TUNING.brakeMax : 0;
   audio.update({
     v: game.v,
+    rain: game.rainK,
+    curve: clamp((game.v * game.v) / Math.abs(track.radius(game.u)) / 0.6, 0, 1) * clamp(game.v / 8, 0, 1),
     traction: game.traction,
     brakeFlow: clamp(Math.abs(game.brakeP - brakeTarget) * 1.5 + (game.v > 0.5 && game.brakeP > 0.2 ? 0.1 : 0), 0, 1),
   });
+}
+
+// ---------- Pilote automatique (tests seulement : ?test&auto) ----------
+// Joue un service entier pour vérifier les règles : courbes de freinage vers le repère, les signaux rouges
+// et les limitations, veille acquittée. Pose directement le cran du manipulateur.
+const AUTO = params.test && params.get('auto') !== null;
+function autopilot() {
+  game.va = Math.min(game.va, 30);
+  if (game.emergency) return;
+  const v = game.v;
+  const st = game.route.stations[game.stationIdx];
+  if (game.phase !== 'run') {
+    game.notch = game.phase === 'ready' && st && st.departed ? 5 : -6;
+    if (game.phase === 'ready' && st && st.departed && game.u > st.u + 31) game.notch = 5;
+    return;
+  }
+  const S = track.stretch(game.u);
+  // point d'arrêt le plus proche : repère de gare ou signal rouge (20 m avant)
+  let stopD = st ? (st.u - game.u) * S : 1e9;
+  for (const s of game.route.signals) if (s.u > game.u && s.aspect === 'red') { stopD = Math.min(stopD, (s.u - game.u) * S - 20); break; }
+  // vitesse permise : limitation actuelle, prochaine limitation, courbe de freinage
+  const A = 0.55 * (1 - TUNING.rainGrip * game.rainK);
+  let vMax = (limitAt(game.u) - 4) / 3.6;
+  const nl = nextLimitChange(game.u);
+  if (nl) vMax = Math.min(vMax, Math.sqrt(Math.max(0, ((nl.kmh - 4) / 3.6) ** 2 + 2 * A * ((nl.u - game.u) * S - 30))));
+  // en avance : rouler juste assez vite pour arriver à l'heure
+  const tLeft = st ? st.arr - game.clock : 0;
+  if (tLeft > 20 && stopD > 600) vMax = Math.min(vMax, Math.max(50 / 3.6, (stopD / tLeft) * 1.35));
+  const vStop = Math.sqrt(2 * A * Math.max(0, stopD - 0.3));
+  const target = Math.min(vMax, vStop);
+  if (stopD < 0.5 && v < 1) { game.notch = -6; return; }
+  if (v > target + 0.3) {
+    const need = (v * v) / (2 * Math.max(0.5, stopD - 0.3));
+    const dec = v > vMax + 0.3 && vStop > vMax ? 0.5 : Math.min(1.2, need * 1.1);
+    game.notch = -clamp(Math.ceil((dec / TUNING.brakeMax) * 6), 1, 6);
+  } else if (v < target - 1.5) game.notch = target - v > 4 ? 5 : 3;
+  else if (game.notch > 0 || v < target - 0.6) game.notch = Math.min(game.notch, 2);
+  else game.notch = 0;
+  if (stopD < 40 && stopD > 1 && v < Math.min(3, vStop) - 0.5) game.notch = 1;
 }
 
 // ---------- Gares ----------
@@ -578,7 +636,7 @@ function updateStation(dt) {
   }
   if (game.phase === 'stopped') {
     if (game.v > 0.1) { game.phase = 'run'; return; }
-    if (input.pressed('action') && !game.vaWarn) openDoors(st);
+    if ((input.pressed('action') || AUTO) && !game.vaWarn) openDoors(st);
     return;
   }
   if (game.phase === 'doors') {
@@ -816,6 +874,7 @@ function render(alpha, delta) {
   s.emergency = game.emergency;
   s.horn = game.horn > 0;
   s.wipers = game.wipers;
+  s.rain = game.rainK;
   s.clock = fmt(game.clock);
   s.notchLabel = game.notch === -7 ? 'URGENCE' : game.notch < 0 ? `F${-game.notch}` : game.notch === 0 ? 'Neutre' : `T${game.notch}`;
   s.nextName = st ? st.name : '—';
@@ -827,6 +886,10 @@ function render(alpha, delta) {
   s.msg = game.doors ? `Portes ouvertes · ${Math.ceil(game.dwellT)} s` : game.emergency ? 'FREINAGE D\'URGENCE' : '';
   cab.update(Math.min(delta || 1 / 60, 0.1), s);
 
+  world.setWeather(game.rainK);
+  camera.getWorldPosition(camPos);
+  track.frame(u, F);
+  rain.update(Math.min(delta || 1 / 60, 0.1), camPos, F.fx, F.fz, game.v, game.rainK);
   three.render();
   ui.syncFlash();
   ui.setHud(
@@ -881,7 +944,7 @@ const loop = startGame({
 function controlsText() {
   return isTouch
     ? 'Traction + / Frein − : manipulateur par crans<br>VA / Portes : acquitter la veille, ouvrir les portes à l\'arrêt<br>Glisser sur l\'écran : regarder autour'
-    : '↑ / ↓ : manipulateur (traction T1–T5, freinage F1–F6, urgence)<br>Espace : acquitter la veille (VA), ouvrir les portes à l\'arrêt<br>X : avertisseur · E : essuie-glaces · glisser ou ← → : regarder';
+    : '↑ / ↓ : manipulateur (traction T1–T5, freinage F1–F6, urgence)<br>Espace : acquitter la veille (VA), ouvrir les portes à l\'arrêt<br>X : avertisseur · E : essuie-glaces · R : pluie · glisser ou ← → : regarder';
 }
 
 // Décor visible derrière l'écran titre

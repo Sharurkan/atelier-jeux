@@ -126,8 +126,8 @@ export function createWorld({ three, track }) {
   const texSleeper = concreteTexture('#6d6a64', 41);
   const texEdge = platformEdgeTexture();
   const M = {
-    ground: pbrMaterial('herbe', { vertexColors: true, repeat: [320, 320] }),
-    formation: pbrMaterial('herbe', { color: '#ffffff' }),
+    ground: pbrMaterial('herbe', { vertexColors: true, repeat: [320, 320], color: '#e4f2c4' }),
+    formation: pbrMaterial('herbe', { color: '#cfe8a0' }),
     ballast: pbrMaterial('ballast', { color: '#e2e2e2', normalScale: 1.5 }),
     rail: pbrMaterial('rouille', { color: '#a49a92', metal: true, repeat: [1, 0.2] }),
     sleeper: pbrMaterial('quai', { color: '#9a958d', repeat: [0.5, 0.5] }),
@@ -320,7 +320,7 @@ export function createWorld({ three, track }) {
     const hills = fbm(x * 0.0016 + 13, z * 0.0016 + 7) * 70 - 25 + fbm(x * 0.006, z * 0.006) * 10;
     return -0.55 + Math.max(-4, hills) * smooth(45, 260, d);
   }
-  const fieldCols = ['#5f7f3a', '#6e8b40', '#56763a', '#7d8f45', '#4f6e35', '#8a9a50', '#9a9a58'].map((c) => new THREE.Color(c));
+  const fieldCols = ['#5a8a34', '#68963a', '#4f8030', '#78a040', '#4a7a2e', '#86a848', '#9aa850'].map((c) => new THREE.Color(c));
   function updateTerrain(cx, cz) {
     const pos = terrainGeo.attributes.position.array;
     const col = terrainGeo.attributes.color.array;
@@ -751,6 +751,22 @@ export function createWorld({ three, track }) {
     });
   }
 
+  // ---------- Météo : 0 = beau temps, 1 = pluie (ciel gris, brouillard proche, lumière douce) ----------
+  const fogSun = new THREE.Color('#cbd3db');
+  const fogRain = new THREE.Color('#8e979f');
+  let weather = -1;
+  function setWeather(k) {
+    if (Math.abs(k - weather) < 0.002) return;
+    weather = k;
+    scene.fog.color.lerpColors(fogSun, fogRain, k);
+    scene.fog.near = 250 - 200 * k;
+    scene.fog.far = 2200 - 1500 * k;
+    scene.background = k > 0.5 ? scene.fog.color : skyTex;
+    sun.intensity = 2.8 * (1 - 0.8 * k);
+    hemi.intensity = 1.5 * (1 - 0.25 * k);
+    scene.environmentIntensity = 0.8 * (1 - 0.4 * k);
+  }
+
   // ---------- Fenêtre glissante ----------
   let lastShift = -1e9;
   let lastTerrain = { x: 1e9, z: 1e9 };
@@ -832,5 +848,5 @@ export function createWorld({ three, track }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, setWeather, PLAT_BACK, PLAT_FRONT };
 }

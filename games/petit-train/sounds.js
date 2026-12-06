@@ -65,7 +65,37 @@ export function createTrainAudio() {
     const hg = ctx.createGain();
     hg.gain.value = 0.05;
     hn.connect(hf).connect(hg).connect(out);
-    nodes = { m1, m2, mf, mg, rf, rg, bg };
+    // Vent sur la caisse : bruit en passe-bande, monte avec la vitesse
+    const wn = noise();
+    const wf = ctx.createBiquadFilter();
+    wf.type = 'bandpass';
+    wf.Q.value = 0.7;
+    const wg = ctx.createGain();
+    wg.gain.value = 0;
+    wn.connect(wf).connect(wg).connect(out);
+    // Crissement des roues en courbe : sifflement aigu qui ondule
+    const sq = ctx.createOscillator();
+    sq.type = 'sine';
+    sq.frequency.value = 2900;
+    const sqLfo = ctx.createOscillator();
+    sqLfo.frequency.value = 3.3;
+    const sqLfoG = ctx.createGain();
+    sqLfoG.gain.value = 180;
+    sqLfo.connect(sqLfoG).connect(sq.frequency);
+    const sqg = ctx.createGain();
+    sqg.gain.value = 0;
+    sq.connect(sqg).connect(out);
+    sq.start();
+    sqLfo.start();
+    // Pluie sur le toit et la vitre : crépitement aigu
+    const pn = noise();
+    const pf = ctx.createBiquadFilter();
+    pf.type = 'highpass';
+    pf.frequency.value = 2500;
+    const pg = ctx.createGain();
+    pg.gain.value = 0;
+    pn.connect(pf).connect(pg).connect(out);
+    nodes = { m1, m2, mf, mg, rf, rg, bg, wf, wg, sqg, pg };
   }
 
   // Débloque l'audio à la première interaction
@@ -74,7 +104,7 @@ export function createTrainAudio() {
     addEventListener('keydown', start, { once: true });
   }
 
-  // s : { v (m/s), traction (0..1), brakeFlow (0..1) }
+  // s : { v (m/s), traction (0..1), brakeFlow (0..1), curve (0..1), rain (0..1) }
   function update(s) {
     if (!ctx || !nodes) return;
     if (ctx.state === 'suspended') ctx.resume();
@@ -82,7 +112,8 @@ export function createTrainAudio() {
     const k = 0.08;
     out.gain.setTargetAtTime(isMuted() ? 0 : 0.6, t, 0.1);
     const kmh = s.v * 3.6;
-    const f = 90 + kmh * 9;
+    // onduleur : notes par paliers au démarrage (comme sur les vrais trains), puis montée continue
+    const f = kmh < 25 ? 220 + (kmh % 6.25) * 70 + Math.floor(kmh / 6.25) * 90 : 90 + kmh * 9;
     nodes.m1.frequency.setTargetAtTime(f, t, k);
     nodes.m2.frequency.setTargetAtTime(f * 1.503, t, k);
     nodes.mf.frequency.setTargetAtTime(f * 2.2, t, k);
@@ -90,6 +121,10 @@ export function createTrainAudio() {
     nodes.rf.frequency.setTargetAtTime(120 + kmh * 9, t, k);
     nodes.rg.gain.setTargetAtTime(Math.min(0.5, kmh / 140) * 0.35, t, k);
     nodes.bg.gain.setTargetAtTime(s.brakeFlow * 0.12, t, 0.15);
+    nodes.wf.frequency.setTargetAtTime(300 + kmh * 6, t, 0.3);
+    nodes.wg.gain.setTargetAtTime(Math.pow(Math.min(1, kmh / 140), 2) * 0.22, t, 0.3);
+    nodes.sqg.gain.setTargetAtTime((s.curve || 0) * 0.025, t, 0.4);
+    nodes.pg.gain.setTargetAtTime((s.rain || 0) * 0.07, t, 0.5);
   }
 
   const sfx = {
