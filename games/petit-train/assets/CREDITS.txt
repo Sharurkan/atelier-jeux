@@ -1,0 +1,10 @@
+Conducteur de train : crédits des assets
+
+arbres.webp + arbres.json (imposteurs, repris de Turbo Dino ; outils/blender/impostors_rendre.py puis impostors_atlas.py)
+Modèles photographiés sous 8 angles avec Blender, tous Poly Haven, CC0 (https://creativecommons.org/publicdomain/zero/1.0/) :
+  Fir Tree 01 (Rob Tuytel, Rico Cilliers)             https://polyhaven.com/a/fir_tree_01
+  Island Tree 01 (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/island_tree_01
+  Jacaranda Tree (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/jacaranda_tree
+  Tree Small 02 (Rico Cilliers)                       https://polyhaven.com/a/tree_small_02
+
+Le reste (cabine, voie, gares, textures) est généré par le code.

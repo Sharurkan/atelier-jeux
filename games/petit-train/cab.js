@@ -2,6 +2,7 @@
 // Repère local : origine au niveau du rail, à l'avant de la cabine ; -z = vers l'avant, x = droite.
 import { THREE } from '@kit/three.js';
 import { dirtTexture, dialTexture } from './textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W_BOTTOM = { y: 2.12, z: -0.62, half: 1.32 };
 const W_TOP = { y: 3.2, z: -0.1, half: 1.18 };
@@ -360,5 +361,43 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
     screenTex.needsUpdate = true;
   }
 
+  mergeStatic();
   return { group, eye, update };
+
+  // Fusionne les pièces fixes opaques par matériau : quelques draw calls au lieu de 70
+  function mergeStatic() {
+    const dyn = new Set();
+    const mark = (o) => o.traverse((x) => dyn.add(x));
+    wipers.forEach(mark);
+    mark(leverPivot);
+    mark(wiperKnob);
+    mark(hornBtn);
+    mark(limitMark);
+    mark(screen);
+    for (const d of [speedo, cg, cf, amp]) mark(d.needle);
+    group.updateMatrixWorld(true);
+    const byMat = new Map();
+    group.traverse((o) => {
+      if (!o.isMesh || dyn.has(o) || o.material.transparent || LIGHTS.some((L) => L.mat === o.material)) return;
+      if (o.material.map && o.material.map.isCanvasTexture && o.material.map !== panelTex) return;
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(o);
+    });
+    for (const [mat, list] of byMat) {
+      if (list.length < 2) continue;
+      const geos = list.map((o) => {
+        const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        if (!g.attributes.normal) g.computeVertexNormals();
+        return g;
+      });
+      const merged = mergeGeometries(geos);
+      if (!merged) continue;
+      for (const o of list) o.parent.remove(o);
+      const m = new THREE.Mesh(merged, mat);
+      m.renderOrder = list[0].renderOrder;
+      group.add(m);
+    }
+  }
 }

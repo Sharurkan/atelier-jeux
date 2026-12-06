@@ -2,6 +2,7 @@
 // Les éléments longs sont « balayés » le long du tracé dans une fenêtre qui suit le train (buffers réutilisés).
 import { THREE } from '@kit/three.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { createTreeImpostors, ESSENCES } from './trees.js';
 import {
   ballastTexture, grassTexture, concreteTexture, platformEdgeTexture, speedSignTexture, plateTexture,
   clockFaceTexture, brickTexture,
@@ -346,19 +347,8 @@ export function createWorld({ three, track }) {
   }
 
   // ---------- Arbres et maisons ----------
-  const leafGeo = new THREE.IcosahedronGeometry(1, 1).scale(1, 0.85, 1).translate(0, 1.15, 0);
-  const coneGeo = new THREE.ConeGeometry(0.75, 2.4, 7).translate(0, 1.6, 0);
-  const trunkGeo = new THREE.CylinderGeometry(0.08, 0.12, 1, 5).translate(0, 0.5, 0);
-  const leaves = new THREE.InstancedMesh(leafGeo, M.leaves, WORLD.maxTrees);
-  const cones = new THREE.InstancedMesh(coneGeo, M.leaves, WORLD.maxTrees);
-  const trunks = new THREE.InstancedMesh(trunkGeo, M.trunk, WORLD.maxTrees * 2);
-  for (const m of [leaves, cones, trunks]) {
-    m.frustumCulled = false;
-    m.castShadow = true;
-    scene.add(m);
-  }
-  leaves.setColorAt(0, tmpC.set('#fff'));
-  cones.setColorAt(0, tmpC);
+  const forest = createTreeImpostors(WORLD.maxTrees);
+  scene.add(forest.mesh);
   const houseGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const roofGeo = prismGeometry();
   const houses = new THREE.InstancedMesh(houseGeo, M.brick, WORLD.maxHouses);
@@ -369,8 +359,6 @@ export function createWorld({ three, track }) {
     m.receiveShadow = true;
     scene.add(m);
   }
-  const leafCols = ['#3f5f2a', '#4d6b2e', '#5a7434', '#36522a', '#617a36'].map((c) => new THREE.Color(c));
-  const coneCols = ['#2d4528', '#34502d', '#2a3f27'].map((c) => new THREE.Color(c));
 
   let stationsForDecor = [];
   function nearStation(u) {
@@ -384,8 +372,6 @@ export function createWorld({ three, track }) {
 
   function updateDecor(cx, cz, camZ) {
     let nl = 0;
-    let nc = 0;
-    let nt = 0;
     let nh = 0;
     const C = WORLD.treeCell;
     const R = WORLD.treeRadius;
@@ -402,7 +388,7 @@ export function createWorld({ three, track }) {
         const u = -z;
         const d = Math.abs(x - track.X(u));
         if (d < 16) continue;
-        const forest = fbm(x * 0.004 + 50, z * 0.004 - 20);
+        const wood = fbm(x * 0.004 + 50, z * 0.004 - 20);
         const town = nearStationTown(u) && d < 220;
         // maisons : autour des gares, et quelques fermes isolées
         if ((town && h < 0.12 && d > 22) || (h < 0.006 && d > 40)) {
@@ -422,36 +408,19 @@ export function createWorld({ three, track }) {
           continue;
         }
         if (nearStation(u) && d < 40) continue;
-        const dens = 0.06 + smooth(0.52, 0.7, forest) * 0.85;
+        const dens = 0.06 + smooth(0.52, 0.7, wood) * 0.85;
         if (h > dens) continue;
         const y = groundHeight(x, z);
-        const k = 0.8 + hash2(gx * 3, gz * 5) * 0.7;
-        const conifer = hash2(gx * 11, gz * 13) < 0.25;
-        tmpQ.setFromAxisAngle(UP, h * 40);
-        if (conifer && nc < WORLD.maxTrees) {
-          tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(k * 2.6, k * 4.2, k * 2.6));
-          cones.setMatrixAt(nc, tmpM);
-          cones.setColorAt(nc, coneCols[Math.floor(hash2(gx, gz * 3) * coneCols.length)]);
-          nc++;
-          tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(k * 3, k * 3.2, k * 3));
-        } else if (!conifer && nl < WORLD.maxTrees) {
-          tmpM.compose(tmpP.set(x, y + k * 3.2, z), tmpQ, tmpS.set(k * 3.6, k * 3.4, k * 3.6));
-          leaves.setMatrixAt(nl, tmpM);
-          leaves.setColorAt(nl, leafCols[Math.floor(hash2(gx * 5, gz) * leafCols.length)]);
-          nl++;
-          tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(k * 2.4, k * 4.4, k * 2.4));
-        } else continue;
-        if (nt < WORLD.maxTrees * 2) trunks.setMatrixAt(nt++, tmpM);
+        const conifer = hash2(gx * 11, gz * 13) < 0.22;
+        if (nl >= WORLD.maxTrees) continue;
+        const ess = forest.pick(conifer ? ESSENCES.conifere : ESSENCES.feuillu, hash2(gx * 5, gz));
+        forest.set(nl++, x, y, z, ess, hash2(gx * 3, gz * 5), h * 40, 0.95 + hash2(gz, gx * 7) * 0.15);
       }
     }
-    leaves.count = nl;
-    cones.count = nc;
-    trunks.count = nt;
+    forest.commit(nl);
     houses.count = nh;
     roofs.count = nh;
-    for (const m of [leaves, cones, trunks, houses, roofs]) m.instanceMatrix.needsUpdate = true;
-    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
-    if (cones.instanceColor) cones.instanceColor.needsUpdate = true;
+    for (const m of [houses, roofs]) m.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- Signaux lumineux (pool) ----------
