@@ -36,3 +36,17 @@
 .pt-garage button.sel { border-color: var(--accent); }
 .pt-garage button.off { opacity: 0.55; }
 .pt-garage .pt-msg { color: #fff; font-weight: bold; min-height: 1.4em; font-size: clamp(16px, 3vw, 22px); }
+
+/* Pièce qui vole vers le compteur */
+.pt-coin {
+  position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff1d6 0 18%, var(--secondary) 20%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--secondary) 60%, #000), 0 3px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none; opacity: 0; z-index: 8;
+}
+
+/* Gros boutons tactiles avec un mot dedans */
+.touch-btn { width: 84px; height: 84px; font-size: 15px; line-height: 1.15; padding: 0; white-space: pre-line; }
+.touch-left .touch-btn { background: color-mix(in srgb, var(--danger) 55%, transparent); color: #fff; }
+.touch-right .touch-btn:last-child { background: color-mix(in srgb, var(--secondary) 70%, transparent); color: var(--bg); }
+.hud span:first-child { display: inline-block; }

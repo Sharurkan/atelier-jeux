@@ -1,7 +1,7 @@
 // Petit Train : vue cabine, on conduit, on s'arrête pile aux gares, on gagne des pièces, on améliore le train.
 import {
   startGame, createUI, createTouchControls, input, juice, sfx, tone, rng, fxRng, params, pickLook,
-  palettes, applyPalette, store, clamp, damp,
+  palettes, applyPalette, store, clamp, damp, isTouch,
 } from '@kit/index.js';
 import { THREE, createThree, createParticles3D } from '@kit/three.js';
 import '@kit/ui.css';
@@ -19,7 +19,7 @@ const TUNING = {
   friction: 0.3,
   reverseSpeed: 2,
   zoneHalf: 4, // demi-longueur de la zone d'arrêt (la cabine doit s'y arrêter)
-  perfectTol: 0.7, // écart max pour un arrêt PILE
+  perfectTol: 1, // écart max pour un arrêt PILE (assez large pour des petits)
   missDist: 30, // au-delà de la zone : gare ratée
   firstGap: 70,
   gapStart: 150,
@@ -38,31 +38,24 @@ const TUNING = {
   approach: 100, // le cadran de distance montre les N derniers mètres
   eyeHeight: 3,
   walkSpeed: 2.2,
+  // Sensations
+  chuffEvery: 2.4, // m entre deux « tchff » de la vapeur
+  clackEvery: 12, // m entre deux jonctions de rail (ta-tam)
+  brakeShake: 0.2,
+  bob: 0.025, // balancement de la cabine (m) à pleine vitesse
+  bellDist: 60, // la cloche sonne quand la gare est à N m
+  tutoStations: 2, // conseils de conduite pendant les N premières gares
 };
 
 // ---------- Variantes visuelles (?look=xxx) ----------
-// Chaque look : sa palette (rôles kit) + les couleurs du monde, et des formes à lui.
+// Look retenu : vapeur rétro (choisi sur la planche le 2026-12-06).
 const LOOKS = {
-  // Jouet en bois pastel : formes douces, arbres boules, rails en bois
-  bois: {
-    palette: { bg: '#fdf3e3', fg: '#4a3b2f', primary: '#f28b82', secondary: '#ffd166', accent: '#7bdff2', danger: '#ef6f6c', muted: '#cbb89d' },
-    sky: '#cdeffd', fog: [70, 240], ground: '#bfe3a8', ballast: '#e8d5b5', rail: '#b88b5e', wood: '#c99a6b', dark: '#6d5a4b',
-    loco: '#f28b82', trim: '#7bdff2', leaves: '#8fd18b', hill: '#a8d99a', platform: '#f5e6cc', wall: '#ffd6a5',
-    roofBar: '#fdf3e3', smooth: true, trees: 'ball', cab: 'steam', snow: false,
-  },
   // Vapeur rétro : loco noire et rouge, ciel doré de fin de journée
   vapeur: {
     palette: { bg: '#2a1a12', fg: '#fff1d6', primary: '#c1272d', secondary: '#e8b04a', accent: '#f6e27a', danger: '#c1272d', muted: '#6b4a32' },
     sky: '#f2b45a', fog: [50, 210], ground: '#a7893f', ballast: '#6e5a48', rail: '#3a3330', wood: '#4a3122', dark: '#1c1716',
     loco: '#1c1716', trim: '#c1272d', leaves: '#5e6b2a', hill: '#8a6a3a', platform: '#c9a77a', wall: '#e3c79a',
-    roofBar: '#2a1a12', smooth: false, trees: 'cone', cab: 'steam', snow: false,
-  },
-  // Train moderne bleu et blanc dans la neige
-  neige: {
-    palette: { bg: '#0f2a4a', fg: '#ffffff', primary: '#1f6fd1', secondary: '#ffc93c', accent: '#4dd6ff', danger: '#e63946', muted: '#9fb8cc' },
-    sky: '#cfe0ee', fog: [60, 230], ground: '#f4f8fb', ballast: '#8fa3b3', rail: '#5d6a75', wood: '#5a6b78', dark: '#22313f',
-    loco: '#ffffff', trim: '#1f6fd1', leaves: '#2f5d50', hill: '#e6eff6', platform: '#c8d4dd', wall: '#9fb8cc',
-    roofBar: '#0f2a4a', smooth: false, trees: 'cone', cab: 'modern', snow: true,
+    roofBar: '#2a1a12',
   },
 };
 const LOOK = pickLook(LOOKS);
@@ -74,7 +67,7 @@ const { scene, camera } = three;
 const ui = createUI();
 const particles = createParticles3D(scene, { size: 0.32 });
 input.bindPointer(three.renderer.domElement);
-createTouchControls({ left: ['left'], right: ['action2', 'right'], labels: { left: 'Freiner', right: 'Avancer', action2: 'Tchou' } });
+createTouchControls({ left: ['left'], right: ['action2', 'right'], labels: { left: '◀\nFreiner', right: '▶\nAvancer', action2: 'Tchou !' } });
 
 const tmpV = new THREE.Vector3();
 const tmpM = new THREE.Matrix4();
@@ -83,7 +76,7 @@ const tmpS = new THREE.Vector3(1, 1, 1);
 const tmpC = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 
-const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: !LOOK.smooth, ...extra });
+const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, ...extra });
 const M = {
   ground: mat(LOOK.ground),
   ballast: mat(LOOK.ballast),
@@ -153,13 +146,9 @@ scene.add(scenery);
   }
   const TREES = 46;
   const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1.2, 6).translate(0, 0.6, 0);
-  const leafGeo = LOOK.trees === 'ball'
-    ? new THREE.SphereGeometry(1.3, 8, 6).translate(0, 2.4, 0)
-    : new THREE.ConeGeometry(1.3, 3.2, 7).translate(0, 2.6, 0);
+  const leafGeo = new THREE.ConeGeometry(1.3, 3.2, 7).translate(0, 2.6, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, M.wood, TREES * 3);
   const leaves = new THREE.InstancedMesh(leafGeo, M.leaves, TREES * 3);
-  // Neige : petit chapeau blanc sur chaque sapin (même matrices que les feuillages)
-  const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75, 1.3, 7).translate(0, 3.65, 0), M.white, LOOK.snow ? TREES * 3 : 0);
   const HILLS = 6;
   const hills = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.hill, HILLS * 3);
   const layout = [];
@@ -177,7 +166,6 @@ scene.add(scenery);
       tmpM.compose(tmpV.set(t.x, 0, t.z + off), tmpQ, tmpS.set(t.k, t.k, t.k));
       trunks.setMatrixAt(c * TREES + i, tmpM);
       leaves.setMatrixAt(c * TREES + i, tmpM);
-      if (LOOK.snow) caps.setMatrixAt(c * TREES + i, tmpM);
     });
     hillLayout.forEach((h, i) => {
       tmpQ.identity();
@@ -186,7 +174,7 @@ scene.add(scenery);
     });
   }
   tmpS.set(1, 1, 1);
-  for (const m of [poles, arms, trunks, leaves, caps, hills]) {
+  for (const m of [poles, arms, trunks, leaves, hills]) {
     m.computeBoundingSphere();
     scenery.add(m);
   }
@@ -318,15 +306,15 @@ scene.add(cab);
 cab.add(camera);
 camera.position.set(-0.6, TUNING.eyeHeight, 0);
 camera.rotation.set(-0.07, 0, 0);
-// Devant la cabine : chaudière à vapeur, ou nez de train moderne
-if (LOOK.cab === 'steam') {
+// Devant la cabine : chaudière et cheminée
+{
   const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 3.8, 14).rotateX(Math.PI / 2), M.loco);
   boiler.position.set(0.1, 1.2, -4.4);
   const front = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.15, 14).rotateX(Math.PI / 2), M.trim);
   front.position.set(0.1, 1.2, -6.3);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 14).rotateX(Math.PI / 2), M.trim);
   band.position.set(0.1, 1.2, -4.6);
-  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.6, 10), LOOK.smooth ? M.trim : M.dark);
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.6, 10), M.dark);
   chimney.position.set(0.1, 1.85, -5.7);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.gold);
   dome.position.set(0.1, 1.65, -3.8);
@@ -334,23 +322,6 @@ if (LOOK.cab === 'steam') {
   bell.position.set(0, 1.2, -1.4);
   cab.add(boiler, front, band, chimney, dome, bell);
   boiler.castShadow = chimney.castShadow = true;
-} else {
-  // Capot plongeant + bande bleue + phares
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.6), M.trim);
-  hood.position.set(0.1, 1.3, -4.4);
-  hood.rotation.x = -0.12;
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.16, 2.65), M.loco);
-  band.position.set(0.1, 1.2, -4.4);
-  band.rotation.x = -0.12;
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.6), M.loco);
-  nose.position.set(0.1, 1.0, -5.9);
-  cab.add(hood, band, nose);
-  for (const x of [-0.45, 0.65]) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M.gold);
-    lamp.position.set(x, 1.05, -6.22);
-    cab.add(lamp);
-  }
-  hood.castShadow = true;
 }
 const dash = new THREE.Group();
 camera.add(dash);
@@ -382,22 +353,29 @@ const leverBase = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.04), M.dark
 dash.add(dashPanel, dashRoof, speedo, distBar, lever, leverBase);
 dash.position.z = -1.2;
 
+let dashTouch = null; // boutons tactiles affichés lors du dernier placement
 function layoutDash() {
-  // Hauteur / largeur visibles à 0.6 m de l'œil
+  // Hauteur / largeur visibles à 1.2 m de l'œil
   const hh = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.2;
   const hw = hh * camera.aspect;
-  dashPanel.scale.set(hw * 2 + 0.2, 1, 1);
-  dashPanel.position.set(0, -hh + 0.06, 0);
+  dashTouch = document.body.classList.contains('has-touch');
+  // Écran étroit avec boutons tactiles : on remonte les cadrans au-dessus des boutons
+  const lift = dashTouch && camera.aspect < 1.2 ? (120 / (innerHeight || 1)) * 2 * hh : 0;
+  const k = (0.2 + lift) / 0.2;
+  dashPanel.scale.set(hw * 2 + 0.2, k, 1);
+  dashPanel.position.set(0, -hh + 0.16 + lift - 0.1 * k, 0); // le haut du panneau reste à -hh + 0.16 + lift
   dashRoof.scale.set(hw * 2 + 0.2, 1, 1);
   dashRoof.position.set(0, hh - 0.01, 0);
-  const s = Math.min(1, hw / 1.0);
+  const s = Math.min(1, Math.max(lift ? 0.75 : 0.5, hw));
+  const base = -hh + lift;
   speedo.scale.setScalar(s);
-  speedo.position.set(-hw * 0.45, -hh + 0.13 * s, 0.03);
+  speedo.position.set(-hw * (lift ? 0.68 : 0.45), base + 0.13 * s, 0.03);
   distBar.scale.setScalar(s);
-  distBar.position.set(hw * 0.1, -hh + 0.08 * s, 0.03);
+  distBar.position.set(hw * 0.1, base + 0.08 * s, 0.03);
   lever.scale.setScalar(s);
   leverBase.scale.setScalar(s);
-  lever.position.set(hw * 0.75, -hh + 0.16 * s, 0.03);
+  // En paysage tactile, le levier se pousse pour ne pas finir sous les boutons
+  lever.position.set(dashTouch && !lift ? hw * 0.55 : hw * 0.75, base + 0.16 * s, 0.03);
   leverBase.position.copy(lever.position);
 }
 addEventListener('resize', layoutDash);
@@ -455,8 +433,71 @@ const game = {
   lastStop: '',
   smokeT: 0,
   sparkT: 0,
+  chuffD: 0,
+  clackD: 0,
+  squealT: 0,
+  streak: 0, // arrêts PILE d'affilée
+  bestStreak: params.test ? 0 : store.get('bestPile', 0),
   t: 0,
 };
+
+// ---------- Sons du train (synthétisés) ----------
+const snd = {
+  chuff: (k) => tone({ noise: true, freq: 1500, to: 280, dur: 0.13, vol: 0.05 + 0.07 * k, vary: 0.15 }),
+  clack: () => {
+    tone({ noise: true, freq: 3200, to: 1400, dur: 0.04, vol: 0.07 });
+    tone({ noise: true, freq: 3200, to: 1400, dur: 0.04, vol: 0.07, delay: 0.1 });
+  },
+  squeal: () => tone({ type: 'sawtooth', freq: 1900, to: 1750, dur: 0.24, vol: 0.035, vary: 0.04 }),
+  bell: () => {
+    tone({ type: 'triangle', freq: 1320, dur: 0.35, vol: 0.16 });
+    tone({ type: 'triangle', freq: 1320, dur: 0.35, vol: 0.16, delay: 0.4 });
+  },
+  dingdong: () => {
+    tone({ type: 'sine', freq: 784, dur: 0.4, vol: 0.25, vary: 0 });
+    tone({ type: 'sine', freq: 622, dur: 0.6, vol: 0.25, vary: 0, delay: 0.35 });
+  },
+  pile: () => [523, 659, 784, 1047].forEach((f, i) => tone({ type: 'square', freq: f, dur: 0.15, vol: 0.13, vary: 0, delay: i * 0.09 })),
+  coin: (n) => {
+    const f = 880 * Math.pow(1.07, Math.min(n, 12));
+    tone({ type: 'square', freq: f, dur: 0.07, vol: 0.12, vary: 0.01 });
+    tone({ type: 'square', freq: f * 1.33, dur: 0.14, vol: 0.12, vary: 0.01, delay: 0.07 });
+  },
+  whistle: () => {
+    tone({ type: 'sine', freq: 1480, to: 1440, dur: 0.5, vol: 0.12, vary: 0 });
+    tone({ type: 'sine', freq: 1180, to: 1150, dur: 0.5, vol: 0.08, vary: 0 });
+  },
+};
+
+// ---------- Pièces qui volent vers le compteur (DOM, pool) ----------
+const coinEls = Array.from({ length: 10 }, () => {
+  const c = document.createElement('div');
+  c.className = 'pt-coin';
+  document.body.appendChild(c);
+  return c;
+});
+let coinCursor = 0;
+function flyCoin(delay = 0) {
+  const c = coinEls[coinCursor];
+  coinCursor = (coinCursor + 1) % coinEls.length;
+  const target = ui.hud.firstElementChild;
+  const r = target ? target.getBoundingClientRect() : { left: 20, top: 20, width: 40, height: 20 };
+  const x0 = innerWidth * 0.72;
+  const y0 = innerHeight * 0.55;
+  const x1 = r.left + 10;
+  const y1 = r.top + r.height / 2;
+  const a = c.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(0.4)`, opacity: 0 },
+    { transform: `translate(${x0}px, ${y0 - 60}px) scale(1.2)`, opacity: 1, offset: 0.25 },
+    { transform: `translate(${x1}px, ${y1}px) scale(0.6)`, opacity: 1 },
+  ], { duration: 650, delay, easing: 'ease-in', fill: 'both' });
+  a.onfinish = () => {
+    c.style.opacity = 0;
+    a.cancel();
+    const t = ui.hud.firstElementChild;
+    if (t) t.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
+  };
+}
 
 const capacity = () => game.wagons * TUNING.seatsPerWagon;
 const maxSpeed = () => TUNING.maxSpeed + game.engine * TUNING.speedPerEngine;
@@ -553,7 +594,6 @@ function start() {
 
 const smokePos = new THREE.Vector3();
 function puff(count, big) {
-  if (LOOK.cab !== 'steam') return; // train moderne : pas de vapeur
   smokePos.set(0.1, 2.25, -game.s - 5.7);
   // La vapeur disparaît avant que la cabine ne la rattrape (sinon gros ronds devant les yeux)
   const k = Math.min(1.6, 4.5 / Math.max(0.1, game.v));
@@ -574,20 +614,37 @@ function dock(st) {
   b.pile = err <= TUNING.perfectTol;
   b.off = game.onboard;
   b.timer = 0.6;
+  b.count = 0;
   game.phase = 'boarding';
   game.lastStop = b.pile ? 'pile' : b.reversed ? 'recul' : 'ok';
   if (b.pile) {
     const bonus = b.reversed ? Math.ceil(TUNING.perfectBonus / 2) : TUNING.perfectBonus;
     game.coins += bonus;
     game.perfects++;
-    toast(`PILE ! +${bonus}`);
-    tmpV.set(1.5, 2, -st.at - 3);
-    particles.burst({ position: tmpV, count: 30, colors: [PAL.secondary, PAL.accent, '#ffffff'], speed: [2, 5] });
-    sfx.powerup();
+    game.streak++;
+    if (game.streak > game.bestStreak) {
+      game.bestStreak = game.streak;
+      if (!params.test) store.set('bestPile', game.bestStreak);
+    }
+    toast(game.streak >= 2 ? `PILE ! +${bonus} · ${game.streak} d'affilée` : `PILE ! +${bonus}`);
+    tmpV.set(1.5, 2.2, -st.at - 4);
+    particles.burst({ position: tmpV, count: 40, colors: [PAL.secondary, PAL.accent, '#ffffff'], speed: [2, 6] });
+    juice.flash(PAL.secondary, 0.25, 0.35);
+    flyCoin(0);
+    snd.pile();
   } else {
-    toast('En gare !');
-    sfx.select();
+    game.streak = 0;
+    toast(b.reversed ? 'En gare (en reculant)' : 'En gare !');
+    snd.dingdong();
   }
+  if (game.served < TUNING.tutoStations) setHint('Les passagers descendent : 2 pièces chacun !', 2.4);
+}
+
+function depart() {
+  game.phase = 'drive';
+  setHint('En voiture ! On repart', 1.6);
+  snd.whistle();
+  puff(16, true);
 }
 
 function updateBoarding(dt) {
@@ -604,7 +661,9 @@ function updateBoarding(dt) {
     // Il descend d'un wagon (derrière) et part vers la gare
     const p = spawnPerson(2.2, -(st.at - 6));
     if (p) { p.mode = 'leave'; p.path = 0; }
-    sfx.coin();
+    b.count = (b.count || 0) + 1;
+    snd.coin(b.count);
+    flyCoin(0);
     return;
   }
   if (st.waiting.length > 0 && game.onboard < capacity()) {
@@ -621,10 +680,7 @@ function updateBoarding(dt) {
   if (st.waiting.length > 0) setHint(`${st.waiting.length} attendront : il faut un wagon de plus !`, 2.5);
   persist();
   if (st.garage) openGarage();
-  else {
-    game.phase = 'drive';
-    setHint('En voiture ! On repart', 1.6);
-  }
+  else depart();
   nextTarget();
 }
 
@@ -690,10 +746,8 @@ function openGarage() {
 function chooseGarage(i) {
   const it = garageItems()[i];
   if (it.id === 'go') {
-    game.phase = 'drive';
     garageEl.classList.remove('on');
-    setHint('En voiture ! On repart', 1.6);
-    sfx.select();
+    depart();
     return;
   }
   if (it.max) { refreshGarage('Déjà au maximum !'); sfx.click(); return; }
@@ -703,7 +757,9 @@ function chooseGarage(i) {
   else game.engine++;
   persist();
   sfx.powerup();
-  refreshGarage(it.id === 'wagon' ? 'Nouveau wagon !' : 'Moteur amélioré !');
+  juice.flash(PAL.secondary, 0.2, 0.3);
+  cardEls[i].animate([{ transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+  refreshGarage(it.id === 'wagon' ? 'Nouveau wagon ! +4 places' : 'Moteur amélioré ! Plus rapide');
 }
 
 function updateGarage() {
@@ -738,7 +794,29 @@ function updateDrive(dt) {
   }
   game.s = Math.max(0, game.s + game.v * dt);
 
-  if (prevV > TUNING.hardBrake && game.v < TUNING.hardBrake && brake) juice.shake(0.2);
+  if (prevV > TUNING.hardBrake && game.v < TUNING.hardBrake && brake) juice.shake(TUNING.brakeShake);
+
+  // Rythme de la vapeur et des rails
+  const moved = Math.abs(game.v) * dt;
+  game.chuffD += moved;
+  if (game.chuffD >= TUNING.chuffEvery) { game.chuffD = 0; snd.chuff(clamp(game.v / maxSpeed(), 0, 1)); }
+  game.clackD += moved;
+  if (game.clackD >= TUNING.clackEvery) { game.clackD = 0; snd.clack(); }
+  game.squealT -= dt;
+  if (brake && game.v > 3 && game.squealT <= 0) { game.squealT = 0.22; snd.squeal(); }
+
+  // La gare approche : cloche, et conseils pour les premières gares
+  const toGo = st.at - game.s;
+  if (!st.bell && toGo < TUNING.bellDist) {
+    st.bell = true;
+    snd.bell();
+    if (game.served < TUNING.tutoStations) setHint('Gare en vue ! Regarde le petit train en bas', 2.2);
+  }
+  const brakeDist = (game.v * game.v) / (2 * TUNING.brake);
+  if (!st.tip && game.served < TUNING.tutoStations && gas && toGo > 0 && toGo < brakeDist + 8) {
+    st.tip = true;
+    setHint('Freine maintenant ! ◀', 2);
+  }
 
   // Vapeur
   game.smokeT -= dt;
@@ -820,12 +898,19 @@ function render() {
 
   tmpV.set(0, 0, -s - 20);
   three.followShadow(tmpV);
+  // Shake + balancement selon la vitesse (appliqués puis retirés)
   const o = juice.offset;
-  camera.position.x += o.x * 0.01;
-  camera.position.y += o.y * 0.01;
+  const sway = clamp(Math.abs(game.v) / 6, 0, 1) * TUNING.bob;
+  const bx = o.x * 0.01 + Math.sin(s * 0.9) * sway;
+  const by = o.y * 0.01 + Math.abs(Math.sin(s * 1.8)) * sway;
+  const rz = Math.sin(s * 0.45) * sway * 0.15;
+  camera.position.x += bx;
+  camera.position.y += by;
+  camera.rotation.z += rz;
   three.render();
-  camera.position.x -= o.x * 0.01;
-  camera.position.y -= o.y * 0.01;
+  camera.position.x -= bx;
+  camera.position.y -= by;
+  camera.rotation.z -= rz;
 
   hintEl.classList.toggle('on', game.hint.t > 0 && game.phase !== 'garage');
   if (hintEl.textContent !== game.hint.text) hintEl.textContent = game.hint.text;
@@ -859,20 +944,37 @@ const loop = startGame({
     wagons: game.wagons,
     engine: game.engine,
     garageSel: game.garage.sel,
+    streak: game.streak,
+    bestStreak: game.bestStreak,
     hint: game.hint.t > 0 ? game.hint.text : '',
   }),
   onPause(paused) {
     if (game.mode !== 'play') return;
     loop.pause(paused);
-    if (paused) ui.show({ title: 'Pause', button: 'Reprendre', onClick: () => { loop.pause(false); ui.hide(); } });
-    else ui.hide();
+    if (paused) {
+      ui.show({
+        title: 'Pause',
+        text: `Pièces : ${game.coins} · Gares servies : ${game.served}\nRecord : ${game.bestStreak} arrêts PILE d'affilée`,
+        button: 'Reprendre',
+        onClick: () => { loop.pause(false); ui.hide(); },
+      });
+    } else ui.hide();
   },
 });
 
-ui.show({
-  title: meta.title,
-  text: 'Avancer : → ou Espace · Freiner : ←\nArrête la cabine pile au panneau STOP !',
-  button: 'Jouer',
-  onClick: start,
-});
+function titleText() {
+  const lines = [
+    'Tu es le conducteur du petit train !',
+    isTouch ? 'Bouton Avancer ▶ pour rouler, Freiner ◀ pour t’arrêter' : 'Avancer : → ou Espace · Freiner : ← · Tchou : X',
+    'Arrête la cabine pile au panneau STOP,',
+    'les passagers te donnent des pièces pour améliorer ton train.',
+  ];
+  if (game.served > 0) lines.push(`\nGares servies : ${game.served} · Pièces : ${game.coins} · Wagons : ${game.wagons}`);
+  if (game.bestStreak > 0) lines.push(`Record : ${game.bestStreak} arrêts PILE d'affilée`);
+  return lines.join('\n');
+}
+
+// Décor visible derrière l'écran titre
+nextTarget();
+ui.show({ title: meta.title, text: titleText(), button: 'En voiture !', onClick: start });
 if (params.test && params.get('screen') !== 'title') start();

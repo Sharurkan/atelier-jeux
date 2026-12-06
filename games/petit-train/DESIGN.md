@@ -19,15 +19,16 @@ Toutes les 3 gares, la gare a un garage : on achète un wagon ou un meilleur mot
 - Tactile : gros boutons Freiner (gauche), Tchou et Avancer (droite). Garage : toucher la carte.
 
 ## Règles
-- Score : pièces (2 par passager qui descend, +5 si arrêt PILE, moitié si on a dû reculer).
-- Défaite : aucune. Arrêt trop loin : on recule. Gare dépassée de beaucoup : les passagers attendront, pas de pièces.
+- Score : pièces (2 par passager qui descend, +5 si arrêt PILE à moins de 1 m du panneau, moitié si on a dû reculer).
+- Record : plus longue série d'arrêts PILE d'affilée (`store` : `bestPile`), affiché au titre et en pause.
+- Défaite : aucune, pas d'écran de fin : la progression est sauvegardée, on reprend au titre. Arrêt trop loin : on recule. Gare dépassée de beaucoup : les passagers attendront, pas de pièces.
 - Difficulté qui monte : gares plus espacées, plus de passagers sur le quai. (Plus tard : limites de vitesse dans les virages.)
 - Places : 4 par wagon (1 wagon au départ). Sauvegarde (`store`) : pièces, wagons, moteur, gares servies.
 
 ## Direction artistique
-- Style en 3 mots :
-- Look retenu (LOOKS dans main.js) :
-- Palette :
+- Style en 3 mots : rétro, chaleureux, contrasté
+- Look retenu (LOOKS dans main.js) : `vapeur`, choisi par Bryan sur la planche le 2026-12-06 (contre « bois pastel » et « neige moderne »)
+- Palette : bg #2a1a12 · fg #fff1d6 · primary/danger #c1272d · secondary #e8b04a · accent #f6e27a · muted #6b4a32 ; ciel doré #f2b45a, loco noire #1c1716 à filets rouges
 
 ## Moments de juice
 | Moment | Effet |
@@ -37,6 +38,12 @@ Toutes les 3 gares, la gare a un garage : on achète un wagon ou un meilleur mot
 | Arrêt parfait | « PILE ! » en gros, étincelles, petit jingle |
 | Freinage fort | petit shake de la cabine |
 | Klaxon | tchou-tchou, grosse bouffée de vapeur |
+| En roulant | « tchff » de vapeur au rythme de la vitesse, ta-tam des rails, cabine qui se balance |
+| Gare en vue (60 m) | cloche ding-ding, conseil pour les 2 premières gares |
+| Arrivée en gare | ding-dong (ou jingle + flash doré si PILE, série « N d'affilée ») |
+| Freinage | crissement, étincelles aux roues |
+| Départ | sifflet + bouffée de vapeur |
+| Garage | flash doré, carte qui rebondit, jingle |
 
 ## Hors périmètre (v1)
 - Aiguillages, plusieurs lignes, horaires, virages.
@@ -44,6 +51,7 @@ Toutes les 3 gares, la gare a un garage : on achète un wagon ou un meilleur mot
 ## Tests
 - `?garage=40` : la 1re gare a un garage et on part avec 40 pièces.
 - Arrêt en gare 1 : `--actions "right*522,left*150,wait*400"`.
+- Arrêt PILE en gare 1 : `--actions "right*519,left*170"` (écart 0,56 m).
 
 ## Assets externes
 Aucun.
@@ -53,12 +61,12 @@ Aucun.
 
 - [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)
 - [x] 2. Boucle de jeu jouable (formes simples), vérifiée par captures
-- [ ] 3. Style choisi sur la planche
-- [ ] 4. Juice + sons
-- [ ] 5. Habillage : titre, fin de partie, record, consignes
-- [ ] 6. Mobile / tablette vérifié (`--mobile`)
-- [ ] 7. Assets externes crédités et optimisés (`npm run poids`)
-- [ ] 8. Vignette + description (`game.json`)
+- [x] 3. Style choisi sur la planche
+- [x] 4. Juice + sons
+- [x] 5. Habillage : titre, fin de partie, record, consignes
+- [x] 6. Mobile / tablette vérifié (`--mobile`)
+- [x] 7. Assets externes crédités et optimisés (`npm run poids`)
+- [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
 - [ ] 10. Publié (`/publier`)
 
