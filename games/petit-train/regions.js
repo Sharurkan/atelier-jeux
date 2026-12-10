@@ -1,7 +1,8 @@
 // Paysages de la ligne Mons – Tournai, tronçon par tronçon :
 // Borinage (terrils, chevalements), canal Nimy-Blaton et étangs d'Harchies, campagne, carrières et cimenterie
 // d'Antoing, l'Escaut, et les repères : gare de Mons (passerelle blanche), beffroi de Mons, cathédrale de Tournai.
-// Le relief est modifié par `shape` (appelé par groundHeight du monde) : terrils, collines, étangs, carrières, voies d'eau.
+// Le relief, l'eau, les bois et les bâtiments sont réels (OpenStreetMap, SRTM : voir track.js et world.js) ;
+// ce module place les repères (cathédrale, beffroi, passerelle, cheminées, chevalements) à leurs vraies positions.
 import { THREE } from '@kit/three.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cyl, merge } from './decor.js';
@@ -144,7 +145,13 @@ function bargeGeometry() {
   ]);
 }
 
-export function createRegions({ scene, track }) {
+// Cheminée d'usine en brique : hauteur 1 (mise à l'échelle), base 3.2 m
+function chimneyGeometry() {
+  const g = new THREE.CylinderGeometry(1.0, 1.6, 1, 14, 1).translate(0, 0.5, 0);
+  return paint(g, '#8a4a36');
+}
+
+export function createRegions({ scene, track, line }) {
   const tmpM = new THREE.Matrix4();
   const tmpQ = new THREE.Quaternion();
   const tmpP = new THREE.Vector3();
@@ -172,50 +179,19 @@ export function createRegions({ scene, track }) {
     terrils = []; hills = []; ponds = []; pits = []; ways = []; sites = [];
     if (!S.length) return;
     for (let i = 0; i < S.length; i++) zones.push({ u0: i ? S[i].u : -1e9, u1: i < S.length - 1 ? S[i + 1].u : 1e9, zone: S[i].zone || 'campagne' });
-    const r = seeded(4242);
-    const find = (name) => S.find((s) => s.name === name);
     const first = S[0];
     const last = S[S.length - 1];
-    const stG = find('Saint-Ghislain');
-    const stB = find('Blaton');
-    const stH = find('Harchies');
-    const stVP = find('Ville-Pommeroeul');
-    const stM = find('Maubray');
-    const stA = find('Antoing');
-    // Borinage : terrils (anciens charbonnages) et chevalements
-    if (stG) {
-      let side = 1;
-      for (let u = first.u + 900; u < stG.u + 600; u += 900 + r() * 700) {
-        side = r() < 0.7 ? -side : side;
-        const t = { u, lat: side * (230 + r() * 260), R: 190 + r() * 90, H: 65 + r() * 45 };
-        terrils.push(t);
-        if (r() < 0.45) sites.push({ type: 'headframe', u: u + (r() - 0.5) * 120, lat: t.lat - side * (t.R + 40), yaw: r() * 6.28 });
-      }
+    // Repères réels (positions OpenStreetMap) : cathédrale de Tournai, beffroi de Mons, passerelle de la gare de Mons,
+    // cheminées et puits de mine (chevalements) proches de la ligne
+    const east = Math.atan2(line.rot.fe, line.rot.fn); // cap de l'est dans le repère du jeu
+    for (const l of line.landmarks) {
+      if (l.type === 'footbridge') { sites.push({ type: 'footbridge', u: first.u + 40, lat: 0, yaw: 0 }); continue; }
+      const s = { type: l.type, u: l.u, x: l.x, z: l.z, yaw: l.type === 'cathedral' ? east : 0.4, scale: l.type === 'chimney' ? l.h : l.type === 'cathedral' ? 1.15 : 1 };
+      if (models[s.type]) sites.push(s);
     }
-    // Canal Nimy-Blaton (à gauche) et étangs d'Harchies (à droite)
-    if (stG && stB) {
-      ways.push({ u0: stG.u + 900, u1: stB.u - 500, w: 44, y: -2.2, lat: (u) => -78 - 22 * Math.sin(u / 1100) });
-      const a = stVP ? stVP.u - 600 : stG.u + 2000;
-      const b = stB.u - 400;
-      for (let i = 0; i < 9; i++) ponds.push({ u: a + (b - a) * (i + r() * 0.6) / 9, lat: 75 + r() * 260, R: 45 + r() * 60 });
-      if (stH) for (let i = 0; i < 3; i++) ponds.push({ u: stH.u + (r() - 0.3) * 900, lat: 60 + r() * 120, R: 30 + r() * 30 });
-    }
-    // Carrières et cimenterie d'Antoing, puis l'Escaut jusqu'à Tournai
-    if (stM && stA) {
-      pits.push({ u: stM.u + 1500, lat: 470, R: 260, D: 46 });
-      pits.push({ u: stA.u - 2100, lat: -640, R: 230, D: 40 });
-      pits.push({ u: stA.u + 900, lat: -560, R: 200, D: 34 });
-      sites.push({ type: 'cement', u: stA.u - 1050, lat: -300, yaw: 0.3 });
-      sites.push({ type: 'cement', u: stM.u + 2400, lat: 260, yaw: 2.1 });
-      ways.push({ u0: stA.u - 2600, u1: last.u + 2500, w: 62, y: -2.6, lat: (u) => 130 + 45 * Math.sin(u / 760) });
-    }
-    // Mons : passerelle de la gare, beffroi sur sa colline ; Tournai : cathédrale aux cinq clochers
-    sites.push({ type: 'footbridge', u: first.u + 75, lat: 0, yaw: 0 });
-    hills.push({ u: first.u + 1300, lat: -560, R: 380, H: 26 });
-    sites.push({ type: 'belfry', u: first.u + 1300, lat: -560, yaw: 0.4, base: 25.5 });
-    sites.push({ type: 'cathedral', u: last.u - 500, lat: -210, yaw: 0.25, scale: 1.25 });
     // faubourgs de Tournai : la ville commence avant la gare
     zones.push({ u0: last.u - 2300, u1: 1e9, zone: 'ville' });
+    const r = seeded(4242);
     zones.sort((a, b) => b.u0 - a.u0);
     // barges sur les voies d'eau
     barges.forEach((b, i) => {
@@ -234,83 +210,21 @@ export function createRegions({ scene, track }) {
 
   // Modifie la hauteur du terrain h au point (x, z)
   function shape(x, z, h) {
-    const u = -z;
-    const lat = x - track.X(u);
-    for (const t of terrils) {
-      const du = u - t.u;
-      if (du > t.R || du < -t.R) continue;
-      const d = Math.hypot(du, lat - t.lat);
-      if (d < t.R) {
-        const k = 1 - d / t.R;
-        h = Math.max(h, -0.55 + t.H * Math.min(1, k * 1.3) ** 1.15);
-      }
-    }
-    for (const t of hills) {
-      const d = Math.hypot(u - t.u, lat - t.lat);
-      if (d < t.R) h += t.H * smooth(t.R, t.R * 0.25, d);
-    }
-    for (const w of ways) {
-      if (u < w.u0 - 60 || u > w.u1 + 60) continue;
-      const dl = Math.abs(lat - w.lat(u));
-      const half = w.w / 2;
-      if (dl > half + 40) continue;
-      const end = smooth(w.u0 - 60, w.u0, u) * smooth(w.u1 + 60, w.u1, u);
-      h = lerp(h, w.y - 2.8, smooth(half + 40, half + 2, dl) * end);
-    }
-    for (const p of ponds) {
-      const du = u - p.u;
-      if (du > p.R * 1.6 || du < -p.R * 1.6) continue;
-      const d = Math.hypot(du, lat - p.lat);
-      if (d < p.R * 1.6) h = lerp(h, -3.2, smooth(p.R * 1.6, p.R * 0.8, d));
-    }
-    for (const p of pits) {
-      const du = u - p.u;
-      if (du > p.R * 1.3 || du < -p.R * 1.3) continue;
-      const d = Math.hypot(du, lat - p.lat);
-      if (d < p.R * 1.25) {
-        const raw = p.D * smooth(p.R * 1.2, p.R * 0.3, d);
-        h -= raw * 0.45 + Math.round(raw / 9) * 9 * 0.55; // gradins
-      }
-    }
     return h;
   }
-
   // Couleur de terrain particulière (terrils, carrières, berges) ou null
-  function tint(x, z) {
-    const u = -z;
-    const lat = x - track.X(u);
-    for (const t of terrils) {
-      if (Math.abs(u - t.u) > t.R) continue;
-      const d = Math.hypot(u - t.u, lat - t.lat);
-      if (d < t.R * 0.98) return tmpColor.copy(COL.terril).lerp(COL.bank, smooth(t.R * 0.5, t.R, d) * 0.8);
-    }
-    for (const p of pits) {
-      if (Math.abs(u - p.u) > p.R * 1.25) continue;
-      const d = Math.hypot(u - p.u, lat - p.lat);
-      if (d < p.R * 1.15) return COL.pit;
-    }
-    for (const p of ponds) {
-      if (Math.abs(u - p.u) > p.R * 1.8) continue;
-      if (Math.hypot(u - p.u, lat - p.lat) < p.R * 1.8) return COL.bank;
-    }
+  function tint() {
     return null;
   }
-
   // Pas d'arbres ni de maisons ici (r : aléa 0..1 de l'emplacement, pour laisser quelques bouleaux sur les terrils)
-  function blocked(x, z, r = 0.5) {
-    const u = -z;
-    const lat = x - track.X(u);
-    for (const t of terrils) if (Math.abs(u - t.u) < t.R && Math.hypot(u - t.u, lat - t.lat) < t.R * 0.95) return r > 0.12;
-    for (const w of ways) if (u > w.u0 - 60 && u < w.u1 + 60 && Math.abs(lat - w.lat(u)) < w.w / 2 + 8) return true;
-    for (const p of ponds) if (Math.abs(u - p.u) < p.R * 1.3 && Math.hypot(u - p.u, lat - p.lat) < p.R * 1.1) return true;
-    for (const p of pits) if (Math.abs(u - p.u) < p.R * 1.3 && Math.hypot(u - p.u, lat - p.lat) < p.R * 1.2) return true;
+  function blocked(x, z) {
     for (const s of sites) {
-      const R = s.type === 'cathedral' ? 90 : s.type === 'cement' ? 80 : s.type === 'footbridge' ? 0 : 35;
-      if (R && Math.abs(u - s.u) < R && Math.hypot(u - s.u, lat - s.lat) < R) return true;
+      if (s.x === undefined) continue;
+      const R = s.type === 'cathedral' ? 80 : s.type === 'belfry' ? 30 : 12;
+      if (Math.abs(x - s.x) < R && Math.abs(z - s.z) < R) return true;
     }
     return false;
   }
-
   // ---------- Eau : rubans (voies d'eau) et disques (étangs) ----------
   const WATER_STEP = 8;
   const WATER_N = 260;
@@ -402,11 +316,12 @@ export function createRegions({ scene, track }) {
 
   // ---------- Repères (chargés une fois, placés quand on s'en approche) ----------
   const models = {
-    cathedral: { geo: cathedralGeometry(), mat: vc, max: 1, range: 2600 },
-    belfry: { geo: belfryGeometry(), mat: vc, max: 1, range: 2600 },
+    cathedral: { geo: cathedralGeometry(), mat: vc, max: 1, range: 5200 },
+    belfry: { geo: belfryGeometry(), mat: vc, max: 1, range: 4500 },
     footbridge: { geo: footbridgeGeometry(), mat: vcShiny, max: 1, range: 1600 },
-    headframe: { geo: headframeGeometry(), mat: vc, max: 6, range: 2000 },
+    headframe: { geo: headframeGeometry(), mat: vc, max: 6, range: 3200 },
     cement: { geo: cementGeometry(), mat: vc, max: 2, range: 2400 },
+    chimney: { geo: chimneyGeometry(), mat: vc, max: 8, range: 3600 },
   };
   for (const k of Object.keys(models)) {
     const M = models[k];
@@ -423,12 +338,14 @@ export function createRegions({ scene, track }) {
       const M = models[s.type];
       if (s.u < camU - 400 || s.u > camU + M.range || M.n >= M.max) continue;
       track.frame(s.u, F);
-      const x = F.x + F.rx * s.lat;
-      const z = F.z + F.rz * s.lat;
+      const x = s.x !== undefined ? s.x : F.x + F.rx * s.lat;
+      const z = s.z !== undefined ? s.z : F.z + F.rz * s.lat;
       const y = s.type === 'footbridge' ? 0 : groundHeight(x, z) - 0.5;
-      tmpQ.setFromAxisAngle(UP, F.yaw + s.yaw);
+      tmpQ.setFromAxisAngle(UP, (s.x !== undefined ? 0 : F.yaw) + s.yaw);
       const sc = s.scale || 1;
-      M.mesh.setMatrixAt(M.n++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(sc, sc, sc)));
+      if (s.type === 'chimney') tmpS.set(1, sc, 1);
+      else tmpS.set(sc, sc, sc);
+      M.mesh.setMatrixAt(M.n++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS));
     }
     for (const k of Object.keys(models)) {
       const M = models[k];

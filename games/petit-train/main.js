@@ -6,7 +6,7 @@ import { THREE, createThree } from '@kit/three.js';
 import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
-import { createTrack } from './track.js';
+import { createTrack, loadLine } from './track.js';
 import { createWorld } from './world.js';
 import { createCab } from './cab.js';
 import { createTrainAudio } from './sounds.js';
@@ -29,7 +29,7 @@ const TUNING = {
   brakePerLevel: 0.12,
   lineSpeed: 120, // km/h (ligne 78)
   stationSpeed: 60, // km/h dans les grandes gares (Mons, Saint-Ghislain, Tournai)
-  lineScale: 1, // 1 = vraies distances ; 0.5 = ligne deux fois plus courte
+  gravity: 1, // part de la pente réelle ressentie (0 = ligne plate)
   rainGrip: 0.18, // part de freinage perdue sous la pluie
   stopTol: 2, // m : tolérance au repère d'arrêt
   stopPerfect: 0.5,
@@ -55,7 +55,8 @@ const TUNING = {
   startClock: 7 * 3600 + 2 * 60, // 07:02:00
 };
 
-// Ligne Mons – Tournai (L97 puis L78), train omnibus : km depuis Mons (approximatifs) et paysage du tronçon suivant
+// Ligne Mons – Tournai (L97 puis L78), train omnibus. Positions réelles (OpenStreetMap) dans assets/ligne.json ;
+// km : secours si une gare manque dans les données. zone : paysage du tronçon suivant
 const LINE = [
   { name: 'Mons', km: 0, zone: 'borinage', big: true },
   { name: 'Jemappes', km: 4.0, zone: 'borinage' },
@@ -102,8 +103,11 @@ createTouchControls({
   labels: { up: 'Traction +', down: 'Frein −', action: 'VA / Portes', action2: 'Avertisseur', wipers: 'Essuie-glace' },
 });
 
-const track = createTrack(rng);
-const world = createWorld({ three, track, opts: { croise: params.test && params.get('croise') !== null } });
+// textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
+const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
+const lineData = await loadLine(); // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
+const track = createTrack(lineData);
+const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch } });
 if (params.test) { window.__world = world; window.__route = () => game.route; }
 const cab = createCab();
 // Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
@@ -206,7 +210,8 @@ function buildRoute() {
   const n = LINE.length;
   for (let i = 0; i < n; i++) {
     const L = LINE[i];
-    const u = 300 + L.km * 1000 * TUNING.lineScale;
+    const real = lineData.stations.find((s) => s.name === L.name);
+    const u = real && real.u != null ? real.u : lineData.u0 + L.km * 1000;
     r.stations.push({ u, name: L.name, zone: L.zone, big: !!L.big, arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: i, boardT: 0, beeped: false });
   }
   // Horaire : vitesse moyenne de référence, un peu plus serrée à chaque service
@@ -227,7 +232,11 @@ function buildRoute() {
   for (let zu = 0; zu < end; zu += 200) {
     let minR = 1e9;
     for (let k = -100; k <= 400; k += 25) minR = Math.min(minR, Math.abs(track.radius(zu + k)));
-    let kmh = minR < 600 ? 80 : minR < 900 ? 100 : TUNING.lineSpeed;
+    let kmh = minR < 450 ? 60 : minR < 650 ? 80 : minR < 950 ? 100 : TUNING.lineSpeed;
+    // limitation réelle de la ligne (OpenStreetMap)
+    let real = TUNING.lineSpeed;
+    for (const l of lineData.limits) if (l.u <= zu + 200) real = l.kmh;
+    kmh = Math.min(kmh, Math.max(40, real));
     // grandes gares : vitesse réduite aux abords (aiguillages)
     for (const st of r.stations) if (st.big && zu > st.u - 900 && zu < st.u + 500) kmh = Math.min(kmh, TUNING.stationSpeed);
     if (kmh !== last) {
@@ -452,8 +461,12 @@ function updateTrain(dt) {
   const res = game.v > 0.01 ? 0.012 + 0.00012 * kmh + 0.0000022 * kmh * kmh : 0;
   const prev = game.v;
   const push = force / m; // kN / t = m/s²
-  if (game.v > 0.001) game.v = Math.max(0, game.v + (push - res - game.brakeP) * dt);
-  else if (push > game.brakeP + 0.01) game.v = (push - game.brakeP) * dt; // démarrage
+  // pente réelle de la ligne : la gravité aide en descente, freine en montée
+  game.grade = track.grade(game.u);
+  const grav = 9.81 * game.grade * TUNING.gravity;
+  if (game.v > 0.001) game.v = Math.max(0, game.v + (push - res - grav - game.brakeP) * dt);
+  else if (push > game.brakeP + Math.max(0, grav) + 0.01) game.v = (push - game.brakeP - Math.max(0, grav)) * dt; // démarrage
+  else if (grav < -0.02 && game.brakeP < 0.05 && push < 0.01) game.v = -grav * dt; // ça part tout seul en descente
   else game.v = 0;
   game.acc = (game.v - prev) / dt;
   game.u += (game.v * dt) / track.stretch(game.u);
@@ -962,6 +975,7 @@ function render(alpha, delta) {
 }
 
 // ---------- Lancement ----------
+await Promise.race([texturesReady, new Promise((r) => setTimeout(r, 10000))]);
 const loop = startGame({
   update,
   render,

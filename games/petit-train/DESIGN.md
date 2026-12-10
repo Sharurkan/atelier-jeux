@@ -59,7 +59,7 @@ Aucun (tout est procédural).
 > Coché au fur et à mesure. `/suite` (ou « on en est où ? ») lit cette liste et propose l'étape suivante.
 
 - [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)
-- [ ] 2. Boucle de jeu jouable (formes simples), vérifiée par captures
+- [x] 2. Boucle de jeu jouable (formes simples), vérifiée par captures
 - [ ] 3. Style choisi sur la planche
 - [ ] 4. Juice + sons
 - [ ] 5. Habillage : titre, fin de partie, record, consignes
@@ -73,3 +73,4 @@ Aucun (tout est procédural).
 | Date | Testeur | Retour | Décision |
 |---|---|---|---|
 | 2026-12-06 | Bryan | Jeu pour adultes, très réaliste, vraie vue cabine (pare-brise...) | Refonte complète : simulation de train électrique |
+| 2026-12-10 | Bryan | Reprendre le vrai décor et le vrai tracé de Mons – Tournai | Tracé, gares, relief, bâtiments, eau et bois réels (OpenStreetMap, SRTM) ; qualité haute sur PC |

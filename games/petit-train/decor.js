@@ -155,6 +155,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     const st = route.stations;
     if (!st.length) return;
     const r = seeded(1234 + Math.round(st[0].u));
+    const real = track.line && track.line.crossings.length ? track.line.crossings : null;
     for (let i = 1; i < st.length; i++) {
       const a = st[i - 1].u + 350;
       const b = st[i].u - 650;
@@ -162,9 +163,12 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
       const span = b - a;
       const c = a + span * (0.15 + r() * 0.3);
       const br = a + span * (0.6 + r() * 0.3);
-      crossings.push({ u: c, ref: null });
-      if (Math.abs(br - c) > 400) bridges.push({ u: br, ref: null });
+      if (!real) crossings.push({ u: c, ref: null });
+      if (real ? !real.some((p) => Math.abs(p - br) < 500) : Math.abs(br - c) > 400) bridges.push({ u: br, ref: null });
     }
+    // passages à niveau réels (OpenStreetMap), hors des gares
+    if (real) for (const u of real) if (!st.some((s) => u > s.u - 320 && u < s.u + 120)) crossings.push({ u, ref: null });
+    crossings.sort((p, q) => p.u - q.u);
     // une campagne avant la première gare d'arrivée aussi
     for (const c of crossings) c.cars = 1 + Math.floor(r() * 3);
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }

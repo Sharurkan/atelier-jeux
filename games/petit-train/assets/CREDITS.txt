@@ -28,3 +28,12 @@ Modèles et textures Poly Haven, CC0 (https://polyhaven.com, licence https://pol
 
   ciel.webp       "Farm Field (Pure Sky)" HDRI   https://polyhaven.com/a/farm_field_puresky
   Modification : HDR 2k converti en image LDR (exposition, contraste), WebP 2048 × 1024.
+
+Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/ligne-reelle.mjs)
+  Tracé de la voie, gares, passages à niveau, bâtiments, eau, bois, occupation du sol :
+    © les contributeurs OpenStreetMap, https://www.openstreetmap.org/copyright
+    Licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/). Accord de Bryan le 2026-12-10.
+    ligne.json et ligne.bin sont une base de données dérivée : elle est elle aussi sous licence ODbL.
+  Relief : SRTM 1 seconde d'arc (NASA / USGS, domaine public), tuiles N50E003 et N50E004,
+    téléchargées depuis le miroir public AWS « Terrain Tiles » (skadi).
+  Données brutes (outils/brut/) : non publiées ; régénérables avec outils/blocs.mjs et outils/ligne-reelle.mjs.

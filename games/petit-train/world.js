@@ -4,7 +4,7 @@ import { THREE } from '@kit/three.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
-import { createDecor, TRACK2, carGeometry, CAR_COLORS } from './decor.js';
+import { createDecor, TRACK2 } from './decor.js';
 import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -27,9 +27,11 @@ export const WORLD = {
   treeCell: 21,
   treeRadius: 950,
   maxTrees: 2600,
-  maxHouses: 260,
+  maxHouses: 4200, // bâtiments réels affichés (tablette : voir opts.low)
   sunElevation: 32,
   sunAzimuth: 205,
+  fogFar: 2200,
+  buildAhead: 1700, // m de bâtiments réels devant la cabine
 };
 
 // ---------- Bruit déterministe (décor) ----------
@@ -73,7 +75,18 @@ function prismGeometry() {
   return g;
 }
 
-export function createWorld({ three, track, opts = {} }) {
+export function createWorld({ three, track, line, opts = {} }) {
+  const LOC = { u: 0, lat: 0, d: 0 };
+  // Qualité : PC = vue plus lointaine et terrain plus grand ; tablette = réglages légers
+  if (!opts.low) {
+    WORLD.terrainSize = 3400;
+    WORLD.terrainCells = 128;
+    WORLD.fogFar = 3300;
+    WORLD.treeRadius = 1250;
+    WORLD.maxTrees = 4000;
+    WORLD.buildAhead = 2700;
+  }
+  const CLS = line.classes;
   const { scene, renderer, camera, sun, hemi } = three;
   const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };
   const tmpM = new THREE.Matrix4();
@@ -82,12 +95,15 @@ export function createWorld({ three, track, opts = {} }) {
   const tmpP = new THREE.Vector3();
   const tmpC = new THREE.Color();
   const UP = new THREE.Vector3(0, 1, 0);
+  const tmpQ2 = new THREE.Quaternion();
+  const QY90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  const ONE = new THREE.Vector3(1, 1, 1);
 
   // ---------- Ciel physique + environnement (reflets PBR) ----------
-  camera.far = 4000;
+  camera.far = 6500;
   camera.updateProjectionMatrix();
   const sky = new Sky();
-  sky.scale.setScalar(3500);
+  sky.scale.setScalar(6000);
   const su = sky.material.uniforms;
   su.turbidity.value = 4;
   su.rayleigh.value = 1.4;
@@ -346,13 +362,30 @@ export function createWorld({ three, track, opts = {} }) {
   scene.add(terrain);
 
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
-  const regions = createRegions({ scene, track });
+  const regions = createRegions({ scene, track, line });
+  // Relief réel (SRTM) relatif à la voie ; plateforme de la voie à -0.55, raccord en talus ou en tranchée
   function groundHeight(x, z) {
-    const d = Math.abs(x - track.X(-z));
-    const hills = fbm(x * 0.0016 + 13, z * 0.0016 + 7) * 70 - 25 + fbm(x * 0.006, z * 0.006) * 10;
-    return regions.shape(x, z, -0.55 + Math.max(-4, hills) * smooth(45, 260, d));
+    track.locate(x, z, LOC);
+    const d = LOC.d;
+    let h = track.reliefAt(LOC.u, LOC.lat) + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2;
+    if (d < 1500 && track.landAt(LOC.u, LOC.lat) === CLS.water) h -= 2.6;
+    return -0.55 + (h + 0.55) * smooth(14, 70, d);
   }
   const fieldCols = ['#5a8a34', '#68963a', '#4f8030', '#78a040', '#4a7a2e', '#86a848', '#9aa850', '#7a6646', '#a8a85a', '#5e8a36', '#63903a'].map((c) => new THREE.Color(c));
+  const landCols = [];
+  landCols[CLS.meadow] = new THREE.Color('#5e8c36');
+  landCols[CLS.forest] = new THREE.Color('#3d6128');
+  landCols[CLS.scrub] = new THREE.Color('#587a34');
+  landCols[CLS.water] = new THREE.Color('#4a5a3c');
+  landCols[CLS.residential] = new THREE.Color('#6d8650');
+  landCols[CLS.industrial] = new THREE.Color('#8a8a80');
+  landCols[CLS.quarry] = new THREE.Color('#cfcbbd');
+  landCols[CLS.spoil] = new THREE.Color('#3f3d37');
+  landCols[CLS.wetland] = new THREE.Color('#5d7a44');
+  landCols[CLS.orchard] = new THREE.Color('#6a9a3e');
+  landCols[CLS.cemetery] = new THREE.Color('#6f8a58');
+  landCols[CLS.road] = new THREE.Color('#5f5f5c');
+  landCols[CLS.rail] = new THREE.Color('#77736a');
   function updateTerrain(cx, cz) {
     const pos = terrainGeo.attributes.position.array;
     const col = terrainGeo.attributes.color.array;
@@ -363,9 +396,15 @@ export function createWorld({ three, track, opts = {} }) {
       pos[i + 1] = groundHeight(x, z);
       pos[i + 2] = z;
       // parcelles agricoles (grandes cases bruitées) + nuances
-      const fx = Math.floor((x + vnoise(x * 0.01, z * 0.01) * 60) / 140);
-      const fz = Math.floor((z + vnoise(z * 0.01, x * 0.01) * 60) / 220);
-      const base = regions.tint(x, z) || fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
+      track.locate(x, z, LOC);
+      const cl = track.landAt(LOC.u, LOC.lat);
+      let base = landCols[cl];
+      if (!base) {
+        // champs : grandes parcelles bruitées, orientées le long de la voie
+        const fx = Math.floor((LOC.lat + vnoise(x * 0.01, z * 0.01) * 60) / 160);
+        const fz = Math.floor((LOC.u + vnoise(z * 0.01, x * 0.01) * 60) / 230);
+        base = fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
+      }
       const v = 0.85 + vnoise(x * 0.05, z * 0.05) * 0.3;
       col[i] = base.r * v * 3.0;
       col[i + 1] = base.g * v * 3.0;
@@ -379,33 +418,121 @@ export function createWorld({ three, track, opts = {} }) {
   // ---------- Arbres et maisons ----------
   const forest = createTreeImpostors(WORLD.maxTrees);
   scene.add(forest.mesh);
-  const houseGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const roofGeo = prismGeometry();
-  const houses = new THREE.InstancedMesh(houseGeo, M.brick, WORLD.maxHouses);
-  const roofs = new THREE.InstancedMesh(roofGeo, M.roof, WORLD.maxHouses);
-  // façades (fenêtres, porte) sur les 4 murs, cheminées, voitures garées
-  const facadeGeo = mergeGeometries([
-    new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2).translate(0.505, 0.5, 0),
-    new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(-0.505, 0.5, 0),
-    new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0.505),
-    new THREE.PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, -0.505),
-  ]);
-  const facadeMat = new THREE.MeshStandardMaterial({ map: facadeTexture(), transparent: false, alphaTest: 0.5, roughness: 0.4, metalness: 0.1 });
-  const facades = new THREE.InstancedMesh(facadeGeo, facadeMat, WORLD.maxHouses);
-  const chimneys = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 2.2, 0.7).translate(0, 1.1, 0), M.brick, WORLD.maxHouses);
-  const parked = new THREE.InstancedMesh(carGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.4 }), WORLD.maxHouses);
-  for (let i = 0; i < WORLD.maxHouses; i++) parked.setColorAt(i, tmpC.set(CAR_COLORS[i % CAR_COLORS.length]));
-  const BRICKS = ['#ffffff', '#f2d6c4', '#d9b8a0', '#ffffff', '#f6efe6', '#c99c84'].map((c) => new THREE.Color(c));
-  const ROOFS = ['#ffffff', '#5a5f66', '#ffffff', '#8a5a48', '#4a4d52'].map((c) => new THREE.Color(c));
-  for (let i = 0; i < WORLD.maxHouses; i++) {
-    houses.setColorAt(i, BRICKS[i % BRICKS.length]);
-    roofs.setColorAt(i, ROOFS[(i * 7) % ROOFS.length]);
-  }
-  for (const m of [houses, roofs, facades, chimneys, parked]) {
-    m.frustumCulled = false;
-    m.castShadow = m === houses || m === roofs;
-    m.receiveShadow = true;
-    scene.add(m);
+  const STATION_ROOF = prismGeometry();
+  // Bâtiments réels (OpenStreetMap) : murs, toits à deux pans (maisons, églises), toits plats (halls, immeubles)
+  const buildings = (() => {
+    const B = line.arr.buildings; // [u, x, z, largeur, profondeur, angle, hauteur, type + remplissage/2]
+    const NB = B.length / 8;
+    const MAXB = opts.low ? 1600 : WORLD.maxHouses;
+    const lat = new Float32Array(NB);
+    const skip = new Uint8Array(NB);
+    const lm = line.landmarks.filter((l) => l.type === 'cathedral' || l.type === 'belfry');
+    for (let i = 0; i < NB; i++) {
+      track.locate(B[i * 8 + 1], B[i * 8 + 2], LOC);
+      lat[i] = LOC.lat;
+      for (const l of lm) if (Math.hypot(B[i * 8 + 1] - l.x, B[i * 8 + 2] - l.z) < (l.type === 'cathedral' ? 75 : 30)) skip[i] = 1;
+    }
+    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const walls = new THREE.InstancedMesh(box, M.brick, MAXB);
+    const halls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0.25 }), MAXB);
+    const roofs = new THREE.InstancedMesh(prismGeometry(), M.roof, MAXB);
+    const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 1).translate(0, 0.175, 0), new THREE.MeshStandardMaterial({ color: '#4a4b4d', roughness: 0.95 }), MAXB);
+    const facadeGeo = mergeGeometries([
+      new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2).translate(0.505, 0.5, 0),
+      new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(-0.505, 0.5, 0),
+      new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0.505),
+      new THREE.PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, -0.505),
+    ]);
+    const facades = new THREE.InstancedMesh(facadeGeo, new THREE.MeshStandardMaterial({ map: facadeTexture(), alphaTest: 0.5, roughness: 0.4, metalness: 0.1 }), MAXB);
+    const chimneys = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 2.2, 0.7).translate(0, 1.1, 0), M.brick, MAXB);
+    const BRICKS = ['#ffffff', '#f2d6c4', '#d9b8a0', '#ffffff', '#f6efe6', '#c99c84', '#e8e0d4'].map((c) => new THREE.Color(c));
+    const ROOFS = ['#ffffff', '#5a5f66', '#ffffff', '#8a5a48', '#4a4d52'].map((c) => new THREE.Color(c));
+    const HALLS = ['#c9ccc8', '#a9b0b4', '#d8d2c0', '#8f9aa0', '#b8b0a0', '#9aa49a'].map((c) => new THREE.Color(c));
+    for (let i = 0; i < MAXB; i++) {
+      walls.setColorAt(i, BRICKS[i % BRICKS.length]);
+      roofs.setColorAt(i, ROOFS[(i * 7) % ROOFS.length]);
+      halls.setColorAt(i, HALLS[(i * 5) % HALLS.length]);
+    }
+    const all = [walls, halls, roofs, caps, facades, chimneys];
+    for (const m of all) {
+      m.frustumCulled = false;
+      m.castShadow = m !== facades && m !== chimneys;
+      m.receiveShadow = true;
+      m.count = 0;
+      scene.add(m);
+    }
+    // premier bâtiment dont u >= v (recherche dichotomique)
+    function first(v) {
+      let lo = 0, hi = NB;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (B[mid * 8] < v) lo = mid + 1; else hi = mid; }
+      return lo;
+    }
+    const n = { w: 0, h: 0, r: 0, c: 0, f: 0, k: 0 };
+    function update(camU, stations) {
+      n.w = n.h = n.r = n.c = n.f = n.k = 0;
+      const i0 = first(camU - 160);
+      const i1 = first(camU + WORLD.buildAhead);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = i0; i < i1; i++) {
+          if (skip[i]) continue;
+          const al = Math.abs(lat[i]);
+          if ((pass === 0) !== (al < 260)) continue;
+          if (n.w + n.h >= MAXB) break;
+          const u = B[i * 8];
+          if (al < 12) continue;
+          if (al < 30 && stations.some((s) => u > s - 260 && u < s + 80)) continue;
+          const x = B[i * 8 + 1];
+          const z = B[i * 8 + 2];
+          const w = B[i * 8 + 3];
+          const dep = B[i * 8 + 4];
+          const kf = B[i * 8 + 7];
+          const kind = Math.floor(kf);
+          const hh = B[i * 8 + 6];
+          const y = groundHeight(x, z) - 0.4;
+          tmpQ.setFromAxisAngle(UP, -B[i * 8 + 5]);
+          const big = kind === 2 || kind === 5 || w * dep > 450;
+          if (kind === 2) {
+            halls.setMatrixAt(n.h++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
+            caps.setMatrixAt(n.c++, tmpM.compose(tmpP.set(x, y + hh, z), tmpQ, tmpS.set(w * 1.01, 1, dep * 1.01)));
+            continue;
+          }
+          walls.setMatrixAt(n.w++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
+          if (w < 26 && dep < 26 && kind !== 3) facades.setMatrixAt(n.f++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
+          if (big || kind === 4) {
+            caps.setMatrixAt(n.c++, tmpM.compose(tmpP.set(x, y + hh, z), tmpQ, tmpS.set(w * 1.01, 1, dep * 1.01)));
+            continue;
+          }
+          // toit à deux pans, faîte dans le sens de la plus grande longueur
+          const along = w > dep;
+          const rq = along ? tmpQ2.copy(tmpQ).multiply(QY90) : tmpQ;
+          const rw = along ? dep : w;
+          const rd = along ? w : dep;
+          const rh = kind === 3 ? rw * 0.9 : Math.min(4.2, rw * 0.42);
+          roofs.setMatrixAt(n.r++, tmpM.compose(tmpP.set(x, y + hh, z), rq, tmpS.set(rw * 1.06, rh, rd * 1.04)));
+          if (kind === 0 && hash2(i, 7) < 0.7) {
+            tmpP.set((hash2(i, 3) - 0.5) * rw * 0.5, hh + rh * 0.45, rd * 0.3).applyQuaternion(rq);
+            chimneys.setMatrixAt(n.k++, tmpM.compose(tmpP.set(x + tmpP.x, y + tmpP.y, z + tmpP.z), rq, ONE));
+          }
+        }
+      }
+      walls.count = n.w; halls.count = n.h; roofs.count = n.r; caps.count = n.c; facades.count = n.f; chimneys.count = n.k;
+      for (const m of all) m.instanceMatrix.needsUpdate = true;
+    }
+    return { update, count: () => n.w + n.h };
+  })();
+
+  // Eau réelle (canal Nimy-Blaton, Haine, étangs, Escaut) : un seul maillage, préparé hors ligne
+  {
+    const W = line.arr.water;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(W), 3));
+    const nrm = new Float32Array(W.length);
+    for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#1b2d36', roughness: 0.22, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide }));
+    water.receiveShadow = true;
+    water.frustumCulled = false;
+    scene.add(water);
   }
 
   const decor = createDecor({ scene, track, groundHeight, grass: M.bank, opts });
@@ -414,12 +541,14 @@ export function createWorld({ three, track, opts = {} }) {
     for (const s of stationsForDecor) if (u > s - 280 && u < s + 60) return true;
     return false;
   }
-  function nearStationTown(u) {
-    for (const s of stationsForDecor) if (u > s - 500 && u < s + 250) return true;
-    return false;
-  }
 
-  function updateDecor(cx, cz, camZ) {
+  const TREE_DENS = [];
+  TREE_DENS[CLS.field] = 0.02; TREE_DENS[CLS.farmland] = 0.008; TREE_DENS[CLS.meadow] = 0.08;
+  TREE_DENS[CLS.forest] = 0.9; TREE_DENS[CLS.scrub] = 0.4; TREE_DENS[CLS.wetland] = 0.22;
+  TREE_DENS[CLS.residential] = 0.1; TREE_DENS[CLS.orchard] = 0.55; TREE_DENS[CLS.cemetery] = 0.18;
+  TREE_DENS[CLS.spoil] = 0.12; TREE_DENS[CLS.water] = 0; TREE_DENS[CLS.road] = 0; TREE_DENS[CLS.rail] = 0;
+  TREE_DENS[CLS.industrial] = 0.015; TREE_DENS[CLS.quarry] = 0.01;
+  function updateDecor(cx, cz, camU) {
     let nl = 0;
     let nh = 0;
     const C = WORLD.treeCell;
@@ -433,71 +562,22 @@ export function createWorld({ three, track, opts = {} }) {
         const h = hash2(gx, gz);
         const x = (gx + hash2(gz, gx + 9)) * C;
         const z = (gz + hash2(gx + 3, gz - 5)) * C;
-        if (z > camZ + 150) continue; // loin derrière le train : inutile
-        const u = -z;
-        const d = Math.abs(x - track.X(u));
-        if (d < 20 || decor.onRoad(u) || regions.blocked(x, z, hash2(gz * 3, gx * 17))) continue;
-        const wood = fbm(x * 0.004 + 50, z * 0.004 - 20);
-        const zone = regions.zoneAt(u);
-        // corons du Borinage, faubourgs de Tournai : maisons en rangées le long de la ligne
-        const rows = (zone === 'borinage' && d < 340 && wood < 0.62) || (zone === 'ville' && d < 420);
-        const town = (nearStationTown(u) && d < 220) || rows;
-        // maisons : autour des gares, et quelques fermes isolées
-        if ((town && h < 0.12 && d > (nearStation(u) ? 48 : 24)) || (h < 0.006 && d > 40)) {
-          if (nh < WORLD.maxHouses) {
-            const w = rows ? 5.2 + hash2(gx * 7, gz) * 1.6 : 7 + hash2(gx * 7, gz) * 5;
-            const dep = rows ? 9 : 8 + hash2(gx, gz * 7) * 4;
-            const hh = rows ? 6.2 + hash2(gx + 1, gz + 2) * 1.5 : 5.5 + hash2(gx + 1, gz + 2) * 3;
-            const y = groundHeight(x, z);
-            track.frame(u, F);
-            tmpQ.setFromAxisAngle(UP, F.yaw + (rows || hash2(gx, gz + 1) < 0.7 ? 0 : Math.PI / 2));
-            tmpM.compose(tmpP.set(x, y - 0.3, z), tmpQ, tmpS.set(w, hh, dep));
-            houses.setMatrixAt(nh, tmpM);
-            tmpM.compose(tmpP.set(x, y - 0.3 + hh, z), tmpQ, tmpS.set(w * 1.06, 3.4, dep * 1.08));
-            roofs.setMatrixAt(nh, tmpM);
-            tmpM.compose(tmpP.set(x, y - 0.3, z), tmpQ, tmpS.set(w, hh, dep));
-            facades.setMatrixAt(nh, tmpM);
-            // cheminée sur un pan du toit
-            const cs = hash2(gx + 5, gz * 3) < 0.5 ? 1 : -1;
-            tmpP.set(cs * w * 0.22, hh + 0.9, dep * 0.25).applyQuaternion(tmpQ);
-            tmpM.compose(tmpP.set(x + tmpP.x, y - 0.3 + tmpP.y, z + tmpP.z), tmpQ, tmpS.set(1, 1, 1));
-            chimneys.setMatrixAt(nh, tmpM);
-            // voiture garée devant (une maison sur deux)
-            if (hash2(gx * 13, gz + 7) < 0.55) {
-              tmpP.set(w * 0.5 + 2.2, 0, (hash2(gx, gz + 11) - 0.5) * dep * 0.6).applyQuaternion(tmpQ);
-              tmpM.compose(tmpP.set(x + tmpP.x, groundHeight(x + tmpP.x, z + tmpP.z) - 0.05, z + tmpP.z), tmpQ, tmpS.set(1, 1, 1));
-            } else tmpM.makeScale(0, 0, 0);
-            parked.setMatrixAt(nh, tmpM);
-            nh++;
-          }
-          continue;
-        }
+        track.locate(x, z, LOC);
+        const u = LOC.u;
+        const d = LOC.d;
+        if (u < camU - 150 || d < 20 || decor.onRoad(u) || regions.blocked(x, z)) continue;
+        const cl = track.landAt(u, LOC.lat);
         if (nearStation(u) && d < 40) continue;
-        const dens = 0.06 + smooth(0.52, 0.7, wood) * 0.85;
+        const dens = TREE_DENS[cl] ?? 0.02;
         if (h > dens) continue;
         const y = groundHeight(x, z);
-        const conifer = hash2(gx * 11, gz * 13) < 0.22;
+        const conifer = hash2(gx * 11, gz * 13) < (cl === CLS.forest ? 0.3 : 0.12);
         if (nl >= WORLD.maxTrees) continue;
         const ess = forest.pick(conifer ? ESSENCES.conifere : ESSENCES.feuillu, hash2(gx * 5, gz));
         forest.set(nl++, x, y, z, ess, hash2(gx * 3, gz * 5), h * 40, 0.95 + hash2(gz, gx * 7) * 0.15);
       }
     }
-    // peupliers le long du canal et de l'Escaut
-    regions.banks(-camZ - 200, -camZ + 1500, 17, (u, lat) => {
-      if (nl >= WORLD.maxTrees) return;
-      track.frame(u, F);
-      const x = F.x + F.rx * lat;
-      const z = F.z + F.rz * lat;
-      const hh = hash2(Math.round(u), Math.round(lat));
-      if (hh < 0.15) return;
-      const ess = forest.pick(hh < 0.6 ? ESSENCES.conifere : ESSENCES.feuillu, hh);
-      forest.set(nl++, x, groundHeight(x, z), z, ess, hh, hh * 40, 1);
-    });
     forest.commit(nl);
-    for (const m of [houses, roofs, facades, chimneys, parked]) {
-      m.count = nh;
-      m.instanceMatrix.needsUpdate = true;
-    }
   }
 
   // ---------- Signaux lumineux (pool) ----------
@@ -693,7 +773,7 @@ export function createWorld({ three, track, opts = {} }) {
     // bâtiment de gare
     const building = new THREE.Mesh(shelterGeo.building, M.bigBrick);
     building.castShadow = true;
-    const broof = new THREE.Mesh(roofGeo, M.roof);
+    const broof = new THREE.Mesh(STATION_ROOF, M.roof);
     g.add(building, broof);
     g.visible = false;
     scene.add(g);
@@ -848,7 +928,7 @@ export function createWorld({ three, track, opts = {} }) {
     weather = k;
     scene.fog.color.lerpColors(fogSun, fogRain, k);
     scene.fog.near = 250 - 200 * k;
-    scene.fog.far = 2200 - 1500 * k;
+    scene.fog.far = WORLD.fogFar - (WORLD.fogFar - 700) * k;
     scene.background = k > 0.5 ? scene.fog.color : skyTex;
     sun.intensity = 2.8 * (1 - 0.8 * k);
     hemi.intensity = 1.5 * (1 - 0.25 * k);
@@ -883,12 +963,13 @@ export function createWorld({ three, track, opts = {} }) {
     }
     regions.update(Math.min(dt, 0.1), camU, lastShift - WORLD.behind, WORLD.behind + WORLD.ahead, false, groundHeight);
     track.frame(camU, F);
-    const tx = Math.round(F.x / WORLD.terrainSnap) * WORLD.terrainSnap;
-    const tz = Math.round((F.z - WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
+    const tx = Math.round((F.x + F.fx * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
+    const tz = Math.round((F.z + F.fz * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
     if (tx !== lastTerrain.x || tz !== lastTerrain.z) {
       lastTerrain = { x: tx, z: tz };
       updateTerrain(tx, tz);
-      updateDecor(F.x, F.z - 350, F.z);
+      updateDecor(F.x + F.fx * 350, F.z + F.fz * 350, camU);
+      buildings.update(camU, stationsForDecor);
     }
 
     // Signaux visibles
