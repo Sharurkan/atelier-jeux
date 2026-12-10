@@ -5,7 +5,8 @@ import { THREE } from '@kit/three.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { asphaltTexture, barrierTexture } from './textures.js';
 
-export const TRACK2 = -4.5; // entraxe de la 2e voie (à gauche)
+export const TRACK2 = 4.5; // entraxe de la 2e voie : à droite (en Belgique, les trains roulent à gauche)
+export const SIDE2 = Math.sign(TRACK2);
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -152,7 +153,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     bridges = [];
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }
     for (const v of bridgePool) { v.ref = null; v.group.visible = false; }
-    const st = route.stations;
+    const st = route.allStations || route.stations;
     if (!st.length) return;
     const r = seeded(1234 + Math.round(st[0].u));
     const real = track.line && track.line.crossings.length ? track.line.crossings : null;
@@ -253,8 +254,8 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     return g;
   }
   const APPROACH = [
-    { s: 5.6, t: 3.9, face: 1 },
-    { s: TRACK2 - 5.6, t: -3.9, face: -1 },
+    { s: -SIDE2 * 5.6, t: 3.9, face: -SIDE2 },
+    { s: TRACK2 + SIDE2 * 5.6, t: -3.9, face: SIDE2 },
   ];
   for (const A of APPROACH) {
     lampGeoA.push(lampDisc(A.s, 2.3, -A.t - 0.3, A.face));

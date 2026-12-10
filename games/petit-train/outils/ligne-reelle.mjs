@@ -2,7 +2,7 @@
 //   ../assets/ligne.json (en-tête, gares, limitations, repères)  +  ../assets/ligne.bin (tableaux binaires)
 // Usage : node ligne-reelle.mjs     (lit outils/brut/voie.json, bloc*.json, N50E00x.hgt)
 import fs from 'node:fs';
-import { track as T } from './trace.mjs';
+import { track as T, refine } from './trace.mjs';
 
 const OUT = new URL('../assets/', import.meta.url);
 const { KX, KY, LAT0, LON0 } = T;
@@ -362,6 +362,90 @@ for (const n of nodes) {
 const mons = stations[0];
 if (mons.u != null) landmarks.push({ type: 'footbridge', u: mons.u + 40, lat: 0 });
 
+// ---------- Voies et quais des gares (OSM) ----------
+const TRACK2 = 4.5; // circulation à gauche : l'autre voie principale est à droite (vérifié ci-dessous)
+const pathE = refine.pathEdges || new Set();
+// côté de l'autre voie principale le long du parcours
+const sideVotes = { left: 0, right: 0 };
+const segs = []; // voies annexes : x1, z1, x2, z2
+for (const w of ways) {
+  if (w.tags.railway !== 'rail' || !w.geometry) continue;
+  const pts = W(w.geometry);
+  for (let i = 1; i < pts.length; i++) {
+    if (pathE.has(w.nodes[i - 1] + ':' + w.nodes[i])) continue;
+    const [x1, z1] = pts[i - 1], [x2, z2] = pts[i]; const L = Math.hypot(x2 - x1, z2 - z1); const n = Math.max(1, Math.ceil(L / 8));
+    for (let k = 0; k < n; k++) {
+      const ax = x1 + ((x2 - x1) * k) / n, az = z1 + ((z2 - z1) * k) / n, bx = x1 + ((x2 - x1) * (k + 1)) / n, bz = z1 + ((z2 - z1) * (k + 1)) / n;
+      const A = locate((ax + bx) / 2, (az + bz) / 2);
+      if (Math.abs(A.lat) > 200 || A.u < 50) continue;
+      if (Math.abs(A.lat) > 3 && Math.abs(A.lat) < 6.5 && w.tags.usage === 'main') { if (A.lat > 0) sideVotes.right++; else sideVotes.left++; }
+      if (Math.abs(A.lat) < 2.4 || Math.abs(A.lat - TRACK2) < 2.4) continue; // notre voie ou la 2e voie déjà dessinée
+      segs.push(ax, az, bx, bz, A.u);
+    }
+  }
+}
+// Quais OSM : dalles (polygones triangulés, ou lignes élargies à 3,4 m), numéros
+const platTris = []; const platSigns = [];
+const PH = 1.45;
+for (const w of ways) {
+  if (!(w.tags.railway === 'platform' || w.tags.public_transport === 'platform') || !w.geometry) continue;
+  let pts = W(w.geometry);
+  const c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
+  const Lc = locate(c[0], c[1]); if (Math.abs(Lc.lat) > 150) continue;
+  const closed = w.nodes[0] === w.nodes[w.nodes.length - 1] && pts.length > 3;
+  let poly;
+  if (closed) poly = pts;
+  else {
+    // ligne : on l'élargit de 1,7 m de chaque côté
+    const Lf = [], Rt = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / l * 1.7, nz = (b[0] - a[0]) / l * 1.7;
+      Lf.push([pts[i][0] + nx, pts[i][1] + nz]); Rt.push([pts[i][0] - nx, pts[i][1] - nz]);
+    }
+    poly = Lf.concat(Rt.reverse()); poly.push(poly[0]);
+  }
+  const s = simplifyClosed(poly, 0.3);
+  for (const [x, z] of earcut(s)) platTris.push(x, PH, z);
+  // bordures (murs verticaux)
+  for (let i = 1; i < s.length; i++) {
+    const [x1, z1] = s[i - 1], [x2, z2] = s[i];
+    platTris.push(x1, 0, z1, x2, 0, z2, x2, PH, z2, x1, 0, z1, x2, PH, z2, x1, PH, z1);
+  }
+  if (w.tags.ref) {
+    // panneau de numéro de voie au milieu du quai
+    platSigns.push({ x: +c[0].toFixed(1), z: +c[1].toFixed(1), u: Math.round(Lc.u), ref: String(w.tags.ref).replace(/;/g, ' – ') });
+  }
+}
+// Repère d'arrêt et côté du quai pour chaque gare : quai OSM le plus proche de notre voie
+for (const st of stations) {
+  if (st.u == null) continue;
+  let best = null;
+  for (let i = 0; i < platTris.length; i += 3) {
+    if (platTris[i + 1] !== PH) continue;
+    const L = locate(platTris[i], platTris[i + 2]);
+    if (Math.abs(L.u - st.u) > 350 || Math.abs(L.lat) > 8 || Math.abs(L.lat) < 1) continue;
+    if (!best || Math.abs(L.lat) < Math.abs(best.lat)) best = { lat: L.lat };
+  }
+  if (best) {
+    st.side = Math.sign(best.lat); st.edge = +Math.abs(best.lat).toFixed(2);
+    // bout avant du quai côté départ : u max des points du quai adjacent
+    let hi = -1e9, lo = 1e9;
+    for (let i = 0; i < platTris.length; i += 3) { if (platTris[i + 1] !== PH) continue; const L = locate(platTris[i], platTris[i + 2]); if (Math.abs(L.u - st.u) < 350 && Math.sign(L.lat) === st.side && Math.abs(L.lat) < 9) { hi = Math.max(hi, L.u); lo = Math.min(lo, L.u); } }
+    if (hi > lo + 60) { st.platform = [Math.round(lo), Math.round(hi)]; st.u = Math.round(hi - 12); }
+  } else { st.side = 1; st.edge = 1.66; }
+  const R = refine.stations.find((r) => r.name.replace('œ', 'oe') === st.name);
+  if (R) { st.quai = R.quai; st.quaiSource = R.how; }
+}
+// aiguillages franchis : limitation 40 km/h sur 120 m
+const swU = [];
+for (const id of refine.switchNodes || []) {
+  const p = T.nodePos?.get(id); if (!p) continue;
+  const [x, z] = toW(p[0], p[1]); const L = locate(x, z); if (Math.abs(L.lat) < 3) swU.push(Math.round(L.u));
+}
+swU.sort((a, b) => a - b);
+console.log('côté autre voie', sideVotes, 'voies annexes', segs.length / 5, 'quais', platTris.length / 9, 'aiguillages', swU);
+
 // ---------- Écriture ----------
 const parts = [];
 let off = 0;
@@ -372,11 +456,12 @@ bld.forEach((b, i) => bArr.set([b.u, b.x, b.z, b.w, b.d, b.ang, b.h, b.kind + b.
 const index = [
   add('track', trackArr), add('profile', prof), add('relief', relief), add('land', land),
   add('water', new Float32Array(waterTris)), add('buildings', bArr),
+  add('sidings', new Float32Array(segs)), add('platforms', new Float32Array(platTris)),
 ];
 const head = {
   source: '© les contributeurs OpenStreetMap (ODbL) ; relief SRTM (NASA, domaine public)',
   step: STEP, n: NP, u0: U0, profStep: PROF_STEP, relief: RG, land: LG, classes: CL,
-  stations, limits, crossings: pnU, landmarks, index,
+  stations, limits, crossings: pnU, landmarks, index, switches: swU, platSigns, track2: TRACK2,
   rot: { fe, fn }, origin: { lat: LAT0, lon: LON0 },
 };
 fs.writeFileSync(new URL('ligne.bin', OUT), Buffer.concat(parts));

@@ -174,7 +174,7 @@ export function createRegions({ scene, track, line }) {
   const COL = { terril: new THREE.Color('#3e3c36'), pit: new THREE.Color('#d6d2c4'), bank: new THREE.Color('#5d6f3c') };
 
   function setRoute(route) {
-    const S = route.stations;
+    const S = route.allStations || route.stations;
     zones = [];
     terrils = []; hills = []; ponds = []; pits = []; ways = []; sites = [];
     if (!S.length) return;

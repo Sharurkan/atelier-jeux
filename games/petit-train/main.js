@@ -34,6 +34,7 @@ const TUNING = {
   stopTol: 2, // m : tolérance au repère d'arrêt
   stopPerfect: 0.5,
   dwell: 18, // s portes ouvertes
+  passSpeed: 100, // km/h en traversant une gare sans arrêt
   vaDelay: 55, // s sans action avant l'alerte de veille
   vaGrace: 5,
   overspeedTol: 3, // km/h
@@ -71,6 +72,15 @@ const LINE = [
   { name: 'Antoing', km: 40.0, zone: 'escaut' },
   { name: 'Tournai', km: 45.5, zone: 'ville', big: true },
 ];
+
+// Dessertes réelles (horaire iRail des trains Mons -> Tournai) : P = omnibus de pointe (12 gares),
+// L = omnibus (8 gares), IC = InterCity (3 gares)
+const PRESETS = {
+  P: LINE.map((l) => l.name),
+  L: ['Mons', 'Jemappes', 'Quaregnon', 'Saint-Ghislain', 'Blaton', 'Péruwelz', 'Antoing', 'Tournai'],
+  IC: ['Mons', 'Saint-Ghislain', 'Tournai'],
+};
+const PRESET_LABEL = { P: 'Omnibus P · 12 gares', L: 'Train L · 8 gares', IC: 'IC direct · 3 gares' };
 
 // ---------- Mise en place ----------
 const three = createThree({ background: '#c3cfd8', fog: [250, 2200], fov: 62, near: 0.04, far: 4000 });
@@ -145,7 +155,7 @@ for (const m of [bodies, heads, legs]) {
   m.castShadow = true;
   scene.add(m);
 }
-const people = Array.from({ length: PEOPLE }, () => ({ on: false, u: 0, lat: 0, mode: 'wait', path: 0, walk: 0, h: 1, yaw: 0 }));
+const people = Array.from({ length: PEOPLE }, () => ({ on: false, u: 0, lat: 0, side: 1, mode: 'wait', path: 0, walk: 0, h: 1, yaw: 0 }));
 
 // ---------- État ----------
 const SAVE_KEY = 'save';
@@ -154,6 +164,9 @@ const saved = Object.assign(
   params.test ? {} : store.get(SAVE_KEY, {}),
 );
 if (params.get('argent')) saved.money = Number(params.get('argent')) || 0;
+const STOPS_KEY = 'arrets';
+let stops = new Set(PRESETS[params.get('arrets')] || (params.test ? PRESETS.P : store.get(STOPS_KEY, PRESETS.L)));
+if ([...stops].filter((n) => PRESETS.P.includes(n)).length < 2) stops = new Set(PRESETS.L);
 
 const game = {
   mode: 'title', // title | play | over | depot
@@ -206,26 +219,17 @@ const mass = () => TUNING.massBase + (game.cars - 2) * TUNING.massPerCar;
 
 // ---------- Ligne et horaire ----------
 function buildRoute() {
-  const r = { stations: [], signals: [], limits: [] };
-  const n = LINE.length;
-  for (let i = 0; i < n; i++) {
+  const r = { stations: [], allStations: [], signals: [], limits: [] };
+  for (let i = 0; i < LINE.length; i++) {
     const L = LINE[i];
     const real = lineData.stations.find((s) => s.name === L.name);
     const u = real && real.u != null ? real.u : lineData.u0 + L.km * 1000;
-    r.stations.push({ u, name: L.name, zone: L.zone, big: !!L.big, arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: i, boardT: 0, beeped: false });
+    r.allStations.push({ u, name: L.name, zone: L.zone, big: !!L.big, side: real?.side || 1, quai: real?.quai || '1', arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: 0, boardT: 0, beeped: false });
   }
-  // Horaire : vitesse moyenne de référence, un peu plus serrée à chaque service
-  const ref = (86 - Math.min(8, game.services * 1.5)) / 3.6;
-  let t = TUNING.startClock + 40;
-  r.stations[0].dep = t;
-  for (let i = 1; i < n; i++) {
-    const d = r.stations[i].u - r.stations[i - 1].u;
-    t += d / ref + 40;
-    t = Math.ceil(t / 30) * 30;
-    r.stations[i].arr = t;
-    t += TUNING.dwell + 22;
-    r.stations[i].dep = t;
-  }
+  // gares desservies (choisies au départ) ; les autres se traversent sans arrêt
+  r.stations = r.allStations.filter((s) => stops.has(s.name));
+  r.stations.forEach((s, i) => { s.idx = i; });
+  const n = r.stations.length;
   // Limitations : selon le rayon de courbe (zones de 200 m)
   const end = r.stations[n - 1].u + 400;
   let last = -1;
@@ -237,12 +241,31 @@ function buildRoute() {
     let real = TUNING.lineSpeed;
     for (const l of lineData.limits) if (l.u <= zu + 200) real = l.kmh;
     kmh = Math.min(kmh, Math.max(40, real));
+    // aiguillages réels franchis (changement de voie) : 40 km/h
+    for (const s of lineData.switches) if (zu + 200 > s - 150 && zu < s + 60) kmh = Math.min(kmh, 40);
     // grandes gares : vitesse réduite aux abords (aiguillages)
-    for (const st of r.stations) if (st.big && zu > st.u - 900 && zu < st.u + 500) kmh = Math.min(kmh, TUNING.stationSpeed);
+    for (const st of r.allStations) if (st.big && zu > st.u - 900 && zu < st.u + 500) kmh = Math.min(kmh, TUNING.stationSpeed);
+    // gare traversée sans arrêt : 100 km/h le long du quai
+    for (const st of r.allStations) if (!stops.has(st.name) && zu > st.u - 500 && zu < st.u + 100) kmh = Math.min(kmh, TUNING.passSpeed);
     if (kmh !== last) {
       r.limits.push({ u: zu, kmh });
       last = kmh;
     }
+  }
+  // Horaire : temps de parcours tiré des limitations (90 % de la limite), + démarrage et freinage,
+  // un peu plus serré à chaque service
+  const marge = 0.9 + Math.min(0.06, game.services * 0.012);
+  const lim = (u) => { let k = TUNING.lineSpeed; for (const l of r.limits) { if (l.u > u) break; k = l.kmh; } return k; };
+  let t = TUNING.startClock + 40;
+  r.stations[0].dep = t;
+  for (let i = 1; i < n; i++) {
+    let run = 0;
+    for (let u = r.stations[i - 1].u; u < r.stations[i].u; u += 50) run += 50 / ((Math.min(lim(u), TUNING.lineSpeed) * marge) / 3.6);
+    t += run + 45;
+    t = Math.ceil(t / 30) * 30;
+    r.stations[i].arr = t;
+    t += TUNING.dwell + 22;
+    r.stations[i].dep = t;
   }
   // Signaux : signal de sortie de chaque gare + cantons
   for (let i = 0; i < n; i++) {
@@ -256,6 +279,11 @@ function buildRoute() {
       r.signals.push({ u: su, kind: 'block', aspect: 'green', red, clearIn: rng.range(18, 40), timer: -1 });
       su += rng.range(TUNING.signalGap[0], TUNING.signalGap[1]);
     }
+  }
+  // gares traversées : signal de sortie ouvert (vert ou jaune selon la suite)
+  for (const st of r.allStations) if (!stops.has(st.name) && st.u > r.stations[0].u && st.u < r.stations[n - 1].u) {
+    for (let k = r.signals.length - 1; k >= 0; k--) if (r.signals[k].kind === 'block' && Math.abs(r.signals[k].u - st.u - 30) < 400) r.signals.splice(k, 1);
+    r.signals.push({ u: st.u + 30, kind: 'block', aspect: 'green', red: false, clearIn: 0, timer: -1 });
   }
   r.signals.sort((a, b) => a.u - b.u);
   return r;
@@ -314,6 +342,7 @@ function placeWaiting(st) {
     p.mode = 'wait';
     p.u = st.u - 4 - rng.range(0, 70);
     p.lat = 2.9 + rng.range(0, 2.8);
+    p.side = st.side || 1;
     p.h = rng.range(0.92, 1.08);
     p.yaw = rng.range(-0.6, 0.6);
     p.walk = 0;
@@ -400,7 +429,7 @@ function start() {
   }
   if (gare >= 0) {
     game.u = R.stations[1].u - gare;
-    game.v = gare > 0 ? 60 / 3.6 : 0;
+    game.v = gare > 0 ? Math.min(60, limitAt(game.u)) / 3.6 : 0;
     if (gare === 0) game.notch = -6;
     game.look.yaw = params.num('regard', 0);
   } else if (rouge >= 0) {
@@ -761,6 +790,7 @@ function openDoors(st) {
     p.path = 0;
     p.u = st.u - 8 - i * 4.5;
     p.lat = 1.95;
+    p.side = st.side || 1;
     p.h = rng.range(0.92, 1.08);
     p.walk = i * 0.7;
   }
@@ -842,6 +872,38 @@ const UPGRADES = [
   { id: 'brakes', title: 'Freins', text: 'Serrage plus rapide, freinage plus fort', max: 4, base: 0, cost: (l) => 100 + l * 80 },
   { id: 'cars', title: 'Voiture supplémentaire', text: `+${TUNING.seatsPerCar} places, rame plus lourde`, max: 5, base: 2, cost: (l) => 250 + (l - 2) * 150 },
 ];
+// Choix des arrêts : préréglages (dessertes réelles) ou cases à cocher
+function presetOf() {
+  for (const k of Object.keys(PRESETS)) if (PRESETS[k].length === stops.size && PRESETS[k].every((s) => stops.has(s))) return k;
+  return null;
+}
+function mountStops(root) {
+  const slot = root && root.querySelector('.pt-stops-slot');
+  if (!slot) return;
+  const pre = presetOf();
+  const served = LINE.filter((l) => stops.has(l.name)).map((l) => l.name);
+  slot.innerHTML = `<div class="pt-stops"><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
+    <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
+    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div></div>`;
+  slot.addEventListener('pointerdown', (e) => e.stopPropagation());
+  slot.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stops = new Set(PRESETS[b.dataset.p]);
+    saveStops(); SFX.click(); mountStops(root);
+  }));
+  slot.querySelectorAll('[data-s]').forEach((c) => c.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const name = c.dataset.s;
+    if (c.checked) stops.add(name);
+    else if (stops.size > 2) stops.delete(name);
+    saveStops(); SFX.click(); mountStops(root);
+  }));
+}
+function saveStops() {
+  if (!params.test) store.set(STOPS_KEY, [...stops]);
+  game.route = buildRoute();
+}
+
 function openDepot() {
   game.mode = 'depot';
   ui.hide();
@@ -861,7 +923,9 @@ function renderDepot(msg) {
   depotEl.innerHTML = `<div class="pt-depot-box"><h2>Dépôt</h2>
     <p class="pt-cash">Caisse : <b>${Math.round(game.money)} €</b> · Rame : ${game.cars} voitures, ${capacity()} places</p>
     <div class="pt-upgrades">${rows}</div><p class="pt-depot-msg">${msg}</p>
+    <div class="pt-stops-slot"></div>
     <button class="btn pt-go">Prendre le service suivant</button></div>`;
+  mountStops(depotEl);
   depotEl.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => buy(b.dataset.id)));
   depotEl.querySelector('.pt-go').addEventListener('click', () => {
     depotEl.classList.remove('on');
@@ -912,13 +976,13 @@ function render(alpha, delta) {
       legs.setMatrixAt(i, ZERO);
       continue;
     }
-    world.pointAt(p.u, p.lat, 1.45, tmpV);
+    world.pointAt(p.u, p.lat * p.side, 1.45, tmpV);
     track.frame(p.u, F);
     const moving = p.mode !== 'wait';
     let heading = Math.PI / 2 + p.yaw; // attente : face à la voie
     if (p.mode === 'board') heading = p.path === 0 ? Math.PI / 2 : 0;
     else if (p.mode === 'leave') heading = p.path === 0 ? -Math.PI / 2 : Math.PI;
-    tmpQ.setFromAxisAngle(UPV, F.yaw + heading);
+    tmpQ.setFromAxisAngle(UPV, F.yaw + (p.side < 0 ? -heading : heading));
     if (moving) tmpV.y += Math.abs(Math.sin(p.walk)) * 0.03;
     tmpM.compose(tmpV, tmpQ, tmpS.set(p.h, p.h, p.h));
     bodies.setMatrixAt(i, tmpM);
@@ -1025,9 +1089,10 @@ function controlsText() {
 game.route = buildRoute();
 ui.show({
   title: meta.title,
-  text: `Train régional électrique · ligne Mons – Tournai, ${LINE.length} gares<br><br>${controlsText()}<br><br>Respecte la signalisation, les limitations et l'horaire. Arrête-toi au repère (±${TUNING.stopTol} m).` +
+  text: `Train régional électrique · ligne Mons – Tournai, ${LINE.length} gares<span class="pt-stops-slot"></span><br>${controlsText()}<br><br>Respecte la signalisation, les limitations et l'horaire. Arrête-toi au repère (±${TUNING.stopTol} m).` +
     (game.services > 0 ? `<br><br>Services effectués : ${game.services} · Caisse : ${Math.round(game.money)} €` : ''),
   button: 'Prendre le service',
   onClick: start,
 });
+mountStops(document.querySelector('.panel p'));
 if (params.test && params.get('screen') !== 'title') start();

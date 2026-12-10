@@ -4,7 +4,7 @@ import { THREE } from '@kit/three.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
-import { createDecor, TRACK2 } from './decor.js';
+import { createDecor, TRACK2, SIDE2 } from './decor.js';
 import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -252,7 +252,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   // Caténaire : poteaux + consoles (instanced), fils (lignes)
   const POLES = Math.ceil((WORLD.behind + WORLD.ahead) / WORLD.poleGap) + 2;
   const poleGeo = new THREE.BoxGeometry(0.26, 8, 0.2).translate(0, 4, 0);
-  const armGeo = new THREE.BoxGeometry(8.4, 0.09, 0.09).translate(-4.2, 0, 0);
+  const armGeo = new THREE.BoxGeometry(8.4, 0.09, 0.09).translate(SIDE2 * 4.2, 0, 0);
   const braceGeo = new THREE.BoxGeometry(7.8, 0.05, 0.05).translate(-3.9, 0, 0);
   const insulatorGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6);
   const poles = new THREE.InstancedMesh(poleGeo, M.steel, POLES);
@@ -277,7 +277,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const messenger = makeLine();
   const contact2 = makeLine();
   const messenger2 = makeLine();
-  const POLE_LAT = 3.4;
+  const POLE_LAT = -SIDE2 * 3.4; // poteaux du côté opposé à la 2e voie
 
   function updateCatenary(u0) {
     const first = Math.ceil(u0 / WORLD.poleGap);
@@ -413,6 +413,107 @@ export function createWorld({ three, track, line, opts = {} }) {
     terrainGeo.attributes.position.needsUpdate = true;
     terrainGeo.attributes.color.needsUpdate = true;
     terrainGeo.computeVertexNormals();
+  }
+
+  // ---------- Voies annexes des gares (OSM) : faisceaux, voies de garage, 2e voie à quai ----------
+  const sidings = (() => {
+    const S = line.arr.sidings; // [x1, z1, x2, z2, u] par tronçon (<= 8 m)
+    const NS = S.length / 5;
+    const CH = 1500;
+    const buckets = new Map();
+    for (let i = 0; i < NS; i++) { const k = Math.floor(S[i * 5 + 4] / CH); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); }
+    // texture de voie vue de dessus : ballast + une traverse (une répétition = 0,6 m)
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 32;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#8c867c'; c.fillRect(0, 0, 64, 32);
+    for (let i = 0; i < 260; i++) { c.fillStyle = (i % 3) ? '#6f6a62' : '#a8a296'; c.fillRect((i * 37) % 64, (i * 53) % 32, 2, 2); }
+    c.fillStyle = '#5b4d40'; c.fillRect(7, 9, 50, 13);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const bedMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
+    const railMat = new THREE.MeshStandardMaterial({ color: '#9a938a', metalness: 0.7, roughness: 0.35 });
+    const chunks = new Map();
+    function build(k) {
+      const ids = buckets.get(k) || [];
+      const bed = [], buv = [], rail = [];
+      const quad = (arr, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => arr.push(ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz);
+      for (const i of ids) {
+        const x1 = S[i * 5], z1 = S[i * 5 + 1], x2 = S[i * 5 + 2], z2 = S[i * 5 + 3];
+        const L = Math.hypot(x2 - x1, z2 - z1) || 1;
+        const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
+        const y = Math.max(0, groundHeight((x1 + x2) / 2, (z1 + z2) / 2) + 0.45);
+        const w = 1.6;
+        const yb = y + 0.3;
+        // ballast + traverses (deux sens de face : visible des deux côtés)
+        quad(bed, x1 - nx * w, yb, z1 - nz * w, x1 + nx * w, yb, z1 + nz * w, x2 + nx * w, yb, z2 + nz * w, x2 - nx * w, yb, z2 - nz * w);
+        const v1 = (S[i * 5 + 4] - L / 2) / 0.6, v2 = v1 + L / 0.6;
+        buv.push(0, v1, 1, v1, 1, v2, 0, v1, 1, v2, 0, v2);
+        for (const s of [-0.7175, 0.7175]) {
+          const a = s - 0.035, b = s + 0.035, yr = yb + 0.16;
+          quad(rail, x1 + nx * a, yr, z1 + nz * a, x1 + nx * b, yr, z1 + nz * b, x2 + nx * b, yr, z2 + nz * b, x2 + nx * a, yr, z2 + nz * a);
+          quad(rail, x1 + nx * a, yb, z1 + nz * a, x1 + nx * a, yr, z1 + nz * a, x2 + nx * a, yr, z2 + nz * a, x2 + nx * a, yb, z2 + nz * a);
+          quad(rail, x1 + nx * b, yr, z1 + nz * b, x1 + nx * b, yb, z1 + nz * b, x2 + nx * b, yb, z2 + nz * b, x2 + nx * b, yr, z2 + nz * b);
+        }
+      }
+      const group = new THREE.Group();
+      if (bed.length) {
+        const gb = new THREE.BufferGeometry();
+        gb.setAttribute('position', new THREE.Float32BufferAttribute(bed, 3));
+        gb.setAttribute('uv', new THREE.Float32BufferAttribute(buv, 2));
+        const nrm = new Float32Array(bed.length); for (let j = 1; j < nrm.length; j += 3) nrm[j] = 1;
+        gb.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+        const mb = new THREE.Mesh(gb, bedMat); mb.receiveShadow = true;
+        const gr = new THREE.BufferGeometry();
+        gr.setAttribute('position', new THREE.Float32BufferAttribute(rail, 3));
+        gr.computeVertexNormals();
+        const mr = new THREE.Mesh(gr, railMat);
+        group.add(mb, mr);
+      }
+      scene.add(group);
+      return group;
+    }
+    function update(camU) {
+      const k0 = Math.floor((camU - 300) / CH), k1 = Math.floor((camU + WORLD.buildAhead + 300) / CH);
+      for (const [k, gr] of chunks) if (k < k0 || k > k1) { scene.remove(gr); gr.traverse((o) => o.geometry && o.geometry.dispose()); chunks.delete(k); }
+      for (let k = k0; k <= k1; k++) if (!chunks.has(k)) chunks.set(k, build(k));
+    }
+    return { update };
+  })();
+
+  // Quais réels (OSM), numéros de voie
+  {
+    const T = line.arr.platforms;
+    const pos = new Float32Array(T.length);
+    const uv = new Float32Array((T.length / 3) * 2);
+    for (let i = 0, j = 0; i < T.length; i += 3, j += 2) {
+      pos[i] = T[i]; pos[i + 1] = T[i + 1] > 1 ? 1.4 : -0.3; pos[i + 2] = T[i + 2];
+      uv[j] = T[i] * 0.25; uv[j + 1] = T[i + 2] * 0.25 + T[i + 1] * 0.25;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, M.platform);
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    scene.add(m);
+    const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6).translate(0, 1.3, 0);
+    const plateGeo = new THREE.PlaneGeometry(0.9, 0.62);
+    for (const s of line.platSigns) {
+      const tx = plateTexture(s.ref, { w: 192, h: 132, bg: '#1d3a6e', fg: '#ffffff', font: 'bold 84px Arial, sans-serif', border: '#ffffff' }).tex;
+      const grp = new THREE.Group();
+      const post = new THREE.Mesh(postGeo, M.darkSteel);
+      const plate = new THREE.Mesh(plateGeo, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.5, side: THREE.DoubleSide }));
+      plate.position.y = 2.75;
+      grp.add(post, plate);
+      track.frame(s.u, F);
+      grp.position.set(s.x, 1.4, s.z);
+      grp.rotation.y = F.yaw;
+      scene.add(grp);
+    }
   }
 
   // ---------- Arbres et maisons ----------
@@ -659,7 +760,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     mesh.frustumCulled = false;
     return {
       mesh,
-      build(u0, vScale = 0.2, uScale = 0.2) {
+      build(u0, vScale = 0.2, uScale = 0.2, mirror = 1) {
         let vAcc = 0;
         for (let i = 0; i < samples; i++) {
           const u = u0 + i * WORLD.step;
@@ -668,9 +769,9 @@ export function createWorld({ three, track, line, opts = {} }) {
           for (let j = 0; j < P; j++) {
             if (j > 0) vAcc += Math.hypot(profile[j][0] - profile[j - 1][0], profile[j][1] - profile[j - 1][1]);
             const k = (i * P + j) * 3;
-            pos[k] = F.x + F.rx * profile[j][0];
+            pos[k] = F.x + F.rx * profile[j][0] * mirror;
             pos[k + 1] = profile[j][1];
-            pos[k + 2] = F.z + F.rz * profile[j][0];
+            pos[k + 2] = F.z + F.rz * profile[j][0] * mirror;
             uv[(i * P + j) * 2] = vAcc * vScale;
             uv[(i * P + j) * 2 + 1] = u * uScale;
           }
@@ -701,7 +802,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     const top = makePlatformRibbon([[1.66, 0.0], [1.66, 1.43], [1.74, 1.45], [7.5, 1.45], [7.5, 0.0]], M.platform);
     const edge = makePlatformRibbon([[1.7, 1.452], [2.3, 1.452]], M.edge);
     // quai de la 2e voie (à gauche)
-    const L = TRACK2;
+    const L = -Math.abs(TRACK2); // repère d'origine : quai à droite, 2e voie à gauche (miroir à la construction)
     const top2 = makePlatformRibbon([[L - 1.66, 0.0], [L - 1.66, 1.43], [L - 1.74, 1.45], [L - 6.5, 1.45], [L - 6.5, 0.0]], M.platform);
     const edge2 = makePlatformRibbon([[L - 2.3, 1.452], [L - 1.7, 1.452]], M.edge);
     g.add(top.mesh, edge.mesh, top2.mesh, edge2.mesh);
@@ -781,25 +882,28 @@ export function createWorld({ three, track, line, opts = {} }) {
   });
 
   // Place un objet à (u, latéral, hauteur), tourné face au train si `face`
+  let MIR = 1; // miroir latéral de la gare en construction (quai à gauche : -1)
   function place(obj, u, lat, y = 0, turn = 0) {
     track.frame(u, F);
-    obj.position.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
-    obj.rotation.set(0, F.yaw + turn, 0);
+    obj.position.set(F.x + F.rx * lat * MIR, y, F.z + F.rz * lat * MIR);
+    obj.rotation.set(0, F.yaw + turn + (MIR < 0 ? Math.PI : 0), 0);
   }
 
   function buildStation(view, st) {
     const u0 = st.u - PLAT_FRONT;
     // Le quai va de u - PLAT_BACK (derrière) à u + PLAT_FRONT (devant) ; ruban construit de u+FRONT vers l'arrière
-    view.top.build(st.u - PLAT_BACK, 0.25, 0.25);
-    view.edge.build(st.u - PLAT_BACK, 1 / 0.6, 0.25);
-    view.top2.build(st.u - PLAT_BACK, 0.25, 0.25);
-    view.edge2.build(st.u - PLAT_BACK, 1 / 0.6, 0.25);
+    MIR = st.side || 1;
+    view.top.build(st.u - PLAT_BACK, 0.25, 0.25, MIR);
+    view.edge.build(st.u - PLAT_BACK, 1 / 0.6, 0.25, MIR);
+    view.top2.build(st.u - PLAT_BACK, 0.25, 0.25, MIR);
+    view.edge2.build(st.u - PLAT_BACK, 1 / 0.6, 0.25, MIR);
     void u0;
     const sp = view.parts;
     place(sp.shelters[0], st.u - 40, 4.8, 1.45);
     place(sp.shelters[1], st.u - 120, 4.8, 1.45);
-    place(sp.shelters[2], st.u - 70, TRACK2 - 4.4, 1.45, Math.PI);
-    sp.lamps.forEach((l, i) => (i < 9 ? place(l, st.u + 10 - i * 28, 6.6, 1.45) : place(l, st.u - 10 - (i - 9) * 55, TRACK2 - 5.6, 1.45, Math.PI)));
+    const T2 = -Math.abs(TRACK2);
+    place(sp.shelters[2], st.u - 70, T2 - 4.4, 1.45, Math.PI);
+    sp.lamps.forEach((l, i) => (i < 9 ? place(l, st.u + 10 - i * 28, 6.6, 1.45) : place(l, st.u - 10 - (i - 9) * 55, T2 - 5.6, 1.45, Math.PI)));
     sp.signs.forEach((s, i) => place(s, st.u - 15 - i * 85, 5.4, 1.45, Math.PI / 2));
     // le panneau est vu depuis la voie : face au côté gauche (rotation de 90°)
     place(view.marker, st.u, 2.4, 1.45);
@@ -819,6 +923,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     t.tex.needsUpdate = true;
     view.group.visible = true;
     mergeStation(view);
+    MIR = 1;
   }
 
   // Fusionne les pièces fixes d'une gare par matériau (moins de draw calls). Les originaux restent cachés
@@ -875,10 +980,11 @@ export function createWorld({ three, track, line, opts = {} }) {
     lastPropKey = '';
   }
   // matrice d'un objet posé le long de la voie : (u, latéral, hauteur), tourné de turn par rapport au cap
+  let PMIR = 1;
   function propMatrix(m, u, lat, y, turn, s = 1) {
     track.frame(u, F);
-    tmpQ.setFromEuler(tmpE.set(0, F.yaw + turn, 0));
-    return m.compose(tmpP.set(F.x + F.rx * lat, y, F.z + F.rz * lat), tmpQ, tmpS.set(s, s, s));
+    tmpQ.setFromEuler(tmpE.set(0, F.yaw + turn + (PMIR < 0 ? Math.PI : 0), 0));
+    return m.compose(tmpP.set(F.x + F.rx * lat * PMIR, y, F.z + F.rz * lat * PMIR), tmpQ, tmpS.set(s, s, s));
   }
   let lastPropKey = '';
   function rebuildProps() {
@@ -888,7 +994,8 @@ export function createWorld({ three, track, line, opts = {} }) {
     lastPropKey = key;
     const put = (name, fill) => {
       let n = 0;
-      for (const v of active) n = fill(v.ref.u, n);
+      for (const v of active) { PMIR = v.ref.side || 1; n = fill(v.ref.u, n); }
+      PMIR = 1;
       props[name].set(propMats, n);
     };
     const L = -Math.PI / 2; // face à la voie
@@ -945,7 +1052,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     if (route !== lastRoute) {
       lastRoute = route;
       regions.setRoute(route);
-      stationsForDecor = route.stations.map((s) => s.u);
+      stationsForDecor = (route.allStations || route.stations).map((s) => s.u);
       lastTerrain = { x: 1e9, z: 1e9 };
     }
     if (Math.abs(camU - lastShift) >= WORLD.shift) {
@@ -970,6 +1077,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       updateTerrain(tx, tz);
       updateDecor(F.x + F.fx * 350, F.z + F.fz * 350, camU);
       buildings.update(camU, stationsForDecor);
+      sidings.update(camU);
     }
 
     // Signaux visibles
@@ -984,7 +1092,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       view.mat.needsUpdate = true;
     });
     // Gares
-    assignPool(stationPool, route.stations, camU, buildStation, 300);
+    assignPool(stationPool, route.allStations || route.stations, camU, buildStation, 300);
     rebuildProps();
     // Horloges : aiguilles à l'heure du jeu
     const h = (clockSeconds / 3600) % 12;
