@@ -5,6 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
 import { createDecor, TRACK2, carGeometry, CAR_COLORS } from './decor.js';
+import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   ballastTexture, grassTexture, concreteTexture, platformEdgeTexture, speedSignTexture, plateTexture,
@@ -345,10 +346,11 @@ export function createWorld({ three, track, opts = {} }) {
   scene.add(terrain);
 
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
+  const regions = createRegions({ scene, track });
   function groundHeight(x, z) {
     const d = Math.abs(x - track.X(-z));
     const hills = fbm(x * 0.0016 + 13, z * 0.0016 + 7) * 70 - 25 + fbm(x * 0.006, z * 0.006) * 10;
-    return -0.55 + Math.max(-4, hills) * smooth(45, 260, d);
+    return regions.shape(x, z, -0.55 + Math.max(-4, hills) * smooth(45, 260, d));
   }
   const fieldCols = ['#5a8a34', '#68963a', '#4f8030', '#78a040', '#4a7a2e', '#86a848', '#9aa850', '#7a6646', '#a8a85a', '#5e8a36', '#63903a'].map((c) => new THREE.Color(c));
   function updateTerrain(cx, cz) {
@@ -363,7 +365,7 @@ export function createWorld({ three, track, opts = {} }) {
       // parcelles agricoles (grandes cases bruitées) + nuances
       const fx = Math.floor((x + vnoise(x * 0.01, z * 0.01) * 60) / 140);
       const fz = Math.floor((z + vnoise(z * 0.01, x * 0.01) * 60) / 220);
-      const base = fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
+      const base = regions.tint(x, z) || fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
       const v = 0.85 + vnoise(x * 0.05, z * 0.05) * 0.3;
       col[i] = base.r * v * 3.0;
       col[i + 1] = base.g * v * 3.0;
@@ -434,18 +436,21 @@ export function createWorld({ three, track, opts = {} }) {
         if (z > camZ + 150) continue; // loin derrière le train : inutile
         const u = -z;
         const d = Math.abs(x - track.X(u));
-        if (d < 20 || decor.onRoad(u)) continue;
+        if (d < 20 || decor.onRoad(u) || regions.blocked(x, z, hash2(gz * 3, gx * 17))) continue;
         const wood = fbm(x * 0.004 + 50, z * 0.004 - 20);
-        const town = nearStationTown(u) && d < 220;
+        const zone = regions.zoneAt(u);
+        // corons du Borinage, faubourgs de Tournai : maisons en rangées le long de la ligne
+        const rows = (zone === 'borinage' && d < 340 && wood < 0.62) || (zone === 'ville' && d < 420);
+        const town = (nearStationTown(u) && d < 220) || rows;
         // maisons : autour des gares, et quelques fermes isolées
         if ((town && h < 0.12 && d > (nearStation(u) ? 48 : 24)) || (h < 0.006 && d > 40)) {
           if (nh < WORLD.maxHouses) {
-            const w = 7 + hash2(gx * 7, gz) * 5;
-            const dep = 8 + hash2(gx, gz * 7) * 4;
-            const hh = 5.5 + hash2(gx + 1, gz + 2) * 3;
+            const w = rows ? 5.2 + hash2(gx * 7, gz) * 1.6 : 7 + hash2(gx * 7, gz) * 5;
+            const dep = rows ? 9 : 8 + hash2(gx, gz * 7) * 4;
+            const hh = rows ? 6.2 + hash2(gx + 1, gz + 2) * 1.5 : 5.5 + hash2(gx + 1, gz + 2) * 3;
             const y = groundHeight(x, z);
             track.frame(u, F);
-            tmpQ.setFromAxisAngle(UP, F.yaw + (hash2(gx, gz + 1) < 0.7 ? 0 : Math.PI / 2));
+            tmpQ.setFromAxisAngle(UP, F.yaw + (rows || hash2(gx, gz + 1) < 0.7 ? 0 : Math.PI / 2));
             tmpM.compose(tmpP.set(x, y - 0.3, z), tmpQ, tmpS.set(w, hh, dep));
             houses.setMatrixAt(nh, tmpM);
             tmpM.compose(tmpP.set(x, y - 0.3 + hh, z), tmpQ, tmpS.set(w * 1.06, 3.4, dep * 1.08));
@@ -477,6 +482,17 @@ export function createWorld({ three, track, opts = {} }) {
         forest.set(nl++, x, y, z, ess, hash2(gx * 3, gz * 5), h * 40, 0.95 + hash2(gz, gx * 7) * 0.15);
       }
     }
+    // peupliers le long du canal et de l'Escaut
+    regions.banks(-camZ - 200, -camZ + 1500, 17, (u, lat) => {
+      if (nl >= WORLD.maxTrees) return;
+      track.frame(u, F);
+      const x = F.x + F.rx * lat;
+      const z = F.z + F.rz * lat;
+      const hh = hash2(Math.round(u), Math.round(lat));
+      if (hh < 0.15) return;
+      const ess = forest.pick(hh < 0.6 ? ESSENCES.conifere : ESSENCES.feuillu, hh);
+      forest.set(nl++, x, groundHeight(x, z), z, ess, hh, hh * 40, 1);
+    });
     forest.commit(nl);
     for (const m of [houses, roofs, facades, chimneys, parked]) {
       m.count = nh;
@@ -717,6 +733,8 @@ export function createWorld({ three, track, opts = {} }) {
     t.ctx.fillRect(0, 0, 512, 112);
     t.ctx.fillStyle = '#fff';
     t.ctx.font = 'bold 60px Arial, sans-serif';
+    const fit = Math.min(60, Math.floor((60 * 480) / t.ctx.measureText(st.name).width));
+    t.ctx.font = 'bold ' + fit + 'px Arial, sans-serif';
     t.ctx.fillText(st.name, 256, 60);
     t.tex.needsUpdate = true;
     view.group.visible = true;
@@ -846,6 +864,7 @@ export function createWorld({ three, track, opts = {} }) {
     decor.update(Math.min(dt, 0.1), camU, route, trainV);
     if (route !== lastRoute) {
       lastRoute = route;
+      regions.setRoute(route);
       stationsForDecor = route.stations.map((s) => s.u);
       lastTerrain = { x: 1e9, z: 1e9 };
     }
@@ -862,6 +881,7 @@ export function createWorld({ three, track, opts = {} }) {
       updateSleepers(u0);
       updateCatenary(u0);
     }
+    regions.update(Math.min(dt, 0.1), camU, lastShift - WORLD.behind, WORLD.behind + WORLD.ahead, false, groundHeight);
     track.frame(camU, F);
     const tx = Math.round(F.x / WORLD.terrainSnap) * WORLD.terrainSnap;
     const tz = Math.round((F.z - WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
@@ -922,5 +942,5 @@ export function createWorld({ three, track, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, setWeather, decor, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, PLAT_BACK, PLAT_FRONT };
 }

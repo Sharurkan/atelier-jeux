@@ -27,7 +27,9 @@ const TUNING = {
   brakeApply: 1.6, // s : constante de temps de serrage
   brakeRelease: 2.8,
   brakePerLevel: 0.12,
-  lineSpeed: 140, // km/h
+  lineSpeed: 120, // km/h (ligne 78)
+  stationSpeed: 60, // km/h dans les grandes gares (Mons, Saint-Ghislain, Tournai)
+  lineScale: 1, // 1 = vraies distances ; 0.5 = ligne deux fois plus courte
   rainGrip: 0.18, // part de freinage perdue sous la pluie
   stopTol: 2, // m : tolérance au repère d'arrêt
   stopPerfect: 0.5,
@@ -43,8 +45,6 @@ const TUNING = {
   badStopFine: 10,
   spadFine: 150,
   lateFinePerMin: 4,
-  stationsPerService: 6,
-  stationGap: [2600, 4200],
   signalGap: [950, 1400],
   redChance: 0.22,
   jointGap: 27, // m entre deux joints de rail
@@ -55,7 +55,21 @@ const TUNING = {
   startClock: 7 * 3600 + 2 * 60, // 07:02:00
 };
 
-const NAMES = ['Ottignies', 'Mont-Saint-Guibert', 'Chastre', 'Gembloux', 'Lonzée', 'Rhisnes', 'Namur', 'Jambes', 'Naninne', 'Courrière', 'Assesse', 'Natoye', 'Ciney', 'Leignon', 'Haversin', 'Aye', 'Marloie', 'Jemelle'];
+// Ligne Mons – Tournai (L97 puis L78), train omnibus : km depuis Mons (approximatifs) et paysage du tronçon suivant
+const LINE = [
+  { name: 'Mons', km: 0, zone: 'borinage', big: true },
+  { name: 'Jemappes', km: 4.0, zone: 'borinage' },
+  { name: 'Quaregnon', km: 6.8, zone: 'borinage' },
+  { name: 'Saint-Ghislain', km: 10.9, zone: 'canal', big: true },
+  { name: 'Ville-Pommeroeul', km: 16.2, zone: 'canal' },
+  { name: 'Harchies', km: 19.0, zone: 'canal' },
+  { name: 'Blaton', km: 22.5, zone: 'campagne' },
+  { name: 'Péruwelz', km: 29.0, zone: 'campagne' },
+  { name: 'Callenelle', km: 32.2, zone: 'campagne' },
+  { name: 'Maubray', km: 35.6, zone: 'carrieres' },
+  { name: 'Antoing', km: 40.0, zone: 'escaut' },
+  { name: 'Tournai', km: 45.5, zone: 'ville', big: true },
+];
 
 // ---------- Mise en place ----------
 const three = createThree({ background: '#c3cfd8', fog: [250, 2200], fov: 62, near: 0.04, far: 4000 });
@@ -90,6 +104,7 @@ createTouchControls({
 
 const track = createTrack(rng);
 const world = createWorld({ three, track, opts: { croise: params.test && params.get('croise') !== null } });
+if (params.test) { window.__world = world; window.__route = () => game.route; }
 const cab = createCab();
 // Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
 loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
@@ -188,15 +203,14 @@ const mass = () => TUNING.massBase + (game.cars - 2) * TUNING.massPerCar;
 // ---------- Ligne et horaire ----------
 function buildRoute() {
   const r = { stations: [], signals: [], limits: [] };
-  const n = TUNING.stationsPerService;
-  const offset = (game.services * 3) % (NAMES.length - n);
-  let u = 0;
+  const n = LINE.length;
   for (let i = 0; i < n; i++) {
-    if (i > 0) u += rng.range(TUNING.stationGap[0], TUNING.stationGap[1]) + Math.min(6, game.services) * 120;
-    r.stations.push({ u, name: NAMES[offset + i], arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: i, boardT: 0, beeped: false });
+    const L = LINE[i];
+    const u = 300 + L.km * 1000 * TUNING.lineScale;
+    r.stations.push({ u, name: L.name, zone: L.zone, big: !!L.big, arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: i, boardT: 0, beeped: false });
   }
   // Horaire : vitesse moyenne de référence, un peu plus serrée à chaque service
-  const ref = (92 - Math.min(12, game.services * 2)) / 3.6;
+  const ref = (86 - Math.min(8, game.services * 1.5)) / 3.6;
   let t = TUNING.startClock + 40;
   r.stations[0].dep = t;
   for (let i = 1; i < n; i++) {
@@ -213,7 +227,9 @@ function buildRoute() {
   for (let zu = 0; zu < end; zu += 200) {
     let minR = 1e9;
     for (let k = -100; k <= 400; k += 25) minR = Math.min(minR, Math.abs(track.radius(zu + k)));
-    const kmh = minR < 600 ? 80 : minR < 900 ? 100 : minR < 1400 ? 120 : TUNING.lineSpeed;
+    let kmh = minR < 600 ? 80 : minR < 900 ? 100 : TUNING.lineSpeed;
+    // grandes gares : vitesse réduite aux abords (aiguillages)
+    for (const st of r.stations) if (st.big && zu > st.u - 900 && zu < st.u + 500) kmh = Math.min(kmh, TUNING.stationSpeed);
     if (kmh !== last) {
       r.limits.push({ u: zu, kmh });
       last = kmh;
@@ -330,7 +346,7 @@ function newService() {
   for (const p of people) p.on = false;
   game.route = buildRoute();
   game.stationIdx = 0;
-  game.u = 0;
+  game.u = game.route.stations[0].u;
   game.v = 0;
   game.acc = 0;
   game.notch = -6;
@@ -384,6 +400,15 @@ function start() {
     sig.clearIn = 999;
     game.u = sig.u - rouge;
     game.v = 80 / 3.6;
+  }
+  // ?depart=<i> : à quai dans la gare n° i, prêt à partir (pour tester chaque tronçon)
+  const dep = params.num('depart', -1);
+  if (dep > 0 && dep < R.stations.length - 1) {
+    for (let i = 0; i < dep; i++) R.stations[i].departed = true;
+    game.stationIdx = dep;
+    game.u = R.stations[dep].u;
+    game.clock = R.stations[dep].dep - 20;
+    game.look.yaw = params.num('regard', 0);
   }
   // ?ouvrage=pn|pont&avant=<m> : à <m> mètres du premier passage à niveau / pont, à 80 km/h
   const ouv = params.get('ouvrage');
@@ -986,7 +1011,7 @@ function controlsText() {
 game.route = buildRoute();
 ui.show({
   title: meta.title,
-  text: `Train régional électrique · service de ${TUNING.stationsPerService} gares<br><br>${controlsText()}<br><br>Respecte la signalisation, les limitations et l'horaire. Arrête-toi au repère (±${TUNING.stopTol} m).` +
+  text: `Train régional électrique · ligne Mons – Tournai, ${LINE.length} gares<br><br>${controlsText()}<br><br>Respecte la signalisation, les limitations et l'horaire. Arrête-toi au repère (±${TUNING.stopTol} m).` +
     (game.services > 0 ? `<br><br>Services effectués : ${game.services} · Caisse : ${Math.round(game.money)} €` : ''),
   button: 'Prendre le service',
   onClick: start,

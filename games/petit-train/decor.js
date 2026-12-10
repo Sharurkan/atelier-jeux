@@ -22,7 +22,7 @@ function seeded(seed) {
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
-function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+export function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
   const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   g.deleteAttribute('uv');
   _q.setFromEuler(_e.set(rx, ry, rz));
@@ -34,7 +34,7 @@ function box(w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
-function cyl(rt, rb, h, x, y, z, color, seg = 8) {
+export function cyl(rt, rb, h, x, y, z, color, seg = 8) {
   const g = new THREE.CylinderGeometry(rt, rb, h, seg).toNonIndexed();
   g.deleteAttribute('uv');
   g.translate(x, y, z);
@@ -45,7 +45,7 @@ function cyl(rt, rb, h, x, y, z, color, seg = 8) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
-const merge = (list) => {
+export const merge = (list) => {
   const g = mergeGeometries(list);
   for (const l of list) l.dispose();
   return g;
