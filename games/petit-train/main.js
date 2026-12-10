@@ -58,7 +58,7 @@ const TUNING = {
 
 // Ligne Mons – Tournai (L97 puis L78), train omnibus. Positions réelles (OpenStreetMap) dans assets/ligne.json ;
 // km : secours si une gare manque dans les données. zone : paysage du tronçon suivant
-const LINE = [
+const LINE_ALLER = [
   { name: 'Mons', km: 0, zone: 'borinage', big: true },
   { name: 'Jemappes', km: 4.0, zone: 'borinage' },
   { name: 'Quaregnon', km: 6.8, zone: 'borinage' },
@@ -72,6 +72,12 @@ const LINE = [
   { name: 'Antoing', km: 40.0, zone: 'escaut' },
   { name: 'Tournai', km: 45.5, zone: 'ville', big: true },
 ];
+// Sens de marche : aller Mons -> Tournai, retour Tournai -> Mons (autre voie, quais réels de ce sens)
+const SENS = ['aller', 'retour'].includes(params.get('sens')) ? params.get('sens') : params.test ? 'aller' : store.get('sens', 'aller');
+const LINE = SENS === 'retour'
+  ? LINE_ALLER.slice().reverse().map((l, i, a) => ({ ...l, km: 45.5 - l.km, zone: (a[i + 1] || l).zone }))
+  : LINE_ALLER;
+const FROM = LINE[0].name, TO = LINE[LINE.length - 1].name;
 
 // Dessertes réelles (horaire iRail des trains Mons -> Tournai) : P = omnibus de pointe (12 gares),
 // L = omnibus (8 gares), IC = InterCity (3 gares)
@@ -115,7 +121,7 @@ createTouchControls({
 
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
-const lineData = await loadLine(); // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
+const lineData = await loadLine(SENS); // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
 const track = createTrack(lineData);
 const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch } });
 if (params.test) { window.__world = world; window.__route = () => game.route; }
@@ -261,7 +267,7 @@ function buildRoute() {
   for (let i = 1; i < n; i++) {
     let run = 0;
     for (let u = r.stations[i - 1].u; u < r.stations[i].u; u += 50) run += 50 / ((Math.min(lim(u), TUNING.lineSpeed) * marge) / 3.6);
-    t += run + 45;
+    t += run + 45 + ((r.stations[i].u - r.stations[i - 1].u) / 1000) * 6; // + réserve (signaux fermés) de 6 s/km
     t = Math.ceil(t / 30) * 30;
     r.stations[i].arr = t;
     t += TUNING.dwell + 22;
@@ -882,10 +888,21 @@ function mountStops(root) {
   if (!slot) return;
   const pre = presetOf();
   const served = LINE.filter((l) => stops.has(l.name)).map((l) => l.name);
-  slot.innerHTML = `<div class="pt-stops"><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
+  slot.innerHTML = `<div class="pt-stops"><div class="pt-presets pt-sens">${[['aller', 'Mons → Tournai'], ['retour', 'Tournai → Mons']].map(([k, t]) => `<button type="button" class="pt-pre${SENS === k ? ' on' : ''}" data-sens="${k}">${t}</button>`).join('')}</div><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
     <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
     <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div></div>`;
   slot.addEventListener('pointerdown', (e) => e.stopPropagation());
+  slot.querySelectorAll('[data-sens]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (b.dataset.sens === SENS) return;
+    SFX.click();
+    if (!params.test) store.set('sens', b.dataset.sens);
+    // autre voie, autres données : on recharge le jeu dans l'autre sens
+    const q = new URLSearchParams(location.search);
+    q.set('sens', b.dataset.sens);
+    if (params.test) q.set('screen', 'title');
+    location.search = q.toString();
+  }));
   slot.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     stops = new Set(PRESETS[b.dataset.p]);
@@ -1089,7 +1106,7 @@ function controlsText() {
 game.route = buildRoute();
 ui.show({
   title: meta.title,
-  text: `Train régional électrique · ligne Mons – Tournai, ${LINE.length} gares<span class="pt-stops-slot"></span><br>${controlsText()}<br><br>Respecte la signalisation, les limitations et l'horaire. Arrête-toi au repère (±${TUNING.stopTol} m).` +
+  text: `Train régional électrique · ligne ${FROM} – ${TO}, ${LINE.length} gares<span class="pt-stops-slot"></span><br>${controlsText()}<br><br>Respecte la signalisation, les limitations et l'horaire. Arrête-toi au repère (±${TUNING.stopTol} m).` +
     (game.services > 0 ? `<br><br>Services effectués : ${game.services} · Caisse : ${Math.round(game.money)} €` : ''),
   button: 'Prendre le service',
   onClick: start,

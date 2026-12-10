@@ -1,6 +1,7 @@
 // Étape 1 : tracé réel de la voie (OSM) Mons -> Tournai, en mètres locaux.
 import fs from 'node:fs';
 const dir = 'brut';
+export const RET = process.env.SENS === 'retour'; // sens Tournai -> Mons
 const j = JSON.parse(fs.readFileSync(`${dir}/voie.json`, 'utf8'));
 export const LAT0 = 50.4536, LON0 = 3.9425;
 const KX = Math.cos((LAT0 * Math.PI) / 180) * 111320, KY = 110540;
@@ -24,7 +25,8 @@ const near = (lat, lon) => {
   for (const [id, [px, py]] of pos) { const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; b = id; } }
   return b;
 };
-const A = near(50.4536, 3.9425), B = near(50.6136, 3.3972);
+let A = near(50.4536, 3.9425), B = near(50.6136, 3.3972);
+if (RET) [A, B] = [B, A];
 // Dijkstra simple, puis on coupe les boucles (demi-tours aux bifurcations)
 const dist = new Map([[A, 0]]), prev = new Map(), done = new Set();
 const q = [[0, A]];
@@ -56,8 +58,9 @@ for (let changed = true; changed; ) {
 }
 // ---------- Affinage : passer par la voie à quai réellement utilisée (iRail) dans chaque gare ----------
 // Graphe de toutes les voies (blocs OSM), Dijkstra sur arcs orientés sans rebroussement, de gare en gare.
+const QF = RET ? '/irail-quais-retour.json' : '/irail-quais.json';
 export const refine = { used: false, stations: [], switches: [] };
-const QUAIS = fs.existsSync(dir + '/irail-quais.json') ? JSON.parse(fs.readFileSync(dir + '/irail-quais.json', 'utf8')).quais : null;
+const QUAIS = fs.existsSync(dir + QF) ? JSON.parse(fs.readFileSync(dir + QF, 'utf8')).quais : null;
 const blocs = fs.readdirSync(dir).filter((f) => /^bloc\d+\.json$/.test(f));
 if (QUAIS && blocs.length) {
   const els = new Map();
@@ -73,6 +76,7 @@ if (QUAIS && blocs.length) {
   const cost = (w) => { const t = w.tags; if (t.usage === 'main') return 1; if (t.service === 'crossover') return 1.6; if (t.service === 'siding') return 4; if (t.service === 'yard') return 8; return 3; };
   // gares et voie choisie
   const NAMES = ['Mons', 'Jemappes', 'Quaregnon', 'Saint-Ghislain', 'Ville-Pommerœul', 'Harchies', 'Blaton', 'Péruwelz', 'Callenelle', 'Maubray', 'Antoing', 'Tournai'];
+  if (RET) NAMES.reverse();
   const norm = (s) => s.replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
   const stNodes = [...els.values()].filter((e) => e.type === 'node' && /station|halt/.test(e.tags.railway || ''));
   const wps = [];

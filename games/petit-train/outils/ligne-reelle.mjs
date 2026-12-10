@@ -2,7 +2,7 @@
 //   ../assets/ligne.json (en-tête, gares, limitations, repères)  +  ../assets/ligne.bin (tableaux binaires)
 // Usage : node ligne-reelle.mjs     (lit outils/brut/voie.json, bloc*.json, N50E00x.hgt)
 import fs from 'node:fs';
-import { track as T, refine } from './trace.mjs';
+import { track as T, refine, RET } from './trace.mjs';
 
 const OUT = new URL('../assets/', import.meta.url);
 const { KX, KY, LAT0, LON0 } = T;
@@ -24,11 +24,13 @@ function dem(lat, lon) {
 }
 
 // ---------- Repère du jeu : départ à Mons = (0,0), direction générale Mons -> Tournai = -z ----------
-const E = T.pts[T.pts.length - 1];
+// (sens retour : départ à Tournai, origine du repère à la gare de départ)
+const S0 = RET ? T.pts[0] : [0, 0];
+const E = [T.pts[T.pts.length - 1][0] - S0[0], T.pts[T.pts.length - 1][1] - S0[1]];
 const fe = E[0] / Math.hypot(...E), fn = E[1] / Math.hypot(...E); // avant (est, nord)
 const re = fn, rn = -fe; // droite
-const toW = (e, n) => [e * re + n * rn, -(e * fe + n * fn)];
-const fromW = (x, z) => [x * re - z * fe, x * rn - z * fn]; // -> (est, nord)
+const toW = (e, n) => { e -= S0[0]; n -= S0[1]; return [e * re + n * rn, -(e * fe + n * fn)]; };
+const fromW = (x, z) => [x * re - z * fe + S0[0], x * rn - z * fn + S0[1]]; // -> (est, nord)
 const W2LL = (x, z) => { const [e, n] = fromW(x, z); return [LAT0 + n / KY, LON0 + e / KX]; };
 const LL2W = (lat, lon) => toW((lon - LON0) * KX, (lat - LAT0) * KY);
 
@@ -116,6 +118,7 @@ const W = (g) => g.map((p) => LL2W(p.lat, p.lon));
 
 // Gares : nœuds railway=station/halt projetés sur la voie
 const NAMES = ['Mons', 'Jemappes', 'Quaregnon', 'Saint-Ghislain', 'Ville-Pommeroeul', 'Harchies', 'Blaton', 'Péruwelz', 'Callenelle', 'Maubray', 'Antoing', 'Tournai'];
+if (RET) NAMES.reverse();
 const norm = (s) => s.replace(/œ/g, 'oe').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
 const stations = NAMES.map((name) => {
   const c = nodes.filter((n) => n.tags && /station|halt/.test(n.tags.railway || '') && norm(n.tags.name || '').startsWith(norm(name)));
@@ -359,8 +362,8 @@ for (const n of nodes) {
   landmarks.push({ type: mm === 'chimney' ? 'chimney' : 'headframe', x: +x.toFixed(1), z: +z.toFixed(1), u: Math.round(L.u), lat: Math.round(L.lat), h: parseFloat(n.tags.height) || (mm === 'chimney' ? 45 : 30) });
 }
 // passerelle de la gare de Mons : au-dessus des voies, au milieu du quai
-const mons = stations[0];
-if (mons.u != null) landmarks.push({ type: 'footbridge', u: mons.u + 40, lat: 0 });
+const mons = stations.find((s) => s.name === 'Mons');
+if (mons.u != null) landmarks.push({ type: 'footbridge', u: mons.u + (RET ? -40 : 40), lat: 0 });
 
 // ---------- Voies et quais des gares (OSM) ----------
 const TRACK2 = 4.5; // circulation à gauche : l'autre voie principale est à droite (vérifié ci-dessous)
@@ -462,8 +465,9 @@ const head = {
   source: '© les contributeurs OpenStreetMap (ODbL) ; relief SRTM (NASA, domaine public)',
   step: STEP, n: NP, u0: U0, profStep: PROF_STEP, relief: RG, land: LG, classes: CL,
   stations, limits, crossings: pnU, landmarks, index, switches: swU, platSigns, track2: TRACK2,
-  rot: { fe, fn }, origin: { lat: LAT0, lon: LON0 },
+  rot: { fe, fn }, origin: { lat: LAT0, lon: LON0 }, sens: RET ? 'retour' : 'aller',
 };
-fs.writeFileSync(new URL('ligne.bin', OUT), Buffer.concat(parts));
-fs.writeFileSync(new URL('ligne.json', OUT), JSON.stringify(head));
+const BASE = RET ? 'ligne-retour' : 'ligne';
+fs.writeFileSync(new URL(BASE + '.bin', OUT), Buffer.concat(parts));
+fs.writeFileSync(new URL(BASE + '.json', OUT), JSON.stringify(head));
 console.log({ longueur: Math.round((NP - 1) * STEP), u0: U0, stations, nLimits: limits.length, pn: pnU.length, bat: bld.length, eauTris: waterTris.length / 9, repères: landmarks.length, bin: off, prof: [Math.round(Math.min(...prof)), Math.round(Math.max(...prof))] });

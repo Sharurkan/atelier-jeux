@@ -185,12 +185,13 @@ export function createRegions({ scene, track, line }) {
     // cheminées et puits de mine (chevalements) proches de la ligne
     const east = Math.atan2(line.rot.fe, line.rot.fn); // cap de l'est dans le repère du jeu
     for (const l of line.landmarks) {
-      if (l.type === 'footbridge') { sites.push({ type: 'footbridge', u: first.u + 40, lat: 0, yaw: 0 }); continue; }
+      if (l.type === 'footbridge') { sites.push({ type: 'footbridge', u: l.u, lat: 0, yaw: 0 }); continue; }
       const s = { type: l.type, u: l.u, x: l.x, z: l.z, yaw: l.type === 'cathedral' ? east : 0.4, scale: l.type === 'chimney' ? l.h : l.type === 'cathedral' ? 1.15 : 1 };
       if (models[s.type]) sites.push(s);
     }
     // faubourgs de Tournai : la ville commence avant la gare
-    zones.push({ u0: last.u - 2300, u1: 1e9, zone: 'ville' });
+    if (line.sens === 'retour') zones.push({ u0: -1e9, u1: first.u + 2300, zone: 'ville' });
+    else zones.push({ u0: last.u - 2300, u1: 1e9, zone: 'ville' });
     const r = seeded(4242);
     zones.sort((a, b) => b.u0 - a.u0);
     // barges sur les voies d'eau

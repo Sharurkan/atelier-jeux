@@ -75,3 +75,4 @@ Aucun (tout est procédural).
 | 2026-12-06 | Bryan | Jeu pour adultes, très réaliste, vraie vue cabine (pare-brise...) | Refonte complète : simulation de train électrique |
 | 2026-12-10 | Bryan | Reprendre le vrai décor et le vrai tracé de Mons – Tournai | Tracé, gares, relief, bâtiments, eau et bois réels (OpenStreetMap, SRTM) ; qualité haute sur PC |
 | 2026-12-10 | Bryan | Toutes les voies des gares, la vraie voie d'arrêt, choisir ses arrêts | Voies et quais OSM numérotés, voie d'arrêt la plus fréquente (iRail), circulation à gauche, aiguillages à 40, écran de choix des arrêts (P, L, IC, perso) |
+| 2026-12-10 | Bryan | Sens Tournai → Mons | Choix du sens au départ : autre voie, quais réels de ce sens (iRail), données refaites dans ce sens |

@@ -3,11 +3,12 @@
 // le relief est stocké relativement au profil en long, et la pente réelle sert à la physique du train.
 // Données préparées par outils/ligne-reelle.mjs : assets/ligne.json + assets/ligne.bin.
 
-export async function loadLine() {
+export async function loadLine(sens = 'aller') {
+  const base = sens === 'retour' ? 'ligne-retour' : 'ligne';
   const url = (f) => new URL(`./assets/${f}`, import.meta.url).href;
   const [head, bin] = await Promise.all([
-    fetch(url('ligne.json')).then((r) => r.json()),
-    fetch(url('ligne.bin')).then((r) => r.arrayBuffer()),
+    fetch(url(base + '.json')).then((r) => r.json()),
+    fetch(url(base + '.bin')).then((r) => r.arrayBuffer()),
   ]);
   const arr = {};
   const T = { Float32Array, Int16Array, Uint8Array };
