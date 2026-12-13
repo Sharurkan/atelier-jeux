@@ -473,7 +473,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
   const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, opts });
-  const abords = createAbords({ scene, track, line, data: opts.abords, sol, voies, low: opts.low });
+  const abords = createAbords({ scene, track, line, data: opts.abords, sol, voies, decor, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
   const latPoteau = (u) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], 1.85) ?? -2.1;
 

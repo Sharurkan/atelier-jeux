@@ -160,6 +160,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   // ---------- Ouvrages : positions (passages à niveau, ponts) selon les gares ----------
   let crossings = [];
   let bridges = [];
+  const reel = { routes: [], ponts: null, faits: [] }; // abords.js : passages où la vraie rue est dessinée, vrais ponts routiers, ponts déjà construits
   function layout(route) {
     crossings = [];
     bridges = [];
@@ -181,13 +182,14 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
       if (!real) crossings.push({ u: c, ref: null });
       if (real ? !real.some((p) => Math.abs(p - br) < 500) : Math.abs(br - c) > 400) bridges.push({ u: br, ref: null });
     }
+    if (reel.ponts) bridges = reel.ponts.filter((u) => !(track.voies && track.voies(u).some((l) => l < -13 || l > 8))).map((u) => ({ u, ref: null }));
     for (const u of (track.line && track.line.ponts) || []) { bridges = bridges.filter((b) => Math.abs(b.u - u) > 500); bridges.push({ u, ref: null }); }
     bridges.sort((p, q) => p.u - q.u);
-    // passages à niveau réels (OpenStreetMap), hors des gares
-    if (real) for (const u of real) if (!st.some((s) => u > s.u - 320 && u < s.u + 120)) crossings.push({ u, ref: null });
+    // passages à niveau réels (OpenStreetMap), même tout près des quais
+    if (real) for (const u of real) if (!track.line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4)) crossings.push({ u, ref: null, rue: reel.routes.some((v) => Math.abs(v - u) < 14) });
     crossings.sort((p, q) => p.u - q.u);
     // une campagne avant la première gare d'arrivée aussi
-    for (const c of crossings) c.cars = 1 + Math.floor(r() * 3);
+    for (const c of crossings) { c.cars = 1 + Math.floor(r() * 3); if (c.rue) c.cars = Math.min(c.cars, 2); }
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }
     for (const v of bridgePool) { v.ref = null; v.group.visible = false; }
   }
@@ -280,7 +282,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   const staticCrossGeo = merge(APPROACH.flatMap((A) => approachParts(A.s, A.t, A.face)));
   const lampA = mergeGeometries(lampGeoA);
   const lampB = mergeGeometries(lampGeoB);
-  const crossPool = Array.from({ length: 2 }, () => {
+  const crossPool = Array.from({ length: 3 }, () => {
     const group = new THREE.Group();
     const local = new THREE.Group(); // suit le repère de la voie
     const stat = new THREE.Mesh(staticCrossGeo, vcMatMatte);
@@ -462,7 +464,8 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     track.frame(c.u, F);
     view.local.position.set(F.x, 0, F.z);
     view.local.rotation.set(0, F.yaw, 0);
-    roadStrip(view.road, c.u, -150, 150, ROAD_W, crossingY, 3);
+    view.road.visible = !c.rue;
+    if (!c.rue) roadStrip(view.road, c.u, -150, 150, ROAD_W, crossingY, 3);
     view.k = 0;
   }
   function setupBridge(view, b) {
@@ -536,6 +539,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   function onRoad(u) {
     for (const c of crossings) if (Math.abs(u - c.u) < 9) return true;
     for (const b of bridges) if (Math.abs(u - b.u) < 16) return true;
+    for (const b of reel.faits) if (Math.abs(u - b) < 12) return true;
     return false;
   }
 
@@ -549,5 +553,6 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     return best;
   }
 
-  return { update, onRoad, nextCrossing, traffic, list: (k) => (k === 'pont' ? bridges : crossings), layout: (r) => { lastRoute = r; layout(r); }, ZERO };
+  const reels = (o) => { Object.assign(reel, o); if (lastRoute) layout(lastRoute); };
+  return { reels, yPassage: (s, gh) => { const a = Math.abs(s - TRACK2 / 2); return a < 6.5 ? 0.715 : lerp(0.715, gh, (a - 6.5) / 9); }, hautPont: DECK_Y, talus: embank, update, onRoad, nextCrossing, traffic, list: (k) => (k === 'pont' ? bridges : crossings), layout: (r) => { lastRoute = r; layout(r); }, ZERO };
 }

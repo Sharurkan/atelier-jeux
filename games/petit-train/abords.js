@@ -63,11 +63,12 @@ function grain(base, alea, joints) {
   return t;
 }
 
-export function createAbords({ scene, track, line, data, sol, voies, low = false }) {
+export function createAbords({ scene, track, line, data, sol, voies, decor, low = false }) {
   const { fe, fn } = line.rot;
   const O = line.origin;
   const KX = Math.cos((O.lat * Math.PI) / 180) * 111320;
   const L = {};
+  const reel = { routes: [], ponts: [], faits: [] };
   const groupes = [];
   const B = line.arr.buildings;
   const plat = (o, k) => new THREE.MeshStandardMaterial({ roughness: 0.94, polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k, ...o });
@@ -120,6 +121,12 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
       const haut = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
       for (const p of haut ? [a, b, c] : [a, c, b]) { this.p.push(p[0], sol.hauteur(p[0], p[1]) + h, p[1]); this.t.push(p[0] / 4, p[1] / 4); }
     }
+    // quadrilatère à hauteurs imposées (rampes, ponts)
+    libre(P, Y) {
+      const [a, b, c] = P;
+      const haut = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
+      for (const i of haut ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { this.p.push(P[i][0], Y[i], P[i][1]); this.t.push(P[i][0] / 4, P[i][1] / 4); }
+    }
     quad(a, b, c, d, h) { this.tri(a, b, c, h); this.tri(a, c, d, h); }
     poly(P, h) {
       const v = P.map((p) => new THREE.Vector2(p[0], p[1]));
@@ -143,6 +150,8 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
   const p3 = new THREE.Vector3();
   const UN = new THREE.Vector3(1, 1, 1);
   const pose = (x, y, z, cap) => m4.compose(p3.set(x, y, z), q4.setFromAxisAngle(UP, cap), UN);
+  const beton = new THREE.MeshStandardMaterial({ color: '#a09c93', roughness: 0.9, side: THREE.DoubleSide });
+  const talusM = Object.assign(decor.talus.clone(), { side: THREE.DoubleSide });
   const bois = '#7c5836', fer = '#3a3f44', verre = '#9fb4bd', mat = '#4d5459';
   const G = {
     lampe: merge([cyl(0.06, 0.1, 6.2, 0, 3.1, 0, mat, 5), box(1.5, 0.07, 0.07, 0.7, 6.2, 0, mat), box(0.62, 0.1, 0.24, 1.5, 6.17, 0, '#b9bec0'), box(0.5, 0.02, 0.18, 1.5, 6.11, 0, '#fff7d8')]),
@@ -171,7 +180,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
     const rue = new Nappe(), park = new Nappe(), trot = new Nappe(), marq = new Nappe();
     const objets = [], garees = [], velos = [], arbres = [], feux = [];
     const cases = new Set(); // cases de 4 m occupées : pas d'arbre inventé dessus
-    const add = (geo, x, z, c = 0) => objets.push(geo.clone().applyMatrix4(pose(x, sol.hauteur(x, z), z, c)));
+    const add = (geo, x, z, c = 0) => objets.push(geo.clone().applyMatrix4(pose(x, haut(x, z), z, c)));
     const note = (x, z, r = 3) => { for (let i = -r; i <= r; i += 3) for (let j = -r; j <= r; j += 3) cases.add(`${Math.round((x + i) / 4)},${Math.round((z + j) / 4)}`); };
 
     for (const p of D.places) {
@@ -182,29 +191,109 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
     }
 
     // --- Rues : ruban, coupé aux voies ferrées et aux quais
-    const rues = D.rues.map(([t, w, f, sens, X, pts]) => ({ t: TYPE[t], w: w / 10, pont: f & 1, sens, x: X, g: suite(pts) }));
+    const rues = D.rues.map(([t, w, f, sens, X, pts, dp]) => ({ t: TYPE[t], w: w / 10, pont: f & 1, rail: f & 8, sens, x: X, g: suite(pts), dp }));
+    const dur = new Nappe(), talus = new Nappe(); // béton des ponts, herbe des remblais
+    // hauteur d'une rampe à d mètres du pont : départ arrondi, puis 5,5 %
+    const rampe = (d) => decor.hautPont - (d < 20 ? (0.055 * d * d) / 40 : 0.055 * (d - 10));
+    const leves = []; // tronçons surélevés : x, z, hauteur aux deux bouts, demi-largeur
+    const haut = (x, z) => {
+      let m = 1e9, y = null;
+      for (const s of leves) {
+        if (x < s[7] || x > s[8] || z < s[9] || z > s[10]) continue;
+        const X = s[3] - s[0], Z = s[4] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * X + (z - s[1]) * Z) / (X * X + Z * Z || 1)));
+        const d = Math.hypot(s[0] + X * t - x, s[1] + Z * t - z);
+        if (d < s[6] && d < m) { m = d; y = s[2] + (s[5] - s[2]) * t; }
+      }
+      const g = sol.hauteur(x, z);
+      return y === null ? g : Math.max(y, g);
+    };
+    { // peinture au sol posée sur les rampes
+      const q0 = marq.quad.bind(marq), t0 = marq.tri.bind(marq);
+      const leve = (P) => P.some((p) => haut(p[0], p[1]) > sol.hauteur(p[0], p[1]) + 0.03);
+      marq.quad = (a, b, c, d, y) => (leaves(a, b, c, d) ? marq.libre([a, b, c, d], [a, b, c, d].map((p) => haut(p[0], p[1]) + y)) : q0(a, b, c, d, y));
+      const leaves = (...P) => leves.length > 0 && leve(P);
+      marq.tri = (a, b, c, y, n = 0) => (!n && leaves(a, b, c) ? marq.libre([a, b, c, c], [a, b, c, c].map((p) => haut(p[0], p[1]) + y)) : t0(a, b, c, y, n));
+    }
     const noeuds = new Map();
     const cle = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
     for (const r of rues) {
-      if (r.pont) continue;
+      if (r.pont && !r.dp && r.g.length > 1 && r.g.some((p) => sol.hauteur(p[0], p[1]) < -30)) continue;
       const croix = r.x.map((i) => r.g[i]);
       const E = []; // points tous les 5 m au plus : x, z, distance
+      const Y = []; // hauteur imposée (pont, rampe, passage à niveau) ou null
       let s = 0;
       for (let i = 1; i < r.g.length; i++) {
         const [ax, az] = r.g[i - 1], [bx, bz] = r.g[i];
         const d = Math.hypot(bx - ax, bz - az);
         const n = Math.max(1, Math.ceil(d / 5));
-        for (let k = i === 1 ? 0 : 1; k <= n; k++) E.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, s + (d * k) / n]);
+        for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+          const q = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, s + (d * k) / n];
+          E.push(q);
+          let y = null;
+          const gh = sol.hauteur(q[0], q[1]);
+          if (r.dp) {
+            const D2 = r.rail ? 0 : Math.min(r.dp[i - 1] / 10 + (d * k) / n, r.dp[i] / 10 + (d * (n - k)) / n);
+            const v = rampe(D2);
+            if (v > gh + 0.03) y = v;
+          }
+          if (y === null && r.t !== 'service' && r.t !== 'pedestrian') {
+            track.locate(q[0], q[1], L);
+            if (Math.abs(L.lat) < 24 && passages.some((u) => Math.abs(u - L.u) < 11 && reel.routes.push(u))) y = decor.yPassage(L.lat, gh + 0.02) - H.rue;
+          }
+          Y.push(y);
+        }
         s += d;
       }
       const N = E.map((p, i) => { const a = E[Math.max(0, i - 1)], b = E[Math.min(E.length - 1, i + 1)]; const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d]; });
-      const ok = E.map((p) => !pris(p[0], p[1], r.w / 2 + 0.4) && !surBat(p[0], p[1], 1.5));
+      const libreSol = E.map((p) => !pris(p[0], p[1], r.w / 2 + 0.4) && !surBat(p[0], p[1], 1.5));
+      const ok = E.map((p, i) => libreSol[i] || (Y[i] !== null && (Y[i] > 5.6 || !r.dp)));
+      const auto = E.map((p, i) => libreSol[i] || (Y[i] !== null && Y[i] > 5.6)); // où les voitures peuvent rouler
       const route = /primary|secondary|tertiary|residential|unclassified/.test(r.t);
       const pieton = r.t === 'pedestrian';
       const tr = route && r.w > 4 ? (r.t === 'residential' ? 1.6 : 2) : 0; // trottoirs
       const h = r.w / 2;
       const bord = (i, a) => [E[i][0] + N[i][0] * a, E[i][1] + N[i][1] * a];
-      const bande = (nappe, i, a, b, y) => nappe.quad(bord(i - 1, a), bord(i, a), bord(i, b), bord(i - 1, b), y);
+      const bande = (nappe, i, a, b, y) => {
+        const P = [bord(i - 1, a), bord(i, a), bord(i, b), bord(i - 1, b)];
+        if (Y[i] === null && Y[i - 1] === null) nappe.quad(...P, y);
+        else nappe.libre(P, [i - 1, i, i, i - 1].map((j, k) => (Y[j] ?? sol.hauteur(P[k][0], P[k][1])) + y));
+      };
+      if (r.rail) { const m = E.map((p) => { track.locate(p[0], p[1], L); return [Math.abs(L.lat), L.u]; }).sort((a, b) => a[0] - b[0])[0]; if (m[0] < 10) reel.faits.push(m[1]); }
+      let pile = 0;
+      for (let i = 1; i < E.length; i++) { // ponts et remblais
+        const y0 = Y[i - 1], y1 = Y[i];
+        if (!r.dp || (y0 === null && y1 === null)) continue;
+        const A = E[i - 1], Z = E[i], R = h + tr + 0.5, sy = (j) => Y[j] ?? sol.hauteur(E[j][0], E[j][1]);
+        const a = sy(i - 1), b = sy(i);
+        leves.push([A[0], A[1], a, Z[0], Z[1], b, R + 0.4, Math.min(A[0], Z[0]) - 8, Math.max(A[0], Z[0]) + 8, Math.min(A[1], Z[1]) - 8, Math.max(A[1], Z[1]) + 8]);
+        const mur = (n, p, q, ya, yb, yc, yd) => { n.p.push(p[0], ya, p[1], q[0], yb, q[1], q[0], yc, q[1], p[0], ya, p[1], q[0], yc, q[1], p[0], yd, p[1]); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) n.t.push(u, v); };
+        if (r.pont) {
+          for (const k of [-R, R]) {
+            const p = bord(i - 1, k), q = bord(i, k), k2 = k - Math.sign(k) * 0.25, p2 = bord(i - 1, k2), q2 = bord(i, k2);
+            mur(dur, p, q, a + 1, b + 1, b - 1.05, a - 1.05); mur(dur, p2, q2, a + 1, b + 1, b, a);
+            dur.libre([p, q, q2, p2], [a + 1, b + 1, b + 1, a + 1]);
+          }
+          dur.libre([bord(i - 1, -R), bord(i, -R), bord(i, R), bord(i - 1, R)], [a - 1.05, b - 1.05, b - 1.05, a - 1.05]);
+          dur.libre([bord(i - 1, -R), bord(i, -R), bord(i, R), bord(i - 1, R)], [a + 0.03, b + 0.03, b + 0.03, a + 0.03]);
+          // culée à chaque bout, pile là où aucune voie ne passe
+          const bout = i === 1 ? i - 1 : i === E.length - 1 ? i : -1;
+          pile += Math.hypot(Z[0] - A[0], Z[1] - A[1]);
+          const pieds = bout >= 0 ? [bout] : pile > 14 && E[E.length - 1][2] - Z[2] > 9 && !pris(Z[0], Z[1], 1.9) ? [i] : [];
+          for (const j of pieds) {
+            if (bout < 0) pile = 0;
+            const g0 = sol.hauteur(E[j][0], E[j][1]) - 1.5, e = 0.4, d = [-N[j][1] * -e, N[j][0] * -e];
+            const C = [bord(j, -R + 0.3), bord(j, R - 0.3)].flatMap((p) => [[p[0] + d[0], p[1] + d[1]], [p[0] - d[0], p[1] - d[1]]]);
+            for (const [m, n] of [[0, 2], [1, 3], [0, 1], [2, 3]]) mur(dur, C[m], C[n], sy(j) - 1, sy(j) - 1, g0, g0);
+          }
+        } else for (const k of [-1, 1]) {
+          const p = bord(i - 1, k * R), q = bord(i, k * R);
+          const pied = (j, y) => { const e = (y - sol.hauteur(...bord(j, k * R))) * 1.5; const f = bord(j, k * (R + Math.max(0.2, e))); return pris(f[0], f[1], 0.6) ? bord(j, k * (R + 0.2)) : f; };
+          const f0 = pied(i - 1, a), f1 = pied(i, b);
+          talus.libre([p, q, f1, f0], [a + 0.02, b + 0.02, sol.hauteur(...f1) - 0.3, sol.hauteur(...f0) - 0.3]);
+          talus.libre([bord(i - 1, k * (h + tr - 0.1)), bord(i, k * (h + tr - 0.1)), q, p], [a + 0.04, b + 0.04, b + 0.02, a + 0.02]);
+          note(...f0); note(...f1); note(...p);
+        }
+      }
       const loin = (x, z, d) => croix.every((c) => Math.hypot(c[0] - x, c[1] - z) > d);
       let f = 14, cote = 1;
       for (let i = 1; i < E.length; i++) {
@@ -228,9 +317,10 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
       }
       // disque aux croisements et aux virages serrés : les rues se raccordent sans trou
       const virages = r.g.filter((p, i) => { if (!i || i === r.g.length - 1) return false; const a = r.g[i - 1], b = r.g[i + 1]; return Math.cos(Math.atan2(p[1] - a[1], p[0] - a[0]) - Math.atan2(b[1] - p[1], b[0] - p[0])) < 0.93; });
-      if (!pieton) for (const p of [...croix, ...virages]) if (!pris(p[0], p[1], h + 0.6)) for (let i = 0; i < 8; i++) {
+      if (!pieton) for (const p of [...croix, ...virages]) if (!pris(p[0], p[1], h + 0.6) || haut(p[0], p[1]) > 5.6) for (let i = 0; i < 8; i++) {
         const a = (i / 8) * 6.2832, b = ((i + 1) / 8) * 6.2832, R = h + 0.5;
-        rue.tri(p, [p[0] + Math.cos(a) * R, p[1] + Math.sin(a) * R], [p[0] + Math.cos(b) * R, p[1] + Math.sin(b) * R], H.rue + 0.004);
+        const A = [p[0] + Math.cos(a) * R, p[1] + Math.sin(a) * R], C = [p[0] + Math.cos(b) * R, p[1] + Math.sin(b) * R], y = haut(p[0], p[1]);
+        if (y > sol.hauteur(p[0], p[1]) + 0.03) rue.libre([p, A, C, C], [y, y, y, y].map((v) => v + H.rue + 0.004)); else rue.tri(p, A, C, H.rue + 0.004);
       }
       // graphe de circulation : tronçons entre croisements
       if (!route) continue;
@@ -239,7 +329,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
         const P = r.g.slice(C[k - 1], C[k] + 1);
         let l = 0;
         const S = P.map((p, i) => (i ? (l += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])) : 0));
-        if (l < 2 || E.some((p, i) => !ok[i] && P.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 12))) continue;
+        if (l < 2 || E.some((p, i) => !auto[i] && P.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 12))) continue;
         const e = { P, S, l, sens: r.sens, w: r.w, v: r.t === 'residential' ? 8 : 12.5, a: cle(P[0]), b: cle(P[P.length - 1]) };
         for (const n of [e.a, e.b]) { if (!noeuds.has(n)) noeuds.set(n, []); noeuds.get(n).push(e); }
       }
@@ -255,6 +345,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
       }
       return o;
     }
+
 
     // --- Parvis pavé entre le bâtiment voyageurs et la rue
     if (st.bat) {
@@ -317,7 +408,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
     for (let i = 0; i < D.cases.length; i += 5) {
       const [x, z] = W(D.cases[i], D.cases[i + 1]);
       const c = cap(D.cases[i + 2]), l = D.cases[i + 3] / 20, w = D.cases[i + 4] / 20;
-      if (pris(x, z, l * 0.8) || surBat(x, z, 3)) continue;
+      if (pris(x, z, l * 0.8) || surBat(x, z, 3) || haut(x, z) > sol.hauteur(x, z) + 0.3) continue;
       note(x, z);
       const P = repere(x, z, c);
       park.quad(P(-l, -w), P(l, -w), P(l, w), P(-l, w), H.parking + 0.005);
@@ -359,7 +450,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
     }
     for (let i = 0; i < D.arbres.length; i += 2) {
       const [x, z] = W(D.arbres[i], D.arbres[i + 1]);
-      if (!pris(x, z, 3) && !surBat(x, z, 2)) arbres.push(x, z);
+      if (!pris(x, z, 3) && !surBat(x, z, 2) && haut(x, z) < sol.hauteur(x, z) + 0.3) arbres.push(x, z);
     }
 
     // --- Vélos
@@ -403,7 +494,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
       t.anisotropy = 8;
       g.add(new THREE.Mesh(merge(signes), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })));
     }
-    for (const [nappe, m] of [[trot, M.trottoir], [park, M.parking], [rue, M.rue], [marq, M.marque]]) { const o = nappe.maille(m); if (o) g.add(o); }
+    for (const [nappe, m] of [[trot, M.trottoir], [park, M.parking], [rue, M.rue], [marq, M.marque], [dur, beton], [talus, talusM]]) { const o = nappe.maille(m); if (o) g.add(o); }
     if (objets.length) {
       const o = new THREE.Mesh(merge(objets), M.objets);
       o.castShadow = !low;
@@ -417,7 +508,7 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
       const d = new Map(l.map((a) => { track.locate(a[0], a[1], L); return [a, Math.abs(L.lat)]; }));
       l.sort((a, b) => d.get(a) - d.get(b));
     }
-    groupes.push({ g, si, u: st.u, nom: st.name, garees, velos, cases, arbres, noeuds, aretes: [...new Set([...noeuds.values()].flat())], magasins: liste.filter((s) => s.pose), feux });
+    groupes.push({ g, si, u: st.u, nom: st.name, garees, velos, cases, arbres, noeuds, haut: leves.length ? haut : null, aretes: [...new Set([...noeuds.values()].flat())], magasins: liste.filter((s) => s.pose), feux });
   }
 
   // Face d'un bâtiment tournée vers le point de rue R
@@ -460,7 +551,16 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
     sol.sous(bx, bz, w, d, an, mm);
     return { x, z, y: plancher(mm), cap: Math.atan2(best.nx, best.nz), larg, haut, grand };
   }
+  // passages à niveau tout près des gares : la vraie rue franchit les rails
+  const passages = line.crossings.filter((u) => !line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4));
   line.stations.forEach(construire);
+  // vrais ponts routiers du reste de la ligne : dessinés par decor.js
+  for (const [la, lo] of data.ponts || []) {
+    const e = (lo - O.lon) * KX - O.e, n = (la - O.lat) * 110540 - O.n;
+    track.locate(e * fn - n * fe, -(e * fe + n * fn), L);
+    if (Math.abs(L.lat) < 25 && ![...reel.faits, ...reel.ponts].some((u) => Math.abs(u - L.u) < 45)) reel.ponts.push(L.u);
+  }
+  decor.reels({ routes: [...new Set(reel.routes)], ponts: reel.ponts, faits: reel.faits });
 
   // ---------- Voitures et vélos en instances ----------
   const couleur = new THREE.Color();
@@ -555,14 +655,14 @@ export function createAbords({ scene, track, line, data, sol, voies, low = false
         v.x += (tx - v.x) * Math.min(1, dt * 7);
         v.z += (tz - v.z) * Math.min(1, dt * 7);
       }
-      poser(mobiles[v.m], v.x, sol.hauteur(v.x, v.z) + H.rue, v.z, v.cap, v.c);
+      poser(mobiles[v.m], v.x, (G0.haut || sol.hauteur)(v.x, v.z) + H.rue, v.z, v.cap, v.c);
     }
     for (const m of mobiles) fini(m);
     // feux : vert, orange, rouge (les deux sens ensemble)
     const k = temps % 40;
     const n = k < 18 ? 2 : k < 21 ? 1 : 0;
     lampeFeu.count = 0;
-    for (const [x, z, a] of G0.feux) poser(lampeFeu, x + Math.cos(a) * 0.17, sol.hauteur(x, z) + 3.03 - n * 0.28, z - Math.sin(a) * 0.17, a, ['#ff3322', '#ffb020', '#2bea6a'][n]);
+    for (const [x, z, a] of G0.feux) poser(lampeFeu, x + Math.cos(a) * 0.17, (G0.haut || sol.hauteur)(x, z) + 3.03 - n * 0.28, z - Math.sin(a) * 0.17, a, ['#ff3322', '#ffb020', '#2bea6a'][n]);
     fini(lampeFeu);
   }
 

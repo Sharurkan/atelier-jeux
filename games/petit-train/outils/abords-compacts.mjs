@@ -46,13 +46,40 @@ function cases(P, tags, espaces, allees, R) {
   return tags.capacity > 0 ? out.slice(0, +tags.capacity) : out;
 }
 const out = {};
+// Ponts routiers au-dessus des rails : rails et ponts tirés des blocs OSM (brut/bloc*.json), identifiants des routes qui enjambent une voie
+const croise = (a, c, p, q) => { const D = (c[0] - a[0]) * (q[1] - p[1]) - (c[1] - a[1]) * (q[0] - p[0]); if (Math.abs(D) < 1e-9) return null; const s = ((p[0] - a[0]) * (q[1] - p[1]) - (p[1] - a[1]) * (q[0] - p[0])) / D, t = ((p[0] - a[0]) * (c[1] - a[1]) - (p[1] - a[1]) * (c[0] - a[0])) / D; return s >= 0 && s <= 1 && t >= 0 && t <= 1 ? s : null; };
+const routes = new Map(); // toutes les rues des blocs, pour compléter les rampes
+const surRails = new Map(); // id → [lat, lon] du croisement
+{
+  const rails = new Map(), ponts = new Map();
+  for (let i = 0; i < 10; i++) for (const e of JSON.parse(fs.readFileSync(`brut/bloc${i}.json`)).elements) {
+    if (e.type !== 'way' || !e.geometry) continue;
+    if (e.tags?.railway === 'rail') rails.set(e.id, e); else if (LARG[e.tags?.highway] && e.nodes) { routes.set(e.id, e); if (e.tags.bridge) ponts.set(e.id, e); }
+  }
+  const P = (p) => [p.lon * KX, p.lat * 110540];
+  const R = [...rails.values()].flatMap((r) => { const g = r.geometry.map(P); return g.slice(1).map((q, i) => [g[i], q]); });
+  for (const b of ponts.values()) for (let i = 1; i < b.geometry.length; i++) {
+    const a = P(b.geometry[i - 1]), c = P(b.geometry[i]);
+    for (const [p, q] of R) { if (Math.abs(p[0] - a[0]) > 400 || Math.abs(p[1] - a[1]) > 400) continue; const s = croise(a, c, p, q); if (s !== null && !surRails.has(b.id)) surRails.set(b.id, [(a[1] + (c[1] - a[1]) * s) / 110540, (a[0] + (c[0] - a[0]) * s) / KX]); }
+  }
+  // ceux qui enjambent notre ligne (à moins de 25 m) : position pour tout le trajet
+  const ligne = []; for (let i = 0; i < tr.length; i += 2) ligne.push([tr[i], tr[i + 1]]);
+  out.ponts = [...surRails.values()].filter(([la, lo]) => { const e = (lo - L.origin.lon) * KX - (L.origin.e || 0), n = (la - L.origin.lat) * 110540 - (L.origin.n || 0); const x = e * fn - n * fe, z = -(e * fe + n * fn); return dLigne([x, z], ligne) < 12; }).map((p) => p.map((v) => +v.toFixed(6)));
+  console.log('ponts sur rails', surRails.size, 'sur notre ligne', out.ponts.length);
+}
 for (const s of L.stations) {
   const i = Math.round(Math.max(0, s.u - 90) / L.step); const x = tr[2 * i], z = tr[2 * i + 1];
   const la = L.origin.lat + (-x * fe - z * fn) / 110540, lo = L.origin.lon + (x * fn - z * fe) / KX;
   const E = JSON.parse(fs.readFileSync(`brut/abords-${s.name.normalize('NFD').replace(/[^A-Za-z]/g, '')}.json`)).elements;
+  { // rues proches des ponts absentes du relevé de la gare
+    const ids = new Set(E.map((q) => q.id)); const loin = (p) => Math.hypot((p.lon - lo) * KX, (p.lat - la) * 110540);
+    if ([...surRails.values()].some(([a, c]) => loin({ lat: a, lon: c }) < 480)) for (const w of routes.values()) if (!ids.has(w.id) && w.geometry.some((p) => loin(p) < 680)) { E.push({ type: "way", id: w.id, tags: w.tags, nodes: w.nodes }); w.geometry.forEach((p, j) => { if (!ids.has(w.nodes[j])) { ids.add(w.nodes[j]); E.push({ type: "node", id: w.nodes[j], lat: p.lat, lon: p.lon }); } }); }
+  }
   const N = new Map(E.filter((q) => q.type === 'node').map((q) => [q.id, q]));
   const xy = (p) => [(p.lon - lo) * KX, (p.lat - la) * 110540]; const pres = ([a, c], r = 330) => Math.abs(a) < r && Math.abs(c) < r;
   const O = { o: [+la.toFixed(6), +lo.toFixed(6)], rues: [], places: [], parkings: [], cases: [], zebres: [], cedez: [], feux: [], lampes: [], arbres: [], bus: [], bancs: [], haies: [], velos: [], magasins: [] };
+  const P0 = [...surRails].filter(([id]) => E.some((q) => q.id === id)).map(([, p]) => xy({ lat: p[0], lon: p[1] })).filter((p) => Math.hypot(...p) < 480);
+  const zone = (p) => pres(p) || P0.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 190); // rampes des ponts comprises
   const R = []; const usage = new Map();
   for (const q of E) {
     if (q.type !== 'way') continue; const t = q.tags || {}; const g = q.nodes.map((k) => N.get(k)).filter(Boolean); const p = g.map(xy);
@@ -63,8 +90,8 @@ for (const s of L.stations) {
       let w = +t.width || (t.lanes > 2 ? t.lanes * 3.1 : LARG[t.highway]); if (t.oneway === 'yes' && !t.width && w < 7) w = Math.min(w, 4.6); if (t.service === 'parking_aisle') w = 5; if (t.service === 'driveway') w = 3.2;
       // dans la zone seulement (un point de marge)
       let seg = [];
-      const pousse = () => { if (seg.length > 1) { R.push({ t: t.highway, s: t.service || '', w, pont: !!t.bridge, sens: t.oneway === 'yes' ? 1 : t.oneway === '-1' ? -1 : 0, n: seg.map((k) => k.id), g: seg.map(xy) }); } seg = []; };
-      g.forEach((k, j) => { const ok = pres(xy(k)) || (j && pres(xy(g[j - 1]))) || (j < g.length - 1 && pres(xy(g[j + 1]))); if (ok) seg.push(k); else pousse(); }); pousse();
+      const pousse = () => { if (seg.length > 1) { R.push({ t: t.highway, s: t.service || '', w, pont: !!t.bridge, rail: surRails.has(q.id), sens: t.oneway === 'yes' ? 1 : t.oneway === '-1' ? -1 : 0, n: seg.map((k) => k.id), g: seg.map(xy) }); } seg = []; };
+      g.forEach((k, j) => { const ok = zone(xy(k)) || (j && zone(xy(g[j - 1]))) || (j < g.length - 1 && zone(xy(g[j + 1]))); if (ok) seg.push(k); else pousse(); }); pousse();
     }
     if (/^(hedge|wall|fence)$/.test(t.barrier || '')) { if (p.every((v) => pres(v, 360))) O.haies.push([{ hedge: 0, wall: 1, fence: 2 }[t.barrier], ...plat(p)]); }
     if (t.natural === 'tree_row') for (let j = 1; j < p.length; j++) { const d = Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]); for (let u = 0; u < d; u += 8) { const v = [p[j - 1][0] + ((p[j][0] - p[j - 1][0]) * u) / d, p[j - 1][1] + ((p[j][1] - p[j - 1][1]) * u) / d]; if (pres(v)) O.arbres.push(dm(v[0]), dm(v[1])); } }
@@ -72,10 +99,13 @@ for (const s of L.stations) {
   for (const r of R) for (const k of new Set(r.n)) usage.set(k, (usage.get(k) || 0) + 1);
   const bouts = new Map(); for (const r of R) for (const k of [r.n[0], r.n[r.n.length - 1]]) bouts.set(k, (bouts.get(k) || 0) + 1);
   const CODE = Object.keys(LARG);
+  // distance par la route jusqu'au pont sur rails le plus proche : donne la hauteur des rampes
+  const dp = new Map(); for (const r of R) if (r.rail) for (const k of r.n) dp.set(k, 0);
+  for (let tour = 0, bouge = dp.size > 0; bouge && tour < 200; tour++) { bouge = false; for (const r of R) for (let j = 1; j < r.n.length; j++) { const l = r.rail ? 0 : Math.hypot(r.g[j][0] - r.g[j - 1][0], r.g[j][1] - r.g[j - 1][1]); for (const [a, c] of [[r.n[j - 1], r.n[j]], [r.n[j], r.n[j - 1]]]) { const d = (dp.get(a) ?? 1e9) + l; if (d < 900 && d < (dp.get(c) ?? 1e9) - 0.01) { dp.set(c, d); bouge = true; } } } }
   for (const r of R) {
     // croisement : nœud partagé, sauf simple raccord bout à bout de deux tronçons
     r.x = r.n.map((k, j) => (usage.get(k) > 1 && !(usage.get(k) === 2 && bouts.get(k) === 2) ? j : -1)).filter((j) => j >= 0);
-    O.rues.push([CODE.indexOf(r.t), dm(r.w), (r.pont ? 1 : 0) + (r.s === 'parking_aisle' ? 2 : 0) + (r.s === 'driveway' ? 4 : 0), r.sens, r.x, plat(r.g)]);
+    O.rues.push([CODE.indexOf(r.t), dm(r.w), (r.pont ? 1 : 0) + (r.s === 'parking_aisle' ? 2 : 0) + (r.s === 'driveway' ? 4 : 0) + (r.rail ? 8 : 0), r.sens, r.x, plat(r.g), ...(r.n.some((k) => (dp.get(k) ?? 1e9) < 170) ? [r.n.map((k) => Math.min(9000, dm(dp.get(k) ?? 900)))] : [])]);
   }
   const espaces = [];
   for (const q of E) if (q.type === 'way' && q.tags?.amenity === 'parking_space') { const p = q.nodes.map((k) => N.get(k)).filter(Boolean).map(xy); if (p.length > 3) espaces.push(boite(p)); }

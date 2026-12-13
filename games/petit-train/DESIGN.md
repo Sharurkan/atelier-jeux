@@ -87,6 +87,8 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - Son de gare : brouhaha, pas, annonce avec la voix française de l'appareil.
 - `rames.js` : trains à quai sur les voies libres des trois grandes gares. `decor.js` : les trains croisés s'arrêtent en gare, portes ouvertes.
 - `abords.js`, `commerces.js`, `vehicules.js` : rues, carrefours, passages piétons, parkings, voitures, vélos, arrêts de bus, haies, arbres et commerces réels autour des 12 gares. Données : `assets/abords.json`, fabriqué par `outils/abords.mjs` puis `outils/abords-compacts.mjs`.
+- Ponts routiers réels (OpenStreetMap) : rampes calculées par la distance le long des rues jusqu'au pont (`abords.js`) ; hors des gares, `decor.js` dessine un pont type à la vraie place. Passages à niveau au bout des quais : la vraie rue franchit les rails.
+- Pas encore faits : routes qui passent sous les voies (Callenelle, Antoing, Maubray).
 - Enseignes : nom réel en lettres génériques et couleurs proches, jamais de logo. Voitures sans marque.
 - À Mons, Saint-Ghislain et Tournai, le train s'arrête juste avant les escaliers. Le signal de sortie reste au bout du quai.
 - Budget mesuré en gare (ombres comprises) : voir « Retours de test » du 2026-12-13.
@@ -117,3 +119,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-13 | Bryan | Mode sans limite de vitesse | Option au départ : jusqu'à environ 355 km/h, sans amende, chrono et record, annonce de freinage |
 | 2026-12-13 | Bryan | Gares et personnages encore plus réels | Quais, marquises, escaliers, abords, commerces et parkings réels ; foule vivante ; trains à quai. PC : 330 000 à 920 000 triangles selon la gare ; tablette : 210 000 à 530 000 |
 | 2026-12-13 | Bryan | Tournai : du monde dans le souterrain vers les autres voies | Escaliers profonds, couloir carrelé éclairé, passage par le hall, quais centraux remplis, ambiance sonore |
+| 2026-12-13 | Bryan | Péruwelz, Blaton (carrefour), Antoing, enseignes, parkings | Carrefour de Blaton sur son pont, 18 vrais ponts routiers, 3 passages à niveau ajoutés (Ville-Pommeroeul, Harchies, Péruwelz) |
