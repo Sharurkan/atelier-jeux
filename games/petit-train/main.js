@@ -15,6 +15,7 @@ import { createCab } from './cab.js';
 import { createTrainAudio } from './sounds.js';
 import { loadProps } from './props.js';
 import { loadModeles } from './modeles.js';
+import { loadGens } from './gens.js';
 import { createRain } from './rain.js';
 
 // ---------- Réglages (unités SI : m, s, t, kN) ----------
@@ -128,10 +129,11 @@ createTouchControls({
 });
 
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
-const [lineData, modeles, abords] = await Promise.all([
+const [lineData, modeles, abords, voyageurs] = await Promise.all([
   loadLine(SENS),
   loadModeles({ low: isTouch }),
   fetch(new URL('./assets/abords.json', import.meta.url)).then((r) => r.json()), // rues, parkings, commerces réels autour des gares
+  loadGens({ low: isTouch }),
 ]);
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
 // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
@@ -172,7 +174,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // ---------- Voyageurs ----------
 const rames = createRames({ scene, line: lineData, track, gares: world.gares, modeles, low: isTouch });
-const foule = createFoule({ scene, rames, track, line: lineData, gares: world.gares, decor: world.decor, low: isTouch });
+const foule = createFoule({ scene, modele: voyageurs, rames, track, line: lineData, gares: world.gares, decor: world.decor, low: isTouch });
 if (params.test) { window.__foule = foule; window.__rames = rames; }
 const jeuFoule = { portes: false, u: 0, voitures: 3, dessert: (nom) => game.route.stations.some((s) => s.name === nom) };
 

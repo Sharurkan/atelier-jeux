@@ -40,3 +40,9 @@ Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/li
   Relief : SRTM 1 seconde d'arc (NASA / USGS, domaine public), tuiles N50E003 et N50E004,
     téléchargées depuis le miroir public AWS « Terrain Tiles » (skadi).
   Données brutes (outils/brut/) : non publiées ; régénérables avec outils/blocs.mjs et outils/ligne-reelle.mjs.
+
+Voyageurs (gens.bin, gens-couleur.webp, gens-couleur-2k.webp, gens-normale.webp)
+  Corps, peaux, cheveux, habits et chaussures : MakeHuman system assets, MakeHuman Community, http://www.makehumancommunity.org
+  Tailleurs et costumes : pack suits01 (MargaretToigo) ; casquette : pack hats01 (jujube). Même site.
+  Licence : CC0 1.0. Créés avec MPFB2 (extension Blender, GPL pour le logiciel seulement). Accord de Bryan le 2026-12-13.
+  Manteaux, doudounes, écharpes, bonnets, sacs, valises, téléphones et mouvements : faits pour ce jeu (blender/gens.py, gens.js).

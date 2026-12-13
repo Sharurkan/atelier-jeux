@@ -82,7 +82,9 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 
 ## Vie des gares
 - `quais.js` : style propre à chaque gare (pavés, bordure, marquise, bancs, rampes). `acces.js` : escaliers, escaliers mécaniques, ascenseurs, souterrains et passerelle à leur vraie place (OpenStreetMap).
-- `foule.js` : les voyageurs suivent un graphe rue ↔ souterrain ou passerelle ↔ escaliers ↔ quais ↔ trains. 220 personnes au plus sur PC, 80 sur tablette, deux niveaux de détail.
+- `foule.js` : les voyageurs suivent un graphe rue ↔ souterrain ou passerelle ↔ escaliers ↔ quais ↔ trains. 220 personnes au plus sur PC, 80 sur tablette.
+- `gens.js` : 16 personnes modelées (jeunes, retraités, enfant, sacs, valises), 3 niveaux de détail (environ 10 000, 2 800 et 600 triangles), un seul appel de dessin (`BatchedMesh`). Mouvements calculés au chargement pour chaque corps : marche, escaliers, attente, mains en poche, téléphone, assis. Le pas suit la distance parcourue, les pieds ne glissent pas. Couleurs des habits tirées au hasard.
+- Refaire les voyageurs : MPFB2 et les packs MakeHuman (`system_assets`, `suits01`, `hats01`) installés à part, puis `blender/gens.py` (corps, manteaux, sacs), puis `outils/gens.mjs` (atlas et `gens.bin`).
 - Escaliers du souterrain : `fosse()` (`quais.js`) dessine les marches et le couloir éclairé avant le terrain, un couvercle invisible les protège. Entrée par le hall, escalier du premier quai, couloir, autre quai.
 - Son de gare : brouhaha, pas, annonce avec la voix française de l'appareil.
 - `rames.js` : trains à quai sur les voies libres des trois grandes gares. `decor.js` : les trains croisés s'arrêtent en gare, portes ouvertes.
@@ -120,3 +122,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-13 | Bryan | Gares et personnages encore plus réels | Quais, marquises, escaliers, abords, commerces et parkings réels ; foule vivante ; trains à quai. PC : 330 000 à 920 000 triangles selon la gare ; tablette : 210 000 à 530 000 |
 | 2026-12-13 | Bryan | Tournai : du monde dans le souterrain vers les autres voies | Escaliers profonds, couloir carrelé éclairé, passage par le hall, quais centraux remplis, ambiance sonore |
 | 2026-12-13 | Bryan | Péruwelz, Blaton (carrefour), Antoing, enseignes, parkings | Carrefour de Blaton sur son pont, 18 vrais ponts routiers, 3 passages à niveau ajoutés (Ville-Pommeroeul, Harchies, Péruwelz) |
+| 2026-12-13 | Bryan | Personnages réalistes (MPFB2 accepté) | 16 voyageurs modelés et animés. Mons au départ : PC 148 appels, 1,35 M triangles ; tablette 137 appels, 500 000 triangles. À essayer sur une vraie tablette |

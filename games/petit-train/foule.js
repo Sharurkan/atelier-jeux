@@ -1,124 +1,20 @@
 // Foule vivante des gares : chaque voyageur suit un chemin sur le graphe quais ↔ escaliers ↔ souterrain ou passerelle ↔ sortie.
 // Il arrive de la rue, attend, regarde son téléphone, s'assied, change de quai, monte et descend des trains (le nôtre et les trains croisés).
-// Dessin : silhouettes articulées animées dans le shader, 2 InstancedMesh pour tout le monde.
+// Dessin et mouvements : gens.js (16 personnes modelées, un seul appel de dessin).
 import { THREE } from '@kit/three.js';
 import { H_QUAI } from './gares.js';
 import { ORDRE } from './quais.js';
+import { createGens, PAS } from './gens.js';
 
 function seeded(s) { return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// ---------- Silhouette : tubes à anneaux ; os = articulation, part = matière ----------
-// os : 0 tronc, 1 cuisse G, 2 jambe G, 3 cuisse D, 4 jambe D, 5 bras G, 6 avant-bras G, 7 bras D, 8 avant-bras D, 9 tête
-// part : 0 peau, 1 manteau, 2 pantalon, 3 chaussure, 4 cheveux, 5 bonnet, 6 sac à main, 7 sac à dos, 8 écharpe, 9 valise, 10 téléphone
-function silhouette(long, seg) {
-  const p = []; const nor = []; const meta = []; const idx = [];
-  const tube = (A, os, part, ferme = true) => { // A : [y, cx, cz, rx, rz]
-    const b = p.length / 3;
-    A.forEach(([y, cx, cz, rx, rz], i) => {
-      const q0 = A[Math.max(0, i - 1)]; const q1 = A[Math.min(A.length - 1, i + 1)];
-      const pente = (q1[3] - q0[3]) / ((q1[0] - q0[0]) || 1);
-      for (let k = 0; k < seg; k++) {
-        const a = (k / seg) * Math.PI * 2; const c = Math.cos(a); const s = Math.sin(a);
-        p.push(cx + c * rx, y, cz + s * rz);
-        const n = new THREE.Vector3(c / Math.max(rx, 0.01), -pente / Math.max((rx + rz) / 2, 0.01), s / Math.max(rz, 0.01)).normalize();
-        nor.push(n.x, n.y, n.z); meta.push(os, part);
-      }
-    });
-    const monte = A[A.length - 1][0] > A[0][0];
-    for (let i = 0; i < A.length - 1; i++) for (let k = 0; k < seg; k++) {
-      const a = b + i * seg + k; const c = b + i * seg + ((k + 1) % seg);
-      if (monte) idx.push(a, a + seg, c, c, a + seg, c + seg); else idx.push(a, c, a + seg, c, c + seg, a + seg);
-    }
-    if (ferme) for (const [r, haut] of [[0, !monte], [A.length - 1, monte]]) {
-      const [y, cx, cz] = A[r]; const m = p.length / 3;
-      p.push(cx, y, cz); nor.push(0, haut ? 1 : -1, 0); meta.push(os, part);
-      for (let k = 0; k < seg; k++) { const a = b + r * seg + k; const c = b + r * seg + ((k + 1) % seg); if (haut) idx.push(m, c, a); else idx.push(m, a, c); }
-    }
-  };
-  const bloc = (w, h, d, x, y, z, os, part) => { const g = new THREE.BoxGeometry(w, h, d); const b = p.length / 3; const P = g.attributes.position; const N = g.attributes.normal; for (let i = 0; i < P.count; i++) { p.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); nor.push(N.getX(i), N.getY(i), N.getZ(i)); meta.push(os, part); } for (const i of g.index.array) idx.push(b + i); };
-  // jambes (devant = -z)
-  for (const [s, c, j] of [[-1, 1, 2], [1, 3, 4]]) {
-    const x = s * 0.093;
-    tube([[0.94, x, 0.005, 0.06, 0.06], [0.82, x, 0, long ? 0.05 : 0.072, long ? 0.05 : 0.07], [0.74, x, -0.004, long ? 0.052 : 0.08, long ? 0.054 : 0.088], [0.6, x, -0.008, long ? 0.06 : 0.066, long ? 0.062 : 0.072], [0.49, x, -0.008, 0.058, 0.064]], c, 2, false);
-    tube([[0.5, x, -0.006, 0.058, 0.063], [0.36, x, 0.012, 0.056, 0.062], [0.2, x, 0.01, 0.047, 0.052], [0.075, x, 0.008, 0.05, 0.056]], j, 2);
-    tube([[0, x, -0.035, 0.046, 0.128], [0.045, x, -0.035, 0.047, 0.13], [0.085, x, -0.01, 0.042, 0.085], [0.12, x, 0.008, 0.038, 0.045]], j, 3);
-  }
-  // manteau : court ou long
-  const bas = long ? [[0.56, 0, 0.005, 0.2, 0.155], [0.75, 0, 0.005, 0.185, 0.145]] : [[0.83, 0, 0.005, 0.192, 0.15]];
-  const ep = long ? 0.93 : 1;
-  tube([...bas, [0.95, 0, 0, 0.18 * ep, 0.138], [1.08, 0, 0, 0.155 * ep, 0.115], [1.24, 0, -0.005, 0.178 * ep, 0.125], [1.35, 0, 0, 0.195 * ep, 0.115], [1.405, 0, 0.004, 0.188 * ep, 0.098], [1.445, 0, 0.006, 0.13 * ep, 0.082], [1.478, 0, 0.005, 0.072, 0.066]], 0, 1);
-  tube([[1.45, 0, 0.005, 0.079, 0.075], [1.49, 0, 0.004, 0.08, 0.077], [1.522, 0, 0.004, 0.068, 0.066]], 0, 8); // col ou écharpe
-  // bras
-  for (const [s, b1, b2] of [[-1, 5, 6], [1, 7, 8]]) {
-    const x = s * 0.19 * (long ? 0.95 : 1);
-    tube([[1.425, x - s * 0.03, 0, 0.03, 0.045], [1.4, x - s * 0.008, 0, 0.05, 0.06], [1.35, x + s * 0.012, 0, 0.057, 0.064], [1.24, x + s * 0.035, 0, 0.05, 0.056], [1.11, x + s * 0.045, 0, 0.044, 0.048]], b1, 1);
-    tube([[1.12, x + s * 0.045, 0, 0.044, 0.048], [0.99, x + s * 0.05, -0.005, 0.04, 0.043], [0.88, x + s * 0.052, -0.012, 0.037, 0.04]], b2, 1);
-    tube([[0.89, x + s * 0.052, -0.012, 0.026, 0.03], [0.83, x + s * 0.05, -0.018, 0.024, 0.042], [0.765, x + s * 0.045, -0.02, 0.015, 0.03]], b2, 0);
-  }
-  // tête : cou, crâne, menton, nez, oreilles, cheveux
-  tube([[1.46, 0, 0.008, 0.05, 0.052], [1.55, 0, 0, 0.047, 0.05]], 9, 0, false);
-  tube([[1.522, 0, -0.04, 0.02, 0.026], [1.54, 0, -0.032, 0.04, 0.054], [1.565, 0, -0.02, 0.053, 0.07], [1.6, 0, -0.008, 0.063, 0.082], [1.64, 0, 0, 0.069, 0.09], [1.69, 0, 0.004, 0.07, 0.092], [1.735, 0, 0.006, 0.058, 0.076], [1.762, 0, 0.008, 0.03, 0.04]], 9, 0);
-  if (seg > 5) { // visage : nez, bouche, yeux, sourcils, oreilles
-    tube([[1.602, 0, -0.092, 0.013, 0.014], [1.612, 0, -0.094, 0.013, 0.018], [1.655, 0, -0.09, 0.006, 0.006]], 9, 0);
-    bloc(0.036, 0.007, 0.01, 0, 1.578, -0.0895, 9, 12);
-    for (const s of [-1, 1]) {
-      bloc(0.019, 0.009, 0.01, s * 0.028, 1.651, -0.0825, 9, 13);
-      bloc(0.009, 0.01, 0.011, s * 0.028, 1.651, -0.0835, 9, 11);
-      bloc(0.03, 0.006, 0.012, s * 0.029, 1.668, -0.082, 9, 4);
-      tube([[1.605, s * 0.067, 0.008, 0.005, 0.01], [1.632, s * 0.073, 0.012, 0.007, 0.016], [1.652, s * 0.071, 0.014, 0.004, 0.01]], 9, 0);
-    }
-    bloc(0.012, 0.4, 0.006, 0, 1.2, -0.131, 0, 14); // fermeture du manteau
-  }
-  if (long) tube([[1.42, 0, 0.065, 0.075, 0.03], [1.52, 0, 0.05, 0.082, 0.05], [1.62, 0, 0.03, 0.083, 0.076], [1.7, 0, 0.014, 0.081, 0.094], [1.755, 0, 0.01, 0.062, 0.078], [1.785, 0, 0.01, 0.028, 0.036]], 9, 4);
-  else tube([[1.555, 0, 0.046, 0.046, 0.034], [1.6, 0, 0.042, 0.066, 0.052], [1.66, 0, 0.028, 0.077, 0.074], [1.715, 0, 0.01, 0.077, 0.094], [1.757, 0, 0.004, 0.06, 0.078], [1.782, 0, 0.006, 0.028, 0.036]], 9, 4);
-  tube([[1.672, 0, 0.005, 0.086, 0.104], [1.715, 0, 0.006, 0.086, 0.104], [1.77, 0, 0.01, 0.068, 0.084], [1.812, 0, 0.014, 0.026, 0.032]], 9, 5);
-  // accessoires (masqués selon la personne)
-  bloc(0.1, 0.26, 0.32, 0.255, 0.86, 0.02, 0, 6); bloc(0.02, 0.5, 0.025, 0.215, 1.2, 0.02, 0, 6);
-  tube([[0.98, 0, 0.185, 0.14, 0.075], [1.15, 0, 0.2, 0.15, 0.09], [1.33, 0, 0.18, 0.13, 0.07], [1.42, 0, 0.15, 0.08, 0.04]], 0, 7);
-  bloc(0.36, 0.52, 0.22, -0.28, 0.32, 0.3, 0, 9); bloc(0.2, 0.42, 0.02, -0.28, 0.78, 0.22, 0, 9);
-  bloc(0.075, 0.15, 0.012, 0.235, 0.79, -0.055, 8, 10);
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('aMeta', new THREE.Float32BufferAttribute(meta, 2));
-  g.setIndex(idx);
-  return g;
-}
-
-const TETE = /* glsl */`
-attribute vec2 aMeta; attribute vec4 aAnim; attribute vec3 aManteau; attribute vec3 aPantalon; attribute vec3 aPeau; attribute vec4 aDivers;
-uniform float uT; varying vec3 vTeinte;
-vec3 rx(vec3 v, float a){ float c=cos(a), s=sin(a); return vec3(v.x, c*v.y - s*v.z, s*v.y + c*v.z); }
-// aAnim : phase de marche, allure 0..1, posture (0 debout, 1 téléphone, 2 assis), accessoires (bits)
-void articuler(inout vec3 p, inout vec3 n){
-  float os=aMeta.x, part=aMeta.y, ph=aAnim.x, al=aAnim.y;
-  float tel=step(.5,aAnim.z)*step(aAnim.z,1.5), assis=step(1.5,aAnim.z);
-  float bits=aAnim.w;
-  float cache=0.;
-  if(part>4.5){ float b=part<5.5?1.:part<6.5?2.:part<7.5?4.:part<8.5?8.:part<9.5?16.:0.; if(part>10.5) cache=0.; else if(part>9.5) cache=1.-tel; else cache=1.-step(.5,mod(floor(bits/b),2.)); if(part>7.5&&part<8.5) cache=0.; }
-  if(cache>.5){ p=vec3(0.,1.,0.); return; }
-  float cote=(os<2.5||(os>4.5&&os<6.5))?0.:3.14159;
-  float a=0.;
-  if(os>1.5&&os<2.5||os>3.5&&os<4.5){ float f=ph+cote; float g=al*(.12+.95*pow(max(0.,sin(f+1.0)),1.5)); g=mix(g,1.5,assis); vec3 pv=vec3(p.x,.5,0.); p=pv+rx(p-pv,-g); n=rx(n,-g); }
-  if(os>.5&&os<4.5){ a=al*.46*sin(ph+cote)-al*.04; a=mix(a,-1.5,assis); vec3 pv=vec3(p.x,.93,0.); p=pv+rx(p-pv,-a); n=rx(n,-a); }
-  if(os>4.5&&os<8.5){
-    float d=step(6.5,os);
-    if(os>5.5&&os<6.5||os>7.5){ float g=-(.16+al*.28); g=mix(g,-1.95,tel*d); g=mix(g,-1.1,assis); vec3 pv=vec3(p.x,1.115,0.); p=pv+rx(p-pv,-g); n=rx(n,-g); }
-    a=al*.42*sin(ph+3.14159+cote)+.03*sin(uT*1.1+ph); a=mix(a,-.42,tel*d); a=mix(a,-.35,assis); vec3 pv=vec3(p.x,1.39,0.); p=pv+rx(p-pv,-a); n=rx(n,-a);
-  }
-  if(os>8.5){ a=mix(.02*sin(uT*.6+ph*3.),.42,tel); a=mix(a,.12,assis*(1.-tel)); float y=(1.-tel)*(1.-al*.7)*.55*sin(uT*.23+ph*5.)*smoothstep(.2,.9,sin(uT*.11+ph*2.)); vec3 pv=vec3(0.,1.5,0.); p=pv+rx(p-pv,-a); n=rx(n,-a); float c=cos(y),s=sin(y); p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z); }
-  if(os<.5&&part<1.5&&p.y<.9){ // pan du manteau : suit les jambes
-    float k=(.95-p.y)/.4; p.z+=al*k*.09*sin(ph)*sign(p.x+.0001)*-1.; if(assis>.5){ p.z-=k*.34; p.y+=k*.3; } }
-  p.y+=al*.022*cos(ph*2.)-assis*.44; p.x+=al*.012*sin(ph)+(1.-al)*(1.-assis)*.012*sin(uT*.35+ph*4.)*p.y;
-  vTeinte = part<.5?aPeau : part<1.5?aManteau : part<2.5?aPantalon : part<3.5?vec3(.035,.03,.03) : part<4.5?vec3(aDivers.x,aDivers.x*.68,aDivers.x*.42) : part<5.5?aPantalon.zyx*.8+.02 : part<7.5?vec3(aDivers.y,aDivers.y*.6,aDivers.y*.4) : part<8.5?mix(aManteau*.8,aDivers.z>.5?vec3(.4,.05,.06):vec3(.55,.5,.42),1.)*step(.5,mod(floor(bits/8.),2.))+aManteau*.75*(1.-step(.5,mod(floor(bits/8.),2.))) : part<9.5?vec3(.05,.07,.11) : part<11.5?vec3(.02,.025,.03) : part<12.5?aPeau*vec3(.72,.45,.42) : part<13.5?vec3(.62,.6,.57) : aManteau*.35;
-}
-`;
-
+const VIFS = ['#b23a2e', '#2a62a0', '#d0a02c', '#3c7a4a', '#7a3f86', '#1f7f8c'];
+const BONNETS = ['#8a2f35', '#22262e', '#c9c2b2', '#2c4a6a', '#6a6f74', '#b8862c', '#3e5a44'];
 const MANTEAUX = ['#1d2430', '#2c3746', '#15161a', '#3a3d40', '#5b4632', '#6b2a2a', '#2f4232', '#8c7a5f', '#a58f6c', '#27425f', '#4a2f45', '#777c80', '#b23a2e', '#c69a3a', '#31566e', '#d8d2c4', '#1a1b20', '#3c2f2a'];
-const PANTALONS = ['#1b1f2b', '#26324a', '#33415c', '#15161a', '#2e2c2a', '#4a4036', '#5c5f63', '#3b4d6b'];
-const PEAUX = ['#e3b79b', '#d9a686', '#eac3a8', '#c58e6a', '#a06a48', '#7a4c33', '#5a3826', '#dcae90'];
+// qui croise-t-on le plus souvent (numéros de gens.py) ; l'enfant est plus rare
+const POIDS = [1, 1, 1, 1, 0.8, 0.8, 1, 1, 0.7, 0.9, 0.7, 0.7, 0.45, 1, 0.9, 0.7];
 
-export function createFoule({ scene, track, line, gares, decor, rames, low = false }) {
+export function createFoule({ scene, track, line, gares, decor, rames, modele, low = false }) {
   const MAX = low ? 80 : 220;
   const rnd = seeded(4242);
   const entre = (a, b) => a + rnd() * (b - a);
@@ -126,57 +22,37 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
   const bords = gares.bords;
   const uT = { value: 0 };
   const PTS = 16;
-  const gens = Array.from({ length: MAX }, () => ({ etat: 0, u: 0, l: 0, y: 0, cap: 0, phase: 0, allure: 0, posture: 0, vite: 1.3, n: 0, k: 0, ch: new Float32Array(PTS * 4), suite: 0, quai: -1, bord: 0, t: 0, h: 1, acc: 0, arrive: 0, banc: -1, genre: 0, rang: 0 }));
+  const gens = Array.from({ length: MAX }, () => ({ etat: 0, u: 0, l: 0, y: 0, cap: 0, phase: 0, allure: 0, posture: 0, vite: 1.3, n: 0, k: 0, ch: new Float32Array(PTS * 4), suite: 0, quai: -1, bord: 0, t: 0, h: 1, acc: 0, arrive: 0, banc: -1, rang: 0, r: 0, clip: 'debout', avant: 'debout', fondu: 1, pente: 0, dy: 0 }));
   // etat : 0 libre, 1 marche, 2 attente ; suite (à l'arrivée) : 0 attendre, 1 disparaître (rue, train)
 
-  // ---------- Dessin : [détaillé près, léger loin] x [veste, manteau long] ----------
+  // ---------- Dessin : qui est qui, couleurs des habits ----------
+  const G = createGens({ gens: modele, max: MAX, low });
+  G.lot.renderOrder = ORDRE.gens; // après les fosses d'escalier, avant leur couvercle
+  scene.add(G.lot);
   const couleur = new THREE.Color();
-  const teinte = (h, k = 1) => { couleur.set(h); return [couleur.r * k, couleur.g * k, couleur.b * k]; };
+  const teinte = (h, k = 1) => { couleur.set(h); return [(couleur.r * k) / 0.6, (couleur.g * k) / 0.6, (couleur.b * k) / 0.6]; }; // tissu cuit à 0,6
+  const gris = (a, b) => { const v = entre(a, b); return [v, v, v]; };
+  const tirage = (L) => L[Math.floor(rnd() * L.length)];
+  let somme = 0; const cumul = G.infos.map((_, i) => (somme += POIDS[i] ?? 1));
   for (const [i, g] of gens.entries()) {
-    const long = i % 2;
-    const age = rnd();
-    g.genre = long;
-    g.manteau = teinte(MANTEAUX[Math.floor(rnd() * MANTEAUX.length)], entre(0.8, 1.25));
-    g.pantalon = teinte(PANTALONS[Math.floor(rnd() * PANTALONS.length)], entre(0.8, 1.2));
-    g.peau = teinte(PEAUX[Math.floor(rnd() * PEAUX.length)]);
-    g.divers = [age > 0.82 ? entre(0.4, 0.62) : entre(0.02, 0.2), entre(0.03, 0.2), rnd(), 0];
+    // les premiers sont tous différents, ensuite au hasard
+    const x = rnd() * somme;
+    g.r = i < G.nb ? (i * 7) % G.nb : cumul.findIndex((c) => x < c);
+    const p = G.infos[g.r];
+    const vieux = p.age > 0.8; const petit = p.age < 0.25;
+    G.teindre(i, g.r, {
+      manteau: p.manteau ? teinte(tirage(petit ? VIFS : MANTEAUX), entre(0.85, 1.25)) : gris(0.75, 1.15),
+      pantalon: gris(0.55, 1.1),
+      cheveux: entre(0.7, 1.25),
+      bonnet: p.manteau && G.infos[g.r].age < 0.8 ? teinte(tirage(BONNETS), entre(0.8, 1.2)) : gris(0.35, 0.8),
+      sac: entre(0.04, 0.4),
+    });
     g.rang = rnd() * 9;
-    g.h = rnd() < 0.08 ? entre(0.66, 0.82) : long ? entre(0.9, 0.99) : entre(0.96, 1.07);
-    g.vite = age > 0.82 ? entre(0.85, 1.1) : entre(1.2, 1.65);
-    g.acc = (rnd() < 0.35 ? 1 : 0) + (rnd() < (long ? 0.5 : 0.12) ? 2 : 0) + (rnd() < 0.28 ? 4 : 0) + (rnd() < 0.5 ? 8 : 0) + (rnd() < 0.12 ? 16 : 0);
-    if (g.acc & 4) g.acc &= ~2;
+    g.h = petit ? entre(0.92, 1.1) : entre(0.955, 1.045);
+    g.vite = vieux ? entre(0.85, 1.05) : petit ? entre(1.05, 1.25) : entre(1.2, 1.6);
+    g.pas = PAS.marche * (p.h / 1.75) * g.h;
+    g.mains = rnd() < 0.5 ? 'poches' : 'debout';
   }
-  const brancher = (m, ombre) => {
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uT = uT;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + TETE)
-        .replace('#include <begin_vertex>', ombre ? 'vec3 transformed = position; vec3 nB = vec3(0.,1.,0.); articuler(transformed, nB);' : 'vec3 transformed = pA;');
-      if (!ombre) {
-        s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 pA = position; vec3 objectNormal = normal; articuler(pA, objectNormal);');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTeinte;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vTeinte;');
-      }
-    };
-    m.customProgramCacheKey = () => 'foule' + (ombre ? 'o' : 'c');
-    return m;
-  };
-  const matGens = brancher(new THREE.MeshStandardMaterial({ roughness: 0.85 }), false);
-  const matOmbre = brancher(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true);
-  const PRES = low ? 10 : 28; // places du niveau détaillé, par silhouette
-  const mailles = [0, 1].map((loin) => [0, 1].map((long) => {
-    const geo = silhouette(long, loin ? 4 : low ? 6 : 8);
-    const n = loin ? MAX >> 1 : PRES;
-    const att = (nom, t) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * t), t); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(nom, a); return a; };
-    const A = { anim: att('aAnim', 4), manteau: att('aManteau', 3), pantalon: att('aPantalon', 3), peau: att('aPeau', 3), divers: att('aDivers', 4) };
-    const im = new THREE.InstancedMesh(geo, matGens, n);
-    im.customDepthMaterial = matOmbre;
-    im.renderOrder = ORDRE.gens; // après les fosses d'escalier, avant leur couvercle
-    im.frustumCulled = false;
-    im.castShadow = !low && !loin;
-    im.receiveShadow = true;
-    im.count = 0;
-    scene.add(im);
-    return { im, A, n };
-  }));
 
   // ---------- Chemins ----------
   const ajoute = (g, u, l, y, vite = 1) => { if (g.n >= PTS) return; const i = g.n * 4; g.ch[i] = u; g.ch[i + 1] = l; g.ch[i + 2] = y; g.ch[i + 3] = vite; g.n++; };
@@ -427,10 +303,19 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     }
     for (const g of gens) {
       if (!g.etat) continue;
+      const c = g.etat === 1 ? (g.pente ? (g.pente > 0 ? 'monte' : 'descend') : g.allure < 0.3 ? 'debout' : 'marche') : g.posture === 2 ? (g.rang < 4 ? 'assisTel' : 'assis') : g.posture ? 'telephone' : g.mains;
+      if (c !== g.clip) { g.avant = g.clip; g.clip = c; g.fondu = 0; }
+      g.fondu = Math.min(1, g.fondu + dt * 3.2);
       if (g.etat === 1) {
         const lent = g.k < g.n ? g.ch[g.k * 4 + 3] : 1;
         g.allure += ((lent === 0.42 ? 0 : Math.min(1, g.vite / 1.35)) - g.allure) * Math.min(1, dt * 8); // immobile sur l'escalier mécanique
-        g.phase += dt * g.vite * (lent < 1 ? 3.4 : 4.4);
+        const esc = g.k < g.n && g.k > 0 && Math.abs(g.ch[g.k * 4 + 2] - g.ch[(g.k - 1) * 4 + 2]) > 1 ? (g.ch[g.k * 4 + 2] > g.ch[(g.k - 1) * 4 + 2] ? 1 : -1) : 0;
+        g.pente = lent === 0.42 ? 0 : esc;
+        if (g.pente) { // un pied par marche, posé au milieu
+          const a = g.ch[(g.k - 1) * 4]; const b = g.ch[g.k * 4]; const x = Math.abs(g.u - a);
+          g.phase = x / PAS.monte + 0.147;
+          g.dy = (R.type === 'passerelle' ? 0.08 : -0.12) * Math.min(1, x / 0.4, Math.abs(b - g.u) / 0.4);
+        } else { g.phase += (dt * g.vite) / g.pas; g.dy = 0; }
         avancer(g, g.vite * dt);
         if (g.etat === 1) { let d = g.capV - g.cap; d = Math.atan2(Math.sin(d), Math.cos(d)); g.cap += d * Math.min(1, dt * 7); }
       } else {
@@ -453,26 +338,23 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
   // ---------- Rendu ----------
   const m4 = new THREE.Matrix4(); const q4 = new THREE.Quaternion(); const p3 = new THREE.Vector3(); const s3 = new THREE.Vector3(); const UP = new THREE.Vector3(0, 1, 0);
   const fosseProche = (g) => R.type === 'passerelle' || R.quais.some((x) => x.volees.some((v) => Math.abs(g.l - v.l) < 6 && (g.u - v.u) * v.dir > -1 && (g.u - v.ua) * v.dir < 2.5));
+  const PRES = low ? 5 : 15; const LOIN = low ? 26 : 70; // seuils de détail (m)
+  const phaseDe = (g, c) => (c in PAS ? g.phase : uT.value / (c === 'telephone' ? 8 : 10) + g.rang);
   function render(camU = 0) {
-    for (const m of mailles) for (const { im } of m) im.count = 0;
-    for (const g of gens) {
-      if (!g.etat || (g.y < H_QUAI - 0.3 && !fosseProche(g))) continue; // au fond du couloir : invisible
+    let vus = 0;
+    for (let i = 0; i < MAX; i++) {
+      const g = gens[i];
       const d = g.u - camU;
-      if (d < -60 || d > 330) continue;
-      let m = mailles[d < 45 && d > -25 ? 0 : 1][g.genre];
-      if (m.im.count >= m.n) m = mailles[1][g.genre];
-      const { im, A } = m;
-      if (im.count >= m.n) continue;
-      const i = im.count++;
+      if (!g.etat || d < -60 || d > 330 || (g.y < H_QUAI - 0.3 && !fosseProche(g))) { G.cache(i); continue; } // au fond du couloir : invisible
       track.frame(g.u, F);
-      im.setMatrixAt(i, m4.compose(p3.set(F.x + F.rx * g.l, g.y, F.z + F.rz * g.l), q4.setFromAxisAngle(UP, F.yaw + g.cap), s3.set(g.h, g.h, g.h)));
-      A.anim.setXYZW(i, g.phase + g.rang, g.allure, g.etat === 1 ? 0 : g.posture, g.acc);
-      A.manteau.setXYZ(i, g.manteau[0], g.manteau[1], g.manteau[2]);
-      A.pantalon.setXYZ(i, g.pantalon[0], g.pantalon[1], g.pantalon[2]);
-      A.peau.setXYZ(i, g.peau[0], g.peau[1], g.peau[2]);
-      A.divers.setXYZW(i, g.divers[0], g.divers[1], g.divers[2], 0);
+      const e = g.h * G.echelle;
+      m4.compose(p3.set(F.x + F.rx * g.l, g.y + (g.etat === 1 ? g.dy : 0), F.z + F.rz * g.l), q4.setFromAxisAngle(UP, F.yaw + g.cap), s3.set(e, e, e));
+      const D = Math.hypot(d, g.l);
+      G.poser(i, D < PRES ? 0 : D < LOIN ? 1 : 2, m4, g.clip, phaseDe(g, g.clip), g.avant, phaseDe(g, g.avant), g.fondu >= 1 ? 0 : 1 - g.fondu * g.fondu * (3 - 2 * g.fondu));
+      vus++;
     }
-    for (const n of mailles) for (const { im, A } of n) { im.visible = im.count > 0; if (im.visible) { im.instanceMatrix.needsUpdate = true; A.anim.needsUpdate = A.manteau.needsUpdate = A.pantalon.needsUpdate = A.peau.needsUpdate = A.divers.needsUpdate = true; } }
+    G.lot.visible = vus > 0;
+    if (vus) G.fin();
   }
   // animation de la gare autour de la cabine (0..1), pour le son
   function presence(camU) {
