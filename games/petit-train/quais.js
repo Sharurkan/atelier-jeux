@@ -135,25 +135,84 @@ export function coupeVent() {
 // ---------- Escaliers ----------
 export const DEMI = 1.05; // demi-largeur d'une volée
 // Trémie réelle : l'origine est la première marche, on descend vers -z. run = longueur du trou (m).
-export function tremieReelle(run, pente, st, fond) {
+export function tremieReelle(run, pente, st) {
   const P = []; const W = DEMI; const M = '#b3ada0'; const R = st.rampe;
-  const n = Math.min(Math.floor(run / 0.3), Math.ceil(fond / (0.3 * pente)) + 1);
-  for (let i = 0; i < n; i++) {
-    const y = -(i + 1) * 0.3 * pente; const k = Math.max(0.16, 1 - i * 0.085); const c = new THREE.Color(0.5 * k, 0.48 * k, 0.45 * k);
-    P.push(box(W * 2, 0.3 * pente, 0.31, 0, y - 0.15 * pente + 0.3 * pente * 0.5, -0.15 - i * 0.3, c), box(W * 2, 0.012, 0.05, 0, y + 0.3 * pente * 0.5 + 0.005, -0.03 - i * 0.3, new THREE.Color(0.75 * k, 0.6 * k, 0.16 * k)));
-  }
-  P.push(box(W * 2, 0.02, run, 0, -fond, -run / 2, '#0b0c0d'));
-  for (const s of [-1, 1]) { // parois : claires en haut, sombres au fond
-    for (let k = 0; k < 4; k++) { const c = new THREE.Color('#d8d3c4').multiplyScalar([0.8, 0.45, 0.22, 0.09][k]); P.push(box(0.04, fond / 4 + 0.005, run, s * (W + 0.02), -fond * ((k + 0.5) / 4), -run / 2, c)); }
+  for (const s of [-1, 1]) {
     P.push(box(0.2, 0.16, run + 0.2, s * (W + 0.12), 0.08, -run / 2, M));
-    P.push(barre([s * (W - 0.08), 0.95, 0.1], [s * (W - 0.08), 0.95 - fond, -fond / pente + 0.1], 0.05, '#9aa0a4'));
+    P.push(barre([s * (W - 0.08), 0.95, 0.1], [s * (W - 0.08), 0.95 - pente * 4, -3.9], 0.05, '#9aa0a4'));
     for (const y of [0.55, 1.08]) P.push(box(0.05, 0.05, run + 0.2, s * (W + 0.12), y, -run / 2, R));
     for (let z = 0.05; z > -run - 0.05; z -= st.marquise === 'ghislain' ? 0.28 : 0.45) P.push(box(0.025, 0.95, 0.025, s * (W + 0.12), 0.6, z, R));
   }
-  P.push(box(W * 2, fond, 0.04, 0, -fond / 2, -run, '#1d1d1c'), box(W * 2 + 0.44, 0.16, 0.2, 0, 0.08, -run - 0.1, M));
+  P.push(box(W * 2 + 0.44, 0.16, 0.2, 0, 0.08, -run - 0.1, M));
   for (const y of [0.55, 1.08]) P.push(box(W * 2 + 0.24, 0.05, 0.05, 0, y, -run - 0.1, R));
   for (let x = -W; x <= W + 0.01; x += 0.3) P.push(box(0.025, 0.95, 0.025, x, 0.6, -run - 0.1, R));
   return merge(P);
+}
+
+// ---------- Escalier profond et couloir éclairé ----------
+// Le sol naturel passe juste sous les quais : la fosse est dessinée AVANT le terrain, puis un couvercle
+// invisible (profondeur seule) posé sur la trémie empêche le terrain de la recouvrir.
+export const ORDRE = { fosse: -3, gens: -2, couvercle: -1 };
+let _fosse = null;
+export function materiauFosse() {
+  if (_fosse) return _fosse;
+  const [c, g] = toile(128, 128); // carrelage blanc, joints gris
+  g.fillStyle = '#a9aca8'; g.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) { const v = 236 + ((x * 7 + y * 5) % 4) * 5; g.fillStyle = `rgb(${v},${v},${v - 6})`; g.fillRect(x * 64 + (y % 2 ? 32 : 0) + 1.5, y * 32 + 1.5, 61, 29); if (y % 2) g.fillRect(-32 + 1.5, y * 32 + 1.5, 61, 29); }
+  _fosse = { mat: new THREE.MeshBasicMaterial({ map: texture(c), vertexColors: true, side: THREE.DoubleSide }), cache: new THREE.MeshBasicMaterial({ colorWrite: false }) };
+  return _fosse;
+}
+const UNI = [0.25, 0.14]; // point de la texture sans joint : surfaces unies
+// de (0,0,0) au quai jusqu'à (0,-H,-run) ; trou = longueur ouverte ; face = un autre escalier arrive en face
+export function fosse(run, H, trou, face) {
+  const p = []; const uv = []; const col = []; const W = DEMI + 0.01;
+  const C = new THREE.Color();
+  const jour = (y, z) => Math.max(0, 1 + y / 2.6) * Math.max(0, Math.min(1, (z + trou + 1.2) / 2.4)); // lumière du ciel
+  const neon = (y, z) => 0.2 + 0.62 * Math.max(0, Math.min(1, (-z - trou + 2.4) / 3.2)); // lumière du couloir
+  // a + i·e1 + j·e2, découpé en n × m, teinte et carrelage (m par motif) ou uni
+  const pan = (a, e1, e2, n, m, teinte, carreau = 0, k = 1, fixe = 0) => {
+    C.set(teinte);
+    const L1 = Math.hypot(...e1); const L2 = Math.hypot(...e2);
+    const sommet = (i, j) => {
+      const q = [0, 1, 2].map((d) => a[d] + (e1[d] * i) / n + (e2[d] * j) / m);
+      p.push(...q);
+      uv.push(...(carreau ? [(L1 * i) / n / carreau, (L2 * j) / m / carreau] : UNI));
+      const l = fixe || Math.min(1, Math.max(jour(q[1], q[2]), neon(q[1], q[2]))) * k;
+      col.push(C.r * l, C.g * l, C.b * l);
+    };
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) sommet(i + x, j + y);
+  };
+  const n = Math.round(run / 0.31); const pas = run / n; const dy = H / n;
+  for (let i = 0; i < n; i++) {
+    const z = -i * pas; const y = -(i + 1) * dy;
+    pan([-W, y, z], [2 * W, 0, 0], [0, dy, 0], 1, 1, '#b9b4a8', 0, 0.62);
+    pan([-W, y, z], [2 * W, 0, 0], [0, 0, -pas], 1, 1, '#c6c1b5', 0, 0.86);
+    pan([-W, y + 0.004, z - pas + 0.005], [2 * W, 0, 0], [0, 0, 0.045], 1, 1, '#e0b52c', 0, 0.95); // nez de marche
+  }
+  for (const s of [-1, 1]) {
+    pan([s * W, 0, 0.02], [0, 0, -run - 0.02], [0, -H, 0], 10, 5, '#f1efe6', 0.6, s > 0 ? 0.9 : 0.78);
+    pan([s * (W - 0.005), -0.02, 0.02], [0, 0, -trou], [0, -0.3, 0], 6, 1, '#8f8a7f'); // rive du quai
+    const x = s * (W - 0.09); const b = 0.9; // main courante jusqu'en bas
+    pan([x, b, 0.1], [0, -H, -run], [0, -0.06, 0], 8, 1, '#8f969b'); pan([x - 0.03, b, 0.1], [0, -H, -run], [0.06, 0, 0], 8, 1, '#c3c9cc');
+  }
+  // dalle du quai vue par en dessous, puis plafond incliné
+  const yC = -H + 2.45;
+  pan([-W, 0, -trou], [2 * W, 0, 0], [0, -0.42, 0], 1, 1, '#9b968b', 0, 0.9);
+  pan([-W, -0.42, -trou], [2 * W, 0, 0], [0, yC + 0.42, trou - run], 1, 4, '#d9d7cf', 0, 0.75);
+  pan([-0.09, yC + 0.1, -run + 0.5], [0.18, 0, 0], [0, 0, 0.9], 1, 1, '#ffffff', 0, 1, 1);
+  const prof = face ? 0.55 : 3; const X = 7; const zf = -run - prof;
+  pan([-X, -H, -run], [2 * X, 0, 0], [0, 0, -prof], 8, 1, '#a8a59c', 0, 0.9);
+  pan([-X, yC, -run], [2 * X, 0, 0], [0, 0, -prof], 8, 1, '#d9d7cf', 0, 0.8);
+  pan([-X, -H, zf], [2 * X, 0, 0], [0, yC + H, 0], 8, 2, '#f4f3ec', 0.6, 1);
+  pan([-X, -H + 1.05, zf + 0.01], [2 * X, 0, 0], [0, 0.3, 0], 1, 1, '#2f5aa6', 0, 0.95); // bandeau bleu
+  pan([-X, yC - 0.02, zf + prof * 0.45], [2 * X, 0, 0], [0, 0, 0.14], 1, 1, '#ffffff', 0, 1, 1); // rampe de néons
+  for (const s of [-1, 1]) pan([s * W, -H, -run], [s * (X - W), 0, 0], [0, yC + H, 0], 2, 1, '#eceae2', 0.6, 0.9);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const c = new THREE.PlaneGeometry(2 * DEMI, trou).rotateX(-Math.PI / 2).translate(0, -0.015, -trou / 2);
+  return { plein: g, couvercle: c };
 }
 // Escalier fixe ou mécanique vers la passerelle : de (0,0,0) au quai à (0, H, -run)
 export function escalierHaut(run, H, meca, low) {

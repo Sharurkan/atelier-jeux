@@ -83,6 +83,8 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 ## Vie des gares
 - `quais.js` : style propre à chaque gare (pavés, bordure, marquise, bancs, rampes). `acces.js` : escaliers, escaliers mécaniques, ascenseurs, souterrains et passerelle à leur vraie place (OpenStreetMap).
 - `foule.js` : les voyageurs suivent un graphe rue ↔ souterrain ou passerelle ↔ escaliers ↔ quais ↔ trains. 220 personnes au plus sur PC, 80 sur tablette, deux niveaux de détail.
+- Escaliers du souterrain : `fosse()` (`quais.js`) dessine les marches et le couloir éclairé avant le terrain, un couvercle invisible les protège. Entrée par le hall, escalier du premier quai, couloir, autre quai.
+- Son de gare : brouhaha, pas, annonce avec la voix française de l'appareil.
 - `rames.js` : trains à quai sur les voies libres des trois grandes gares. `decor.js` : les trains croisés s'arrêtent en gare, portes ouvertes.
 - `abords.js`, `commerces.js`, `vehicules.js` : rues, carrefours, passages piétons, parkings, voitures, vélos, arrêts de bus, haies, arbres et commerces réels autour des 12 gares. Données : `assets/abords.json`, fabriqué par `outils/abords.mjs` puis `outils/abords-compacts.mjs`.
 - Enseignes : nom réel en lettres génériques et couleurs proches, jamais de logo. Voitures sans marque.
@@ -114,3 +116,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-13 | Bryan | Gares pas bonnes (Saint-Ghislain), maisons en l'air ou sur les rails, rails pas raccordés | Réseau refait, sol commun, 7 gares modélisées, test automatique : 22 461 défauts avant, 0 après |
 | 2026-12-13 | Bryan | Mode sans limite de vitesse | Option au départ : jusqu'à environ 355 km/h, sans amende, chrono et record, annonce de freinage |
 | 2026-12-13 | Bryan | Gares et personnages encore plus réels | Quais, marquises, escaliers, abords, commerces et parkings réels ; foule vivante ; trains à quai. PC : 330 000 à 920 000 triangles selon la gare ; tablette : 210 000 à 530 000 |
+| 2026-12-13 | Bryan | Tournai : du monde dans le souterrain vers les autres voies | Escaliers profonds, couloir carrelé éclairé, passage par le hall, quais centraux remplis, ambiance sonore |

@@ -3,6 +3,7 @@
 // Dessin : silhouettes articulées animées dans le shader, 2 InstancedMesh pour tout le monde.
 import { THREE } from '@kit/three.js';
 import { H_QUAI } from './gares.js';
+import { ORDRE } from './quais.js';
 
 function seeded(s) { return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -168,6 +169,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     const A = { anim: att('aAnim', 4), manteau: att('aManteau', 3), pantalon: att('aPantalon', 3), peau: att('aPeau', 3), divers: att('aDivers', 4) };
     const im = new THREE.InstancedMesh(geo, matGens, n);
     im.customDepthMaterial = matOmbre;
+    im.renderOrder = ORDRE.gens; // après les fosses d'escalier, avant leur couvercle
     im.frustumCulled = false;
     im.castShadow = !low && !loin;
     im.receiveShadow = true;
@@ -228,10 +230,34 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     if (rnd() < 0.35) u = Math.round(u / 9) * 9 + entre(-1, 1); // petits groupes
     return [b, Math.max(q.pts[0][0] + 2, Math.min(q.pts[q.pts.length - 1][0] - 2, u))];
   }
+  // quai du bâtiment relié au souterrain : on passe par le hall, puis par l'escalier du premier quai
+  const hall = () => { if (!R.axe || R.type === 'passerelle') return -1; return R.quais.findIndex((x, j) => x.volees.length && devantFacade(j)); };
+  const porteHall = () => (R.facade.u0 + R.facade.u1) / 2 + entre(-1, 1) * Math.min(14, (R.facade.u1 - R.facade.u0) / 2 - 6);
   function entrer(i) { // de la rue jusqu'au quai
     const g = libreG();
     if (!g) return null;
     const [b, u] = coin(i);
+    const h = hall();
+    if (h >= 0 && h !== i && R.quais[i].volees.length && rnd() < 0.8) {
+      const c = porteHall(); const l = couloir(h, c, R.facade.s, 2.2);
+      const w = volee(h, c);
+      const v = volee(i, u);
+      depart(g, c, R.facade.lat, H_QUAI);
+      ajoute(g, c, l, H_QUAI);
+      g.u = c; g.l = l; versCouloir(g, h, w); g.u = c; g.l = R.facade.lat;
+      ajoute(g, R.axe.u, w.la, couloirY()); ajoute(g, R.axe.u, v.la, couloirY());
+      duCouloir(g, v);
+      ajoute(g, v.u - v.dir * 2.6, couloir(i, v.u, b), H_QUAI);
+      place(g, i, b, u);
+      return g;
+    }
+    if (h === i && rnd() < 0.8) { // quai du bâtiment : simplement la porte
+      const c = porteHall();
+      depart(g, c, R.facade.lat, H_QUAI);
+      ajoute(g, c + entre(-1, 1), couloir(i, c, b), H_QUAI);
+      place(g, i, b, u);
+      return g;
+    }
     if (R.axe && R.quais[i].volees.length) {
       const v = volee(i, u);
       const [su, sl] = sortieAxe();
@@ -252,7 +278,11 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     const i = g.quai;
     depart(g, g.u, g.l, g.y);
     const vol = R.quais[i].volees;
-    if (R.axe && vol.length) {
+    if (vers < 0 && hall() === i && rnd() < 0.8) {
+      const c = porteHall();
+      ajoute(g, c, couloir(i, c, -R.facade.s, 2), H_QUAI);
+      ajoute(g, c, R.facade.lat, H_QUAI);
+    } else if (R.axe && vol.length) {
       const v = volee(i, g.u);
       versCouloir(g, i, v);
       ajoute(g, R.axe.u, v.la, couloirY());
@@ -265,8 +295,14 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
         place(g, vers, b, u);
         return;
       }
-      const [su, sl] = sortieAxe();
-      ajoute(g, su, sl, couloirY());
+      const h = hall();
+      if (h >= 0 && h !== i && rnd() < 0.8) { // sortie par l'escalier du premier quai, puis le hall
+        const w = volee(h, g.u); const c = porteHall();
+        ajoute(g, R.axe.u, w.la, couloirY());
+        duCouloir(g, w);
+        ajoute(g, c, couloir(h, c, R.facade.s, 2.2), H_QUAI);
+        ajoute(g, c, R.facade.lat, H_QUAI);
+      } else { const [su, sl] = sortieAxe(); ajoute(g, su, sl, couloirY()); }
     } else if (devantFacade(i)) {
       const c = (R.facade.u0 + R.facade.u1) / 2 + entre(-8, 8);
       ajoute(g, c, couloir(i, c, -R.facade.s, 2), H_QUAI);
@@ -292,7 +328,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
       const notre = q === line.quais[st.quaiId];
       const c = volees.length ? volees.reduce((s, v) => s + v.u, 0) / volees.length : (q.pts[0][0] + q.pts[q.pts.length - 1][0]) / 2;
       const dessus = notre && arret;
-      return { notre: notre ? ((st.side || 1) > 0 ? -1 : 1) : 0, n: Math.round((grande ? (dessus ? 30 : 23) : dessus ? 12 : 7) * (low ? 0.45 : 1)), u0: dessus ? Math.min(c - 20, st.u - 85) : c - (grande ? 75 : 45), u1: dessus ? st.u - 3 : c + (grande ? 75 : 45) };
+      return { notre: notre ? ((st.side || 1) > 0 ? -1 : 1) : 0, n: Math.round((grande ? (dessus ? 32 : volees.length ? 30 : 8) : dessus ? 12 : 7) * (low ? 0.45 : 1)), u0: dessus ? Math.min(c - 20, st.u - 85) : c - (grande ? 75 : 45), u1: dessus ? st.u - 3 : c + (grande ? 75 : 45) };
     });
     // la gare vit déjà quand on arrive : gens en place, d'autres en route
     cibles.forEach((c, i) => { for (let n = 0; n < c.n; n++) { const g = entrer(i); if (!g) return; if (n % 4) { const d = (g.n - 1) * 4; g.k = g.n; g.u = g.ch[d]; g.l = g.ch[d + 1]; g.y = g.ch[d + 2]; arrivee(g); g.t *= rnd(); } else { avancer(g, entre(5, 70)); } } });
@@ -338,7 +374,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
         depart(g, x, voie + b * -1 * 0.9, H_QUAI);
         g.u = x; g.l = couloir(i, x, b, 0.1); g.ch[0] = g.u; g.ch[1] = g.l;
         g.l = couloir(i, x, b, 0.15);
-        const autre = rnd() < 0.3 ? Math.floor(rnd() * R.quais.length) : -1;
+        const autre = rnd() < 0.45 ? Math.floor(rnd() * R.quais.length) : -1;
         g.n = 0; g.k = 0;
         partir(g, autre !== i ? autre : -1);
       }
@@ -385,7 +421,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     flux -= dt;
     if (flux <= 0) {
       const grande = R.quais.length > 2;
-      flux = grande ? entre(0.5, 1.8) : entre(4, 9);
+      flux = grande ? entre(0.3, 1.1) : entre(4, 9);
       const i = Math.floor(rnd() * R.quais.length);
       if (compte(i) < cibles[i].n * 1.15) entrer(i);
     }
@@ -401,7 +437,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
         g.t -= dt;
         if (g.t <= 0) {
           const r = rnd();
-          if (g.posture === 2) { g.t = entre(20, 60); } else if (r < 0.2 && R.quais.length > 1 && R.axe) { // change de quai
+          if (g.posture === 2) { g.t = entre(20, 60); } else if (r < 0.28 && R.quais.length > 1 && R.axe) { // change de quai
             let j = Math.floor(rnd() * R.quais.length);
             if (j === g.quai) j = (j + 1) % R.quais.length;
             partir(g, j);
@@ -416,10 +452,11 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
 
   // ---------- Rendu ----------
   const m4 = new THREE.Matrix4(); const q4 = new THREE.Quaternion(); const p3 = new THREE.Vector3(); const s3 = new THREE.Vector3(); const UP = new THREE.Vector3(0, 1, 0);
+  const fosseProche = (g) => R.type === 'passerelle' || R.quais.some((x) => x.volees.some((v) => Math.abs(g.l - v.l) < 6 && (g.u - v.u) * v.dir > -1 && (g.u - v.ua) * v.dir < 2.5));
   function render(camU = 0) {
     for (const m of mailles) for (const { im } of m) im.count = 0;
     for (const g of gens) {
-      if (!g.etat || g.y < H_QUAI - 2.1) continue; // dans le souterrain : invisible
+      if (!g.etat || (g.y < H_QUAI - 0.3 && !fosseProche(g))) continue; // au fond du couloir : invisible
       const d = g.u - camU;
       if (d < -60 || d > 330) continue;
       let m = mailles[d < 45 && d > -25 ? 0 : 1][g.genre];
@@ -437,5 +474,12 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     }
     for (const n of mailles) for (const { im, A } of n) { im.visible = im.count > 0; if (im.visible) { im.instanceMatrix.needsUpdate = true; A.anim.needsUpdate = A.manteau.needsUpdate = A.pantalon.needsUpdate = A.peau.needsUpdate = A.divers.needsUpdate = true; } }
   }
-  return { update, render, gens, etat: () => { const e = { gare: R ? R.nom : null, marche: 0, attente: 0, assis: 0, dessous: 0 }; for (const g of gens) { if (g.etat === 1) e.marche++; if (g.etat === 2) e.attente++; if (g.etat && g.posture === 2) e.assis++; if (g.etat && Math.abs(g.y - H_QUAI) > 0.5) e.dessous++; } return e; } };
+  // animation de la gare autour de la cabine (0..1), pour le son
+  function presence(camU) {
+    if (!R) return 0;
+    let n = 0;
+    for (const g of gens) if (g.etat && g.y > 0.5 && Math.abs(g.u - camU - 10) < 45) n++;
+    return Math.min(1, n / 40);
+  }
+  return { update, render, presence, gens, etat: () => { const e = { gare: R ? R.nom : null, marche: 0, attente: 0, assis: 0, dessous: 0 }; for (const g of gens) { if (g.etat === 1) e.marche++; if (g.etat === 2) e.attente++; if (g.etat && g.posture === 2) e.assis++; if (g.etat && Math.abs(g.y - H_QUAI) > 0.5) e.dessous++; } return e; } };
 }

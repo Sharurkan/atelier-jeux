@@ -706,6 +706,7 @@ function update(dt) {
     curve: clamp((game.v * game.v) / Math.abs(track.radius(game.u)) / 0.6, 0, 1) * clamp(game.v / 8, 0, 1),
     traction: game.traction,
     bell: bellLevel(),
+    gens: foule.presence(game.u) * clamp(1 - game.v / 12, 0, 1) * (game.doors ? 1 : 0.55),
     pass: passLevel(),
     brakeFlow: clamp(Math.abs(game.brakeP - brakeTarget) * 1.5 + (game.v > 0.5 && game.brakeP > 0.2 ? 0.1 : 0), 0, 1),
   });
@@ -852,6 +853,7 @@ function openDoors(st) {
   game.va = 0;
   SFX.gong();
   const last = game.stationIdx === game.route.stations.length - 1;
+  SFX.annonce(last ? `${st.name}. Terminus. Tous les voyageurs sont invités à descendre du train.` : `Voie ${st.quai}. Train à destination de ${game.route.stations[game.route.stations.length - 1].name}. Attention à la fermeture des portes.`);
   const down = last ? game.onboard : Math.round(game.onboard * rng.range(0.3, 0.6));
   game.onboard -= down;
   const up = last ? 0 : Math.min(st.waitingCount, capacity() - game.onboard);

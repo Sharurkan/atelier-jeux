@@ -3,14 +3,13 @@
 import { THREE } from '@kit/three.js';
 import { box, cyl, merge } from './decor.js';
 import { poserAcces } from './acces.js';
-import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
+import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
 
 export const H_QUAI = 1.45;
 // modèle du bâtiment voyageurs ; les autres arrêts n'ont que des abris (comme en vrai)
 const MODELES = { 'Saint-Ghislain': 'saint_ghislain', Péruwelz: 'peruwelz', Jemappes: 'jemappes', Quaregnon: 'quaregnon', Blaton: 'blaton', Antoing: 'antoing' };
 // longueur et profondeur des modèles (m), enseigne : hauteur et avancée sur la façade côté quai
 const TAILLE = { saint_ghislain: [78.4, 12.8, 4.75, 0.7], peruwelz: [65, 13.7, 4.7, 0.9], jemappes: [58.7, 12.7, 4.6, 0.6], quaregnon: [34.5, 7.4, 4.38, 1.75], blaton: [50.1, 13.8, 3.22, -1.1], antoing: [41.1, 11.8, 2.7, 0.35] };
-const FOND = 1.53; // profondeur visible des trémies : le sol naturel est 1,57 m sous le quai
 const H_PONT = 6.75; // plancher de la passerelle de Mons au-dessus du quai
 
 export function createGares({ scene, track, line, M, modeles, voies, opts }) {
@@ -163,7 +162,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       if (i.q.bords[1]) l = Math.min(l, b - 0.95 - DEMI);
       const dir = Math.sign(e.a.u - e.b.u) || 1;
       const run = Math.max(6, Math.abs(e.a.u - e.b.u));
-      const v = { u: e.b.u, l, dir, run, pont, meca: e.meca, ua: e.b.u + dir * run, la: e.a.l, H: pont ? H_PONT : -Math.min(3.9, run * 0.5) };
+      const v = { u: e.b.u, l, dir, run, pont, meca: e.meca, ua: e.b.u + dir * run, la: e.a.l, H: pont ? H_PONT : -Math.min(3.9, run * 0.65) };
       if (!pont) {
         const long = run - Math.min(2.9, run * 0.4);
         v.trou = { u0: Math.min(v.u, v.u + dir * long), u1: Math.max(v.u, v.u + dir * long), l, long };
@@ -259,6 +258,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     const piece = [];
     const glaces = [];
     const signes = [];
+    const fosses = []; const couvercles = []; const trappes = [];
     const add = (geo, m) => piece.push(geo.clone().applyMatrix4(m));
     const glace = (geo, m) => glaces.push(geo.clone().applyMatrix4(m));
     const fac = facade(st);
@@ -291,7 +291,9 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
           const e = escalierHaut(v.run, v.H, v.meca, opts.low);
           add(e.plein, m); glace(e.verre, m);
         } else {
-          add(tremieReelle(v.trou.long, -v.H / v.run, S, FOND), m);
+          add(tremieReelle(v.trou.long, -v.H / v.run, S), m);
+          const f = fosse(v.run, -v.H, v.trou.long, volees.some((w) => w !== v && w.dir !== v.dir && Math.abs(w.ua - v.ua) < 4 && Math.abs(w.l - v.l) < 1.5));
+          fosses.push(f.plein.applyMatrix4(m)); couvercles.push(f.couvercle.applyMatrix4(m)); trappes.push(m.clone().invert(), v.trou.long);
           // panneau de direction au-dessus de la première marche
           add(merge([cyl(0.04, 0.04, 2.75, -DEMI - 0.12, 1.37, 0.1, S.rampe, 6), cyl(0.04, 0.04, 2.75, DEMI + 0.12, 1.37, 0.1, S.rampe, 6), box(2.4, 0.46, 0.06, 0, 2.55, 0.1, '#1b2f55')]), m);
           signes.push(...pancarte(2.3, 0.36, 2.55, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.1)), P.cell.dir));
@@ -302,11 +304,11 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       // marquises
       const couvert = []; // abscisses des poteaux
       const sieges = []; // bancs intégrés aux marquises : abscisse, écart, places
-      const trav = (type, w, uc, i, pied = true) => {
+      const trav = (type, w, uc, i, pied = true, long = 1) => {
         const [a, b] = bords(q, uc) || [];
         if (a == null) return;
         const T = TRAVEES[type](Math.min(w, b - a - 0.7), opts.low, i);
-        const m = pose(uc, (a + b) / 2, H_QUAI);
+        const m = pose(uc, (a + b) / 2, H_QUAI).scale(new THREE.Vector3(1, 1, long));
         add(T.plein, m);
         if (T.verre) glace(T.verre, m);
         if (pied) couvert.push(uc);
@@ -321,9 +323,9 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       }
       if (S.marquise === 'tournai' && volees.length && !devant) {
         const c = acc.axe[1].u;
-        for (let k = -8; k <= 4; k++) trav('tournai', 6.6, c + k * 9, k + 20);
+        for (let k = -7; k <= 3; k++) trav('tournai', 6.6, c + k * 11, k + 20, true, 11 / 9); // un pied entre les escaliers, les autres à 4 m
         const cv = coupeVent();
-        for (const k of [-7, -5, -3, 2]) { const uc = c + k * 9 + 4.5; const b = bords(q, uc); if (!b) continue; const m = pose(uc, (b[0] + b[1]) / 2, H_QUAI); add(cv.plein, m); glace(cv.verre, m); couvert.push(uc); sieges.push([uc, 0.3, 8]); }
+        for (const k of [-6, -4, -2, 2]) { const uc = c + k * 11 + 5.5; const b = bords(q, uc); if (!b) continue; const m = pose(uc, (b[0] + b[1]) / 2, H_QUAI); add(cv.plein, m); glace(cv.verre, m); couvert.push(uc); sieges.push([uc, 0.3, 8]); }
       }
       R.poteaux.push(...couvert);
 
@@ -340,7 +342,16 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       }
       const degage = (u, r = 2) => !couvert.some((c) => Math.abs(c - u) < r);
       const sous = (u) => couvert.some((c) => Math.abs(c - u) < 9);
-      const pl2 = (t, marge, r) => { for (const d of [0, 3, -3, 6, -6, 9]) { const p = placer(u0 + long * t + d, marge, r); if (p && degage(p[0])) return p; } return null; };
+      const pris = []; // mobilier déjà posé : abscisse, écart, demi-longueur
+      const pl2 = (t, marge, r) => {
+        for (const d of [0, 3, -3, 6, -6, 9, -9, 12, -12, 15]) {
+          const p = placer(u0 + long * t + d, marge, r);
+          if (!p || !degage(p[0]) || sieges.some((q) => Math.abs(q[0] - p[0]) < q[2] * 0.3 + r + 0.4) || pris.some((q) => Math.abs(q[0] - p[0]) < q[2] + r + 0.5 && Math.abs(q[1] - p[1]) < 1.6)) continue;
+          pris.push([p[0], p[1], r]);
+          return p;
+        }
+        return null;
+      };
 
       // lampes : pas sous les marquises
       const lampeQ = mobilier.lampe(S.marquise ? S.rampe : '#8d9399');
@@ -376,7 +387,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       for (const [uc, d, n] of sieges) for (const s of [-1, 1]) { const b = bords(q, uc); assise(uc, (b[0] + b[1]) / 2 + s * d, s, n); }
       const banc = mobilier[S.banc]();
       const tourB = dos < 0 ? Math.PI : 0;
-      if (S.marquise !== 'mons') for (const t of [0.18, 0.27, 0.46, 0.62, 0.74, 0.88]) { const p = pl2(t, 0.7, 1.2); if (!p) continue; add(banc, pose(p[0], p[1], H_QUAI, tourB)); assise(p[0], p[1], tourB ? 1 : -1); if (central) { add(banc, pose(p[0] + 2.6, p[1], H_QUAI, Math.PI)); assise(p[0] + 2.6, p[1], 1); } }
+      if (S.marquise !== 'mons') for (const t of [0.18, 0.27, 0.46, 0.62, 0.74, 0.88]) { const p = pl2(t, 0.7, central ? 2.6 : 1.2); if (!p) continue; add(banc, pose(p[0], p[1], H_QUAI, tourB)); assise(p[0], p[1], tourB ? 1 : -1); if (central) { add(banc, pose(p[0] + 2.6, p[1], H_QUAI, Math.PI)); assise(p[0] + 2.6, p[1], 1); } }
       for (const t of [0.22, 0.44, 0.7, 0.86]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.tri(), pose(p[0] + 0.6, p[1], H_QUAI, Math.PI / 2)); }
       for (const t of [0.3, 0.64]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.affiche(), pose(p[0], p[1], H_QUAI)); }
       if (st.bat || acc) {
@@ -421,9 +432,26 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       m.position.set(bat.x, H_QUAI - 0.02, bat.z);
       m.castShadow = true;
       m.receiveShadow = true;
+      sansPoteaux(m);
       g.add(m);
       enseigne = new THREE.PlaneGeometry(4.4, 0.9).rotateY(Math.PI / 2).translate(D / 2 + T[3], T[2] + 0.45, 0).applyMatrix4(new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position));
       place(m, bat, W, D, si);
+    }
+    // les auvents ont des poteaux réguliers : pas de poteau au milieu de l'escalier
+    function sansPoteaux(m) {
+      if (!trappes.length) return;
+      m.updateMatrixWorld(true);
+      const geo = m.geometry.clone(); const A = geo.attributes.position; const I = geo.index; const n = I ? I.count : A.count;
+      const Z = new THREE.Vector3();
+      for (let h = 0; h < trappes.length; h += 2) {
+        const T = trappes[h].clone().multiply(m.matrixWorld);
+        for (let i = 0; i < n; i += 3) {
+          let dans = 0;
+          for (let j = 0; j < 3; j++) { Z.fromBufferAttribute(A, I ? I.getX(i + j) : i + j).applyMatrix4(T); if (Math.abs(Z.x) < DEMI + 0.35 && Z.z < 1.6 && Z.z > -trappes[h + 1] - 0.3 && Z.y < 4) dans++; }
+          if (dans === 3) { if (I) { I.setX(i + 1, I.getX(i)); I.setX(i + 2, I.getX(i)); } else for (const j of [1, 2]) A.setXYZ(i + j, A.getX(i), A.getY(i), A.getZ(i)); }
+        }
+      }
+      m.geometry = geo;
     }
     function place(m, bat, W, D, si) {
       // soubassement, parvis et parking côté rue
@@ -449,6 +477,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       place(m, bat, 66, 15, si);
       m.castShadow = true;
       m.receiveShadow = true;
+      sansPoteaux(m);
       g.add(m);
     }
     if (st.name === 'Mons' && bat) {
@@ -467,6 +496,12 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     meuble.castShadow = !opts.low;
     meuble.receiveShadow = true;
     g.add(meuble);
+    if (fosses.length) {
+      const M2 = materiauFosse();
+      const a = new THREE.Mesh(merge(fosses), M2.mat); a.renderOrder = ORDRE.fosse;
+      const b = new THREE.Mesh(merge(couvercles), M2.cache); b.renderOrder = ORDRE.couvercle;
+      g.add(a, b);
+    }
     if (glaces.length) g.add(new THREE.Mesh(merge(glaces), verre));
     if (enseigne) signes.push(uvs(enseigne, P.cell.nom));
     g.add(new THREE.Mesh(merge(signes), new THREE.MeshStandardMaterial({ map: P.t, roughness: 0.5 })));

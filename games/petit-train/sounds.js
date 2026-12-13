@@ -7,6 +7,8 @@ export function createTrainAudio() {
   let out = null;
   let nodes = null;
   let bellNext = 0;
+  let pasNext = 0;
+  let pasN = 0;
 
   function start() {
     if (ctx || params.mute) return;
@@ -105,7 +107,22 @@ export function createTrainAudio() {
     const xg = ctx.createGain();
     xg.gain.value = 0;
     xn.connect(xf).connect(xg).connect(out);
-    nodes = { m1, m2, mf, mg, rf, rg, bg, wf, wg, sqg, pg, xg };
+    // Brouhaha de gare : voix mêlées (bruit filtré, ondulant) derrière la vitre
+    const vn = noise();
+    const vf = ctx.createBiquadFilter();
+    vf.type = 'bandpass';
+    vf.frequency.value = 480;
+    vf.Q.value = 0.9;
+    const vo = ctx.createOscillator();
+    vo.frequency.value = 2.1;
+    const voG = ctx.createGain();
+    voG.gain.value = 130;
+    vo.connect(voG).connect(vf.frequency);
+    vo.start();
+    const vg = ctx.createGain();
+    vg.gain.value = 0;
+    vn.connect(vf).connect(vg).connect(out);
+    nodes = { vg, m1, m2, mf, mg, rf, rg, bg, wf, wg, sqg, pg, xg };
   }
 
   // Débloque l'audio à la première interaction
@@ -136,6 +153,15 @@ export function createTrainAudio() {
     nodes.sqg.gain.setTargetAtTime((s.curve || 0) * 0.025, t, 0.4);
     nodes.pg.gain.setTargetAtTime((s.rain || 0) * 0.07, t, 0.5);
     nodes.xg.gain.setTargetAtTime((s.pass || 0) * 0.55, t, 0.05);
+    // gare : brouhaha, pas et valises à roulettes sur les pavés
+    const gens = s.gens || 0;
+    nodes.vg.gain.setTargetAtTime(gens * 0.1, t, 0.8);
+    if (gens > 0.08 && t >= pasNext) {
+      pasNext = t + 0.16 + (1 - gens) * 0.5;
+      pasN++;
+      tone({ noise: true, freq: 1500, to: 350, dur: 0.045, vol: 0.02 * gens, vary: 0.35 });
+      if (pasN % 23 < 6) tone({ noise: true, freq: 620, to: 560, dur: 0.15, vol: 0.016 * gens, vary: 0.1 });
+    }
     // sonnerie du passage à niveau : un coup de cloche toutes les 0,45 s
     if (s.bell > 0.01 && t >= bellNext) {
       bellNext = t + 0.45;
@@ -161,6 +187,16 @@ export function createTrainAudio() {
     },
     gong: () => {
       [659, 523, 392].forEach((f, i) => tone({ type: 'sine', freq: f, dur: 1.2, vol: 0.18, vary: 0, attack: 0.005, delay: i * 0.45 }));
+    },
+    // annonce au haut-parleur : voix française de l'appareil (jamais une voix en ligne), sinon rien
+    annonce: (texte) => {
+      const S = globalThis.speechSynthesis;
+      if (!S || !ctx || isMuted() || params.mute) return;
+      const voix = S.getVoices().find((v) => v.localService && /^fr/i.test(v.lang));
+      if (!voix) return;
+      const a = new SpeechSynthesisUtterance(texte);
+      a.voice = voix; a.lang = voix.lang; a.rate = 0.92; a.volume = 0.55;
+      setTimeout(() => { if (!isMuted()) S.speak(a); }, 1700); // après le carillon
     },
     doorBeep: () => {
       for (let i = 0; i < 4; i++) tone({ type: 'square', freq: 1046, dur: 0.12, vol: 0.06, vary: 0, delay: i * 0.25 });
