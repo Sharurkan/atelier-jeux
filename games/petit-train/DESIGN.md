@@ -80,6 +80,15 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - Approximatif : façades d'après photos, sens de la tour de Saint-Ghislain, escaliers de couloir sous voies supposés, place du bâtiment de Tournai (absent d'OSM), parkings et wagons inventés, traversées-jonctions simplifiées en aiguillages.
 - Mesures : PC 270 à 740 000 triangles, tablette 250 à 515 000, 70 à 141 appels de dessin (maximum à Saint-Ghislain et Quaregnon).
 
+## Vie des gares
+- `quais.js` : style propre à chaque gare (pavés, bordure, marquise, bancs, rampes). `acces.js` : escaliers, escaliers mécaniques, ascenseurs, souterrains et passerelle à leur vraie place (OpenStreetMap).
+- `foule.js` : les voyageurs suivent un graphe rue ↔ souterrain ou passerelle ↔ escaliers ↔ quais ↔ trains. 220 personnes au plus sur PC, 80 sur tablette, deux niveaux de détail.
+- `rames.js` : trains à quai sur les voies libres des trois grandes gares. `decor.js` : les trains croisés s'arrêtent en gare, portes ouvertes.
+- `abords.js`, `commerces.js`, `vehicules.js` : rues, carrefours, passages piétons, parkings, voitures, vélos, arrêts de bus, haies, arbres et commerces réels autour des 12 gares. Données : `assets/abords.json`, fabriqué par `outils/abords.mjs` puis `outils/abords-compacts.mjs`.
+- Enseignes : nom réel en lettres génériques et couleurs proches, jamais de logo. Voitures sans marque.
+- À Mons, Saint-Ghislain et Tournai, le train s'arrête juste avant les escaliers. Le signal de sortie reste au bout du quai.
+- Budget mesuré en gare (ombres comprises) : voir « Retours de test » du 2026-12-13.
+
 ## Avancement
 > Coché au fur et à mesure. `/suite` (ou « on en est où ? ») lit cette liste et propose l'étape suivante.
 
@@ -104,3 +113,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-13 | Bryan | Modèles Blender pour la cabine, les monuments, les maisons et les trains | Scripts `blender/`, 4 atlas, qualité PC / tablette |
 | 2026-12-13 | Bryan | Gares pas bonnes (Saint-Ghislain), maisons en l'air ou sur les rails, rails pas raccordés | Réseau refait, sol commun, 7 gares modélisées, test automatique : 22 461 défauts avant, 0 après |
 | 2026-12-13 | Bryan | Mode sans limite de vitesse | Option au départ : jusqu'à environ 355 km/h, sans amende, chrono et record, annonce de freinage |
+| 2026-12-13 | Bryan | Gares et personnages encore plus réels | Quais, marquises, escaliers, abords, commerces et parkings réels ; foule vivante ; trains à quai. PC : 330 000 à 920 000 triangles selon la gare ; tablette : 210 000 à 530 000 |

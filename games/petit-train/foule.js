@@ -38,29 +38,38 @@ function silhouette(long, seg) {
   // jambes (devant = -z)
   for (const [s, c, j] of [[-1, 1, 2], [1, 3, 4]]) {
     const x = s * 0.093;
-    tube([[0.94, x, 0.005, 0.088, 0.1], [0.78, x, -0.005, 0.083, 0.092], [0.6, x, -0.008, 0.066, 0.072], [0.49, x, -0.008, 0.058, 0.064]], c, 2, false);
+    tube([[0.94, x, 0.005, 0.06, 0.06], [0.82, x, 0, long ? 0.05 : 0.072, long ? 0.05 : 0.07], [0.74, x, -0.004, long ? 0.052 : 0.08, long ? 0.054 : 0.088], [0.6, x, -0.008, long ? 0.06 : 0.066, long ? 0.062 : 0.072], [0.49, x, -0.008, 0.058, 0.064]], c, 2, false);
     tube([[0.5, x, -0.006, 0.058, 0.063], [0.36, x, 0.012, 0.056, 0.062], [0.2, x, 0.01, 0.047, 0.052], [0.075, x, 0.008, 0.05, 0.056]], j, 2);
     tube([[0, x, -0.035, 0.046, 0.128], [0.045, x, -0.035, 0.047, 0.13], [0.085, x, -0.01, 0.042, 0.085], [0.12, x, 0.008, 0.038, 0.045]], j, 3);
   }
   // manteau : court ou long
   const bas = long ? [[0.56, 0, 0.005, 0.2, 0.155], [0.75, 0, 0.005, 0.185, 0.145]] : [[0.83, 0, 0.005, 0.192, 0.15]];
   const ep = long ? 0.93 : 1;
-  tube([...bas, [0.95, 0, 0, 0.18 * ep, 0.138], [1.08, 0, 0, 0.155 * ep, 0.115], [1.24, 0, -0.005, 0.175 * ep, 0.125], [1.36, 0, 0, 0.178 * ep, 0.115], [1.43, 0, 0.005, 0.145 * ep, 0.09], [1.475, 0, 0.005, 0.075, 0.068]], 0, 1);
-  tube([[1.45, 0, 0.005, 0.082, 0.078], [1.53, 0, 0.002, 0.074, 0.072]], 0, 8); // col ou écharpe
+  tube([...bas, [0.95, 0, 0, 0.18 * ep, 0.138], [1.08, 0, 0, 0.155 * ep, 0.115], [1.24, 0, -0.005, 0.178 * ep, 0.125], [1.35, 0, 0, 0.195 * ep, 0.115], [1.405, 0, 0.004, 0.188 * ep, 0.098], [1.445, 0, 0.006, 0.13 * ep, 0.082], [1.478, 0, 0.005, 0.072, 0.066]], 0, 1);
+  tube([[1.45, 0, 0.005, 0.079, 0.075], [1.49, 0, 0.004, 0.08, 0.077], [1.522, 0, 0.004, 0.068, 0.066]], 0, 8); // col ou écharpe
   // bras
   for (const [s, b1, b2] of [[-1, 5, 6], [1, 7, 8]]) {
     const x = s * 0.19 * (long ? 0.95 : 1);
-    tube([[1.42, x, 0, 0.05, 0.06], [1.36, x + s * 0.02, 0, 0.056, 0.064], [1.24, x + s * 0.035, 0, 0.05, 0.056], [1.11, x + s * 0.045, 0, 0.044, 0.048]], b1, 1);
+    tube([[1.425, x - s * 0.03, 0, 0.03, 0.045], [1.4, x - s * 0.008, 0, 0.05, 0.06], [1.35, x + s * 0.012, 0, 0.057, 0.064], [1.24, x + s * 0.035, 0, 0.05, 0.056], [1.11, x + s * 0.045, 0, 0.044, 0.048]], b1, 1);
     tube([[1.12, x + s * 0.045, 0, 0.044, 0.048], [0.99, x + s * 0.05, -0.005, 0.04, 0.043], [0.88, x + s * 0.052, -0.012, 0.037, 0.04]], b2, 1);
     tube([[0.89, x + s * 0.052, -0.012, 0.026, 0.03], [0.83, x + s * 0.05, -0.018, 0.024, 0.042], [0.765, x + s * 0.045, -0.02, 0.015, 0.03]], b2, 0);
   }
   // tête : cou, crâne, menton, nez, oreilles, cheveux
   tube([[1.46, 0, 0.008, 0.05, 0.052], [1.55, 0, 0, 0.047, 0.05]], 9, 0, false);
-  tube([[1.525, 0, -0.03, 0.026, 0.035], [1.55, 0, -0.022, 0.048, 0.06], [1.59, 0, -0.01, 0.062, 0.08], [1.64, 0, 0, 0.069, 0.09], [1.69, 0, 0.004, 0.07, 0.092], [1.735, 0, 0.006, 0.058, 0.076], [1.762, 0, 0.008, 0.03, 0.04]], 9, 0);
-  bloc(0.018, 0.034, 0.028, 0, 1.615, -0.098, 9, 0);
-  for (const s of [-1, 1]) bloc(0.012, 0.045, 0.028, s * 0.072, 1.63, 0.008, 9, 0);
+  tube([[1.522, 0, -0.04, 0.02, 0.026], [1.54, 0, -0.032, 0.04, 0.054], [1.565, 0, -0.02, 0.053, 0.07], [1.6, 0, -0.008, 0.063, 0.082], [1.64, 0, 0, 0.069, 0.09], [1.69, 0, 0.004, 0.07, 0.092], [1.735, 0, 0.006, 0.058, 0.076], [1.762, 0, 0.008, 0.03, 0.04]], 9, 0);
+  if (seg > 5) { // visage : nez, bouche, yeux, sourcils, oreilles
+    tube([[1.602, 0, -0.092, 0.013, 0.014], [1.612, 0, -0.094, 0.013, 0.018], [1.655, 0, -0.09, 0.006, 0.006]], 9, 0);
+    bloc(0.036, 0.007, 0.01, 0, 1.578, -0.0895, 9, 12);
+    for (const s of [-1, 1]) {
+      bloc(0.019, 0.009, 0.01, s * 0.028, 1.651, -0.0825, 9, 13);
+      bloc(0.009, 0.01, 0.011, s * 0.028, 1.651, -0.0835, 9, 11);
+      bloc(0.03, 0.006, 0.012, s * 0.029, 1.668, -0.082, 9, 4);
+      tube([[1.605, s * 0.067, 0.008, 0.005, 0.01], [1.632, s * 0.073, 0.012, 0.007, 0.016], [1.652, s * 0.071, 0.014, 0.004, 0.01]], 9, 0);
+    }
+    bloc(0.012, 0.4, 0.006, 0, 1.2, -0.131, 0, 14); // fermeture du manteau
+  }
   if (long) tube([[1.42, 0, 0.065, 0.075, 0.03], [1.52, 0, 0.05, 0.082, 0.05], [1.62, 0, 0.03, 0.083, 0.076], [1.7, 0, 0.014, 0.081, 0.094], [1.755, 0, 0.01, 0.062, 0.078], [1.785, 0, 0.01, 0.028, 0.036]], 9, 4);
-  else tube([[1.6, 0, 0.042, 0.066, 0.05], [1.66, 0, 0.028, 0.077, 0.074], [1.715, 0, 0.01, 0.077, 0.094], [1.757, 0, 0.004, 0.06, 0.078], [1.782, 0, 0.006, 0.028, 0.036]], 9, 4);
+  else tube([[1.555, 0, 0.046, 0.046, 0.034], [1.6, 0, 0.042, 0.066, 0.052], [1.66, 0, 0.028, 0.077, 0.074], [1.715, 0, 0.01, 0.077, 0.094], [1.757, 0, 0.004, 0.06, 0.078], [1.782, 0, 0.006, 0.028, 0.036]], 9, 4);
   tube([[1.672, 0, 0.005, 0.086, 0.104], [1.715, 0, 0.006, 0.086, 0.104], [1.77, 0, 0.01, 0.068, 0.084], [1.812, 0, 0.014, 0.026, 0.032]], 9, 5);
   // accessoires (masqués selon la personne)
   bloc(0.1, 0.26, 0.32, 0.255, 0.86, 0.02, 0, 6); bloc(0.02, 0.5, 0.025, 0.215, 1.2, 0.02, 0, 6);
@@ -85,7 +94,7 @@ void articuler(inout vec3 p, inout vec3 n){
   float tel=step(.5,aAnim.z)*step(aAnim.z,1.5), assis=step(1.5,aAnim.z);
   float bits=aAnim.w;
   float cache=0.;
-  if(part>4.5){ float b=part<5.5?1.:part<6.5?2.:part<7.5?4.:part<8.5?8.:part<9.5?16.:0.; if(part>9.5) cache=1.-tel; else cache=1.-step(.5,mod(floor(bits/b),2.)); if(part>7.5&&part<8.5) cache=0.; }
+  if(part>4.5){ float b=part<5.5?1.:part<6.5?2.:part<7.5?4.:part<8.5?8.:part<9.5?16.:0.; if(part>10.5) cache=0.; else if(part>9.5) cache=1.-tel; else cache=1.-step(.5,mod(floor(bits/b),2.)); if(part>7.5&&part<8.5) cache=0.; }
   if(cache>.5){ p=vec3(0.,1.,0.); return; }
   float cote=(os<2.5||(os>4.5&&os<6.5))?0.:3.14159;
   float a=0.;
@@ -100,7 +109,7 @@ void articuler(inout vec3 p, inout vec3 n){
   if(os<.5&&part<1.5&&p.y<.9){ // pan du manteau : suit les jambes
     float k=(.95-p.y)/.4; p.z+=al*k*.09*sin(ph)*sign(p.x+.0001)*-1.; if(assis>.5){ p.z-=k*.34; p.y+=k*.3; } }
   p.y+=al*.022*cos(ph*2.)-assis*.44; p.x+=al*.012*sin(ph)+(1.-al)*(1.-assis)*.012*sin(uT*.35+ph*4.)*p.y;
-  vTeinte = part<.5?aPeau : part<1.5?aManteau : part<2.5?aPantalon : part<3.5?vec3(.035,.03,.03) : part<4.5?vec3(aDivers.x,aDivers.x*.68,aDivers.x*.42) : part<5.5?aPantalon.zyx*.8+.02 : part<7.5?vec3(aDivers.y,aDivers.y*.6,aDivers.y*.4) : part<8.5?mix(aManteau*.8,aDivers.z>.5?vec3(.4,.05,.06):vec3(.55,.5,.42),step(.5,mod(floor(bits/8.),2.))) : part<9.5?vec3(.05,.07,.11) : vec3(.02,.03,.05);
+  vTeinte = part<.5?aPeau : part<1.5?aManteau : part<2.5?aPantalon : part<3.5?vec3(.035,.03,.03) : part<4.5?vec3(aDivers.x,aDivers.x*.68,aDivers.x*.42) : part<5.5?aPantalon.zyx*.8+.02 : part<7.5?vec3(aDivers.y,aDivers.y*.6,aDivers.y*.4) : part<8.5?mix(aManteau*.8,aDivers.z>.5?vec3(.4,.05,.06):vec3(.55,.5,.42),1.)*step(.5,mod(floor(bits/8.),2.))+aManteau*.75*(1.-step(.5,mod(floor(bits/8.),2.))) : part<9.5?vec3(.05,.07,.11) : part<11.5?vec3(.02,.025,.03) : part<12.5?aPeau*vec3(.72,.45,.42) : part<13.5?vec3(.62,.6,.57) : aManteau*.35;
 }
 `;
 
@@ -151,9 +160,9 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
   };
   const matGens = brancher(new THREE.MeshStandardMaterial({ roughness: 0.85 }), false);
   const matOmbre = brancher(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true);
-  const PRES = low ? 12 : 40; // places du niveau détaillé, par silhouette
+  const PRES = low ? 10 : 28; // places du niveau détaillé, par silhouette
   const mailles = [0, 1].map((loin) => [0, 1].map((long) => {
-    const geo = silhouette(long, loin ? 4 : low ? 7 : 10);
+    const geo = silhouette(long, loin ? 4 : low ? 6 : 8);
     const n = loin ? MAX >> 1 : PRES;
     const att = (nom, t) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * t), t); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(nom, a); return a; };
     const A = { anim: att('aAnim', 4), manteau: att('aManteau', 3), pantalon: att('aPantalon', 3), peau: att('aPeau', 3), divers: att('aDivers', 4) };
@@ -412,7 +421,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, low = fal
     for (const g of gens) {
       if (!g.etat || g.y < H_QUAI - 2.1) continue; // dans le souterrain : invisible
       const d = g.u - camU;
-      if (d < -60) continue;
+      if (d < -60 || d > 330) continue;
       let m = mailles[d < 45 && d > -25 ? 0 : 1][g.genre];
       if (m.im.count >= m.n) m = mailles[1][g.genre];
       const { im, A } = m;

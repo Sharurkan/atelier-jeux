@@ -5,6 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
 import { createDecor } from './decor.js';
+import { createAbords } from './abords.js';
 import { createSol, hash2, vnoise, MAILLE, plancher } from './sol.js';
 import { createVoies } from './voies.js';
 import { createGares } from './gares.js';
@@ -262,7 +263,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     const all = [walls, halls, caps, facades, ...maisons];
     for (const m of all) {
       m.frustumCulled = false;
-      m.castShadow = m !== facades;
+      m.castShadow = false; // ombres : volumes simples des bâtiments proches (ombres)
       m.receiveShadow = true;
       m.count = 0;
       scene.add(m);
@@ -275,13 +276,20 @@ export function createWorld({ three, track, line, opts = {} }) {
     }
     const n = { w: 0, h: 0, c: 0, f: 0, m: 0 };
     // soubassement : du plancher jusqu'au point le plus bas du terrain
-    const socles = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: '#77736b', roughness: 0.95 }), MAXB);
+    const cotes = box.clone(); // sans dessus ni dessous
+    cotes.setIndex([...box.index.array].filter((_, i) => i < 12 || i >= 24));
+    const ombres = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 260);
+    ombres.frustumCulled = false;
+    ombres.castShadow = true;
+    scene.add(ombres);
+    const socles = new THREE.InstancedMesh(cotes, new THREE.MeshStandardMaterial({ color: '#77736b', roughness: 0.95 }), MAXB);
     socles.frustumCulled = false;
     socles.receiveShadow = true;
     scene.add(socles);
     const mm = [0, 0];
     function update(camU) {
       let ns = 0;
+      let no = 0;
       n.w = n.h = n.c = n.f = n.m = 0;
       for (const m of maisons) m.count = 0;
       const i0 = first(camU - 160);
@@ -302,7 +310,8 @@ export function createWorld({ three, track, line, opts = {} }) {
           tmpQ.setFromAxisAngle(UP, -B[i * 8 + 5]);
           sol.sous(x, z, w, dep, B[i * 8 + 5], mm);
           const y = plancher(mm);
-          if (y - mm[0] > 0.12) socles.setMatrixAt(ns++, tmpM.compose(tmpP.set(x, mm[0] - 0.3, z), tmpQ, tmpS.set(w + 0.16, y - mm[0] + 0.32, dep + 0.16)));
+          if (y - mm[0] > 0.12 && (!opts.low || al < 130)) socles.setMatrixAt(ns++, tmpM.compose(tmpP.set(x, mm[0] - 0.3, z), tmpQ, tmpS.set(w + 0.16, y - mm[0] + 0.32, dep + 0.16)));
+          if (al < 75 && no < 260 && B[i * 8] < camU + 230) ombres.setMatrixAt(no++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w - 0.6, hh + 0.6, dep - 0.6)));
           const big = kind === 2 || kind === 5 || w * dep > 450 || (hh > 12 && kind !== 3);
           if (kind === 2) {
             halls.setMatrixAt(n.h++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
@@ -333,6 +342,8 @@ export function createWorld({ three, track, line, opts = {} }) {
         }
       }
       socles.count = ns;
+      ombres.count = no;
+      ombres.instanceMatrix.needsUpdate = true;
       socles.instanceMatrix.needsUpdate = true;
       walls.count = n.w; halls.count = n.h; caps.count = n.c; facades.count = n.f;
       for (const m of maisons) if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -377,6 +388,11 @@ export function createWorld({ three, track, line, opts = {} }) {
     const gx1 = Math.floor((cx + R) / C);
     const gz0 = Math.floor((cz - R) / C);
     const gz1 = Math.floor((cz + R) / C);
+    const reels = abords.arbres(); // arbres réels des abords de la gare
+    for (let i = 0; i < reels.length && nl < WORLD.maxTrees; i += 2) {
+      const x = reels[i], z = reels[i + 1], h = hash2(Math.round(x), Math.round(z));
+      forest.set(nl++, x, groundHeight(x, z), z, forest.pick(ESSENCES.feuillu, h), h * 0.6, h * 40, 0.95 + h * 0.1);
+    }
     for (let gx = gx0; gx <= gx1; gx++) {
       for (let gz = gz0; gz <= gz1; gz++) {
         const h = hash2(gx, gz);
@@ -385,7 +401,7 @@ export function createWorld({ three, track, line, opts = {} }) {
         track.locate(x, z, LOC);
         const u = LOC.u;
         const d = LOC.d;
-        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || decor.onRoad(u) || regions.blocked(x, z)) continue;
+        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || decor.onRoad(u) || regions.blocked(x, z) || abords.occupe(x, z)) continue;
         const cl = track.landAt(u, LOC.lat);
         if (nearStation(u) && d < 40) continue;
         const dens = TREE_DENS[cl] ?? 0.02;
@@ -457,6 +473,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
   const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, opts });
+  const abords = createAbords({ scene, track, line, data: opts.abords, sol, voies, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
   const latPoteau = (u) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], 1.85) ?? -2.1;
 
@@ -539,6 +556,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   let lastRoute = null;
   function update(camU, route, clockSeconds, dt = 1 / 60, trainV = 0) {
     decor.update(Math.min(dt, 0.1), camU, route, trainV);
+    abords.update(dt, camU, WORLD.ahead);
     if (route !== lastRoute) {
       lastRoute = route;
       regions.setRoute(route);
@@ -604,5 +622,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, abords, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

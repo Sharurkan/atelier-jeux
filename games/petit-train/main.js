@@ -128,7 +128,11 @@ createTouchControls({
 });
 
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
-const [lineData, modeles] = await Promise.all([loadLine(SENS), loadModeles({ low: isTouch })]);
+const [lineData, modeles, abords] = await Promise.all([
+  loadLine(SENS),
+  loadModeles({ low: isTouch }),
+  fetch(new URL('./assets/abords.json', import.meta.url)).then((r) => r.json()), // rues, parkings, commerces réels autour des gares
+]);
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
 // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
 const track = createTrack(lineData);
@@ -144,7 +148,7 @@ const track = createTrack(lineData);
     if (V.length) s.u = Math.min(s.u, Math.max(q.pts[0][0] + 82, Math.min(...V.map((b) => b.u)) - 14));
   }
 }
-const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles } });
+const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles, abords } });
 if (params.test) { window.__world = world; window.__three = three; window.__track = track; window.__ligne = lineData; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
 const cab = createCab({ modele: modeles.cabine });
 // Objets 3D de quai (horloge, buisson) : chargés en arrière-plan

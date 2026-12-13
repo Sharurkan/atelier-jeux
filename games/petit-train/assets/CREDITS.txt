@@ -11,16 +11,13 @@ cabine, monuments, maisons, train, gares (.glb + -couleur, -normale, -arm .webp)
   fabriqués par les scripts de blender/ (matières procédurales, aucun fichier externe). Gares : dimensions d'après les emprises
   OpenStreetMap, façades dessinées d'après des photos consultées (aucune photo utilisée).
 
-Le reste (caténaire, signaux, abris, voyageurs) est généré par le code.
+Le reste (caténaire, signaux, quais, marquises, escaliers, voyageurs, voitures, vélos, vitrines) est généré par le code.
 
 Modèles et textures Poly Haven, CC0 (https://polyhaven.com, licence https://polyhaven.com/license) :
-  banc.glb        "Painted Wooden Bench" (Kirill Sannikov)        https://polyhaven.com/a/painted_wooden_bench
-  lampadaire.glb  "Street Lamp 02" (Josh Dean)                    https://polyhaven.com/a/street_lamp_02
-  poubelle.glb    "Metal Trash Can" (GurJas Studios)              https://polyhaven.com/a/metal_trash_can
   horloge.glb     "Wall Clock" (PierreB3D)                        https://polyhaven.com/a/wall_clock
   buisson.glb     "Shrub 02" (Rico Cilliers)                      https://polyhaven.com/a/shrub_02
   Modifications : convertis en .glb, simplifiés (gltf-transform simplify), textures WebP 512 px,
-  version « rouillée » de la poubelle et aiguilles de l'horloge retirées, verre sans transmission.
+  aiguilles de l'horloge retirées, verre sans transmission.
 
   ballast-*.webp  "Gravel Stones"       https://polyhaven.com/a/gravel_stones
   quai-*.webp     "Concrete Pavement"   https://polyhaven.com/a/concrete_pavement
@@ -38,6 +35,8 @@ Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/li
     © les contributeurs OpenStreetMap, https://www.openstreetmap.org/copyright
     Licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/). Accord de Bryan le 2026-12-10.
     ligne.json et ligne.bin sont une base de données dérivée : elle est elle aussi sous licence ODbL.
+  Abords des 12 gares (abords.json, acces.js) : rues, parkings, escaliers, commerces, arbres. Même source, même licence (relevé du 13/12/2026).
+    Noms des commerces écrits en lettres génériques, sans logo.
   Relief : SRTM 1 seconde d'arc (NASA / USGS, domaine public), tuiles N50E003 et N50E004,
     téléchargées depuis le miroir public AWS « Terrain Tiles » (skadi).
   Données brutes (outils/brut/) : non publiées ; régénérables avec outils/blocs.mjs et outils/ligne-reelle.mjs.

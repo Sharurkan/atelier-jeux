@@ -4,6 +4,7 @@
 import { THREE } from '@kit/three.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { asphaltTexture, barrierTexture } from './textures.js';
+import { voiture, COULEURS } from './vehicules.js';
 
 export const TRACK2 = 4.5; // entraxe de la 2e voie : à droite (en Belgique, les trains roulent à gauche)
 export const SIDE2 = Math.sign(TRACK2);
@@ -53,17 +54,8 @@ export const merge = (list) => {
 };
 
 // Voiture : longue selon x, roues au sol (y = 0)
-export function carGeometry() {
-  return merge([
-    box(4.2, 0.75, 1.75, 0, 0.6, 0, '#ffffff'),
-    box(2.3, 0.62, 1.6, -0.25, 1.28, 0, '#3a4148'),
-    box(2.1, 0.08, 1.5, -0.25, 1.62, 0, '#ffffff'),
-    box(0.02, 0.18, 1.2, 2.11, 0.72, 0, '#f4f1d0'), // phares
-    box(0.02, 0.14, 1.3, -2.11, 0.72, 0, '#b32020'), // feux arrière
-    ...[[1.35, 0.8], [1.35, -0.8], [-1.35, 0.8], [-1.35, -0.8]].map(([x, z]) => box(0.62, 0.62, 0.22, x, 0.31, z, '#151515')),
-  ]);
-}
-export const CAR_COLORS = ['#c9ccd0', '#24282d', '#8a1d1d', '#1f3c6e', '#e9e9e6', '#55606b', '#3e5a3a', '#b0a58f'];
+export const carGeometry = () => voiture('berline');
+export const CAR_COLORS = COULEURS;
 
 export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };

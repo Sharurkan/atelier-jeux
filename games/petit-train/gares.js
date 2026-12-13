@@ -1,7 +1,7 @@
 // Gares réelles : quais OpenStreetMap calés au bord des rails, marquises, abris, panneaux, bâtiments voyageurs
-// modélisés d'après photos (blender/gares.py), parvis avec parking. Tout est fixe : un groupe par gare.
+// modélisés d'après photos (blender/gares.py), parvis. Tout est fixe : un groupe par gare.
 import { THREE } from '@kit/three.js';
-import { box, cyl, merge, carGeometry } from './decor.js';
+import { box, cyl, merge } from './decor.js';
 import { poserAcces } from './acces.js';
 import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
 
@@ -121,7 +121,6 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   const mat = cyl(0.05, 0.05, 3.3, 0, 1.65, 0, '#3a3f45', 6); // mât d'horloge
   const poteau = cyl(0.04, 0.04, 2.5, 0, 1.25, 0, '#8d9399', 6);
   const lampe = mobilier.lampe();
-  const auto = carGeometry();
 
   const q4 = new THREE.Quaternion();
   const p3 = new THREE.Vector3();
@@ -135,7 +134,6 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     for (let i = 0; i < a.length; i += 3) if (a[i] > 0.95 && a[i + 1] > 0.95) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; }
     return o;
   };
-  const AUTOS = ['#b9bdc2', '#2a2d31', '#8c1f1c', '#e8e8e6', '#27425f', '#6d7278'].map((c) => couleurs(auto, c));
 
   // ---------- Accès : escaliers, ascenseurs, élargissements du quai ----------
   const ACC = poserAcces(line, track);
@@ -381,7 +379,11 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       if (S.marquise !== 'mons') for (const t of [0.18, 0.27, 0.46, 0.62, 0.74, 0.88]) { const p = pl2(t, 0.7, 1.2); if (!p) continue; add(banc, pose(p[0], p[1], H_QUAI, tourB)); assise(p[0], p[1], tourB ? 1 : -1); if (central) { add(banc, pose(p[0] + 2.6, p[1], H_QUAI, Math.PI)); assise(p[0] + 2.6, p[1], 1); } }
       for (const t of [0.22, 0.44, 0.7, 0.86]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.tri(), pose(p[0] + 0.6, p[1], H_QUAI, Math.PI / 2)); }
       for (const t of [0.3, 0.64]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.affiche(), pose(p[0], p[1], H_QUAI)); }
-      if (st.bat || acc) { const p = pl2(volees.length ? Math.min(0.9, Math.max(0.1, (volees[0].u - volees[0].dir * 8 - u0) / long)) : 0.5, 1, 1); if (p) add(mobilier.billets(), pose(p[0], p[1], H_QUAI, dos > 0 ? -Math.PI / 2 : Math.PI / 2)); }
+      if (st.bat || acc) {
+        let t = volees.length ? Math.min(0.9, Math.max(0.1, (volees[0].u - volees[0].dir * 8 - u0) / long)) : 0.5;
+        for (let k = 0; k < 8 && sieges.some((q) => Math.abs(q[0] - u0 - t * long) < 3.4); k++) t += 1.2 / long; // pas dans un banc
+        const p = pl2(t, 1, 1);
+        if (p) add(mobilier.billets(), pose(p[0], p[1], H_QUAI, dos > 0 ? -Math.PI / 2 : Math.PI / 2)); }
       const pH = pl2(0.56, 0.6, 1);
       if (pH) { objets.push({ gare: si, type: 'horloge', u: pH[0], l: pH[1], tour: 0 }); add(mat, pose(pH[0], pH[1], H_QUAI)); }
     }
@@ -432,20 +434,10 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
         const L = W + 12;
         const pm = new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position);
         const at = (x, y, z, r = 0) => new THREE.Matrix4().makeRotationY(r).setPosition(x, y, z).premultiply(pm);
-        // trottoir au pied du bâtiment, puis l'asphalte, bordure tout autour
+        // terrasse au pied du bâtiment, puis marches jusqu'à la rue réelle (abords.js dessine rues et parkings)
         add(box(3.4, 2.4, L, 0, -1.2, 0, '#8b867c'), at(-D / 2 - 1.4, -0.02, 0));
-        add(box(P - 3, 2.4, L, 0, -1.2, 0, '#3f4144'), at(-D / 2 - 3 - (P - 3) / 2, -0.14, 0));
-        for (const e of [-1, 1]) add(box(P - 3, 2.3, 0.3, 0, -1.15, 0, '#a5a198'), at(-D / 2 - 3 - (P - 3) / 2, -0.02, (e * L) / 2));
-        add(box(0.3, 2.3, L, 0, -1.15, 0, '#a5a198'), at(-D / 2 - P, -0.02, 0));
-        if (P > 9) {
-          const n = Math.floor((L - 14) / 2.7);
-          for (let i = 0; i < n; i++) {
-            const z = -L / 2 + 8 + i * 2.7;
-            add(box(4.6, 0.02, 0.1, 0, 0, 0, '#e6e4dc'), at(-D / 2 - P + 3.4, -0.1, z - 1.35));
-            if ((i * 7 + si * 3) % 5 < 3) add(AUTOS[(i * 5 + si) % AUTOS.length], at(-D / 2 - P + 3.2, -0.1, z, Math.PI / 2));
-          }
-          for (const t of [-0.3, 0.3]) add(lampe, at(-D / 2 - P * 0.45, -0.1, L * t, Math.PI / 2));
-        }
+        for (let i = 0; i < 8; i++) add(box(0.36, 2.2, L - 4, 0, -1.1, 0, i % 2 ? '#a29c90' : '#979185'), at(-D / 2 - 3.28 - i * 0.34, -0.2 - i * 0.17, 0));
+        for (const e of [-1, 0, 1]) add(box(2.9, 0.06, 0.06, 0, 0, 0, '#5b6168', 0, 0, 0.46), at(-D / 2 - 4.4, 0.35, (e * (L - 5)) / 2));
       }
     }
     if (st.name === 'Tournai' && bat) {
@@ -472,7 +464,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     if (talus.i.length) g.add(maille(talus, M.bank));
     g.add(maille(plat, matQ.sol), maille(mur, M.platform), maille(bord, matQ.bord));
     const meuble = new THREE.Mesh(merge(piece), vc);
-    meuble.castShadow = true;
+    meuble.castShadow = !opts.low;
     meuble.receiveShadow = true;
     g.add(meuble);
     if (glaces.length) g.add(new THREE.Mesh(merge(glaces), verre));
