@@ -546,7 +546,7 @@ const head = {
   step: STEP, n: NP, u0: U0, profStep: PROF_STEP, relief: RG, land: LG, classes: CL,
   stations, limits, crossings: pnU, landmarks, index, switches: swU, track2: TRACK2, aiguilles: aigOut, heurtoirs, ponts: ponts1,
   quais: quais.map((q) => ({ ref: q.ref, gare: q.gare, bords: q.bords, voisins: q.voisins, pts: q.pts.map((p) => p.map((v) => +v.toFixed(2))) })),
-  rot: { fe, fn }, origin: { lat: LAT0, lon: LON0 }, sens: RET ? 'retour' : 'aller',
+  rot: { fe, fn }, origin: { lat: LAT0, lon: LON0, e: S0[0], n: S0[1] }, sens: RET ? 'retour' : 'aller',
 };
 const BASE = RET ? 'ligne-retour' : 'ligne';
 fs.writeFileSync(new URL(BASE + '.bin', OUT), Buffer.concat(parts));

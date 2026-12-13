@@ -8,6 +8,9 @@ import './style.css';
 import meta from './game.json';
 import { createTrack, loadLine } from './track.js';
 import { createWorld } from './world.js';
+import { createFoule } from './foule.js';
+import { createRames } from './rames.js';
+import { poserAcces } from './acces.js';
 import { createCab } from './cab.js';
 import { createTrainAudio } from './sounds.js';
 import { loadProps } from './props.js';
@@ -129,10 +132,22 @@ const [lineData, modeles] = await Promise.all([loadLine(SENS), loadModeles({ low
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
 // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
 const track = createTrack(lineData);
+// Dans les trois grandes gares, le train s'arrête au milieu du quai, juste avant les escaliers (et non tout au bout) ;
+// le signal de sortie, lui, reste au bout du quai (bout).
+{
+  const acces = poserAcces(lineData, track);
+  for (const s of lineData.stations) {
+    s.bout = s.u;
+    const q = lineData.quais[s.quaiId];
+    if (!['Mons', 'Saint-Ghislain', 'Tournai'].includes(s.name) || !q) continue;
+    const V = acces[s.name].esc.map((e) => e.b).filter((b) => Math.abs(b.l) < 12 && Math.sign(b.l) === (s.side || 1));
+    if (V.length) s.u = Math.min(s.u, Math.max(q.pts[0][0] + 82, Math.min(...V.map((b) => b.u)) - 14));
+  }
+}
 const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles } });
 if (params.test) { window.__world = world; window.__three = three; window.__track = track; window.__ligne = lineData; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
 const cab = createCab({ modele: modeles.cabine });
-// Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
+// Objets 3D de quai (horloge, buisson) : chargés en arrière-plan
 loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
 scene.add(cab.group);
 cab.eye.add(camera);
@@ -151,23 +166,11 @@ const tmpS = new THREE.Vector3();
 const UPV = new THREE.Vector3(0, 1, 0);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
-// ---------- Voyageurs sur les quais (InstancedMesh) ----------
-const PEOPLE = 90;
-const bodyGeo = new THREE.CapsuleGeometry(0.21, 0.7, 4, 8).translate(0, 1.1, 0);
-const headGeo = new THREE.SphereGeometry(0.115, 10, 8).translate(0, 1.66, 0);
-const legGeo = new THREE.BoxGeometry(0.3, 0.8, 0.18).translate(0, 0.4, 0);
-const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.85 }), PEOPLE);
-const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ color: '#d9b096', roughness: 0.8 }), PEOPLE);
-const legs = new THREE.InstancedMesh(legGeo, new THREE.MeshStandardMaterial({ color: '#2b2f3a', roughness: 0.9 }), PEOPLE);
-const COATS = ['#2f3b4d', '#5a2e2e', '#3d4a3a', '#8a7a62', '#1f1f24', '#6d6f73', '#3a5a7a', '#7a3b52', '#b8a27a'];
-const coat = new THREE.Color();
-for (let i = 0; i < PEOPLE; i++) bodies.setColorAt(i, coat.set(COATS[i % COATS.length]));
-for (const m of [bodies, heads, legs]) {
-  m.frustumCulled = false;
-  m.castShadow = true;
-  scene.add(m);
-}
-const people = Array.from({ length: PEOPLE }, () => ({ on: false, u: 0, lat: 0, side: 1, mode: 'wait', path: 0, walk: 0, h: 1, yaw: 0 }));
+// ---------- Voyageurs ----------
+const rames = createRames({ scene, line: lineData, track, gares: world.gares, modeles, low: isTouch });
+const foule = createFoule({ scene, rames, track, line: lineData, gares: world.gares, decor: world.decor, low: isTouch });
+if (params.test) { window.__foule = foule; window.__rames = rames; }
+const jeuFoule = { portes: false, u: 0, voitures: 3, dessert: (nom) => game.route.stations.some((s) => s.name === nom) };
 
 // ---------- État ----------
 const SAVE_KEY = 'save';
@@ -247,7 +250,7 @@ function buildRoute() {
     const L = LINE[i];
     const real = lineData.stations.find((s) => s.name === L.name);
     const u = real && real.u != null ? real.u : lineData.u0 + L.km * 1000;
-    r.allStations.push({ u, name: L.name, zone: L.zone, big: !!L.big, side: real?.side || 1, quai: real?.quai || '1', quaiId: real?.quaiId ?? -1, arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: 0, boardT: 0, beeped: false });
+    r.allStations.push({ u, bout: real?.bout ?? u, name: L.name, zone: L.zone, big: !!L.big, side: real?.side || 1, quai: real?.quai || '1', quaiId: real?.quaiId ?? -1, arr: 0, dep: 0, waitingCount: 0, departed: false, idx: 0, beeped: false });
   }
   // gares desservies (choisies au départ) ; les autres se traversent sans arrêt
   r.stations = r.allStations.filter((s) => stops.has(s.name));
@@ -293,10 +296,10 @@ function buildRoute() {
   // Signaux : signal de sortie de chaque gare + cantons
   for (let i = 0; i < n; i++) {
     const st = r.stations[i];
-    r.signals.push({ u: st.u + 30, kind: 'exit', station: st, aspect: 'red', red: true });
+    r.signals.push({ u: st.bout + 30, kind: 'exit', station: st, aspect: 'red', red: true });
     if (i === n - 1) break;
     const next = r.stations[i + 1];
-    let su = st.u + 30 + rng.range(TUNING.signalGap[0], TUNING.signalGap[1]);
+    let su = st.bout + 30 + rng.range(TUNING.signalGap[0], TUNING.signalGap[1]);
     while (su < next.u - 500) {
       const red = rng.chance(TUNING.redChance + game.services * 0.03);
       r.signals.push({ u: su, kind: 'block', aspect: 'green', red, clearIn: rng.range(18, 40), timer: -1 });
@@ -305,8 +308,8 @@ function buildRoute() {
   }
   // gares traversées : signal de sortie ouvert (vert ou jaune selon la suite)
   for (const st of r.allStations) if (!stops.has(st.name) && st.u > r.stations[0].u && st.u < r.stations[n - 1].u) {
-    for (let k = r.signals.length - 1; k >= 0; k--) if (r.signals[k].kind === 'block' && Math.abs(r.signals[k].u - st.u - 30) < 400) r.signals.splice(k, 1);
-    r.signals.push({ u: st.u + 30, kind: 'block', aspect: 'green', red: false, clearIn: 0, timer: -1 });
+    for (let k = r.signals.length - 1; k >= 0; k--) if (r.signals[k].kind === 'block' && Math.abs(r.signals[k].u - st.bout - 30) < 400) r.signals.splice(k, 1);
+    r.signals.push({ u: st.bout + 30, kind: 'block', aspect: 'green', red: false, clearIn: 0, timer: -1 });
   }
   r.signals.sort((a, b) => a.u - b.u);
   if (libre) {
@@ -383,37 +386,8 @@ function updateSignals(dt) {
   }
 }
 
-function freePerson() {
-  for (const p of people) if (!p.on) return p;
-  return null;
-}
-
-// Latéral maximal d'un voyageur : le bord arrière du vrai quai, moins 50 cm
-function bordQuai(st, u) {
-  const q = lineData.quais[st.quaiId];
-  const b = q && world.gares.bords(q, u);
-  if (!b) return 2.9;
-  return Math.max(2.1, (st.side > 0 ? b[1] : -b[0]) - 0.5);
-}
-
 function placeWaiting(st) {
-  const n = rng.int(6, 22 + game.services * 2);
-  st.waitingCount = n;
-  st.waiting.length = 0;
-  for (let i = 0; i < Math.min(n, 14); i++) {
-    const p = freePerson();
-    if (!p) break;
-    p.on = true;
-    p.mode = 'wait';
-    p.u = st.u - 4 - rng.range(0, 70);
-    p.lat = Math.min(2.9 + rng.range(0, 2.8), bordQuai(st, p.u));
-    p.side = st.side || 1;
-    p.h = rng.range(0.92, 1.08);
-    p.yaw = rng.range(-0.6, 0.6);
-    p.walk = 0;
-    p.path = 0;
-    st.waiting.push(p);
-  }
+  st.waitingCount = rng.int(6, 22 + game.services * 2);
 }
 
 function persist() {
@@ -446,7 +420,6 @@ const fmtDelay = (d) => `${d >= 0 ? '+' : '−'}${Math.floor(Math.abs(d) / 60)}:
 
 // ---------- Démarrage d'un service ----------
 function newService() {
-  for (const p of people) p.on = false;
   game.route = buildRoute();
   game.stationIdx = 0;
   game.u = game.route.stations[0].u;
@@ -848,12 +821,6 @@ function updateStation(dt) {
   }
   if (game.phase === 'doors') {
     game.dwellT -= dt;
-    st.boardT -= dt;
-    if (st.boardT <= 0) {
-      st.boardT = 0.6;
-      const w = st.waiting.find((q) => q.mode === 'wait');
-      if (w) { w.mode = 'board'; w.path = 0; }
-    }
     if (game.dwellT <= 3 && !st.beeped) {
       st.beeped = true;
       SFX.doorBeep();
@@ -878,7 +845,6 @@ function openDoors(st) {
   game.phase = 'doors';
   game.dwellT = TUNING.dwell;
   st.beeped = false;
-  st.boardT = 1;
   game.va = 0;
   SFX.gong();
   const last = game.stationIdx === game.route.stations.length - 1;
@@ -887,19 +853,6 @@ function openDoors(st) {
   const up = last ? 0 : Math.min(st.waitingCount, capacity() - game.onboard);
   game.onboard += up;
   game.stats.passengers += down;
-  for (let i = 0; i < Math.min(down, 12); i++) {
-    const p = freePerson();
-    if (!p) break;
-    p.on = true;
-    p.mode = 'leave';
-    p.path = 0;
-    p.u = st.u - 8 - i * 4.5;
-    p.lat = 1.95;
-    p.fond = Math.min(7, bordQuai(st, p.u));
-    p.side = st.side || 1;
-    p.h = rng.range(0.92, 1.08);
-    p.walk = i * 0.7;
-  }
   let gain = down * TUNING.fare;
   const delay = game.clock - st.arr;
   game.lastDelay = delay;
@@ -921,30 +874,10 @@ function openDoors(st) {
 }
 
 function updatePeople(dt) {
-  const step = 1.35 * dt;
-  for (const p of people) {
-    if (!p.on || p.mode === 'wait') continue;
-    p.walk += dt * 7;
-    if (p.mode === 'board') {
-      if (p.path === 0) {
-        p.lat -= step;
-        if (p.lat <= 2.0) p.path = 1;
-      } else {
-        p.u -= step;
-        if (p.u < game.u - 12 || p.lat < 2.1) p.on = false;
-      }
-    } else if (p.mode === 'leave') {
-      if (p.path === 0) {
-        p.lat += step;
-        if (p.lat >= Math.min(3.6, p.fond)) p.path = 1;
-      } else {
-        p.u += step;
-        p.lat = Math.min(p.lat + step * 0.25, p.fond);
-        p.reste = (p.reste ?? 14) - step;
-        if (p.reste < 0) { p.on = false; p.reste = undefined; }
-      }
-    }
-  }
+  jeuFoule.portes = game.doors;
+  jeuFoule.u = game.u;
+  jeuFoule.voitures = game.cars;
+  foule.update(dt, game.u, jeuFoule);
 }
 
 // ---------- Fin de service, dépôt ----------
@@ -1110,29 +1043,7 @@ function render(alpha, delta) {
   );
   camera.rotation.set(game.look.pitch, game.look.yaw, Math.sin(u * 0.21) * 0.002 * sv);
 
-  // Voyageurs
-  for (let i = 0; i < PEOPLE; i++) {
-    const p = people[i];
-    if (!p.on) {
-      bodies.setMatrixAt(i, ZERO);
-      heads.setMatrixAt(i, ZERO);
-      legs.setMatrixAt(i, ZERO);
-      continue;
-    }
-    world.pointAt(p.u, p.lat * p.side, 1.45, tmpV);
-    track.frame(p.u, F);
-    const moving = p.mode !== 'wait';
-    let heading = Math.PI / 2 + p.yaw; // attente : face à la voie
-    if (p.mode === 'board') heading = p.path === 0 ? Math.PI / 2 : 0;
-    else if (p.mode === 'leave') heading = p.path === 0 ? -Math.PI / 2 : Math.PI;
-    tmpQ.setFromAxisAngle(UPV, F.yaw + (p.side < 0 ? -heading : heading));
-    if (moving) tmpV.y += Math.abs(Math.sin(p.walk)) * 0.03;
-    tmpM.compose(tmpV, tmpQ, tmpS.set(p.h, p.h, p.h));
-    bodies.setMatrixAt(i, tmpM);
-    heads.setMatrixAt(i, tmpM);
-    legs.setMatrixAt(i, tmpM);
-  }
-  for (const m of [bodies, heads, legs]) m.instanceMatrix.needsUpdate = true;
+  foule.render(u);
 
   // Instruments
   const st = game.route.stations[game.stationIdx];
@@ -1216,6 +1127,7 @@ const loop = startGame({
       lastDelay: game.lastDelay === null ? null : Math.round(game.lastDelay),
       spad: game.spad,
       emergency: game.emergency,
+      foule: foule.etat(),
       va: +game.va.toFixed(1),
       cars: game.cars,
       look: { yaw: +game.look.yaw.toFixed(2), pitch: +game.look.pitch.toFixed(2) },

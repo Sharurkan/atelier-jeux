@@ -96,25 +96,50 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     scene.add(m);
     return m;
   });
-  const traffic = { active: false, u: 0, v: 0, cars: 3, wait: opts.croise ? 0 : 25 + rnd() * 50, near: 1e9, horned: false };
+  const traffic = { active: false, u: 0, v: 0, cars: 3, wait: opts.croise ? 0 : 25 + rnd() * 50, near: 1e9, horned: false, arret: null, portes: false, t: 0, vmax: 0 };
+  // quai bordé par l'autre voie entre u0 et u1 : le train croisé s'y arrête
+  function arretCroise(u0, u1, n) {
+    let m = null;
+    for (const q of track.line.quais) {
+      const a = q.pts[0][0];
+      const b = q.pts[q.pts.length - 1][0];
+      const c = (a + b) / 2;
+      if (b < u0 || a > u1 || (m && c > m.c)) continue;
+      const p = q.pts[q.pts.length >> 1];
+      const v = track.lat2(p[0]);
+      if ((q.bords[0] && Math.abs(p[1] - v) < 2.3) || (q.bords[1] && Math.abs(p[2] - v) < 2.3)) m = { c, u: Math.max(a + 4, Math.min(b - 5 - n * CAR_L, Math.max(u0 + 40, c - (n * CAR_L) / 2))) };
+    }
+    return m;
+  }
   function hide() { motrices.count = voitures.count = 0; traffic.near = 1e9; }
   function updateTraffic(dt, camU) {
     const T = traffic;
     if (!T.active) {
       T.wait -= dt;
+      if (T.wait > 3 && arretCroise(camU - 60, camU + 700, 3)) T.wait = 3; // une gare approche : un train y vient en face
       if (T.wait <= 0) {
         // pas de croisement là où les deux sens partagent une voie (entrées de Mons et de Tournai)
         if (!track.voie2Libre(camU - 160, camU + (opts.croise ? 900 : 1850))) { T.wait = 4; return hide(); }
         T.active = true;
         T.cars = 2 + Math.floor(rnd() * 3);
-        T.v = (100 + rnd() * 40) / 3.6;
+        T.vmax = (100 + rnd() * 40) / 3.6;
         T.u = camU + (opts.croise ? 700 : 1650);
+        T.arret = opts.croise === 2 ? null : arretCroise(camU - 60, T.u - 60, T.cars);
+        T.t = 24 + rnd() * 18;
+        T.portes = false;
+        T.v = T.arret ? Math.min(T.vmax, Math.sqrt(1.4 * Math.max(1, T.u - T.arret.u))) : T.vmax;
         T.horned = false;
       }
     } else {
+      if (T.arret) { // freinage, arrêt portes ouvertes, départ
+        const d = T.u - T.arret.u;
+        if (d > 0.4) T.v = Math.min(T.v, Math.max(0.5, Math.sqrt(1.4 * d)));
+        else { T.v = 0; T.t -= dt; T.portes = T.t > 4 && T.t < 38; if (T.t <= 0) { T.arret = null; T.portes = false; } }
+      } else if (T.v < T.vmax) T.v = Math.min(T.vmax, T.v + 0.65 * dt);
       T.u -= T.v * dt;
       if (T.u + T.cars * CAR_L < camU - 150 || T.u > camU + 2500) {
         T.active = false;
+        T.portes = false;
         T.wait = opts.croise ? 0 : 40 + rnd() * 90;
       }
     }

@@ -472,8 +472,6 @@ export function createWorld({ three, track, line, opts = {} }) {
   const propMats = Array.from({ length: 48 }, () => new THREE.Matrix4());
   function setProps(models) {
     props = {
-      banc: propSet(scene, models.banc, 40, { shadow: false }),
-      poubelle: propSet(scene, models.poubelle, 24, { shadow: false }),
       horloge: propSet(scene, models.horloge, 10, { shadow: false }),
     };
     poserObjets(garesProches);
@@ -502,7 +500,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   function poserObjets(liste) {
     garesProches = liste;
     if (!props) return;
-    for (const [nom, max] of [['banc', 40], ['poubelle', 24], ['horloge', 10]]) {
+    for (const [nom, max] of [['horloge', 10]]) {
       let n = 0;
       for (const o of gares.objets) if (o.type === nom && liste.includes(o.gare) && n < max) {
         track.frame(o.u, F);
@@ -574,7 +572,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       view.mat.map = speedSignTexture(lim.kmh);
       view.mat.needsUpdate = true;
     });
-    const proches = gares.update(camU, WORLD.ahead + 250);
+    const proches = gares.update(camU, WORLD.ahead + 250, clockSeconds, route);
     if (proches) poserObjets(proches);
     tourner(clockSeconds);
     const target = tmpP.set(F.x + F.fx * 25, 0, F.z + F.fz * 25);

@@ -2,16 +2,16 @@
 // modélisés d'après photos (blender/gares.py), parvis avec parking. Tout est fixe : un groupe par gare.
 import { THREE } from '@kit/three.js';
 import { box, cyl, merge, carGeometry } from './decor.js';
-import { plateTexture } from './textures.js';
+import { poserAcces } from './acces.js';
+import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
 
 export const H_QUAI = 1.45;
 // modèle du bâtiment voyageurs ; les autres arrêts n'ont que des abris (comme en vrai)
 const MODELES = { 'Saint-Ghislain': 'saint_ghislain', Péruwelz: 'peruwelz', Jemappes: 'jemappes', Quaregnon: 'quaregnon', Blaton: 'blaton', Antoing: 'antoing' };
 // longueur et profondeur des modèles (m), enseigne : hauteur et avancée sur la façade côté quai
 const TAILLE = { saint_ghislain: [78.4, 12.8, 4.75, 0.7], peruwelz: [65, 13.7, 4.7, 0.9], jemappes: [58.7, 12.7, 4.6, 0.6], quaregnon: [34.5, 7.4, 4.38, 1.75], blaton: [50.1, 13.8, 3.22, -1.1], antoing: [41.1, 11.8, 2.7, 0.35] };
-// passages sous voies connus (Jemappes, Quaregnon, Blaton) ou supposés (quais centraux)
-const TREMIES = new Set(['Saint-Ghislain', 'Jemappes', 'Quaregnon', 'Blaton', 'Tournai']);
-const MARQUISES = new Set(['Saint-Ghislain', 'Tournai']);
+const FOND = 1.53; // profondeur visible des trémies : le sol naturel est 1,57 m sous le quai
+const H_PONT = 6.75; // plancher de la passerelle de Mons au-dessus du quai
 
 export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   const F = {};
@@ -39,7 +39,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   // talus d'herbe derrière un quai latéral, sauf contre une maison
   const B = line.arr.buildings;
   const maisonPres = (x, z, u) => { for (let i = 0; i < B.length; i += 8) if (Math.abs(B[i] - u) < 60 && Math.hypot(B[i + 1] - x, B[i + 2] - z) < Math.hypot(B[i + 3], B[i + 4]) / 2 + 3.5) return true; return false; };
-  function quaiGeo(q, fac, plat, bord, talus) {
+  function quaiGeo(q, fac, S, trous, ext, plat, mur, bord, talus) {
     const face = (dst, a, b, c, d, nx, ny, nz, uvs) => {
       const k = dst.p.length / 3;
       dst.p.push(...a, ...b, ...c, ...d);
@@ -47,37 +47,53 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       dst.t.push(...uvs);
       dst.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
     };
-    const sec = q.pts.map(([u, a, b], n) => {
-      const large = n && n < q.pts.length - 1 ? 4.2 : 0.2; // le talus se referme aux deux bouts
+    // points du quai, plus les bords des trous et des élargissements
+    const [p0, p1] = [q.pts[0][0], q.pts[q.pts.length - 1][0]];
+    const us = new Set(q.pts.map((p) => p[0]));
+    for (const t of trous) us.add(t.u0).add(t.u1);
+    for (const e of ext) for (const d of [0, 0.02]) us.add(e.u0 - d).add(e.u1 + d);
+    const liste = [...us].filter((u) => u >= p0 && u <= p1).sort((x, y) => x - y);
+    const sec = liste.map((u, n) => {
+      const [a, b] = bords(q, u);
+      const large = n && n < liste.length - 1 ? 4.2 : 0.2; // le talus se referme aux deux bouts
       track.frame(u, F);
+      const { x, z, rx, rz, fx, fz } = F;
       let l0 = a;
       let l1 = b;
       if (fac && u > fac.u0 && u < fac.u1) {
         if (fac.s > 0 && !q.bords[1] && fac.lat > b && fac.lat - b < 16) l1 = fac.lat;
         if (fac.s < 0 && !q.bords[0] && fac.lat < a && a - fac.lat < 16) l0 = fac.lat;
       }
-      const at = (l, y) => [F.x + F.rx * l, y, F.z + F.rz * l];
+      for (const e of ext) if (u >= e.u0 && u <= e.u1) { l0 = Math.min(l0, e.l - DEMI - 0.5); l1 = Math.max(l1, e.l + DEMI + 0.5); }
+      const at = (l, y) => [x + rx * l, y, z + rz * l];
       const V = track.voies(u);
-      const t0 = !q.bords[0] && l0 === a && !V.some((v) => v < a && v > a - 7) && !maisonPres(...at(a - 3, 0).filter((v, i) => i !== 1), u);
-      const t1 = !q.bords[1] && l1 === b && !V.some((v) => v > b && v < b + 7) && !maisonPres(...at(b + 3, 0).filter((v, i) => i !== 1), u);
-      return { u, l0, l1, t0, t1, at: { h0: at(l0, H_QUAI - 0.12), p0: at(l0 - large, -0.85), h1: at(l1, H_QUAI - 0.12), p1: at(l1 + large, -0.85), g: at(l0, H_QUAI), d: at(l1, H_QUAI), gb: at(l0, -0.75), db: at(l1, -0.75), g1: at(l0 + 0.05, H_QUAI + 0.006), g2: at(l0 + 0.65, H_QUAI + 0.006), d1: at(l1 - 0.05, H_QUAI + 0.006), d2: at(l1 - 0.65, H_QUAI + 0.006) }, r: [F.rx, F.rz], f: [F.fx, F.fz] };
+      const t0 = !q.bords[0] && l0 === a && !V.some((v) => v < a && v > a - 7) && !maisonPres(x + rx * (a - 3), z + rz * (a - 3), u);
+      const t1 = !q.bords[1] && l1 === b && !V.some((v) => v > b && v < b + 7) && !maisonPres(x + rx * (b + 3), z + rz * (b + 3), u);
+      const e = H_QUAI + 0.006;
+      return { u, l0, l1, t0, t1, haut: at, at: { h0: at(l0, H_QUAI - 0.12), p0: at(l0 - large, -0.85), h1: at(l1, H_QUAI - 0.12), p1: at(l1 + large, -0.85), g: at(l0, H_QUAI), d: at(l1, H_QUAI), gb: at(l0, -0.75), db: at(l1, -0.75), g1: at(a, e), g2: at(a + S.bande, e), d1: at(b, e), d2: at(b - S.bande, e) }, r: [rx, rz], f: [fx, fz] };
     });
     for (let i = 1; i < sec.length; i++) {
       const A = sec[i - 1];
       const B = sec[i];
       const [ua, ub] = [A.u * 0.25, B.u * 0.25];
-      face(plat, A.at.g, A.at.d, B.at.d, B.at.g, 0, 1, 0, [A.l0 * 0.25, ua, A.l1 * 0.25, ua, B.l1 * 0.25, ub, B.l0 * 0.25, ub]);
-      face(plat, A.at.gb, A.at.g, B.at.g, B.at.gb, -A.r[0], 0, -A.r[1], [0, ua, 0.55, ua, 0.55, ub, 0, ub]);
-      face(plat, A.at.d, A.at.db, B.at.db, B.at.d, A.r[0], 0, A.r[1], [0.55, ua, 0, ua, 0, ub, 0.55, ub]);
+      const m = (A.u + B.u) / 2;
+      const T = trous.filter((t) => m > t.u0 && m < t.u1).sort((x, y) => x.l - y.l);
+      let ga = A.l0;
+      let gb = B.l0;
+      const bande = (a1, b1) => { if (a1 - ga > 0.02) face(plat, A.haut(ga, H_QUAI), A.haut(a1, H_QUAI), B.haut(b1, H_QUAI), B.haut(gb, H_QUAI), 0, 1, 0, [ga * 0.25, ua, a1 * 0.25, ua, b1 * 0.25, ub, gb * 0.25, ub]); };
+      for (const t of T) { bande(t.l - DEMI, t.l - DEMI); ga = gb = t.l + DEMI; }
+      bande(A.l1, B.l1);
+      face(mur, A.at.gb, A.at.g, B.at.g, B.at.gb, -A.r[0], 0, -A.r[1], [0, ua, 0.55, ua, 0.55, ub, 0, ub]);
+      face(mur, A.at.d, A.at.db, B.at.db, B.at.d, A.r[0], 0, A.r[1], [0.55, ua, 0, ua, 0, ub, 0.55, ub]);
       if (A.t0 && B.t0) face(talus, A.at.p0, A.at.h0, B.at.h0, B.at.p0, -A.r[0] * 0.45, 0.89, -A.r[1] * 0.45, [0, ua * 0.8, 0.9, ua * 0.8, 0.9, ub * 0.8, 0, ub * 0.8]);
       if (A.t1 && B.t1) face(talus, A.at.h1, A.at.p1, B.at.p1, B.at.h1, A.r[0] * 0.45, 0.89, A.r[1] * 0.45, [0.9, ua * 0.8, 0, ua * 0.8, 0, ub * 0.8, 0.9, ub * 0.8]);
       if (q.bords[0]) face(bord, A.at.g1, A.at.g2, B.at.g2, B.at.g1, 0, 1, 0, [0, ua, 1, ua, 1, ub, 0, ub]);
       if (q.bords[1]) face(bord, A.at.d2, A.at.d1, B.at.d1, B.at.d2, 0, 1, 0, [1, ua, 0, ua, 0, ub, 1, ub]);
     }
-    for (const [S, k] of [[sec[0], -1], [sec[sec.length - 1], 1]]) {
-      const w = (S.l1 - S.l0) * 0.25;
-      const p = k < 0 ? [S.at.db, S.at.d, S.at.g, S.at.gb] : [S.at.gb, S.at.g, S.at.d, S.at.db];
-      face(plat, ...p, S.f[0] * k, 0, S.f[1] * k, [0, 0, 0, 0.55, w, 0.55, w, 0]);
+    for (const [S1, k] of [[sec[0], -1], [sec[sec.length - 1], 1]]) {
+      const w = (S1.l1 - S1.l0) * 0.25;
+      const p = k < 0 ? [S1.at.db, S1.at.d, S1.at.g, S1.at.gb] : [S1.at.gb, S1.at.g, S1.at.d, S1.at.db];
+      face(mur, ...p, S1.f[0] * k, 0, S1.f[1] * k, [0, 0, 0, 0.55, w, 0.55, w, 0]);
     }
   }
   const vide = () => ({ p: [], n: [], t: [], i: [] });
@@ -95,37 +111,16 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   // ---------- Mobilier (couleurs de sommets, repère : x = latéral, z = vers l'arrière du train) ----------
   const ACIER = '#3b4046';
   const ROUGE = '#a3262a';
-  const marquise = (w, n) => { // quai central : poteaux au milieu, toit en aile
-    const P = [];
-    const L = n * 9;
-    P.push(box(w, 0.1, L, 0, 3.75, 0, '#c9cbc6'), box(w + 0.1, 0.28, 0.12, 0, 3.72, -L / 2, '#2f4a78'), box(w + 0.1, 0.28, 0.12, 0, 3.72, L / 2, '#2f4a78'));
-    for (const s of [-1, 1]) P.push(box(0.12, 0.28, L, (s * w) / 2, 3.72, 0, '#2f4a78'));
-    for (let i = 0; i < n; i++) {
-      const z = -L / 2 + 4.5 + i * 9;
-      P.push(box(0.26, 3.7, 0.2, 0, 1.85, z, ACIER), box(w * 0.94, 0.2, 0.14, 0, 3.6, z, ACIER));
-      P.push(box(0.1, 0.1, w * 0.32, 0, 3.3, z, ACIER));
-    }
-    P.push(box(0.1, 0.06, L * 0.96, w * 0.25, 3.68, 0, '#f4f4ea'), box(0.1, 0.06, L * 0.96, -w * 0.25, 3.68, 0, '#f4f4ea'));
-    return merge(P);
-  };
   const abri = merge([ // abri SNCB à cadre rouge, dos vers +x
     box(1.9, 0.1, 6, 0, 2.55, 0, '#8b8f90'), box(0.08, 0.2, 6.04, -0.95, 2.5, 0, ROUGE), box(0.08, 0.2, 6.04, 0.95, 2.5, 0, ROUGE),
     ...[-3, -1, 1, 3].map((z) => box(0.08, 2.5, 0.08, 0.85, 1.25, z, ROUGE)), box(0.08, 2.5, 0.08, -0.85, 1.25, -3, ROUGE), box(0.08, 2.5, 0.08, -0.85, 1.25, 3, ROUGE),
     box(0.06, 0.08, 6, 0.85, 0.45, 0, ROUGE), box(0.42, 0.06, 3.6, 0.5, 0.5, 0, '#b63a34'), box(0.3, 0.45, 0.08, 0.5, 0.22, -1.4, ACIER), box(0.3, 0.45, 0.08, 0.5, 0.22, 1.4, ACIER),
   ]);
   const abriVerre = new THREE.BoxGeometry(0.03, 1.9, 5.8).translate(0.85, 1.5, 0);
-  // trémie : trou sombre, marches, murets, garde-corps et panneau bleu
-  const tremie = merge([
-    box(2.1, 0.02, 7.4, 0, 0.012, 0, '#0d0e10'),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => box(2.1, 0.015, 0.3, 0, 0.03, 3.5 - i * 0.52, ['#a29d92', '#8d887e', '#78736a', '#625e57', '#4d4a45', '#3a3834', '#2a2927', '#1c1c1b'][i])),
-    box(0.22, 1.1, 7.8, -1.16, 0.55, 0, '#b9b4a8'), box(0.22, 1.1, 7.8, 1.16, 0.55, 0, '#b9b4a8'), box(2.5, 1.1, 0.22, 0, 0.55, -3.8, '#b9b4a8'),
-    box(0.06, 0.06, 7.8, -1.16, 1.2, 0, '#2c4f86'), box(0.06, 0.06, 7.8, 1.16, 1.2, 0, '#2c4f86'),
-    cyl(0.04, 0.04, 2.6, -1.16, 1.3, 3.9, '#8d9399', 6), cyl(0.04, 0.04, 2.6, 1.16, 1.3, 3.9, '#8d9399', 6), box(2.4, 0.42, 0.06, 0, 2.45, 3.9, '#1b2f55'), box(0.6, 0.06, 0.07, 0, 2.45, 3.91, '#ffffff'),
-  ]);
-  const lampe = merge([cyl(0.05, 0.07, 5, 0, 2.5, 0, '#8d9399', 6), box(1.5, 0.08, 0.1, 0, 5, 0, '#8d9399'), box(0.5, 0.1, 0.22, -0.75, 4.97, 0, '#e9e9e0'), box(0.5, 0.1, 0.22, 0.75, 4.97, 0, '#e9e9e0')]);
   const poteaux = (l) => merge([cyl(0.045, 0.045, 2.9, 0, 1.45, -l / 2, '#d8dad8', 6), cyl(0.045, 0.045, 2.9, 0, 1.45, l / 2, '#d8dad8', 6)]);
   const mat = cyl(0.05, 0.05, 3.3, 0, 1.65, 0, '#3a3f45', 6); // mât d'horloge
   const poteau = cyl(0.04, 0.04, 2.5, 0, 1.25, 0, '#8d9399', 6);
+  const lampe = mobilier.lampe();
   const auto = carGeometry();
 
   const q4 = new THREE.Quaternion();
@@ -133,7 +128,6 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   const UN = new THREE.Vector3(1, 1, 1);
   const UP = new THREE.Vector3(0, 1, 0);
   const pose = (u, l, y, tour = 0) => { track.frame(u, F); return new THREE.Matrix4().compose(p3.set(F.x + F.rx * l, y, F.z + F.rz * l), q4.setFromAxisAngle(UP, F.yaw + tour), UN); };
-  const texNoms = new Map();
   const couleurs = (g, c) => { // recolorie la carrosserie (sommets blancs)
     const o = g.clone();
     const a = o.attributes.color.array;
@@ -143,76 +137,267 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   };
   const AUTOS = ['#b9bdc2', '#2a2d31', '#8c1f1c', '#e8e8e6', '#27425f', '#6d7278'].map((c) => couleurs(auto, c));
 
-  const objets = []; // bancs, poubelles, horloges : posés par world.js avec les modèles chargés après coup
+  // ---------- Accès : escaliers, ascenseurs, élargissements du quai ----------
+  const ACC = poserAcces(line, track);
+  function preparer(st, S, Q) {
+    const A = ACC[st.name];
+    const infos = Q.map((q) => ({ q, volees: [], trous: [], ext: [], asc: [] }));
+    if (!A) return { infos, acc: null };
+    const pont = A.type === 'passerelle';
+    const trouver = (p) => { // quai le plus proche de ce point
+      let m = null;
+      let dm = 9;
+      for (const i of infos) {
+        const b = bords(i.q, p.u);
+        if (!b) continue;
+        const d = p.l < b[0] ? b[0] - p.l : p.l > b[1] ? p.l - b[1] : 0;
+        if (d < dm) { dm = d; m = i; }
+      }
+      return m;
+    };
+    for (const e of A.esc) {
+      const i = trouver(e.b);
+      if (!i) continue;
+      const [a, b] = bords(i.q, e.b.u);
+      let l = e.b.l;
+      // jamais sur la bande d'arrêt ni sur une voie
+      if (i.q.bords[0]) l = Math.max(l, a + 0.95 + DEMI);
+      if (i.q.bords[1]) l = Math.min(l, b - 0.95 - DEMI);
+      const dir = Math.sign(e.a.u - e.b.u) || 1;
+      const run = Math.max(6, Math.abs(e.a.u - e.b.u));
+      const v = { u: e.b.u, l, dir, run, pont, meca: e.meca, ua: e.b.u + dir * run, la: e.a.l, H: pont ? H_PONT : -Math.min(3.9, run * 0.5) };
+      if (!pont) {
+        const long = run - Math.min(2.9, run * 0.4);
+        v.trou = { u0: Math.min(v.u, v.u + dir * long), u1: Math.max(v.u, v.u + dir * long), l, long };
+        i.trous.push(v.trou);
+        if ((l - DEMI < a && !i.q.bords[0]) || (l + DEMI > b && !i.q.bords[1])) i.ext.push({ u0: Math.min(v.trou.u0, v.u - dir * 4), u1: Math.max(v.trou.u1, v.u - dir * 4), l });
+      }
+      i.volees.push(v);
+    }
+    for (const p of A.asc) { const i = trouver(p); if (i) i.asc.push(p); }
+    return { infos, acc: A };
+  }
+
+  // panneaux d'une gare : une seule image (nom, voies, direction, départs)
+  function planche(st, Q, acc) {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 512;
+    const x = c.getContext('2d');
+    const cell = {};
+    const ecrit = (nom, X, Y, W, H, txt, o = {}) => {
+      cell[nom] = [X / 1024, 1 - (Y + H) / 512, (X + W) / 1024, 1 - Y / 512];
+      x.fillStyle = o.bg || '#1b2f55'; x.fillRect(X, Y, W, H);
+      if (o.cadre !== false) { x.strokeStyle = o.fg || '#fff'; x.lineWidth = 5; x.strokeRect(X + 5, Y + 5, W - 10, H - 10); }
+      x.fillStyle = o.fg || '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      let t = o.t || H * 0.6;
+      x.font = `bold ${t}px Arial, sans-serif`;
+      const l = x.measureText(txt).width;
+      if (l > W - 36) { t *= (W - 36) / l; x.font = `bold ${t}px Arial, sans-serif`; }
+      x.fillText(txt, X + W / 2, Y + H / 2 + 2);
+    };
+    ecrit('nom', 0, 0, 640, 120, st.name.toUpperCase());
+    ecrit('arret', 644, 0, 160, 120, 'ARRÊT', { bg: '#f2f2ee', fg: '#111', t: 40 });
+    const V = Q.map((q) => q.ref).filter(Boolean);
+    const n = V.join(' – ').split(/[ –]+/).filter((s) => /^\d+$/.test(s)).map(Number).sort((a, b) => a - b);
+    const plage = n.length > 1 ? `Voies ${n[0]} à ${n[n.length - 1]}` : 'Voies';
+    ecrit('dir', 0, 124, 640, 100, `${acc && acc.type === 'passerelle' ? '↑' : '↓'}  ${plage}   ·   Sortie`, { cadre: false });
+    ecrit('gare', 644, 124, 376, 100, 'GARE', { cadre: false });
+    V.forEach((r, i) => ecrit('q' + r, (i % 6) * 170, 228 + Math.floor(i / 6) * 4, 166, 100, r, { t: 72 }));
+    cell.ecran = [0, 0, 1, (512 - 332) / 512 - 0.004];
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    const autres = line.stations.filter((s) => s.name !== st.name);
+    let vue = -1;
+    // écran des départs : heure du jeu, vrai prochain départ du service s'il y en a un
+    function departs(clock, depart) {
+      const min = Math.floor(clock / 60);
+      if (min === vue) return;
+      vue = min;
+      x.fillStyle = '#0b1322'; x.fillRect(0, 332, 1024, 180);
+      const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      const bouts = [line.stations[line.stations.length - 1].name, line.stations[0].name];
+      const L = [];
+      const k = Math.round(st.u / 1300);
+      for (const [d, p, cat] of [[0, k % 60, 'IC'], [1, (k * 7 + 22) % 60, 'IC'], [0, (k + 30) % 60, 'L'], [1, (k * 7 + 49) % 60, 'L']]) {
+        if (bouts[d] === st.name) continue;
+        let m = Math.floor(min / 60) * 60 + p;
+        if (m < min) m += 60;
+        L.push([m, cat, bouts[d], n.length ? n[(p + d) % n.length] : '']);
+      }
+      if (depart && depart.m >= min) L.push([depart.m, depart.cat, bouts[0] === st.name ? autres[0].name : bouts[0], depart.voie]);
+      L.sort((a, b) => a[0] - b[0]);
+      x.textBaseline = 'middle';
+      x.font = 'bold 30px Arial, sans-serif';
+      x.fillStyle = '#8fb4e8'; x.textAlign = 'left'; x.fillText('Départs', 18, 352); x.textAlign = 'right'; x.fillStyle = '#fff'; x.fillText(hm(min), 1006, 352);
+      x.font = 'bold 38px Arial, sans-serif';
+      L.slice(0, 3).forEach((r, i) => {
+        const y = 394 + i * 45;
+        x.fillStyle = i % 2 ? '#14213a' : '#101a2e'; x.fillRect(0, y - 22, 1024, 44);
+        x.textAlign = 'left'; x.fillStyle = '#ffd35a'; x.fillText(hm(r[0]), 18, y);
+        x.fillStyle = '#fff'; x.fillText(r[2], 160, y); x.fillText(r[1], 790, y);
+        x.textAlign = 'right'; x.fillText(String(r[3]), 1000, y);
+      });
+      t.needsUpdate = true;
+    }
+    departs(0);
+    return { cell, t, departs };
+  }
+  const uvs = (g, c) => { const a = g.attributes.uv.array; for (let i = 0; i < a.length; i += 2) { a[i] = c[0] + (c[2] - c[0]) * a[i]; a[i + 1] = c[1] + (c[3] - c[1]) * a[i + 1]; } return g; };
+  // panneau recto verso ; rot 0 = face au train
+  const pancarte = (w, h, y, m, cell, rot = 0) => [rot, rot + Math.PI].map((a) => uvs(new THREE.PlaneGeometry(w, h), cell).rotateY(a).translate(Math.sin(a) * 0.045, y, Math.cos(a) * 0.045).applyMatrix4(m));
+
+  const objets = []; // horloges : posées par world.js avec le modèle chargé après coup
+  const reseau = []; // pour la foule : quais, escaliers, couloirs et sorties de chaque gare
   line.stations.forEach((st, si) => {
     if (st.u == null) return;
+    const S = styleDe(st.name);
+    const matQ = materiauxQuai(S);
     const g = new THREE.Group();
     const plat = vide();
+    const mur = vide();
     const bord = vide();
     const talus = vide();
     const piece = [];
     const glaces = [];
+    const signes = [];
     const add = (geo, m) => piece.push(geo.clone().applyMatrix4(m));
+    const glace = (geo, m) => glaces.push(geo.clone().applyMatrix4(m));
     const fac = facade(st);
     const Q = line.quais.filter((q) => q.gare === st.name);
-    const noms = [];
-    const nums = [];
-    for (const q of Q) {
-      quaiGeo(q, fac, plat, bord, talus);
+    const { infos, acc } = preparer(st, S, Q);
+    const P = planche(st, Q, acc);
+    const trousTous = infos.flatMap((i) => [...i.trous, ...i.volees.filter((v) => v.pont).map((v) => ({ u0: Math.min(v.u, v.ua) - 1.2, u1: Math.max(v.u, v.ua) + 1.2, l: v.l })), ...i.asc.map((p) => ({ u0: p.u - 1.5, u1: p.u + 1.5, l: p.l }))]);
+    // décale une abscisse qui tomberait sur un escalier ou un ascenseur
+    const libre = (u, l, r = 1) => !trousTous.some((t) => u > t.u0 - r - 1 && u < t.u1 + r + 1 && Math.abs(l - t.l) < DEMI + r);
+    reseau[si] = { nom: st.name, type: acc ? acc.type : 'surface', axe: acc ? { u: acc.axe.reduce((s, p) => s + p.u, 0) / acc.axe.length, l0: Math.min(...acc.axe.map((p) => p.l)), l1: Math.max(...acc.axe.map((p) => p.l)) } : null, sortie: acc ? acc.sortie.map((s) => s[0]) : [], facade: fac, quais: infos.map((i) => ({ q: i.q, volees: i.volees })), poteaux: [], bancs: [] };
+    const R = reseau[si];
+    for (const info of infos) {
+      const { q, volees, trous, ext } = info;
+      quaiGeo(q, fac, S, trous, ext, plat, mur, bord, talus);
       const u0 = q.pts[0][0];
       const u1 = q.pts[q.pts.length - 1][0];
       const long = u1 - u0;
-      const central = q.bords[0] && q.bords[1];
+      const central = (q.bords[0] && q.bords[1]) || st.name === 'Mons';
       // côté sans voie (dos des abris) : +1 = droite
       const dos = central ? 0 : q.bords[0] ? 1 : -1;
       const devant = fac && !central && Math.sign(fac.s) === dos ? fac : null;
       const enFace = (u) => devant && u > devant.u0 - 2 && u < devant.u1 + 2;
       const lat = (u, marge) => { const [a, b] = bords(q, u); return central ? (a + b) / 2 : dos > 0 ? Math.max((a + b) / 2, b - marge) : Math.min((a + b) / 2, a + marge); };
-      // lampes
-      for (let u = u0 + 12; u < u1 - 6; u += 30) if (!enFace(u)) add(lampe, pose(u, lat(u, 0.5), H_QUAI));
-      // marquises ou abris
-      const mid = (u0 + u1) / 2;
-      const [a, b] = bords(q, mid);
-      if (MARQUISES.has(st.name) && central) { const n = st.name === 'Tournai' ? 9 : 5; const w = Math.min(6.4, b - a - 1.2); add(marquise(w, n), pose(mid, (a + b) / 2, H_QUAI)); }
-      else if (st.name !== 'Mons') for (const t of long > 170 ? [0.3, 0.68] : [0.55]) {
-        const u = u0 + long * t;
-        const [aa, bb] = bords(q, u);
-        if (enFace(u) || bb - aa < 3.2) continue;
-        const M1 = pose(u, central ? (aa + bb) / 2 : lat(u, 1.15), H_QUAI, dos < 0 ? Math.PI : 0);
-        add(abri, M1);
-        glaces.push(abriVerre.clone().applyMatrix4(M1));
-      }
-      if (TREMIES.has(st.name)) {
-        const u = central ? u0 + long * 0.28 : u0 + long * 0.4;
-        const [aa, bb] = bords(q, u);
-        if (!enFace(u) && bb - aa > 4) {
-          const m = pose(u, central ? (aa + bb) / 2 : dos > 0 ? Math.min((aa + bb) / 2 + 1.5, bb - 1.6) : Math.max((aa + bb) / 2 - 1.5, aa + 1.6), H_QUAI);
-          add(tremie, m);
+      const placer = (u, marge, r = 1) => { for (const d of [0, 5, -5, 10, -10, 15, -15, 20, -20]) { const v = u + d; if (v < u0 + 2 || v > u1 - 2) continue; const l = lat(v, marge); if (!enFace(v) && libre(v, l, r)) return [v, l]; } return null; };
+
+      // escaliers et ascenseurs
+      for (const v of volees) {
+        const m = pose(v.u, v.l, H_QUAI, v.dir > 0 ? 0 : Math.PI);
+        if (v.pont) {
+          const e = escalierHaut(v.run, v.H, v.meca, opts.low);
+          add(e.plein, m); glace(e.verre, m);
+        } else {
+          add(tremieReelle(v.trou.long, -v.H / v.run, S, FOND), m);
+          // panneau de direction au-dessus de la première marche
+          add(merge([cyl(0.04, 0.04, 2.75, -DEMI - 0.12, 1.37, 0.1, S.rampe, 6), cyl(0.04, 0.04, 2.75, DEMI + 0.12, 1.37, 0.1, S.rampe, 6), box(2.4, 0.46, 0.06, 0, 2.55, 0.1, '#1b2f55')]), m);
+          signes.push(...pancarte(2.3, 0.36, 2.55, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.1)), P.cell.dir));
         }
       }
-      // nom de la gare : parallèle au quai, dos au fond
-      for (const t of [0.14, 0.45, 0.78]) {
-        const u = u0 + long * t;
-        if (enFace(u)) continue;
-        const m = pose(u, lat(u, 0.35), H_QUAI);
-        add(poteaux(2.7), m);
-        noms.push(m);
+      for (const p of info.asc) { const pont = acc.type === 'passerelle'; const e = ascenseur(pont ? 5.7 : 3.2, S); const m = pose(p.u, p.l, H_QUAI); add(e.plein, m); glace(e.verre, m); }
+
+      // marquises
+      const couvert = []; // abscisses des poteaux
+      const sieges = []; // bancs intégrés aux marquises : abscisse, écart, places
+      const trav = (type, w, uc, i, pied = true) => {
+        const [a, b] = bords(q, uc) || [];
+        if (a == null) return;
+        const T = TRAVEES[type](Math.min(w, b - a - 0.7), opts.low, i);
+        const m = pose(uc, (a + b) / 2, H_QUAI);
+        add(T.plein, m);
+        if (T.verre) glace(T.verre, m);
+        if (pied) couvert.push(uc);
+      };
+      if (S.marquise === 'mons' && volees.length) {
+        const bas = volees.map((v) => v.u);
+        for (const s of [-1, 1]) { const d = (s < 0 ? Math.min(...bas) : Math.max(...bas)) + s * 10.5; for (let i = 0; i < 8; i++) { const uc = d + s * i * 16; if (uc > u0 + 10 && uc < u1 - 10) { trav('mons', 8, uc, i); sieges.push([uc - 2.35, 0.5, 4], [uc + 2.35, 0.5, 4]); } } }
       }
-      const uQ = u1 - Math.min(22, long * 0.09); // numéro de voie, face au train
-      if (q.ref) nums.push([q.ref, pose(uQ, lat(uQ, 1.1), H_QUAI)]);
-      if (q.ref) add(poteau, nums[nums.length - 1][1]);
-      for (const t of [0.22, 0.6, 0.9]) objets.push({ gare: si, type: 'banc', u: u0 + long * t + 7, l: lat(u0 + long * t + 7, 0.7), tour: dos > 0 || central ? -Math.PI / 2 : Math.PI / 2 });
-      for (const t of [0.35, 0.75]) objets.push({ gare: si, type: 'poubelle', u: u0 + long * t + 10, l: lat(u0 + long * t + 10, 0.6), tour: 0 });
-      const uH = u0 + long * 0.62;
-      objets.push({ gare: si, type: 'horloge', u: uH, l: lat(uH, 0.6), tour: 0 });
-      add(mat, pose(uH, lat(uH, 0.6), H_QUAI));
+      if (S.marquise === 'ghislain' && volees.length && !devant) { // 33 m au-dessus des deux volées (emprise OSM)
+        const c = acc.axe[1].u;
+        for (const k of [-2, -1, 0, 1, 2]) trav('ghislain', 7.2, c + k * 8, k);
+      }
+      if (S.marquise === 'tournai' && volees.length && !devant) {
+        const c = acc.axe[1].u;
+        for (let k = -8; k <= 4; k++) trav('tournai', 6.6, c + k * 9, k + 20);
+        const cv = coupeVent();
+        for (const k of [-7, -5, -3, 2]) { const uc = c + k * 9 + 4.5; const b = bords(q, uc); if (!b) continue; const m = pose(uc, (b[0] + b[1]) / 2, H_QUAI); add(cv.plein, m); glace(cv.verre, m); couvert.push(uc); sieges.push([uc, 0.3, 8]); }
+      }
+      R.poteaux.push(...couvert);
+
+      // abris : hors des trois grandes gares
+      if (!S.marquise) for (const t of long > 170 ? [0.3, 0.68] : [0.55]) {
+        const pl = placer(u0 + long * t, 1.15, 3.5);
+        if (!pl) continue;
+        const [aa, bb] = bords(q, pl[0]);
+        if (bb - aa < 3.2) continue;
+        const M1 = pose(pl[0], pl[1], H_QUAI, dos < 0 ? Math.PI : 0);
+        add(abri, M1);
+        glace(abriVerre, M1);
+        couvert.push(pl[0]);
+      }
+      const degage = (u, r = 2) => !couvert.some((c) => Math.abs(c - u) < r);
+      const sous = (u) => couvert.some((c) => Math.abs(c - u) < 9);
+      const pl2 = (t, marge, r) => { for (const d of [0, 3, -3, 6, -6, 9]) { const p = placer(u0 + long * t + d, marge, r); if (p && degage(p[0])) return p; } return null; };
+
+      // lampes : pas sous les marquises
+      const lampeQ = mobilier.lampe(S.marquise ? S.rampe : '#8d9399');
+      for (let u = u0 + 12; u < u1 - 6; u += 28) if (!enFace(u) && !(S.marquise && sous(u)) && libre(u, lat(u, 0.5), 0.4)) add(lampeQ, pose(u, lat(u, 0.5), H_QUAI));
+      // nom de la gare : parallèle au quai
+      for (const t of [0.12, 0.34, 0.58, 0.82]) {
+        const p = pl2(t, 0.35, 1.4);
+        if (!p) continue;
+        const m = pose(p[0], p[1], H_QUAI);
+        add(poteaux(2.7), m);
+        signes.push(...pancarte(2.7, 0.5, 2.5, m, P.cell.nom, Math.PI / 2));
+      }
+      // numéros de voie, face au train, à plusieurs endroits
+      if (q.ref) for (const t of [0.2, 0.5, 0.91]) {
+        const p = pl2(t, 1.1, 0.6);
+        if (!p) continue;
+        const m = pose(p[0], p[1], H_QUAI);
+        add(poteau, m);
+        signes.push(...pancarte(1, 0.6, 2.6, m, P.cell['q' + q.ref]));
+      }
+      // écrans des départs
+      if (st.bat || acc) for (const t of S.marquise ? [0.4, 0.66] : [0.52]) {
+        const p = pl2(t, 0.9, 1);
+        if (!p) continue;
+        const m = pose(p[0], p[1], H_QUAI);
+        add(merge([cyl(0.045, 0.045, 2.9, 0, 1.45, 0, S.acier, 6), box(1.9, 0.42, 0.07, 0, 2.75, 0, '#20262c')]), m);
+        signes.push(...pancarte(1.82, 0.36, 2.75, m, P.cell.ecran));
+      }
+      // bancs, corbeilles de tri, affiches, distributeurs
+      const iQ = infos.indexOf(info);
+      // places assises : s = côté regardé (-1 gauche)
+      const assise = (u, l, s, n = 3) => { for (let k = 0; k < n; k++) R.bancs.push({ quai: iQ, u: u + (k - (n - 1) / 2) * 0.58, l: l + s * 0.04, cap: s < 0 ? Math.PI / 2 : -Math.PI / 2 }); };
+      for (const [uc, d, n] of sieges) for (const s of [-1, 1]) { const b = bords(q, uc); assise(uc, (b[0] + b[1]) / 2 + s * d, s, n); }
+      const banc = mobilier[S.banc]();
+      const tourB = dos < 0 ? Math.PI : 0;
+      if (S.marquise !== 'mons') for (const t of [0.18, 0.27, 0.46, 0.62, 0.74, 0.88]) { const p = pl2(t, 0.7, 1.2); if (!p) continue; add(banc, pose(p[0], p[1], H_QUAI, tourB)); assise(p[0], p[1], tourB ? 1 : -1); if (central) { add(banc, pose(p[0] + 2.6, p[1], H_QUAI, Math.PI)); assise(p[0] + 2.6, p[1], 1); } }
+      for (const t of [0.22, 0.44, 0.7, 0.86]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.tri(), pose(p[0] + 0.6, p[1], H_QUAI, Math.PI / 2)); }
+      for (const t of [0.3, 0.64]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.affiche(), pose(p[0], p[1], H_QUAI)); }
+      if (st.bat || acc) { const p = pl2(volees.length ? Math.min(0.9, Math.max(0.1, (volees[0].u - volees[0].dir * 8 - u0) / long)) : 0.5, 1, 1); if (p) add(mobilier.billets(), pose(p[0], p[1], H_QUAI, dos > 0 ? -Math.PI / 2 : Math.PI / 2)); }
+      const pH = pl2(0.56, 0.6, 1);
+      if (pH) { objets.push({ gare: si, type: 'horloge', u: pH[0], l: pH[1], tour: 0 }); add(mat, pose(pH[0], pH[1], H_QUAI)); }
     }
     // repère d'arrêt au bout de notre quai
-    const cote = st.side || 1;
     {
-      const m = pose(st.u, cote * 2.4, H_QUAI);
+      const m = pose(st.u, (st.side || 1) * 2.4, H_QUAI);
       add(poteau, m);
-      nums.push(['ARRÊT', m]);
+      signes.push(...pancarte(0.6, 0.45, 2.5, m, P.cell.arret));
+    }
+    // passerelle de Mons : coursives entre le hall et les escaliers
+    if (acc && acc.type === 'passerelle') for (const info of infos) for (const v of info.volees) {
+      const bout = acc.axe[0].u + Math.sign(v.ua - acc.axe[0].u) * 9;
+      const L = Math.abs(v.ua - bout) + 0.4;
+      const m = pose((v.ua + bout) / 2, v.l, H_QUAI);
+      add(merge([box(3.1, 0.5, L, 0, H_PONT - 0.25, 0, '#dcdedb'), ...[-1, 1].map((s) => box(0.1, 0.08, L, s * 1.5, H_PONT + 1.05, 0, '#c9ced1'))]), m);
+      for (const s of [-1, 1]) glace(new THREE.BoxGeometry(0.03, 1, L).translate(s * 1.5, H_PONT + 0.5, 0), m);
     }
     // bâtiment voyageurs
     const bat = st.bat;
@@ -282,41 +467,25 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       m.receiveShadow = true;
       g.add(m);
       // piles : sur les quais, entre les voies
-      for (const du of [-15, 0, 15]) for (const q of Q) { const b = bords(q, bat.u + du); if (b && b[1] - b[0] > 4) add(merge([box(0.9, 7.2, 1.5, 0, 3, 0, '#e8e8e4'), box(3.4, 0.5, 1.3, 0, 6.5, 0, '#e8e8e4')]), pose(bat.u + du, (b[0] + b[1]) / 2, H_QUAI - 0.3)); }
+      for (const du of [-17, 0, 17]) for (const q of Q) { const b = bords(q, bat.u + du); if (b && b[1] - b[0] > 4) add(merge([box(0.9, 7.2, 1.5, 0, 3, 0, '#e8e8e4'), box(3.4, 0.5, 1.3, 0, 6.5, 0, '#e8e8e4')]), pose(bat.u + du, (b[0] + b[1]) / 2, H_QUAI - 0.3)); }
     }
     if (talus.i.length) g.add(maille(talus, M.bank));
-    g.add(maille(plat, M.platform), maille(bord, M.edge));
+    g.add(maille(plat, matQ.sol), maille(mur, M.platform), maille(bord, matQ.bord));
     const meuble = new THREE.Mesh(merge(piece), vc);
     meuble.castShadow = true;
     meuble.receiveShadow = true;
     g.add(meuble);
     if (glaces.length) g.add(new THREE.Mesh(merge(glaces), verre));
-    // panneaux : une texture par gare (nom) et une par numéro
-    const double = (w, h, m, r) => [r, r + Math.PI].map((a) => new THREE.PlaneGeometry(w, h).rotateY(a).translate(0, 2.5, 0).translate(Math.sin(a) * 0.03, 0, Math.cos(a) * 0.03).applyMatrix4(m));
-    if (noms.length) {
-      const t = plateTexture('', { w: 512, h: 104, bg: '#1b2f55', fg: '#ffffff', font: 'bold 60px Arial, sans-serif' });
-      t.ctx.fillStyle = '#1b2f55'; t.ctx.fillRect(0, 0, 512, 104);
-      t.ctx.strokeStyle = '#fff'; t.ctx.lineWidth = 5; t.ctx.strokeRect(5, 5, 502, 94);
-      t.ctx.fillStyle = '#fff';
-      const txt = st.name.toUpperCase();
-      t.ctx.font = 'bold 60px Arial, sans-serif';
-      t.ctx.font = `bold ${Math.min(62, Math.floor((60 * 460) / t.ctx.measureText(txt).width))}px Arial, sans-serif`;
-      t.ctx.textAlign = 'center'; t.ctx.textBaseline = 'middle';
-      t.ctx.fillText(txt, 256, 55);
-      t.tex.needsUpdate = true;
-      g.add(new THREE.Mesh(merge([...noms.flatMap((m) => double(2.6, 0.53, m, Math.PI / 2)), ...(enseigne ? [enseigne] : [])]), new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.5 })));
-    }
-    for (const [txt, m] of nums) {
-      if (!texNoms.has(txt)) texNoms.set(txt, new THREE.MeshStandardMaterial({ map: plateTexture(txt, txt === 'ARRÊT' ? { w: 128, h: 96, bg: '#f2f2ee', fg: '#111', font: 'bold 34px Arial, sans-serif', border: '#111' } : { w: 192, h: 132, bg: '#1b2f55', fg: '#fff', font: `bold ${txt.length > 2 ? 62 : 84}px Arial, sans-serif`, border: '#fff' }).tex, roughness: 0.5 }));
-      g.add(new THREE.Mesh(merge(double(txt === 'ARRÊT' ? 0.6 : 0.9, txt === 'ARRÊT' ? 0.45 : 0.62, m, 0)), texNoms.get(txt)));
-    }
+    if (enseigne) signes.push(uvs(enseigne, P.cell.nom));
+    g.add(new THREE.Mesh(merge(signes), new THREE.MeshStandardMaterial({ map: P.t, roughness: 0.5 })));
     g.visible = false;
     scene.add(g);
-    groupes.push({ g, u0: Math.min(...Q.map((q) => q.pts[0][0])), u1: Math.max(...Q.map((q) => q.pts[q.pts.length - 1][0])), i: si });
+    groupes.push({ g, u0: Math.min(...Q.map((q) => q.pts[0][0])), u1: Math.max(...Q.map((q) => q.pts[q.pts.length - 1][0])), i: si, departs: P.departs, nom: st.name });
   });
 
   let cle = '';
-  function update(u, porteeAvant) {
+  function update(u, porteeAvant, clock = 0, route = null) {
+    for (const s of groupes) if (s.g.visible && s.u0 < u + 500) { const r = route && route.stations.find((q) => q.name === s.nom); s.departs(clock, r && r.dep ? { m: Math.round(r.dep / 60), cat: 'L', voie: r.quai || '' } : null); }
     for (const s of groupes) s.g.visible = s.u1 > u - 350 && s.u0 < u + porteeAvant;
     const pres = groupes.filter((s) => s.u1 > u - 60 && s.u0 < u + 700).map((s) => s.i);
     const k = pres.join();
@@ -324,5 +493,5 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     cle = k;
     return change ? pres : null;
   }
-  return { update, objets, bords };
+  return { update, objets, bords, reseau, groupes };
 }
