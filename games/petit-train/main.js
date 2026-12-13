@@ -55,6 +55,9 @@ const TUNING = {
   lookKeys: 1.4, // rad/s
   bob: 0.012,
   startClock: 7 * 3600 + 2 * 60, // 07:02:00
+  librePower: 3, // mode sans limite : puissance multipliée (environ 350 km/h au maximum)
+  libreBrake: 1.5, // et freinage renforcé (patins magnétiques)
+  missedFine: 30, // gare dépassée
 };
 
 // Ligne Mons – Tournai (L97 puis L78), train omnibus. Positions réelles (OpenStreetMap) dans assets/ligne.json ;
@@ -94,10 +97,11 @@ const three = createThree({ background: '#c3cfd8', fog: [250, 2200], fov: 62, ne
 const { scene, camera } = three;
 if (params.test) { window.__scene = scene; window.__three = three; }
 // Champ de vision horizontal constant : en portrait, on élargit la vue verticale
+let fovBase = 62;
 function fitFov() {
   const h = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(62) / 2) * (16 / 9));
   const v = camera.aspect >= 16 / 9 ? 62 : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(h / 2) / camera.aspect));
-  camera.fov = Math.min(v, 105);
+  fovBase = camera.fov = Math.min(v, 105);
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', fitFov);
@@ -176,6 +180,13 @@ const STOPS_KEY = 'arrets';
 let stops = new Set(PRESETS[params.get('arrets')] || (params.test ? PRESETS.P : store.get(STOPS_KEY, PRESETS.L)));
 if ([...stops].filter((n) => PRESETS.P.includes(n)).length < 2) stops = new Set(PRESETS.L);
 
+// Mode sans limite de vitesse : ni limitations ni amendes, l'horaire devient un chrono
+let libre = params.test ? params.get('libre') !== null : store.get('libre', false) === true;
+const CHRONO_KEY = 'chronos'; // meilleur temps par sens et par desserte
+const chronoId = () => `${SENS}:${LINE.filter((l) => stops.has(l.name)).map((l) => l.name).join(',')}`;
+const fmtDist = (d) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
+const fmtChrono = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
 const game = {
   mode: 'title', // title | play | over | depot
   phase: 'ready', // ready (à quai, attente départ) | run | stopped | doors
@@ -209,6 +220,10 @@ const game = {
   stationIdx: 0,
   spad: 0,
   overspeedT: 0,
+  chrono: 0, // s depuis le premier départ (mode sans limite)
+  vMax: 0, // km/h, pointe du service
+  missed: 0, // gares dépassées
+  but: { d: 1e9, gare: true, freine: false }, // prochain point d'arrêt obligatoire (mode sans limite)
   fines: 0,
   lastErr: null,
   lastDelay: null,
@@ -294,10 +309,44 @@ function buildRoute() {
     r.signals.push({ u: st.u + 30, kind: 'block', aspect: 'green', red: false, clearIn: 0, timer: -1 });
   }
   r.signals.sort((a, b) => a.u - b.u);
+  if (libre) {
+    r.limits.length = 0; // plus de panneaux de vitesse
+    r.stations[0].dep = TUNING.startClock + 8;
+  }
   return r;
 }
 
+// Distance d'arrêt au freinage de service (m), avec le temps de serrage
+function stopDist(v) {
+  return v * TUNING.brakeApply + (v * v) / (2 * brakeForce() * 0.8);
+}
+// Décélération au cran F6 (m/s²) : améliorations, pluie, mode sans limite
+function brakeForce() {
+  return TUNING.brakeMax * brakeGain();
+}
+function brakeGain() {
+  return (1 + game.brakes * TUNING.brakePerLevel) * (1 - TUNING.rainGrip * game.rainK) * (libre ? TUNING.libreBrake : 1);
+}
+// Mode sans limite : la cabine annonce le prochain arrêt (gare ou signal rouge), car à 300 km/h on le voit trop tard
+function updateBut() {
+  const b = game.but;
+  const st = game.route.stations[game.stationIdx];
+  const S = track.stretch(game.u);
+  b.gare = true;
+  b.d = st ? (st.u - game.u) * S : 1e9;
+  for (const s of game.route.signals) {
+    if (s.u <= game.u) continue;
+    const d = (s.u - game.u) * S;
+    if (d >= b.d) break;
+    if (s.aspect === 'red') { b.d = d; b.gare = false; break; }
+  }
+  const avant = b.freine;
+  b.freine = game.phase === 'run' && game.v > 5 && b.d > 0 && b.d < stopDist(game.v) * 1.1 + 60;
+  if (b.freine && !avant && game.v > 30 && game.brakeP < 0.3) SFX.vaBeep();
+}
+
 function limitAt(u) {
+  if (libre) return Infinity;
   const L = game.route.limits;
   let k = TUNING.lineSpeed;
   for (let i = 0; i < L.length && L[i].u <= u; i++) k = L[i].kmh;
@@ -320,7 +369,7 @@ function updateSignals(dt) {
     if (s.kind === 'exit') s.red = !s.station.departed;
     else if (s.red) {
       // canton occupé : se libère un certain temps après que le train approche
-      if (s.timer < 0 && s.u - game.u < 1300) s.timer = s.clearIn;
+      if (s.timer < 0 && s.u - game.u < (libre ? Math.max(1300, stopDist(game.v) * 0.75) : 1300)) s.timer = s.clearIn;
       if (s.timer > 0) {
         s.timer -= dt;
         if (s.timer <= 0) s.red = false;
@@ -411,6 +460,9 @@ function newService() {
   game.clock = TUNING.startClock;
   game.onboard = Math.round(capacity() * 0.25);
   game.spad = 0;
+  game.chrono = 0;
+  game.vMax = 0;
+  game.missed = 0;
   game.fines = 0;
   game.serviceMoney = 0;
   game.va = 0;
@@ -501,15 +553,16 @@ function start() {
 // ---------- Physique ----------
 function updateTrain(dt) {
   const m = mass();
-  const k = 1 + game.engine * TUNING.enginePerLevel;
+  // sans limite : puissance renforcée, gardée par tonne quand on ajoute des voitures
+  const k = (1 + game.engine * TUNING.enginePerLevel) * (libre ? m / TUNING.massBase : 1);
   // Traction (coupée portes ouvertes, en urgence ou en freinage)
   let tr = 0;
   if (game.notch > 0 && !game.doors && !game.emergency) tr = game.notch / 5;
   game.traction = damp(game.traction, tr, 2.5, dt);
-  const force = Math.min(TUNING.tractionMax * k, (TUNING.powerMax * k) / Math.max(game.v, 1)) * game.traction; // kN
+  const force = Math.min(TUNING.tractionMax * k, (TUNING.powerMax * k * (libre ? TUNING.librePower : 1)) / Math.max(game.v, 1)) * game.traction; // kN
   // Freinage : la décélération suit la consigne avec un retard (premier ordre)
   // pluie : adhérence réduite, le freinage est moins fort
-  const bk = (1 + game.brakes * TUNING.brakePerLevel) * (1 - TUNING.rainGrip * game.rainK);
+  const bk = brakeGain();
   let target = 0;
   if (game.emergency || game.notch === -7) target = TUNING.brakeEmergency * bk;
   else if (game.notch < 0) target = (-game.notch / 6) * TUNING.brakeMax * bk;
@@ -529,6 +582,7 @@ function updateTrain(dt) {
   else game.v = 0;
   game.acc = (game.v - prev) / dt;
   game.u += (game.v * dt) / track.stretch(game.u);
+  if (game.u > track.length - 80) { game.u = track.length - 80; game.v = 0; } // bout de la voie
 }
 
 function changeNotch(d) {
@@ -620,13 +674,18 @@ function update(dt) {
     if (game.emergencyT > 3) {
       game.emergency = false;
       game.notch = -6;
-      if (game.spad >= 2) return endService(true);
+      if (game.spad >= 2) return endService('Deux signaux rouges franchis : tu es relevé de ton service.');
       message('Urgence relâchée. Manipulateur en F6.', '', 3);
     }
   }
 
   // Survitesse
   const kmh = game.v * 3.6;
+  game.vMax = Math.max(game.vMax, kmh);
+  if (libre) {
+    if (game.chrono > 0 || game.v > 0) game.chrono += dt;
+    updateBut();
+  }
   const lim = limitAt(game.u);
   if (kmh > lim + TUNING.overspeedTol) {
     game.overspeedT += dt;
@@ -715,7 +774,7 @@ function autopilot() {
   const nl = nextLimitChange(game.u);
   if (nl) vMax = Math.min(vMax, Math.sqrt(Math.max(0, ((nl.kmh - 4) / 3.6) ** 2 + 2 * A * ((nl.u - game.u) * S - 30))));
   // en avance : rouler juste assez vite pour arriver à l'heure
-  const tLeft = st ? st.arr - game.clock : 0;
+  const tLeft = st && !libre ? st.arr - game.clock : 0;
   if (tLeft > 20 && stopD > 600) vMax = Math.min(vMax, Math.max(50 / 3.6, (stopD / tLeft) * 1.35));
   const vStop = Math.sqrt(2 * A * Math.max(0, stopD - 0.3));
   const target = Math.min(vMax, vStop);
@@ -750,6 +809,22 @@ function updateStation(dt) {
   }
   if (game.phase === 'run') {
     const err = (game.u - st.u) * track.stretch(st.u);
+    // gare dépassée : on ne recule pas, les voyageurs attendront le train suivant
+    if (err >= 40) {
+      if (game.stationIdx === R.stations.length - 1) {
+        if (game.v === 0) endService(`Terminus dépassé de ${Math.round(err)} m.`);
+        return;
+      }
+      st.departed = true;
+      game.missed++;
+      game.stationIdx++;
+      game.money -= TUNING.missedFine;
+      game.serviceMoney -= TUNING.missedFine;
+      game.fines += TUNING.missedFine;
+      game.pendingMsg = `Gare de ${st.name} dépassée : −${TUNING.missedFine} €`;
+      game.pendingT = 4.2;
+      return;
+    }
     if (game.v === 0 && err > -60 && err < 40 && !game.emergency) {
       if (err < -TUNING.stopTol) {
         if (game.msgT <= 0) message(`Arrêt ${Math.abs(err).toFixed(1)} m avant le repère : avance jusqu'au repère`, '', 2);
@@ -789,7 +864,7 @@ function updateStation(dt) {
       SFX.chime();
       if (game.stationIdx === R.stations.length - 1) {
         message('Terminus. Service terminé.', 'good', 3);
-        endService(false);
+        endService('');
         return;
       }
       game.phase = 'ready';
@@ -829,7 +904,8 @@ function openDoors(st) {
   const delay = game.clock - st.arr;
   game.lastDelay = delay;
   let why = `${down} voyageurs déposés`;
-  if (Math.abs(delay) <= 30) {
+  if (libre) why += ` · chrono ${fmtChrono(game.chrono)}`;
+  else if (Math.abs(delay) <= 30) {
     gain += TUNING.punctualBonus;
     game.stats.onTime++;
     why += ', à l\'heure';
@@ -872,21 +948,33 @@ function updatePeople(dt) {
 }
 
 // ---------- Fin de service, dépôt ----------
-function endService(fired) {
+function endService(fired) { // fired : raison d'un service interrompu, vide si tout va bien
   game.mode = 'over';
   game.phase = 'ready';
   if (!fired) {
     game.services += 1;
     game.best = Math.max(game.best, Math.round(game.serviceMoney));
   }
+  let chrono = '';
+  if (libre) {
+    chrono = `Vitesse de pointe : ${Math.round(game.vMax)} km/h`;
+    if (!fired) {
+      const tous = store.get(CHRONO_KEY, {});
+      const ancien = tous[chronoId()];
+      const record = !game.missed && !(ancien <= game.chrono);
+      chrono = `Chrono : ${fmtChrono(game.chrono)}${record ? ' · nouveau record !' : ancien ? ` (record ${fmtChrono(ancien)})` : ''} · ${chrono}`;
+      if (game.missed) chrono += `<br>Gares dépassées : ${game.missed} (pas de record)`;
+      else if (record && !params.test) store.set(CHRONO_KEY, { ...tous, [chronoId()]: Math.round(game.chrono) });
+    }
+  }
   persist();
   const S = game.route.stations;
   ui.show({
     title: fired ? 'Fin de service' : 'Service terminé',
     text: [
-      fired ? 'Deux signaux rouges franchis : tu es relevé de ton service.' : `Ligne ${S[0].name} – ${S[S.length - 1].name}`,
+      fired || `Ligne ${S[0].name} – ${S[S.length - 1].name}`,
       `Voyageurs déposés : ${game.stats.passengers}`,
-      `Arrivées à l'heure : ${game.stats.onTime} · Arrêts précis : ${game.stats.perfect}`,
+      ...(libre ? [chrono, `Arrêts précis : ${game.stats.perfect}`] : [`Arrivées à l'heure : ${game.stats.onTime} · Arrêts précis : ${game.stats.perfect}`]),
       `Pénalités : ${Math.round(game.fines)} €`,
       `Bilan du service : ${Math.round(game.serviceMoney)} € · Caisse : ${Math.round(game.money)} €`,
       `Meilleur service : ${game.best} €`,
@@ -916,7 +1004,9 @@ function mountStops(root) {
   const served = LINE.filter((l) => stops.has(l.name)).map((l) => l.name);
   slot.innerHTML = `<div class="pt-stops"><div class="pt-presets pt-sens">${[['aller', 'Mons → Tournai'], ['retour', 'Tournai → Mons']].map(([k, t]) => `<button type="button" class="pt-pre${SENS === k ? ' on' : ''}" data-sens="${k}">${t}</button>`).join('')}</div><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
     <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
-    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div></div>`;
+    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div>
+    <div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
+    ${libre ? `<div class="pt-route">Jusqu'à environ 350 km/h, sans amende de vitesse. Les signaux rouges et les arrêts comptent toujours.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>`;
   slot.addEventListener('pointerdown', (e) => e.stopPropagation());
   slot.querySelectorAll('[data-sens]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -928,6 +1018,12 @@ function mountStops(root) {
     q.set('sens', b.dataset.sens);
     if (params.test) q.set('screen', 'title');
     location.search = q.toString();
+  }));
+  slot.querySelectorAll('[data-libre]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    libre = b.dataset.libre === '1';
+    if (!params.test) store.set('libre', libre);
+    saveStops(); SFX.click(); mountStops(root);
   }));
   slot.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1002,10 +1098,14 @@ function render(alpha, delta) {
   // Tête : balancement, vibrations, poussée à l'accélération et au freinage
   const kmh = game.v * 3.6;
   const sv = clamp(kmh / 120, 0, 1);
+  const gv = clamp((kmh - 130) / 200, 0, 1); // grande vitesse : vibrations, champ plus large
+  const secousse = 0.0015 * (sv + gv * 2.2);
+  const fov = fovBase + gv * 8;
+  if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const o = juice.offset;
   camera.position.set(
-    Math.sin(u * 0.37) * TUNING.bob * sv + Math.sin(u * 5.1) * 0.0015 * sv + o.x * 0.004,
-    Math.sin(u * 0.83) * TUNING.bob * 0.6 * sv + Math.sin(u * 7.3) * 0.0012 * sv + o.y * 0.004,
+    Math.sin(u * 0.37) * TUNING.bob * sv + Math.sin(u * 5.1) * secousse + o.x * 0.004,
+    Math.sin(u * 0.83) * TUNING.bob * 0.6 * sv + Math.sin(u * 7.3) * secousse * 0.8 + o.y * 0.004,
     clamp(-game.acc * 0.03, -0.04, 0.04),
   );
   camera.rotation.set(game.look.pitch, game.look.yaw, Math.sin(u * 0.21) * 0.002 * sv);
@@ -1044,7 +1144,8 @@ function render(alpha, delta) {
   const bk = TUNING.brakeEmergency * (1 + game.brakes * TUNING.brakePerLevel);
   const s = cabState;
   s.kmh = kmh;
-  s.limit = lim;
+  s.libre = libre;
+  s.limit = libre ? 0 : lim;
   s.cg = game.emergency ? 0.3 : 5 - (game.notch < 0 ? (-game.notch / 6) * 1.5 : 0);
   s.cf = (game.brakeP / bk) * 3.8;
   s.amps = game.traction * (game.v > 0.2 ? 1000 : 600);
@@ -1058,12 +1159,13 @@ function render(alpha, delta) {
   s.clock = fmt(game.clock);
   s.notchLabel = game.notch === -7 ? 'URGENCE' : game.notch < 0 ? `F${-game.notch}` : game.notch === 0 ? 'Neutre' : `T${game.notch}`;
   s.nextName = st ? st.name : '—';
-  s.nextTime = st ? `${atStart ? 'dép.' : 'arr.'} ${fmtHM(atStart ? st.dep : st.arr)}` : '';
-  s.delay = st && !atStart ? fmtDelay(delay) : '';
+  s.nextTime = libre ? `Chrono ${fmtChrono(game.chrono)}` : !st ? '' : `Prévu ${atStart ? 'dép.' : 'arr.'} ${fmtHM(atStart ? st.dep : st.arr)}`;
+  s.delay = st && !atStart && !libre ? fmtDelay(delay) : '';
   s.delayColor = delay > 60 ? '#ff8a80' : delay > 30 ? '#ffcf2b' : '#9be7a8';
   s.dist = atStart ? '' : dist > 1000 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist)} m`;
-  s.nextLimit = nl ? `${nl.kmh} dans ${Math.round((nl.u - u) * track.stretch(u))} m` : '';
-  s.msg = game.doors ? `Portes ouvertes · ${Math.ceil(game.dwellT)} s` : game.emergency ? 'FREINAGE D\'URGENCE' : '';
+  s.nextLimit = libre ? (game.but.gare || game.but.d > 9000 ? '' : `Signal rouge ${fmtDist(game.but.d)}`) : nl ? `${nl.kmh} dans ${Math.round((nl.u - u) * track.stretch(u))} m` : '';
+  s.msg = game.doors ? `Portes ouvertes · ${Math.ceil(game.dwellT)} s` : game.emergency ? 'FREINAGE D\'URGENCE' : libre && game.but.freine ? `FREINE : ${game.but.gare ? 'gare' : 'signal rouge'} à ${fmtDist(game.but.d)}` : '';
+  s.alerte = libre && game.but.freine;
   cab.update(Math.min(delta || 1 / 60, 0.1), s);
 
   world.setWeather(game.rainK);
@@ -1075,8 +1177,8 @@ function render(alpha, delta) {
   ui.setHud(
     game.mode === 'play'
       ? `<span class="pt-h">${fmt(game.clock)}</span>` +
-        `<span class="pt-h${kmh > lim + TUNING.overspeedTol ? ' over' : ''}">${Math.round(kmh)} / ${lim} km/h</span>` +
-        `<span class="pt-h">${Math.round(game.money)} €</span>`
+        `<span class="pt-h${kmh > lim + TUNING.overspeedTol ? ' over' : ''}">${libre ? Math.round(kmh) : `${Math.round(kmh)} / ${lim}`} km/h</span>` +
+        `<span class="pt-h">${Math.round(game.money)} €</span>` + (libre && game.but.freine ? `<span class="pt-h over">Freine : ${game.but.gare ? 'gare' : 'signal rouge'} à ${fmtDist(game.but.d)}</span>` : '')
       : '',
   );
 }
@@ -1097,7 +1199,12 @@ const loop = startGame({
       kmh: +(game.v * 3.6).toFixed(1),
       notch: game.notch,
       brake: +game.brakeP.toFixed(2),
-      limit: limitAt(game.u),
+      limit: libre ? null : limitAt(game.u),
+      libre,
+      chrono: Math.round(game.chrono),
+      vMax: Math.round(game.vMax),
+      fines: game.fines,
+      missed: game.missed,
       signal: sig ? { dist: Math.round(sig.u - game.u), aspect: sig.aspect, kind: sig.kind } : null,
       station: st ? { name: st.name, dist: +(st.u - game.u).toFixed(2), arr: fmt(st.arr), dep: fmt(st.dep) } : null,
       stationIdx: game.stationIdx,

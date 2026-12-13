@@ -215,7 +215,7 @@ export function createCab({ livery = '#1f5fa8', modele }) {
     cover.position.z = 0.012;
     g.add(faceM, needle, cap, cover);
     panel.add(g);
-    return { needle, max: opts.max };
+    return { needle, max: opts.max, face: faceM.material };
   }
   const setNeedle = (d, v) => {
     const f = Math.min(1, Math.max(0, v / d.max));
@@ -223,6 +223,14 @@ export function createCab({ livery = '#1f5fa8', modele }) {
     d.needle.rotation.z = -a - Math.PI / 2; // 3D : sens anti-horaire, aiguille le long de +y
   };
   const speedo = dial(-0.36, 0.0, 0.16, { max: 160, step: 10, major: 20, label: 'km/h', red: 140 });
+  // mode sans limite : compteur gradué jusqu'à 400 km/h
+  const cadrans = { 160: speedo.face.map, 400: null };
+  function setSpeedo(max) {
+    if (speedo.max === max) return;
+    cadrans[max] ||= dialTexture({ max: 400, step: 25, major: 50, label: 'km/h' });
+    speedo.max = max;
+    speedo.face.map = cadrans[max];
+  }
   const cg = dial(-0.66, 0.1, 0.075, { max: 10, step: 0.5, major: 2, label: 'CG bar' });
   const cf = dial(-0.66, -0.12, 0.075, { max: 6, step: 0.5, major: 1, label: 'CF bar' });
   const amp = dial(-0.06, 0.08, 0.075, { max: 1200, step: 100, major: 400, label: 'A' });
@@ -291,6 +299,8 @@ export function createCab({ livery = '#1f5fa8', modele }) {
   let screenT = 0;
   let lastName = null;
   function update(dt, s) {
+    setSpeedo(s.libre ? 400 : 160);
+    limitMark.visible = !s.libre;
     setNeedle(speedo, s.kmh);
     setNeedle(cg, s.cg);
     setNeedle(cf, s.cf);
@@ -343,18 +353,19 @@ export function createCab({ livery = '#1f5fa8', modele }) {
     g.fillText(s.nextName, 10, 78);
     g.font = '16px Arial, sans-serif';
     g.fillStyle = '#8fb3d1';
-    g.fillText(`Prévu ${s.nextTime}`, 10, 102);
+    g.fillText(s.nextTime, 10, 102);
     g.fillStyle = s.delayColor;
     g.fillText(s.delay, 150, 102);
     g.fillStyle = '#8fb3d1';
     g.fillText(`Distance ${s.dist}`, 10, 126);
-    g.fillText(`Limite`, 10, 158);
+    g.fillText(s.libre ? 'Vitesse libre' : 'Limite', 10, 158);
     g.fillStyle = '#ffcf2b';
     g.font = 'bold 26px Arial, sans-serif';
-    g.fillText(`${s.limit}`, 70, 162);
+    if (!s.libre) g.fillText(`${s.limit}`, 70, 162);
     g.font = '15px Arial, sans-serif';
     g.fillStyle = '#8fb3d1';
     g.fillText(s.nextLimit, 130, 158);
+    if (s.alerte) g.fillStyle = '#ff8a80';
     g.fillText(s.msg, 10, 188);
     screenTex.needsUpdate = true;
   }

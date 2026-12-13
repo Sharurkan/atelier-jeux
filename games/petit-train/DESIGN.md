@@ -33,6 +33,13 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 - Voiture supplémentaire : plus de places, mais rame plus lourde.
 - Pupitre : finition de la cabine (cosmétique).
 
+## Mode sans limite de vitesse
+- Choix sur l'écran de départ et au dépôt (sauvegardé ; essais : `?test&libre`). Ni panneaux, ni amendes, ni contrôle de vitesse.
+- Puissance × 3 et freins × 1,5 (`TUNING.librePower`, `libreBrake`) : environ 355 km/h au maximum, limité par la résistance à l'air.
+- Signaux rouges, veille et arrêts gardés. La cabine annonce « Freine : gare / signal rouge à … » selon la distance d'arrêt réelle.
+- Horaire remplacé par un chrono, record par sens et par desserte (aucun si une gare est dépassée).
+- Gare dépassée (les deux modes) : −30 €, on continue vers la suivante. Avant, le service restait bloqué.
+
 ## Direction artistique
 - Style en 3 mots : réaliste, sobre, lumineux
 - Rendu : matériaux PBR, ciel physique (Sky de three.js), brouillard atmosphérique, ombres, tone mapping ACES.
@@ -96,3 +103,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-10 | Bryan | Sens Tournai → Mons | Choix du sens au départ : autre voie, quais réels de ce sens (iRail), données refaites dans ce sens |
 | 2026-12-13 | Bryan | Modèles Blender pour la cabine, les monuments, les maisons et les trains | Scripts `blender/`, 4 atlas, qualité PC / tablette |
 | 2026-12-13 | Bryan | Gares pas bonnes (Saint-Ghislain), maisons en l'air ou sur les rails, rails pas raccordés | Réseau refait, sol commun, 7 gares modélisées, test automatique : 22 461 défauts avant, 0 après |
+| 2026-12-13 | Bryan | Mode sans limite de vitesse | Option au départ : jusqu'à environ 355 km/h, sans amende, chrono et record, annonce de freinage |

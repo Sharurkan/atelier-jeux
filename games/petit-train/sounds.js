@@ -123,7 +123,7 @@ export function createTrainAudio() {
     out.gain.setTargetAtTime(isMuted() ? 0 : 0.6, t, 0.1);
     const kmh = s.v * 3.6;
     // onduleur : notes par paliers au démarrage (comme sur les vrais trains), puis montée continue
-    const f = kmh < 25 ? 220 + (kmh % 6.25) * 70 + Math.floor(kmh / 6.25) * 90 : 90 + kmh * 9;
+    const f = kmh < 25 ? 220 + (kmh % 6.25) * 70 + Math.floor(kmh / 6.25) * 90 : 90 + Math.min(kmh, 140) * 9 + Math.max(0, kmh - 140) * 2.5;
     nodes.m1.frequency.setTargetAtTime(f, t, k);
     nodes.m2.frequency.setTargetAtTime(f * 1.503, t, k);
     nodes.mf.frequency.setTargetAtTime(f * 2.2, t, k);
@@ -132,7 +132,7 @@ export function createTrainAudio() {
     nodes.rg.gain.setTargetAtTime(Math.min(0.5, kmh / 140) * 0.35, t, k);
     nodes.bg.gain.setTargetAtTime(s.brakeFlow * 0.12, t, 0.15);
     nodes.wf.frequency.setTargetAtTime(300 + kmh * 6, t, 0.3);
-    nodes.wg.gain.setTargetAtTime(Math.pow(Math.min(1, kmh / 140), 2) * 0.22, t, 0.3);
+    nodes.wg.gain.setTargetAtTime(Math.pow(Math.min(1, kmh / 140), 2) * 0.22 + Math.min(1, Math.max(0, kmh - 140) / 180) * 0.25, t, 0.3);
     nodes.sqg.gain.setTargetAtTime((s.curve || 0) * 0.025, t, 0.4);
     nodes.pg.gain.setTargetAtTime((s.rain || 0) * 0.07, t, 0.5);
     nodes.xg.gain.setTargetAtTime((s.pass || 0) * 0.55, t, 0.05);
