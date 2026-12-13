@@ -2,7 +2,7 @@
 // Chaque famille partage un atlas de 3 images : couleur (ombres douces et saleté cuites), relief, rugosité / métal.
 import { THREE, createGLTFLoader } from '@kit/three.js';
 
-const FICHIERS = import.meta.glob(['./assets/{cabine,maisons,monuments,train}*.{glb,webp}'], { eager: true, query: '?url', import: 'default' });
+const FICHIERS = import.meta.glob(['./assets/{cabine,gares,maisons,monuments,train}*.{glb,webp}'], { eager: true, query: '?url', import: 'default' });
 const url = (f) => FICHIERS[`./assets/${f}`];
 
 // Attributs compressés (entiers) → flottants, pour pouvoir transformer et fusionner les géométries
@@ -31,7 +31,7 @@ export async function loadModeles({ low = false } = {}) {
     return t;
   };
   const out = {};
-  await Promise.all(['cabine', 'maisons', 'monuments', 'train'].map(async (nom) => {
+  await Promise.all(['cabine', 'gares', 'maisons', 'monuments', 'train'].map(async (nom) => {
     const relief = !low || nom === 'cabine';
     const [gltf, map, normalMap, arm] = await Promise.all([
       loader.loadAsync(url(nom + '.glb')),

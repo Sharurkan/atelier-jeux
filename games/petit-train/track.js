@@ -11,7 +11,7 @@ export async function loadLine(sens = 'aller') {
     fetch(url(base + '.bin')).then((r) => r.arrayBuffer()),
   ]);
   const arr = {};
-  const T = { Float32Array, Int16Array, Uint8Array };
+  const T = { Float32Array, Int16Array, Int32Array, Uint8Array };
   for (const e of head.index) arr[e.name] = new T[e.type](bin, e.off, e.len);
   cimenterie(head.landmarks);
   return { ...head, arr };
@@ -184,5 +184,18 @@ export function createTrack(line) {
     return land[a * LG.nl + b];
   }
 
-  return { frame, stretch, radius, elev, grade, locate, reliefAt, landAt, length: LEN, line };
+  // Voie de l'autre sens : latéral réel (m) par rapport à la nôtre ; 0 = voie commune (pas de croisement possible)
+  const V2 = line.arr.voie2;
+  function lat2(u) {
+    const f = Math.min(NP - 1.001, Math.max(0, u / STEP));
+    const i = Math.floor(f);
+    return V2[i] + (V2[i + 1] - V2[i]) * (f - i);
+  }
+  // l'autre voie est-elle bien séparée de la nôtre de u0 à u1 ?
+  function voie2Libre(u0, u1) {
+    for (let i = Math.max(0, Math.floor(u0 / STEP)); i <= Math.min(NP - 1, Math.ceil(u1 / STEP)); i++) if (Math.abs(V2[i]) < 3.3) return false;
+    return true;
+  }
+
+  return { lat2, voie2Libre, frame, stretch, radius, elev, grade, locate, reliefAt, landAt, length: LEN, line };
 }

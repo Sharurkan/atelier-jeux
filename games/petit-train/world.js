@@ -4,12 +4,15 @@ import { THREE } from '@kit/three.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
-import { createDecor, TRACK2, SIDE2 } from './decor.js';
+import { createDecor } from './decor.js';
+import { createSol, hash2, vnoise, MAILLE, plancher } from './sol.js';
+import { createVoies } from './voies.js';
+import { createGares } from './gares.js';
+import { createWagons } from './wagons.js';
 import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  ballastTexture, grassTexture, concreteTexture, platformEdgeTexture, speedSignTexture, plateTexture,
-  clockFaceTexture, brickTexture, pbrMaterial, facadeTexture,
+  platformEdgeTexture, speedSignTexture, pbrMaterial, facadeTexture,
 } from './textures.js';
 
 export const WORLD = {
@@ -22,7 +25,7 @@ export const WORLD = {
   shift: 40, // on reconstruit quand la cabine a avancé de N m
   poleGap: 55,
   terrainSize: 2600,
-  terrainCells: 104,
+  terrainCells: 104, // taille / 25 m (trame de sol.js)
   terrainSnap: 100,
   treeCell: 21,
   treeRadius: 950,
@@ -34,39 +37,12 @@ export const WORLD = {
   buildAhead: 1700, // m de bâtiments réels devant la cabine
 };
 
-// ---------- Bruit déterministe (décor) ----------
-function hash2(x, y) {
-  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-function vnoise(x, y) {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const a = hash2(xi, yi);
-  const b = hash2(xi + 1, yi);
-  const c = hash2(xi, yi + 1);
-  const d = hash2(xi + 1, yi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-function fbm(x, y) {
-  return vnoise(x, y) * 0.55 + vnoise(x * 2.03, y * 2.03) * 0.28 + vnoise(x * 4.1, y * 4.1) * 0.17;
-}
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 export function createWorld({ three, track, line, opts = {} }) {
   const LOC = { u: 0, lat: 0, d: 0 };
   // Qualité : PC = vue plus lointaine et terrain plus grand ; tablette = réglages légers
   if (!opts.low) {
     WORLD.terrainSize = 3400;
-    WORLD.terrainCells = 128;
+    WORLD.terrainCells = WORLD.terrainSize / MAILLE; // trame fixe de 25 m : le terrain ne bouge pas quand on avance
     WORLD.fogFar = 3300;
     WORLD.treeRadius = 1250;
     WORLD.maxTrees = 4000;
@@ -125,10 +101,6 @@ export function createWorld({ three, track, line, opts = {} }) {
   sc.updateProjectionMatrix();
 
   // ---------- Matériaux ----------
-  const texBallast = ballastTexture();
-  const texGrass = grassTexture();
-  const texConcrete = concreteTexture();
-  const texSleeper = concreteTexture('#6d6a64', 41);
   const texEdge = platformEdgeTexture();
   const M = {
     ground: pbrMaterial('herbe', { vertexColors: true, repeat: [320, 320], color: '#e4f2c4' }),
@@ -149,192 +121,13 @@ export function createWorld({ three, track, line, opts = {} }) {
     white: new THREE.MeshStandardMaterial({ color: '#f1f1ee', roughness: 0.6 }),
     signalHead: new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.7 }),
   };
-  texBallast.repeat.set(1, 1);
 
-  // ---------- Rubans balayés le long du tracé ----------
-  // profile : liste de [latéral (m, + = droite), hauteur (m)]
-  function makeRibbon(profile, material, length, { uScale = 0.25, vScale = 1, cast = false, receive = true } = {}) {
-    const samples = Math.ceil(length / WORLD.step) + 1;
-    const P = profile.length;
-    const pos = new Float32Array(samples * P * 3);
-    const uv = new Float32Array(samples * P * 2);
-    const idx = [];
-    for (let i = 0; i < samples - 1; i++) {
-      for (let j = 0; j < P - 1; j++) {
-        const a = i * P + j;
-        const b = a + P;
-        idx.push(a, a + 1, b, a + 1, b + 1, b); // faces vers le haut
-      }
-    }
-    // v cumulé le long du profil
-    const vAcc = [0];
-    for (let j = 1; j < P; j++) vAcc.push(vAcc[j - 1] + Math.hypot(profile[j][0] - profile[j - 1][0], profile[j][1] - profile[j - 1][1]));
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.receiveShadow = receive;
-    mesh.castShadow = cast;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return {
-      mesh,
-      update(u0) {
-        for (let i = 0; i < samples; i++) {
-          const u = u0 + i * WORLD.step;
-          track.frame(u, F);
-          for (let j = 0; j < P; j++) {
-            const k = (i * P + j) * 3;
-            const lat = profile[j][0];
-            pos[k] = F.x + F.rx * lat;
-            pos[k + 1] = profile[j][1];
-            pos[k + 2] = F.z + F.rz * lat;
-            const t = (i * P + j) * 2;
-            uv[t] = vAcc[j] * vScale;
-            uv[t + 1] = u * uScale;
-          }
-        }
-        geo.attributes.position.needsUpdate = true;
-        geo.attributes.uv.needsUpdate = true;
-        geo.computeVertexNormals();
-      },
-    };
-  }
-
-  const formation = makeRibbon([
-    [-18.5, -0.5], [-11.5, -0.15], [-9.7, -0.6], [-8.3, -0.1], [3.8, -0.1], [5.2, -0.6], [7, -0.15], [14, -0.5],
-  ], M.formation, WORLD.behind + WORLD.ahead, { uScale: 0.12, vScale: 0.12 });
-  const ballast = makeRibbon([
-    [-7.7, -0.1], [-6.25, 0.5], [1.75, 0.5], [3.2, -0.1],
-  ], M.ballast, WORLD.behind + WORLD.ahead, { uScale: 0.5, vScale: 0.5 });
-  const railProfile = (c) => [
-    [c - 0.075, 0.55], [c - 0.075, 0.57], [c - 0.01, 0.585], [c - 0.01, 0.66], [c - 0.036, 0.67], [c - 0.036, 0.72],
-    [c + 0.036, 0.72], [c + 0.036, 0.67], [c + 0.01, 0.66], [c + 0.01, 0.585], [c + 0.075, 0.57], [c + 0.075, 0.55],
-  ];
-  const railL = makeRibbon(railProfile(-0.7175), M.rail, WORLD.behind + WORLD.railAhead, { receive: true });
-  const railR = makeRibbon(railProfile(0.7175), M.rail, WORLD.behind + WORLD.railAhead, { receive: true });
-  const railL2 = makeRibbon(railProfile(TRACK2 - 0.7175), M.rail, WORLD.behind + WORLD.railAhead, { receive: true });
-  // champignon poli par les roues : une seule bande pour les 4 rails (liaisons cachées sous le ballast)
-  const tops = [TRACK2 - 0.7175, TRACK2 + 0.7175, -0.7175, 0.7175];
-  const topProfile = [];
-  tops.forEach((c, i) => {
-    if (i) topProfile.push([c - 0.034, 0.3]);
-    topProfile.push([c - 0.034, 0.7215], [c + 0.034, 0.7215]);
-    if (i < 3) topProfile.push([c + 0.034, 0.3]);
-  });
-  const railTop = makeRibbon(topProfile, new THREE.MeshStandardMaterial({ color: '#d4d7da', metalness: 1, roughness: 0.22 }), WORLD.behind + WORLD.railAhead, { receive: false });
-  const railR2 = makeRibbon(railProfile(TRACK2 + 0.7175), M.rail, WORLD.behind + WORLD.railAhead, { receive: true });
-
-  // Traverses béton (InstancedMesh)
-  const SLEEPERS = Math.ceil((WORLD.behind + WORLD.sleeperAhead) / WORLD.sleeperGap);
-  const sleeperGeo = new THREE.BoxGeometry(2.6, 0.2, 0.28);
-  const sleepers = new THREE.InstancedMesh(sleeperGeo, M.sleeper, SLEEPERS * 2);
-  sleepers.receiveShadow = true;
-  sleepers.frustumCulled = false;
-  scene.add(sleepers);
-
-  // Caténaire : poteaux + consoles (instanced), fils (lignes)
-  const POLES = Math.ceil((WORLD.behind + WORLD.ahead) / WORLD.poleGap) + 2;
-  const poleGeo = new THREE.BoxGeometry(0.26, 8, 0.2).translate(0, 4, 0);
-  const armGeo = new THREE.BoxGeometry(8.4, 0.09, 0.09).translate(SIDE2 * 4.2, 0, 0);
-  const braceGeo = new THREE.BoxGeometry(7.8, 0.05, 0.05).translate(-3.9, 0, 0);
-  const insulatorGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6);
-  const poles = new THREE.InstancedMesh(poleGeo, M.steel, POLES);
-  const arms = new THREE.InstancedMesh(armGeo, M.darkSteel, POLES);
-  const braces = new THREE.InstancedMesh(braceGeo, M.darkSteel, POLES);
-  const insul = new THREE.InstancedMesh(insulatorGeo, M.white, POLES * 2);
-  for (const m of [poles, arms, braces, insul]) {
-    m.frustumCulled = false;
-    scene.add(m);
-  }
-  poles.castShadow = true;
-  const WIRE_N = Math.ceil((WORLD.behind + WORLD.ahead) / WORLD.step) + 1;
-  function makeLine() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WIRE_N * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    const l = new THREE.Line(g, M.wire);
-    l.frustumCulled = false;
-    scene.add(l);
-    return l;
-  }
-  const contact = makeLine();
-  const messenger = makeLine();
-  const contact2 = makeLine();
-  const messenger2 = makeLine();
-  const POLE_LAT = -SIDE2 * 3.4; // poteaux du côté opposé à la 2e voie
-
-  function updateCatenary(u0) {
-    const first = Math.ceil(u0 / WORLD.poleGap);
-    for (let i = 0; i < POLES; i++) {
-      const pu = (first + i) * WORLD.poleGap;
-      track.frame(pu, F);
-      tmpQ.setFromAxisAngle(UP, F.yaw);
-      tmpP.set(F.x + F.rx * POLE_LAT, -0.1, F.z + F.rz * POLE_LAT);
-      tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
-      poles.setMatrixAt(i, tmpM);
-      tmpP.y = 7.0;
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      arms.setMatrixAt(i, tmpM);
-      tmpP.y = 6.1;
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      braces.setMatrixAt(i, tmpM);
-      const st = ((first + i) % 2 ? 0.2 : -0.2) - 0.1;
-      tmpP.set(F.x + F.rx * st, 6.5, F.z + F.rz * st);
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      insul.setMatrixAt(i, tmpM);
-      tmpP.set(F.x + F.rx * (st + TRACK2), 6.5, F.z + F.rz * (st + TRACK2));
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      insul.setMatrixAt(i + POLES, tmpM);
-    }
-    for (const m of [poles, arms, braces, insul]) m.instanceMatrix.needsUpdate = true;
-    const cp = contact.geometry.attributes.position.array;
-    const mp = messenger.geometry.attributes.position.array;
-    const cp2 = contact2.geometry.attributes.position.array;
-    const mp2 = messenger2.geometry.attributes.position.array;
-    for (let i = 0; i < WIRE_N; i++) {
-      const u = u0 + i * WORLD.step;
-      track.frame(u, F);
-      const span = u / WORLD.poleGap;
-      const n = Math.floor(span);
-      const t = span - n;
-      // zigzag du fil de contact entre deux poteaux
-      const s0 = (n % 2 ? 0.2 : -0.2) - 0.1;
-      const s1 = ((n + 1) % 2 ? 0.2 : -0.2) - 0.1;
-      const lat = s0 + (s1 - s0) * t;
-      cp[i * 3] = F.x + F.rx * lat;
-      cp[i * 3 + 1] = 5.6;
-      cp[i * 3 + 2] = F.z + F.rz * lat;
-      mp[i * 3] = F.x + F.rx * lat;
-      mp[i * 3 + 1] = 6.75 - 0.75 * 4 * t * (1 - t);
-      mp[i * 3 + 2] = F.z + F.rz * lat;
-      const l2 = lat + TRACK2;
-      cp2[i * 3] = mp2[i * 3] = F.x + F.rx * l2;
-      cp2[i * 3 + 1] = 5.6;
-      mp2[i * 3 + 1] = mp[i * 3 + 1];
-      cp2[i * 3 + 2] = mp2[i * 3 + 2] = F.z + F.rz * l2;
-    }
-    contact.geometry.attributes.position.needsUpdate = true;
-    messenger.geometry.attributes.position.needsUpdate = true;
-    contact2.geometry.attributes.position.needsUpdate = true;
-    messenger2.geometry.attributes.position.needsUpdate = true;
-  }
-
-  function updateSleepers(u0) {
-    const first = Math.ceil(u0 / WORLD.sleeperGap);
-    for (let i = 0; i < SLEEPERS; i++) {
-      const u = (first + i) * WORLD.sleeperGap;
-      track.frame(u, F);
-      tmpQ.setFromAxisAngle(UP, F.yaw);
-      tmpP.set(F.x, 0.45, F.z);
-      tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
-      sleepers.setMatrixAt(i, tmpM);
-      tmpP.set(F.x + F.rx * TRACK2, 0.45, F.z + F.rz * TRACK2);
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      sleepers.setMatrixAt(i + SLEEPERS, tmpM);
-    }
-    sleepers.instanceMatrix.needsUpdate = true;
-  }
+  // ---------- Sol commun et voies réelles ----------
+  const sol = createSol(track, line);
+  const groundHeight = sol.hauteur;
+  const voies = createVoies({ scene, track, line, M, opts, avant: WORLD.ahead });
+  track.voies = voies.coupe;
+  const wagons = createWagons({ scene, line, track, voies, opts });
 
   // ---------- Relief ----------
   const N = WORLD.terrainCells;
@@ -348,14 +141,6 @@ export function createWorld({ three, track, line, opts = {} }) {
 
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
   const regions = createRegions({ scene, track, line, modeles: opts.modeles });
-  // Relief réel (SRTM) relatif à la voie ; plateforme de la voie à -0.55, raccord en talus ou en tranchée
-  function groundHeight(x, z) {
-    track.locate(x, z, LOC);
-    const d = LOC.d;
-    let h = track.reliefAt(LOC.u, LOC.lat) + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2;
-    if (d < 1500 && track.landAt(LOC.u, LOC.lat) === CLS.water) h -= 2.6;
-    return -0.55 + (h + 0.55) * smooth(14, 70, d);
-  }
   const fieldCols = ['#5a8a34', '#68963a', '#4f8030', '#78a040', '#4a7a2e', '#86a848', '#9aa850', '#7a6646', '#a8a85a', '#5e8a36', '#63903a'].map((c) => new THREE.Color(c));
   const landCols = [];
   landCols[CLS.meadow] = new THREE.Color('#5e8c36');
@@ -378,7 +163,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       const x = terrainBase[i] + cx;
       const z = terrainBase[i + 2] + cz;
       pos[i] = x;
-      pos[i + 1] = groundHeight(x, z);
+      pos[i + 1] = sol.noeud(Math.round(x / MAILLE), Math.round(z / MAILLE));
       pos[i + 2] = z;
       // parcelles agricoles (grandes cases bruitées) + nuances
       track.locate(x, z, LOC);
@@ -398,107 +183,6 @@ export function createWorld({ three, track, line, opts = {} }) {
     terrainGeo.attributes.position.needsUpdate = true;
     terrainGeo.attributes.color.needsUpdate = true;
     terrainGeo.computeVertexNormals();
-  }
-
-  // ---------- Voies annexes des gares (OSM) : faisceaux, voies de garage, 2e voie à quai ----------
-  const sidings = (() => {
-    const S = line.arr.sidings; // [x1, z1, x2, z2, u] par tronçon (<= 8 m)
-    const NS = S.length / 5;
-    const CH = 1500;
-    const buckets = new Map();
-    for (let i = 0; i < NS; i++) { const k = Math.floor(S[i * 5 + 4] / CH); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); }
-    // texture de voie vue de dessus : ballast + une traverse (une répétition = 0,6 m)
-    const cv = document.createElement('canvas');
-    cv.width = 64; cv.height = 32;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#8c867c'; c.fillRect(0, 0, 64, 32);
-    for (let i = 0; i < 260; i++) { c.fillStyle = (i % 3) ? '#6f6a62' : '#a8a296'; c.fillRect((i * 37) % 64, (i * 53) % 32, 2, 2); }
-    c.fillStyle = '#5b4d40'; c.fillRect(7, 9, 50, 13);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    const bedMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
-    const railMat = new THREE.MeshStandardMaterial({ color: '#9a938a', metalness: 0.7, roughness: 0.35 });
-    const chunks = new Map();
-    function build(k) {
-      const ids = buckets.get(k) || [];
-      const bed = [], buv = [], rail = [];
-      const quad = (arr, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => arr.push(ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz);
-      for (const i of ids) {
-        const x1 = S[i * 5], z1 = S[i * 5 + 1], x2 = S[i * 5 + 2], z2 = S[i * 5 + 3];
-        const L = Math.hypot(x2 - x1, z2 - z1) || 1;
-        const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
-        const y = Math.max(0, groundHeight((x1 + x2) / 2, (z1 + z2) / 2) + 0.45);
-        const w = 1.6;
-        const yb = y + 0.3;
-        // ballast + traverses (deux sens de face : visible des deux côtés)
-        quad(bed, x1 - nx * w, yb, z1 - nz * w, x1 + nx * w, yb, z1 + nz * w, x2 + nx * w, yb, z2 + nz * w, x2 - nx * w, yb, z2 - nz * w);
-        const v1 = (S[i * 5 + 4] - L / 2) / 0.6, v2 = v1 + L / 0.6;
-        buv.push(0, v1, 1, v1, 1, v2, 0, v1, 1, v2, 0, v2);
-        for (const s of [-0.7175, 0.7175]) {
-          const a = s - 0.035, b = s + 0.035, yr = yb + 0.16;
-          quad(rail, x1 + nx * a, yr, z1 + nz * a, x1 + nx * b, yr, z1 + nz * b, x2 + nx * b, yr, z2 + nz * b, x2 + nx * a, yr, z2 + nz * a);
-          quad(rail, x1 + nx * a, yb, z1 + nz * a, x1 + nx * a, yr, z1 + nz * a, x2 + nx * a, yr, z2 + nz * a, x2 + nx * a, yb, z2 + nz * a);
-          quad(rail, x1 + nx * b, yr, z1 + nz * b, x1 + nx * b, yb, z1 + nz * b, x2 + nx * b, yb, z2 + nz * b, x2 + nx * b, yr, z2 + nz * b);
-        }
-      }
-      const group = new THREE.Group();
-      if (bed.length) {
-        const gb = new THREE.BufferGeometry();
-        gb.setAttribute('position', new THREE.Float32BufferAttribute(bed, 3));
-        gb.setAttribute('uv', new THREE.Float32BufferAttribute(buv, 2));
-        const nrm = new Float32Array(bed.length); for (let j = 1; j < nrm.length; j += 3) nrm[j] = 1;
-        gb.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-        const mb = new THREE.Mesh(gb, bedMat); mb.receiveShadow = true;
-        const gr = new THREE.BufferGeometry();
-        gr.setAttribute('position', new THREE.Float32BufferAttribute(rail, 3));
-        gr.computeVertexNormals();
-        const mr = new THREE.Mesh(gr, railMat);
-        group.add(mb, mr);
-      }
-      scene.add(group);
-      return group;
-    }
-    function update(camU) {
-      const k0 = Math.floor((camU - 300) / CH), k1 = Math.floor((camU + WORLD.buildAhead + 300) / CH);
-      for (const [k, gr] of chunks) if (k < k0 || k > k1) { scene.remove(gr); gr.traverse((o) => o.geometry && o.geometry.dispose()); chunks.delete(k); }
-      for (let k = k0; k <= k1; k++) if (!chunks.has(k)) chunks.set(k, build(k));
-    }
-    return { update };
-  })();
-
-  // Quais réels (OSM), numéros de voie
-  {
-    const T = line.arr.platforms;
-    const pos = new Float32Array(T.length);
-    const uv = new Float32Array((T.length / 3) * 2);
-    for (let i = 0, j = 0; i < T.length; i += 3, j += 2) {
-      pos[i] = T[i]; pos[i + 1] = T[i + 1] > 1 ? 1.4 : -0.3; pos[i + 2] = T[i + 2];
-      uv[j] = T[i] * 0.25; uv[j + 1] = T[i + 2] * 0.25 + T[i + 1] * 0.25;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, M.platform);
-    m.receiveShadow = true;
-    m.frustumCulled = false;
-    scene.add(m);
-    const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6).translate(0, 1.3, 0);
-    const plateGeo = new THREE.PlaneGeometry(0.9, 0.62);
-    for (const s of line.platSigns) {
-      const tx = plateTexture(s.ref, { w: 192, h: 132, bg: '#1d3a6e', fg: '#ffffff', font: 'bold 84px Arial, sans-serif', border: '#ffffff' }).tex;
-      const grp = new THREE.Group();
-      const post = new THREE.Mesh(postGeo, M.darkSteel);
-      const plate = new THREE.Mesh(plateGeo, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.5, side: THREE.DoubleSide }));
-      plate.position.y = 2.75;
-      grp.add(post, plate);
-      track.frame(s.u, F);
-      grp.position.set(s.x, 1.4, s.z);
-      grp.rotation.y = F.yaw;
-      scene.add(grp);
-    }
   }
 
   // ---------- Arbres et maisons ----------
@@ -590,7 +274,14 @@ export function createWorld({ three, track, line, opts = {} }) {
       return lo;
     }
     const n = { w: 0, h: 0, c: 0, f: 0, m: 0 };
-    function update(camU, stations) {
+    // soubassement : du plancher jusqu'au point le plus bas du terrain
+    const socles = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: '#77736b', roughness: 0.95 }), MAXB);
+    socles.frustumCulled = false;
+    socles.receiveShadow = true;
+    scene.add(socles);
+    const mm = [0, 0];
+    function update(camU) {
+      let ns = 0;
       n.w = n.h = n.c = n.f = n.m = 0;
       for (const m of maisons) m.count = 0;
       const i0 = first(camU - 160);
@@ -601,9 +292,6 @@ export function createWorld({ three, track, line, opts = {} }) {
           const al = Math.abs(lat[i]);
           if ((pass === 0) !== (al < 260)) continue;
           if (n.w + n.h + n.m >= MAXB) break;
-          const u = B[i * 8];
-          if (al < 12) continue;
-          if (al < 30 && stations.some((s) => u > s - 260 && u < s + 80)) continue;
           const x = B[i * 8 + 1];
           const z = B[i * 8 + 2];
           const w = B[i * 8 + 3];
@@ -611,8 +299,10 @@ export function createWorld({ three, track, line, opts = {} }) {
           const kf = B[i * 8 + 7];
           const kind = Math.floor(kf);
           const hh = B[i * 8 + 6];
-          const y = groundHeight(x, z) - 0.4;
           tmpQ.setFromAxisAngle(UP, -B[i * 8 + 5]);
+          sol.sous(x, z, w, dep, B[i * 8 + 5], mm);
+          const y = plancher(mm);
+          if (y - mm[0] > 0.12) socles.setMatrixAt(ns++, tmpM.compose(tmpP.set(x, mm[0] - 0.3, z), tmpQ, tmpS.set(w + 0.16, y - mm[0] + 0.32, dep + 0.16)));
           const big = kind === 2 || kind === 5 || w * dep > 450 || (hh > 12 && kind !== 3);
           if (kind === 2) {
             halls.setMatrixAt(n.h++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
@@ -642,6 +332,8 @@ export function createWorld({ three, track, line, opts = {} }) {
           n.m++;
         }
       }
+      socles.count = ns;
+      socles.instanceMatrix.needsUpdate = true;
       walls.count = n.w; halls.count = n.h; caps.count = n.c; facades.count = n.f;
       for (const m of maisons) if (m.instanceColor) m.instanceColor.needsUpdate = true;
       for (const m of all) m.instanceMatrix.needsUpdate = true;
@@ -693,7 +385,7 @@ export function createWorld({ three, track, line, opts = {} }) {
         track.locate(x, z, LOC);
         const u = LOC.u;
         const d = LOC.d;
-        if (u < camU - 150 || d < 20 || decor.onRoad(u) || regions.blocked(x, z)) continue;
+        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || decor.onRoad(u) || regions.blocked(x, z)) continue;
         const cl = track.landAt(u, LOC.lat);
         if (nearStation(u) && d < 40) continue;
         const dens = TREE_DENS[cl] ?? 0.02;
@@ -761,298 +453,69 @@ export function createWorld({ three, track, line, opts = {} }) {
     return { group: g, mat, ref: null };
   });
 
-  // ---------- Gares (pool) ----------
-  const PLAT_BACK = 240; // le quai s'étend derrière le repère d'arrêt
+  // ---------- Gares réelles ----------
+  const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
-  const clockTex = clockFaceTexture();
-  function makePlatformRibbon(profile, material) {
-    const samples = Math.ceil((PLAT_BACK + PLAT_FRONT) / WORLD.step) + 1;
-    return makeRibbonFixed(profile, material, samples);
-  }
-  function makeRibbonFixed(profile, material, samples) {
-    const P = profile.length;
-    const pos = new Float32Array(samples * P * 3);
-    const uv = new Float32Array(samples * P * 2);
-    const idx = [];
-    for (let i = 0; i < samples - 1; i++) for (let j = 0; j < P - 1; j++) {
-      const a = i * P + j;
-      idx.push(a, a + P, a + 1, a + 1, a + P, a + P + 1);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    return {
-      mesh,
-      build(u0, vScale = 0.2, uScale = 0.2, mirror = 1) {
-        let vAcc = 0;
-        for (let i = 0; i < samples; i++) {
-          const u = u0 + i * WORLD.step;
-          track.frame(u, F);
-          vAcc = 0;
-          for (let j = 0; j < P; j++) {
-            if (j > 0) vAcc += Math.hypot(profile[j][0] - profile[j - 1][0], profile[j][1] - profile[j - 1][1]);
-            const k = (i * P + j) * 3;
-            pos[k] = F.x + F.rx * profile[j][0] * mirror;
-            pos[k + 1] = profile[j][1];
-            pos[k + 2] = F.z + F.rz * profile[j][0] * mirror;
-            uv[(i * P + j) * 2] = vAcc * vScale;
-            uv[(i * P + j) * 2 + 1] = u * uScale;
-          }
-        }
-        geo.attributes.position.needsUpdate = true;
-        geo.attributes.uv.needsUpdate = true;
-        geo.computeVertexNormals();
-      },
-    };
-  }
-
-  const shelterGeo = {
-    roof: new THREE.BoxGeometry(3.4, 0.12, 9),
-    post: new THREE.BoxGeometry(0.1, 2.8, 0.1).translate(0, 1.4, 0),
-    back: new THREE.BoxGeometry(0.05, 2.2, 8.6).translate(0, 1.3, 0),
-    lamp: new THREE.CylinderGeometry(0.05, 0.06, 4.5, 6).translate(0, 2.25, 0),
-    lampHead: new THREE.BoxGeometry(0.25, 0.12, 0.6),
-    sign: new THREE.PlaneGeometry(2.4, 0.5),
-    marker: new THREE.PlaneGeometry(0.5, 0.7),
-    clock: new THREE.CircleGeometry(0.35, 24),
-    hand: new THREE.BoxGeometry(0.03, 0.26, 0.01).translate(0, 0.12, 0),
-  };
-  const markerTex = plateTexture('ARRÊT', { w: 128, h: 180, bg: '#f2f2ee', fg: '#111', font: 'bold 34px Arial, sans-serif', border: '#111' }).tex;
-
-  const stationPool = Array.from({ length: 3 }, () => {
-    const g = new THREE.Group();
-    const top = makePlatformRibbon([[1.66, 0.0], [1.66, 1.43], [1.74, 1.45], [7.5, 1.45], [7.5, 0.0]], M.platform);
-    const edge = makePlatformRibbon([[1.7, 1.452], [2.3, 1.452]], M.edge);
-    // quai de la 2e voie (à gauche)
-    const L = -Math.abs(TRACK2); // repère d'origine : quai à droite, 2e voie à gauche (miroir à la construction)
-    const top2 = makePlatformRibbon([[L - 1.66, 0.0], [L - 1.66, 1.43], [L - 1.74, 1.45], [L - 6.5, 1.45], [L - 6.5, 0.0]], M.platform);
-    const edge2 = makePlatformRibbon([[L - 2.3, 1.452], [L - 1.7, 1.452]], M.edge);
-    g.add(top.mesh, edge.mesh, top2.mesh, edge2.mesh);
-    const signTex = plateTexture('', { w: 512, h: 112, bg: '#1d3a6e', fg: '#ffffff', font: 'bold 60px Arial, sans-serif' });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex.tex, roughness: 0.5 });
-    const parts = { shelters: [], lamps: [], signs: [] };
-    for (let i = 0; i < 3; i++) {
-      const s = new THREE.Group();
-      const roof = new THREE.Mesh(shelterGeo.roof, M.darkSteel);
-      roof.position.set(0, 2.9, 0);
-      roof.castShadow = true;
-      const back = new THREE.Mesh(shelterGeo.back, M.glass);
-      back.position.set(1.3, 0, 0);
-      s.add(roof, back);
-      for (const z of [-4, 0, 4]) {
-        const p = new THREE.Mesh(shelterGeo.post, M.darkSteel);
-        p.position.set(1.3, 0, z);
-        s.add(p);
-      }
-      g.add(s);
-      parts.shelters.push(s);
-    }
-    for (let i = 0; i < 13; i++) {
-      const l = new THREE.Group();
-      const post = new THREE.Mesh(shelterGeo.lamp, M.darkSteel);
-      const head = new THREE.Mesh(shelterGeo.lampHead, M.darkSteel);
-      head.position.set(-0.25, 4.5, 0);
-      l.add(post, head);
-      g.add(l);
-      parts.lamps.push(l);
-    }
-    for (let i = 0; i < 3; i++) {
-      const sg = new THREE.Group();
-      const p1 = new THREE.Mesh(shelterGeo.lamp, M.darkSteel);
-      p1.scale.y = 0.62;
-      p1.position.x = -1.1;
-      const p2 = p1.clone();
-      p2.position.x = 1.1;
-      const board = new THREE.Mesh(shelterGeo.sign, signMat);
-      board.position.y = 2.75;
-      const boardBack = board.clone();
-      boardBack.rotation.y = Math.PI;
-      sg.add(p1, p2, board, boardBack);
-      g.add(sg);
-      parts.signs.push(sg);
-    }
-    // repère d'arrêt + horloge
-    const marker = new THREE.Group();
-    const mpost = new THREE.Mesh(shelterGeo.lamp, M.darkSteel);
-    mpost.scale.y = 0.45;
-    const mboard = new THREE.Mesh(shelterGeo.marker, new THREE.MeshStandardMaterial({ map: markerTex, roughness: 0.6 }));
-    mboard.position.y = 2.2;
-    marker.add(mpost, mboard);
-    g.add(marker);
-    const clock = new THREE.Group();
-    const cpost = new THREE.Mesh(shelterGeo.lamp, M.darkSteel);
-    cpost.scale.y = 0.75;
-    const face = new THREE.Mesh(shelterGeo.clock, new THREE.MeshBasicMaterial({ map: clockTex }));
-    face.position.y = 3.6;
-    const back = face.clone();
-    back.rotation.y = Math.PI;
-    const hHand = new THREE.Mesh(shelterGeo.hand, M.signalHead);
-    hHand.scale.y = 0.7;
-    hHand.position.set(0, 3.6, 0.07);
-    const mHand = new THREE.Mesh(shelterGeo.hand, M.signalHead);
-    mHand.position.set(0, 3.6, 0.072);
-    clock.add(cpost, face, back, hHand, mHand);
-    g.add(clock);
-    // bâtiment de gare
-    const building = new THREE.Mesh(opts.modeles.maisons.geo.gare, opts.modeles.maisons.mat);
-    building.castShadow = true;
-    g.add(building);
-    g.visible = false;
-    scene.add(g);
-    return { group: g, top, edge, top2, edge2, signTex, parts, marker, clock, clockFace: face, clockBack: back, hHand, mHand, building, ref: null };
-  });
+  const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, opts });
+  // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
+  const latPoteau = (u) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], 1.85) ?? -2.1;
 
   // Place un objet à (u, latéral, hauteur), tourné face au train si `face`
-  let MIR = 1; // miroir latéral de la gare en construction (quai à gauche : -1)
   function place(obj, u, lat, y = 0, turn = 0) {
     track.frame(u, F);
-    obj.position.set(F.x + F.rx * lat * MIR, y, F.z + F.rz * lat * MIR);
-    obj.rotation.set(0, F.yaw + turn + (MIR < 0 ? Math.PI : 0), 0);
-  }
-
-  function buildStation(view, st) {
-    const u0 = st.u - PLAT_FRONT;
-    // Le quai va de u - PLAT_BACK (derrière) à u + PLAT_FRONT (devant) ; ruban construit de u+FRONT vers l'arrière
-    MIR = st.side || 1;
-    view.top.build(st.u - PLAT_BACK, 0.25, 0.25, MIR);
-    view.edge.build(st.u - PLAT_BACK, 1 / 0.6, 0.25, MIR);
-    view.top2.build(st.u - PLAT_BACK, 0.25, 0.25, MIR);
-    view.edge2.build(st.u - PLAT_BACK, 1 / 0.6, 0.25, MIR);
-    void u0;
-    const sp = view.parts;
-    place(sp.shelters[0], st.u - 40, 4.8, 1.45);
-    place(sp.shelters[1], st.u - 120, 4.8, 1.45);
-    const T2 = -Math.abs(TRACK2);
-    place(sp.shelters[2], st.u - 70, T2 - 4.4, 1.45, Math.PI);
-    sp.lamps.forEach((l, i) => (i < 9 ? place(l, st.u + 10 - i * 28, 6.6, 1.45) : place(l, st.u - 10 - (i - 9) * 55, T2 - 5.6, 1.45, Math.PI)));
-    sp.signs.forEach((s, i) => place(s, st.u - 15 - i * 85, 5.4, 1.45, Math.PI / 2));
-    // le panneau est vu depuis la voie : face au côté gauche (rotation de 90°)
-    place(view.marker, st.u, 2.4, 1.45);
-    place(view.clock, st.u - 70, 5.6, 1.45);
-    // Mons : la passerelle sert de gare ; Tournai : grande gare ; ailleurs : gare de village
-    const grande = st.name === 'Tournai';
-    const fam = grande ? opts.modeles.monuments : opts.modeles.maisons;
-    view.building.geometry = grande ? fam.geo.gare_tournai : fam.geo.gare;
-    view.building.material = fam.mat;
-    view.building.userData.absent = st.name === 'Mons';
-    place(view.building, st.u - 80, grande ? 18.4 : 13.6);
-    const t = view.signTex;
-    t.ctx.fillStyle = '#1d3a6e';
-    t.ctx.fillRect(0, 0, 512, 112);
-    t.ctx.fillStyle = '#fff';
-    t.ctx.font = 'bold 60px Arial, sans-serif';
-    const fit = Math.min(60, Math.floor((60 * 480) / t.ctx.measureText(st.name).width));
-    t.ctx.font = 'bold ' + fit + 'px Arial, sans-serif';
-    t.ctx.fillText(st.name, 256, 60);
-    t.tex.needsUpdate = true;
-    view.group.visible = true;
-    mergeStation(view);
-    MIR = 1;
-  }
-
-  // Fusionne les pièces fixes d'une gare par matériau (moins de draw calls). Les originaux restent cachés
-  // et servent de modèle à la prochaine construction.
-  function mergeStation(view) {
-    if (view.merged) for (const m of view.merged) { view.group.remove(m); m.geometry.dispose(); }
-    view.merged = [];
-    const skip = new Set([view.top.mesh, view.edge.mesh, view.top2.mesh, view.edge2.mesh, view.hHand, view.mHand, view.clockFace, view.clockBack]);
-    view.originals ??= [];
-    if (!view.originals.length) view.group.traverse((o) => { if (o.isMesh && !skip.has(o)) view.originals.push(o); });
-    view.group.updateMatrixWorld(true);
-    const byMat = new Map();
-    for (const o of view.originals) {
-      if (o.userData.absent) { o.visible = false; continue; }
-      o.visible = true;
-      o.updateWorldMatrix(true, false);
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push(o);
-    }
-    for (const [mat, list] of byMat) {
-      const geos = list.map((o) => {
-        const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
-        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-        return g;
-      });
-      const merged = mergeGeometries(geos);
-      for (const g of geos) g.dispose();
-      if (!merged) continue;
-      for (const o of list) o.visible = false;
-      const m = new THREE.Mesh(merged, mat);
-      m.castShadow = list.some((o) => o.castShadow);
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      view.group.add(m);
-      view.merged.push(m);
-    }
+    obj.position.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
+    obj.rotation.set(0, F.yaw + turn, 0);
   }
 
   // ---------- Objets 3D de quai (chargés après coup) ----------
   let props = null;
-  const propMats = Array.from({ length: 40 }, () => new THREE.Matrix4());
-  const tmpE = new THREE.Euler();
+  const propMats = Array.from({ length: 48 }, () => new THREE.Matrix4());
   function setProps(models) {
     props = {
-      banc: propSet(scene, models.banc, 24, { shadow: false }),
-      lampadaire: propSet(scene, models.lampadaire, 9, { shadow: false }),
-      poubelle: propSet(scene, models.poubelle, 12, { shadow: false }),
-      horloge: propSet(scene, models.horloge, 3, { shadow: false }),
-      buisson: propSet(scene, models.buisson, 24, { shadow: false }),
+      banc: propSet(scene, models.banc, 40, { shadow: false }),
+      poubelle: propSet(scene, models.poubelle, 24, { shadow: false }),
+      horloge: propSet(scene, models.horloge, 10, { shadow: false }),
     };
-    for (const v of stationPool) {
-      v.clockFace.visible = false;
-      v.clockBack.visible = false;
+    poserObjets(garesProches);
+  }
+  // aiguilles des horloges de quai : deux par horloge, à l'heure du jeu
+  const aiguilles = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.26, 0.01).translate(0, 0.12, 0), M.signalHead, 20);
+  aiguilles.frustumCulled = false;
+  aiguilles.count = 0;
+  scene.add(aiguilles);
+  let minuteVue = -1;
+  function tourner(s) {
+    const n = aiguilles.count / 2;
+    const minute = Math.floor(s / 10); // pas de 10 s, comme une vraie horloge de gare
+    if (!n || minute === minuteVue) return;
+    minuteVue = minute;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) {
+      const a = -Math.PI * 2 * (k ? (s / 3600) % 1 : (s / 43200) % 1);
+      tmpM.compose(tmpP.set(0, 0.35, 0.07 + k * 0.004), tmpQ.setFromAxisAngle(AXE_Z, a), tmpS.set(1, k ? 1 : 0.7, 1)).premultiply(horloges[i]);
+      aiguilles.setMatrixAt(i * 2 + k, tmpM);
     }
-    lastPropKey = '';
+    aiguilles.instanceMatrix.needsUpdate = true;
   }
-  // matrice d'un objet posé le long de la voie : (u, latéral, hauteur), tourné de turn par rapport au cap
-  let PMIR = 1;
-  function propMatrix(m, u, lat, y, turn, s = 1) {
-    track.frame(u, F);
-    tmpQ.setFromEuler(tmpE.set(0, F.yaw + turn + (PMIR < 0 ? Math.PI : 0), 0));
-    return m.compose(tmpP.set(F.x + F.rx * lat * PMIR, y, F.z + F.rz * lat * PMIR), tmpQ, tmpS.set(s, s, s));
-  }
-  let lastPropKey = '';
-  function rebuildProps() {
-    const active = stationPool.filter((v) => v.ref);
-    const key = active.map((v) => v.ref.u).join(',');
-    if (!props || key === lastPropKey) return;
-    lastPropKey = key;
-    const put = (name, fill) => {
+  const AXE_Z = new THREE.Vector3(0, 0, 1);
+  const horloges = Array.from({ length: 10 }, () => new THREE.Matrix4());
+  let garesProches = [];
+  function poserObjets(liste) {
+    garesProches = liste;
+    if (!props) return;
+    for (const [nom, max] of [['banc', 40], ['poubelle', 24], ['horloge', 10]]) {
       let n = 0;
-      for (const v of active) { PMIR = v.ref.side || 1; n = fill(v.ref.u, n); }
-      PMIR = 1;
-      props[name].set(propMats, n);
-    };
-    const L = -Math.PI / 2; // face à la voie
-    put('lampadaire', (u, n) => {
-      // lanternes sur la façade du bâtiment de gare (côté quai)
-      for (const du of [-68, -80, -92]) propMatrix(propMats[n++], u + du, 8.85, 3.3, L);
-      return n;
-    });
-    put('banc', (u, n) => {
-      for (const du of [-28, -52, -100, -128, -170, -200]) propMatrix(propMats[n++], u + du, 5.6, 1.45, L);
-      return n;
-    });
-    put('poubelle', (u, n) => {
-      for (const du of [-24, -96, -165, -205]) propMatrix(propMats[n++], u + du, 6.2, 1.45, L + 0.4);
-      return n;
-    });
-    put('horloge', (u, n) => {
-      propMatrix(propMats[n++], u - 70, 5.6, 1.45 + 3.6 - 0.35, 0, 1);
-      return n;
-    });
-    put('buisson', (u, n) => {
-      for (let i = 0; i < 8; i++) {
-        const du = 20 - i * 30 + hash2(u, i) * 10;
-        if (du > -95 && du < -60) continue; // bâtiment de gare
-        if (n < 24) propMatrix(propMats[n++], u + du, 8.4 + hash2(i, u) * 2.5, 0, hash2(u + i, 3) * 6, 0.8 + hash2(i, 7) * 0.6);
+      for (const o of gares.objets) if (o.type === nom && liste.includes(o.gare) && n < max) {
+        track.frame(o.u, F);
+        tmpQ.setFromAxisAngle(UP, F.yaw + o.tour);
+        propMats[n++].compose(tmpP.set(F.x + F.rx * o.l, 1.45 + (nom === 'horloge' ? 3.25 : 0), F.z + F.rz * o.l), tmpQ, tmpS.set(1, 1, 1));
       }
-      return n;
-    });
+      props[nom].set(propMats, n);
+      if (nom === 'horloge') {
+        for (let i = 0; i < n; i++) horloges[i].copy(propMats[i]);
+        aiguilles.count = n * 2;
+        minuteVue = -1;
+      }
+    }
   }
 
   // ---------- Météo : 0 = beau temps, 1 = pluie (ciel gris, brouillard proche, lumière douce) ----------
@@ -1086,16 +549,8 @@ export function createWorld({ three, track, line, opts = {} }) {
     }
     if (Math.abs(camU - lastShift) >= WORLD.shift) {
       lastShift = Math.floor(camU / WORLD.shift) * WORLD.shift;
-      const u0 = lastShift - WORLD.behind;
-      formation.update(u0);
-      ballast.update(u0);
-      railL.update(u0);
-      railR.update(u0);
-      railL2.update(u0);
-      railR2.update(u0);
-      railTop.update(u0);
-      updateSleepers(u0);
-      updateCatenary(u0);
+      voies.update(lastShift);
+      wagons.update(lastShift);
     }
     regions.update(Math.min(dt, 0.1), camU, lastShift - WORLD.behind, WORLD.behind + WORLD.ahead, false, groundHeight);
     track.frame(camU, F);
@@ -1105,32 +560,23 @@ export function createWorld({ three, track, line, opts = {} }) {
       lastTerrain = { x: tx, z: tz };
       updateTerrain(tx, tz);
       updateDecor(F.x + F.fx * 350, F.z + F.fz * 350, camU);
-      buildings.update(camU, stationsForDecor);
-      sidings.update(camU);
+      buildings.update(camU);
     }
 
     // Signaux visibles
     assignPool(signalPool, route.signals, camU, (view, sig) => {
-      place(view.group, sig.u, TRACK2 / 2, 0, Math.PI);
+      place(view.group, sig.u, latPoteau(sig.u), 0, Math.PI);
     });
     for (const v of signalPool) if (v.ref) setAspect(v, v.ref.aspect);
     // Panneaux de vitesse
     assignPool(speedPool, route.limits, camU, (view, lim) => {
-      place(view.group, lim.u, TRACK2 / 2, 0, Math.PI);
+      place(view.group, lim.u, latPoteau(lim.u), 0, Math.PI);
       view.mat.map = speedSignTexture(lim.kmh);
       view.mat.needsUpdate = true;
     });
-    // Gares
-    assignPool(stationPool, route.allStations || route.stations, camU, buildStation, 300);
-    rebuildProps();
-    // Horloges : aiguilles à l'heure du jeu
-    const h = (clockSeconds / 3600) % 12;
-    const m = (clockSeconds / 60) % 60;
-    for (const v of stationPool) {
-      if (!v.ref) continue;
-      v.hHand.rotation.z = -(h / 12) * Math.PI * 2;
-      v.mHand.rotation.z = -(m / 60) * Math.PI * 2;
-    }
+    const proches = gares.update(camU, WORLD.ahead + 250);
+    if (proches) poserObjets(proches);
+    tourner(clockSeconds);
     const target = tmpP.set(F.x + F.fx * 25, 0, F.z + F.fz * 25);
     three.followShadow(target);
   }
@@ -1160,5 +606,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

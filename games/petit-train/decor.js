@@ -97,11 +97,14 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     return m;
   });
   const traffic = { active: false, u: 0, v: 0, cars: 3, wait: opts.croise ? 0 : 25 + rnd() * 50, near: 1e9, horned: false };
+  function hide() { motrices.count = voitures.count = 0; traffic.near = 1e9; }
   function updateTraffic(dt, camU) {
     const T = traffic;
     if (!T.active) {
       T.wait -= dt;
       if (T.wait <= 0) {
+        // pas de croisement là où les deux sens partagent une voie (entrées de Mons et de Tournai)
+        if (!track.voie2Libre(camU - 160, camU + (opts.croise ? 900 : 1850))) { T.wait = 4; return hide(); }
         T.active = true;
         T.cars = 2 + Math.floor(rnd() * 3);
         T.v = (100 + rnd() * 40) / 3.6;
@@ -124,8 +127,10 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     for (let i = 0; i < T.cars; i++) {
       const cu = T.u + (i + 0.5) * CAR_L;
       track.frame(cu, F);
-      tmpQ.setFromAxisAngle(UP, F.yaw + (i === 0 ? Math.PI : 0)); // il roule vers nous : la tête est la plus proche
-      tmpP.set(F.x + F.rx * TRACK2, 0, F.z + F.rz * TRACK2);
+      const l2 = track.lat2(cu);
+      const cap = F.yaw - Math.atan((track.lat2(cu + 9) - track.lat2(cu - 9)) / 18);
+      tmpQ.setFromAxisAngle(UP, cap + (i === 0 ? Math.PI : 0)); // il roule vers nous : la tête est la plus proche
+      tmpP.set(F.x + F.rx * l2, 0, F.z + F.rz * l2);
       tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
       if (i === 0) motrices.setMatrixAt(0, tmpM);
       else if (i === T.cars - 1) motrices.setMatrixAt(1, tmpM);
@@ -153,10 +158,14 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
       if (b - a < 900) continue;
       const span = b - a;
       const c = a + span * (0.15 + r() * 0.3);
-      const br = a + span * (0.6 + r() * 0.3);
+      let br = a + span * (0.6 + r() * 0.3);
+      // les culées (-16 m et +11 m) ne doivent toucher aucune voie
+      for (let k = 0; k < 40 && track.voies && track.voies(br).some((l) => l < -13 || l > 8); k++) br = a + span * 0.2 + ((br - a - span * 0.2 + 90) % (span * 0.75));
       if (!real) crossings.push({ u: c, ref: null });
       if (real ? !real.some((p) => Math.abs(p - br) < 500) : Math.abs(br - c) > 400) bridges.push({ u: br, ref: null });
     }
+    for (const u of (track.line && track.line.ponts) || []) { bridges = bridges.filter((b) => Math.abs(b.u - u) > 500); bridges.push({ u, ref: null }); }
+    bridges.sort((p, q) => p.u - q.u);
     // passages à niveau réels (OpenStreetMap), hors des gares
     if (real) for (const u of real) if (!st.some((s) => u > s.u - 320 && u < s.u + 120)) crossings.push({ u, ref: null });
     crossings.sort((p, q) => p.u - q.u);

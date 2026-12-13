@@ -56,13 +56,22 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 Textures et objets de quai Poly Haven (CC0), tracé et bâtiments OpenStreetMap (ODbL), relief SRTM : voir `assets/CREDITS.txt`.
 
 ## Modèles Blender
-Fabriqués par les scripts Python de `blender/` (relance : `powershell -File blender/lancer.ps1 cabine|monuments|maisons|train`, bridé à 25 % du processeur). Détails cuits dans un atlas par famille (couleur avec ombres douces et saleté, relief, rugosité / métal).
+Fabriqués par les scripts Python de `blender/` (relance : `powershell -File blender/lancer.ps1 cabine|monuments|maisons|train|gares`, bridé à 25 % du processeur). Détails cuits dans un atlas par famille (couleur avec ombres douces et saleté, relief, rugosité / métal).
 - `cabine` : pupitre, instruments, parois, siège, manipulateur, essuie-glaces (33 000 triangles)
 - `monuments` : cathédrale de Tournai (5 clochers), beffroi et passerelle de Mons, gare de Tournai, chevalement, cimenterie d'Antoing, cheminée
 - `maisons` : 5 maisons belges, garage, église, gare de village (10 à 58 triangles, instanciées sur les bâtiments réels, variante choisie selon leurs proportions)
 - `train` : motrice et voiture des trains croisés
+- `gares` : Saint-Ghislain, Péruwelz, Jemappes, Quaregnon, Blaton, Antoing, hall de Mons (Tournai est dans `monuments`)
 - Tablette (écran tactile) : pas de carte de relief sur le décor, moins de bâtiments. Modèles assez légers pour se passer de versions « loin ».
 - Essais : `?test&pos=<m>&regard=<rad>` place le train n'importe où. En capture headless, une plaque brune peut traverser la cabine : bug du rendu logiciel, absent sur une vraie carte graphique.
+
+## Voies, sol et gares
+- `outils/ligne-reelle.mjs` (avec `reseau.mjs` et `gares.mjs`) : voies OSM en fils continus, chaque branche part tangente au rail de sa voie mère, heurtoir à chaque bout libre, maisons écartées des voies et des quais. À lancer pour les deux sens (`SENS=retour`).
+- `sol.js` : une seule formule de terrain (grille fixe de 25 m), lue par le décor, les maisons et le test. Chaque maison a un socle jusqu'au point le plus bas.
+- `voies.js` (rails, traverses, caténaire), `gares.js` (quais, abris, bâtiments, parvis), `wagons.js` (wagons garés).
+- **Test automatique** : `node games/petit-train/outils/verifier-ligne.mjs [--detail]`, 17 contrôles dans les deux sens, cible 0. À relancer après toute modif des données ou du sol.
+- Approximatif : façades d'après photos, sens de la tour de Saint-Ghislain, escaliers de couloir sous voies supposés, place du bâtiment de Tournai (absent d'OSM), parkings et wagons inventés, traversées-jonctions simplifiées en aiguillages.
+- Mesures : PC 270 à 740 000 triangles, tablette 250 à 515 000, 70 à 141 appels de dessin (maximum à Saint-Ghislain et Quaregnon).
 
 ## Avancement
 > Coché au fur et à mesure. `/suite` (ou « on en est où ? ») lit cette liste et propose l'étape suivante.
@@ -86,3 +95,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-10 | Bryan | Toutes les voies des gares, la vraie voie d'arrêt, choisir ses arrêts | Voies et quais OSM numérotés, voie d'arrêt la plus fréquente (iRail), circulation à gauche, aiguillages à 40, écran de choix des arrêts (P, L, IC, perso) |
 | 2026-12-10 | Bryan | Sens Tournai → Mons | Choix du sens au départ : autre voie, quais réels de ce sens (iRail), données refaites dans ce sens |
 | 2026-12-13 | Bryan | Modèles Blender pour la cabine, les monuments, les maisons et les trains | Scripts `blender/`, 4 atlas, qualité PC / tablette |
+| 2026-12-13 | Bryan | Gares pas bonnes (Saint-Ghislain), maisons en l'air ou sur les rails, rails pas raccordés | Réseau refait, sol commun, 7 gares modélisées, test automatique : 22 461 défauts avant, 0 après |

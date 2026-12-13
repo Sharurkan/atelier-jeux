@@ -2,7 +2,10 @@
 //   ../assets/ligne.json (en-tête, gares, limitations, repères)  +  ../assets/ligne.bin (tableaux binaires)
 // Usage : node ligne-reelle.mjs     (lit outils/brut/voie.json, bloc*.json, N50E00x.hgt)
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { track as T, refine, RET } from './trace.mjs';
+import { construireReseau } from './reseau.mjs';
+import { decouper, quaisDepuisPolygones, catenaire, batimentsLibres, semis, distRect, genants } from './gares.mjs';
 
 const OUT = new URL('../assets/', import.meta.url);
 const { KX, KY, LAT0, LON0 } = T;
@@ -47,19 +50,22 @@ function resample(pts, step) {
   return out;
 }
 P = resample(P, STEP);
-// prolongements droits : 600 m avant Mons, 800 m après Tournai
-const PRE = 600 / STEP;
+// le tracé commence 600 m avant la 1re gare et finit 800 m après la dernière, sur les vraies voies (trace.mjs) ;
+// s'il manque un bout de voie réelle, prolongement droit
+let avantReel = 0; for (let i = 1; i <= (refine.avant || 0); i++) { const [a, b] = [T.nodePos.get(T.noeuds[i - 1]), T.nodePos.get(T.noeuds[i])]; avantReel += Math.hypot(a[0] - b[0], a[1] - b[1]); }
+const PRE = Math.max(0, Math.round((600 - avantReel) / STEP));
+const POST = refine.used ? 0 : 800 / STEP;
 {
   const [a, b] = [P[0], P[4]]; const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const ux = (a[0] - b[0]) / d, uz = (a[1] - b[1]) / d; const pre = [];
   for (let k = PRE; k > 0; k--) pre.push([a[0] + ux * k * STEP, a[1] + uz * k * STEP]);
   const [c, e] = [P[P.length - 5], P[P.length - 1]]; const d2 = Math.hypot(e[0] - c[0], e[1] - c[1]);
   const vx = (e[0] - c[0]) / d2, vz = (e[1] - c[1]) / d2; const post = [];
-  for (let k = 1; k <= 800 / STEP; k++) post.push([e[0] + vx * k * STEP, e[1] + vz * k * STEP]);
+  for (let k = 1; k <= POST; k++) post.push([e[0] + vx * k * STEP, e[1] + vz * k * STEP]);
   P = pre.concat(P, post);
 }
 const NP = P.length;
-const U0 = PRE * STEP; // u de la gare de Mons (point de départ OSM)
+const U0 = PRE * STEP + avantReel; // u de la gare de Mons (point de départ OSM)
 const frame = (u) => {
   const i = Math.max(0, Math.min(NP - 2, Math.floor(u / STEP))); const t = u / STEP - i;
   const [x1, z1] = P[i], [x2, z2] = P[i + 1]; const L = Math.hypot(x2 - x1, z2 - z1) || 1;
@@ -76,7 +82,7 @@ function locate(x, z) {
   const along = (x - F.x) * F.fx + (z - F.z) * F.fz;
   const u = Math.max(0, Math.min((NP - 1) * STEP, i * STEP + along));
   const G = frame(u);
-  return { u, lat: (x - G.x) * G.rx + (z - G.z) * G.rz };
+  return { u, lat: (x - G.x) * G.rx + (z - G.z) * G.rz, d: Math.hypot(x - G.x, z - G.z) };
 }
 
 // ---------- Profil en long (altitude de la voie, lissée) ----------
@@ -143,7 +149,7 @@ const limits = [];
 {
   let last = -1;
   for (let i = 0; i < T.maxspeed.length; i += 20) {
-    const u = U0 + i * T.step; const v = T.maxspeed[i] || 120; const k = Math.min(120, v);
+    const u = PRE * STEP + i * T.step; const v = T.maxspeed[i] || 120; const k = Math.min(120, v);
     if (k !== last) { limits.push({ u: Math.round(u), kmh: k }); last = k; }
   }
 }
@@ -313,7 +319,7 @@ for (const w of ways) {
 
 // ---------- Bâtiments ----------
 const KIND = { house: 0, flat: 1, industrial: 2, church: 3, shed: 4, apartments: 5 };
-const bld = [];
+const bld = []; const gares = [];
 const hull = (pts) => {
   const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const lo = [], up = [];
@@ -345,7 +351,8 @@ for (const w of ways) {
   else if (/garage|garages|shed|hut|cabin|kiosk|toilets|carport/.test(ty) || realA < 30) kind = KIND.shed;
   let hgt = parseFloat(t.height) || (parseFloat(t['building:levels']) ? parseFloat(t['building:levels']) * 3 + 1.5 : 0);
   if (!hgt) hgt = [7.2, 6, 8.5, 16, 2.6, 13][kind];
-  bld.push({ u: L.u, x: cx, z: cz, w: best.w, d: best.d, ang: Math.atan2(best.uz, best.ux), h: Math.min(60, hgt), kind, fill: Math.min(1, realA / best.ar) });
+  if (ty === 'train_station') gares.push({ u: L.u, lat: L.lat, x: cx, z: cz, w: best.w, d: best.d, ang: Math.atan2(best.uz, best.ux), id: w.id });
+  else bld.push({ u: L.u, x: cx, z: cz, w: best.w, d: best.d, ang: Math.atan2(best.uz, best.ux), h: Math.min(60, hgt), kind, fill: Math.min(1, realA / best.ar) });
 }
 bld.sort((a, b) => a.u - b.u);
 
@@ -365,78 +372,53 @@ for (const n of nodes) {
 const mons = stations.find((s) => s.name === 'Mons');
 if (mons.u != null) landmarks.push({ type: 'footbridge', u: mons.u + (RET ? -40 : 40), lat: 0 });
 
-// ---------- Voies et quais des gares (OSM) ----------
-const TRACK2 = 4.5; // circulation à gauche : l'autre voie principale est à droite (vérifié ci-dessous)
-const pathE = refine.pathEdges || new Set();
-// côté de l'autre voie principale le long du parcours
-const sideVotes = { left: 0, right: 0 };
-const segs = []; // voies annexes : x1, z1, x2, z2
-for (const w of ways) {
-  if (w.tags.railway !== 'rail' || !w.geometry) continue;
-  const pts = W(w.geometry);
-  for (let i = 1; i < pts.length; i++) {
-    if (pathE.has(w.nodes[i - 1] + ':' + w.nodes[i])) continue;
-    const [x1, z1] = pts[i - 1], [x2, z2] = pts[i]; const L = Math.hypot(x2 - x1, z2 - z1); const n = Math.max(1, Math.ceil(L / 8));
-    for (let k = 0; k < n; k++) {
-      const ax = x1 + ((x2 - x1) * k) / n, az = z1 + ((z2 - z1) * k) / n, bx = x1 + ((x2 - x1) * (k + 1)) / n, bz = z1 + ((z2 - z1) * (k + 1)) / n;
-      const A = locate((ax + bx) / 2, (az + bz) / 2);
-      if (Math.abs(A.lat) > 200 || A.u < 50) continue;
-      if (Math.abs(A.lat) > 3 && Math.abs(A.lat) < 6.5 && w.tags.usage === 'main') { if (A.lat > 0) sideVotes.right++; else sideVotes.left++; }
-      if (Math.abs(A.lat) < 2.4 || Math.abs(A.lat - TRACK2) < 2.4) continue; // notre voie ou la 2e voie déjà dessinée
-      segs.push(ax, az, bx, bz, A.u);
-    }
-  }
+// ---------- Réseau ferré : toutes les voies, raccordées entre elles ----------
+const TRACK2 = 4.5; // entraxe nominal de la 2e voie (la vraie position est dans « voie2 »)
+const LARGEUR = 420; // on garde les voies jusqu'à cette distance de la nôtre
+// chemin de l'autre sens (les trains croisés roulent dessus)
+const fAutre = `brut/chemin-${RET ? 'aller' : 'retour'}.json`;
+execFileSync(process.execPath, ['trace.mjs', '--noeuds', fAutre], { env: { ...process.env, SENS: RET ? '' : 'retour' } });
+const railsOSM = ways.filter((w) => w.tags.railway === 'rail' && !w.tags.highspeed && !w.tags['railway:tvm']);
+{ const vus = new Set(railsOSM.map((w) => w.id)); for (const w of JSON.parse(fs.readFileSync('brut/voie.json', 'utf8')).elements) if (w.type === 'way' && w.tags?.railway === 'rail' && w.geometry && !vus.has(w.id) && !w.tags.highspeed && !w.tags['railway:tvm'] && !els.has('way' + w.id)) railsOSM.push(w); }
+const net = construireReseau({ rails: railsOSM, versMonde: (g) => LL2W(g.lat, g.lon), P, locate, noeudsNous: T.noeuds, noeudsAutre: JSON.parse(fs.readFileSync(fAutre, 'utf8')), largeur: LARGEUR });
+const coupe = decouper(net, locate);
+// hauteur des voies : plateforme plane près de la nôtre, puis relief adouci (fonction de la position : les raccords restent à niveau)
+const reliefDoux = new Float32Array(RG.nu * RG.nl);
+{
+  const A = 6, B = 5; const tmp = new Float32Array(reliefDoux.length);
+  for (let a = 0; a < RG.nu; a++) for (let b = 0; b < RG.nl; b++) { let t = 0, n = 0; for (let k = Math.max(0, b - B); k <= Math.min(RG.nl - 1, b + B); k++) { t += relief[a * RG.nl + k]; n++; } tmp[a * RG.nl + b] = t / n / 10; }
+  for (let b = 0; b < RG.nl; b++) for (let a = 0; a < RG.nu; a++) { let t = 0, n = 0; for (let k = Math.max(0, a - A); k <= Math.min(RG.nu - 1, a + A); k++) { t += tmp[k * RG.nl + b]; n++; } reliefDoux[a * RG.nl + b] = t / n; }
 }
-// Quais OSM : dalles (polygones triangulés, ou lignes élargies à 3,4 m), numéros
-const platTris = []; const platSigns = [];
-const PH = 1.45;
+const hauteur = (u, lat) => {
+  const d = Math.abs(lat); if (d < 70) return 0; const k = Math.min(1, (d - 70) / 200), w = k * k * (3 - 2 * k);
+  const fu = Math.min(RG.nu - 1.001, Math.max(0, u / RG.du)), fl = Math.min(RG.nl - 1.001, Math.max(0, (lat + RG.half) / RG.dl)); const a = Math.floor(fu), b = Math.floor(fl), tu = fu - a, tl = fl - b, i = a * RG.nl + b;
+  return w * ((reliefDoux[i] * (1 - tl) + reliefDoux[i + 1] * tl) * (1 - tu) + (reliefDoux[i + RG.nl] * (1 - tl) + reliefDoux[i + RG.nl + 1] * tl) * tu);
+};
+
+// ---------- Quais (OSM), calés sur les rails ----------
+const polysQuai = [];
 for (const w of ways) {
-  if (!(w.tags.railway === 'platform' || w.tags.public_transport === 'platform') || !w.geometry) continue;
-  let pts = W(w.geometry);
-  const c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
-  const Lc = locate(c[0], c[1]); if (Math.abs(Lc.lat) > 150) continue;
-  const closed = w.nodes[0] === w.nodes[w.nodes.length - 1] && pts.length > 3;
-  let poly;
-  if (closed) poly = pts;
-  else {
-    // ligne : on l'élargit de 1,7 m de chaque côté
-    const Lf = [], Rt = [];
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const nx = -(b[1] - a[1]) / l * 1.7, nz = (b[0] - a[0]) / l * 1.7;
-      Lf.push([pts[i][0] + nx, pts[i][1] + nz]); Rt.push([pts[i][0] - nx, pts[i][1] - nz]);
-    }
-    poly = Lf.concat(Rt.reverse()); poly.push(poly[0]);
+  if (!(w.tags.railway === 'platform' || w.tags.public_transport === 'platform') || w.tags.bus === 'yes' && w.tags.train !== 'yes' || w.tags.train !== 'yes' && w.tags.railway !== 'platform') continue;
+  const pts = W(w.geometry); const c = pts.reduce((q, p) => [q[0] + p[0] / pts.length, q[1] + p[1] / pts.length], [0, 0]);
+  if (Math.abs(locate(c[0], c[1]).lat) > 120) continue;
+  let poly = pts;
+  if (!(w.nodes[0] === w.nodes[w.nodes.length - 1] && pts.length > 3)) { // ligne : élargie de 1,7 m de chaque côté
+    const G = [], D = [];
+    pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const nx = (-(b[1] - a[1]) / l) * 1.7, nz = ((b[0] - a[0]) / l) * 1.7; G.push([p[0] + nx, p[1] + nz]); D.push([p[0] - nx, p[1] - nz]); });
+    poly = G.concat(D.reverse()); poly.push(poly[0]);
   }
-  const s = simplifyClosed(poly, 0.3);
-  for (const [x, z] of earcut(s)) platTris.push(x, PH, z);
-  // bordures (murs verticaux)
-  for (let i = 1; i < s.length; i++) {
-    const [x1, z1] = s[i - 1], [x2, z2] = s[i];
-    platTris.push(x1, 0, z1, x2, 0, z2, x2, PH, z2, x1, 0, z1, x2, PH, z2, x1, PH, z1);
-  }
-  if (w.tags.ref) {
-    // panneau de numéro de voie au milieu du quai
-    platSigns.push({ x: +c[0].toFixed(1), z: +c[1].toFixed(1), u: Math.round(Lc.u), ref: String(w.tags.ref).replace(/;/g, ' – ') });
-  }
+  polysQuai.push({ ref: String(w.tags.ref || '').replace(/;/g, ' – '), poly, abri: w.tags.shelter === 'yes' || w.tags.covered === 'yes' });
 }
-// Repère d'arrêt et côté du quai pour chaque gare : quai OSM le plus proche de notre voie
+const quais = quaisDepuisPolygones(polysQuai, locate, frame, coupe);
+// quai de chaque gare : celui qui borde notre voie
 for (const st of stations) {
-  if (st.u == null) continue;
-  let best = null;
-  for (let i = 0; i < platTris.length; i += 3) {
-    if (platTris[i + 1] !== PH) continue;
-    const L = locate(platTris[i], platTris[i + 2]);
-    if (Math.abs(L.u - st.u) > 350 || Math.abs(L.lat) > 8 || Math.abs(L.lat) < 1) continue;
-    if (!best || Math.abs(L.lat) < Math.abs(best.lat)) best = { lat: L.lat };
-  }
-  if (best) {
-    st.side = Math.sign(best.lat); st.edge = +Math.abs(best.lat).toFixed(2);
-    // bout avant du quai côté départ : u max des points du quai adjacent
-    let hi = -1e9, lo = 1e9;
-    for (let i = 0; i < platTris.length; i += 3) { if (platTris[i + 1] !== PH) continue; const L = locate(platTris[i], platTris[i + 2]); if (Math.abs(L.u - st.u) < 350 && Math.sign(L.lat) === st.side && Math.abs(L.lat) < 9) { hi = Math.max(hi, L.u); lo = Math.min(lo, L.u); } }
-    if (hi > lo + 60) { st.platform = [Math.round(lo), Math.round(hi)]; st.u = Math.round(hi - 12); }
-  } else { st.side = 1; st.edge = 1.66; }
+  if (st.u == null) continue; let best = null;
+  quais.forEach((q, i) => {
+    const m = (q.u0 + q.u1) / 2; if (st.u < q.u0 - 350 || st.u > q.u1 + 350) return; if (!q.gare || Math.abs(m - st.u) < Math.abs(q.ecart)) { q.gare = st.name; q.ecart = m - st.u; }
+    for (const s of [0, 1]) if (q.voisins[s] === 'nous') { const k = q.u1 - q.u0 - Math.abs(m - st.u) * 0.2; if (!best || k > best.k) best = { k, i, s, q }; }
+  });
+  if (best) { st.side = best.s ? -1 : 1; st.edge = 1.66; st.platform = [Math.round(best.q.u0), Math.round(best.q.u1)]; st.quaiId = best.i; st.u = Math.round(best.q.u1 - 12); }
+  else { st.side = 1; st.edge = 1.66; console.log('!! pas de quai au bord de notre voie :', st.name); }
   const R = refine.stations.find((r) => r.name.replace('œ', 'oe') === st.name);
   if (R) { st.quai = R.quai; st.quaiSource = R.how; }
 }
@@ -447,7 +429,103 @@ for (const id of refine.switchNodes || []) {
   const [x, z] = toW(p[0], p[1]); const L = locate(x, z); if (Math.abs(L.lat) < 3) swU.push(Math.round(L.u));
 }
 swU.sort((a, b) => a - b);
-console.log('côté autre voie', sideVotes, 'voies annexes', segs.length / 5, 'quais', platTris.length / 9, 'aiguillages', swU);
+
+// ---------- Caténaire, bâtiments ----------
+const LEN = (NP - 1) * STEP;
+const semisVoies = semis(net, quais, frame);
+const degage = (x, z) => !genants(semisVoies, { x, z, w: 0, d: 0, ang: 0 }).some((p) => p[2] === 4 && Math.hypot(p[0] - x, p[1] - z) < 2.1);
+const cat = catenaire({ frame, coupe, quais, LEN, hauteur, degage });
+// bâtiments voyageurs : le plus grand de chaque gare (ils ont leur propre modèle) ; les autres redeviennent des bâtiments ordinaires
+for (const st of stations) {
+  const c = gares.filter((g) => Math.abs(g.lat) < 90 && g.u > st.platform?.[0] - 150 && g.u < st.platform?.[1] + 150).sort((a, b) => b.w * b.d - a.w * a.d)[0];
+  if (c) { c.nom = st.name; st.bat = { x: +c.x.toFixed(2), z: +c.z.toFixed(2), w: +c.w.toFixed(2), d: +c.d.toFixed(2), ang: +c.ang.toFixed(4), lat: +c.lat.toFixed(1), u: Math.round(c.u) }; }
+}
+{ // Tournai : le bâtiment manque dans l'extrait OSM ; il fait face à la place Crombez (milieu entre les nos 10 et 11), le long du quai 1
+  const st = stations.find((s) => s.name === 'Tournai'); const L = locate(...LL2W(50.61217, 3.39632)); const s = Math.sign(L.lat); const F = frame(L.u);
+  // 15,5 m au-delà de la dernière voie de ce côté
+  let ext = 0; for (let u = L.u - 40; u <= L.u + 40; u += 5) for (const t of coupe(u)) if (t.lat * s < Math.abs(L.lat) - 20) ext = Math.max(ext, t.lat * s); const l = +(s * (ext + 15.5)).toFixed(1);
+  if (!st.bat) { const a = Math.atan2(F.fz, F.fx); st.bat = { x: +(F.x + F.rx * l).toFixed(2), z: +(F.z + F.rz * l).toFixed(2), w: 66, d: 15, ang: +a.toFixed(4), lat: l, u: Math.round(L.u), tour: s < 0 }; }
+}
+for (const g of gares) if (!g.nom) bld.push({ u: g.u, x: g.x, z: g.z, w: g.w, d: g.d, ang: g.ang, h: 5, kind: g.w * g.d < 40 ? 4 : 1, fill: 1 });
+{ // rien sous un bâtiment voyageurs
+  const R0 = stations.filter((s) => s.bat).map((s) => s.bat); const n0 = bld.length;
+  // aucune maison ne touche un bâtiment de gare (les deux emprises, pas seulement le centre)
+  const coins = (q) => { const c = Math.cos(q.ang), n = Math.sin(q.ang), o = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) o.push([q.x + (c * i * q.w) / 6 - (n * j * q.d) / 6, q.z + (n * i * q.w) / 6 + (c * j * q.d) / 6]); return o; };
+  let colles = 0;
+  for (let i = bld.length - 1; i >= 0; i--) { const b = bld[i]; if (R0.some((r) => Math.hypot(r.x - b.x, r.z - b.z) < 140 && (coins(b).some((p) => distRect(r, p[0], p[1]) < 2) || coins(r).some((p) => distRect(b, p[0], p[1]) < 2)))) { bld.splice(i, 1); colles++; } }
+  console.log('maisons retirées contre les gares', colles);
+  // parvis côté rue : le plus profond possible (24 m au plus) sans toucher une maison
+  for (const st of stations) { const b = st.bat; if (!b || st.name === 'Mons') continue;
+    const along = b.w >= b.d, W1 = Math.max(b.w, b.d), D1 = Math.min(b.w, b.d); const ax = along ? -Math.sin(b.ang) : Math.cos(b.ang), az = along ? Math.cos(b.ang) : Math.sin(b.ang); const F = frame(b.u); const s = (F.x - b.x) * ax + (F.z - b.z) * az >= 0 ? -1 : 1;
+    b.parvis = 0; b.rue = [+(ax * s).toFixed(4), +(az * s).toFixed(4)];
+    for (let p = 24; p >= 5; p--) { const r = { x: b.x + ax * s * (D1 / 2 + p / 2), z: b.z + az * s * (D1 / 2 + p / 2), w: along ? W1 + 12 : p, d: along ? p : W1 + 12, ang: b.ang };
+      if (genants(semisVoies, r).length) continue;
+      if (bld.some((q) => { if (Math.abs(q.u - b.u) > 120) return false; const c = Math.cos(q.ang), n = Math.sin(q.ang); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (distRect(r, q.x + (c * i * q.w) / 4 - (n * j * q.d) / 4, q.z + (n * i * q.w) / 4 + (c * j * q.d) / 4) < 0.5) return true; return false; })) continue;
+      b.parvis = p; break; }
+    console.log('  gare', st.name, b.u, 'latéral', b.lat, b.w + ' x ' + b.d, 'parvis', b.parvis);
+  }
+  const r = batimentsLibres(bld, semisVoies); bld.length = 0; bld.push(...r.liste); bld.sort((a, b) => a.u - b.u);
+  console.log('bâtiments', n0, '->', bld.length, r.n);
+}
+
+// ---------- Voies : points finaux ----------
+const voiesPts = [], voiesIdx = [];
+for (const v of net.voies) {
+  const L = v.cum[v.cum.length - 1];
+  const proches = []; // zones d'aiguillage : points serrés
+  for (const a of net.aiguilles) { if (a.v === v) { const l = a.fin ? L : 0; proches.push([l - 45, l + 45, 2]); } }
+  const garde = [0]; let der = 0;
+  const pts = v.g; const u = v.ul;
+  for (let i = 1; i < pts.length - 1; i++) { // simplification : flèche <= 1 cm, 12 m au plus
+    let ok = v.id !== 0 && v.cum[i + 1] - v.cum[der] <= 12.5;
+    if (ok) for (let k = der + 1; k <= i && ok; k++) { const [a, b, p] = [pts[der], pts[i + 1], pts[k]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; if (Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l > 0.01) ok = false; }
+    if (ok && proches.some(([a, b]) => v.cum[i] > a && v.cum[i] < b)) ok = false;
+    if (!ok) { garde.push(i); der = i; }
+  }
+  garde.push(pts.length - 1);
+  voiesIdx.push(voiesPts.length / 5, garde.length, (v.nom === 'nous' ? 0 : v.nom === 'autre' ? 1 : v.nom === 'principale' ? 2 : 3) + (v.elec ? 8 : 0));
+  // lame ouverte : le rail intérieur de la branche s'écarte de 13 cm du rail fixe près de la pointe
+  const mes = net.aiguilles.filter((a) => a.v === v && a.coeur);
+  v.sCle = garde.map((i) => v.cum[i]);
+  for (const i of garde) {
+    let dg = 0, dd = 0;
+    for (const a of mes) {
+      const t = a.fin ? L - v.cum[i] : v.cum[i]; if (t > 16) continue;
+      const q = net.proche(a.mere.g, a.mere.cum, pts[i][0], pts[i][1]); const e = Math.max(0, 0.13 - q.d) * a.cote; // vers la branche, dans le sens pointe -> cœur
+      const droite = -a.cote * (a.fin ? -1 : 1) > 0; const val = e * (a.fin ? -1 : 1); if (droite) dd += val; else dg += val;
+    }
+    voiesPts.push(pts[i][0], pts[i][1], hauteur(u[i].u, u[i].lat), dg, dd);
+  }
+}
+// aiguillages : traverses longues, contre-rails, cœur
+const aigOut = []; const courts = []; const coeurs = [];
+const droiteDe = (p) => [-p.dz, p.dx];
+for (const a of net.aiguilles) {
+  const Lv = a.v.cum[a.v.cum.length - 1]; const seps = []; let t = 0;
+  for (; t < Math.min(170, Lv); t += 2) { const p = net.enS(a.v.g, a.v.cum, a.fin ? Lv - t : t); const q = net.proche(a.mere.g, a.mere.cum, p.x, p.z); seps.push(+q.d.toFixed(2)); if (q.d > 2.7) break; }
+  const L0 = locate(a.x, a.z); const y = hauteur(L0.u, L0.lat);
+  aigOut.push({ v: a.v.id, m: a.mere.id, fin: a.fin, x: +a.x.toFixed(2), z: +a.z.toFixed(2), y: +y.toFixed(2), yaw: +Math.atan2(-a.fx, -a.fz).toFixed(4), sp: +a.sp.toFixed(1), sens: a.sens, cote: a.cote, u: Math.round(L0.u), lat: +L0.lat.toFixed(1), seps });
+  if (!a.coeur) continue;
+  const bout = (v, s, l) => { const p = net.enS(v.g, v.cum, s), tg = net.tangente(v.g, v.cum, s); const [rx, rz] = [-tg[1], tg[0]]; return [p.x + rx * l, p.z + rz * l]; };
+  const rail = (v, s0, s1, l, coude) => { const n = 4; let d = null; for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0) * i) / n; const e = coude && (i === 0 || i === n) ? -Math.sign(l) * 0.05 : 0; const p = bout(v, s, l + e); if (d) courts.push(d[0], d[1], p[0], p[1], y); d = p; } };
+  const sv = a.fin ? Lv - a.coeur.t : a.coeur.t; const ori = a.fin ? -1 : 1;
+  rail(a.mere, a.coeur.so - 2.2, a.coeur.so + 2.2, -a.cote * a.sens * 0.6, true); // contre-rail de la voie directe
+  rail(a.v, sv - 2.2, sv + 2.2, a.cote * ori * 0.6, true); // contre-rail de la voie déviée
+  // cœur : pointe pleine entre les deux rails qui se séparent
+  const k0 = bout(a.mere, a.coeur.so, a.cote * a.sens * 0.7175);
+  const k1 = bout(a.mere, a.coeur.so + a.sens * 2.4, a.cote * a.sens * 0.7175), k2 = bout(a.v, a.fin ? sv - 2.4 : sv + 2.4, -a.cote * ori * 0.7175);
+  coeurs.push(k0[0], k0[1], k1[0], k1[1], k2[0], k2[1], y);
+}
+const heurtoirs = net.bouts.filter((b) => b.type === 'heurtoir').map(({ v, fin }) => { const L = v.cum[v.cum.length - 1]; const p = net.enS(v.g, v.cum, fin ? L : 0), t = net.tangente(v.g, v.cum, fin ? L : 0); const s = fin ? 1 : -1; const q = locate(p.x, p.z); return [+p.x.toFixed(2), +p.z.toFixed(2), +hauteur(q.u, q.lat).toFixed(2), +Math.atan2(-t[0] * s, -t[1] * s).toFixed(3), Math.round(q.u)]; });
+// 2e voie : position latérale de l'autre sens tous les 5 m (0 = voie commune : pas de croisement possible)
+const voie2 = new Float32Array(NP);
+for (let i = 0; i < NP; i++) { const c = coupe(i * STEP + 0.01).filter((t) => t.v.nom === 'autre'); voie2[i] = c.length ? c.sort((a, b) => Math.abs(a.lat) - Math.abs(b.lat))[0].lat : 0; }
+// ligne à grande vitesse qui passe au-dessus : pont
+const ponts = []; for (const w of ways) if (w.tags.railway === 'rail' && (w.tags.highspeed || w.tags['railway:tvm'])) { const g = W(w.geometry); for (let i = 1; i < g.length; i++) { const A = locate(...g[i - 1]), B = locate(...g[i]); if (A.lat * B.lat < 0 && Math.abs(A.lat) < 600 && Math.abs(B.lat) < 600) ponts.push(Math.round(A.u + ((B.u - A.u) * A.lat) / (A.lat - B.lat))); } }
+ponts.sort((a, b) => a - b); const ponts1 = ponts.filter((u, i) => !i || u - ponts[i - 1] > 60);
+{ const n = {}; for (const b of net.bouts) n[b.type] = (n[b.type] || 0) + 1; const lg = net.voies.reduce((s, v) => s + v.cum[v.cum.length - 1], 0); console.log('voies', net.voies.length, Math.round(lg / 1000) + ' km', 'points', voiesPts.length / 5, 'bouts', n, 'aiguillages', aigOut.length, 'sans cœur', net.aiguilles.filter((a) => !a.coeur).length, 'caténaire', cat.mats.length / 6, 'mâts', cat.serres, 'sans place', 'ponts LGV', ponts1); }
+console.log('quais', quais.map((q) => `${q.gare} [${q.ref}] ${Math.round(q.u0)}-${Math.round(q.u1)} lat ${q.pts[q.pts.length >> 1].slice(1).map((v) => v.toFixed(1))} ${q.voisins}`).join('\n  '));
+console.log('franchis', swU);
 
 // ---------- Écriture ----------
 const parts = [];
@@ -459,12 +537,15 @@ bld.forEach((b, i) => bArr.set([b.u, b.x, b.z, b.w, b.d, b.ang, b.h, b.kind + b.
 const index = [
   add('track', trackArr), add('profile', prof), add('relief', relief), add('land', land),
   add('water', new Float32Array(waterTris)), add('buildings', bArr),
-  add('sidings', new Float32Array(segs)), add('platforms', new Float32Array(platTris)),
+  add('voies', new Float32Array(voiesPts)), add('voiesIdx', new Int32Array(voiesIdx)), add('voie2', voie2),
+  add('mats', new Float32Array(cat.mats)), add('poutres', new Float32Array(cat.poutres)), add('pendules', new Float32Array(cat.pendules)),
+  add('courts', new Float32Array(courts)), add('coeurs', new Float32Array(coeurs)),
 ];
 const head = {
   source: '© les contributeurs OpenStreetMap (ODbL) ; relief SRTM (NASA, domaine public)',
   step: STEP, n: NP, u0: U0, profStep: PROF_STEP, relief: RG, land: LG, classes: CL,
-  stations, limits, crossings: pnU, landmarks, index, switches: swU, platSigns, track2: TRACK2,
+  stations, limits, crossings: pnU, landmarks, index, switches: swU, track2: TRACK2, aiguilles: aigOut, heurtoirs, ponts: ponts1,
+  quais: quais.map((q) => ({ ref: q.ref, gare: q.gare, bords: q.bords, voisins: q.voisins, pts: q.pts.map((p) => p.map((v) => +v.toFixed(2))) })),
   rot: { fe, fn }, origin: { lat: LAT0, lon: LON0 }, sens: RET ? 'retour' : 'aller',
 };
 const BASE = RET ? 'ligne-retour' : 'ligne';

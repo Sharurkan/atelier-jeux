@@ -126,7 +126,7 @@ const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = 
 // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
 const track = createTrack(lineData);
 const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles } });
-if (params.test) { window.__world = world; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
+if (params.test) { window.__world = world; window.__three = three; window.__track = track; window.__ligne = lineData; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
 const cab = createCab({ modele: modeles.cabine });
 // Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
 loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
@@ -232,7 +232,7 @@ function buildRoute() {
     const L = LINE[i];
     const real = lineData.stations.find((s) => s.name === L.name);
     const u = real && real.u != null ? real.u : lineData.u0 + L.km * 1000;
-    r.allStations.push({ u, name: L.name, zone: L.zone, big: !!L.big, side: real?.side || 1, quai: real?.quai || '1', arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: 0, boardT: 0, beeped: false });
+    r.allStations.push({ u, name: L.name, zone: L.zone, big: !!L.big, side: real?.side || 1, quai: real?.quai || '1', quaiId: real?.quaiId ?? -1, arr: 0, dep: 0, waiting: [], waitingCount: 0, departed: false, idx: 0, boardT: 0, beeped: false });
   }
   // gares desservies (choisies au départ) ; les autres se traversent sans arrêt
   r.stations = r.allStations.filter((s) => stops.has(s.name));
@@ -339,6 +339,14 @@ function freePerson() {
   return null;
 }
 
+// Latéral maximal d'un voyageur : le bord arrière du vrai quai, moins 50 cm
+function bordQuai(st, u) {
+  const q = lineData.quais[st.quaiId];
+  const b = q && world.gares.bords(q, u);
+  if (!b) return 2.9;
+  return Math.max(2.1, (st.side > 0 ? b[1] : -b[0]) - 0.5);
+}
+
 function placeWaiting(st) {
   const n = rng.int(6, 22 + game.services * 2);
   st.waitingCount = n;
@@ -349,7 +357,7 @@ function placeWaiting(st) {
     p.on = true;
     p.mode = 'wait';
     p.u = st.u - 4 - rng.range(0, 70);
-    p.lat = 2.9 + rng.range(0, 2.8);
+    p.lat = Math.min(2.9 + rng.range(0, 2.8), bordQuai(st, p.u));
     p.side = st.side || 1;
     p.h = rng.range(0.92, 1.08);
     p.yaw = rng.range(-0.6, 0.6);
@@ -812,6 +820,7 @@ function openDoors(st) {
     p.path = 0;
     p.u = st.u - 8 - i * 4.5;
     p.lat = 1.95;
+    p.fond = Math.min(7, bordQuai(st, p.u));
     p.side = st.side || 1;
     p.h = rng.range(0.92, 1.08);
     p.walk = i * 0.7;
@@ -851,11 +860,12 @@ function updatePeople(dt) {
     } else if (p.mode === 'leave') {
       if (p.path === 0) {
         p.lat += step;
-        if (p.lat >= 3.6) p.path = 1;
+        if (p.lat >= Math.min(3.6, p.fond)) p.path = 1;
       } else {
         p.u += step;
-        p.lat += step * 0.25;
-        if (p.lat > 7) p.on = false;
+        p.lat = Math.min(p.lat + step * 0.25, p.fond);
+        p.reste = (p.reste ?? 14) - step;
+        if (p.reste < 0) { p.on = false; p.reste = undefined; }
       }
     }
   }
