@@ -11,6 +11,7 @@ import { createWorld } from './world.js';
 import { createCab } from './cab.js';
 import { createTrainAudio } from './sounds.js';
 import { loadProps } from './props.js';
+import { loadModeles } from './modeles.js';
 import { createRain } from './rain.js';
 
 // ---------- Réglages (unités SI : m, s, t, kN) ----------
@@ -120,12 +121,13 @@ createTouchControls({
 });
 
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
+const [lineData, modeles] = await Promise.all([loadLine(SENS), loadModeles({ low: isTouch })]);
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
-const lineData = await loadLine(SENS); // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
+// tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
 const track = createTrack(lineData);
-const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch } });
-if (params.test) { window.__world = world; window.__route = () => game.route; }
-const cab = createCab();
+const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles } });
+if (params.test) { window.__world = world; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
+const cab = createCab({ modele: modeles.cabine });
 // Objets 3D de quai (banc, lampadaire, poubelle, horloge, buisson) : chargés en arrière-plan
 loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
 scene.add(cab.group);
@@ -452,6 +454,20 @@ function start() {
     game.stationIdx = dep;
     game.u = R.stations[dep].u;
     game.clock = R.stations[dep].dep - 20;
+    game.look.yaw = params.num('regard', 0);
+  }
+  // ?pos=<m> : n'importe où sur la ligne, à 80 km/h
+  const pos = params.num('pos', -1);
+  if (pos >= 0) {
+    R.stations[0].departed = true;
+    game.stationIdx = Math.max(1, R.stations.findIndex((s) => s.u > pos));
+    for (let i = 1; i < game.stationIdx; i++) R.stations[i].departed = true;
+    game.phase = 'run';
+    game.notch = 0;
+    game.brakeP = 0;
+    game.u = pos;
+    game.v = Math.min(80, limitAt(pos)) / 3.6;
+    game.clock = R.stations[game.stationIdx].arr - 120;
     game.look.yaw = params.num('regard', 0);
   }
   // ?ouvrage=pn|pont&avant=<m> : à <m> mètres du premier passage à niveau / pont, à 80 km/h

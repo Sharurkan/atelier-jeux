@@ -65,27 +65,6 @@ export function carGeometry() {
 }
 export const CAR_COLORS = ['#c9ccd0', '#24282d', '#8a1d1d', '#1f3c6e', '#e9e9e6', '#55606b', '#3e5a3a', '#b0a58f'];
 
-// Voiture de train de voyageurs : longue selon z (26 m), sol au rail (y = 0.72)
-function railcarGeometry() {
-  const L = 26;
-  return merge([
-    box(2.9, 2.9, L, 0, 2.55, 0, '#e7e7e3'),
-    box(2.94, 0.95, L - 2.4, 0, 2.85, 0, '#262c33'),
-    box(2.95, 0.28, L, 0, 1.75, 0, '#2f5d9e'),
-    box(2.5, 0.35, L - 1, 0, 4.15, 0, '#9a9fa4'),
-    box(2.6, 0.5, L - 3, 0, 0.95, 0, '#2a2c2e'),
-    box(2.4, 0.7, 3, 0, 0.95, 8.5, '#17191b'),
-    box(2.4, 0.7, 3, 0, 0.95, -8.5, '#17191b'),
-    box(1.0, 0.25, 1.6, 0, 4.4, 5, '#4d5155'), // équipements de toit
-    ...[1, -1].flatMap((s) => [
-      box(2.9, 1.4, 0.12, 0, 1.7, s * (L / 2 + 0.02), '#f2c230'),
-      box(2.5, 1.05, 0.14, 0, 3.0, s * (L / 2 + 0.03), '#1c2329'),
-      box(0.35, 0.18, 0.16, 0.95, 1.55, s * (L / 2 + 0.05), '#fff6d8'),
-      box(0.35, 0.18, 0.16, -0.95, 1.55, s * (L / 2 + 0.05), '#fff6d8'),
-    ]),
-  ]);
-}
-
 export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };
   const tmpM = new THREE.Matrix4();
@@ -106,10 +85,17 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   // ---------- Train croisé (voie 2, sens inverse) ----------
   const CARS = 4;
   const CAR_L = 26.4;
-  const railcars = new THREE.InstancedMesh(railcarGeometry(), vcMat, CARS);
-  railcars.frustumCulled = false;
-  railcars.count = 0;
-  scene.add(railcars);
+  const TR = opts.modeles.train;
+  // motrice à chaque bout (cabine vers l'extérieur), voitures au milieu
+  const [motrices, voitures] = ['motrice', 'voiture'].map((nom) => {
+    const m = new THREE.InstancedMesh(TR.geo[nom], TR.mat, CARS);
+    m.frustumCulled = false;
+    m.castShadow = !opts.low;
+    m.receiveShadow = true;
+    m.count = 0;
+    scene.add(m);
+    return m;
+  });
   const traffic = { active: false, u: 0, v: 0, cars: 3, wait: opts.croise ? 0 : 25 + rnd() * 50, near: 1e9, horned: false };
   function updateTraffic(dt, camU) {
     const T = traffic;
@@ -129,7 +115,8 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
         T.wait = opts.croise ? 0 : 40 + rnd() * 90;
       }
     }
-    railcars.count = T.active ? T.cars : 0;
+    motrices.count = T.active ? 2 : 0;
+    voitures.count = T.active ? T.cars - 2 : 0;
     T.near = 1e9;
     if (!T.active) return;
     const end = T.u + T.cars * CAR_L;
@@ -137,12 +124,15 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     for (let i = 0; i < T.cars; i++) {
       const cu = T.u + (i + 0.5) * CAR_L;
       track.frame(cu, F);
-      tmpQ.setFromAxisAngle(UP, F.yaw);
+      tmpQ.setFromAxisAngle(UP, F.yaw + (i === 0 ? Math.PI : 0)); // il roule vers nous : la tête est la plus proche
       tmpP.set(F.x + F.rx * TRACK2, 0, F.z + F.rz * TRACK2);
       tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
-      railcars.setMatrixAt(i, tmpM);
+      if (i === 0) motrices.setMatrixAt(0, tmpM);
+      else if (i === T.cars - 1) motrices.setMatrixAt(1, tmpM);
+      else voitures.setMatrixAt(i - 1, tmpM);
     }
-    railcars.instanceMatrix.needsUpdate = true;
+    motrices.instanceMatrix.needsUpdate = true;
+    voitures.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- Ouvrages : positions (passages à niveau, ponts) selon les gares ----------

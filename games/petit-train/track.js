@@ -13,7 +13,18 @@ export async function loadLine(sens = 'aller') {
   const arr = {};
   const T = { Float32Array, Int16Array, Uint8Array };
   for (const e of head.index) arr[e.name] = new T[e.type](bin, e.off, e.len);
+  cimenterie(head.landmarks);
   return { ...head, arr };
+}
+
+// Cimenterie d'Antoing : les deux cheminées voisines à moins de 450 m de la voie (OpenStreetMap). L'usine prend
+// la place de la première ; ses données sont les mêmes dans les deux sens, seules les coordonnées changent.
+function cimenterie(L) {
+  const ch = L.filter((l) => l.type === 'chimney' && Math.abs(l.lat) > 300 && Math.abs(l.lat) < 450);
+  for (const a of ch) {
+    const b = ch.find((o) => o !== a && Math.hypot(o.x - a.x, o.z - a.z) < 250);
+    if (b) { a.type = 'cement'; return; }
+  }
 }
 
 export function createTrack(line) {

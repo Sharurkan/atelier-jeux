@@ -61,20 +61,6 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// Toit à deux pans : base 1 x 1 en y = 0, faîte en y = 1 le long de z
-function prismGeometry() {
-  const v = [
-    -0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, // pignon arrière
-    0.5, 0, 0.5, -0.5, 0, 0.5, 0, 1, 0.5, // pignon avant
-    0.5, 0, -0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0.5, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5, // pan droit
-    -0.5, 0, 0.5, -0.5, 0, -0.5, 0, 1, -0.5, -0.5, 0, 0.5, 0, 1, -0.5, 0, 1, 0.5, // pan gauche
-  ];
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
 export function createWorld({ three, track, line, opts = {} }) {
   const LOC = { u: 0, lat: 0, d: 0 };
   // Qualité : PC = vue plus lointaine et terrain plus grand ; tablette = réglages légers
@@ -97,6 +83,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const UP = new THREE.Vector3(0, 1, 0);
   const tmpQ2 = new THREE.Quaternion();
   const QY90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  const QY180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   const ONE = new THREE.Vector3(1, 1, 1);
 
   // ---------- Ciel physique + environnement (reflets PBR) ----------
@@ -158,8 +145,6 @@ export function createWorld({ three, track, line, opts = {} }) {
     trunk: new THREE.MeshStandardMaterial({ color: '#4b3a2a', roughness: 1 }),
     leaves: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }),
     brick: pbrMaterial('brique', { repeat: [3, 2] }),
-    bigBrick: pbrMaterial('brique', { repeat: [6, 3] }),
-    roof: pbrMaterial('toit', { repeat: [3, 2], side: THREE.DoubleSide }),
     glass: new THREE.MeshStandardMaterial({ color: '#7f97a8', metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.55 }),
     white: new THREE.MeshStandardMaterial({ color: '#f1f1ee', roughness: 0.6 }),
     signalHead: new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.7 }),
@@ -362,7 +347,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   scene.add(terrain);
 
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
-  const regions = createRegions({ scene, track, line });
+  const regions = createRegions({ scene, track, line, modeles: opts.modeles });
   // Relief réel (SRTM) relatif à la voie ; plateforme de la voie à -0.55, raccord en talus ou en tranchée
   function groundHeight(x, z) {
     track.locate(x, z, LOC);
@@ -519,7 +504,6 @@ export function createWorld({ three, track, line, opts = {} }) {
   // ---------- Arbres et maisons ----------
   const forest = createTreeImpostors(WORLD.maxTrees);
   scene.add(forest.mesh);
-  const STATION_ROOF = prismGeometry();
   // Bâtiments réels (OpenStreetMap) : murs, toits à deux pans (maisons, églises), toits plats (halls, immeubles)
   const buildings = (() => {
     const B = line.arr.buildings; // [u, x, z, largeur, profondeur, angle, hauteur, type + remplissage/2]
@@ -527,37 +511,74 @@ export function createWorld({ three, track, line, opts = {} }) {
     const MAXB = opts.low ? 1600 : WORLD.maxHouses;
     const lat = new Float32Array(NB);
     const skip = new Uint8Array(NB);
-    const lm = line.landmarks.filter((l) => l.type === 'cathedral' || l.type === 'belfry');
+    const lm = line.landmarks.filter((l) => ['cathedral', 'belfry', 'cement'].includes(l.type));
     for (let i = 0; i < NB; i++) {
       track.locate(B[i * 8 + 1], B[i * 8 + 2], LOC);
       lat[i] = LOC.lat;
-      for (const l of lm) if (Math.hypot(B[i * 8 + 1] - l.x, B[i * 8 + 2] - l.z) < (l.type === 'cathedral' ? 75 : 30)) skip[i] = 1;
+      for (const l of lm) if (Math.hypot(B[i * 8 + 1] - l.x, B[i * 8 + 2] - l.z) < ({ cathedral: 75, cement: 80 }[l.type] || 30)) skip[i] = 1;
     }
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const walls = new THREE.InstancedMesh(box, M.brick, MAXB);
+    // Texture à l'échelle réelle sur les grands bâtiments, quelle que soit la taille de l'instance (tuile : m)
+    const alEchelle = (mat, calcul) => {
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+          vec3 tailleI = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
+          vec2 faceI = abs( normal.x ) > 0.5 ? tailleI.zy : tailleI.xy;
+          vec2 uvI = ${calcul};
+          #ifdef USE_MAP
+            vMapUv = uvI;
+          #endif
+          #ifdef USE_NORMALMAP
+            vNormalMapUv = uvI;
+          #endif
+          #ifdef USE_ROUGHNESSMAP
+            vRoughnessMapUv = uvI;
+          #endif
+          #ifdef USE_METALNESSMAP
+            vMetalnessMapUv = uvI;
+          #endif
+          #ifdef USE_AOMAP
+            vAoMapUv = uvI;
+          #endif`);
+      };
+      mat.customProgramCacheKey = () => calcul;
+      return mat;
+    };
+    const walls = new THREE.InstancedMesh(box, alEchelle(M.brick.clone(), 'uv * faceI / 2.2'), MAXB);
     const halls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0.25 }), MAXB);
-    const roofs = new THREE.InstancedMesh(prismGeometry(), M.roof, MAXB);
+    // maisons, garages, églises : modèles Blender (faîte selon z), [géométrie, largeur, hauteur du mur, longueur]
+    const MG = opts.modeles.maisons.geo;
+    const VAR = {
+      a: ['maison_a', 6, 7.2, 10], b: ['maison_b', 7, 7.2, 11], c: ['maison_c', 5.6, 7.2, 9], d: ['maison_d', 9, 7.2, 14],
+      rang: ['maison_rang', 7, 7.2, 22], garage: ['garage', 3.5, 2.6, 6], eglise: ['eglise', 10, 8, 24],
+    };
+    const maisons = Object.values(VAR).map((v, k) => {
+      const m = new THREE.InstancedMesh(MG[v[0]], opts.modeles.maisons.mat, k > 5 ? 60 : MAXB);
+      v.push(m);
+      return m;
+    });
+    // nuances de brique et de tuile, propres à chaque maison
+    const TONS = ['#ffffff', '#f3e6da', '#e2d5c8', '#fff6ec', '#d9cfc8', '#f0dccf', '#cfc9c4'].map((c) => new THREE.Color(c));
     const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 1).translate(0, 0.175, 0), new THREE.MeshStandardMaterial({ color: '#4a4b4d', roughness: 0.95 }), MAXB);
+    const facadeTex = facadeTexture();
+    facadeTex.wrapS = THREE.RepeatWrapping;
     const facadeGeo = mergeGeometries([
       new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2).translate(0.505, 0.5, 0),
       new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(-0.505, 0.5, 0),
       new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0.505),
       new THREE.PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, -0.505),
     ]);
-    const facades = new THREE.InstancedMesh(facadeGeo, new THREE.MeshStandardMaterial({ map: facadeTexture(), alphaTest: 0.5, roughness: 0.4, metalness: 0.1 }), MAXB);
-    const chimneys = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 2.2, 0.7).translate(0, 1.1, 0), M.brick, MAXB);
+    const facades = new THREE.InstancedMesh(facadeGeo, alEchelle(new THREE.MeshStandardMaterial({ map: facadeTex, alphaTest: 0.5, roughness: 0.4, metalness: 0.1 }), 'vec2( uv.x * max( 1.0, floor( faceI.x / 11.0 + 0.5 ) ), uv.y )'), MAXB);
     const BRICKS = ['#ffffff', '#f2d6c4', '#d9b8a0', '#ffffff', '#f6efe6', '#c99c84', '#e8e0d4'].map((c) => new THREE.Color(c));
-    const ROOFS = ['#ffffff', '#5a5f66', '#ffffff', '#8a5a48', '#4a4d52'].map((c) => new THREE.Color(c));
     const HALLS = ['#c9ccc8', '#a9b0b4', '#d8d2c0', '#8f9aa0', '#b8b0a0', '#9aa49a'].map((c) => new THREE.Color(c));
     for (let i = 0; i < MAXB; i++) {
       walls.setColorAt(i, BRICKS[i % BRICKS.length]);
-      roofs.setColorAt(i, ROOFS[(i * 7) % ROOFS.length]);
       halls.setColorAt(i, HALLS[(i * 5) % HALLS.length]);
     }
-    const all = [walls, halls, roofs, caps, facades, chimneys];
+    const all = [walls, halls, caps, facades, ...maisons];
     for (const m of all) {
       m.frustumCulled = false;
-      m.castShadow = m !== facades && m !== chimneys;
+      m.castShadow = m !== facades;
       m.receiveShadow = true;
       m.count = 0;
       scene.add(m);
@@ -568,9 +589,10 @@ export function createWorld({ three, track, line, opts = {} }) {
       while (lo < hi) { const mid = (lo + hi) >> 1; if (B[mid * 8] < v) lo = mid + 1; else hi = mid; }
       return lo;
     }
-    const n = { w: 0, h: 0, r: 0, c: 0, f: 0, k: 0 };
+    const n = { w: 0, h: 0, c: 0, f: 0, m: 0 };
     function update(camU, stations) {
-      n.w = n.h = n.r = n.c = n.f = n.k = 0;
+      n.w = n.h = n.c = n.f = n.m = 0;
+      for (const m of maisons) m.count = 0;
       const i0 = first(camU - 160);
       const i1 = first(camU + WORLD.buildAhead);
       for (let pass = 0; pass < 2; pass++) {
@@ -578,7 +600,7 @@ export function createWorld({ three, track, line, opts = {} }) {
           if (skip[i]) continue;
           const al = Math.abs(lat[i]);
           if ((pass === 0) !== (al < 260)) continue;
-          if (n.w + n.h >= MAXB) break;
+          if (n.w + n.h + n.m >= MAXB) break;
           const u = B[i * 8];
           if (al < 12) continue;
           if (al < 30 && stations.some((s) => u > s - 260 && u < s + 80)) continue;
@@ -591,35 +613,40 @@ export function createWorld({ three, track, line, opts = {} }) {
           const hh = B[i * 8 + 6];
           const y = groundHeight(x, z) - 0.4;
           tmpQ.setFromAxisAngle(UP, -B[i * 8 + 5]);
-          const big = kind === 2 || kind === 5 || w * dep > 450;
+          const big = kind === 2 || kind === 5 || w * dep > 450 || (hh > 12 && kind !== 3);
           if (kind === 2) {
             halls.setMatrixAt(n.h++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
             caps.setMatrixAt(n.c++, tmpM.compose(tmpP.set(x, y + hh, z), tmpQ, tmpS.set(w * 1.01, 1, dep * 1.01)));
             continue;
           }
-          walls.setMatrixAt(n.w++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
-          if (w < 26 && dep < 26 && kind !== 3) facades.setMatrixAt(n.f++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
-          if (big || kind === 4) {
+          if (big) {
+            walls.setMatrixAt(n.w++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
+            facades.setMatrixAt(n.f++, tmpM);
             caps.setMatrixAt(n.c++, tmpM.compose(tmpP.set(x, y + hh, z), tmpQ, tmpS.set(w * 1.01, 1, dep * 1.01)));
             continue;
           }
-          // toit à deux pans, faîte dans le sens de la plus grande longueur
+          // modèle choisi selon les proportions réelles, faîte dans le sens de la plus grande longueur
           const along = w > dep;
-          const rq = along ? tmpQ2.copy(tmpQ).multiply(QY90) : tmpQ;
           const rw = along ? dep : w;
           const rd = along ? w : dep;
-          const rh = kind === 3 ? rw * 0.9 : Math.min(4.2, rw * 0.42);
-          roofs.setMatrixAt(n.r++, tmpM.compose(tmpP.set(x, y + hh, z), rq, tmpS.set(rw * 1.06, rh, rd * 1.04)));
-          if (kind === 0 && hash2(i, 7) < 0.7) {
-            tmpP.set((hash2(i, 3) - 0.5) * rw * 0.5, hh + rh * 0.45, rd * 0.3).applyQuaternion(rq);
-            chimneys.setMatrixAt(n.k++, tmpM.compose(tmpP.set(x + tmpP.x, y + tmpP.y, z + tmpP.z), rq, ONE));
-          }
+          const h = hash2(i, 7);
+          const V = kind === 3 && rw > 6 ? VAR.eglise : kind === 4 || rw < 3.6 ? VAR.garage
+            : rd / rw > 2.1 ? VAR.rang : rw > 8 ? VAR.d : h < 0.4 ? VAR.a : h < 0.7 ? VAR.b : VAR.c;
+          const m = V[4];
+          if (m.count >= m.instanceMatrix.count) continue;
+          const rq = tmpQ2.copy(tmpQ);
+          if (along) rq.multiply(QY90);
+          if (hash2(i, 3) < 0.5) rq.multiply(QY180);
+          m.setMatrixAt(m.count, tmpM.compose(tmpP.set(x, y, z), rq, tmpS.set(rw / V[1], kind === 3 ? Math.min(hh / V[2], (rw / V[1]) * 1.4) : hh / V[2], rd / V[3])));
+          m.setColorAt(m.count++, TONS[Math.floor(hash2(i, 5) * TONS.length)]);
+          n.m++;
         }
       }
-      walls.count = n.w; halls.count = n.h; roofs.count = n.r; caps.count = n.c; facades.count = n.f; chimneys.count = n.k;
+      walls.count = n.w; halls.count = n.h; caps.count = n.c; facades.count = n.f;
+      for (const m of maisons) if (m.instanceColor) m.instanceColor.needsUpdate = true;
       for (const m of all) m.instanceMatrix.needsUpdate = true;
     }
-    return { update, count: () => n.w + n.h };
+    return { update, count: () => n.w + n.h + n.m };
   })();
 
   // Eau réelle (canal Nimy-Blaton, Haine, étangs, Escaut) : un seul maillage, préparé hors ligne
@@ -793,7 +820,6 @@ export function createWorld({ three, track, line, opts = {} }) {
     marker: new THREE.PlaneGeometry(0.5, 0.7),
     clock: new THREE.CircleGeometry(0.35, 24),
     hand: new THREE.BoxGeometry(0.03, 0.26, 0.01).translate(0, 0.12, 0),
-    building: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   };
   const markerTex = plateTexture('ARRÊT', { w: 128, h: 180, bg: '#f2f2ee', fg: '#111', font: 'bold 34px Arial, sans-serif', border: '#111' }).tex;
 
@@ -872,13 +898,12 @@ export function createWorld({ three, track, line, opts = {} }) {
     clock.add(cpost, face, back, hHand, mHand);
     g.add(clock);
     // bâtiment de gare
-    const building = new THREE.Mesh(shelterGeo.building, M.bigBrick);
+    const building = new THREE.Mesh(opts.modeles.maisons.geo.gare, opts.modeles.maisons.mat);
     building.castShadow = true;
-    const broof = new THREE.Mesh(STATION_ROOF, M.roof);
-    g.add(building, broof);
+    g.add(building);
     g.visible = false;
     scene.add(g);
-    return { group: g, top, edge, top2, edge2, signTex, parts, marker, clock, clockFace: face, clockBack: back, hHand, mHand, building, broof, ref: null };
+    return { group: g, top, edge, top2, edge2, signTex, parts, marker, clock, clockFace: face, clockBack: back, hHand, mHand, building, ref: null };
   });
 
   // Place un objet à (u, latéral, hauteur), tourné face au train si `face`
@@ -908,10 +933,13 @@ export function createWorld({ three, track, line, opts = {} }) {
     // le panneau est vu depuis la voie : face au côté gauche (rotation de 90°)
     place(view.marker, st.u, 2.4, 1.45);
     place(view.clock, st.u - 70, 5.6, 1.45);
-    place(view.building, st.u - 80, 16);
-    view.building.scale.set(14, 7.5, 32);
-    place(view.broof, st.u - 80, 16, 7.5);
-    view.broof.scale.set(15, 4, 34);
+    // Mons : la passerelle sert de gare ; Tournai : grande gare ; ailleurs : gare de village
+    const grande = st.name === 'Tournai';
+    const fam = grande ? opts.modeles.monuments : opts.modeles.maisons;
+    view.building.geometry = grande ? fam.geo.gare_tournai : fam.geo.gare;
+    view.building.material = fam.mat;
+    view.building.userData.absent = st.name === 'Mons';
+    place(view.building, st.u - 80, grande ? 18.4 : 13.6);
     const t = view.signTex;
     t.ctx.fillStyle = '#1d3a6e';
     t.ctx.fillRect(0, 0, 512, 112);
@@ -937,6 +965,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     view.group.updateMatrixWorld(true);
     const byMat = new Map();
     for (const o of view.originals) {
+      if (o.userData.absent) { o.visible = false; continue; }
       o.visible = true;
       o.updateWorldMatrix(true, false);
       if (!byMat.has(o.material)) byMat.set(o.material, []);

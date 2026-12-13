@@ -53,7 +53,16 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 - Aiguillages, plusieurs lignes, nuit et météo, voyageurs détaillés, vue extérieure.
 
 ## Assets externes
-Aucun (tout est procédural).
+Textures et objets de quai Poly Haven (CC0), tracé et bâtiments OpenStreetMap (ODbL), relief SRTM : voir `assets/CREDITS.txt`.
+
+## Modèles Blender
+Fabriqués par les scripts Python de `blender/` (relance : `powershell -File blender/lancer.ps1 cabine|monuments|maisons|train`, bridé à 25 % du processeur). Détails cuits dans un atlas par famille (couleur avec ombres douces et saleté, relief, rugosité / métal).
+- `cabine` : pupitre, instruments, parois, siège, manipulateur, essuie-glaces (33 000 triangles)
+- `monuments` : cathédrale de Tournai (5 clochers), beffroi et passerelle de Mons, gare de Tournai, chevalement, cimenterie d'Antoing, cheminée
+- `maisons` : 5 maisons belges, garage, église, gare de village (10 à 58 triangles, instanciées sur les bâtiments réels, variante choisie selon leurs proportions)
+- `train` : motrice et voiture des trains croisés
+- Tablette (écran tactile) : pas de carte de relief sur le décor, moins de bâtiments. Modèles assez légers pour se passer de versions « loin ».
+- Essais : `?test&pos=<m>&regard=<rad>` place le train n'importe où. En capture headless, une plaque brune peut traverser la cabine : bug du rendu logiciel, absent sur une vraie carte graphique.
 
 ## Avancement
 > Coché au fur et à mesure. `/suite` (ou « on en est où ? ») lit cette liste et propose l'étape suivante.
@@ -76,3 +85,4 @@ Aucun (tout est procédural).
 | 2026-12-10 | Bryan | Reprendre le vrai décor et le vrai tracé de Mons – Tournai | Tracé, gares, relief, bâtiments, eau et bois réels (OpenStreetMap, SRTM) ; qualité haute sur PC |
 | 2026-12-10 | Bryan | Toutes les voies des gares, la vraie voie d'arrêt, choisir ses arrêts | Voies et quais OSM numérotés, voie d'arrêt la plus fréquente (iRail), circulation à gauche, aiguillages à 40, écran de choix des arrêts (P, L, IC, perso) |
 | 2026-12-10 | Bryan | Sens Tournai → Mons | Choix du sens au départ : autre voie, quais réels de ce sens (iRail), données refaites dans ce sens |
+| 2026-12-13 | Bryan | Modèles Blender pour la cabine, les monuments, les maisons et les trains | Scripts `blender/`, 4 atlas, qualité PC / tablette |

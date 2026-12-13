@@ -18,26 +18,10 @@ function quad(a, b, c, d) {
   return g;
 }
 
-// Boîte entre deux points (montants, traverses)
-function beam(p0, p1, w, d, mat) {
-  const a = new THREE.Vector3(...p0);
-  const b = new THREE.Vector3(...p1);
-  const len = a.distanceTo(b);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, d), mat);
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return m;
-}
-
-export function createCab({ livery = '#1f5fa8' } = {}) {
+export function createCab({ livery = '#1f5fa8', modele }) {
   const group = new THREE.Group();
   const M = {
-    shell: new THREE.MeshStandardMaterial({ color: '#c5c8cb', roughness: 0.75 }),
-    trim: new THREE.MeshStandardMaterial({ color: '#3a3e44', roughness: 0.6 }),
-    desk: new THREE.MeshStandardMaterial({ color: '#2b2f34', roughness: 0.55 }),
-    floor: new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.95 }),
     rubber: new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.9 }),
-    metal: new THREE.MeshStandardMaterial({ color: '#9aa0a6', metalness: 0.8, roughness: 0.3 }),
     needle: new THREE.MeshBasicMaterial({ color: '#ff5a1f' }),
     livery: new THREE.MeshStandardMaterial({ color: livery, metalness: 0.3, roughness: 0.35 }),
     white: new THREE.MeshStandardMaterial({ color: '#eceeef', metalness: 0.2, roughness: 0.4 }),
@@ -51,36 +35,15 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
     dirt: new THREE.MeshBasicMaterial({ map: dirtTexture(), transparent: true, depthWrite: false, opacity: 0.55 }),
   };
 
-  // ---------- Coque intérieure ----------
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.06, 2.6), M.floor);
-  floor.position.set(0, 1.3, 0.55);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.08, 2.1), M.shell);
-  ceiling.position.set(0, 3.36, 0.8);
-  const ceilLight = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.4), new THREE.MeshBasicMaterial({ color: '#fdfbf4' }));
-  ceilLight.position.set(0, 3.31, 1.0);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.1, 0.06), M.shell);
-  back.position.set(0, 2.33, 1.85);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.9, 0.02), M.trim);
-  door.position.set(0.6, 2.25, 1.81);
-  group.add(floor, ceiling, ceilLight, back, door);
-
-  // Parois latérales avec fenêtre (4 morceaux autour de l'ouverture)
-  for (const sx of [-1, 1]) {
-    const x = sx * 1.45;
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 2.5), M.shell);
-    lower.position.set(x, 1.75, 0.6);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 2.5), M.shell);
-    upper.position.set(x, 3.2, 0.6);
-    const rear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.9), M.shell);
-    rear.position.set(x, 2.6, 1.4);
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), M.sideGlass);
-    win.position.set(x, 2.62, 0.2);
-    win.rotation.y = sx * Math.PI / 2;
-    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 1.6), M.rubber);
-    frameTop.position.set(x, 3.06, 0.2);
-    const frameBot = frameTop.clone();
-    frameBot.position.y = 2.18;
-    group.add(lower, upper, rear, win, frameTop, frameBot);
+  // ---------- Intérieur : modèle Blender (blender/cabine.py), pièces fixes d'un seul tenant ----------
+  const inter = modele.mat;
+  group.add(new THREE.Mesh(modele.geo.cabine, inter));
+  const ceilLight = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.012, 0.4), new THREE.MeshBasicMaterial({ color: '#fdfbf4' }));
+  ceilLight.position.set(0, 3.322, 1.0);
+  group.add(ceilLight);
+  for (const sx of [-1, 1]) { // vitres latérales, glissées dans l'épaisseur de la paroi
+    const p = [[2.16, -0.38], [2.16, 1.05], [3.08, 1.2], [3.08, -0.02]].map(([y, z]) => [sx * 1.465, y, z]);
+    group.add(new THREE.Mesh(sx < 0 ? quad(p[1], p[0], p[3], p[2]) : quad(...p), M.sideGlass));
   }
 
   // ---------- Pare-brise ----------
@@ -98,21 +61,6 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
   const reflet = new THREE.Mesh(quad(off2(bl), off2(br), off2(tr), off2(tl)), M.reflet);
   reflet.renderOrder = 4;
   group.add(glass, dirt, reflet);
-  // montants (A), traverse haute, joint bas, montant de séparation des côtés
-  group.add(
-    beam([-1.42, 2.05, -0.66], [-1.26, 3.28, -0.08], 0.2, 0.14, M.trim),
-    beam([1.42, 2.05, -0.66], [1.26, 3.28, -0.08], 0.2, 0.14, M.trim),
-    beam([-1.3, 3.27, -0.08], [1.3, 3.27, -0.08], 0.16, 0.14, M.trim),
-    beam([-1.4, 2.1, -0.64], [1.4, 2.1, -0.64], 0.06, 0.1, M.rubber),
-    beam([-1.45, 2.05, -0.62], [-1.45, 3.3, 0.0], 0.06, 0.4, M.shell),
-    beam([1.45, 2.05, -0.62], [1.45, 3.3, 0.0], 0.06, 0.4, M.shell),
-  );
-  // pare-soleil relevé
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.28), new THREE.MeshStandardMaterial({ color: '#2d3a2f', roughness: 0.4, transparent: true, opacity: 0.85 }));
-  visor.position.set(-0.45, 3.22, 0.08);
-  visor.rotation.x = 0.15;
-  group.add(visor);
-
   // ---------- Capot visible sous le pare-brise ----------
   const hood = new THREE.Mesh(quad([-1.4, 1.62, -1.75], [1.4, 1.62, -1.75], [1.42, 2.06, -0.66], [-1.42, 2.06, -0.66]), M.white);
   const stripe = new THREE.Mesh(quad([-1.41, 1.7, -1.55], [1.41, 1.7, -1.55], [1.41, 1.82, -1.25], [-1.41, 1.82, -1.25]), M.livery);
@@ -130,10 +78,7 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
     base.quaternion.setFromRotationMatrix(basis);
     base.position.set(px, W_BOTTOM.y + 0.04, W_BOTTOM.z - 0.03).addScaledVector(normal, -0.03);
     const arm = new THREE.Group();
-    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.85, 0.014).translate(0, 0.425, 0), M.rubber);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.7, 0.02).translate(0, 0.5, -0.012), M.rubber);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10).rotateX(Math.PI / 2), M.rubber);
-    arm.add(rod, blade, hub);
+    arm.add(new THREE.Mesh(modele.geo.essuie, inter));
     base.add(arm);
     group.add(base);
     wipers.push(arm);
@@ -200,12 +145,6 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
   }
 
   // ---------- Pupitre ----------
-  const deskBody = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.62, 0.8), M.desk);
-  deskBody.position.set(0, 1.62, -0.2);
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.06, 0.32), M.desk);
-  sill.position.set(0, 2.08, -0.5);
-  group.add(deskBody, sill);
-
   // Plan incliné des instruments (local : x droite, y vers le pare-brise, z vers le conducteur)
   const panel = new THREE.Group();
   panel.position.set(0, 2.0, -0.08);
@@ -214,22 +153,21 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
   const PW = 2.7;
   const PH = 0.72;
   const panelCanvas = document.createElement('canvas');
-  panelCanvas.width = 1024;
-  panelCanvas.height = 274;
+  panelCanvas.width = 2048;
+  panelCanvas.height = 548;
   const pc = panelCanvas.getContext('2d');
+  pc.scale(2, 2);
   const panelTex = new THREE.CanvasTexture(panelCanvas);
   panelTex.colorSpace = THREE.SRGBColorSpace;
   panelTex.anisotropy = 4;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.6 }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.6, transparent: true, depthWrite: false }));
+  face.position.z = -0.009; // inscriptions posées sur le pupitre
   panel.add(face);
   const toCanvas = (x, y) => [((x + PW / 2) / PW) * 1024, ((PH / 2 - y) / PH) * 274];
 
   function drawPanelBase() {
-    pc.fillStyle = '#25292e';
-    pc.fillRect(0, 0, 1024, 274);
-    pc.fillStyle = '#1c1f23';
-    pc.fillRect(0, 0, 1024, 18);
-    pc.fillStyle = '#9aa1a8';
+    pc.clearRect(0, 0, 1024, 274);
+    pc.fillStyle = '#c3c9ce';
     pc.font = '10px Arial, sans-serif';
     pc.textAlign = 'center';
     const label = (t, x, y) => {
@@ -268,15 +206,14 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
   // Cadrans
   function dial(x, y, r, opts) {
     const g = new THREE.Group();
-    g.position.set(x, y, 0.004);
+    g.position.set(x, y, -0.007);
     const faceM = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ map: dialTexture(opts) }));
-    const bezel = new THREE.Mesh(new THREE.RingGeometry(r, r * 1.1, 40), M.metal);
     const needle = new THREE.Mesh(new THREE.BoxGeometry(r * 0.06, r * 0.82, 0.002).translate(0, r * 0.36, 0.004), M.needle);
     const cap = new THREE.Mesh(new THREE.CircleGeometry(r * 0.09, 16), M.rubber);
     cap.position.z = 0.007;
     const cover = new THREE.Mesh(new THREE.CircleGeometry(r * 1.02, 40), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.06, roughness: 0.05, depthWrite: false }));
     cover.position.z = 0.012;
-    g.add(faceM, bezel, needle, cap, cover);
+    g.add(faceM, needle, cap, cover);
     panel.add(g);
     return { needle, max: opts.max };
   }
@@ -307,7 +244,7 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
     L.on = new THREE.Color(L.color);
     L.off = new THREE.Color('#202326');
     const m = new THREE.Mesh(lightGeo, L.mat);
-    m.position.set(L.x, 0.27, 0.005);
+    m.position.set(L.x, 0.27, -0.004);
     panel.add(m);
   }
   drawPanelBase();
@@ -320,18 +257,13 @@ export function createCab({ livery = '#1f5fa8' } = {}) {
   const screenTex = new THREE.CanvasTexture(screenCanvas);
   screenTex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.25), new THREE.MeshBasicMaterial({ map: screenTex }));
-  screen.position.set(0.32, 0.04, 0.005);
-  const screenFrame = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.29), M.rubber);
-  screenFrame.position.set(0.32, 0.04, 0.003);
-  panel.add(screenFrame, screen);
+  screen.position.set(0.32, 0.04, -0.006);
+  panel.add(screen);
 
   // Manipulateur traction / frein
   const leverPivot = new THREE.Group();
-  leverPivot.position.set(-0.9, 0, 0.02);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 8).rotateX(Math.PI / 2).translate(0, 0, 0.08), M.metal);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 12).rotateZ(Math.PI / 2), M.rubber);
-  grip.position.set(0, 0, 0.17);
-  leverPivot.add(shaft, grip);
+  leverPivot.position.set(-0.9, 0, 0);
+  leverPivot.add(new THREE.Mesh(modele.geo.manipulateur, inter));
   panel.add(leverPivot);
   // Boutons
   const hornBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2b6cd8', roughness: 0.4 }));

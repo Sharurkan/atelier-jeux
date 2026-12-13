@@ -4,8 +4,7 @@
 // Le relief, l'eau, les bois et les bâtiments sont réels (OpenStreetMap, SRTM : voir track.js et world.js) ;
 // ce module place les repères (cathédrale, beffroi, passerelle, cheminées, chevalements) à leurs vraies positions.
 import { THREE } from '@kit/three.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cyl, merge } from './decor.js';
+import { box, merge } from './decor.js';
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -17,123 +16,7 @@ function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const lerp = (a, b, t) => a + (b - a) * t;
 
-// Géométrie colorée (couleurs de sommets) à partir d'une géométrie quelconque
-function paint(g, color) {
-  g = g.index ? g.toNonIndexed() : g;
-  if (g.attributes.uv) g.deleteAttribute('uv');
-  const c = new THREE.Color(color);
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
-const spire = (r, h, x, y, z, color) => paint(new THREE.ConeGeometry(r, h, 4).rotateY(Math.PI / 4).translate(x, y + h / 2, z), color);
-// Toit à deux pans (faîte selon x), posé en y
-function gable(len, w, h, x, y, z, color) {
-  const s = Math.hypot(w / 2, h);
-  const a = Math.atan2(h, w / 2);
-  return merge([
-    box(len, 0.5, s, x, y + h / 2, z - w / 4, color, a),
-    box(len, 0.5, s, x, y + h / 2, z + w / 4, color, -a),
-  ]);
-}
-
-// ---------- Modèles des repères (repère local : x = long du bâtiment, y = haut) ----------
-const STONE = '#8f8a7e';
-const SLATE = '#434a54';
-function cathedralGeometry() {
-  const p = [
-    box(72, 24, 22, -44, 12, 0, STONE), gable(72, 22, 9, -44, 24, 0, SLATE), // nef romane
-    box(24, 27, 64, 0, 13.5, 0, STONE), gable(64, 24, 10, 0, 27, 0, SLATE).rotateY(Math.PI / 2), // transept
-    box(52, 33, 28, 38, 16.5, 0, '#9a958a'), gable(52, 28, 11, 38, 33, 0, SLATE), // chœur gothique
-    paint(new THREE.CylinderGeometry(14, 14, 33, 12, 1, false, 0, Math.PI).rotateY(-Math.PI / 2).translate(64, 16.5, 0), '#9a958a'),
-  ];
-  // quatre clochers aux angles du transept + tour lanterne au centre
-  for (const [x, z] of [[-13, -21], [13, -21], [-13, 21], [13, 21]]) {
-    p.push(box(11, 58, 11, x, 29, z, STONE), spire(8.4, 26, x, 58, z, SLATE));
-    for (const y of [20, 34, 46]) p.push(box(11.4, 0.8, 11.4, x, y, z, '#77736a'));
-  }
-  p.push(box(16, 60, 16, 0, 30, 0, STONE), spire(11.5, 25, 0, 60, 0, SLATE));
-  // contreforts du chœur
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) p.push(box(2.2, 26, 3, 18 + i * 10, 13, s * 15, '#86817a'));
-  return merge(p);
-}
-function belfryGeometry() {
-  return merge([
-    box(15, 40, 15, 0, 20, 0, '#9b917e'),
-    box(16, 1.2, 16, 0, 40, 0, '#857c6b'),
-    box(12, 18, 12, 0, 49.5, 0, '#a39985'),
-    box(13, 1, 13, 0, 58.8, 0, '#857c6b'),
-    cyl(5.6, 6.2, 12, 0, 65, 0, '#a39985', 8),
-    paint(new THREE.SphereGeometry(6.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 71, 0), '#55705e'), // dôme en cuivre
-    cyl(1.8, 2.2, 6, 0, 79, 0, '#55705e', 8),
-    paint(new THREE.SphereGeometry(2.4, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 82, 0), '#55705e'),
-    cyl(0.25, 0.25, 4, 0, 86, 0, '#2f3a32', 6),
-    // quatre clochetons d'angle
-    ...[[-5, -5], [5, -5], [-5, 5], [5, 5]].flatMap(([x, z]) => [cyl(1.2, 1.2, 5, x, 61.5, z, '#a39985', 6), paint(new THREE.SphereGeometry(1.4, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, 64, z), '#55705e')]),
-  ]);
-}
-// Passerelle blanche de la gare de Mons (x = en travers des voies, z = le long de la voie)
-function footbridgeGeometry() {
-  const W = '#f3f3f0';
-  const p = [
-    box(64, 1.4, 11, -3, 9.2, 0, W), // tablier
-    box(64, 2.6, 0.3, -3, 11.2, 5.4, '#9fb6c2'), // vitrages
-    box(64, 2.6, 0.3, -3, 11.2, -5.4, '#9fb6c2'),
-  ];
-  // côtes blanches en arc au-dessus de la galerie
-  for (let i = 0; i <= 14; i++) {
-    const x = -34 + i * 4.4;
-    const n = 7;
-    for (let k = 0; k < n; k++) {
-      const a0 = Math.PI * (k / n);
-      const a1 = Math.PI * ((k + 1) / n);
-      const z0 = Math.cos(a0) * 6.2;
-      const z1 = Math.cos(a1) * 6.2;
-      const y0 = 10 + Math.sin(a0) * 6.5;
-      const y1 = 10 + Math.sin(a1) * 6.5;
-      const len = Math.hypot(z1 - z0, y1 - y0);
-      p.push(box(0.45, 0.5, len, x, (y0 + y1) / 2, (z0 + z1) / 2, W, -Math.atan2(y1 - y0, z1 - z0)));
-    }
-  }
-  // poteaux en V hors des voies
-  for (const x of [-30, -16, 12, 26]) for (const s of [-1, 1]) p.push(box(0.6, 9.6, 0.6, x + s * 1.2, 4.6, 0, W, 0, 0, s * 0.14));
-  // escaliers vers les quais
-  p.push(box(3, 0.6, 16, 10.5, 5, 9, '#d8d8d4', -0.55));
-  return merge(p);
-}
-function headframeGeometry() {
-  const R = '#5c2b21';
-  const p = [];
-  const H = 32;
-  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) p.push(box(0.6, H, 0.6, x * 0.75, H / 2, z * 0.75, R, z * 0.03, 0, -x * 0.03));
-  for (let y = 4; y < H; y += 5) p.push(box(5.2, 0.35, 0.35, 0, y, -2.3, R), box(5.2, 0.35, 0.35, 0, y, 2.3, R), box(0.35, 0.35, 5.2, -2.3, y, 0, R), box(0.35, 0.35, 5.2, 2.3, y, 0, R));
-  p.push(box(7, 1.2, 7, 0, H, 0, R));
-  for (const z of [-1.2, 1.2]) p.push(paint(new THREE.TorusGeometry(3.4, 0.25, 6, 18).translate(0, H + 3.4, z), '#3b2a24'));
-  // jambe de force inclinée
-  p.push(box(0.9, 38, 0.9, 13, 16, 0, R, 0, 0, 0.62), box(0.9, 38, 0.9, 13, 16, 3, R, 0, 0, 0.62));
-  // bâtiment des machines en brique
-  p.push(box(16, 10, 12, 24, 5, 0, '#8a4a36'), gable(16, 12, 4, 24, 10, 0, '#5b4038'));
-  return merge(p);
-}
-function cementGeometry() {
-  const C = '#bdb9ae';
-  const p = [];
-  for (let i = 0; i < 4; i++) p.push(cyl(6, 6, 38, -30 + i * 13, 19, -22, '#c8c4ba', 14), cyl(6.2, 6.2, 1.5, -30 + i * 13, 38.5, -22, '#a29e94', 14));
-  p.push(box(18, 64, 18, 20, 32, 0, C), box(20, 3, 20, 20, 64, 0, '#a6a297'));
-  p.push(cyl(2.4, 3.4, 108, 42, 54, -18, '#d6d3cb', 10), cyl(2.45, 2.45, 6, 42, 104, -18, '#b8332a', 10));
-  p.push(paint(new THREE.CylinderGeometry(2.8, 2.8, 72, 10).rotateZ(Math.PI / 2 - 0.05).translate(-14, 5, 14), '#7d7a73'));
-  p.push(box(96, 18, 28, -10, 9, 34, '#9c998f'), gable(96, 28, 5, -10, 18, 34, '#7f7c74'));
-  p.push(box(70, 1.6, 2.4, -35, 20, -8, '#8a877f', 0, 0.3, 0.42));
-  return merge(p);
-}
 function bargeGeometry() {
   return merge([
     box(6.4, 2.2, 36, 0, 0.5, 0, '#22262b'), // coque (x = largeur, z = longueur)
@@ -145,13 +28,7 @@ function bargeGeometry() {
   ]);
 }
 
-// Cheminée d'usine en brique : hauteur 1 (mise à l'échelle), base 3.2 m
-function chimneyGeometry() {
-  const g = new THREE.CylinderGeometry(1.0, 1.6, 1, 14, 1).translate(0, 0.5, 0);
-  return paint(g, '#8a4a36');
-}
-
-export function createRegions({ scene, track, line }) {
+export function createRegions({ scene, track, line, modeles }) {
   const tmpM = new THREE.Matrix4();
   const tmpQ = new THREE.Quaternion();
   const tmpP = new THREE.Vector3();
@@ -159,7 +36,6 @@ export function createRegions({ scene, track, line }) {
   const tmpS = new THREE.Vector3(1, 1, 1);
   const UP = new THREE.Vector3(0, 1, 0);
   const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };
-  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const vcShiny = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
   const water = new THREE.MeshStandardMaterial({ color: '#14232a', roughness: 0.28, metalness: 0.0, envMapIntensity: 0.45, side: THREE.DoubleSide });
 
@@ -186,7 +62,8 @@ export function createRegions({ scene, track, line }) {
     const east = Math.atan2(line.rot.fe, line.rot.fn); // cap de l'est dans le repère du jeu
     for (const l of line.landmarks) {
       if (l.type === 'footbridge') { sites.push({ type: 'footbridge', u: l.u, lat: 0, yaw: 0 }); continue; }
-      const s = { type: l.type, u: l.u, x: l.x, z: l.z, yaw: l.type === 'cathedral' ? east : 0.4, scale: l.type === 'chimney' ? l.h : l.type === 'cathedral' ? 1.15 : 1 };
+      const s = { type: l.type, u: l.u, x: l.x, z: l.z, yaw: l.type === 'cathedral' ? east : 0.4, scale: l.type === 'chimney' ? l.h / 45 : 1 };
+      if (l.type === 'cement') { track.frame(l.u, F); s.yaw = F.yaw + Math.PI / 2; } // silos le long de la voie
       if (models[s.type]) sites.push(s);
     }
     // faubourgs de Tournai : la ville commence avant la gare
@@ -221,7 +98,7 @@ export function createRegions({ scene, track, line }) {
   function blocked(x, z) {
     for (const s of sites) {
       if (s.x === undefined) continue;
-      const R = s.type === 'cathedral' ? 80 : s.type === 'belfry' ? 30 : 12;
+      const R = s.type === 'cathedral' ? 80 : s.type === 'cement' ? 85 : s.type === 'belfry' ? 30 : 12;
       if (Math.abs(x - s.x) < R && Math.abs(z - s.z) < R) return true;
     }
     return false;
@@ -316,17 +193,18 @@ export function createRegions({ scene, track, line }) {
   }
 
   // ---------- Repères (chargés une fois, placés quand on s'en approche) ----------
+  const G = modeles.monuments.geo;
   const models = {
-    cathedral: { geo: cathedralGeometry(), mat: vc, max: 1, range: 5200 },
-    belfry: { geo: belfryGeometry(), mat: vc, max: 1, range: 4500 },
-    footbridge: { geo: footbridgeGeometry(), mat: vcShiny, max: 1, range: 1600 },
-    headframe: { geo: headframeGeometry(), mat: vc, max: 6, range: 3200 },
-    cement: { geo: cementGeometry(), mat: vc, max: 2, range: 2400 },
-    chimney: { geo: chimneyGeometry(), mat: vc, max: 8, range: 3600 },
+    cathedral: { geo: G.cathedrale, max: 1, range: 5200 },
+    belfry: { geo: G.beffroi, max: 1, range: 4500 },
+    footbridge: { geo: G.passerelle, max: 1, range: 1600 },
+    headframe: { geo: G.chevalement, max: 6, range: 3200 },
+    cement: { geo: G.cimenterie, max: 2, range: 2800 },
+    chimney: { geo: G.cheminee, max: 8, range: 3600 },
   };
   for (const k of Object.keys(models)) {
     const M = models[k];
-    M.mesh = new THREE.InstancedMesh(M.geo, M.mat, M.max);
+    M.mesh = new THREE.InstancedMesh(M.geo, modeles.monuments.mat, M.max);
     M.mesh.frustumCulled = false;
     M.mesh.count = 0;
     M.mesh.castShadow = k !== 'cathedral' && k !== 'belfry';
@@ -382,7 +260,7 @@ export function createRegions({ scene, track, line }) {
 
   // Matériau des grands repères : brouillard atténué (on les voit de loin, comme en vrai)
   for (const k of ['cathedral', 'belfry']) {
-    const m = vc.clone();
+    const m = modeles.monuments.mat.clone();
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
         float fogF = smoothstep( fogNear, fogFar * 2.2, vFogDepth ) * 0.8;
