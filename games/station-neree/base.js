@@ -12,7 +12,6 @@ export const PLACE = {
   sas: [24, 526], atelier: [276, 526],
 };
 export const IRIS = [404, 66];
-const COULEUR_PIEUVRE = { boulon: 'orange', lichen: 'mousse', encre: 'violet' };
 const COULEUR = ['rouge', 'bleu', 'jaune', 'vert'];
 
 // ---------- Décor fixe ----------
@@ -330,7 +329,7 @@ export function vieBase(g) {
     c.globalAlpha = 1;
   }
   g.S.pieuvres.forEach((p, i) => {
-    const o = { col: P[COULEUR_PIEUVRE[p]], chapeau: TENUES[p], t: t + i * 2, regard: [Math.sin(t * 0.6 + i), 0.2] };
+    const o = { col: g.couleurDe(p), chapeau: TENUES[p], t: t + i * 2, regard: [Math.sin(t * 0.6 + i), 0.2] };
     const piece = { boulon: 'atelier', lichen: 'serre', encre: 'labo' }[p];
     if (!g.travaille(p)) pieuvre(60 + i * 64, 744 + Math.sin(t + i) * 3, 0.5, { ...o, humeur: 'triste' });
     else if ((t * 0.05 + i * 0.33) % 1 < 0.55 && g.niveau(piece)) pieuvre(...AU_TRAVAIL[p], o);
@@ -339,7 +338,7 @@ export function vieBase(g) {
   // Iris sur le toit : sa peau dit la phrase en boucle.
   const ph = g.phraseIris();
   const s = ph[Math.floor(t / 1.3) % (ph.length + 1)];
-  pieuvre(IRIS[0], IRIS[1] + Math.sin(t * 1.4) * 2, 0.92 * g.irisE.scale, { col: s ? P[COULEUR[s[0]]] : P.primary, n: s ? s[1] : 0, t, chapeau: 'noeud', regard: g.regard(IRIS[0], IRIS[1]) });
+  pieuvre(IRIS[0], IRIS[1] + Math.sin(t * 1.4) * 2, 0.92 * g.irisE.scale, { col: s ? P[COULEUR[s[0]]] : g.couleurDe('iris'), n: s ? s[1] : 0, t, chapeau: 'noeud', regard: g.regard(IRIS[0], IRIS[1]) });
   if (!g.S.carnet.includes('maren1')) {
     halo(150, 700, 48, P.secondary, 0.6 + Math.sin(t * 4) * 0.25);
     icone('carnet', 150, 698, 0.9);
@@ -357,7 +356,7 @@ export function vieBase(g) {
 // ---------- Zones ----------
 export function zonesBase(g, z) {
   const noir = !g.S.resolu.vannes;
-  z('iris', IRIS[0] - 66, IRIS[1] - 72, 132, 128, 'Iris', () => g.ouvrir('iris'));
+  z('iris', IRIS[0] - 66, IRIS[1] - 72, 132, 128, 'Iris', () => g.toucherIris());
   for (const nom of ['labo', 'serre', 'chambre', 'aquarium', 'atelier']) {
     const [x, y] = PLACE[nom];
     const cout = g.cout(nom);

@@ -60,6 +60,25 @@ Une trappe s'ouvre sous la station : aile basse (Hangar, Cuisine, Salon de musiq
 - Hangar 1, 2, 3 : ouvre la ville, le théâtre, le puits. Cuisine : revenu. Musique : prix de vente. Dortoir : places pour l'équipage, qui rapporte.
 - Une partie du chapitre 1 déjà commencée ou finie continue sans rien perdre.
 
+## Chapitre 3 : le Carnaval sans couleurs
+Au lendemain de la fête, Iris et les pieuvres sont toutes grises. Le voleur est Rouage, un vieil automate qui voulait repeindre son carnaval pour que les enfants reviennent. Nouvelle aile tout en haut, le Dôme (Quai aux méduses, Salle de jeux, Boutique, Nurserie), et une méduse-ballon pour voyager.
+
+| # | Lieu | Énigme | Où est la réponse |
+|---|---|---|---|
+| 1 | Carnaval, guichet | Code de 4 couleurs | Étoiles et ronds (8 essais, puis nouveau code) |
+| 2 | Carnaval, manège | 8 paires | Toutes les 5 erreurs, deux cartes changent de place |
+| 3 | Carnaval, manège | Libérer l'hippocampe | Wagons à faire glisser (11 à 18 coups) |
+| 4 | Palais des Miroirs | Guider le rayon | Miroirs à tourner, 3 cristaux, puis la sortie |
+| 5 | Palais des Miroirs | Reflets menteurs | 5 différences sur 12 pieuvres |
+| 6 | Coulisses | Trier les couleurs | 5 couleurs, 7 tubes |
+| 7 | Grande Roue | Vitrail cassé | Dessin caché 7 x 7 (solution unique vérifiée) |
+| 8 | Sommet | Cœur à 4 cadrans | Hippocampes, pendule dans le miroir, nacelle éteinte, Iris |
+
+- Objets réutilisés : manivelle (manège, puis Grande Roue), 3 flacons à donner à Iris.
+- Le décor est délavé, et les couleurs reviennent à chaque étape.
+- Quai 1, 2, 3 : ouvre le carnaval, le palais, la roue. Salle de jeux : rejouer aux mini-jeux pour des perles. Boutique : revenu. Nurserie : bonus de revenu.
+- Commence au premier retour à la station après la fin du chapitre 2.
+
 ## Direction artistique
 - Style en 3 mots : sombre, rond, mystérieux.
 - Look retenu : `mystere` (seul look, demandé par Bryan, pas de planche de choix).
@@ -78,11 +97,11 @@ Une trappe s'ouvre sous la station : aile basse (Hangar, Cuisine, Salon de musiq
 ## Technique
 - Portrait 540 de large, hauteur 960 à 1180 selon l'écran. Aucun fichier image ni son : tout est dessiné et synthétisé.
 - Décor fixe peint une fois dans un calque, repeint seulement quand il change.
-- Fichiers : `partie.js` (état, économie, énigmes, textes), `dessin.js` (formes, pieuvres, icônes), `base.js` (station), `lieux.js` (6 écrans), `zooms.js` (fenêtres), `main.js` (réglages, actions, interface). Chapitre 2 : `partie2.js` (énigmes, textes), `ville.js` (6 écrans), `personnages.js`, `aile.js` (aile basse), `zooms2.js` (fenêtres et réparations), `actions2.js`.
-- Tests : `node games/station-neree/outils/partie.mjs 1,2,3` joue les deux chapitres en entier (`SITE=https://...` pour la version en ligne) ; `outils/planche.mjs` met plusieurs écrans côte à côte (`?etape=0..9&aile=1&vue=...&zoom=...`).
+- Fichiers : `partie.js` (état, économie, énigmes, textes), `dessin.js` (formes, pieuvres, icônes), `base.js` (station), `lieux.js` (6 écrans), `zooms.js` (fenêtres), `main.js` (réglages, actions, interface). Chapitre 2 : `partie2.js` (énigmes, textes), `ville.js` (6 écrans), `personnages.js`, `aile.js` (aile basse), `zooms2.js` (fenêtres et réparations), `actions2.js`. Chapitre 3 : `partie3.js` (énigmes, textes), `carnaval.js` (6 écrans, Rouage), `dome.js`, `zooms3.js`, `actions3.js`.
+- Tests : `node games/station-neree/outils/partie.mjs 1,2,3` joue les trois chapitres en entier (`SITE=https://...` pour la version en ligne, `INDICES=1` pour relire les indices) ; `outils/planche.mjs` met plusieurs écrans côte à côte (`?etape=0..14&aile=1|2&vue=...&zoom=...`).
 
 ## Hors périmètre
-- Décoration libre, vraie musique de fond, chapitre 3.
+- Décoration libre, vraie musique de fond, chapitre 4.
 
 ## Assets externes
 Aucun.
@@ -98,8 +117,8 @@ Aucun.
 - [x] 6. Mobile / tablette vérifié (`--mobile`)
 - [x] 7. Assets externes crédités et optimisés (aucun)
 - [x] 8. Vignette + description (`game.json`)
-- [x] 9. Test en famille (`/retours`) : chapitre 1 ; chapitre 2 à tester
-- [x] 10. Publié (`/publier`) : 14 décembre 2026, demande de Bryan
+- [x] 9. Test en famille (`/retours`) : chapitre 1 ; chapitres 2 et 3 à tester
+- [x] 10. Publié (`/publier`) : 14 décembre 2026, demande de Bryan (chapitres 1, 2 et 3)
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
@@ -107,3 +126,4 @@ Aucun.
 | 2026-12-14 | Elle | Chapitre 1 fini | Chapitre 2 créé |
 | 2026-12-14 | Bryan | Professeur Encre, consigne radio et bouteille pas clairs | « Chaque motif est un nombre, chaque signe un calcul », bouteille qui brille, consigne qui cite la bouteille |
 | 2026-12-14 | Bryan | Alterner les mini-jeux de réparation | 4 mini-jeux au lieu d'un, dans les deux chapitres |
+| 2026-12-14 | Bryan | Croquis de Sacha pas clair | Les colonnes s'appellent « paquets » et « + reste » |

@@ -1,6 +1,7 @@
 // État de la partie : sauvegarde, argent, énigmes tirées au sort, objectifs, indices, carnet.
 import { rng, store, params, clamp } from '@kit/index.js';
 import { LIEUX2, BUTIN2, CACHETTES2, OBJETS2, PIECES2, SUITE, tirage2, indices2, docs2 } from './partie2.js';
+import { LIEUX3, BUTIN3, CACHETTES3, OBJETS3, PIECES3, SUITE3, tirage3, indices3, docs3 } from './partie3.js';
 
 export const COULEURS = ['rouge', 'bleu', 'jaune', 'vert'];
 export const MOTIFS = ['uni', 'points', 'rayures', 'anneaux', 'vagues', 'étoiles'];
@@ -19,12 +20,14 @@ export const BUTIN = {
   boite: { nom: 'Boîte à musique', prix: 88, brise: 17, t: [4, 4] },
   sextant: { nom: 'Sextant', prix: 130, brise: 24, t: [4, 5] },
   ...BUTIN2,
+  ...BUTIN3,
 };
 export const LIEUX = {
   epave: { nom: "L'Épave du Marsouin", vues: ['pont', 'cabine'], couleur: 'rouge', butin: ['coquille', 'piece', 'piece', 'montre', 'montre', 'hublot', 'lampe'] },
   grotte: { nom: 'La Grotte qui chante', vues: ['entree', 'salle'], couleur: 'bleu', butin: ['perle', 'coquille', 'perle', 'lampe', 'boite', 'montre'] },
   module: { nom: 'Le Module 7', vues: ['couloir', 'controle'], couleur: 'jaune', butin: ['hublot', 'boite', 'sextant', 'lampe', 'sextant', 'perle'] },
   ...LIEUX2,
+  ...LIEUX3,
 };
 // Endroits où une trouvaille peut briller, par vue (repère de la scène 540 x 768).
 export const CACHETTES = {
@@ -35,12 +38,14 @@ export const CACHETTES = {
   couloir: [[60, 540], [190, 620], [330, 665], [480, 640], [90, 700], [250, 520]],
   controle: [[50, 450], [490, 430], [110, 690], [420, 700], [270, 690], [40, 590]],
   ...CACHETTES2,
+  ...CACHETTES3,
 };
 
 export const OBJETS = {
   manche: 'Manche solide', lame: 'Lames rouillées', ressort: 'Ressort', cuillere: "Cuillère d'argent", bouchon: 'Bouchon de liège',
   pince: 'Grosse pince', badge: 'Badge du Module 7', cristal: 'Cristal de glace',
   ...OBJETS2,
+  ...OBJETS3,
 };
 
 export const PIEUVRES = {
@@ -73,6 +78,7 @@ export const PIECES = {
     effets: ['Froide et poussiéreuse.', 'Un bon lit : tous les revenus +10 %.', 'Un vrai cocon : revenus +25 %.', 'La plus belle chambre des abysses : revenus +50 %.'],
   },
   ...PIECES2,
+  ...PIECES3,
 };
 
 // ---------- Tirage des énigmes ----------
@@ -149,10 +155,10 @@ export const SECRETS = ['vannes', 'porte', 'coffre', 'pince', 'echo', 'meduses',
 export function creerPartie(T) {
   const neuve = () => ({
     v: 1, perles: 0, gagne: 0, codes: tirageEnigmes(),
-    pieces: { atelier: 0, serre: 0, labo: 0, aquarium: 0, chambre: 0, hangar: 0, cuisine: 0, musique: 0, dortoir: 0 },
+    pieces: { atelier: 0, serre: 0, labo: 0, aquarium: 0, chambre: 0, hangar: 0, cuisine: 0, musique: 0, dortoir: 0, quai: 0, jeux: 0, boutique: 0, nurserie: 0 },
     objets: [], pris: {}, butin: {}, carnet: [], resolu: {}, pieuvres: [], badge: false,
     trouvailles: {}, repousse: {}, indices: {}, boulonT: 0, vu: {}, fin: false, derniere: 0,
-    faits: {}, codes2: tirage2(), fin2: false, dernierJeu: null,
+    faits: {}, codes2: tirage2(), fin2: false, dernierJeu: null, codes3: tirage3(), fin3: false,
   });
   const g = {
     T, S: null, ecran: 'titre', vue: null, zoom: null, tenu: null,
@@ -170,7 +176,7 @@ export function creerPartie(T) {
     if (!s || s.v !== 1) return false;
     const n = neuve(); // ancienne partie : on ajoute ce qui manque, on ne touche à rien d'autre
     g.S = { ...n, ...s, pieces: { ...n.pieces, ...s.pieces } };
-    for (const l in LIEUX2) if (!LIEUX2[l].vues.some((v) => g.S.trouvailles[v])) g.semer(l, 4);
+    for (const l in LIEUX) if (LIEUX[l].ch && !LIEUX[l].vues.some((v) => g.S.trouvailles[v])) g.semer(l, 4);
     const min = s.derniere ? clamp((Date.now() - s.derniere) / 60000, 0, T.absenceMax) : 0;
     g.absence = Math.floor(g.revenu() * min * T.absencePart);
     if (g.absence > 0) g.gagner(g.absence);
@@ -194,14 +200,16 @@ export function creerPartie(T) {
   // ---------- Argent ----------
   g.logees = () => g.S.pieuvres.slice(0, g.niveau('aquarium'));
   g.travaille = (p) => g.logees().includes(p);
-  g.confort = () => 1 + [0, 0.1, 0.25, 0.5][g.niveau('chambre')];
+  g.confort = () => 1 + [0, 0.1, 0.25, 0.5][g.niveau('chambre')] + [0, 0.1, 0.2, 0.35][g.niveau('nurserie')];
   g.chapitre2 = () => !!g.S.resolu.radio;
+  g.chapitre3 = () => !!g.S.resolu.lueurs;
+  g.gris = () => !!g.S.vu.ch3 && !g.S.resolu.coeur; // les couleurs des pieuvres sont volées
   g.equipe = () => { const R = g.S.resolu; return R.lueurs ? ['abel', 'lou', 'oriol', 'sacha', 'maren'] : R.temoins ? ['abel', 'lou'] : R.huile ? ['abel'] : []; };
   g.logesEquipe = () => g.equipe().slice(0, [0, 2, 4, 5][g.niveau('dortoir')]);
   g.revenu = () => { // perles par minute
     const serre = T.serre[g.niveau('serre')] * (g.travaille('lichen') ? 2 : 1);
     const p = g.logees().length * T.salairePieuvre * (g.niveau('aquarium') > 2 ? 1.5 : 1);
-    const c = T.cuisine[g.niveau('cuisine')] + g.logesEquipe().length * T.salaireEquipe;
+    const c = T.cuisine[g.niveau('cuisine')] + g.logesEquipe().length * T.salaireEquipe + T.boutique[g.niveau('boutique')];
     return Math.round((serre + p + c) * g.confort());
   };
   g.prix = (id) => {
@@ -215,6 +223,8 @@ export function creerPartie(T) {
     if (p === 'labo' && g.niveau('labo') === 1 && !g.a('cristal')) return 'Cristal de glace requis';
     if (p === 'hangar' && g.niveau(p) === 1 && !g.S.resolu.balance) return "D'abord : le marché";
     if (p === 'hangar' && g.niveau(p) === 2 && !g.S.resolu.temoins) return "D'abord : les suspects";
+    if (p === 'quai' && g.niveau(p) === 1 && !g.S.resolu.wagons) return "D'abord : le manège";
+    if (p === 'quai' && g.niveau(p) === 2 && !g.S.resolu.tubes) return "D'abord : les tubes";
     return null;
   };
   g.ameliorer = (p) => {
@@ -227,13 +237,13 @@ export function creerPartie(T) {
     g.sauver();
     return true;
   };
-  g.restauration = () => { // l'aile basse compte à partir du chapitre 2
-    const la = Object.keys(g.S.pieces).filter((p) => g.chapitre2() || !PIECES2[p]);
+  g.restauration = () => { // chaque aile compte à partir de son chapitre
+    const la = Object.keys(g.S.pieces).filter((p) => (g.chapitre2() || !PIECES2[p]) && (g.chapitre3() || !PIECES3[p]));
     return Math.round((la.reduce((a, p) => a + g.niveau(p), 0) / (la.length * 3)) * 100);
   };
 
   // ---------- Lieux et trouvailles ----------
-  g.ouvert = (l) => ({ epave: !!g.S.resolu.vannes, grotte: g.niveau('labo') >= 1, module: g.niveau('labo') >= 2, ville: g.niveau('hangar') >= 1, theatre: g.niveau('hangar') >= 2, puits: g.niveau('hangar') >= 3 }[l]);
+  g.ouvert = (l) => ({ epave: !!g.S.resolu.vannes, grotte: g.niveau('labo') >= 1, module: g.niveau('labo') >= 2, ville: g.niveau('hangar') >= 1, theatre: g.niveau('hangar') >= 2, puits: g.niveau('hangar') >= 3, carnaval: g.niveau('quai') >= 1, palais: g.niveau('quai') >= 2, granderoue: g.niveau('quai') >= 3 }[l]);
   g.nbTrouvailles = (l) => LIEUX[l].vues.reduce((n, v) => n + (g.S.trouvailles[v]?.length || 0), 0);
   g.semer = (l, n) => {
     const vues = LIEUX[l].vues;
@@ -278,7 +288,7 @@ export function creerPartie(T) {
     if (!g.S.badge) return ['badge', 'Ouvrir le volet du Module 7'];
     if (!R.maths) return ['maths', 'Répondre au Professeur Encre'];
     if (!R.radio) return ['radio', "Capter le message de l'équipage"];
-    const s = SUITE.find(([, , faux]) => faux(g));
+    const s = [...SUITE, ...SUITE3].find(([, , faux]) => faux(g));
     if (s) return s;
     return ['libre', `Restaurer la station (${g.restauration()} %)`];
   };
@@ -299,7 +309,8 @@ export function creerPartie(T) {
     maths: ['Les motifs sont des nombres. Le Professeur calcule.', 'Compare les exemples : un signe ajoute, un autre enlève, le dernier choisit.', () => 'Bulle = plus. Tache = moins. Couronne = garder le plus grand des deux. On calcule de gauche à droite.'],
     radio: ["La consigne posée sur la console cite quatre endroits déjà visités.", 'Cloche : touche-la et compte les coups. Grotte : la fresque est une phrase de pieuvre. Équipage : compte les noms du mot dans la bouteille verte, en bas de la salle des méduses.', () => `Rouge ${C().cloche}, bleu ${C().fresque}, jaune 5, vert ${C().irisRadio}.`],
     ...indices2(g),
-    libre: ['Le chapitre 2 est fini. Il reste la station à embellir !', 'Le sonar du labo fait revenir les trouvailles plus vite.', () => 'Le télescope du Puits sans fond est le plus rentable.'],
+    ...indices3(g),
+    libre: ['Tous les chapitres sont finis. Il reste la station à embellir !', 'Le sonar du labo fait revenir les trouvailles plus vite.', () => 'Le gramophone de la Grande Roue est le plus rentable.'],
   };
   g.indices = () => {
     const [id] = g.objectif();
@@ -321,12 +332,14 @@ export function creerPartie(T) {
     if (!g.S.resolu.vannes) return c.ordreIris.map((i) => [i, c.vannes[i]]);
     if (g.S.resolu.maths && !g.S.resolu.radio) return [[3, c.irisRadio]];
     if (g.S.faits.chaine && !g.S.resolu.anneaux) return g.S.codes2.anneaux.map((n, i) => [i, n]);
+    if (g.gris()) return g.rendus() < 3 ? [] : [[3, g.S.codes3.iris]];
     return Object.keys(LIEUX).filter((l) => !LIEUX[l].ch && g.ouvert(l)).map((l) => [COULEURS.indexOf(LIEUX[l].couleur), Math.min(5, g.nbTrouvailles(l))]);
   };
 
   // ---------- Documents du carnet ----------
   const DOCS = {
     ...docs2(g),
+    ...docs3(g),
     maren1: () => ['Carnet de Maren', "Jour 12. Les pieuvres parlent avec leur peau ! Je donne 2 crevettes à Iris : elle devient rayée. J'en donne 5 : des étoiles partout.\n\nJour 14. Une seule crevette : des points. J'en ajoute 2 : les points deviennent des anneaux.\n\nJour 15. Il manque un motif entre les anneaux et les étoiles : les vagues. Elle compte !\n\nEt la couleur ? Elle dit de QUOI Iris parle. Abel refuse de me croire. Pourtant elle connaît notre générateur mieux que lui."],
     poeme: () => ['La statue du Marsouin', `« Cinq signes gardent ma porte,\nde gauche à droite, en file.\n\n${C().porte.indices.map(phraseIndice).join('\n')}\n\nQui se trompe réveille mes planches. »`],
     oriol: () => ['Journal du capitaine Oriol', "Mon code a changé.\n\nD'abord l'heure exacte où tout s'est arrêté, en trois chiffres. Ensuite le nombre de bras de mes trois amies du portrait.\n\nEt qu'on ne me réponde pas vingt-quatre. Moi, je les ai comptés."],

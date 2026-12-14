@@ -57,8 +57,8 @@ async function jouer(graine) {
   };
   const a = async (id) => (await etat()).zones.some((z) => z.id === id);
   const fermer = async () => { while ((await etat()).zoom) await toucher('fermer'); };
-  const baseSta = async (aile = 0) => { await fermer(); while ((await etat()).ecran !== 'base') await toucher('nav', 70); if ((await etat()).aile !== aile) await toucher('trappe', 70); };
-  const aller = async (lieu, dedans) => { await baseSta(['ville', 'theatre', 'puits'].includes(lieu) ? 1 : 0); await toucher('nav'); await toucher(`va${lieu}`, 80); if (dedans) await toucher(dedans, 80); };
+  const baseSta = async (aile = 0) => { await fermer(); while ((await etat()).ecran !== 'base') { await toucher('nav', 70); await fermer(); } const s = await etat(); if (s.aile === aile) return; if (s.aile) await toucher('trappe', 70); if (aile) await toucher(aile === 2 ? 'echelle' : 'trappe', 70); };
+  const aller = async (lieu, dedans) => { await baseSta(['ville', 'theatre', 'puits'].includes(lieu) ? 1 : ['carnaval', 'palais', 'granderoue'].includes(lieu) ? 2 : 0); await toucher('nav'); await toucher(`va${lieu}`, 80); if (dedans) await toucher(dedans, 80); };
   const ramasser = async () => { for (;;) { const z = (await etat()).zones.find((q) => /^t\d+$/.test(q.id)); if (!z) return; await toucher(z.id); } };
   const jouerReparation = async (q) => {
     compte[q.zoom] = (compte[q.zoom] || 0) + 1;
@@ -96,7 +96,7 @@ async function jouer(graine) {
     }
   };
   const vendre = async () => { await baseSta(); await toucher('tube'); let s = await etat(); if (s.zones.some((z) => z.id === 'toutvendre')) await toucher('toutvendre'); s = await etat(); for (const z of s.zones.filter((q) => /^v.*\*$/.test(q.id)).reverse()) for (let k = s.butin[z.id.slice(1)]; k > 0; k--) await toucher(z.id); await fermer(); };
-  const LIEUX = { epave: 'entrer', grotte: 'passage', module: 'sortie7', ville: 'entrerM', theatre: 'porteT', puits: 'descendre' };
+  const LIEUX = { epave: 'entrer', grotte: 'passage', module: 'sortie7', ville: 'entrerM', theatre: 'porteT', puits: 'descendre', carnaval: 'entrerC', palais: 'grandM', granderoue: 'vitrail' };
   let tournees = 0;
   const payer = async (piece, prix) => { // gagner ce qu'il faut puis faire les travaux
     const niveau = (await etat()).pieces[piece];
@@ -105,15 +105,16 @@ async function jouer(graine) {
       tournees++;
       for (const l of Object.keys(LIEUX)) {
         const s = await etat();
-        if (l === 'epave' ? !s.resolu.includes('vannes') : l === 'grotte' ? s.pieces.labo < 1 : l === 'module' ? s.pieces.labo < 2 : s.pieces.hangar < { ville: 1, theatre: 2, puits: 3 }[l]) continue;
+        if (l === 'epave' ? !s.resolu.includes('vannes') : l === 'grotte' ? s.pieces.labo < 1 : l === 'module' ? s.pieces.labo < 2 : ['ville', 'theatre', 'puits'].includes(l) ? s.pieces.hangar < { ville: 1, theatre: 2, puits: 3 }[l] : s.pieces.quai < { carnaval: 1, palais: 2, granderoue: 3 }[l]) continue;
+        if (l === 'epave' && s.pieces.quai) continue; // plus rentable ailleurs
         await aller(l);
         await ramasser();
-        if (await a(LIEUX[l]) && (l !== 'module' || s.resolu.includes('maths')) && (l !== 'theatre' || (s.resolu.includes('affiche') && s.faits.billet))) { await toucher(LIEUX[l], 80); await ramasser(); }
+        if (await a(LIEUX[l]) && (l !== 'module' || s.resolu.includes('maths')) && (l !== 'theatre' || (s.resolu.includes('affiche') && s.faits.billet)) && (l !== 'palais' || s.resolu.includes('reflets')) && (l !== 'granderoue' || s.resolu.includes('picross'))) { await toucher(LIEUX[l], 80); await ramasser(); }
       }
       await reparer();
       await vendre();
     }
-    await baseSta(['hangar', 'cuisine', 'musique', 'dortoir'].includes(piece) ? 1 : 0);
+    await baseSta(['hangar', 'cuisine', 'musique', 'dortoir'].includes(piece) ? 1 : ['quai', 'jeux', 'boutique', 'nurserie'].includes(piece) ? 2 : 0);
     await toucher(piece);
     const s = await toucher('ameliorer', 80);
     if (s.pieces[piece] !== niveau + 1) throw new Error(`travaux refusés : ${piece}`);
@@ -122,6 +123,8 @@ async function jouer(graine) {
   const photo = async (n) => { if (dossier) await p.screenshot({ path: `${dossier}/partie-${graine}-${n}.png` }); };
   const regler = async (ids, vals, max) => { for (let i = 0; i < vals.length; i++) for (let k = 0; k < vals[i] % max; k++) await toucher(`${ids}${i}`, 20); };
   const verifier = async (id) => { if (!(await etat()).resolu.includes(id)) throw new Error(`énigme non résolue : ${id}`); };
+  // INDICES=1 : achète les 3 indices de l'énigme en cours, puis rouvre sa fenêtre.
+  const indices = async (id) => { if (!process.env.INDICES) return; await fermer(); const { objectif } = await etat(); await toucher('aide'); for (let i = 0; i < 3; i++) await toucher('indice'); await photo(`indice-${objectif}`); await fermer(); await toucher(id); };
   const etapes = [];
   const note = async (n) => { etapes.push(`${n} ${(images / 3600).toFixed(1)} min`); await photo(etapes.length); };
 
@@ -213,6 +216,72 @@ async function jouer(graine) {
     await verifier('lueurs'); await avance(220); await toucher('fermer');
     if ((await etat()).zoom !== 'fin2') throw new Error('écran de fin 2 absent');
     await photo('fin2'); await fermer(); await note('FIN 2');
+
+    // ---------- Chapitre 3 ----------
+    const { codes3 } = await etat();
+    await toucher('nav', 70); await toucher('nav', 90);
+    if ((await etat()).zoom !== 'doc') throw new Error('lettre de Maren absente');
+    await baseSta(); await toucher('iris'); await fermer();
+    await payer('quai', 900); await note('méduse');
+    await aller('carnaval'); await toucher('reglement'); await fermer(); await toucher('tickets'); await indices('tickets');
+    const libres = []; // joue comme une personne : seulement des codes encore possibles
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 6; c++) for (let d = 0; d < 6; d++) if (new Set([a, b, c, d]).size === 4) libres.push([a, b, c, d]);
+    for (let n = 0; !(await etat()).resolu.includes('guichet'); n++) {
+      const m = (await etat()).memo.guichet;
+      const rep = (code, e) => { const b = e.filter((c, i) => c === code[i]).length; return [b, e.filter((c) => code.includes(c)).length - b].join(); };
+      const choix = libres.find((c) => m.essais.every((e) => rep(c, e.c) === e.r.join()));
+      for (const c of choix) await toucher(`g${c}`, 15);
+      await toucher('essayer', 60);
+      if (n > 7) throw new Error('guichet : trop d\'essais');
+    }
+    await toucher('sacticket'); await toucher('crabe'); await toucher('entrerC', 80); await note('guichet');
+    await toucher('paires');
+    { // une erreur de plus de 5 pour voir les cartes changer de place, puis les vraies paires
+      for (let k = 0; k < 5; k++) { const { cartes } = (await etat()).memo.paires; const j = cartes.findIndex((c) => c !== cartes[0]); await toucher('p0', 10); await toucher(`p${j}`, 150); }
+      while (!(await etat()).resolu.includes('paires')) {
+        const m = (await etat()).memo.paires;
+        if (m.attend) { await avance(20); continue; }
+        const i = m.trouve.indexOf(false);
+        if (i < 0) { await avance(30); continue; }
+        await toucher(`p${i}`, 12); await toucher(`p${m.cartes.findIndex((c, k) => k > i && c === m.cartes[i])}`, 40);
+      }
+    }
+    await avance(60); await note('paires');
+    await toucher('sacmanivelle'); await toucher('mecanisme', 70); await toucher('chevaux'); await indices('chevaux');
+    for (let n = 0; !(await etat()).memo.wagons.fini; n++) {
+      const s = await etat();
+      const [i, q] = s.wagons[0];
+      const [x, y, l, v] = s.memo.wagons.w[i];
+      const but = q > (v ? y : x) ? q + l - 1 : q;
+      await toucher(`w${y * 6 + x}`, 10); await toucher(`w${v ? but * 6 + x : y * 6 + but}`, 20);
+      if (n > 30) throw new Error('wagons : trop de coups');
+    }
+    await avance(120); await verifier('wagons'); await note('hippocampe');
+    await baseSta(); await toucher('sacflaconR'); await toucher('iris', 60); if (!(await etat()).faits.flaconR) throw new Error('flacon refusé');
+    for (const q of ['jeux', 'boutique', 'nurserie']) await payer(q, { jeux: 700, boutique: 800, nurserie: 900 }[q]);
+    await baseSta(2); const avant = (await etat()).perles; await jouerReparation(await toucher('jouer')); await avance(100); await fermer();
+    if ((await etat()).perles < avant + 60) throw new Error('salle de jeux : rien gagné');
+    await payer('quai', 2600); await note('boussole');
+    await aller('palais'); await toucher('pendule'); await fermer(); await toucher('lampeL'); await indices('lampeL');
+    { const r3 = (await etat()).memo.lasers; for (const i in r3.solution) if (!(await etat()).memo.lasers.fini && r3.miroirs[i] !== r3.solution[i]) await toucher(`r${i}`, 20); }
+    await avance(100); await verifier('lasers'); await note('rayon');
+    await toucher('grandM'); await indices('grandM'); for (const i of (await etat()).memo.reflets.faux) await toucher(`f${i}`, 20);
+    await avance(80); await verifier('reflets'); await note('reflets');
+    await toucher('grandM', 80); await toucher('journalR'); await fermer(); await toucher('machine'); await indices('machine');
+    for (const [a, b] of (await etat()).memo.tubes.solution) { await toucher(`u${a}`, 10); await toucher(`u${b}`, 20); }
+    await avance(90); await verifier('tubes'); await note('tubes');
+    await payer('quai', 4800); await note('ailes');
+    await aller('granderoue'); await toucher('sacmanivelle'); await toucher('boitier'); await toucher('vitrail'); await indices('vitrail');
+    { const V = ['.##.##.#####################.#####...###.....#...', '..###...#####..#.#.#..#####...###...#####.#.#.#.#', '..##..#.####.###.###########.####.#..##..#...#...', '...#.....###...#####.#######...#....#.#....###...', '..###....#.#....###.....#...#..#..###.#.##.#####.'][codes3.vitrail]; for (let i = 0; i < 49; i++) if (V[i] === '#') await toucher(`v${i}`, 6); }
+    await avance(120); await verifier('picross'); await note('vitrail');
+    await baseSta(); for (const f of ['flaconB', 'flaconJ']) { await toucher(`sac${f}`); await toucher('iris', 60); }
+    await toucher('iris'); await photo('iris3'); await fermer();
+    await aller('granderoue', 'vitrail'); await toucher('rouage'); await toucher('rouage');
+    for (const [i, v] of [codes3.hippos, codes3.heure, codes3.nacelle, codes3.iris].entries()) for (let n = 0; n < v; n++) await toucher(`cad${i}`, 15);
+    await toucher('battre', 230); await verifier('coeur'); await toucher('fermer');
+    if ((await etat()).zoom !== 'fin3') throw new Error('écran de fin 3 absent');
+    await photo('fin3'); await fermer(); await note('FIN 3');
+    if ((await etat()).objectif !== 'libre') throw new Error('il reste un objectif après la fin');
   } catch (e) { echec = true; console.log(`✗ graine ${graine} : ${e.message}`); await photo('echec'); }
   if (erreurs.length) { echec = true; console.log(`  erreurs : ${erreurs.slice(0, 5).join(' | ')}`); }
   const s = await etat();

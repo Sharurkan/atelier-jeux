@@ -146,7 +146,9 @@ const posObjet = (i) => [40 + (i % 4) * 108, 300 + Math.floor(i / 4) * 104, 96, 
 const docsConnus = (g) => [...g.S.carnet].reverse();
 const pageDocs = (g, z) => docsConnus(g).slice((z.page || 0) * 7, (z.page || 0) * 7 + 7);
 const lieuxDe = (z) => Object.entries(LIEUX).filter(([, l]) => (l.ch || 1) === (z.ch || 1));
-const FERME = { epave: '', grotte: 'Trop sombre. Il faut la lampe du labo.', module: 'Trop profond. Il faut un scaphandre.', ville: 'Le hangar doit réparer le Nautile.', theatre: 'Trop sombre. Il faut des phares.', puits: 'Trop profond. Il faut un treuil.' };
+const FERME = { epave: '', grotte: 'Trop sombre. Il faut la lampe du labo.', module: 'Trop profond. Il faut un scaphandre.', ville: 'Le hangar doit réparer le Nautile.', theatre: 'Trop sombre. Il faut des phares.', puits: 'Trop profond. Il faut un treuil.', carnaval: 'Le quai doit regonfler la méduse.', palais: 'On s\'y perd. Il faut une boussole.', granderoue: 'Trop haut. Il faut des ailes.' };
+const CARTES_CH = ['Autour de la station', 'Vers Octopolis', 'Vers le Carnaval'];
+const carteSuivante = (g, z) => ((z.ch || 1) % (g.chapitre3() ? 3 : 2)) + 1;
 const haut = (s, w, t) => couper(s, w, t).reduce((n, l) => n + t * 1.35 * (l ? 1 : 0.55), 0);
 const hautIndices = (g) => 132 + haut(g.objectif()[1], 420, 22) + g.indices().lus.reduce((n, s) => n + haut(s, 394, 20) + 12, 0);
 
@@ -172,10 +174,10 @@ export const ZOOMS = {
       const s = ph[k];
       tete('Iris', P.primary);
       halo(250, 230, 210, s ? P[COULEURS[s[0]]] : P.primary, 0.45);
-      pieuvre(250, 234, 2.35 * g.irisE.scale, { col: s ? P[COULEURS[s[0]]] : P.primary, n: s ? s[1] : 0, t, chapeau: 'noeud', regard: [0, Math.sin(t) * 0.3], parle: s && t % 0.5 < 0.25 ? 1 : 0 });
+      pieuvre(250, 234, 2.35 * g.irisE.scale, { col: s ? P[COULEURS[s[0]]] : g.couleurDe('iris'), n: s ? s[1] : 0, t, chapeau: 'noeud', regard: [0, Math.sin(t) * 0.3], parle: s && t % 0.5 < 0.25 ? 1 : 0 });
       const x0 = 250 - (ph.length - 1) * 48;
       ph.forEach(([c, n], i) => signe(P[COULEURS[c]], n, x0 + i * 96, 452, i === k ? 41 : 35, { contour: i === k ? P.creme : P.encre, lw: i === k ? 5 : 4 }));
-      txt(g.S.faits.chaine && !g.S.resolu.anneaux ? 'Trois signes. Comme trois anneaux ?' : g.S.resolu.vannes ? (g.S.resolu.maths && !g.S.resolu.radio ? 'Elle insiste sur un seul signe.' : 'Rouge, bleu, jaune... comme sur la carte ?') : 'Sa peau change. Elle te dicte quelque chose !', 250, 522, { t: 20, al: 'center' });
+      txt(g.gris() ? (g.rendus() < 3 ? `Plus de couleurs, plus de mots. (${g.rendus()} / 3)` : 'Merci ! Et un chiffre, rien que pour toi.') : g.S.faits.chaine && !g.S.resolu.anneaux ? 'Trois signes. Comme trois anneaux ?' : g.S.resolu.vannes ? (g.S.resolu.maths && !g.S.resolu.radio ? 'Elle insiste sur un seul signe.' : 'Rouge, bleu, jaune... comme sur la carte ?') : 'Sa peau change. Elle te dicte quelque chose !', 250, 522, { t: 20, al: 'center' });
     },
     zones(g, add) { add('calin', 120, 90, 260, 300, 'Câlin', () => g.calin()); },
   },
@@ -368,7 +370,7 @@ export const ZOOMS = {
         g.S.pieuvres.forEach((p, i) => {
           const yy = 372 + i * 66;
           const d = PIEUVRES[p];
-          pieuvre(70, yy, 0.46, { col: P[COL_PIEUVRE[p]], chapeau: TENUES[p], t: g.temps + i, humeur: g.travaille(p) ? 'content' : 'triste' });
+          pieuvre(70, yy, 0.46, { col: g.couleurDe(p), chapeau: TENUES[p], t: g.temps + i, humeur: g.travaille(p) ? 'content' : 'triste' });
           txt(`${d.nom}, ${d.metier.toLowerCase()}`, 116, yy - 12, { t: 20, col: P[COL_PIEUVRE[p]] });
           txt(g.travaille(p) ? d.texte : "Attend une place à l'aquarium.", 116, yy + 14, { t: 16, gras: false });
         });
@@ -497,7 +499,7 @@ export const ZOOMS = {
     },
   },
 
-  carte: { // ch : 1 autour de la station, 2 avec le Nautile
+  carte: { // ch : 1 autour de la station, 2 avec le Nautile, 3 avec la méduse-ballon
     h: (g) => (g.chapitre2() ? 630 : 560),
     dessine(g, z) {
       tete('Où plonger ?');
@@ -510,14 +512,14 @@ export const ZOOMS = {
         txt(l.nom, 152, y + 46, { t: 23 });
         txt(ok ? 'En route !' : FERME[id], 152, y + 84, { t: 17, gras: false, col: ok ? P.lueur : P.mauve });
       });
-      if (g.chapitre2()) D(g, B.autreCarte, { s: z.ch === 2 ? 'Autour de la station' : 'Vers Octopolis' });
+      if (g.chapitre2()) D(g, B.autreCarte, { s: CARTES_CH[carteSuivante(g, z) - 1] });
     },
     zones(g, add, z) {
       lieuxDe(z).forEach(([id, l], i) => add(`va${id}`, 30, 88 + i * 148, 440, 130, l.nom, () => {
         if (g.ouvert(id)) g.aller(l.vues[0]);
         else { g.dire(FERME[id]); g.son('non'); }
       }));
-      if (g.chapitre2()) zone(add, B.autreCarte, () => { z.ch = z.ch === 2 ? 1 : 2; g.son('ouvre'); });
+      if (g.chapitre2()) zone(add, B.autreCarte, () => { z.ch = carteSuivante(g, z); g.son('ouvre'); });
     },
   },
 

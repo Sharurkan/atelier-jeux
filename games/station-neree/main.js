@@ -15,21 +15,29 @@ import { fondLieu, vieLieu, zonesLieu, nuitGrotte, lieuDe } from './lieux.js';
 import { ZOOMS, LARGEUR_ZOOM, allumees, question } from './zooms.js';
 import './ville.js';
 import { fondAile, vieAile, zonesAile, vieTrappe, zoneTrappe } from './aile.js';
+import { fondDome, vieDome, zonesDome, boutonsDome, vieEchelle, zoneEchelle } from './dome.js';
 import { caseLueur } from './zooms2.js';
+import { caseVitrail } from './zooms3.js';
 import { brancherActions, memo2, JEUX } from './actions2.js';
+import { brancherActions3, memo3 } from './actions3.js';
+import { PIECES3 } from './partie3.js';
 
 // ---------- Réglages (à ajuster en jouant) ----------
 const TUNING = {
   couts: { // prix des niveaux 1, 2, 3
     atelier: [60, 240, 700], serre: [90, 280, 750], labo: [190, 520, 900], aquarium: [120, 320, 800], chambre: [80, 260, 650],
     hangar: [300, 1100, 2200], cuisine: [320, 900, 1900], musique: [300, 850, 1800], dortoir: [340, 950, 2000],
+    quai: [900, 2600, 4800], jeux: [700, 1900, 3800], boutique: [800, 2200, 4200], nurserie: [900, 2400, 4500],
   },
   serre: [0, 14, 34, 80], // perles par minute, par niveau
   salairePieuvre: 18, // perles par minute et par pieuvre logée
   cuisine: [0, 30, 70, 150], // perles par minute, par niveau
+  boutique: [0, 60, 140, 300], // perles par minute, par niveau
+  lots: [0, 60, 130, 260], // perles par partie gagnée à la salle de jeux
   salaireEquipe: 16, // par membre d'équipage logé
   prixIndices: [0, 10, 25],
-  recompenses: { vannes: 30, porte: 20, coffre: 40, pince: 20, boulon: 50, echo: 30, meduses: 50, maths: 60, radio: 300, adresse: 80, huile: 100, balance: 120, affiche: 140, partition: 160, temoins: 220, anneaux: 220, lueurs: 800 },
+  recompenses: { vannes: 30, porte: 20, coffre: 40, pince: 20, boulon: 50, echo: 30, meduses: 50, maths: 60, radio: 300, adresse: 80, huile: 100, balance: 120, affiche: 140, partition: 160, temoins: 220, anneaux: 220, lueurs: 800,
+    guichet: 150, paires: 160, wagons: 240, lasers: 200, reflets: 200, tubes: 300, picross: 320, coeur: 1500 },
   repousse: 22, // secondes pour qu'une trouvaille revienne dans un lieu
   trouvaillesMax: 5,
   boulonRepare: 75, // secondes par objet réparé tout seul
@@ -70,7 +78,7 @@ const ui = createUI();
 input.bindPointer(view.canvas, view.toLocal);
 
 const g = creerPartie(TUNING);
-const memoNeuve = () => ({ vannes: [0, 0, 0, 0], porte: [0, 1, 2, 3, 4], coffre: [], etabli: [], radio: [0, 0, 0, 0], maths: null, ...memo2() });
+const memoNeuve = () => ({ vannes: [0, 0, 0, 0], porte: [0, 1, 2, 3, 4], coffre: [], etabli: [], radio: [0, 0, 0, 0], maths: null, ...memo2(), ...memo3() });
 Object.assign(g, {
   appui: null, focus: -1, survol: -1, clavier: false, pile: [], vols: [],
   lampe: { x: 270, y: 380 }, irisE: { scale: 1 }, perlesE: { scale: 1 }, affiche: 0,
@@ -133,6 +141,7 @@ function rate(texte) {
 
 Object.assign(g, { etincelles, gain, victoire, rate, fermerTout: () => fermerTout(), reparerObjet: (id) => reparerObjet(id) });
 brancherActions(g, TUNING);
+brancherActions3(g, TUNING);
 
 // ---------- Fenêtres et déplacements ----------
 g.ouvrir = (id, args = {}) => {
@@ -157,6 +166,8 @@ g.fermer = () => {
   if (z?.id === 'doc' && z.doc === 'final' && !g.S.fin) { g.S.fin = true; g.pile = []; g.ouvrir('fin'); g.son('gagne'); g.sauver(); }
   if (z?.id === 'fin') g.dire('Toc, toc, toc... Ça vient de SOUS la station ! Une trappe s\'est ouverte, en bas.', 8);
   if (z?.id === 'doc' && z.doc === 'final2' && !g.S.fin2 && g.S.resolu.lueurs) { g.S.fin2 = true; g.pile = []; g.ouvrir('fin2'); g.son('gagne'); g.sauver(); }
+  if (z?.id === 'doc' && z.doc === 'final3' && !g.S.fin3 && g.S.resolu.coeur) { g.S.fin3 = true; g.pile = []; g.ouvrir('fin3'); g.son('gagne'); g.sauver(); }
+  if (z?.id === 'fin3') g.dire('Rouage fait tourner le manège. Les bébés pieuvres veulent encore un tour !', 7);
   if (z?.id === 'fin2') g.dire('La fête commence sur la place ! Et la station peut encore s\'embellir.', 7);
 };
 function fermerTout() { g.zoom = null; g.pile = []; g.sale = true; }
@@ -183,6 +194,12 @@ const ARRIVEES = {
   facade: 'Le théâtre hanté. Il fait très noir, et la porte grince toute seule.',
   scene: 'La scène. Un chef d\'orchestre sans baguette, et un chant, quelque part dessous.',
   puits: 'Le puits sans fond. Trois anneaux, une grosse chaîne, et Oriol dans sa chaise.',
+  guichet: 'Une fête foraine, toute grise. Et une ombre en chapeau vient de passer...',
+  manege: 'Un manège arrêté. Ses bêtes regardent toutes dans la même direction : toi.',
+  miroirs: 'Le palais des miroirs. Cent fois toi. Et un reflet qui n\'est pas le tien.',
+  coulisse: 'Les coulisses ! Des tubes, des flacons... C\'est ici que finissent les couleurs. Et Sacha est déjà là.',
+  roue: 'La Grande Roue. Tout en haut, quelque chose fait tic, tac.',
+  sommet: 'Quelqu\'un t\'attend. Un œil rond, un grand chapeau...',
   nid: 'Des dizaines de lanternes. Et le fantôme... Il pleure ?',
 };
 g.aller = (vue) => rideau(() => {
@@ -190,7 +207,7 @@ g.aller = (vue) => rideau(() => {
   g.tenu = null;
   g.echo.jeton++;
   g.echo.joue = false;
-  if (!vue && g.vue) g.aile = LIEUX[lieuDe(g.vue)].ch === 2 ? 1 : 0;
+  if (!vue && g.vue) g.aile = (LIEUX[lieuDe(g.vue)].ch || 1) - 1;
   if (vue === 'puits') g.poserAnneaux();
   g.vue = vue;
   g.ecran = vue ? 'lieu' : 'base';
@@ -200,9 +217,9 @@ g.aller = (vue) => rideau(() => {
   if (vue === 'salle' && !g.S.meduses) melangerMeduses();
   g.sauver();
 });
-g.changerAile = () => rideau(() => {
-  g.aile = 1 - g.aile;
-  if (g.aile && !g.S.vu.aile) { g.S.vu.aile = true; g.dire('Une aile oubliée ! Et un vieux sous-marin, le Nautile. Répare le hangar pour le remettre à l\'eau.', 8); } else g.msg.t = 0;
+g.changerAile = (n = 1 - g.aile) => rideau(() => { // 0 station, 1 aile basse, 2 dôme
+  g.aile = n;
+  if (n === 2 && !g.S.vu.dome) { g.S.vu.dome = true; g.dire('Un vieux dôme de verre, et une méduse-ballon toute dégonflée. Répare le quai pour t\'envoler !', 8); } else if (n === 1 && !g.S.vu.aile) { g.S.vu.aile = true; g.dire('Une aile oubliée ! Et un vieux sous-marin, le Nautile. Répare le hangar pour le remettre à l\'eau.', 8); } else g.msg.t = 0;
 });
 
 // ---------- Énigmes ----------
@@ -435,7 +452,7 @@ g.travaux = (p) => {
   juice.shake(0.5);
   fx2d.burst({ x: W / 2, y: H / 2, count: 60, colors: [P.bois, P.creme, P.secondary, P.lueur], speed: [120, 460], size: [3, 9], gravity: 260 });
   const n = g.niveau(p);
-  const suite = { labo1: 'Une lampe ! La Grotte qui chante est ouverte.', labo2: 'Un scaphandre ! Le Module 7 est ouvert.', atelier1: 'L\'établi est prêt. Répare, puis vends plus cher !', hangar1: 'Le Nautile flotte ! Touche-le pour partir à Octopolis.', hangar2: 'Des phares tout neufs ! Le Théâtre hanté est ouvert.', hangar3: 'Un treuil solide ! Le Puits sans fond est ouvert.' }[p + n];
+  const suite = { labo1: 'Une lampe ! La Grotte qui chante est ouverte.', labo2: 'Un scaphandre ! Le Module 7 est ouvert.', atelier1: 'L\'établi est prêt. Répare, puis vends plus cher !', hangar1: 'Le Nautile flotte ! Touche-le pour partir à Octopolis.', hangar2: 'Des phares tout neufs ! Le Théâtre hanté est ouvert.', hangar3: 'Un treuil solide ! Le Puits sans fond est ouvert.', quai1: 'La méduse se gonfle ! Touche-la pour partir au Carnaval.', quai2: 'Une boussole ! Le Palais des Miroirs est ouvert.', quai3: 'Des ailes ! La Grande Roue est ouverte.', jeux1: 'Les machines clignotent ! Touche « Jouer » quand tu veux.', nurserie1: 'Crac ! Deux bébés pieuvres sortent de leurs œufs !' }[p + n];
   g.dire(suite || (p === 'aquarium' && g.S.pieuvres[n - 1] ? 'Une pieuvre emménage. Splash !' : 'Tout neuf. Iris applaudit de ses huit bras !'));
   if (p === 'aquarium' && n === 1 && g.S.pieuvres.length) g.son('pieuvre');
 };
@@ -518,7 +535,7 @@ function calculerZones() {
   const dedans = !base && LIEUX[lieuDe(g.vue)].vues[1] === g.vue;
   z('nav', ...NAV[0], base ? 'Plonger' : dedans ? 'Sortir' : 'Base', () => {
     if (!base) g.aller(dedans ? LIEUX[lieuDe(g.vue)].vues[0] : null);
-    else if (g.aile && !g.niveau('hangar')) { g.dire('Le Nautile est en morceaux. Répare le hangar d\'abord.'); g.son('non'); } else if (g.S.resolu.vannes) g.ouvrir('carte', { ch: g.aile + 1 });
+    else if (g.aile === 2 && !g.niveau('quai')) { g.dire('La méduse-ballon est dégonflée. Répare le quai d\'abord.'); g.son('non'); } else if (g.aile === 1 && !g.niveau('hangar')) { g.dire('Le Nautile est en morceaux. Répare le hangar d\'abord.'); g.son('non'); } else if (g.S.resolu.vannes) g.ouvrir('carte', { ch: g.aile + 1 });
     else { g.dire('La porte du sas est bloquée. Il faut relancer le générateur.'); g.son('non'); }
   });
   z('carnet', ...NAV[1], 'Carnet', () => g.ouvrir('carnet'));
@@ -534,8 +551,8 @@ function calculerZones() {
     else { g.dire('Le tube du sas, à la station, achète tout ça.'); g.son('clic'); }
   });
   const zs = add(0, OY);
-  if (base && g.aile) zonesAile(g, zs);
-  else if (base) { zoneTrappe(g, zs); zonesBase(g, zs); } else zonesLieu(g, add(0, OY));
+  if (base && g.aile) [zonesAile, zonesDome][g.aile - 1](g, zs);
+  else if (base) { zoneTrappe(g, zs); zoneEchelle(g, zs); zonesBase(g, zs); } else zonesLieu(g, add(0, OY));
 }
 const sous = (x, y) => zones.findIndex((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
 
@@ -626,7 +643,15 @@ function jeuxDirects(dt, p) {
     if (p.pressed && zones[sous(p.x, p.y)]?.id === 'visser') g.visser(z);
   }
   if (z?.id === 'lueurs' && p.down) g.lueur(caseLueur(g.memo.lueurs, p.x - XZ, p.y - yZoom()), p.pressed);
+  if (z?.id === 'picross' && p.down) g.verre(caseVitrail(p.x - XZ, p.y - yZoom()), p.pressed);
   for (let k = 0; k < 3; k++) g.anneauA[k] = damp(g.anneauA[k], g.anneauCible[k], 9, dt);
+}
+// Entre deux chapitres, la suite de l'histoire attend le retour à la station.
+function histoire() {
+  if (g.ecran !== 'base' || g.zoom || g.rideau.actif || !g.chapitre3()) return;
+  if (!g.S.fin2) g.ouvrir('doc', { doc: 'final2' });
+  else if (g.S.resolu.coeur && !g.S.fin3) g.ouvrir('doc', { doc: 'final3' });
+  else if (!g.S.vu.ch3) { g.S.vu.ch3 = true; g.aile = 0; g.lire('maren4'); g.ouvrir('doc', { doc: 'maren4' }); g.son('peur'); g.sauver(); }
 }
 function update(dt) {
   g.temps += dt;
@@ -635,6 +660,7 @@ function update(dt) {
   ambiance(dt);
   if (g.S && g.ecran !== 'titre') {
     vieStation(dt);
+    histoire();
     g.affiche = Math.abs(g.S.perles - g.affiche) < 1 ? g.S.perles : damp(g.affiche, g.S.perles, 9, dt);
   }
   if (g.sale || ++pas % 20 === 0) { calculerZones(); if (g.sale) decorSale = true; g.sale = false; }
@@ -711,7 +737,7 @@ function peindreFond() {
   surCalque(kc, () => {
     if (g.ecran === 'titre') { fondTitre(0, H); return; }
     kc.translate(0, OY);
-    if (g.ecran === 'base') (g.aile ? fondAile : fondBase)(g, -OY, H - OY); else fondLieu(g, -OY, H - OY);
+    if (g.ecran === 'base') [fondBase, fondAile, fondDome][g.aile](g, -OY, H - OY); else fondLieu(g, -OY, H - OY);
   });
 }
 function brume(t) {
@@ -851,7 +877,7 @@ function render() {
   if (g.ecran === 'titre') { ecranTitre(); c.restore(); } else {
     c.save();
     c.translate(0, OY);
-    if (g.ecran === 'base') { (g.aile ? vieAile : vieBase)(g); vieTrappe(g); } else { vieLieu(g); if (lieuDe(g.vue) === 'grotte' && !(g.vue === 'salle' && g.S.resolu.meduses)) nuitGrotte(g, -OY, H - OY); }
+    if (g.ecran === 'base') { [vieBase, vieAile, vieDome][g.aile](g); if (g.aile === 2) boutonsDome(g); else { vieTrappe(g); vieEchelle(g); } } else { vieLieu(g); if (lieuDe(g.vue) === 'grotte' && !(g.vue === 'salle' && g.S.resolu.meduses)) nuitGrotte(g, -OY, H - OY); }
     c.restore();
     if (g.ecran === 'base' && g.S.resolu.vannes) prixPieces();
     brume(g.temps);
@@ -884,7 +910,7 @@ startGame({
     pieces: g.S?.pieces, objets: g.S?.objets, butin: g.S?.butin, resolu: g.S ? Object.keys(g.S.resolu) : [], pieuvres: g.S?.pieuvres,
     objectif: g.S ? g.objectif()[0] : null, message: g.msg.t > 0 ? g.msg.texte : '', rideau: g.rideau.actif, tenu: g.tenu,
     zones: zones.map((z) => ({ id: z.id, x: Math.round(z.x + z.w / 2), y: Math.round(z.y + z.h / 2) })),
-    ...(params.get('solutions') !== null && g.S ? { codes: g.S.codes, meduses: g.solutionMeduses(), melodie: g.echo.seq, joue: g.echo.joue, maths: g.memo.maths?.q.r, codes2: g.S.codes2, faits: g.S.faits, memo: g.memo, z: g.zoom && { ...g.zoom, on: null }, tours: g.S.anneaux ? aideAnneaux(g.S.anneaux, g.S.codes2.anneaux) : null } : {}),
+    ...(params.get('solutions') !== null && g.S ? { codes: g.S.codes, meduses: g.solutionMeduses(), melodie: g.echo.seq, joue: g.echo.joue, maths: g.memo.maths?.q.r, codes2: g.S.codes2, codes3: g.S.codes3, wagons: g.cheminWagons(), faits: g.S.faits, memo: g.memo, z: g.zoom && { ...g.zoom, on: null }, tours: g.S.anneaux ? aideAnneaux(g.S.anneaux, g.S.codes2.anneaux) : null } : {}),
   }),
   onPause() { // Échap : ferme la fenêtre, ou ouvre les réglages
     if (g.ecran === 'titre') return;
@@ -904,12 +930,17 @@ if (params.test && params.get('screen') !== 'title') {
   if (e >= 1) { R.vannes = true; g.S.perles = 160; g.S.carnet = ['maren1']; g.S.butin = { coquille: 2, perle: 1, 'montre*': 2, hublot: 1 }; }
   if (e >= 2) { Object.assign(R, { porte: true, coffre: true, pince: true }); g.S.objets = ['pince', 'badge', 'bouchon']; g.S.pris = { manche: true, ressort: true, lame: true, bouchon: true }; Object.assign(g.S.pieces, { atelier: 1, labo: 1, aquarium: 1 }); g.S.pieuvres = ['boulon']; g.S.carnet.push('poeme', 'oriol', 'maren2'); }
   if (e >= 3) { Object.assign(R, { echo: true, meduses: true, maths: true }); g.S.badge = true; g.S.pris.cristal = true; g.S.objets = ['pince']; Object.assign(g.S.pieces, { atelier: 2, labo: 2, aquarium: 2, serre: 2, chambre: 2 }); g.S.pieuvres = ['boulon', 'lichen', 'encre']; g.S.perles = 1240; }
-  if (e >= 4) { R.radio = true; for (const k in g.S.pieces) g.S.pieces[k] = 3; }
+  if (e >= 4) { R.radio = true; for (const k in g.S.pieces) if (!PIECES3[k]) g.S.pieces[k] = 3; }
   if (e >= 5) { Object.assign(R, { adresse: true }); g.S.fin = true; g.S.vu.aile = true; g.S.pieces.hangar = 1; g.S.objets = ['pince', 'cuillere', 'bouchon']; }
   if (e >= 6) { Object.assign(R, { huile: true, balance: true }); Object.assign(g.S.faits, { bouchon: true }); Object.assign(g.S.pieces, { hangar: 2, cuisine: 1, musique: 1, dortoir: 1 }); }
   if (e >= 7) { Object.assign(R, { affiche: true, partition: true }); Object.assign(g.S.faits, { lanterne: true, billet: true, baguette: true }); Object.assign(g.S.pieces, { cuisine: 2, musique: 2, dortoir: 2 }); }
   if (e >= 8) { R.temoins = true; Object.assign(g.S.pieces, { hangar: 3 }); g.S.perles = 4000; g.S.faits.chaine = true; }
-  if (e >= 9) { Object.assign(R, { anneaux: true, lueurs: true }); for (const k in g.S.pieces) g.S.pieces[k] = 3; }
+  if (e >= 9) { Object.assign(R, { anneaux: true, lueurs: true }); for (const k in g.S.pieces) if (!PIECES3[k]) g.S.pieces[k] = 3; }
+  if (e >= 10) { g.S.fin2 = true; g.S.vu.ch3 = true; g.S.vu.dome = true; g.S.carnet.push('maren4'); g.S.perles = 6000; g.S.objets = ['pince']; }
+  if (e >= 11) { Object.assign(R, { guichet: true, paires: true }); g.S.faits.tourniquet = true; g.S.objets.push('manivelle'); Object.assign(g.S.pieces, { quai: 1, jeux: 1, boutique: 1, nurserie: 1 }); }
+  if (e >= 12) { Object.assign(R, { wagons: true, lasers: true, reflets: true }); g.S.faits.manege = true; g.S.objets.push('flaconR'); Object.assign(g.S.pieces, { quai: 2, jeux: 2, boutique: 2, nurserie: 2 }); }
+  if (e >= 13) { Object.assign(R, { tubes: true, picross: true }); Object.assign(g.S.faits, { roue: true, flaconR: true, flaconB: true, flaconJ: true }); g.S.objets = ['pince']; g.S.pieces.quai = 3; }
+  if (e >= 14) { R.coeur = true; g.S.fin3 = true; for (const k in g.S.pieces) g.S.pieces[k] = 3; }
   g.aile = params.num('aile', 0);
   if (params.get('vue')) { g.poserAnneaux(); g.vue = params.get('vue'); g.ecran = 'lieu'; g.msg.t = 0; if (g.vue === 'salle') melangerMeduses(); }
   const zo = params.get('zoom');

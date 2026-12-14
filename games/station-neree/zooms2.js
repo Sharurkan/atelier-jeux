@@ -85,9 +85,11 @@ doc.h = (g, z) => (z.doc === 'croquis' ? 560 : hDoc(g, z));
 doc.dessine = (g, z) => {
   dDoc(g, z);
   if (z.doc !== 'croquis') return;
-  txt('Elles comptent leurs maisons !', L / 2, 108, { t: 21, al: 'center', col: P.encre });
+  txt('Elles comptent leurs maisons !', L / 2, 100, { t: 21, al: 'center', col: P.encre });
+  txt('paquets', 270, 128, { t: 16, al: 'center', col: P.danger });
+  txt('+ reste', 352, 128, { t: 16, al: 'center', col: P.danger });
   [[6, 1, 0], [7, 1, 1], [8, 1, 2], [12, 2, 0], [13, 2, 1]].forEach(([n, a, b], i) => {
-    const y = 166 + i * 72;
+    const y = 174 + i * 70;
     txt(String(n), 130, y, { t: 40, al: 'center', col: P.danger });
     for (const d of [-5, 5]) ligne([[188, y + d], [212, y + d]], P.encre, 4);
     signe(P.vert, a, 276, y, 28);
