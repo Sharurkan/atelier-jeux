@@ -2,6 +2,7 @@
 // (barrières, feux, voitures qui attendent), ponts routiers, éoliennes, voitures garées.
 // Tout est visuel : l'état du jeu n'en dépend pas. Aléatoire local à graine fixe (rendu reproductible).
 import { THREE } from '@kit/three.js';
+import { flaques } from './ambiance.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { asphaltTexture, barrierTexture } from './textures.js';
 import { voiture, COULEURS, matiereVehicule } from './vehicules.js';
@@ -57,7 +58,7 @@ export const merge = (list) => {
 export const carGeometry = (low) => voiture('berline', low);
 export const CAR_COLORS = COULEURS;
 
-export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
+export function createDecor({ ambiance, scene, track, groundHeight, grass, opts = {} }) {
   const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };
   const tmpM = new THREE.Matrix4();
   const tmpQ = new THREE.Quaternion();
@@ -70,7 +71,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   const vcMatMatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const embank = grass || new THREE.MeshStandardMaterial({ color: '#6f8a44', roughness: 1 });
   const asphaltTex = asphaltTexture();
-  const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const asphalt = flaques(new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const rnd = seeded(opts.seed ?? 7);
 
   // ---------- Train croisé (voie 2, sens inverse) ----------
@@ -394,6 +395,11 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
       layout(route);
     }
     updateTraffic(dt, camU);
+    if (traffic.active && ambiance.lampes > 0.02 && traffic.u > camU - 5) { // phares du train d'en face
+      track.frame(traffic.u, F);
+      const l = track.lat2(traffic.u), p = 1.2 + 1.6 * ambiance.nuit;
+      for (const [s, y, t] of [[-0.85, 1.75, p], [0.85, 1.75, p], [0, 3.75, p * 0.7]]) ambiance.mobile(F.x + F.rx * (l + s) - F.fx * 0.3, y, F.z + F.rz * (l + s) - F.fz * 0.3, 1, 0.96, 0.86, t);
+    }
     assign(crossPool, crossings, camU, setupCrossing);
     // passages à niveau : fermés quand un train approche (le nôtre ou celui d'en face)
     let nc = 0;

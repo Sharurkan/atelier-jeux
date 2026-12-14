@@ -172,10 +172,10 @@ export function voiture(nom, leger = false) {
 export function matiereVehicule() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0.05, envMapIntensity: 1.15 });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 fini;\nattribute vec3 roue;\nattribute float tour;\nvarying float vBrille;')
-      .replace('#include <color_vertex>', 'vColor.rgb = color;\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, fini.x );\n#endif\nvBrille = fini.y;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 fini;\nattribute vec3 roue;\nattribute float tour;\nvarying float vBrille;\nvarying float vRoule;')
+      .replace('#include <color_vertex>', 'vColor.rgb = color;\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, fini.x );\n#endif\nvBrille = fini.y;\nvRoule = tour == 0.0 ? 0.0 : 1.0;')
       .replace('#include <begin_vertex>', 'vec3 transformed = position;\nif ( roue.z > 0.5 ) { float ct = cos( tour ), st = sin( tour ); vec2 d = position.xy - roue.xy; transformed.xy = roue.xy + vec2( d.x * ct + d.y * st, - d.x * st + d.y * ct ); }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBrille;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vBrille;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBrille;\nvarying float vRoule;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ( vRoule > 0.5 && abs( vBrille - 0.12 ) < 0.004 && max( vColor.r, vColor.g ) > 0.2 ) totalEmissiveRadiance += vColor.rgb * aFenetre.x * 2.2;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vBrille;');
   };
   return m;
 }

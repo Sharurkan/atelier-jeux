@@ -47,3 +47,18 @@ Voyageurs (gens.bin, gens-couleur.webp, gens-couleur-2k.webp, gens-normale.webp)
   Tailleurs et costumes : pack suits01 (MargaretToigo) ; casquette : pack hats01 (jujube). Même site.
   Licence : CC0 1.0. Créés avec MPFB2 (extension Blender, GPL pour le logiciel seulement). Accord de Bryan le 2026-12-13.
   Manteaux, doudounes, écharpes, bonnets, sacs, valises, téléphones et mouvements : faits pour ce jeu (blender/gens.py, gens.js).
+
+Sons (sons.webm) : extraits coupés, filtrés, mis en boucle et remis à niveau (outils/sons.mjs). Téléchargés depuis Wikimedia Commons le 2026-12-14.
+  Roulement : « Northern Trains 323239 DMSO A, on the Crewe to Manchester line, Jan 2022 », TheFrog001, CC0.
+    https://commons.wikimedia.org/wiki/File:Northern_Trains_323239_DMSO_A,_on_the_Crewe_to_Manchester_line,_Jan_2022.ogg
+  Roues sur les rails : « Стук колёс поезда », Ural-66, CC0.
+    https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D1%83%D0%BA_%D0%BA%D0%BE%D0%BB%D1%91%D1%81_%D0%BF%D0%BE%D0%B5%D0%B7%D0%B4%D0%B0.ogg
+  Pluie : « Rain (1) », domaine public. https://commons.wikimedia.org/wiki/File:Rain_(1).ogg
+  Portes : « Tram doors open and close hiss and beeping », stephan, domaine public.
+    https://commons.wikimedia.org/wiki/File:Tram_doors_open_and_close_hiss_and_beeping.ogg
+  Compresseur : « WWS Aircompressor », Work With Sounds / Torsten Nilsson, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modifié.
+    https://commons.wikimedia.org/wiki/File:WWS_Aircompressor.ogg
+  Gare : « WWS TheStationTunnelOfTheTampereStation », Work With Sounds / Werstas, CC BY 4.0. Modifié.
+    https://commons.wikimedia.org/wiki/File:WWS_TheStationTunnelOfTheTampereStation.ogg
+  Tonnerre : « Rhumphries - rbh-thunder-storm », RHumphries, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modifié.
+    https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg

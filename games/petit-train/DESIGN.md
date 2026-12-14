@@ -15,9 +15,9 @@ anticiper le freinage (le frein met du temps à serrer, une rame lourde freine s
 s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture, repartir quand le signal de sortie passe au vert.
 
 ## Contrôles
-- Clavier : ↑ / Z = cran de traction en plus, ↓ / S = vers le freinage (crans F1 à F6 puis urgence), Espace = acquitter la veille (VA) / ouvrir les portes à l'arrêt, X ou H = avertisseur, E = essuie-glaces, ← → = regarder autour.
+- Clavier : ↑ / Z = cran de traction en plus, ↓ / S = vers le freinage (crans F1 à F6 puis urgence), Espace = acquitter la veille (VA) / ouvrir les portes à l'arrêt, X ou H = avertisseur, E = essuie-glaces, L = pleins phares, C = lumière de cabine, G = sable, R = changer le temps, ← → = regarder autour.
 - Souris / doigt : glisser sur l'écran pour regarder autour.
-- Tactile : boutons Traction + / Frein − (gauche), VA-Portes, Avertisseur, Essuie-glaces (droite).
+- Tactile : boutons Traction + / Frein − (gauche), VA-Portes, Avertisseur, Essuie-glaces, Sable (droite).
 
 ## Règles
 - Argent : prix du billet par voyageur déposé ; bonus de ponctualité (à l'heure ±30 s) et de précision d'arrêt (±0,5 m) ; pénalités : excès de vitesse, arrêt hors tolérance, retard.
@@ -40,6 +40,17 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 - Horaire remplacé par un chrono, record par sens et par desserte (aucun si une gare est dépassée).
 - Gare dépassée (les deux modes) : −30 €, on continue vers la suivante. Avant, le service restait bloqué.
 
+## Heure, météo et adhérence
+- Au départ et au dépôt : heure (aube, jour, crépuscule, nuit, heure réelle), « cycle rapide » (une journée pendant le trajet, l'horaire ne change pas) et temps (au hasard, sec, bruine, averse, orage, brouillard). Essais : `?test&heure=nuit&meteo=orage&cycle`.
+- `ambiance.js` : ciel (photo de jour, couchant, étoiles, lune, nuages de pluie, éclairs), soleil calculé d'après l'heure (10 mai, ou date du jour). Aucune vraie lampe : une image vue du dessus (« carte des lampes ») éclaire tous les matériaux, les phares sont calculés dans le shader, les fenêtres sont repérées dans les images des façades. Coût fixe, 2 appels de dessin.
+- Adhérence (`TUNING.adherence`, `METEOS.adh`) : trop d'effort sur rail mouillé, les roues patinent ou s'enrayent (voyant FREIN clignotant, compteur faussé, effort réduit). La bruine est plus glissante que l'averse. Le sable aide 5 s.
+- Mesuré en bruine : freinage F6 de 80 km/h à l'arrêt en 444 m sans sable, roues enrayées ; avec sable, pas d'enrayage.
+
+## Sons
+- `sounds.js` : enregistrements libres (`assets/sons.webm`, 757 ko, monté par `outils/sons.mjs`) pour le roulement, le compresseur, la pluie, le tonnerre, la gare et les portes. Le reste est synthétisé : onduleur, freins, joints, aiguillages, crissement, avertisseur, sonnerie. Sans le fichier, la synthèse suffit.
+- 4 volumes réglables (titre, dépôt, pause) : train, météo et ambiance, gare et annonces, signaux et alertes.
+- Niveaux mesurés, jamais écoutés par Claude : à valider à l'oreille.
+
 ## Direction artistique
 - Style en 3 mots : réaliste, sobre, lumineux
 - Rendu : matériaux PBR, ciel physique (Sky de three.js), brouillard atmosphérique, ombres, tone mapping ACES.
@@ -57,7 +68,7 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 | Signal rouge franchi | freinage d'urgence, alarme, secousse |
 
 ## Hors périmètre (v1)
-- Aiguillages, plusieurs lignes, nuit et météo, voyageurs détaillés, vue extérieure.
+- Aiguillages, plusieurs lignes, vue extérieure.
 
 ## Assets externes
 Textures et objets de quai Poly Haven (CC0), tracé et bâtiments OpenStreetMap (ODbL), relief SRTM : voir `assets/CREDITS.txt`.
@@ -105,7 +116,7 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)
 - [x] 2. Boucle de jeu jouable (formes simples), vérifiée par captures
 - [ ] 3. Style choisi sur la planche
-- [ ] 4. Juice + sons
+- [x] 4. Juice + sons (niveaux à valider à l'oreille)
 - [ ] 5. Habillage : titre, fin de partie, record, consignes
 - [ ] 6. Mobile / tablette vérifié (`--mobile`)
 - [ ] 7. Assets externes crédités et optimisés (`npm run poids`)
@@ -128,3 +139,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-13 | Bryan | Péruwelz, Blaton (carrefour), Antoing, enseignes, parkings | Carrefour de Blaton sur son pont, 18 vrais ponts routiers, 3 passages à niveau ajoutés (Ville-Pommeroeul, Harchies, Péruwelz) |
 | 2026-12-13 | Bryan | Personnages réalistes (MPFB2 accepté) | 16 voyageurs modelés et animés. Mons au départ : PC 148 appels, 1,35 M triangles ; tablette 137 appels, 500 000 triangles. À essayer sur une vraie tablette |
 | 2026-12-14 | Bryan | Ponts sur les rails, tunnel et escaliers de Tournai, autres gares, voitures, plus de réalisme | Contrôle du gabarit : 1 118 alertes au premier passage (fausses alertes comprises), 0 après dans les deux sens. Tunnel et sorties de Tournai, rampes et clôtures des gares, 8 véhicules, bord de voie. Trajet omnibus complet : PC 173 appels et 1,87 M triangles au plus ; tablette 156 appels et 573 000 triangles au plus (12 relevés sur 323 au-dessus de 500 000). À essayer sur une vraie tablette |
+| 2026-12-14 | Bryan | Conduite de nuit, pluie plus réaliste, meilleurs sons | Heure et temps au choix, phares, lampadaires, fenêtres et voitures éclairées, orage avec éclairs, gouttes sur la vitre, flaques, adhérence et sable, enregistrements libres, 4 volumes. Trajets complets : PC crépuscule sous l'orage 178 appels, 1,96 M triangles ; tablette nuit en bruine 162 appels, 580 000 triangles au plus. À essayer sur une vraie tablette |

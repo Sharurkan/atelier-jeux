@@ -35,7 +35,10 @@ const TUNING = {
   lineSpeed: 120, // km/h (ligne 78)
   stationSpeed: 60, // km/h dans les grandes gares (Mons, Saint-Ghislain, Tournai)
   gravity: 1, // part de la pente réelle ressentie (0 = ligne plate)
-  rainGrip: 0.18, // part de freinage perdue sous la pluie
+  adherence: 1.35, // m/s² : traction ou freinage au plus sur rail sec ; au-delà, les roues patinent ou s'enrayent
+  glissePerte: 0.72, // effort restant quand les roues glissent
+  sable: 0.35, // adhérence rendue par le sable
+  sableT: 5, // s de sablage par appui
   stopTol: 2, // m : tolérance au repère d'arrêt
   stopPerfect: 0.5,
   dwell: 18, // s portes ouvertes
@@ -58,10 +61,23 @@ const TUNING = {
   lookSpeed: 0.0045,
   lookKeys: 1.4, // rad/s
   bob: 0.012,
-  startClock: 7 * 3600 + 2 * 60, // 07:02:00
   librePower: 3, // mode sans limite : puissance multipliée (environ 350 km/h au maximum)
   libreBrake: 1.5, // et freinage renforcé (patins magnétiques)
   missedFine: 30, // gare dépassée
+};
+
+// Heure du service : le soleil suit l'heure (10 mai, sauf « heure réelle » : date du jour)
+const HEURES = {
+  aube: ['Aube', 5, 52], jour: ['Jour', 11, 2], soir: ['Crépuscule', 21, 12], nuit: ['Nuit', 23, 2], reelle: ['Heure réelle'],
+};
+// Temps : pluie, brume, orage (0 à 1), adhérence des rails (la bruine les rend plus gras que l'averse)
+const METEOS = {
+  hasard: { nom: 'Au hasard' },
+  sec: { nom: 'Sec', pluie: 0, brume: 0, orage: 0, adh: 1, msg: 'Le temps redevient sec.' },
+  bruine: { nom: 'Bruine', pluie: 0.28, brume: 0.12, orage: 0, adh: 0.62, msg: 'Bruine : rails gras, doucement sur la traction et les freins.' },
+  averse: { nom: 'Averse', pluie: 0.7, brume: 0, orage: 0, adh: 0.72, msg: 'Averse : rails glissants, freine plus tôt.' },
+  orage: { nom: 'Orage', pluie: 1, brume: 0, orage: 1, adh: 0.67, msg: 'Orage : rails très glissants, freine plus tôt.' },
+  brouillard: { nom: 'Brouillard', pluie: 0, brume: 1, orage: 0, adh: 0.85, msg: 'Brouillard : les signaux se voient tard.' },
 };
 
 // Ligne Mons – Tournai (L97 puis L78), train omnibus. Positions réelles (OpenStreetMap) dans assets/ligne.json ;
@@ -120,12 +136,15 @@ input.setMap({
   action2: ['KeyX', 'KeyH'],
   wipers: ['KeyE'],
   meteo: ['KeyR'],
+  sable: ['KeyG'],
+  phares: ['KeyL'],
+  plafonnier: ['KeyC'],
 });
 input.bindPointer(three.renderer.domElement);
 createTouchControls({
   left: ['up', 'down'],
-  right: ['action', 'action2', 'wipers'],
-  labels: { up: 'Traction +', down: 'Frein −', action: 'VA / Portes', action2: 'Avertisseur', wipers: 'Essuie-glace' },
+  right: ['action', 'action2', 'wipers', 'sable'],
+  labels: { up: 'Traction +', down: 'Frein −', action: 'VA / Portes', action2: 'Avertisseur', wipers: 'Essuie-glace', sable: 'Sable' },
 });
 
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
@@ -192,6 +211,19 @@ let stops = new Set(PRESETS[params.get('arrets')] || (params.test ? PRESETS.P : 
 if ([...stops].filter((n) => PRESETS.P.includes(n)).length < 2) stops = new Set(PRESETS.L);
 
 // Mode sans limite de vitesse : ni limitations ni amendes, l'horaire devient un chrono
+const choix = (cle, liste, defaut) => { const p = params.get(cle); if (p in liste) return p; const v = params.test ? defaut : store.get(cle, defaut); return v in liste ? v : defaut; };
+let heure = choix('heure', HEURES, 'jour');
+let meteo = params.get('pluie') !== null ? 'averse' : choix('meteo', METEOS, 'hasard');
+let cycle = params.test ? params.get('cycle') !== null : store.get('cycle', false) === true; // une journée entière pendant le trajet
+let depart = 0; // s : heure de prise de service
+let saison = { jour: 130, ete: true };
+function reglerDepart() {
+  if (heure !== 'reelle') { const [, h, min] = HEURES[heure]; depart = h * 3600 + min * 60; saison = { jour: 130, ete: true }; return; }
+  const d = new Date();
+  depart = d.getHours() * 3600 + d.getMinutes() * 60;
+  saison = { jour: Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), ete: -d.getTimezoneOffset() >= 120 };
+}
+reglerDepart();
 let libre = params.test ? params.get('libre') !== null : store.get('libre', false) === true;
 const CHRONO_KEY = 'chronos'; // meilleur temps par sens et par desserte
 const chronoId = () => `${SENS}:${LINE.filter((l) => stops.has(l.name)).map((l) => l.name).join(',')}`;
@@ -219,13 +251,28 @@ const game = {
   doors: false,
   dwellT: 0,
   wipers: false,
-  rain: 0, // météo voulue (0 sec, 1 pluie)
-  rainK: 0, // intensité actuelle (transition douce)
+  meteo: 'sec', // temps voulu (METEOS) ; valeurs actuelles en transition douce :
+  rainK: 0,
+  brume: 0,
+  orage: 0,
+  adh: 1, // adhérence des rails
+  mouille: 0, // sol mouillé : sèche lentement
+  meteoT: 1e9, // s avant le prochain changement (temps au hasard)
+  eclairT: 8,
+  flash: 0,
+  flashT: 9,
+  trait: false, // éclair visible (sinon lueur dans les nuages)
+  sableT: 0,
+  patine: 0, // 0..1 patinage (traction)
+  enraye: 0, // 0..1 enrayage (freinage)
+  conseilT: 0,
+  pleins: false, // pleins phares
+  plafonnier: false,
   horn: 0,
   va: 0,
   vaWarn: false,
   vaBeepT: 0,
-  clock: TUNING.startClock,
+  clock: depart,
   onboard: 0,
   route: { stations: [], signals: [], limits: [] },
   stationIdx: 0,
@@ -290,7 +337,7 @@ function buildRoute() {
   // un peu plus serré à chaque service
   const marge = 0.9 + Math.min(0.06, game.services * 0.012);
   const lim = (u) => { let k = TUNING.lineSpeed; for (const l of r.limits) { if (l.u > u) break; k = l.kmh; } return k; };
-  let t = TUNING.startClock + 40;
+  let t = depart + 40;
   r.stations[0].dep = t;
   for (let i = 1; i < n; i++) {
     let run = 0;
@@ -322,21 +369,25 @@ function buildRoute() {
   r.signals.sort((a, b) => a.u - b.u);
   if (libre) {
     r.limits.length = 0; // plus de panneaux de vitesse
-    r.stations[0].dep = TUNING.startClock + 8;
+    r.stations[0].dep = depart + 8;
   }
   return r;
 }
 
 // Distance d'arrêt au freinage de service (m), avec le temps de serrage
 function stopDist(v) {
-  return v * TUNING.brakeApply + (v * v) / (2 * brakeForce() * 0.8);
+  return v * TUNING.brakeApply + (v * v) / (2 * Math.min(brakeForce() * 0.8, limiteFrein() * 0.85));
 }
-// Décélération au cran F6 (m/s²) : améliorations, pluie, mode sans limite
+// Adhérence (m/s²) : effort au plus avant que les roues glissent
+const adherence = () => TUNING.adherence * Math.min(1, game.adh + (game.sableT > 0 ? TUNING.sable : 0)) * (libre ? 3 : 1);
+const limiteTraction = () => adherence() * (1 + game.engine * 0.1);
+const limiteFrein = () => adherence() * (1 + game.brakes * TUNING.brakePerLevel);
+// Décélération au cran F6 (m/s²) : améliorations, mode sans limite
 function brakeForce() {
   return TUNING.brakeMax * brakeGain();
 }
 function brakeGain() {
-  return (1 + game.brakes * TUNING.brakePerLevel) * (1 - TUNING.rainGrip * game.rainK) * (libre ? TUNING.libreBrake : 1);
+  return (1 + game.brakes * TUNING.brakePerLevel) * (libre ? TUNING.libreBrake : 1);
 }
 // Mode sans limite : la cabine annonce le prochain arrêt (gare ou signal rouge), car à 300 km/h on le voit trop tard
 function updateBut() {
@@ -428,6 +479,7 @@ const fmtDelay = (d) => `${d >= 0 ? '+' : '−'}${Math.floor(Math.abs(d) / 60)}:
 
 // ---------- Démarrage d'un service ----------
 function newService() {
+  reglerDepart();
   game.route = buildRoute();
   game.stationIdx = 0;
   game.u = game.route.stations[0].u;
@@ -438,7 +490,7 @@ function newService() {
   game.emergency = false;
   game.doors = false;
   game.phase = 'ready';
-  game.clock = TUNING.startClock;
+  game.clock = depart;
   game.onboard = Math.round(capacity() * 0.25);
   game.spad = 0;
   game.chrono = 0;
@@ -452,9 +504,20 @@ function newService() {
   game.stats = { perfect: 0, onTime: 0, passengers: 0 };
   game.look.yaw = 0;
   game.look.pitch = -0.2;
-  // météo : pluie une fois sur quatre (adhérence réduite au freinage)
-  game.rain = params.get('pluie') !== null ? 1 : rng.chance(0.25) ? 1 : 0;
-  game.rainK = game.rain;
+  // météo : au hasard, mauvais temps une fois sur trois environ, puis il change en route
+  const r = rng.next();
+  game.meteo = meteo !== 'hasard' ? meteo : r < 0.1 ? 'bruine' : r < 0.2 ? 'averse' : r < 0.25 ? 'orage' : r < 0.31 ? 'brouillard' : 'sec';
+  game.meteoT = meteo === 'hasard' && !params.test ? rng.range(420, 900) : 1e9;
+  const T = METEOS[game.meteo];
+  game.rainK = T.pluie;
+  game.brume = T.brume;
+  game.orage = T.orage;
+  game.adh = T.adh;
+  game.mouille = T.pluie > 0 ? 1 : 0;
+  game.flash = 0;
+  game.sableT = game.patine = game.enraye = 0;
+  game.pleins = heure === 'nuit';
+  game.wipers = T.pluie > 0;
   for (const st of game.route.stations) if (st.idx > 0) placeWaiting(st);
 }
 
@@ -462,7 +525,7 @@ function start() {
   game.mode = 'play';
   newService();
   ui.hide();
-  message(`Départ de ${game.route.stations[0].name} à ${fmt(game.route.stations[0].dep)}. Attends le signal de sortie.` + (game.rain ? ' Pluie : rails glissants, freine plus tôt.' : ''), '', 6);
+  message(`Départ de ${game.route.stations[0].name} à ${fmt(game.route.stations[0].dep)}. Attends le signal de sortie.` + (game.meteo !== 'sec' ? ` ${METEOS[game.meteo].msg}` : ''), '', 6);
   // Raccourcis de test : ?gare=<m> (en approche de la 2e gare, à <m> mètres, à 60 km/h)
   // ?rouge=<m> (signal rouge à <m> mètres devant, à 80 km/h), ?ecran=depot
   const R = game.route;
@@ -542,7 +605,6 @@ function updateTrain(dt) {
   game.traction = damp(game.traction, tr, 2.5, dt);
   const force = Math.min(TUNING.tractionMax * k, (TUNING.powerMax * k * (libre ? TUNING.librePower : 1)) / Math.max(game.v, 1)) * game.traction; // kN
   // Freinage : la décélération suit la consigne avec un retard (premier ordre)
-  // pluie : adhérence réduite, le freinage est moins fort
   const bk = brakeGain();
   let target = 0;
   if (game.emergency || game.notch === -7) target = TUNING.brakeEmergency * bk;
@@ -553,11 +615,19 @@ function updateTrain(dt) {
   const kmh = game.v * 3.6;
   const res = game.v > 0.01 ? 0.012 + 0.00012 * kmh + 0.0000022 * kmh * kmh : 0;
   const prev = game.v;
-  const push = force / m; // kN / t = m/s²
+  let push = force / m; // kN / t = m/s²
+  // adhérence : trop d'effort sur rail glissant, les roues patinent (traction) ou s'enrayent (freinage)
+  const aT = limiteTraction();
+  const aF = limiteFrein();
+  const glisse = (k, effort, lim) => damp(k, effort > lim * (k > 0.3 ? 0.9 : 1) && (game.v > 0.4 || k === game.patine) ? 1 : 0, 6, dt);
+  game.patine = glisse(game.patine, push, aT);
+  game.enraye = game.v > 0.4 && game.brakeP > aF * (game.enraye > 0.3 ? 0.9 : 1) ? damp(game.enraye, 1, 6, dt) : damp(game.enraye, 0, 6, dt);
+  push = Math.min(push, aT * (1 - (1 - TUNING.glissePerte) * game.patine));
+  const frein = Math.min(game.brakeP, aF * (1 - (1 - TUNING.glissePerte) * game.enraye));
   // pente réelle de la ligne : la gravité aide en descente, freine en montée
   game.grade = track.grade(game.u);
   const grav = 9.81 * game.grade * TUNING.gravity;
-  if (game.v > 0.001) game.v = Math.max(0, game.v + (push - res - grav - game.brakeP) * dt);
+  if (game.v > 0.001) game.v = Math.max(0, game.v + (push - res - grav - frein) * dt);
   else if (push > game.brakeP + Math.max(0, grav) + 0.01) game.v = (push - game.brakeP - Math.max(0, grav)) * dt; // démarrage
   else if (grav < -0.02 && game.brakeP < 0.05 && push < 0.01) game.v = -grav * dt; // ça part tout seul en descente
   else game.v = 0;
@@ -584,6 +654,49 @@ function triggerEmergency(why) {
   SFX.alarm();
   juice.shake(0.35);
   message(why, 'bad', 4);
+}
+
+// ---------- Météo ----------
+function changerMeteo(k) {
+  game.meteo = k;
+  message(METEOS[k].msg, '', 4);
+}
+function updateMeteo(dt) {
+  const noms = Object.keys(METEOS).slice(1);
+  if (input.pressed('meteo')) changerMeteo(noms[(noms.indexOf(game.meteo) + 1) % noms.length]);
+  game.meteoT -= dt;
+  if (game.meteoT <= 0) {
+    game.meteoT = rng.range(420, 900);
+    changerMeteo(game.meteo === 'sec' ? rng.pick(['bruine', 'averse', 'averse', 'orage', 'brouillard']) : game.meteo === 'bruine' ? rng.pick(['sec', 'averse']) : 'sec');
+  }
+  const T = METEOS[game.meteo];
+  game.rainK = damp(game.rainK, T.pluie, 0.2, dt);
+  game.brume = damp(game.brume, T.brume, 0.08, dt);
+  game.orage = damp(game.orage, T.orage, 0.15, dt);
+  game.mouille = damp(game.mouille, game.rainK > 0.05 ? 1 : 0, game.rainK > 0.05 ? 0.08 : 0.01, dt);
+  game.adh = damp(game.adh, Math.min(T.adh, T.pluie ? 1 : 1 - 0.2 * game.mouille), 0.2, dt);
+  // éclairs : lueur tout de suite, tonnerre après le temps du son
+  game.flashT += dt;
+  const t = game.flashT;
+  game.flash = t > 1 ? 0 : Math.max(0, Math.exp(-t * 16), t > 0.11 ? 0.75 * Math.exp(-(t - 0.11) * 12) : 0, t > 0.3 ? 0.4 * Math.exp(-(t - 0.3) * 8) : 0);
+  if (game.orage > 0.5) {
+    game.eclairT -= dt;
+    if (game.eclairT <= 0) {
+      game.eclairT = fxRng.range(5, 22);
+      game.flashT = 0;
+      const dist = fxRng.range(500, 3800);
+      game.trait = dist < 2600 && fxRng.chance(0.7);
+      track.frame(game.u, F);
+      world.ambiance.tracerEclair(F.x, F.z, Math.atan2(F.fz, F.fx) + fxRng.range(-0.85, 0.85), Math.max(900, dist), () => fxRng.next());
+      SFX.tonnerre(dist);
+    }
+  }
+  // roues qui glissent : conseil au conducteur
+  game.conseilT -= dt;
+  if (game.conseilT <= 0 && (game.patine > 0.7 || game.enraye > 0.7)) {
+    game.conseilT = 25;
+    message(game.patine > 0.7 ? `Les roues patinent : baisse la traction ou mets du sable${isTouch ? '' : ' (G)'}` : `Les roues s'enrayent : desserre un peu ou mets du sable${isTouch ? '' : ' (G)'}`, 'bad', 4);
+  }
 }
 
 // ---------- Logique (pas fixe) ----------
@@ -626,11 +739,11 @@ function update(dt) {
   else if (input.pressed('down')) { changeNotch(-1); game.notchT = 0.4; }
   else if (dir && game.notchT <= 0) { changeNotch(dir); game.notchT = TUNING.notchRepeat; }
 
-  if (input.pressed('meteo')) {
-    game.rain = game.rain ? 0 : 1;
-    message(game.rain ? 'La pluie arrive : rails glissants, freine plus tôt.' : "La pluie s'arrête.", '', 3);
-  }
-  game.rainK = damp(game.rainK, game.rain, 0.25, dt);
+  updateMeteo(dt);
+  if (input.pressed('phares')) { game.pleins = !game.pleins; SFX.click(); message(game.pleins ? 'Pleins phares' : 'Feux de croisement', '', 1.5); }
+  if (input.pressed('plafonnier')) { game.plafonnier = !game.plafonnier; SFX.click(); }
+  if (input.pressed('sable')) { game.sableT = TUNING.sableT; game.va = 0; SFX.sable(); }
+  if (game.sableT > 0) game.sableT -= dt;
   if (input.pressed('wipers')) { game.wipers = !game.wipers; SFX.click(); game.va = 0; }
   if (input.pressed('action2')) { SFX.horn(); game.horn = 1.1; game.va = 0; }
   if (game.horn > 0) game.horn -= dt;
@@ -707,6 +820,12 @@ function update(dt) {
   audio.update({
     v: game.v,
     rain: game.rainK,
+    glisse: Math.max(game.patine, game.enraye),
+    patine: game.patine,
+    gare: foule.presence(game.u),
+    portes: game.doors,
+    aiguille: aiguilles(),
+    frein: game.v > 0.3 ? clamp(game.brakeP / TUNING.brakeMax, 0, 1.3) : 0,
     curve: clamp((game.v * game.v) / Math.abs(track.radius(game.u)) / 0.6, 0, 1) * clamp(game.v / 8, 0, 1),
     traction: game.traction,
     bell: bellLevel(),
@@ -715,6 +834,18 @@ function update(dt) {
     brakeFlow: clamp(Math.abs(game.brakeP - brakeTarget) * 1.5 + (game.v > 0.5 && game.brakeP > 0.2 ? 0.1 : 0), 0, 1),
   });
 }
+
+// Nombre d'essieux passés sur un aiguillage depuis le dernier pas (claquements)
+let aigU = 0;
+function aiguilles() {
+  const a = aigU, b = game.u;
+  aigU = b;
+  if (b - a <= 0 || b - a > 5) return 0;
+  let n = 0;
+  for (const s of lineData.switches) for (const d of ESSIEUX) if (s + d > a && s + d <= b) n++;
+  return n;
+}
+const ESSIEUX = [2, 4.6, 19.5, 22.1, 28.4, 31];
 
 // Sonnerie du passage à niveau le plus proche (0..1) et souffle du train croisé (0..1)
 function bellLevel() {
@@ -751,7 +882,7 @@ function autopilot() {
   let stopD = st ? (st.u - game.u) * S : 1e9;
   for (const s of game.route.signals) if (s.u > game.u && s.aspect === 'red') { stopD = Math.min(stopD, (s.u - game.u) * S - 20); break; }
   // vitesse permise : limitation actuelle, prochaine limitation, courbe de freinage
-  const A = 0.55 * (1 - TUNING.rainGrip * game.rainK);
+  const A = 0.55 * (game.adh < 0.8 ? 0.85 : 1);
   let vMax = (limitAt(game.u) - 4) / 3.6;
   const nl = nextLimitChange(game.u);
   if (nl) vMax = Math.min(vMax, Math.sqrt(Math.max(0, ((nl.kmh - 4) / 3.6) ** 2 + 2 * A * ((nl.u - game.u) * S - 30))));
@@ -837,6 +968,7 @@ function updateStation(dt) {
     if (game.dwellT <= 0) {
       game.doors = false;
       st.departed = true;
+      SFX.portes(false);
       SFX.chime();
       if (game.stationIdx === R.stations.length - 1) {
         message('Terminus. Service terminé.', 'good', 3);
@@ -855,6 +987,7 @@ function openDoors(st) {
   game.dwellT = TUNING.dwell;
   st.beeped = false;
   game.va = 0;
+  SFX.portes(true);
   SFX.gong();
   const last = game.stationIdx === game.route.stations.length - 1;
   SFX.annonce(last ? `${st.name}. Terminus. Tous les voyageurs sont invités à descendre du train.` : `Voie ${st.quai}. Train à destination de ${game.route.stations[game.route.stations.length - 1].name}. Attention à la fermeture des portes.`);
@@ -894,6 +1027,7 @@ function updatePeople(dt) {
 function endService(fired) { // fired : raison d'un service interrompu, vide si tout va bien
   game.mode = 'over';
   game.phase = 'ready';
+  audio.silence();
   if (!fired) {
     game.services += 1;
     game.best = Math.max(game.best, Math.round(game.serviceMoney));
@@ -947,8 +1081,7 @@ function mountStops(root) {
   const served = LINE.filter((l) => stops.has(l.name)).map((l) => l.name);
   slot.innerHTML = `<div class="pt-stops"><div class="pt-presets pt-sens">${[['aller', 'Mons → Tournai'], ['retour', 'Tournai → Mons']].map(([k, t]) => `<button type="button" class="pt-pre${SENS === k ? ' on' : ''}" data-sens="${k}">${t}</button>`).join('')}</div><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
     <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
-    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div>
-    <div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
+    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div><div class="pt-presets"><span class="pt-nom">Heure</span>${Object.entries(HEURES).map(([k, [t]]) => `<button type="button" class="pt-pre${heure === k ? ' on' : ''}" data-heure="${k}">${t}</button>`).join('')}<button type="button" class="pt-pre${cycle ? ' on' : ''}" data-cycle title="Une journée entière pendant le trajet">Cycle rapide</button></div><div class="pt-presets"><span class="pt-nom">Temps</span>${Object.entries(METEOS).map(([k, o]) => `<button type="button" class="pt-pre${meteo === k ? ' on' : ''}" data-meteo="${k}">${o.nom}</button>`).join('')}</div><div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
     ${libre ? `<div class="pt-route">Jusqu'à environ 350 km/h, sans amende de vitesse. Les signaux rouges et les arrêts comptent toujours.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>`;
   slot.addEventListener('pointerdown', (e) => e.stopPropagation());
   slot.querySelectorAll('[data-sens]').forEach((b) => b.addEventListener('click', (e) => {
@@ -962,6 +1095,11 @@ function mountStops(root) {
     if (params.test) q.set('screen', 'title');
     location.search = q.toString();
   }));
+  const regler = (sel, f) => slot.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); f(b); SFX.click(); mountStops(root); }));
+  regler('[data-heure]', (b) => { heure = b.dataset.heure; if (!params.test) store.set('heure', heure); reglerDepart(); game.clock = depart; game.route = buildRoute(); });
+  regler('[data-meteo]', (b) => { meteo = b.dataset.meteo; if (!params.test) store.set('meteo', meteo); const T = METEOS[meteo === 'hasard' ? 'sec' : meteo]; Object.assign(game, { rainK: T.pluie, brume: T.brume, orage: T.orage, mouille: T.pluie ? 1 : 0, adh: T.adh }); });
+  regler('[data-cycle]', () => { cycle = !cycle; if (!params.test) store.set('cycle', cycle); });
+  monterSons(slot);
   slot.querySelectorAll('[data-libre]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     libre = b.dataset.libre === '1';
@@ -980,6 +1118,15 @@ function mountStops(root) {
     else if (stops.size > 2) stops.delete(name);
     saveStops(); SFX.click(); mountStops(root);
   }));
+}
+// Réglage du volume par catégorie (écran titre, dépôt, pause)
+function monterSons(el) {
+  const d = document.createElement('div');
+  d.className = 'pt-sons';
+  d.innerHTML = Object.entries(audio.CATEGORIES).map(([k, t]) => `<label>${t}<input type="range" min="0" max="100" step="5" value="${Math.round(audio.volume(k) * 100)}" data-vol="${k}"></label>`).join('');
+  d.addEventListener('pointerdown', (e) => e.stopPropagation());
+  d.querySelectorAll('[data-vol]').forEach((i) => i.addEventListener('input', () => audio.reglerVolume(i.dataset.vol, i.value / 100)));
+  el.appendChild(d);
 }
 function saveStops() {
   if (!params.test) store.set(STOPS_KEY, [...stops]);
@@ -1029,6 +1176,7 @@ function buy(id) {
 
 // ---------- Dessin (ne modifie pas l'état du jeu) ----------
 const cabState = {};
+const etatCiel = {};
 function render(alpha, delta) {
   const u = game.u;
   track.frame(u, F);
@@ -1064,7 +1212,12 @@ function render(alpha, delta) {
   const delay = st ? game.clock - (atStart ? st.dep : st.arr) : 0;
   const bk = TUNING.brakeEmergency * (1 + game.brakes * TUNING.brakePerLevel);
   const s = cabState;
-  s.kmh = kmh;
+  s.kmh = kmh * (1 - 0.35 * game.enraye * (0.6 + 0.4 * Math.sin(game.clock * 9))) + game.patine * (9 + 4 * Math.sin(game.clock * 7)); // le compteur lit la vitesse des roues
+  s.glisse = Math.max(game.patine, game.enraye) > 0.4;
+  s.plafonnier = game.plafonnier;
+  s.flash = game.flash;
+  s.horloge = game.clock;
+  s.ambiance = world.ambiance;
   s.libre = libre;
   s.limit = libre ? 0 : lim;
   s.cg = game.emergency ? 0.3 : 5 - (game.notch < 0 ? (-game.notch / 6) * 1.5 : 0);
@@ -1087,12 +1240,17 @@ function render(alpha, delta) {
   s.nextLimit = libre ? (game.but.gare || game.but.d > 9000 ? '' : `Signal rouge ${fmtDist(game.but.d)}`) : nl ? `${nl.kmh} dans ${Math.round((nl.u - u) * track.stretch(u))} m` : '';
   s.msg = game.doors ? `Portes ouvertes · ${Math.ceil(game.dwellT)} s` : game.emergency ? 'FREINAGE D\'URGENCE' : libre && game.but.freine ? `FREINE : ${game.but.gare ? 'gare' : 'signal rouge'} à ${fmtDist(game.but.d)}` : '';
   s.alerte = libre && game.but.freine;
+  const e = etatCiel;
+  e.heure = (cycle ? game.clock + (game.clock - depart) * 23 : game.clock) % 86400;
+  e.jour = saison.jour; e.ete = saison.ete;
+  e.pluie = game.rainK; e.brume = game.brume; e.orage = game.orage; e.mouille = game.mouille;
+  e.flash = game.flash; e.trait = game.trait; e.phares = game.pleins ? 2 : 1;
+  world.eclairer(e, Math.min(delta || 1 / 60, 0.1), u);
   cab.update(Math.min(delta || 1 / 60, 0.1), s);
 
-  world.setWeather(game.rainK);
   camera.getWorldPosition(camPos);
   track.frame(u, F);
-  rain.update(Math.min(delta || 1 / 60, 0.1), camPos, F.fx, F.fz, game.v, game.rainK);
+  rain.update(Math.min(delta || 1 / 60, 0.1), camPos, F.fx, F.fz, game.v, game.rainK, world.ambiance, game.pleins ? 2 : 1);
   three.render();
   ui.syncFlash();
   ui.setHud(
@@ -1139,6 +1297,11 @@ const loop = startGame({
       emergency: game.emergency,
       foule: foule.etat(),
       va: +game.va.toFixed(1),
+      meteo: game.meteo,
+      adh: +game.adh.toFixed(2),
+      patine: +game.patine.toFixed(2),
+      enraye: +game.enraye.toFixed(2),
+      soleil: +world.ambiance.hauteur.toFixed(1),
       cars: game.cars,
       look: { yaw: +game.look.yaw.toFixed(2), pitch: +game.look.pitch.toFixed(2) },
     };
@@ -1146,15 +1309,18 @@ const loop = startGame({
   onPause(paused) {
     if (game.mode !== 'play') return;
     loop.pause(paused);
-    if (paused) ui.show({ title: 'Pause', text: controlsText(), button: 'Reprendre', onClick: () => { loop.pause(false); ui.hide(); } });
-    else ui.hide();
+    if (paused) {
+      ui.show({ title: 'Pause', text: controlsText(), button: 'Reprendre', onClick: () => { loop.pause(false); ui.hide(); } });
+      monterSons(document.querySelector('.panel p'));
+      audio.silence();
+    } else ui.hide();
   },
 });
 
 function controlsText() {
   return isTouch
     ? 'Traction + / Frein − : manipulateur par crans<br>VA / Portes : acquitter la veille, ouvrir les portes à l\'arrêt<br>Glisser sur l\'écran : regarder autour'
-    : '↑ / ↓ : manipulateur (traction T1–T5, freinage F1–F6, urgence)<br>Espace : acquitter la veille (VA), ouvrir les portes à l\'arrêt<br>X : avertisseur · E : essuie-glaces · R : pluie · glisser ou ← → : regarder';
+    : '↑ / ↓ : manipulateur (traction T1–T5, freinage F1–F6, urgence)<br>Espace : acquitter la veille (VA), ouvrir les portes à l\'arrêt<br>X : avertisseur · E : essuie-glaces · L : pleins phares · C : lumière de cabine<br>G : sable (roues qui glissent) · R : changer le temps · glisser ou ← → : regarder';
 }
 
 // Décor visible derrière l'écran titre

@@ -1,8 +1,8 @@
 // Pluie autour de la cabine : traits fins qui tombent (1 seul draw call), visuel uniquement.
 import { THREE } from '@kit/three.js';
-import { fxRng } from '@kit/index.js';
+import { fxRng, isTouch } from '@kit/index.js';
 
-const N = 1400;
+const N = isTouch ? 1100 : 2600;
 const BOX = { x: 30, y: 16, z: 40 };
 
 export function createRain(scene) {
@@ -19,17 +19,18 @@ export function createRain(scene) {
   let hasLast = false;
 
   // cam : position monde de la caméra ; fx, fz : direction du train ; v : m/s ; k : intensité 0..1
-  function update(dt, cam, fx, fz, v, k) {
+  function update(dt, cam, fx, fz, v, k, A, phares = 1) {
     lines.visible = k > 0.01;
     if (!lines.visible) { hasLast = false; return; }
-    mat.opacity = 0.18 + 0.25 * k;
+    mat.opacity = (0.14 + 0.24 * k) * (0.35 + 0.65 * A.clarte) + 0.06 * A.nuit * phares;
+    mat.color.copy(A.u.uBrume.value).multiplyScalar(1.15).addScalar(0.02 + 0.3 * A.nuit * phares * 0.5);
     // les gouttes restent dans le monde : on les décale quand la caméra bouge
     const dx = hasLast ? cam.x - last.x : 0;
     const dz = hasLast ? cam.z - last.z : 0;
     last.copy(cam);
     hasLast = true;
-    const fall = 9 * dt;
-    const n = Math.floor(N * (0.35 + 0.65 * k));
+    const fall = (6 + 4 * k) * dt;
+    const n = Math.floor(N * (0.2 + 0.8 * k));
     for (let i = 0; i < N; i++) {
       const p = P[i];
       p.x -= dx;
@@ -41,7 +42,7 @@ export function createRain(scene) {
       const j = i * 6;
       if (i >= n) { pos[j] = pos[j + 3] = 1e5; continue; }
       // trait incliné par la vitesse relative (le train avance dans la pluie)
-      const len = 0.5;
+      const len = 0.16 + 0.42 * k;
       pos[j] = cam.x + p.x;
       pos[j + 1] = cam.y + p.y - 6;
       pos[j + 2] = cam.z + p.z;

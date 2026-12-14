@@ -1,7 +1,7 @@
 // Monde extérieur : ciel, relief, voie (ballast, rails, traverses), caténaire, signaux, panneaux, gares, arbres, maisons.
 // Les éléments longs sont « balayés » le long du tracé dans une fenêtre qui suit le train (buffers réutilisés).
 import { THREE } from '@kit/three.js';
-import { Sky } from 'three/addons/objects/Sky.js';
+import { createAmbiance, fenetres, vitreTrain, sombre } from './ambiance.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
 import { createDecor } from './decor.js';
@@ -69,19 +69,6 @@ export function createWorld({ three, track, line, opts = {} }) {
   // ---------- Ciel physique + environnement (reflets PBR) ----------
   camera.far = 6500;
   camera.updateProjectionMatrix();
-  const sky = new Sky();
-  sky.scale.setScalar(6000);
-  const su = sky.material.uniforms;
-  su.turbidity.value = 4;
-  su.rayleigh.value = 1.4;
-  su.mieCoefficient.value = 0.004;
-  su.mieDirectionalG.value = 0.8;
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(
-    1,
-    THREE.MathUtils.degToRad(90 - WORLD.sunElevation),
-    THREE.MathUtils.degToRad(WORLD.sunAzimuth),
-  );
-  su.sunPosition.value.copy(sunDir);
   // Ciel photo (Poly Haven « Farm Field (Pure Sky) », CC0) : fond et reflets
   const skyTex = new THREE.TextureLoader().load(new URL('./assets/ciel.webp', import.meta.url).href, (t) => {
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -91,9 +78,12 @@ export function createWorld({ three, track, line, opts = {} }) {
   });
   skyTex.mapping = THREE.EquirectangularReflectionMapping;
   skyTex.colorSpace = THREE.SRGBColorSpace;
-  scene.background = skyTex;
-  const horizon = new THREE.Color('#cbd3db');
-  scene.fog = new THREE.Fog(horizon, 250, 2200);
+  scene.fog = new THREE.Fog('#cbd3db', 250, 2200);
+  const ambiance = createAmbiance({ three, skyTex, rot: line.rot, portee: WORLD.fogFar, low: opts.low });
+  // fenêtres allumées la nuit : maisons, gares, trains
+  fenetres(opts.modeles.maisons.mat);
+  fenetres(opts.modeles.gares.mat, { part: 1 });
+  fenetres(opts.modeles.train.mat, { part: 2, vitre: vitreTrain, taille: 1024 });
   hemi.color.set('#dce8f2');
   hemi.groundColor.set('#5d5a48');
   hemi.intensity = 1.5;
@@ -115,7 +105,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     sleeper: pbrMaterial('quai', { color: '#9a958d', repeat: [0.5, 0.5] }),
     steel: new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: 0.6, roughness: 0.5 }),
     darkSteel: new THREE.MeshStandardMaterial({ color: '#33363a', metalness: 0.5, roughness: 0.6 }),
-    wire: new THREE.LineBasicMaterial({ color: '#2b2b2b', fog: true }),
+    wire: sombre(new THREE.LineBasicMaterial({ color: '#2b2b2b', fog: true })),
     platform: pbrMaterial('quai', { side: THREE.DoubleSide }),
     edge: new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.8, side: THREE.DoubleSide }),
     trunk: new THREE.MeshStandardMaterial({ color: '#4b3a2a', roughness: 1 }),
@@ -255,13 +245,15 @@ export function createWorld({ three, track, line, opts = {} }) {
     const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 1).translate(0, 0.175, 0), new THREE.MeshStandardMaterial({ color: '#4a4b4d', roughness: 0.95 }), MAXB);
     const facadeTex = facadeTexture();
     facadeTex.wrapS = THREE.RepeatWrapping;
+    const facadeMat = new THREE.MeshStandardMaterial({ map: facadeTex, alphaTest: 0.5, roughness: 0.4, metalness: 0.1 });
+    fenetres(facadeMat, { taille: 256, vitre: (r, g, b) => r < 95 && b > r + 15 });
     const facadeGeo = mergeGeometries([
       new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2).translate(0.505, 0.5, 0),
       new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(-0.505, 0.5, 0),
       new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0.505),
       new THREE.PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, -0.505),
     ]);
-    const facades = new THREE.InstancedMesh(facadeGeo, alEchelle(new THREE.MeshStandardMaterial({ map: facadeTex, alphaTest: 0.5, roughness: 0.4, metalness: 0.1 }), 'vec2( uv.x * max( 1.0, floor( faceI.x / 11.0 + 0.5 ) ), uv.y )'), MAXB);
+    const facades = new THREE.InstancedMesh(facadeGeo, alEchelle(facadeMat, 'vec2( uv.x * max( 1.0, floor( faceI.x / 11.0 + 0.5 ) ), uv.y )'), MAXB);
     const BRICKS = ['#ffffff', '#f2d6c4', '#d9b8a0', '#ffffff', '#f6efe6', '#c99c84', '#e8e0d4'].map((c) => new THREE.Color(c));
     const HALLS = ['#c9ccc8', '#a9b0b4', '#d8d2c0', '#8f9aa0', '#b8b0a0', '#9aa49a'].map((c) => new THREE.Color(c));
     for (let i = 0; i < MAXB; i++) {
@@ -364,7 +356,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const creux = createCreux({ track, line, sol, scene, data: opts.eau });
   const ouvrages = createOuvrages({ scene, track, line, sol, voies, data: opts.eau, sous: opts.abords.sous, creux, herbe: M.bank });
 
-  const decor = createDecor({ scene, track, groundHeight, grass: M.bank, opts });
+  const decor = createDecor({ ambiance, scene, track, groundHeight, grass: M.bank, opts });
   let stationsForDecor = [];
   function nearStation(u) {
     for (const s of stationsForDecor) if (u > s - 280 && u < s + 60) return true;
@@ -473,7 +465,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
   const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, sol, opts });
-  const abords = createAbords({ scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, low: opts.low });
+  const abords = createAbords({ ambiance, scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, low: opts.low });
   creux.finir();
   const bord = createBord({ scene, track, line, voies, sol, creux, abords, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
@@ -535,20 +527,12 @@ export function createWorld({ three, track, line, opts = {} }) {
     }
   }
 
-  // ---------- Météo : 0 = beau temps, 1 = pluie (ciel gris, brouillard proche, lumière douce) ----------
-  const fogSun = new THREE.Color('#cbd3db');
-  const fogRain = new THREE.Color('#8e979f');
-  let weather = -1;
-  function setWeather(k) {
-    if (Math.abs(k - weather) < 0.002) return;
-    weather = k;
-    scene.fog.color.lerpColors(fogSun, fogRain, k);
-    scene.fog.near = 250 - 200 * k;
-    scene.fog.far = WORLD.fogFar - (WORLD.fogFar - 700) * k;
-    scene.background = k > 0.5 ? scene.fog.color : skyTex;
-    sun.intensity = 2.8 * (1 - 0.8 * k);
-    hemi.intensity = 1.5 * (1 - 0.25 * k);
-    scene.environmentIntensity = 0.8 * (1 - 0.4 * k);
+  // ---------- Heure et météo ----------
+  // etat : heure, jour, pluie, brume, orage, mouille, flash, phares (voir ambiance.js)
+  const cible = new THREE.Vector3();
+  function eclairer(etat, dt, camU) {
+    track.frame(camU, F);
+    ambiance.regler(etat, dt, camera, F, cible.set(F.x + F.fx * 25, 0, F.z + F.fz * 25));
   }
 
   // ---------- Fenêtre glissante ----------
@@ -588,7 +572,11 @@ export function createWorld({ three, track, line, opts = {} }) {
     assignPool(signalPool, route.signals, camU, (view, sig) => {
       place(view.group, sig.u, latPoteau(sig.u), 0, Math.PI);
     });
-    for (const v of signalPool) if (v.ref) setAspect(v, v.ref.aspect);
+    for (const v of signalPool) if (v.ref) {
+      setAspect(v, v.ref.aspect);
+      const d = v.ref.u - camU;
+      if (d > 0 && v.lamps[v.ref.aspect]) { v.lamps[v.ref.aspect].halo.getWorldPosition(tmpP); ambiance.feu(tmpP.x, tmpP.y, tmpP.z, v.lamps[v.ref.aspect].color, d); }
+    }
     // Panneaux de vitesse
     assignPool(speedPool, route.limits, camU, (view, lim) => {
       place(view.group, lim.u, latPoteau(lim.u, 1.97), 0, Math.PI);
@@ -598,8 +586,6 @@ export function createWorld({ three, track, line, opts = {} }) {
     const proches = gares.update(camU, WORLD.ahead + 250, clockSeconds, route);
     if (proches) poserObjets(proches);
     tourner(clockSeconds);
-    const target = tmpP.set(F.x + F.fx * 25, 0, F.z + F.fz * 25);
-    three.followShadow(target);
   }
 
   // Affecte les objets d'un pool aux éléments de la liste proches de la cabine
@@ -627,5 +613,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, abords, creux, ouvrages, bord, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

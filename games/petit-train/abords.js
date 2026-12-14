@@ -3,6 +3,7 @@
 // véhicules en instances, qui roulent sur les vraies rues et s'arrêtent aux passages à niveau, aux feux et derrière les autres.
 // Tout est visuel : aléatoire local à graine fixe, l'état du jeu n'en dépend pas.
 import { THREE } from '@kit/three.js';
+import { lampe, lumineux, flaques } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 import { plancher } from './sol.js';
 import { souterrains } from './acces.js';
@@ -67,7 +68,7 @@ function grain(base, alea, joints) {
   return t;
 }
 
-export function createAbords({ scene, track, line, data, sol, voies, decor, creux, pieds = [], low = false }) {
+export function createAbords({ ambiance, scene, track, line, data, sol, voies, decor, creux, pieds = [], low = false }) {
   const { fe, fn } = line.rot;
   const O = line.origin;
   const KX = Math.cos((O.lat * Math.PI) / 180) * 111320;
@@ -77,9 +78,9 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
   const B = line.arr.buildings;
   const plat = (o, k) => new THREE.MeshStandardMaterial({ roughness: 0.94, polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k, ...o });
   const M = {
-    trottoir: plat({ map: grain('#86837b', 0.12, 32) }, 2),
-    parking: plat({ map: grain('#5f6163', 0.2) }, 3),
-    rue: plat({ map: grain('#55575a', 0.16) }, 4),
+    trottoir: flaques(plat({ map: grain('#86837b', 0.12, 32) }, 2)),
+    parking: flaques(plat({ map: grain('#5f6163', 0.2) }, 3)),
+    rue: flaques(plat({ map: grain('#55575a', 0.16) }, 4)),
     marque: plat({ color: '#e9e8e2', roughness: 0.7 }, 6),
     objets: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }),
     voiture: matiereVehicule(),
@@ -189,6 +190,7 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
     const rue = new Nappe(), park = new Nappe(), trot = new Nappe(), marq = new Nappe();
     const objets = [], garees = [], velos = [], arbres = [], feux = [];
     const cases = new Set(); // cases de 4 m occupées : pas d'arbre inventé dessus
+    const reverbere = (x, z, c) => { add(G.lampe, x, z, c); lampe(x + Math.cos(c) * 1.5, haut(x, z) + 6.05, z - Math.sin(c) * 1.5, { rayon: 17 }); };
     const add = (geo, x, z, c = 0) => objets.push(geo.clone().applyMatrix4(pose(x, haut(x, z), z, c)));
     const note = (x, z, r = 3) => { for (let i = -r; i <= r; i += 3) for (let j = -r; j <= r; j += 3) cases.add(`${Math.round((x + i) / 4)},${Math.round((z + j) / 4)}`); };
 
@@ -399,7 +401,7 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
           f += 32;
           cote = -cote;
           const [x, z] = bord(i, (h + 0.6) * cote);
-          if (loin(x, z, 7) && !pris(x, z, 1.5) && !surBat(x, z, 1)) add(G.lampe, x, z, Math.atan2(N[i][1] * cote, -N[i][0] * cote));
+          if (loin(x, z, 7) && !pris(x, z, 1.5) && !surBat(x, z, 1)) reverbere(x, z, Math.atan2(N[i][1] * cote, -N[i][0] * cote));
         }
       }
       // disque aux croisements et aux virages serrés : les rues se raccordent sans trou
@@ -536,7 +538,7 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
     for (let i = 0; i < D.lampes.length; i += 2) {
       const [x, z] = W(D.lampes[i], D.lampes[i + 1]);
       const d = rueProche(x, z, 25);
-      if (!pris(x, z, 1)) add(G.lampe, x, z, d ? Math.atan2(-(d[1] - z), d[0] - x) : 0);
+      if (!pris(x, z, 1)) reverbere(x, z, d ? Math.atan2(-(d[1] - z), d[0] - x) : 0);
     }
     for (let i = 0; i < D.bancs.length; i += 2) {
       const [x, z] = W(D.bancs[i], D.bancs[i + 1]);
@@ -610,7 +612,7 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
       const t = new THREE.CanvasTexture(toile);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
-      g.add(new THREE.Mesh(merge(signes), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })));
+      g.add(new THREE.Mesh(merge(signes), lumineux(new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), 1)));
     }
     for (const [nappe, m] of [[trot, M.trottoir], [park, M.parking], [rue, M.rue], [marq, M.marque], [dur, beton], [talus, talusM]]) { const o = nappe.maille(m); if (o) g.add(o); }
     if (objets.length) {
@@ -700,6 +702,16 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
   const lueur = (geo, n, c) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c }), n); m.frustumCulled = false; m.count = 0; m.setColorAt(0, couleur.set('#fff')); m.renderOrder = ORDRE.gens; m.userData.roulant = true; scene.add(m); return m; };
   const lampeFeu = lueur(new THREE.CircleGeometry(0.1, 10).rotateY(Math.PI / 2), 60, '#ffffff');
   const stops = lueur(merge([-0.62, 0.62].map((z) => box(0.03, 0.12, 0.3, 0, 0, z, '#fff'))), MAXR, '#ff2416');
+  // tache de lumière des phares sur la route
+  const taches = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64); g.globalCompositeOperation = 'lighter';
+    for (const y of [24, 40]) { g.save(); g.translate(0, y); g.scale(1, 0.32); const d = g.createRadialGradient(34, 0, 2, 52, 0, 72); d.addColorStop(0, '#fff4d8'); d.addColorStop(0.4, '#6d6656'); d.addColorStop(1, '#000'); g.fillStyle = d; g.fillRect(0, -100, 128, 200); g.restore(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(12, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), MAXR);
+    m.frustumCulled = false; m.count = 0; m.visible = false; m.userData.roulant = true; scene.add(m);
+    return m;
+  })();
   const poser = (m, x, y, z, c, h, tour = 0) => {
     if (m.count >= m.instanceMatrix.count) return;
     if (m.geometry.attributes.tour) m.geometry.attributes.tour.array[m.count] = tour;
@@ -753,6 +765,8 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
     temps += dt;
     parc.forEach((m, i) => { m.count = fixes[i]; });
     stops.count = 0;
+    taches.count = 0;
+    taches.material.opacity = 0.5 * ambiance.lampes;
     for (const v of roule) {
       const dem = LONG[v.m] / 2;
       // ralentit avant un croisement ou un virage, s'arrête au passage à niveau fermé, au feu rouge, derrière une autre voiture
@@ -809,16 +823,27 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
       m.geometry.attributes.tour.array[m.count] = v.tour;
       m.setMatrixAt(m.count, m4);
       m.setColorAt(m.count++, couleur.set(v.c));
+      if (ambiance.lampes > 0.05) { // feux vus de loin et tache des phares sur la route
+        const co = Math.cos(v.cap), si = -Math.sin(v.cap);
+        const gx = cam.x - v.x, gz = cam.z - v.z, gd = Math.hypot(gx, gz) || 1, f = (gx * co + gz * si) / gd, l = v.m > 5 ? 0.9 : 0.62;
+        if (f > 0.05) for (const s of [-l, l]) ambiance.mobile(v.x + co * dem - si * s, y + (v.m > 4 ? 0.85 : 0.65), v.z + si * dem + co * s, 1, 0.95, 0.85, 0.35 + 1.1 * f ** 6);
+        else if (f < -0.05) for (const s of [-l, l]) ambiance.mobile(v.x - co * dem - si * s, y + 0.85, v.z - si * dem + co * s, v.frein > 0 ? 1 : 0.55, 0.05, 0.03, v.frein > 0 ? 0.55 : 0.35);
+        if (taches.count < taches.instanceMatrix.count) { taches.setMatrixAt(taches.count++, m4.clone().multiply(d4.makeTranslation(dem + 6.3, 0.07, 0))); }
+      }
       if (v.frein > 0 && v.m < 6) { stops.setMatrixAt(stops.count, m4.multiply(d4.makeTranslation(-dem - 0.045, [0.82, 0.82, 0.82, 0.82, 0.98, 1.05][v.m], 0))); stops.setColorAt(stops.count++, couleur.set('#fff')); }
     }
     for (const m of [...parc, stops]) fini(m);
+    taches.visible = taches.count > 0;
+    taches.instanceMatrix.needsUpdate = true;
     lampeFeu.count = 0;
     for (const g of G) for (const f of g.feux) { const [x, z, a] = f, n = phase(f); poser(lampeFeu, x + Math.cos(a) * 0.17, (g.haut || sol.hauteur)(x, z) + 3.03 - n * 0.28, z - Math.sin(a) * 0.17, a, ['#ff3322', '#ffb020', '#2bea6a'][n]); }
     fini(lampeFeu);
   }
 
   let actifs = [], plante = [];
+  const cam = { x: 0, z: 0 };
   function update(dt, camU, portee = 900) {
+    track.frame(camU, cam);
     const G = groupes.filter((g) => camU > g.u0 - portee * (low ? 0.6 : 1) && camU < g.u1 + 60);
     if (G.length !== actifs.length || G.some((g, i) => g !== actifs[i])) {
       for (const g of actifs) if (!G.includes(g)) g.g.visible = false;

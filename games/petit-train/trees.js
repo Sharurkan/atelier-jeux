@@ -2,6 +2,7 @@
 // sous 8 angles, rangés dans un atlas (assets/arbres.webp + arbres.json). Chaque arbre est un rectangle
 // tourné vers la caméra qui montre la photo prise du bon côté. Toute la forêt = 1 InstancedMesh, 2 triangles par arbre.
 import { THREE } from '@kit/three.js';
+import { PARS_LUMIERE } from './ambiance.js';
 import info from './assets/arbres.json';
 
 const VUES = 8;
@@ -28,7 +29,8 @@ export function createTreeImpostors(max) {
         uniform vec4 uVues[${vues.length}];
         varying vec2 vUv0;
         varying vec2 vUv1;
-        varying float vMelange;`)
+        varying float vMelange;
+        varying vec3 vMonde;`)
       .replace('#include <project_vertex>', `
         vec4 centre = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec3 axeX = (modelMatrix * instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
@@ -37,6 +39,7 @@ export function createTreeImpostors(max) {
         versCam /= max(length(versCam), 1e-4);
         vec3 droite = vec3(versCam.y, 0.0, -versCam.x);
         vec4 mvPosition = viewMatrix * vec4(centre.xyz + droite * position.x * sx + vec3(0.0, position.y * sy, 0.0), 1.0);
+        vMonde = centre.xyz + droite * position.x * sx + vec3(0.0, position.y * sy, 0.0);
         gl_Position = projectionMatrix * mvPosition;
         float angle = atan(versCam.x, versCam.y) - atan(-axeX.z, axeX.x);
         float f = fract(angle / 6.2831853) * ${VUES}.0;
@@ -52,7 +55,8 @@ export function createTreeImpostors(max) {
         uniform vec2 uTaille;
         varying vec2 vUv0;
         varying vec2 vUv1;
-        varying float vMelange;`)
+        varying float vMelange;
+        varying vec3 vMonde;`)
       .replace('#include <map_fragment>', `
         vec4 c0 = texture2D(map, vUv0), c1 = texture2D(map, vUv1);
         float bruit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -60,7 +64,9 @@ export function createTreeImpostors(max) {
         vec2 ddx = dFdx(vUv0 * uTaille), ddy = dFdy(vUv0 * uTaille);
         float lod = 0.5 * log2(max(max(dot(ddx, ddx), dot(ddy, ddy)), 1e-8));
         sampledDiffuseColor.a = min(1.0, sampledDiffuseColor.a * (1.0 + max(lod, 0.0) * 0.35));
-        diffuseColor *= sampledDiffuseColor;`);
+        diffuseColor *= sampledDiffuseColor;
+        diffuseColor.rgb *= aFond + lampesEn(vMonde.xz) * 0.35 * smoothstep(11.0, 2.0, vMonde.y) + phareEn(vMonde, normalize(cameraPosition - vMonde)) * 0.16;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + PARS_LUMIERE);
   };
   const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const sprites = new Float32Array(max);

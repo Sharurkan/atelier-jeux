@@ -1,6 +1,7 @@
 // Gares réelles : quais OpenStreetMap calés au bord des rails, marquises, abris, panneaux, bâtiments voyageurs
 // modélisés d'après photos (blender/gares.py), parvis. Tout est fixe : un groupe par gare.
 import { THREE } from '@kit/three.js';
+import { lampe as allumer, lumineux } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 import { poserAcces } from './acces.js';
 import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, passageCouvert, auvent, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
@@ -336,6 +337,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
         add(T.plein, m);
         if (T.verre) glace(T.verre, m);
         if (pied) couvert.push(uc);
+        for (const z of type === 'mons' ? [-4, 4] : [0]) { p3.set(0, type === 'mons' ? 4.1 : 3.3, z).applyMatrix4(m); allumer(p3.x, p3.y, p3.z, { type: 'quai', rayon: 12, force: type === 'mons' ? 0.8 : 0.7, halo: 0.45 }); }
       };
       if (S.marquise === 'mons' && volees.length) {
         const bas = volees.map((v) => v.u);
@@ -362,6 +364,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
         const M1 = pose(pl[0], pl[1], H_QUAI, dos < 0 ? Math.PI : 0);
         add(abri, M1);
         glace(abriVerre, M1);
+        p3.set(0, 2.4, 0).applyMatrix4(M1); allumer(p3.x, p3.y, p3.z, { type: 'quai', rayon: 8, force: 0.5, halo: 0.35 });
         couvert.push(pl[0]);
       }
       // clôture à l'arrière du quai et rampes d'accès aux deux bouts (petites gares, quais latéraux)
@@ -403,7 +406,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
 
       // lampes : pas sous les marquises
       const lampeQ = mobilier.lampe(S.marquise ? S.rampe : '#8d9399');
-      for (let u = u0 + 12; u < u1 - 6; u += 28) if (!enFace(u) && !(S.marquise && sous(u)) && libre(u, lat(u, 0.5), 0.4)) add(lampeQ, pose(u, lat(u, 0.5), H_QUAI));
+      for (let u = u0 + 12; u < u1 - 6; u += 28) if (!enFace(u) && !(S.marquise && sous(u)) && libre(u, lat(u, 0.5), 0.4)) { const m = pose(u, lat(u, 0.5), H_QUAI); add(lampeQ, m); for (const s of [-0.8, 0.8]) { p3.set(s, 5.25, 0).applyMatrix4(m); allumer(p3.x, p3.y, p3.z, { type: 'quai', rayon: 14, force: 0.36, halo: 0.9 }); } }
       // nom de la gare : parallèle au quai
       for (const t of [0.12, 0.34, 0.58, 0.82]) {
         const p = pl2(t, 0.35, 1.4);
@@ -599,7 +602,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
     }
     if (glaces.length) g.add(new THREE.Mesh(merge(glaces), verre));
     if (enseigne) signes.push(uvs(enseigne, P.cell.nom));
-    g.add(new THREE.Mesh(merge(signes), new THREE.MeshStandardMaterial({ map: P.t, roughness: 0.5 })));
+    g.add(new THREE.Mesh(merge(signes), lumineux(new THREE.MeshStandardMaterial({ map: P.t, roughness: 0.5 }), 0.8)));
     g.visible = false;
     scene.add(g);
     groupes.push({ g, u0: Math.min(...Q.map((q) => q.pts[0][0])), u1: Math.max(...Q.map((q) => q.pts[q.pts.length - 1][0])), i: si, departs: P.departs, nom: st.name });

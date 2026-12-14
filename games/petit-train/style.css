@@ -68,3 +68,10 @@
 .pt-grid label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #9aa4ae; }
 .pt-grid label.on { color: #fff; }
 .pt-route { margin-top: 8px; font-size: 0.85em; color: #c5cad1; }
+
+.pt-nom { font-size: 0.85em; color: #8a949f; min-width: 52px; }
+.pt-sons { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px 14px; margin-top: 10px; font-size: 13px; color: #c5cad1; }
+.pt-sons label { display: flex; flex-direction: column; gap: 2px; }
+.pt-sons input { width: 100%; accent-color: var(--primary); }
+/* menu long : le bouton reste toujours visible en bas */
+.panel > .btn { position: sticky; bottom: 12px; width: 100%; box-shadow: 0 0 0 12px rgba(20, 25, 31, 0.92); }

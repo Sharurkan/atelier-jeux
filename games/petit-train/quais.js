@@ -1,6 +1,7 @@
 // Quais au style de chaque gare, d'après photos (Wikimedia Commons, vues mais non reprises) : sol, bordure, marquises,
 // escaliers vers le souterrain ou la passerelle, ascenseurs, mobilier. Couleurs de sommets : un seul matériau par gare.
 import { THREE } from '@kit/three.js';
+import { flaques } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 
 // sol : texture du quai ; bande : largeur de la bordure (m)
@@ -63,7 +64,7 @@ function bordPave(g, r, ligne, x, l, jauneBord) { // pierre de rive, pavés, lig
 }
 const matCache = new Map();
 export function materiauxQuai(s) {
-  const fait = (nom, f, w) => { if (!matCache.has(nom)) { const [c, g] = toile(w, 512); f(g, seeded(77 + nom.length * 13)); matCache.set(nom, new THREE.MeshStandardMaterial({ map: texture(c), roughness: 0.9, side: THREE.DoubleSide })); } return matCache.get(nom); };
+  const fait = (nom, f, w) => { if (!matCache.has(nom)) { const [c, g] = toile(w, 512); f(g, seeded(77 + nom.length * 13)); matCache.set(nom, flaques(new THREE.MeshStandardMaterial({ map: texture(c), roughness: 0.9, side: THREE.DoubleSide }))); } return matCache.get(nom); };
   return { sol: fait('sol-' + s.sol, SOLS[s.sol], 512), bord: fait('bord-' + s.bord, BORDS[s.bord], 128) };
 }
 
