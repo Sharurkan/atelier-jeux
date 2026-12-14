@@ -69,7 +69,7 @@ export function createWagons({ scene, line, track, voies, opts }) {
   function update(u) {
     for (const m of mailles) m.count = 0;
     for (const w of liste) {
-      if (w.u < u - 60 || w.u > u + (opts.low ? 500 : 900)) continue;
+      if (w.u < u - 60 || w.u > u + (opts.low ? 280 : 900)) continue;
       const m = mailles[w.type];
       if (m.count >= MAX) continue;
       m.setMatrixAt(m.count++, m4.compose(p3.set(w.x, w.y, w.z), q4.setFromAxisAngle(UP, w.yaw), UN));

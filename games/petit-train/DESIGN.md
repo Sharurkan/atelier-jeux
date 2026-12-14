@@ -101,6 +101,17 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - `abords.js` : trottoirs relevés avec bordure, abaissés aux croisements, panneaux belges, mobilier réel, voitures à cheval sur le trottoir et dans les allées.
 - Inventé : couleurs, matières et intérieurs (pas de photo par maison), place des panneaux de zone 30 et de stationnement.
 
+## Campagne, lumière et bord de voie
+- Lumière : soleil de décembre bas, ombres longues, brume. `ambiance.js` règle aussi l'usure (rustines, fissures, coulures, mousse, murets en briques).
+- `champs.js` : 3 039 vraies parcelles du parcellaire agricole anonyme 2022, avec leur état de décembre (labour, blé levé, chaumes, prairie). `campagne.js` : vaches, chevaux, moutons, clôtures, ballots, tas, posés dans ces parcelles.
+- `foret.js` et `trees.js` : chaque arbre du relevé laser du SPW (place et hauteur). L'essence est choisie d'après la hauteur, la forme, le terrain et la photo infrarouge : elle est plausible, pas relevée. 18 essences dessinées (`blender/arbres.py`).
+- Toits : couleur moyenne lue sur l'orthophoto pour 40 825 bâtiments (`outils/toits.mjs`).
+- `passants.js` : piétons sur les trottoirs, cyclistes, clients en terrasse. 90 places sur PC, 12 sur tablette.
+- `signalisation.js` : signaux, panneaux de vitesse et repères d'arrêt réels d'OpenStreetMap (Mons, Saint-Ghislain, Tournai surtout ; presque rien n'est relevé entre les deux). Les cantons entre les gares restent inventés. Bornes : vrai point kilométrique calé sur les bornes relevées (ligne 96 à Mons, 97, puis 78).
+- `tags.js` : graffitis aux mots inventés sur culées, murets, hangars, armoires. `bord.js` : caniveau, armoires, tas de ballast, vieilles traverses, rails déposés, tourets (places inventées).
+- Données préparées par `outils/spw.mjs`, `parcelles.mjs`, `champs.mjs`, `sols.mjs`, `laser.mjs`, `arbres-reels.mjs`, `toits.mjs`, `bord-reel.mjs`.
+- Tablette : voies simplifiées, petites maisons lointaines une sur deux, petits objets de rue près de la voie seulement.
+
 ## Vie des gares
 - `quais.js` : style propre à chaque gare (pavés, bordure, marquise, bancs, rampes). `acces.js` : escaliers, escaliers mécaniques, ascenseurs, souterrains et passerelle à leur vraie place (OpenStreetMap).
 - `foule.js` : les voyageurs suivent un graphe rue ↔ souterrain ou passerelle ↔ escaliers ↔ quais ↔ trains. 220 personnes au plus sur PC, 80 sur tablette.
@@ -116,7 +127,7 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - `ouvrages.js`, `creux.js` : ponts ferroviaires, rues en contrebas sous les voies, canaux et rivières à leur vraie place (`assets/eau.json`, fabriqué par `outils/eau.mjs`). Le béton et les talus sont coupés au bord du gabarit, une pile trop proche d'une voie est supprimée.
 - **Contrôle du gabarit** : `node games/petit-train/outils/verifier-gabarit.mjs` (serveur lancé). Il cherche tout triangle dans l'espace du train, sur toute la ligne, dans les deux sens. Il vérifie aussi (`outils/defauts.js`) qu'il n'y a pas d'herbe devant les magasins, ni voiture, vélo, arbre ou rue dans une maison, et contrôle les 15 passages à niveau (ces contrôles seuls : `--sans-gabarit`). Cible 0. À relancer après tout ajout de décor.
 - `bord.js` : caniveau à câbles, bornes tous les 100 m (comptées depuis le départ de notre ligne, pas les points officiels), armoires, guérites, clôtures, herbes hautes, buissons, crocodile et balises avant les signaux.
-- Tournai : tunnel piéton de côté, sortie arrière vers la rue, deux escaliers sur le quai 1, escaliers des quais centraux pris des deux côtés. Place d'après OpenStreetMap, aspect inventé (pas de photo). Petites gares : rampes au bout des quais, clôtures, chemins vers la rue.
+- Tournai : tunnel piéton de côté, sortie arrière vers la rue, deux escaliers sur le quai 1, escaliers des quais centraux pris des deux côtés. Place d'après OpenStreetMap, grand arc côté place refait d'après une photo de Bryan ; partie droite de la façade et intérieur du passage inventés. Petites gares : rampes au bout des quais, clôtures, chemins vers la rue.
 - `vehicules.js` : 8 modèles sans marque (4 voitures, SUV, fourgon, camion, bus), version légère sur tablette. Roues qui tournent, feux stop, freinage avant croisement, feu ou passage à niveau fermé.
 - Enseignes : nom réel en lettres génériques et couleurs proches, jamais de logo. Voitures sans marque.
 - À Mons, Saint-Ghislain et Tournai, le train s'arrête juste avant les escaliers. Le signal de sortie reste au bout du quai.
@@ -156,3 +167,5 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-14 | Bryan | Finir les défauts du décor : toits qui se croisent, herbe devant les magasins | Maisons recalées sur leur contour et leurs voisins, jardins recoupés, devantures pavées. Contrôle automatique : 14 094 maisons qui se croisent avant, 0 après. Trajets omnibus : PC 202 appels, 2,53 M triangles au plus ; tablette 165 appels, 636 000 |
 | 2026-12-14 | Bryan | Problème avec les routes des passages à niveau | 15 passages refaits : rails visibles dans des dalles, rampes, barrières du bon côté et dans l'axe de la rue, poteaux écartés, voitures posées sur la route. Contrôle automatique, 0 défaut |
 | 2026-12-14 | Bryan | Le passage de côté de Tournai fait partie de la gare | Gare refaite d'après le plan OpenStreetMap et les hauteurs du relevé laser du SPW : pavillons, horloge, lucarnes, bandes de brique et de pierre. Passage ouvert sous le grand arc, marquise sur le quai 1, place au niveau du bâtiment. Gabarit, ligne et passages : 0 défaut dans les deux sens |
+| 2026-12-14 | Bryan | Photo du passage de Tournai, côté place | Avant-corps en saillie, arc de 4,2 m, imposte en bois, fronton, balcon, œils-de-bœuf, pierres et briques plus grises |
+| 2026-12-14 | Bryan | Décor extrêmement réaliste : nature et lumière, villes, bord de voie, tablette | 437 000 arbres réels, 3 039 champs, bêtes, toits à leur vraie couleur, usure, passants, signaux et bornes réels, tags. Tablette : 613 000 triangles avant allègement, environ 490 000 à Mons après |

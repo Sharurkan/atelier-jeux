@@ -13,8 +13,9 @@ const RAIL_FIN = [
 ];
 const RAIL_SIMPLE = [[[-0.036, 0.72], [-0.05, 0.5], -1, 0.1], [[0.05, 0.5], [0.036, 0.72], 1, 0.1]];
 const DESSUS = [[[0.036, 0.721], [-0.036, 0.721], 0, 1]];
-const BALLAST = [[[-1.75, 0.5], [-3.1, -0.12], -0.42, 0.9], [[1.75, 0.5], [-1.75, 0.5], 0, 1], [[3.1, -0.12], [1.75, 0.5], 0.42, 0.9]];
-const PISTE = [[[-4.4, -0.12], [-6.6, -0.75], -0.28, 0.96], [[4.4, -0.12], [-4.4, -0.12], 0, 1], [[6.6, -0.75], [4.4, -0.12], 0.28, 0.96]];
+// normales des talus à demi redressées : des cailloux en vrac ne s'assombrissent pas d'un bloc sous un soleil bas
+const BALLAST = [[[-1.75, 0.5], [-3.1, -0.12], -0.17, 0.985], [[1.75, 0.5], [-1.75, 0.5], 0, 1], [[3.1, -0.12], [1.75, 0.5], 0.17, 0.985]];
+const PISTE = [[[-4.4, -0.12], [-6.6, -0.75], -0.1, 0.995], [[4.4, -0.12], [-4.4, -0.12], 0, 1], [[6.6, -0.75], [4.4, -0.12], 0.1, 0.995]];
 
 class Paquet {
   constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
@@ -130,7 +131,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
 
   const poli = new THREE.MeshStandardMaterial({ color: '#d4d7da', metalness: 1, roughness: 0.22 });
   const piste = M.ballast.clone();
-  piste.color.set('#8f897c');
+  piste.color.setRGB(1.15, 1.06, 0.93);
   piste.userData = {};
   const c2 = document.createElement('canvas');
   c2.width = 64;
@@ -147,6 +148,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
   const matSemelle = new THREE.MeshStandardMaterial({ map: semelle, transparent: true, depthWrite: false, roughness: 0.95 });
   const SEMELLE = [[1.3, 0.52], [-1.3, 0.52], 0, 1];
   const tirant = (u) => { const t = u / 55 - Math.floor(u / 55); return 6.75 - 3 * t * (1 - t); };
+  const droite = (a, b) => { const c = RX[a] * RX[b] + RZ[a] * RZ[b]; return c > 0.9999 && !V[a * 5 + 3] && !V[a * 5 + 4] && !V[b * 5 + 3] && !V[b * 5 + 4]; }; // moins de 0,8° d'écart
   function construire(k) {
     const groupe = new THREE.Group();
     const c = par.get(k);
@@ -161,15 +163,20 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
       const fils = [];
       for (let i = 0; i < c.seg.length; i += 2) {
         const v = voies[c.seg[i]];
-        const j = c.seg[i + 1];
-        const A = sec(j - 1);
+        const j0 = c.seg[i + 1];
+        let j = c.seg[i + 1];
+        // tablette : segments presque alignés réunis (sauf aux aiguillages)
+        const zj = sans.get(v.id);
+        if (opts.low) while (c.seg[i + 2] === v.id && c.seg[i + 3] === j + 1 && !zj?.some((z) => S[j + 1] > z[0] - 3 && S[j0 - 1] < z[1] + 3) && S[j + 1] - S[j0 - 1] < 26 && droite(j0 - 1, j) && droite(j0 - 1, j + 1)) { j++; i += 2; }
+        const jA = j0 - 1;
+        const A = sec(jA);
         const B = sec(j);
-        const pres = v.type < 2 || Math.abs(LAT[j]) < 9;
+        const pres = opts.low ? v.type < 1 || Math.abs(LAT[j]) < 2 : v.type < 2 || Math.abs(LAT[j]) < 9;
         for (const f of BALLAST) lit.bande(A, B, f, 0, 0, o, 1, 0.5);
         for (const f of PISTE) sol.bande(A, B, f, 0, 0, o, 1, 0.5);
         { // entre deux voies voisines (moins de 17 m) : terrain plat, pas de fossé
-          const u = (U[j - 1] + U[j]) / 2;
-          const la = (LAT[j - 1] + LAT[j]) / 2;
+          const u = (U[jA] + U[j]) / 2;
+          const la = (LAT[jA] + LAT[j]) / 2;
           track.frame(u, L);
           const s = RX[j] * L.rx + RZ[j] * L.rz >= 0 ? 1 : -1;
           let dr = 99;
@@ -179,7 +186,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
           if (ga > 0 && ga < 17) sol.bande(A, B, [[-4.4, -0.12], [-ga / 2 - 0.4, -0.12], 0, 1], 0, 0, o, 1, 0.5);
         }
         for (const [d, w] of [[-DEMI, 3], [DEMI, 4]]) {
-          const a = d + V[(j - 1) * 5 + w];
+          const a = d + V[jA * 5 + w];
           const b = d + V[j * 5 + w];
           for (const f of pres ? RAIL_FIN : RAIL_SIMPLE) rail.bande(A, B, f, a, b, o, 0);
           (v.type < 3 || v.elec ? haut : rail).bande(A, B, DESSUS[0], a, b, o, 0);
@@ -193,9 +200,9 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
           t[q + 1] = t[q + 3] = A.s / PAS_T + 0.78; t[q + 5] = t[q + 7] = B.s / PAS_T + 0.78; // calé sous les traverses en relief
         }
         if (v.elec) { // fil de contact et porteur, en suivant la voie
-          const n = Math.max(1, Math.ceil((B.s - A.s) / 8));
+          const n = Math.max(1, Math.ceil((B.s - A.s) / (opts.low ? 14 : 8)));
           for (let q = 0; q < n; q++) {
-            const P = [q / n, (q + 1) / n].map((t) => [A.x + (B.x - A.x) * t - o.x, A.z + (B.z - A.z) * t - o.z, U[j - 1] + (U[j] - U[j - 1]) * t, A.y + (B.y - A.y) * t]);
+            const P = [q / n, (q + 1) / n].map((t) => [A.x + (B.x - A.x) * t - o.x, A.z + (B.z - A.z) * t - o.z, U[jA] + (U[j] - U[jA]) * t, A.y + (B.y - A.y) * t]);
             if (!opts.low && (v.type < 2 || Math.abs(LAT[j]) < 20)) { const [x, z, u, y] = P[0]; fils.push(x, y + 5.6, z, x, y + tirant(u), z); } // pendule entre les deux fils
             for (const h of [() => 5.6, tirant]) for (const [x, z, u, y] of P) fils.push(x, y + h(u), z);
           }
@@ -235,6 +242,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
   // ---------- Traverses (instances, autour de la cabine) ----------
   const MAXT = opts.low ? 3000 : 7600;
   const traverseGeo = new THREE.BoxGeometry(2.6, 0.2, 0.26);
+  { const I = [...traverseGeo.index.array]; traverseGeo.setIndex(opts.low ? [...I.slice(12, 18), ...I.slice(24)] : [...I.slice(0, 18), ...I.slice(24)]); traverseGeo.clearGroups(); } // dessous caché, bouts en moins sur tablette
   const traverses = new THREE.InstancedMesh(traverseGeo, M.sleeper, MAXT);
   traverses.receiveShadow = true;
   traverses.frustumCulled = false;

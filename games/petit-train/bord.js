@@ -1,13 +1,18 @@
 // Bord de voie : caniveaux à câbles, bornes hectométriques, armoires et loges de passage à niveau, clôtures, hautes herbes,
 // buissons, crocodile et balises devant les signaux. Tout est déduit du tracé, donc identique à chaque partie.
-// Kilométrage compté depuis le début de notre ligne (pas le point kilométrique officiel).
+// Kilométrage officiel des lignes 96, 97 et 78, calé sur les bornes relevées (signalisation.js).
 import { THREE } from '@kit/three.js';
 import { box, cyl, merge } from './decor.js';
 import { hash2, vnoise } from './sol.js';
+import { ESSENCES } from './trees.js';
+import { noter } from './tags.js';
 
-const BUISSONS = [['petit_arbre', 2.6, 5.2, 3, [0.82, 0.92, 0.74]], ['ile_a', 2.8, 6, 2, [0.86, 0.95, 0.8]]];
+const UV_BALLAST = 1.5; // mètres par répétition de l'image
+const BUISSONS = ESSENCES.talus;
 
-export function createBord({ scene, track, line, voies, sol, creux, abords, low }) {
+const pick = (l, r) => { let t = r * l.reduce((s, e) => s + e[3], 0); for (const e of l) if ((t -= e[3]) <= 0) return e; return l[0]; };
+
+export function createBord({ scene, track, line, voies, sol, creux, abords, pk, ballast, low }) {
   const F = {};
   const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1 });
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), teinte = new THREE.Color();
@@ -54,6 +59,14 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
   const croco = lot(merge([box(0.16, 0.05, 2, 0, 0.12, 0, '#b08a4a'), ...[-0.8, 0, 0.8].map((z) => box(0.3, 0.1, 0.12, 0, 0.05, z, '#4a3d30'))]), vc, 8);
   const balise = lot(merge([box(0.34, 0.06, 0.5, 0, 0.05, 0, '#d9b32a'), box(0.1, 0.02, 0.1, 0, 0.09, 0, '#33363a')]), vc, 16);
 
+  const bruit = (g, amp) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), h = hash2(Math.round(x * 50) + 7, Math.round(z * 50) + Math.round(y * 50) * 3); P.setXYZ(i, x * (1 + (h - 0.5) * amp), Math.max(-0.1, y * (1 + (h - 0.5) * amp)), z * (1 + (h - 0.5) * amp)); } g.computeVertexNormals(); return g; };
+  const depots = [
+    lot((() => { const g = bruit(new THREE.ConeGeometry(1, 1, 30, 8, true).translate(0, 0.46, 0).scale(1.25, 1, 2.4), 0.1), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / UV_BALLAST, P.getZ(i) / UV_BALLAST); return g; })(), ballast, 4, true),
+    lot(merge([...Array.from({ length: 11 }, (_, i) => { const e = Math.floor(i / 4); return box(0.26, 0.17, 2.5, (i % 4) * 0.31 - 0.46 + e * 0.05, 0.09 + e * 0.19, (hash2(i, 4) - 0.5) * 0.22, ['#4a3d31', '#564738', '#3d332a', '#61523f'][i % 4], 0, (hash2(i, 5) - 0.5) * 0.05); })]), vc, 4, true),
+    lot(merge([-0.12, 0.1].flatMap((x, i) => [box(0.14, 0.03, 17, x, 0.02, 0.3 * i, '#5a3a28'), box(0.03, 0.14, 17, x, 0.1, 0.3 * i, '#54372a'), box(0.07, 0.04, 17, x, 0.18, 0.3 * i, '#6a4630')])), vc, 5),
+    lot(merge([...[-0.42, 0.42].map((x) => cyl(0.68, 0.68, 0.06, 0, 0, 0, '#8a6f4d', 16).rotateZ(Math.PI / 2).translate(x, 0.68, 0)), cyl(0.42, 0.42, 0.8, 0, 0, 0, '#1b1c1e', 14).rotateZ(Math.PI / 2).translate(0, 0.68, 0)]), vc, 4, true),
+  ];
+
   // hautes herbes : deux plans croisés (recto et verso, éclairés par le ciel), texture peinte
   const herbes = (() => {
     const c = document.createElement('canvas');
@@ -61,7 +74,7 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
     const g = c.getContext('2d');
     for (let i = 0; i < 190; i++) {
       const h = hash2(i, 3), x = 10 + hash2(i, 7) * 236, H = 35 + h * 85 * (1 - Math.abs(x - 128) / 190), p = (hash2(i, 11) - 0.5) * 46, v = hash2(i, 13);
-      g.strokeStyle = `hsl(${62 + v * 34},${28 + v * 22}%,${32 + hash2(i, 17) * 26}%)`;
+      g.strokeStyle = `hsl(${36 + v * 22},${14 + v * 12}%,${36 + hash2(i, 17) * 28}%)`;
       g.lineWidth = 1.6 + hash2(i, 19) * 2;
       g.beginPath(); g.moveTo(x, 130); g.quadraticCurveTo(x + p * 0.2, 128 - H * 0.6, x + p, 128 - H); g.stroke();
       if (v > 0.8) { g.fillStyle = '#b9a673'; g.beginPath(); g.ellipse(x + p, 128 - H, 2.4, 7, p * 0.02, 0, 7); g.fill(); }
@@ -96,8 +109,8 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
     for (let i = 0; i < U.length; i += 2) U[i] = (k + 0.04 + U[i] * 0.92) / 11;
     return o;
   };
-  function plaque(u, l, y) {
-    const km = String(Math.floor(u / 1000)), hm = Math.round(u / 100) % 10, G = [carre(0, 1.55, 0.46, 0.56, 10)];
+  function plaque(u, l, y, b) {
+    const km = String(b.km), hm = b.hm, G = [carre(0, 1.55, 0.46, 0.56, 10)];
     [...km].forEach((d, i) => G.push(carre((i - (km.length - 1) / 2) * 0.18, 1.68, 0.2, 0.22, +d)));
     G.push(carre(0, 1.43, 0.2, 0.22, hm));
     track.frame(u, F);
@@ -148,7 +161,7 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
         if (!libre(v, l, 5.2)) continue;
         const e = 0.55 + hash2(i, c + 110) * 0.75 * (0.5 + touffe);
         if (n >= herbes.instanceMatrix.count) break;
-        herbes.setColorAt(n, teinte.setHSL(0.13 + touffe * 0.07, 0.2, 0.27 + h * 0.13));
+        herbes.setColorAt(n, teinte.setHSL(0.11 + touffe * 0.07, 0.1, 0.45 + h * 0.22));
         poser(herbes, n++, v, l, hauteurEn(v, l) - 0.04, h * 6.28, e * 1.1, e, e * 1.1);
       }
     }
@@ -156,13 +169,13 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
     // bornes, armoires, loges : liste proche
     const G = [];
     n = 0;
-    for (let k = Math.ceil(a / 100); k * 100 < a + 420; k++) {
-      const v = k * 100;
-      if (v <= 0 || quaiA(v, 2) || passage(v, 6)) continue;
+    for (const b of pk.bornes) {
+      const v = b.u;
+      if (v < a || v > a + 420 || quaiA(v, 2) || passage(v, 6)) continue;
       const l = voies.libre(v, [bords(v)[0] - 3.35, bords(v)[1] + 3.35], 3.2);
       if (l === undefined || !libre(v, l, 3) || n >= 8) continue;
       poser(mats, n++, v, l, -0.14);
-      G.push(...plaque(v, l, -0.14));
+      G.push(...plaque(v, l, -0.14, b));
     }
     finir(mats, n);
     bornes.geometry.dispose();
@@ -175,9 +188,19 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
     }
     for (let k = Math.floor(a / 460); k * 460 < a + 700 && n < 22; k++) {
       const v = k * 460 + hash2(k, 5) * 300, s = hash2(k, 6) < 0.6 ? -1 : 1;
-      for (let i = 0, f = 1 + Math.floor(hash2(k, 8) * 3); i < f; i++) { const w = v + i * 1.6, l = s < 0 ? bords(w)[0] - 5 : bords(w)[1] + 5; if (quaiA(w, 4) || passage(w, 16) || !libre(w, l, 4.4)) continue; poser(armoire, n++, w, l, -0.3); }
+      for (let i = 0, f = 1 + Math.floor(hash2(k, 8) * 3); i < f && n < 24; i++) { const w = v + i * 1.6, l = s < 0 ? bords(w)[0] - 5 : bords(w)[1] + 5; if (quaiA(w, 4) || passage(w, 16) || !libre(w, l, 4.4)) continue; poser(armoire, n++, w, l, -0.3); if (hash2(Math.round(w), 31) < 0.45) { track.frame(w, F); const x = F.x + F.rx * (l - s * 0.3), z = F.z + F.rz * (l - s * 0.3); noter('a' + Math.round(w), { x, y: 0.02, z, nx: -F.rx * s, nz: -F.rz * s, w: 1.15, h: 1, k: Math.round(w) }); } }
     }
     finir(loge, nl); finir(armoire, n);
+    // restes de chantier : tas de ballast, vieilles traverses, rails déposés le long de la voie, tourets de câble
+    const nd = depots.map(() => 0);
+    for (let k = Math.floor(a / 130); k * 130 < a + (low ? 260 : 700); k++) {
+      const t = hash2(k, 301), v = k * 130 + hash2(k, 302) * 90, c = hash2(k, 303) < 0.5 ? -1 : 1;
+      if (t > 0.3 || quaiA(v, 12) || passage(v, 16)) continue;
+      const i = Math.floor(t * 13.3), m = depots[i], l = (c < 0 ? bords(v)[0] : bords(v)[1]) + c * (i === 2 ? 3.55 : 5.1 + hash2(k, 304) * 0.8);
+      if (nd[i] >= m.instanceMatrix.count || !libre(v, l, i === 2 ? 3.2 : 4.7) || (i === 2 && !libre(v + 8, l, 3.2))) continue;
+      poser(m, nd[i]++, v, l, i === 2 ? -0.13 : hauteurEn(v, l) - 0.06, i === 2 ? 0 : (hash2(k, 305) - 0.5) * 0.3, i ? 1 : 0.8 + hash2(k, 306) * 0.5);
+    }
+    depots.forEach((m, i) => finir(m, nd[i]));
     // crocodile et balises avant chaque signal de notre voie
     let nc = 0, nb = 0;
     for (const s of route.signals) if (s.u > a && s.u < a + 420 && nc < 8) {
@@ -200,10 +223,10 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
         const h = hash2(i, c * 13 + 220), touffe = vnoise(v / 60, c * 7 + 30);
         const l = (c < 0 ? g : d) + c * (9.6 + hash2(i, c + 240) * 5.5);
         if (h > Math.max(0, touffe - 0.42) * 1.5 + dens(v, l) * 0.35 || !libre(v, l, 8.6)) continue;
-        const t = hash2(i, c + 260), E = BUISSONS[h * 97 % 1 < 0.6 ? 0 : 1];
+        const t = hash2(i, c + 260), E = pick(BUISSONS, hash2(i, c * 3 + 270));
         track.frame(v, F);
-        const x = F.x + F.rx * l, z = F.z + F.rz * l, H = E[1] + (E[2] - E[1]) * t;
-        suivant(x, sol.hauteur(x, z) - H * 0.24, z, E, t, h * 40, 0.9 + t * 0.15); // pied enterré : pas de tronc
+        const x = F.x + F.rx * l, z = F.z + F.rz * l;
+        suivant(x, sol.hauteur(x, z), z, E, t, h * 40, 0.9 + t * 0.15);
       }
     }
   }

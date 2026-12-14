@@ -228,10 +228,10 @@ export function auvent(long, S) {
 }
 // Sol du passage qui traverse le bâtiment et ses marches vers la place (côté -x) ; murs et voûte : blender/tournai.py
 export function passage(long, dy) {
-  const P = [box(long + 0.8, 0.5, 3.46, 0, -0.245, 0, '#8d877b')];
-  for (let x = -long / 2 - 0.1; x < long / 2; x += 1.2) P.push(box(0.03, 0.01, 3.4, x, 0.006, 0, '#6f6a60')); // joints des dalles
+  const P = [box(long + 0.8, 0.5, 4.16, 0, -0.245, 0, '#8d877b')];
+  for (let x = -long / 2 - 0.1; x < long / 2; x += 1.2) P.push(box(0.03, 0.01, 4.1, x, 0.006, 0, '#6f6a60')); // joints des dalles
   const n = Math.max(1, Math.round(Math.abs(dy) / 0.16));
-  for (let i = 0; i < n; i++) P.push(box(0.36, 1.6, 5.2, -long / 2 - 0.55 - i * 0.34, -0.8 - (i * dy) / n, 0, i % 2 ? '#a29c90' : '#989286'));
+  for (let i = 0; i < n; i++) P.push(box(0.36, 1.6, 5.9, -long / 2 - 0.55 - i * 0.34, -0.8 - (i * dy) / n, 0, i % 2 ? '#a29c90' : '#989286'));
   return { plein: merge(P) };
 }
 // Escalier fixe ou mécanique vers la passerelle : de (0,0,0) au quai à (0, H, -run)

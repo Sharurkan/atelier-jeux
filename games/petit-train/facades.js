@@ -6,6 +6,7 @@ import { THREE } from '@kit/three.js';
 export const COUCHE = Object.fromEntries(['rouge', 'brune', 'claire', 'rose', 'peinte', 'enduit', 'pierre', 'beton', 'tuile', 'tuileVieille', 'ardoise', 'toiture', 'planches', 'bardage', 'bois', 'paves', 'terre', 'haie', 'uni', 'etal1', 'etal2', 'rideaux'].map((n, i) => [n, i]));
 const TAILLE = [2.5, 1.45, 2, 2, 2, 2.4, 1.6, 2, 2, 2, 3, 2.2, 1.8, 1.5, 1, 2, 2, 1.6, 1, 4, 4, 1.6]; // m couverts par un carreau
 const NB = TAILLE.length;
+export const NORD = { value: new THREE.Vector2(0, -1) }; // direction du nord dans le jeu (x, z), réglée par world.js
 
 const VERT = /* glsl */`
 attribute vec4 aInfo;
@@ -15,6 +16,7 @@ const FRAG = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uCoul;
 uniform sampler2DArray uRel;
+uniform vec2 uNord;
 varying vec2 vUvF; varying vec4 vInfo; varying vec4 vTon; varying vec3 vMonde; varying vec3 vNorM;
 float ah( float n ) { return fract( sin( n * 78.233 ) * 43758.5453 ); }
 vec3 relF; float lisseF; vec3 lueurF;
@@ -56,6 +58,26 @@ const COULEUR = /* glsl */`
 		#endif
 		float tache = bosses( vec2( vMonde.x + vMonde.z, vMonde.y * 1.7 ) * 0.55 ) * 0.6 + bosses( vec2( vMonde.x - vMonde.z, vMonde.y ) * 2.1 ) * 0.4;
 		cF *= ( 0.86 + 0.26 * tache ) * mix( 0.5, 1.0, vTon.a );
+		if ( coucheF < 3.5 ) cF = mix( vec3( dot( cF, vec3( 0.3, 0.59, 0.11 ) ) ), cF, 0.84 ); // briques passées
+		if ( abs( coucheF - ${COUCHE.haie}.0 ) < 0.5 ) cF = mix( vec3( dot( cF, vec3( 0.3, 0.59, 0.11 ) ) ), cF, 0.42 ) * vec3( 0.86, 0.8, 0.72 ); // haie en hiver
+		#ifdef RELIEF
+		if ( genre < 0.5 && coucheF < ${COUCHE.bois}.0 ) { // usure
+			float gr = bosses( vMonde.xz * 5.3 + vMonde.y * 4.1 );
+			if ( abs( vNorM.y ) < 0.3 ) {
+				float a = vUvF.x * TAILLES[ int( coucheF ) ], y = vUvF.y * TAILLES[ int( coucheF ) ], lieu = vMonde.x * 0.13 + vMonde.z * 0.11;
+				float coule = smoothstep( 0.52, 0.9, bosses( vec2( a * 3.1 + floor( lieu ) * 7.0, y * 0.22 ) ) ) * smoothstep( 0.3, 0.75, bosses( vec2( a * 0.4, y * 0.35 + lieu ) ) );
+				cF *= 1.0 - 0.28 * coule;
+				float bas = smoothstep( 1.25, -0.1, y + gr * 0.7 + bosses( vec2( a * 0.6, lieu ) ) * 0.8 );
+				cF = mix( cF, cF * vec3( 0.5, 0.56, 0.44 ), bas * ( abs( coucheF - ${COUCHE.pierre}.0 ) < 0.5 ? 0.3 : 0.7 ) ); // pied de mur humide
+				cF = mix( cF, vec3( dot( cF, vec3( 0.333 ) ) ) * 1.35 + 0.05, smoothstep( 0.62, 0.86, bosses( vec2( a * 0.9, y * 1.3 ) + lieu ) ) * smoothstep( 2.6, 0.9, y ) * 0.3 ); // salpêtre
+			} else if ( vNorM.y > 0.3 ) {
+				float ombreux = 0.5 + 0.5 * dot( normalize( vNorM.xz + 1e-5 ), uNord ), mou = bosses( vMonde.xz * 1.1 ) * 0.55 + gr * 0.45;
+				cF *= 0.8 + 0.4 * bosses( vMonde.xz * 0.45 );
+				cF = mix( cF, vec3( 0.075, 0.085, 0.036 ) * ( 0.7 + gr * 0.6 ), smoothstep( 0.64 - 0.2 * ombreux, 0.95 - 0.2 * ombreux, mou ) * 0.75 ); // mousse, surtout au nord
+				cF = mix( cF, vec3( 0.42, 0.42, 0.36 ), smoothstep( 0.8, 0.93, bosses( vMonde.xz * 8.0 ) ) * 0.3 ); // lichen
+			}
+		}
+		#endif
 		if ( genre > 2.5 && genre < 3.5 ) lueurF = cF * ( 0.25 + 0.9 * aTemps.z ); // enseigne
 		if ( genre > 3.5 ) { // mur lointain : fenêtres dessinées, en mètres
 			vec2 m = floor( vInfo.zw * 255.0 + 0.5 ) * 0.1; // largeur utile, hauteur d'étage
@@ -130,6 +152,7 @@ export async function loadFacades({ low = false } = {}) {
   mat.defines = { ...mat.defines, ...(low ? {} : { RELIEF: 1 }) };
   mat.onBeforeCompile = (s) => {
     s.uniforms.uCoul = { value: coul };
+    s.uniforms.uNord = NORD;
     if (rel) s.uniforms.uRel = { value: rel };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTon; attribute vec2 uvF;' + VERT)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vUvF = uvF; vInfo = vec4( aInfo.xy * 255.0, aInfo.zw ); vTon = aTon; vMonde = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vNorM = normal;');

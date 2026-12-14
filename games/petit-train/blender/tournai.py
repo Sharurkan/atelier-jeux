@@ -8,15 +8,16 @@ from commun import *
 
 vide()
 G = dict(dist=3.0)
-Mat('pierre', '#a89d88', 0.85, 'pierre', '#968c79', '#7d7465', sale=0.55, sol=1.6, **G)
-Mat('moul', '#aea38f', 0.85, 'pierre', '#a0957f', '#837a6b', sale=0.6, dist=1.2)
-Mat('rust', '#8b8375', 0.95, 'pierre', '#777064', '#5f594f', sale=0.45, sol=1.4, dist=0.5)
-Mat('briq', '#95492f', 0.9, 'brique', '#7c3b28', '#a3967f', sale=0.45, dist=1.5)
+Mat('pierre', '#a29d93', 0.85, 'pierre', '#918c82', '#78746c', sale=0.55, sol=1.6, **G)
+Mat('moul', '#aba69b', 0.85, 'pierre', '#9c978c', '#807b72', sale=0.6, dist=1.2)
+Mat('rust', '#8d8980', 0.95, 'pierre', '#79756d', '#605c55', sale=0.45, sol=1.4, dist=0.5)
+Mat('briq', '#9c5a45', 0.9, 'brique', '#854a39', '#a59c8c', sale=0.45, dist=1.5)
 Mat('ardoise', '#4d5661', 0.55, 'ardoise', '#3e464f', '#2b3036', sale=0.35, **G)
 Mat('zinc', '#8b959b', 0.45, sale=0.3, dist=0.5)
 Mat('vitre', '#1b242c', 0.08, sale=0, ao=0.6, dist=0.4)
 Mat('chassis', '#d9d5c8', 0.5, sale=0.1, dist=0.3)
 Mat('porte', '#3b3029', 0.5, sale=0.1, dist=0.4)
+Mat('acajou', '#5e3226', 0.5, sale=0.15, dist=0.4)
 Mat('horloge', '#ece8db', 0.4, sale=0.05, dist=0.5)
 Mat('noir', '#1c1d1f', 0.5, sale=0, ao=0)
 Mat('enduit', '#c9bda3', 0.85, sale=0.5, dist=1.5)
@@ -267,13 +268,14 @@ aile(-43.0)
 aile(14.0)
 
 # ---------- Pavillons d'angle : grand arc, fronton, toit d'ardoise à pan coupé ----------
-R_, YS, ZA = 1.75, 5.45, 8.0  # rayon du passage, hauteur des naissances, axe (au milieu du pavillon)
+R_, YS, ZA = 2.1, 5.2, 8.0  # rayon du passage, hauteur des naissances, axe (au milieu du pavillon)
+B_, AV = 4.3, 0.35  # avant-corps du grand arc : demi-largeur, saillie (photo de la façade côté place)
 
 
-def arche(F, L, y1, cle, mat):
+def arche(F, a0, a1, y1, cle, mat):
     """mur percé de l'arc du passage"""
-    mur(F, 0, ZA - R_, 0, y1, mat, cle + 'g')
-    mur(F, ZA + R_, L, 0, y1, mat, cle + 'd')
+    mur(F, a0, ZA - R_, 0, y1, mat, cle + 'g')
+    mur(F, ZA + R_, a1, 0, y1, mat, cle + 'd')
     n = 8
     for i in range(n):
         a, b = math.pi - math.pi * i / n, math.pi - math.pi * (i + 1) / n
@@ -286,7 +288,7 @@ def dessin_arc(F):
     n = 13
     for i in range(n):
         a, b = math.pi * i / n + 0.012, math.pi * (i + 1) / n - 0.012
-        for r0, r1, e in ((R_ + 0.02, R_ + 0.5, 0.16), (R_ + 0.5, R_ + 0.92, 0.26)):
+        for r0, r1, e in ((R_ + 0.02, R_ + 0.62, 0.16), (R_ + 0.62, R_ + 1.1, 0.28)):
             q = [(ZA + r * math.cos(t), YS + r * math.sin(t)) for r, t in ((r0, a), (r1, a), (r1, b), (r0, b))]
             m.h([F.p(*k, e) for k in q], 'moul')
             for k in range(4):
@@ -294,10 +296,11 @@ def dessin_arc(F):
                 m.h([F.p(*u, 0), F.p(*v, 0), F.p(*v, e), F.p(*u, e)], 'moul')
     for s in (-1, 1):
         a = ZA + s * (R_ + 0.47)
-        m.d(F, a - 0.45, a + 0.45, 0, YS - 0.25, 0, 0.16, 'moul')
-        m.d(F, a - 0.45, a + 0.5, YS - 0.25, YS + 0.02, 0, 0.3, 'moul')
-        m.d(F, a - 0.45, a + 0.5, 0, 1.1, 0, 0.24, 'moul')
-    m.d(F, ZA - 0.3, ZA + 0.3, YS + R_ + 0.02, YS + R_ + 1.15, 0, 0.42, 'moul')
+        m.d(F, a - 0.45, a + 0.45, 2.9, YS - 0.25, 0, 0.16, 'moul')
+        m.d(F, a - 0.47, a + 0.55, YS - 0.25, YS + 0.02, 0, 0.3, 'moul')
+        m.d(F, a - 0.47, a + 0.55, 2.9, 3.2, 0, 0.26, 'moul')
+    m.d(F, ZA - 0.34, ZA + 0.34, YS + R_ + 0.02, YS + R_ + 1.3, 0, 0.42, 'moul')
+    m.d(F, ZA - 0.62, ZA + 0.62, YS + R_ + 1.3, YS + R_ + 1.62, 0, 0.3, 'chassis')
 
 
 def pavillon(z0, ouvert):
@@ -307,75 +310,116 @@ def pavillon(z0, ouvert):
     F, Q = RUE(x0, z0), QUAI(x1, z1)
     nom = 'pas' if ouvert else 'pav'
     for G_, k in ((F, 'R'), (Q, 'Q')):
+        A = Repere(G_.p(0, 0, AV), G_.t)  # avant-corps
+        mur(G_, 0, ZA - B_, 0, 9.4, 'briq', nom + 'G')
+        mur(G_, ZA + B_, L, 0, 9.4, 'briq', nom + 'D')
         if ouvert:
-            arche(G_, L, 9.4, nom + k, 'briq')
+            arche(A, ZA - B_, ZA + B_, 9.4, nom + k, 'briq')
         else:
-            mur(G_, 0, L, 0, 9.4, 'briq', nom + 'R')
+            mur(A, ZA - B_, ZA + B_, 0, 9.4, 'briq', nom + 'R')
+        joue(A, ZA - B_, 0, 9.4, -AV, 0, 1, 'moul')
+        joue(A, ZA + B_, 0, 9.4, -AV, 0, -1, 'moul')
+        if neuf(nom + 'G'):
+            for a0, a1, c, p in ((0, ZA - B_, 2.3, 0.5), (ZA + B_, L, L - 2.3, L - 0.5)):
+                soubassement(G_, a0, a1, 2.7)
+                bandes(G_, a0, a1, 3.1, 9.0)
+                m.d(G_, p - 0.5, p + 0.5, 2.9, 8.9, 0, 0.1, 'pierre')
+                m.d(G_, c - 0.9, c + 0.9, 1.2, 2.6, 0, 0.24, 'moul')
+                m.d(G_, c - 0.55, c - 0.1, 0.35, 0.75, 0, 0.26, 'noir')  # soupiraux
+                m.d(G_, c + 0.1, c + 0.55, 0.35, 0.75, 0, 0.26, 'noir')
+                fen(G_, c, 2.6, 1.3, 1.9, 0.3, 'tri')
+                fen(G_, c, 6.25, 1.3, 1.9, 0.3)
+                m.d(G_, c - 0.16, c + 0.16, 8.15, 8.75, 0, 0.26, 'moul')
         if ouvert or neuf(nom + 'R'):
-            soubassement(G_, 0, L, 2.0, [(ZA, 2 * R_ + 1.9)])
-            bandes(G_, 0, ZA - R_ - 0.9, 2.4, 9.0)
-            bandes(G_, ZA + R_ + 0.9, L, 2.4, 9.0)
-            for a in (0.5, L - 0.5):
-                m.d(G_, a - 0.5, a + 0.5, 2.2, 8.9, 0, 0.1, 'pierre')
-            for a in (3.1, L - 3.1):
-                fen(G_, a, 2.4, 1.25, 2.0, 0.3, 'tri')
-                fen(G_, a, 6.2, 1.25, 1.9, 0.3)
-            dessin_arc(G_)
+            soubassement(A, ZA - B_, ZA + B_, 2.7, [(ZA, 2 * R_ + 0.04)])
+            bandes(A, ZA - B_, ZA - R_ - 1.05, 3.1, 9.0)
+            bandes(A, ZA + R_ + 1.05, ZA + B_, 3.1, 9.0)
+            dessin_arc(A)
             if not ouvert:
                 q = [(ZA - R_, 0.2), (ZA + R_, 0.2), (ZA + R_, YS)] + [(ZA + R_ * math.cos(math.pi * i / 12), YS + R_ * math.sin(math.pi * i / 12)) for i in range(1, 12)] + [(ZA - R_, YS)]
-                m.h([G_.p(*k2, 0.06) for k2 in q], 'vitre')
-                for a in (-R_ + 0.06, -0.6, 0.6, R_ - 0.06):
-                    m.d(G_, ZA + a - 0.06, ZA + a + 0.06, 0.2, YS + (1.6 if abs(a) < 1 else 0), 0.06, 0.14, 'chassis')
+                m.h([A.p(*k2, 0.06) for k2 in q], 'vitre')
+                for a in (-R_ + 0.06, -0.7, 0.7, R_ - 0.06):
+                    m.d(A, ZA + a - 0.06, ZA + a + 0.06, 0.2, YS + (1.9 if abs(a) < 1 else 0), 0.06, 0.14, 'acajou')
                 for y in (0.3, 2.7, YS):
-                    m.d(G_, ZA - R_, ZA + R_, y - 0.07, y + 0.07, 0.06, 0.14, 'chassis')
+                    m.d(A, ZA - R_, ZA + R_, y - 0.1, y + 0.1, 0.06, 0.14, 'acajou')
+        if ouvert and k == 'R':  # imposte vitrée en bois, en retrait sous l'arc
+            e = -0.75
+            T = [(ZA + (R_ + 0.02) * math.cos(math.pi * i / 8), YS + (R_ + 0.02) * math.sin(math.pi * i / 8)) for i in range(9)]
+            q = [A.p(*t, e) for t in T]
+            m.uni(q, 'vitre')
+            m.uni([A.p(*t, e - 0.04) for t in T[::-1]], 'vitre')
+            c0, c1 = A.p(ZA - R_, YS - 0.75, e - 0.12), A.p(ZA + R_, YS + 0.02, e + 0.12)
+            m.uboite(min(c0[0], c1[0]), max(c0[0], c1[0]), YS - 0.75, YS + 0.02, min(c0[2], c1[2]), max(c0[2], c1[2]), 'acajou')
+            for a in (-0.72, 0.72):
+                m.barre(A.p(ZA + a, YS, e), A.p(ZA + a, YS + 1.96, e), 0.14, 'acajou')
+            for i in range(8):
+                m.barre(A.p(ZA + (R_ - 0.08) * math.cos(math.pi * i / 8), YS + (R_ - 0.08) * math.sin(math.pi * i / 8), e), A.p(ZA + (R_ - 0.08) * math.cos(math.pi * (i + 1) / 8), YS + (R_ - 0.08) * math.sin(math.pi * (i + 1) / 8), e), 0.2, 'acajou')
         # corniche, attique
         moulure(G_, 0, L, 9.2, 9.9, 0.55, 'pavC', 0.4)
+        moulure(A, ZA - B_, ZA + B_, 9.2, 9.9, 0.55, 'avaC', 0.35)
         mur(G_, 0, L, 9.9, 12.2, 'pierre', 'pavA')
         if neuf('pavA'):
-            damier(G_, 1.3, 4.2, 10.5, 11.6)
-            damier(G_, L - 4.2, L - 1.3, 10.5, 11.6)
+            damier(G_, 1.2, 3.4, 10.5, 11.6)
+            damier(G_, L - 3.4, L - 1.2, 10.5, 11.6)
             for a in (0.55, L - 0.55):
                 m.d(G_, a - 0.3, a + 0.3, 9.9, 12.0, 0, 0.1, 'briq')
                 bandes(G_, a - 0.32, a + 0.32, 10.0, 12.0)
         moulure(G_, 0, L, 12.0, 12.35, 0.35, 'pavD', 0.3)
         # corps du fronton
-        E = Repere(G_.p(ZA - 3.5, 0, 0.35), G_.t)
-        mur(E, 0, 7.0, 9.9, 13.4, 'briq', 'froR')
+        E = Repere(G_.p(ZA - B_, 0, AV), G_.t)
+        mur(E, 0, 2 * B_, 9.9, 13.4, 'briq', 'froR')
         if neuf('froR'):
-            m.d(E, 1.5, 5.5, 9.9, 12.9, 0, 0.05, 'pierre')
-            for a in (2.1, 3.5, 4.9):
-                fen(E, a, 10.35, 0.9, 2.0, 0.16, None, False)
-            for a0, a1 in ((0, 1.5), (5.5, 7)):
-                bandes(E, a0, a1, 10.0, 12.6)
-            m.d(E, 0, 7, 12.75, 13.4, 0, 0.12, 'moul')
+            for a in (B_ - 1.95, B_, B_ + 1.95):
+                fen(E, a, 10.3, 1.05, 2.15, 0.2, None, False)
+            for a0, a1 in ((0, B_ - 2.7), (B_ - 1.2, B_ - 0.75), (B_ + 0.75, B_ + 1.2), (B_ + 2.7, 2 * B_)):
+                bandes(E, a0, a1, 10.35, 12.6)
+            m.d(E, 0, 2 * B_, 9.9, 10.2, 0, 0.12, 'moul')
+            m.d(E, 0, 2 * B_, 12.75, 13.4, 0, 0.12, 'moul')
         joue(E, 0, 9.9, 13.4, -1.5, 0, 1, 'moul', 'froS')
-        joue(E, 7.0, 9.9, 13.4, -1.5, 0, -1, 'moul', 'froS')
-        m.f([E.p(-0.35, 13.4, 0.1), E.p(7.35, 13.4, 0.1), E.p(3.5, 15.1, 0.1)], 'moul', 'froT')
+        joue(E, 2 * B_, 9.9, 13.4, -1.5, 0, -1, 'moul', 'froS')
+        m.f([E.p(-0.35, 13.4, 0.1), E.p(2 * B_ + 0.35, 13.4, 0.1), E.p(B_, 15.3, 0.1)], 'moul', 'froT')
         if neuf('froT'):
             for s in (-1, 1):
-                a, b = 3.5 + s * 3.85, 3.5
-                q = [E.p(a, 13.4, 0.4), E.p(a - s * 0.7, 13.4, 0.4), E.p(b, 14.8, 0.4), E.p(b, 15.1, 0.4)]
+                a, b = B_ + s * (B_ + 0.35), B_
+                q = [E.p(a, 13.4, 0.4), E.p(a - s * 0.7, 13.4, 0.4), E.p(b, 15.0, 0.4), E.p(b, 15.3, 0.4)]
                 m.h(q if s < 0 else q[::-1], 'moul')
-                m.h([E.p(a - s * 0.7, 13.4, 0.1), E.p(b, 14.8, 0.1), E.p(b, 14.8, 0.4), E.p(a - s * 0.7, 13.4, 0.4)], 'moul')
-            m.d(E, 3.1, 3.9, 13.7, 14.4, 0.1, 0.22, 'moul')
+                m.h([E.p(a - s * 0.7, 13.4, 0.1), E.p(b, 15.0, 0.1), E.p(b, 15.0, 0.4), E.p(a - s * 0.7, 13.4, 0.4)], 'moul')
+            m.d(E, B_ - 0.4, B_ + 0.4, 13.7, 14.4, 0.1, 0.22, 'moul')
         for s in (-1, 1):
-            a = 3.5 + s * 3.95
-            q = [E.p(a, 13.35, 0.45), E.p(3.5, 15.15, 0.45), E.p(3.5, 15.15, -5.2), E.p(a, 13.35, -4.0)]
+            a = B_ + s * (B_ + 0.45)
+            q = [E.p(a, 13.35, 0.45), E.p(B_, 15.35, 0.45), E.p(B_, 15.35, -5.2), E.p(a, 13.35, -4.0)]
             m.uni(q if s < 0 else q[::-1], 'zinc')
-            w = [E.p(a, 13.05, 0.45), E.p(3.5, 14.85, 0.45), E.p(3.5, 15.15, 0.45), E.p(a, 13.35, 0.45)]
+            w = [E.p(a, 13.05, 0.45), E.p(B_, 15.05, 0.45), E.p(B_, 15.35, 0.45), E.p(a, 13.35, 0.45)]
             m.uni(w if s < 0 else w[::-1], 'moul')
+        # œils-de-bœuf de part et d'autre du fronton
+        for a in (2.0, L - 2.0):
+            T = [(a + 0.55 * math.cos(math.pi * i / 4 + 0.3927), 13.95 + 0.55 * math.sin(math.pi * i / 4 + 0.3927)) for i in range(8)]
+            m.uni([G_.p(*t, -0.55) for t in T], 'moul')
+            m.uni([G_.p(a + (t[0] - a) * 0.62, 13.95 + (t[1] - 13.95) * 0.62, -0.53) for t in T], 'vitre')
+            for i in range(8):
+                p, q = T[i], T[(i + 1) % 8]
+                m.uni([G_.p(*p, -0.55), G_.p(*p, -2.3), G_.p(*q, -2.3), G_.p(*q, -0.55)], 'zinc')
+        if k == 'R' and ouvert:  # balcon et hampe
+            for y in (10.2, 11.05):
+                m.barre(E.p(B_ - 0.75, y, 0.45), E.p(B_ + 0.75, y, 0.45), 0.05, 'noir')
+            for a in (-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75):
+                m.barre(E.p(B_ + a, 10.2, 0.45), E.p(B_ + a, 11.05, 0.45), 0.03, 'noir')
+            for a in (-0.75, 0.75):
+                m.barre(E.p(B_ + a, 11.05, 0.45), E.p(B_ + a, 11.05, 0), 0.04, 'noir')
+            m.barre(E.p(B_, 10.2, 0.55), E.p(B_, 16.4, 0.55), 0.08, 'noir')
     # côtés
     for s, z in ((1, z1), (-1, z0)):
         E = BOUT(s, x0, x1, z)
         mur(E, 0, W, 0, 9.4, 'briq', 'cotR')
         if neuf('cotR'):
-            soubassement(E, 0, W, 2.0)
-            bandes(E, 0, W, 2.4, 9.0)
+            soubassement(E, 0, W, 2.7)
+            bandes(E, 0, W, 3.1, 9.0)
             for a in (0.5, W - 0.5):
-                m.d(E, a - 0.5, a + 0.5, 2.2, 8.9, 0, 0.1, 'pierre')
+                m.d(E, a - 0.5, a + 0.5, 2.9, 8.9, 0, 0.1, 'pierre')
             for a in (3.1, 6.6, W - 6.6, W - 3.1):
-                fen(E, a, 2.4, 1.25, 2.0, 0.3, 'tri')
-                fen(E, a, 6.2, 1.25, 1.9, 0.3)
+                m.d(E, a - 0.9, a + 0.9, 1.2, 2.6, 0, 0.24, 'moul')
+                fen(E, a, 2.6, 1.3, 1.9, 0.3, 'tri')
+                fen(E, a, 6.25, 1.3, 1.9, 0.3)
         moulure(E, 0, W, 9.2, 9.9, 0.55, 'cotC', 0.4)
         mur(E, 0, W, 9.9, 12.2, 'pierre', 'cotA')
         if neuf('cotA'):
@@ -389,6 +433,7 @@ def pavillon(z0, ouvert):
     m.boite(x1 - 4.2, x1 - 2.6, 14.5, 20.6, z0 + 4.2, z0 + 5.2, 'briq', cle='chem', haut='moul')
     if ouvert:  # voûte, pilastres et lampes du passage
         zc = z0 + ZA
+        x0, x1, W = x0 - AV, x1 + AV, W + 2 * AV
         for s in (-1, 1):
             E = Repere((x0, 0, zc - R_), (1, 0, 0)) if s > 0 else Repere((x1, 0, zc + R_), (-1, 0, 0))
             mur(E, 0, W, 0, YS, 'enduit', 'tun')

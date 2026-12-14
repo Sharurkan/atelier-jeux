@@ -16,7 +16,7 @@ const H_PONT = 6.75; // plancher de la passerelle de Mons au-dessus du quai
 export function createGares({ scene, track, line, M, modeles, voies, sol, opts }) {
   const LOC = { u: 0, lat: 0, d: 0 };
   const F = {};
-  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 });
   const verre = M.glass;
   const groupes = [];
   // bord des quais hors du gabarit de chaque voie voisine
@@ -561,7 +561,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
         const pm = new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position);
         const at = (x, y, z, r = 0) => new THREE.Matrix4().makeRotationY(r).setPosition(x, y, z).premultiply(pm);
         // terrasse au pied du bâtiment, puis marches jusqu'à la rue réelle (abords.js dessine rues et parkings)
-        add(box(3.4, 2.4, L, 0, -1.2, 0, '#8b867c'), at(-D / 2 - 1.4, -0.02, 0));
+        add(box(3.4, 2.4, L, 0, -1.2, 0, '#7a756b'), at(-D / 2 - 1.4, -0.02, 0));
         for (let i = 0; i < 8; i++) add(box(0.36, 2.2, L - 4, 0, -1.1, 0, i % 2 ? '#a29c90' : '#979185'), at(-D / 2 - 3.28 - i * 0.34, -0.2 - i * 0.17, 0));
         for (const e of [-1, 0, 1]) add(box(2.9, 0.06, 0.06, 0, 0, 0, '#5b6168', 0, 0, 0.46), at(-D / 2 - 4.4, 0.35, (e * (L - 5)) / 2));
       }

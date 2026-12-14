@@ -4,11 +4,13 @@
 // Tout est visuel : aléatoire local à graine fixe, l'état du jeu n'en dépend pas.
 import { THREE } from '@kit/three.js';
 import { createPassages, DALLE } from './passages.js';
-import { lampe, lumineux, flaques } from './ambiance.js';
+import { lampe, lumineux, flaques, usure } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 import { souterrains } from './acces.js';
 import { MODELES, LONG, voiture, velo, teinte, matiereVehicule } from './vehicules.js';
 import { ORDRE } from './quais.js';
+import { noter } from './tags.js';
+import { hash2 } from './sol.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // hauteurs au-dessus du terrain : le dessus cache le dessous aux croisements
@@ -92,11 +94,11 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   const B = line.arr.buildings;
   const plat = (o, k) => new THREE.MeshStandardMaterial({ roughness: 0.94, polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k, ...o });
   const M = {
-    trottoir: flaques(plat({ map: grain('#86837b', 0.12, 32) }, 2)),
-    parking: flaques(plat({ map: grain('#5f6163', 0.2) }, 3)),
-    rue: flaques(plat({ map: grain('#55575a', 0.16) }, 4)),
+    trottoir: usure(flaques(plat({ map: grain('#86837b', 0.12, 32) }, 2)), 2),
+    parking: usure(flaques(plat({ map: grain('#646360', 0.2) }, 3)), 1),
+    rue: usure(flaques(plat({ map: grain('#5b5a58', 0.16) }, 4)), 1),
     marque: plat({ color: '#e9e8e2', roughness: 0.7 }, 6),
-    objets: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }),
+    objets: usure(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }), 4),
     voiture: matiereVehicule(),
   };
 
@@ -179,10 +181,10 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   const p3 = new THREE.Vector3();
   const UN = new THREE.Vector3(1, 1, 1);
   const pose = (x, y, z, cap) => m4.compose(p3.set(x, y, z), q4.setFromAxisAngle(UP, cap), UN);
-  const beton = new THREE.MeshStandardMaterial({ color: '#a09c93', roughness: 0.9, side: THREE.DoubleSide });
+  const beton = usure(new THREE.MeshStandardMaterial({ color: '#85827a', roughness: 0.92, side: THREE.DoubleSide }), 3);
   const pierre = new THREE.MeshStandardMaterial({ color: '#b3b3ad', roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const talusM = Object.assign(decor.talus.clone(), { side: THREE.DoubleSide });
-  const bois = '#7c5836', fer = '#3a3f44', verre = '#9fb4bd', mat = '#4d5459';
+  const talusM = Object.assign(decor.talus.clone(), { side: THREE.DoubleSide, onBeforeCompile: decor.talus.onBeforeCompile, customProgramCacheKey: decor.talus.customProgramCacheKey });
+  const bois = '#7c5836', fer = '#3a3f44', verre = '#66737a', mat = '#4d5459';
   const G = {
     lampe: merge([cyl(0.06, 0.1, 6.2, 0, 3.1, 0, mat, 5), box(1.5, 0.07, 0.07, 0.7, 6.2, 0, mat), box(0.62, 0.1, 0.24, 1.5, 6.17, 0, '#b9bec0'), box(0.5, 0.02, 0.18, 1.5, 6.11, 0, '#fff7d8')]),
     banc: merge([box(1.8, 0.06, 0.45, 0, 0.45, 0, bois), box(1.8, 0.35, 0.05, 0, 0.72, -0.22, bois), box(0.06, 0.45, 0.4, -0.7, 0.22, 0, fer), box(0.06, 0.45, 0.4, 0.7, 0.22, 0, fer)]),
@@ -209,8 +211,8 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     for (const [z, w] of traits) P.push(box(0.01, 0.26, w, 0.012 * couches.length + 0.01, 2.35, z, teinte));
     return merge(P);
   }
-  const HAIE = (t, l, r) => (t === 0 ? box(l, 1.5, 0.8, 0, 0.7, 0, r < 0.5 ? '#3f5a2a' : '#486332')
-    : t === 1 ? box(l, 1.9, 0.24, 0, 0.8, 0, '#9a6a52')
+  const HAIE = (t, l, r) => (t === 0 ? box(l, 1.5, 0.8, 0, 0.7, 0, r < 0.35 ? '#5b4b3a' : r < 0.7 ? '#3f4c2c' : '#4a5233')
+    : t === 1 ? merge([box(l, 1.9, 0.24, 0, 0.8, 0, '#9a6a52'), box(l, 0.07, 0.32, 0, 1.78, 0, '#85827a')])
       : merge([...[0.15, 0.75, 1.4].map((y) => box(l, 0.05, 0.04, 0, y, 0, '#59615c')), box(0.06, 1.5, 0.06, 0, 0.75, 0, '#59615c')]));
 
   function construire(st, si) {
@@ -234,7 +236,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     const objets = [], garees = [], velos = [], arbres = [], feux = [];
     const cases = new Set(); // cases de 4 m occupées : pas d'arbre inventé dessus
     const reverbere = (x, z, c) => { add(G.lampe, x, z, c); lampe(x + Math.cos(c) * 1.5, haut(x, z) + 6.05, z - Math.sin(c) * 1.5, { rayon: 17 }); };
-    const add = (geo, x, z, c = 0) => objets.push(geo.clone().applyMatrix4(pose(x, haut(x, z) + pave(x, z), z, c)));
+    const add = (geo, x, z, c = 0) => { if (low && geo !== G.lampe && sol.distVoie(x, z) > 40) return; objets.push(geo.clone().applyMatrix4(pose(x, haut(x, z) + pave(x, z), z, c))); }; // tablette : petits objets près de la voie seulement
     const pleins = new Set(); // idem, sans les rues : places, parkings, accès
     const note = (x, z, r = 3, c = pleins) => { for (let i = -r; i <= r; i += 3) for (let j = -r; j <= r; j += 3) { const k = `${Math.round((x + i) / 4)},${Math.round((z + j) / 4)}`; cases.add(k); c?.add(k); } };
 
@@ -416,6 +418,14 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
             const g0 = sol.hauteur(E[j][0], E[j][1]) - 1.5, l = Math.hypot(p[8][0] - p[0][0], p[8][1] - p[0][1]) || 1, e = [(-(p[8][1] - p[0][1]) / l) * 0.4, ((p[8][0] - p[0][0]) / l) * 0.4];
             const C = [p[0], p[8]].flatMap((q) => [[q[0] + e[0], q[1] + e[1]], [q[0] - e[0], q[1] - e[1]]]);
             for (const [m, n] of [[0, 2], [1, 3], [0, 1], [2, 3]]) mur(dur, C[m], C[n], sy(j) - 1, sy(j) - 1, g0, g0);
+            { // tags sur la face tournée vers la voie
+              const s = sol.distVoie((C[0][0] + C[2][0]) / 2, (C[0][1] + C[2][1]) / 2) < sol.distVoie((C[1][0] + C[3][0]) / 2, (C[1][1] + C[3][1]) / 2) ? 0 : 1, a0 = C[s], b0 = C[s + 2], nx = (e[0] / 0.4) * (s ? -1 : 1), nz = (e[1] / 0.4) * (s ? -1 : 1);
+              for (let t = 0.4 + hash2(Math.round(a0[0]), 3) * 2, q = 0; t < l - 2.5; q++) {
+                const h = hash2(Math.round(a0[0] + t * 7), Math.round(a0[1])), w = 1.7 + h * 2.6;
+                if (h > 0.3 && t + w < l) { const g = (t + w / 2) / l; noter('c' + Math.round(a0[0]) + ',' + Math.round(a0[1]) + ',' + q, { x: a0[0] + (b0[0] - a0[0]) * g, y: g0 + 1.75 + h * 0.4, z: a0[1] + (b0[1] - a0[1]) * g, nx, nz, w, h: w * 0.8, k: Math.floor(h * 997) }); }
+                t += w + 0.3 + h * 2.5;
+              }
+            }
           }
           const p = !culees.length && pile > 13 && E[E.length - 1][2] - Z[2] > 8 ? appui(i, R) : null;
           if (p) { // pile : fûts ronds et chevêtre
@@ -543,7 +553,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         let l = 0;
         const S = P.map((p, i) => (i ? (l += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])) : 0));
         if (l < 0.3 || E.some((p, i) => !auto[i] && P.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 12))) continue;
-        const e = { P, S, l, sens: r.sens, w: r.w, v: rapide ? 30 : r.t === 'residential' ? 8 : bati ? 12.5 : 19, pn: [], a: cle(P[0]), b: cle(P[P.length - 1]) };
+        const e = { P, S, l, tr, sens: r.sens, w: r.w, v: rapide ? 30 : r.t === 'residential' ? 8 : bati ? 12.5 : 19, pn: [], a: cle(P[0]), b: cle(P[P.length - 1]) };
         const q = [0, 0, 0]; // passages à niveau franchis : [début, fin, abscisse de la ligne]
         if (pn.some(Boolean)) for (let s = 0; s <= l; s += 1) {
           point(e, s, q);
@@ -694,7 +704,14 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
           const s = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * s, z = a[1] + (b[1] - a[1]) * s;
           track.locate(x, z, L);
           if (couloirs.some((u) => Math.abs(u - L.u) < 32) && Math.abs(L.lat) < 60) continue; // garde-corps des accès : gares.js
-          if (!pris(x, z, 1.5) && !surBat(x, z, 2)) add(HAIE(t, d / n + 0.1, rnd()), x, z, c);
+          if (!pris(x, z, 1.5) && !surBat(x, z, 2)) {
+            add(HAIE(t, d / n + 0.1, rnd()), x, z, c);
+            if (t === 1 && d / n > 3 && hash2(Math.round(x), Math.round(z)) < 0.3) { // tag côté voie
+              let nx = Math.sin(c), nz = Math.cos(c);
+              if (sol.distVoie(x + nx, z + nz) > sol.distVoie(x - nx, z - nz)) { nx = -nx; nz = -nz; }
+              if (sol.distVoie(x, z) < 40) noter('m' + Math.round(x) + ',' + Math.round(z), { x: x + nx * 0.13, y: sol.hauteur(x, z) + 0.1, z: z + nz * 0.13, nx, nz, w: 2.1, h: 1.6, k: Math.abs(Math.round(x * 7 + z)) });
+            }
+          }
         }
       }
     }
@@ -719,7 +736,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         add(G.arceau, ...P(t, 0), c + Math.PI / 2);
         for (const s of [-0.16, 0.16]) if (rnd() < 0.62) velos.push([...P(t + s, 0), c + Math.PI / 2 + (rnd() < 0.5 ? Math.PI : 0), rnd()]);
       }
-      if (couvert) add(merge([box(long + 0.6, 0.08, 2.6, 0, 2.5, 0, '#59656c', 0.06), ...[-1, 0, 1].map((k) => box(0.09, 2.5, 0.09, (k * long) / 2, 1.25, 1, '#3f474d')), box(long, 1.5, 0.03, 0, 1.3, 1.05, '#a9bcc4')]), x, z, c);
+      if (couvert) add(merge([box(long + 0.6, 0.08, 2.6, 0, 2.5, 0, '#59656c', 0.06), ...[-1, 0, 1].map((k) => box(0.09, 2.5, 0.09, (k * long) / 2, 1.25, 1, '#3f474d')), ...[0.45, 0.8, 1.15, 1.5, 1.85].map((y) => box(long, 0.16, 0.03, 0, y, 1.05, '#4c555b'))]), x, z, c);
     }
 
     for (const [nappe, m] of [[trot, M.trottoir], [park, M.parking], [rue, M.rue], [marq, M.marque], [bordure, pierre], [dur, beton], [talus, talusM]]) { const o = nappe.maille(m); if (o) g.add(o); }
@@ -926,7 +943,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   let vues = 0;
   function update(dt, camU, portee = 900) {
     track.frame(camU, cam);
-    const G = groupes.filter((g) => camU > g.u0 - portee * (low ? 0.6 : 1) && camU < g.u1 + 60);
+    const G = groupes.filter((g) => camU > g.u0 - portee * (low ? 0.42 : 1) && camU < g.u1 + 60);
     if (G.length !== actifs.length || G.some((g, i) => g !== actifs[i])) {
       for (const g of actifs) if (!G.includes(g)) g.g.visible = false;
       for (let i = roule.length - 1; i >= 0; i--) if (!G.includes(roule[i].g)) roule.splice(i, 1);
@@ -943,10 +960,11 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   const bloque = (x, z) => auBord(x, z, null, true) < 0.1 || ((k) => actifs.some((g) => g.pleins.has(k)))(`${Math.round(x / 4)},${Math.round(z / 4)}`);
   // voitures garées trop près d'une voie (outils/defauts.js)
   const places = () => [...privees.values(), ...groupes.flatMap((g) => g.garees)].flatMap(([x, z]) => { track.locate(x, z, L); return Math.abs(L.lat) < 60 && voies.coupe(L.u).some((v) => Math.abs(v - L.lat) < 5) ? [L.u] : []; });
-  return { update, places, passages: PN, occupe, bloque, pave, groupes, arbres: () => plante, roule };
+  return { update, places, passages: PN, occupe, bloque, pave, groupes, actifs: () => actifs, matiere: M.voiture, arbres: () => plante, roule };
 }
 
 // point à la distance s le long d'une rue : x, z, cap
+export { point as pointRue };
 function point(e, s, o) {
   let i = 1;
   while (i < e.S.length - 1 && e.S[i] < s) i++;

@@ -149,18 +149,18 @@ def chene():
 @essence
 def chene_feuilles():  # le chêne garde une partie de ses feuilles mortes
     a = chene_base(8, 0.92)
-    P = [p + Vector((a.R.gauss(0, .12), a.R.gauss(0, .12), a.R.gauss(0, .12))) for p, d, k in a.bouts if k >= 3 and a.R.random() < 0.75 - 0.06 * p.z for _ in range(3)]
-    return a, ('#4a4238', '#6f665a'), ('#5b5045',), (P, 0.13, ['#6b4a2b', '#8a6238', '#7a5230', '#9a7446'])
+    P = [p + Vector((a.R.gauss(0, .12), a.R.gauss(0, .12), a.R.gauss(0, .12))) for p, d, k in a.bouts if k >= 3 and a.R.random() < 0.5 - 0.045 * p.z for _ in range(3)]
+    return a, ('#4a4238', '#6f665a'), ('#5b5045',), (P, 0.13, ['#5f4a35', '#7a6145', '#6b523a', '#8a7253'])
 
 
 @essence
 def frene():
     a = Arbre(21)
     N = [dict(seg=8, tordu=0.05, monte=0.12, fuite=0.7),
-         dict(nb=15, de=0.28, angle=44, flou=8, long=0.52, forme=rond, gros=0.42, seg=7, tordu=0.1, monte=0.16, fuite=0.8),
-         dict(nb=8, de=0.25, angle=42, long=0.45, gros=0.42, seg=5, tordu=0.12, monte=0.14),
-         dict(nb=6, de=0.2, angle=42, long=0.48, gros=0.45, seg=4, tordu=0.12, monte=0.14),
-         dict(nb=4, de=0.3, angle=38, long=0.5, gros=0.6, seg=3, tordu=0.1, monte=0.16)]
+         dict(nb=21, de=0.28, angle=44, flou=8, long=0.52, forme=rond, gros=0.42, seg=7, tordu=0.1, monte=0.16, fuite=0.8),
+         dict(nb=11, de=0.2, angle=42, long=0.45, gros=0.4, seg=5, tordu=0.12, monte=0.14),
+         dict(nb=8, de=0.15, angle=42, long=0.48, gros=0.42, seg=4, tordu=0.12, monte=0.14),
+         dict(nb=5, de=0.2, angle=38, long=0.5, gros=0.6, seg=3, tordu=0.1, monte=0.16)]
     a.pousse(N, 0, Vector((0, 0, 0)), HAUT.copy(), 9, 0.24)
     return a, ('#6a675c', '#8f8b7e'), ('#7d7869',), None
 
@@ -224,9 +224,9 @@ def saule_tetard():
 def bouleau():
     a = Arbre(61)
     N = [dict(seg=9, tordu=0.045, monte=0.1, fuite=0.88),
-         dict(nb=22, de=0.22, angle=42, flou=8, long=0.36, forme=lambda t: 1.1 - 0.8 * t, gros=0.3, seg=6, tordu=0.08, monte=0.06, fuite=0.85),
-         dict(nb=9, de=0.2, angle=42, long=0.45, gros=0.35, seg=5, tordu=0.1, monte=-0.12),
-         dict(nb=7, de=0.2, angle=36, long=0.55, gros=0.5, seg=4, tordu=0.08, monte=-0.22)]
+         dict(nb=36, de=0.2, angle=42, flou=8, long=0.36, forme=lambda t: 1.1 - 0.8 * t, gros=0.3, seg=6, tordu=0.08, monte=0.06, fuite=0.85),
+         dict(nb=12, de=0.15, angle=42, long=0.45, gros=0.35, seg=5, tordu=0.1, monte=-0.12),
+         dict(nb=10, de=0.1, angle=36, long=0.55, gros=0.5, seg=4, tordu=0.08, monte=-0.22)]
     a.pousse(N, 0, Vector((0, 0, 0)), (HAUT + Vector((0.06, 0.02, 0))).normalized(), 9.6, 0.15)
     return a, ('#2f2b28', '#d8d4ca'), ('#5c4238', '#6b4c40'), None
 
@@ -237,8 +237,8 @@ def platane():  # arbre de rue taillé court
     N = [dict(seg=6, tordu=0.03, monte=0.1, fuite=0.35),
          dict(nb=7, de=0.8, angle=52, flou=6, long=0.5, forme=lambda t: 1, gros=0.5, seg=6, tordu=0.12, monte=0.16, fuite=0.35),
          dict(nb=4, de=0.35, angle=42, long=0.6, gros=0.7, seg=5, tordu=0.12, monte=0.2, fuite=0.2),
-         dict(nb=9, de=0.72, angle=34, long=0.75, gros=0.3, seg=4, tordu=0.06, monte=0.22),
-         dict(nb=3, de=0.3, angle=28, long=0.4, gros=0.7, seg=3, tordu=0.05, monte=0.2)]
+         dict(nb=24, de=0.7, angle=36, long=0.8, gros=0.26, seg=4, tordu=0.07, monte=0.2),
+         dict(nb=5, de=0.2, angle=28, long=0.42, gros=0.7, seg=3, tordu=0.05, monte=0.2)]
     a.pousse(N, 0, Vector((0, 0, 0)), HAUT.copy(), 5.2, 0.26)
     return a, ('#77705f', '#b0aa95'), ('#6f6350',), None
 
@@ -247,9 +247,10 @@ def platane():  # arbre de rue taillé court
 def tilleul():  # arbre de jardin et de place, petit houppier serré
     a = Arbre(77)
     N = [dict(seg=7, tordu=0.04, monte=0.1, fuite=0.7),
-         dict(nb=20, de=0.22, angle=50, flou=8, long=0.46, forme=rond, gros=0.36, seg=6, tordu=0.12, monte=0.12, fuite=0.8),
-         dict(nb=8, de=0.2, angle=44, long=0.45, gros=0.42, seg=4, tordu=0.14, monte=0.1),
-         dict(nb=6, de=0.2, angle=42, long=0.5, gros=0.45, seg=3, tordu=0.14, monte=0.08)]
+         dict(nb=28, de=0.22, angle=50, flou=8, long=0.46, forme=rond, gros=0.36, seg=6, tordu=0.12, monte=0.12, fuite=0.8),
+         dict(nb=11, de=0.15, angle=44, long=0.45, gros=0.4, seg=4, tordu=0.14, monte=0.1),
+         dict(nb=9, de=0.1, angle=42, long=0.5, gros=0.42, seg=3, tordu=0.14, monte=0.08),
+         dict(nb=5, de=0.1, angle=40, long=0.5, gros=0.6, seg=2, tordu=0.12, monte=0.06)]
     a.pousse(N, 0, Vector((0, 0, 0)), HAUT.copy(), 8.6, 0.2)
     return a, ('#4c473f', '#6b655a'), ('#66503f', '#59483a'), None
 

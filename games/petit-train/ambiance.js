@@ -28,6 +28,8 @@ export const U = {
   aFond: { value: new THREE.Color(1, 1, 1) }, // lumière ambiante des objets peints (arbres, fils)
 };
 
+export const SOLEIL = { value: new THREE.Vector4(0, 1, 0, 1) }; // direction du soleil, part de lumière directe
+
 export const PARS_LUMIERE = /* glsl */`
 uniform sampler2D aLampes;
 uniform vec4 aCadre;
@@ -64,6 +66,46 @@ C.lights_pars_begin = PARS_LUMIERE + C.lights_pars_begin;
 C.emissivemap_fragment += /* glsl */`
 #if ( defined( STANDARD ) || defined( LAMBERT ) ) && ! defined( CABINE )
 	vec3 aPos = cameraPosition + ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz;
+	#ifdef USURE
+	{ // 1 bitume, 2 dalles, 3 murs de béton : rustines, fissures, traces, mousse
+		vec3 uN = ( vec4( normal, 0.0 ) * viewMatrix ).xyz;
+		float uD = length( vViewPosition ), uPres = 1.0 - smoothstep( 35.0, 110.0, uD );
+		vec2 uP = mat2( 0.83, 0.56, -0.56, 0.83 ) * aPos.xz;
+		float uG = bosses( uP * 0.35 ), uF = bosses( uP * 2.3 );
+		#if USURE == 1
+			diffuseColor.rgb *= 0.86 + 0.26 * uG;
+			vec2 uC = floor( uP / vec2( 5.3, 3.1 ) ), uQ = fract( uP / vec2( 5.3, 3.1 ) ), uT = vec2( alea2( uC + 3.0 ), alea2( uC + 8.0 ) );
+			vec2 uB = abs( uQ - 0.5 ) - ( 0.14 + 0.3 * uT );
+			float uR = step( 0.86, alea2( uC ) ) * ( 1.0 - smoothstep( 0.0, 0.02 + uD * 0.0006, max( uB.x, uB.y ) ) );
+			diffuseColor.rgb *= 1.0 - uR * ( uT.x > 0.5 ? 0.3 : -0.18 ); // rustines
+			float uL = abs( bosses( uP * 0.55 + uF * 0.35 ) - 0.5 );
+			diffuseColor.rgb *= 1.0 - 0.45 * uPres * ( 1.0 - smoothstep( 0.004, 0.02, uL ) ) * smoothstep( 0.45, 0.6, bosses( uP * 0.13 + 9.0 ) ); // fissures
+			diffuseColor.rgb *= 1.0 - 0.35 * smoothstep( 0.8, 0.95, bosses( uP * 1.1 + 40.0 ) ) * uF; // taches d'huile
+		#elif USURE == 2
+			float uC = alea2( floor( uP * 2.2 ) );
+			diffuseColor.rgb *= ( 0.84 + 0.24 * uG ) * ( 0.95 + 0.1 * uC );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.07, 0.08, 0.04 ), 0.45 * smoothstep( 0.6, 0.92, uG * 0.55 + uF * 0.5 ) );
+			diffuseColor.rgb *= 1.0 - 0.3 * uPres * step( 0.985, alea2( floor( uP * 9.0 ) ) );
+		#elif USURE == 4
+			// objets en couleurs : la teinte #9a6a52 est celle des murets de jardin, dessinés en briques
+			if ( distance( vColor.rgb, vec3( 0.323, 0.144, 0.084 ) ) < 0.02 && abs( uN.y ) < 0.5 ) {
+				vec2 bP = vec2( dot( aPos.xz, normalize( vec2( uN.z, -uN.x ) ) ) / 0.22, aPos.y / 0.075 );
+				bP.x += 0.5 * mod( floor( bP.y ), 2.0 );
+				vec2 bQ = fract( bP ), bL = fwidth( bP );
+				float bT = alea2( floor( bP ) ), bJ = max( smoothstep( 0.05 + bL.x, 0.05, bQ.x ), smoothstep( 0.14 + bL.y, 0.14, bQ.y ) ) * ( 1.0 - smoothstep( 0.3, 0.9, bL.y ) );
+				diffuseColor.rgb = mix( vec3( 0.2, 0.085, 0.055 ), vec3( 0.3, 0.15, 0.1 ), uG ) * mix( 1.0, 0.7 + 0.6 * bT, 1.0 - smoothstep( 0.4, 1.2, bL.x ) );
+				diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.27, 0.25, 0.22 ), bJ * 0.75 );
+				diffuseColor.rgb *= 0.65 + 0.5 * uF;
+				diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.075, 0.085, 0.045 ), 0.5 * smoothstep( 0.6, 0.9, bosses( vec2( bP.x * 0.1, aPos.y * 1.5 ) ) ) );
+			}
+		#else
+			float uV = 1.0 - abs( uN.y ), uA = aPos.x * 0.7 + aPos.z * 0.71;
+			float uS = smoothstep( 0.45, 0.85, bosses( vec2( uA * 1.7, aPos.y * 0.18 ) ) ) * smoothstep( 0.35, 0.7, bosses( vec2( uA * 0.21, aPos.y * 0.3 ) ) );
+			diffuseColor.rgb *= ( 0.8 + 0.3 * uG ) * ( 1.0 - 0.45 * uS * uV );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.075, 0.085, 0.045 ), 0.4 * smoothstep( 0.55, 0.9, bosses( vec2( uA * 0.6, aPos.y * 0.9 ) ) * 0.6 + uF * 0.4 ) );
+		#endif
+	}
+	#endif
 	float aMouille = 0.0;
 	if ( aTemps.x > 0.01 ) {
 		float haut = smoothstep( 0.5, 0.95, ( vec4( normal, 0.0 ) * viewMatrix ).y );
@@ -119,6 +161,13 @@ C.lights_fragment_end += /* glsl */`
 `;
 
 // Toutes les matières reçoivent les valeurs partagées, même celles qui ont déjà leur propre onBeforeCompile
+// brume d'hiver : les lointains pâlissent peu à peu, puis se fondent à la limite de vue
+C.fog_fragment = /* glsl */`
+#ifdef USE_FOG
+	float fogFactor = 1.0 - ( 1.0 - smoothstep( fogNear, fogFar, vFogDepth ) ) * exp( - vFogDepth * 1.25 / fogFar );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif
+`;
 const FEN_V = '\nvarying float vFen;\n';
 const FEN_F = /* glsl */`
 #ifdef USE_MAP
@@ -231,6 +280,7 @@ export function lumineux(mat, force = 1) {
 }
 const sombres = []; // couleurs sans éclairage (fils) : [couleur, couleur de jour]
 export const sombre = (mat) => { sombres.push([mat.color, mat.color.clone()]); return mat; };
+export const usure = (mat, genre) => { mat.defines = { ...mat.defines, USURE: genre }; return mat; }; // 1 bitume, 2 dalles, 3 béton, 4 murets de briques
 export const flaques = (mat) => { mat.defines = { ...mat.defines, FLAQUES: 1 }; return mat; };
 
 // ---------- Lampes ----------
@@ -248,8 +298,9 @@ const ETAPES = [ // hauteur du soleil (°), image de jour, teinte, brume, lumiè
   [-6, 0.05, [0.6, 0.65, 1], '#1b2233', 0.34, '#4f618f', 0.05, '#8fa6d8', 0.08, 1.6],
   [-2, 0.2, [0.95, 0.75, 0.8], '#4a4b60', 0.7, '#8792b4', 0.0, '#ff8a50', 0.24, 1.35],
   [1, 0.42, [1, 0.76, 0.64], '#a08a88', 1.0, '#c3b9c2', 0.75, '#ff9a55', 0.45, 1.15],
-  [5, 0.66, [1, 0.87, 0.75], '#c4b5a9', 1.25, '#d9d6d6', 1.8, '#ffc081', 0.62, 1.1],
-  [12, 0.88, [1, 0.96, 0.9], '#cad0d4', 1.42, '#dbe5ee', 2.5, '#ffdcb0', 0.75, 1.1],
+  [5, 0.66, [1, 0.87, 0.75], '#c4b5a9', 1.1, '#cfd2d8', 1.9, '#ffb874', 0.58, 1.1],
+  [13, 0.9, [1, 0.965, 0.91], '#c6ccd0', 1.35, '#d3deea', 3.4, '#ffd3a2', 0.72, 1.2],
+  [20, 0.94, [1, 0.98, 0.94], '#c9d0d6', 1.45, '#d8e4ef', 3.1, '#ffdeb6', 0.75, 1.15],
   [30, 1, [1, 1, 1], '#cbd3db', 1.5, '#dce8f2', 2.8, '#ffe7c2', 0.8, 1.1],
 ].map((e) => e.map((v) => (typeof v === 'string' ? new THREE.Color(v) : Array.isArray(v) ? new THREE.Color().setRGB(...v, THREE.LinearSRGBColorSpace) : v)));
 
@@ -445,7 +496,7 @@ export function createAmbiance({ three, skyTex, rot, portee, low }) {
     if (deJour) dir.set((ex * rot.fn - no * rot.fe) * Math.cos(hs), Math.sin(hs), -(ex * rot.fe + no * rot.fn) * Math.cos(hs));
     else dir.copy(u.uLune.value);
     u.uSoleil.value.set(ex * rot.fn - no * rot.fe, 0, -(ex * rot.fe + no * rot.fn));
-    sun.position.copy(cible).addScaledVector(dir, 70);
+    sun.position.copy(cible).addScaledVector(dir, 170);
     sun.target.position.copy(cible);
     // brume et fond : la pluie grise, l'orage assombrit
     const lum = (0.04 + 0.96 * v(1)) * (1 - 0.4 * or);
@@ -476,6 +527,7 @@ export function createAmbiance({ three, skyTex, rot, portee, low }) {
     hemi.groundColor.set('#5d5a48').multiplyScalar(1 - 0.5 * nuit);
     sun.color.lerpColors(a[7], b[7], k);
     sun.intensity = (deJour ? (h > -2 ? v(6) : 0) : v(6)) * (1 - 0.85 * couvert);
+    SOLEIL.value.set(dir.x, dir.y, dir.z, Math.min(1, sun.intensity / 2.6));
     scene.environmentIntensity = v(8) * (1 - 0.4 * couvert) * ass + e.flash * 0.25;
     renderer.toneMappingExposure = v(9);
     A.clarte = Math.min(1, v(1) * (1 - 0.35 * C0) * ass + 0.04);

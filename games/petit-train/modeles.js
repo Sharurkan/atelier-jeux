@@ -34,7 +34,9 @@ export async function loadModeles({ low = false, sens = 'aller' } = {}) {
   const out = {};
   // maisons : pile de matières, et type, rue, jardin de chaque bâtiment (outils/batiments.mjs)
   const infos = new URL(sens === 'retour' ? './assets/batiments-retour.bin' : './assets/batiments.bin', import.meta.url);
-  [out.facades, out.infos] = await Promise.all([loadFacades({ low }), fetch(infos).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
+  const toits = new URL(sens === 'retour' ? './assets/toits-retour.bin' : './assets/toits.bin', import.meta.url);
+  const prendre = (u) => fetch(u).then((r) => r.arrayBuffer());
+  [out.facades, out.infos, out.toits] = await Promise.all([loadFacades({ low }), prendre(infos).then((b) => new Uint8Array(b)), prendre(toits).then((b) => new Uint16Array(b))]);
   await Promise.all(['cabine', 'gares', 'monuments', 'tournai', 'train'].map(async (nom) => {
     const relief = !low || nom === 'cabine';
     const [gltf, map, normalMap, arm] = await Promise.all([

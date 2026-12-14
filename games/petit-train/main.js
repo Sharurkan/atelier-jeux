@@ -9,6 +9,7 @@ import meta from './game.json';
 import { createTrack, loadLine } from './track.js';
 import { createWorld } from './world.js';
 import { createFoule } from './foule.js';
+import { sieges } from './commerces.js';
 import { createRames } from './rames.js';
 import { poserAcces } from './acces.js';
 import { createCab } from './cab.js';
@@ -66,9 +67,9 @@ const TUNING = {
   missedFine: 30, // gare dépassée
 };
 
-// Heure du service : le soleil suit l'heure (10 mai, sauf « heure réelle » : date du jour)
+// Heure du service : le soleil suit l'heure (12 décembre, sauf « heure réelle » : date du jour)
 const HEURES = {
-  aube: ['Aube', 5, 52], jour: ['Jour', 11, 2], soir: ['Crépuscule', 21, 12], nuit: ['Nuit', 23, 2], reelle: ['Heure réelle'],
+  aube: ['Aube', 8, 22], jour: ['Jour', 11, 2], soir: ['Crépuscule', 16, 47], nuit: ['Nuit', 23, 2], reelle: ['Heure réelle'],
 };
 // Temps : pluie, brume, orage (0 à 1), adhérence des rails (la bruine les rend plus gras que l'averse)
 const METEOS = {
@@ -148,13 +149,16 @@ createTouchControls({
 });
 
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
-const [lineData, modeles, abords, eau, commerces, voyageurs] = await Promise.all([
+const [lineData, modeles, abords, eau, commerces, voyageurs, champs, arbresReels, bordReel] = await Promise.all([
   loadLine(SENS),
   loadModeles({ low: isTouch, sens: SENS }),
   fetch(new URL('./assets/abords.json', import.meta.url)).then((r) => r.json()), // rues, ponts, parkings, commerces réels
   fetch(new URL('./assets/eau.json', import.meta.url)).then((r) => r.json()), // canaux, étangs, ponts et tunnel de la ligne
   fetch(new URL('./assets/commerces.json', import.meta.url)).then((r) => r.json()), // commerces réels et leur bâtiment
   loadGens({ low: isTouch }),
+  fetch(new URL('./assets/champs.bin', import.meta.url)).then((r) => r.arrayBuffer()), // vraies parcelles agricoles
+  fetch(new URL('./assets/arbres-reels.bin', import.meta.url)).then((r) => r.arrayBuffer()), // chaque arbre, d'après le relevé laser
+  fetch(new URL('./assets/bord.json', import.meta.url)).then((r) => r.json()), // signaux, panneaux, repères d'arrêt et bornes réels
 ]);
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
 // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
@@ -171,7 +175,7 @@ const track = createTrack(lineData);
     if (V.length) s.u = Math.min(s.u, Math.max(q.pts[0][0] + 82, Math.min(...V.map((b) => b.u)) - 14));
   }
 }
-const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles, abords, eau, commerces, retour: SENS === 'retour' } });
+const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles, abords, eau, commerces, champs, arbresReels, bord: bordReel, retour: SENS === 'retour' } });
 if (params.test) { window.__world = world; window.__three = three; window.__track = track; window.__ligne = lineData; window.__modeles = modeles; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
 const cab = createCab({ modele: modeles.cabine });
 // Objets 3D de quai (horloge, buisson) : chargés en arrière-plan
@@ -196,7 +200,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // ---------- Voyageurs ----------
 const rames = createRames({ scene, line: lineData, track, gares: world.gares, modeles, low: isTouch });
-const foule = createFoule({ scene, modele: voyageurs, rames, track, line: lineData, gares: world.gares, decor: world.decor, low: isTouch });
+const foule = createFoule({ scene, modele: voyageurs, rames, track, line: lineData, gares: world.gares, decor: world.decor, rue: { abords: world.abords, sol: world.sol, matiere: world.abords.matiere, sieges, dansBat: world.dansBat }, low: isTouch });
 if (params.test) { window.__foule = foule; window.__rames = rames; }
 const jeuFoule = { portes: false, u: 0, voitures: 3, dessert: (nom) => game.route.stations.some((s) => s.name === nom) };
 
@@ -217,9 +221,9 @@ let heure = choix('heure', HEURES, 'jour');
 let meteo = params.get('pluie') !== null ? 'averse' : choix('meteo', METEOS, 'hasard');
 let cycle = params.test ? params.get('cycle') !== null : store.get('cycle', false) === true; // une journée entière pendant le trajet
 let depart = 0; // s : heure de prise de service
-let saison = { jour: 130, ete: true };
+let saison = { jour: 346, ete: false };
 function reglerDepart() {
-  if (heure !== 'reelle') { const [, h, min] = HEURES[heure]; depart = h * 3600 + min * 60; saison = { jour: 130, ete: true }; return; }
+  if (heure !== 'reelle') { const [, h, min] = HEURES[heure]; depart = h * 3600 + min * 60; saison = { jour: 346, ete: false }; return; }
   const d = new Date();
   depart = d.getHours() * 3600 + d.getMinutes() * 60;
   saison = { jour: Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), ete: -d.getTimezoneOffset() >= 120 };
@@ -366,6 +370,13 @@ function buildRoute() {
   for (const st of r.allStations) if (!stops.has(st.name) && st.u > r.stations[0].u && st.u < r.stations[n - 1].u) {
     for (let k = r.signals.length - 1; k >= 0; k--) if (r.signals[k].kind === 'block' && Math.abs(r.signals[k].u - st.bout - 30) < 400) r.signals.splice(k, 1);
     r.signals.push({ u: st.bout + 30, kind: 'block', aspect: 'green', red: false, clearIn: 0, timer: -1 });
+  }
+  // un signal tout près d'un vrai grand signal de notre voie prend sa place et son nom
+  for (const s of r.signals) {
+    const v = world.signalisation.elements.filter((q) => q.t === 'G' && q.notre && (s.kind === 'block' ? Math.abs(q.u - s.u) < 600 : q.u - s.u > -20 && q.u - s.u < 100)).sort((a, b) => Math.abs(a.u - s.u) - Math.abs(b.u - s.u))[0];
+    if (!v || r.signals.some((q) => q !== s && Math.abs(q.u - v.u) < 400)) continue;
+    s.u = v.u;
+    s.ref = v.txt;
   }
   r.signals.sort((a, b) => a.u - b.u);
   if (libre) {

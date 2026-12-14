@@ -5,6 +5,7 @@ import { THREE } from '@kit/three.js';
 import { H_QUAI } from './gares.js';
 import { ORDRE } from './quais.js';
 import { createGens, PAS } from './gens.js';
+import { createPassants } from './passants.js';
 
 function seeded(s) { return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -14,7 +15,7 @@ const MANTEAUX = ['#1d2430', '#2c3746', '#15161a', '#3a3d40', '#5b4632', '#6b2a2
 // qui croise-t-on le plus souvent (numéros de gens.py) ; l'enfant est plus rare
 const POIDS = [1, 1, 1, 1, 0.8, 0.8, 1, 1, 0.7, 0.9, 0.7, 0.7, 0.45, 1, 0.9, 0.7];
 
-export function createFoule({ scene, track, line, gares, decor, rames, modele, low = false }) {
+export function createFoule({ scene, track, line, gares, decor, rames, modele, rue = null, low = false }) {
   const MAX = low ? 80 : 220;
   const rnd = seeded(4242);
   const entre = (a, b) => a + rnd() * (b - a);
@@ -26,27 +27,31 @@ export function createFoule({ scene, track, line, gares, decor, rames, modele, l
   // etat : 0 libre, 1 marche, 2 attente ; suite (à l'arrivée) : 0 attendre, 1 disparaître (rue, train)
 
   // ---------- Dessin : qui est qui, couleurs des habits ----------
-  const G = createGens({ gens: modele, max: MAX, low });
+  const RUE = rue ? (low ? 12 : 90) : 0; // places pour les passants des rues (passants.js)
+  const G = createGens({ gens: modele, max: MAX + RUE, low });
   G.lot.renderOrder = ORDRE.gens; // après les fosses d'escalier, avant leur couvercle
   scene.add(G.lot);
   const couleur = new THREE.Color();
   const teinte = (h, k = 1) => { couleur.set(h); return [(couleur.r * k) / 0.6, (couleur.g * k) / 0.6, (couleur.b * k) / 0.6]; }; // tissu cuit à 0,6
-  const gris = (a, b) => { const v = entre(a, b); return [v, v, v]; };
-  const tirage = (L) => L[Math.floor(rnd() * L.length)];
   let somme = 0; const cumul = G.infos.map((_, i) => (somme += POIDS[i] ?? 1));
-  for (const [i, g] of gens.entries()) {
-    // les premiers sont tous différents, ensuite au hasard
-    const x = rnd() * somme;
-    g.r = i < G.nb ? (i * 7) % G.nb : cumul.findIndex((c) => x < c);
-    const p = G.infos[g.r];
-    const vieux = p.age > 0.8; const petit = p.age < 0.25;
-    G.teindre(i, g.r, {
+  function habiller(i, rnd, choix = -1) { // habits d'une personne ; rend son numéro de modèle
+    const entre = (a, b) => a + rnd() * (b - a), gris = (a, b) => { const v = entre(a, b); return [v, v, v]; }, tirage = (L) => L[Math.floor(rnd() * L.length)];
+    const x = rnd() * somme, r = choix >= 0 ? choix : cumul.findIndex((c) => x < c), p = G.infos[r], petit = p.age < 0.25;
+    G.teindre(i, r, {
       manteau: p.manteau ? teinte(tirage(petit ? VIFS : MANTEAUX), entre(0.85, 1.25)) : gris(0.75, 1.15),
       pantalon: gris(0.55, 1.1),
       cheveux: entre(0.7, 1.25),
-      bonnet: p.manteau && G.infos[g.r].age < 0.8 ? teinte(tirage(BONNETS), entre(0.8, 1.2)) : gris(0.35, 0.8),
+      bonnet: p.manteau && p.age < 0.8 ? teinte(tirage(BONNETS), entre(0.8, 1.2)) : gris(0.35, 0.8),
       sac: entre(0.04, 0.4),
     });
+    return r;
+  }
+  const passants = rue ? createPassants({ scene, track, ...rue, G, debut: MAX, nombre: RUE, low, habiller: (i, r) => G.infos[habiller(i, r)] }) : null;
+  for (const [i, g] of gens.entries()) {
+    // les premiers sont tous différents, ensuite au hasard
+    g.r = habiller(i, rnd, i < G.nb ? (i * 7) % G.nb : -1);
+    const p = G.infos[g.r];
+    const vieux = p.age > 0.8; const petit = p.age < 0.25;
     g.rang = rnd() * 9;
     g.h = petit ? entre(0.92, 1.1) : entre(0.955, 1.045);
     g.vite = vieux ? entre(0.85, 1.05) : petit ? entre(1.05, 1.25) : entre(1.2, 1.6);
@@ -304,6 +309,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, modele, l
 
   function update(dt, camU, jeu) {
     uT.value = (uT.value + dt) % 3600;
+    passants?.update(dt);
     // gare active : celle qu'on approche ou qu'on traverse
     let k = -1;
     for (const s of gares.groupes) if (camU > s.u0 - 900 && camU < s.u1 + 80) { k = s.i; break; }
@@ -373,7 +379,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, modele, l
   // ---------- Rendu ----------
   const m4 = new THREE.Matrix4(); const q4 = new THREE.Quaternion(); const p3 = new THREE.Vector3(); const s3 = new THREE.Vector3(); const UP = new THREE.Vector3(0, 1, 0);
   const fosseProche = (g) => R.type === 'passerelle' || R.sorties.some((s) => Math.abs(g.l - s.l) < 6 && (g.u - s.u) * s.dir > -1 && (g.u - s.ub) * s.dir < 1) || R.quais.some((x) => x.volees.some((v) => Math.abs(g.l - v.l) < 6 && (g.u - v.u) * v.dir > -1 && (g.u - v.ua) * v.dir < 2.5));
-  const PRES = low ? 4 : 15; const LOIN = low ? 18 : 70; // seuils de détail (m)
+  const PRES = low ? 4 : 15; const LOIN = low ? 11 : 70; // seuils de détail (m)
   const phaseDe = (g, c) => (c in PAS ? g.phase : uT.value / (c === 'telephone' ? 8 : 10) + g.rang);
   function render(camU = 0) {
     let vus = 0;
@@ -388,6 +394,8 @@ export function createFoule({ scene, track, line, gares, decor, rames, modele, l
       G.poser(i, D < PRES ? 0 : D < LOIN ? 1 : 2, m4, g.clip, phaseDe(g, g.clip), g.avant, phaseDe(g, g.avant), g.fondu >= 1 ? 0 : 1 - g.fondu * g.fondu * (3 - 2 * g.fondu));
       vus++;
     }
+    track.frame(camU, F);
+    if (passants) vus += passants.render(F.x, F.z);
     G.lot.visible = vus > 0;
     if (vus) G.fin();
   }
@@ -398,5 +406,5 @@ export function createFoule({ scene, track, line, gares, decor, rames, modele, l
     for (const g of gens) if (g.etat && g.y > 0.5 && Math.abs(g.u - camU - 10) < 45) n++;
     return Math.min(1, n / 40);
   }
-  return { update, render, presence, gens, etat: () => { const e = { gare: R ? R.nom : null, marche: 0, attente: 0, assis: 0, dessous: 0 }; for (const g of gens) { if (g.etat === 1) e.marche++; if (g.etat === 2) e.attente++; if (g.etat && g.posture === 2) e.assis++; if (g.etat && Math.abs(g.y - H_QUAI) > 0.5) e.dessous++; } return e; } };
+  return { update, render, presence, gens, passants, etat: () => { const e = { gare: R ? R.nom : null, marche: 0, attente: 0, assis: 0, dessous: 0 }; for (const g of gens) { if (g.etat === 1) e.marche++; if (g.etat === 2) e.attente++; if (g.etat && g.posture === 2) e.assis++; if (g.etat && Math.abs(g.y - H_QUAI) > 0.5) e.dessous++; } return e; } };
 }

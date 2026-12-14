@@ -41,6 +41,8 @@ export function createBoutiques(data, sens) {
   return (i) => par.get(i) || null;
 }
 
+// chaises des terrasses, pour y asseoir des clients (passants.js) : { x, y, z, dx, dz (vers la table), pris (0..1) }
+export const sieges = new Map();
 const NOMS = { bakery: 'Boulangerie', butcher: 'Boucherie', pharmacy: 'Pharmacie', hairdresser: 'Coiffure', fast_food: 'Friterie', cafe: 'Café', pub: 'Café', bar: 'Bar', restaurant: 'Restaurant', florist: 'Fleurs', fuel: 'Station-service', car_repair: 'Garage', car: 'Automobiles', supermarket: 'Supermarché', convenience: 'Alimentation', beauty: 'Institut de beauté', vacant: 'À louer', kiosk: 'Librairie', newsagent: 'Librairie' };
 function devanture(nom, type, k) {
   const G = GENRE(type), vide = type === 'vacant', grand = GRAND.test(type), [fond, texte] = vide ? ['#d8d6cf', '#b0261e'] : teintes(nom, type, k), r = alea(k * 13 + 5), texteEnseigne = nom || NOMS[type] || 'Magasin';
@@ -101,6 +103,10 @@ function devanture(nom, type, k) {
           const q = 0.85 + j * 1.7;
           bloc(a, q, 0.62, 0.62, 0.04, g, 0.72); bloc(a, q, 0.07, 0.07, 0.72, g); bloc(a, q, 0.4, 0.4, 0.03, g);
           for (const s of [-0.55, 0.55]) { bloc(a + s, q, 0.4, 0.4, 0.04, g, 0.44); bloc(a + s * 1.36, q, 0.04, 0.4, 0.42, g, 0.46); for (const z of [-0.17, 0.17]) bloc(a + s, q + z, 0.34, 0.03, 0.44, g); }
+          for (const s of [-0.55, 0.55]) {
+            const m = pied(a + s, q), t = M.P(a, 0, q), x = M.P(a + s, 0, q);
+            if (m) sieges.set(Math.round(x[0] * 4) * 1e6 + Math.round(x[2] * 4), { x: x[0], y: sol(x[0], x[2]) + (pave(x[0], x[2]) ? 0.005 : 0.06), z: x[2], dx: (t[0] - x[0]) / 0.55, dz: (t[2] - x[2]) / 0.55, pris: R() });
+          }
           if (ab && j === rangs - 1 && Math.round(a * 10) % 2 === 0) { const m = pied(a, q); if (m) parasol(m, ab, 1.25); }
         }
         if (recul > 3) for (const a of [b.a0 - 0.1, b.a1 + 0.1]) { bloc(a, 1.4, 0.4, 1.2, 0.5, ton('#4a4641')); const m = pied(a, 1.4); if (m) m.boite(-0.17, 0.17, 0.5, 1.1, -0.55, 0.55, K.haie, bl, 'ahgdr'); }

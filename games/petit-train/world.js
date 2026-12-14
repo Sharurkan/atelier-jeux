@@ -2,10 +2,15 @@
 // Les éléments longs sont « balayés » le long du tracé dans une fenêtre qui suit le train (buffers réutilisés).
 import { THREE } from '@kit/three.js';
 import { createEmprises } from './emprises.js';
-import { createAmbiance, fenetres, lumineux, vitreTrain, sombre } from './ambiance.js';
+import { usure, createAmbiance, fenetres, lumineux, vitreTrain, sombre } from './ambiance.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
+import { createForet } from './foret.js';
+import { createCampagne } from './campagne.js';
+import { createSignalisation } from './signalisation.js';
+import { createTags } from './tags.js';
+import { NORD } from './facades.js';
 import { propSet } from './props.js';
-import { createDecor } from './decor.js';
+import { createDecor, box, cyl, merge } from './decor.js';
 import { createAbords } from './abords.js';
 import { createBatiments } from './batiments.js';
 import { createBoutiques, enseignes } from './commerces.js';
@@ -16,6 +21,7 @@ import { createVoies } from './voies.js';
 import { createBord } from './bord.js';
 import { createGares } from './gares.js';
 import { createWagons } from './wagons.js';
+import { createChamps, matiereSol } from './champs.js';
 import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -51,7 +57,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     WORLD.terrainCells = WORLD.terrainSize / MAILLE; // trame fixe de 25 m : le terrain ne bouge pas quand on avance
     WORLD.fogFar = 3300;
     WORLD.treeRadius = 1250;
-    WORLD.maxTrees = 4000;
+    WORLD.maxTrees = 8000;
     WORLD.buildAhead = 2700;
   }
   const CLS = line.classes;
@@ -90,23 +96,26 @@ export function createWorld({ three, track, line, opts = {} }) {
   sun.intensity = 2.8;
   renderer.toneMappingExposure = 1.1;
   const sc = sun.shadow.camera;
-  sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.far = 200;
+  // ombres longues d'hiver : zone plus grande sur PC
+  const OMB = opts.low ? 45 : 100;
+  sc.left = -OMB; sc.right = OMB; sc.top = OMB * (opts.low ? 1 : 0.6); sc.bottom = -OMB * (opts.low ? 1 : 0.6); sc.near = 1; sc.far = 340;
+  if (!opts.low) sun.shadow.mapSize.set(4096, 2048);
   sc.updateProjectionMatrix();
 
   // ---------- Matériaux ----------
   const texEdge = platformEdgeTexture();
   const M = {
-    ground: pbrMaterial('herbe', { vertexColors: true, repeat: [320, 320], color: '#e4f2c4' }),
-    formation: pbrMaterial('herbe', { color: '#cfe8a0' }),
-    bank: pbrMaterial('herbe', { color: '#b8d890', side: THREE.DoubleSide }),
-    ballast: pbrMaterial('ballast', { color: '#e2e2e2', normalScale: 1.5, envMapIntensity: 0.3 }),
+    ground: matiereSol({ parcelles: true, vertexColors: true }),
+    formation: matiereSol({ color: '#6b6a47', poids: [0.2, 0.35, 0] }),
+    bank: matiereSol({ color: '#6b6c4c', poids: [0.05, 0.4, 0.05], side: THREE.DoubleSide }),
+    ballast: pbrMaterial('ballast', { color: new THREE.Color(1.75, 1.66, 1.55), normalScale: 1.5, envMapIntensity: 0.3 }),
     rail: pbrMaterial('rouille', { color: '#a49a92', metal: true, repeat: [1, 0.2] }),
     sleeper: pbrMaterial('quai', { color: '#9a958d', repeat: [0.5, 0.5] }),
     steel: new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: 0.6, roughness: 0.5 }),
     darkSteel: new THREE.MeshStandardMaterial({ color: '#33363a', metalness: 0.5, roughness: 0.6 }),
     wire: sombre(new THREE.LineBasicMaterial({ color: '#2b2b2b', fog: true })),
     platform: pbrMaterial('quai', { side: THREE.DoubleSide }),
-    edge: new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.8, side: THREE.DoubleSide }),
+    edge: usure(new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.85, side: THREE.DoubleSide }), 3),
     trunk: new THREE.MeshStandardMaterial({ color: '#4b3a2a', roughness: 1 }),
     leaves: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }),
     glass: new THREE.MeshStandardMaterial({ color: '#7f97a8', metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.55 }),
@@ -125,6 +134,8 @@ export function createWorld({ three, track, line, opts = {} }) {
   const N = WORLD.terrainCells;
   const terrainGeo = new THREE.PlaneGeometry(WORLD.terrainSize, WORLD.terrainSize, N, N).rotateX(-Math.PI / 2);
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((N + 1) * (N + 1) * 3), 3));
+  terrainGeo.setAttribute('aPoids', new THREE.BufferAttribute(new Float32Array((N + 1) * (N + 1) * 3), 3));
+  const champs = createChamps({ line, bin: opts.champs, low: opts.low });
   const terrainBase = terrainGeo.attributes.position.array.slice();
   const terrain = new THREE.Mesh(terrainGeo, M.ground);
   terrain.name = 'terrain'; // repéré par outils/defauts.js
@@ -134,27 +145,17 @@ export function createWorld({ three, track, line, opts = {} }) {
 
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
   const regions = createRegions({ scene, track, line, modeles: opts.modeles });
-  const fieldCols = ['#5a8a34', '#68963a', '#4f8030', '#78a040', '#4a7a2e', '#86a848', '#9aa850', '#7a6646', '#a8a85a', '#5e8a36', '#63903a'].map((c) => new THREE.Color(c));
-  const labour = fieldCols[7];
-  const landCols = [];
-  landCols[CLS.meadow] = new THREE.Color('#5e8c36');
-  landCols[CLS.forest] = new THREE.Color('#3d6128');
-  landCols[CLS.scrub] = new THREE.Color('#587a34');
-  landCols[CLS.water] = new THREE.Color('#4a5a3c');
-  landCols[CLS.residential] = new THREE.Color('#658a45');
-  landCols[CLS.industrial] = new THREE.Color('#8a8a80');
-  landCols[CLS.quarry] = new THREE.Color('#cfcbbd');
-  landCols[CLS.spoil] = new THREE.Color('#3f3d37');
-  landCols[CLS.wetland] = new THREE.Color('#5d7a44');
-  landCols[CLS.orchard] = new THREE.Color('#6a9a3e');
-  landCols[CLS.cemetery] = new THREE.Color('#6f8a58');
-  landCols[CLS.road] = new THREE.Color('#5f5f5c');
-  landCols[CLS.rail] = new THREE.Color('#77736a');
-  const CLAIR = 4; // l'herbe photographiée est sombre
-  M.bank.color.multiplyScalar(1.33);
+  // sol de décembre par classe : couleur, part de terre, de paille, de feuilles mortes (le reste est du pré)
+  const SOLS = [];
+  const sol1 = (c, hex, ...w) => { SOLS[c] = [new THREE.Color(hex), w]; };
+  sol1(CLS.meadow, '#6a704b', 0, 0.15, 0); sol1(CLS.forest, '#5d4b38', 0.1, 0, 0.9); sol1(CLS.scrub, '#6f6747', 0.05, 0.6, 0.15);
+  sol1(CLS.water, '#5c5b40', 0.2, 0.5, 0); sol1(CLS.residential, '#686e4a', 0.05, 0.1, 0.05); sol1(CLS.industrial, '#7d786c', 0.9, 0.05, 0);
+  sol1(CLS.quarry, '#b3ab98', 1, 0, 0); sol1(CLS.spoil, '#4b463d', 0.8, 0.15, 0); sol1(CLS.wetland, '#776d4b', 0.1, 0.7, 0);
+  sol1(CLS.orchard, '#6a704b', 0, 0.2, 0.1); sol1(CLS.cemetery, '#75755c', 0.4, 0.1, 0); sol1(CLS.road, '#5f5f5c', 1, 0, 0); sol1(CLS.rail, '#746e62', 0.8, 0.2, 0);
+  sol1(CLS.farmland, '#6e6c4b', 0.1, 0.35, 0); SOLS[CLS.field] = SOLS[CLS.farmland];
   function updateTerrain(cx, cz) {
     const pos = terrainGeo.attributes.position.array;
-    const col = terrainGeo.attributes.color.array;
+    const col = terrainGeo.attributes.color.array, poi = terrainGeo.attributes.aPoids.array;
     for (let i = 0; i < pos.length; i += 3) {
       const x = terrainBase[i] + cx;
       const z = terrainBase[i + 2] + cz;
@@ -164,26 +165,18 @@ export function createWorld({ three, track, line, opts = {} }) {
       // parcelles agricoles (grandes cases bruitées) + nuances
       track.locate(x, z, LOC);
       const cl = track.landAt(LOC.u, LOC.lat);
-      let base = landCols[cl];
-      if (!base) {
-        // champs : grandes parcelles bruitées, orientées le long de la voie
-        const fx = Math.floor((LOC.lat + vnoise(x * 0.01, z * 0.01) * 60) / 160);
-        const fz = Math.floor((LOC.u + vnoise(z * 0.01, x * 0.01) * 60) / 230);
-        base = fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
-        if (base === labour && line.stations.some((s) => Math.abs(s.u - LOC.u) < 1400)) base = fieldCols[0]; // pas de labour en pleine ville
-      }
-      const v = 0.85 + vnoise(x * 0.05, z * 0.05) * 0.3;
-      col[i] = base.r * v * CLAIR;
-      col[i + 1] = base.g * v * CLAIR;
-      col[i + 2] = base.b * v * CLAIR;
+      const [base, w] = SOLS[cl] || SOLS[CLS.field];
+      col[i] = base.r; col[i + 1] = base.g; col[i + 2] = base.b;
+      poi[i] = w[0]; poi[i + 1] = w[1]; poi[i + 2] = w[2];
     }
+    terrainGeo.attributes.aPoids.needsUpdate = true;
     terrainGeo.attributes.position.needsUpdate = true;
     terrainGeo.attributes.color.needsUpdate = true;
     terrainGeo.computeVertexNormals();
   }
 
   // ---------- Arbres et maisons ----------
-  const forest = createTreeImpostors(WORLD.maxTrees);
+  const forest = createTreeImpostors(WORLD.maxTrees, { low: opts.low });
   scene.add(forest.mesh);
   // Bâtiments réels (OpenStreetMap), construits par batiments.js ; ici, ceux qu'on ne dessine pas
   const B = line.arr.buildings, horsPlan = new Uint8Array(B.length / 8);
@@ -212,62 +205,38 @@ export function createWorld({ three, track, line, opts = {} }) {
     return false;
   }
 
-  const TREE_DENS = [];
-  TREE_DENS[CLS.field] = 0.02; TREE_DENS[CLS.farmland] = 0.008; TREE_DENS[CLS.meadow] = 0.08;
-  TREE_DENS[CLS.forest] = 0.9; TREE_DENS[CLS.scrub] = 0.4; TREE_DENS[CLS.wetland] = 0.22;
-  TREE_DENS[CLS.residential] = 0.1; TREE_DENS[CLS.orchard] = 0.55; TREE_DENS[CLS.cemetery] = 0.18;
-  TREE_DENS[CLS.spoil] = 0.12; TREE_DENS[CLS.water] = 0; TREE_DENS[CLS.road] = 0; TREE_DENS[CLS.rail] = 0;
-  TREE_DENS[CLS.industrial] = 0.015; TREE_DENS[CLS.quarry] = 0.01;
+  let campagne = null;
+  let foret = null; // arbres réels, créés après les rues et les maisons
   function updateDecor(cx, cz, camU) {
     let nl = 0;
-    let nh = 0;
-    const C = WORLD.treeCell;
-    const R = WORLD.treeRadius;
-    const gx0 = Math.floor((cx - R) / C);
-    const gx1 = Math.floor((cx + R) / C);
-    const gz0 = Math.floor((cz - R) / C);
-    const gz1 = Math.floor((cz + R) / C);
-    const reels = abords.arbres(); // arbres réels des abords de la gare
-    for (let i = 0; i < reels.length && nl < WORLD.maxTrees; i += 2) {
-      const x = reels[i], z = reels[i + 1], h = hash2(Math.round(x), Math.round(z));
-      forest.set(nl++, x, groundHeight(x, z), z, forest.pick(ESSENCES.feuillu, h), h * 0.6, h * 40, 0.95 + h * 0.1);
-    }
-    bord.buissons(camU, (u, l) => TREE_DENS[track.landAt(u, l)] ?? 0.02, (x, y, z, ess, t, rot, lum) => { if (nl < WORLD.maxTrees) forest.set(nl++, x, y, z, ess, t, rot, lum); });
-    for (let gx = gx0; gx <= gx1; gx++) {
-      for (let gz = gz0; gz <= gz1; gz++) {
-        const h = hash2(gx, gz);
-        const x = (gx + hash2(gz, gx + 9)) * C;
-        const z = (gz + hash2(gx + 3, gz - 5)) * C;
-        track.locate(x, z, LOC);
-        const u = LOC.u;
-        const d = LOC.d;
-        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || regions.blocked(x, z) || abords.occupe(x, z) || creux.occupe(x, z)) continue;
-        const cl = track.landAt(u, LOC.lat);
-        if (nearStation(u) && d < 40) continue;
-        const dens = TREE_DENS[cl] ?? 0.02;
-        if (h > dens) continue;
-        if (dansBat(x, z, 1.6) >= 0) continue;
-        const y = groundHeight(x, z);
-        const conifer = hash2(gx * 11, gz * 13) < (cl === CLS.forest ? 0.3 : 0.12);
-        if (nl >= WORLD.maxTrees) continue;
-        const ess = forest.pick(conifer ? ESSENCES.conifere : ESSENCES.feuillu, hash2(gx * 5, gz));
-        forest.set(nl++, x, y, z, ess, hash2(gx * 3, gz * 5), h * 40, 0.95 + hash2(gz, gx * 7) * 0.15);
-      }
-    }
+    const surQuai = (x, z) => { track.locate(x, z, LQ); return line.quais.some((q) => { const b = LQ.u > q.pts[0][0] - 2 && LQ.u < q.pts[q.pts.length - 1][0] + 2 && gares.bords(q, Math.min(q.pts[q.pts.length - 1][0], Math.max(q.pts[0][0], LQ.u))); return b && LQ.lat > b[0] - 1.2 && LQ.lat < b[1] + 1.2; }); };
+    const dansGare = (x, z) => line.stations.some(({ bat: b }) => { if (!b) return false; const dx = x - b.x, dz = z - b.z, c = Math.cos(b.ang), s = Math.sin(b.ang); return Math.abs(dx * c + dz * s) < b.w / 2 + 1.5 && Math.abs(dz * c - dx * s) < b.d / 2 + 1.5; });
+    const pose = (x, y, z, nom, h, tour, lum, ton, ampleur) => { if (nl < WORLD.maxTrees) forest.poser(nl++, x, y, z, nom, h, tour, lum, ton, ampleur); };
+    const place = (x, z, m, v) => sol.distVoie(x, z) > v && !regions.blocked(x, z) && !abords.occupe(x, z) && !creux.occupe(x, z) && dansBat(x, z, m) < 0 && !surQuai(x, z) && !dansGare(x, z);
+    foret ||= createForet({ line, bin: opts.arbresReels, track, sol, low: opts.low, libre: (x, z, h) => place(x, z, h < 4 ? 0.3 : 1, h < 3 ? 5.2 : 6.5) });
+    campagne ||= createCampagne({ scene, champs, sol, track, low: opts.low, libre: (x, z) => place(x, z, 1.5, 7.5) });
+    campagne.update(cx - 250 * F.fx, cz - 250 * F.fz);
+    foret.poser(cx, cz, WORLD.treeRadius, WORLD.maxTrees - nl, pose);
     forest.commit(nl);
+    forest.ombres(cx - 250 * F.fx, cz - 250 * F.fz, 130);
   }
+
+  const LQ = { u: 0, lat: 0, d: 0 };
 
   // ---------- Signaux lumineux (pool) ----------
   const lampGeo = new THREE.CircleGeometry(0.11, 16);
   const lueur = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createRadialGradient(32, 32, 2, 32, 32, 32); d.addColorStop(0, '#fff'); d.addColorStop(0.3, 'rgba(255,255,255,0.45)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(); // halo rond des feux
+  const vcSignal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
   const signalPool = Array.from({ length: 5 }, () => {
     const g = new THREE.Group();
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.2, 8).translate(0, 2.6, 0), M.steel);
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.25, 0.25), M.signalHead);
     head.position.set(0, 5.6, 0);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.02), M.signalHead);
-    plate.position.set(0, 5.6, 0.14);
-    g.add(mast, head, plate);
+    head.position.z = 0.1;
+    const plate = new THREE.Mesh(merge([box(0.66, 1.62, 0.03, 0, 5.6, 0, '#dcdcd4'), box(0.58, 1.54, 0.04, 0, 5.6, -0.02, '#16181a'), ...[5.98, 5.6, 5.22].map((y) => box(0.26, 0.03, 0.22, 0, y + 0.14, -0.15, '#16181a')), box(0.5, 0.06, 0.6, 0, 4.5, 0.35, '#6d7378'), box(0.05, 4.6, 0.28, 0.2, 2.5, 0.2, '#6d7378')]), vcSignal);
+    const ident = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36).rotateY(Math.PI), new THREE.MeshStandardMaterial({ roughness: 0.6 }));
+    ident.position.set(0, 4.5, -0.11);
+    g.add(mast, head, plate, ident);
     const lamps = {};
     [['green', '#2bff6a', 5.98], ['yellow', '#ffcf2b', 5.6], ['red', '#ff2b1f', 5.22]].forEach(([k, c, y]) => {
       const mat = new THREE.MeshBasicMaterial({ color: '#1a1a1a', fog: true });
@@ -285,9 +254,19 @@ export function createWorld({ three, track, line, opts = {} }) {
     g.rotation.order = 'YXZ';
     g.visible = false;
     scene.add(g);
-    return { group: g, lamps, ref: null };
+    return { group: g, lamps, ident, ref: null };
   });
 
+  const plaquesSignal = new Map();
+  function plaqueSignal(nom) { // nom du signal en noir sur blanc
+    if (!plaquesSignal.has(nom)) {
+      const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), [a, b] = nom.split('-');
+      g.fillStyle = '#e9e9e2'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#17181a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `bold ${b ? 42 : 34}px Arial, sans-serif`; g.fillText(a, 48, b ? 30 : 50, 86); if (b) { g.font = 'bold 36px Arial, sans-serif'; g.fillText(b, 48, 70, 86); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; plaquesSignal.set(nom, t);
+    }
+    return plaquesSignal.get(nom);
+  }
   function setAspect(view, aspect) {
     for (const k of ['green', 'yellow', 'red']) {
       const L = view.lamps[k];
@@ -319,11 +298,14 @@ export function createWorld({ three, track, line, opts = {} }) {
   const privees = new Map(); // voitures dans les allées : remplie par batiments.js, dessinée par abords.js
   const abords = createAbords({ ambiance, scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, privees, dansBat, low: opts.low });
   creux.finir();
-  const buildings = createBatiments({ scene, track, line, infos: opts.modeles.infos, mat: opts.modeles.facades, sol, passe: horsPlan, occupe: (x, z) => abords.bloque(x, z) || creux.occupe(x, z), pave: abords.pave, dansBat, creuse: (x, z) => creux.occupe(x, z), places: privees, low: opts.low, portee: WORLD.buildAhead,
+  NORD.value.set(-line.rot.fe, -line.rot.fn).normalize();
+  const buildings = createBatiments({ scene, track, line, infos: opts.modeles.infos, toits: opts.modeles.toits, mat: opts.modeles.facades, sol, passe: horsPlan, occupe: (x, z) => abords.bloque(x, z) || creux.occupe(x, z), pave: abords.pave, dansBat, creuse: (x, z) => creux.occupe(x, z), places: privees, low: opts.low, portee: WORLD.buildAhead,
     boutique: createBoutiques(opts.commerces, opts.retour ? 1 : 0), signe: (S) => enseignes(S, (map) => lumineux(new THREE.MeshStandardMaterial({ map, roughness: 0.5 }), 1), opts.low) });
-  const bord = createBord({ scene, track, line, voies, sol, creux, abords, low: opts.low });
+  const signalisation = createSignalisation({ scene, track, line, voies, data: opts.bord, gares, ambiance, low: opts.low });
+  const tags = createTags({ scene, low: opts.low });
+  const bord = createBord({ scene, track, line, voies, sol, creux, abords, pk: signalisation, ballast: M.ballast, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
-  const latPoteau = (u, marge = 1.85) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], marge) ?? -2.1;
+  const latPoteau = (u, marge = 1.85) => voies.libre(u, [-2.6, -2.9, -2.3, track.lat2(u) / 2, 2.6, 2.9, 2.2], marge) ?? -2.1 /* à gauche, côté de circulation */;
 
   // Place un objet à (u, latéral, hauteur), tourné face au train si `face`
   function place(obj, u, lat, y = 0, turn = 0) {
@@ -386,7 +368,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const cible = new THREE.Vector3();
   function eclairer(etat, dt, camU) {
     track.frame(camU, F);
-    ambiance.regler(etat, dt, camera, F, cible.set(F.x + F.fx * 25, 0, F.z + F.fz * 25));
+    ambiance.regler(etat, dt, camera, F, cible.set(F.x + F.fx * (OMB * 0.72 - 8), 0, F.z + F.fz * (OMB * 0.72 - 8)));
   }
 
   // ---------- Fenêtre glissante ----------
@@ -411,11 +393,14 @@ export function createWorld({ three, track, line, opts = {} }) {
       wagons.update(lastShift);
     }
     bord.update(camU, route);
+    signalisation.update(camU);
+    tags.update(F.x, F.z);
     buildings.update(camU);
     regions.update(Math.min(dt, 0.1), camU, lastShift - WORLD.behind, WORLD.behind + WORLD.ahead, false, groundHeight);
     track.frame(camU, F);
     const tx = Math.round((F.x + F.fx * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
     const tz = Math.round((F.z + F.fz * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
+    champs.update(tx, tz);
     if (tx !== lastTerrain.x || tz !== lastTerrain.z) {
       lastTerrain = { x: tx, z: tz };
       updateTerrain(tx, tz);
@@ -425,6 +410,8 @@ export function createWorld({ three, track, line, opts = {} }) {
     // Signaux visibles
     assignPool(signalPool, route.signals, camU, (view, sig) => {
       place(view.group, sig.u, latPoteau(sig.u), 0, Math.PI);
+      view.ident.material.map = plaqueSignal(sig.ref || String.fromCharCode(65 + (Math.round(sig.u / 10) % 12)) + (100 + (Math.round(sig.u / 97) % 900)));
+      view.ident.material.needsUpdate = true;
     });
     for (const v of signalPool) if (v.ref) {
       setAspect(v, v.ref.aspect);
@@ -467,5 +454,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { buildings, update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
+  return { buildings, dansBat, update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, signalisation, tags, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

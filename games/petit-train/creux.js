@@ -6,7 +6,7 @@ import { MAILLE } from './sol.js';
 import { ORDRE } from './quais.js';
 
 const C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const COL = { herbe: C('#46592a'), herbe2: C('#3a4a22'), pierre: C('#6f6b61'), chemin: C('#8a8375'), vase: C('#3a3a2a'), beton: C('#b5b0a5'), beton2: C('#98938a'), bitume: C('#75777a'), ligne: C('#dcdad2') };
+const COL = { herbe: C('#5f6343'), herbe2: C('#54553a'), pierre: C('#6f6b61'), chemin: C('#8a8375'), vase: C('#3a3a2a'), beton: C('#b5b0a5'), beton2: C('#98938a'), bitume: C('#75777a'), ligne: C('#dcdad2') };
 
 class Pieces { // triangles rangés par pièce, puis triés par abscisse
   constructor(taille) { this.t = taille; this.l = []; }

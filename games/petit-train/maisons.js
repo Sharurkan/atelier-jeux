@@ -149,7 +149,9 @@ function lucarne(M, a, H, h, D, S, niv) {
   N.boite(-0.15, l + 0.15, y1 - 0.1, y1 + 0.02, 0.1, 0.22, K.uni, ton(S.corniche), 'abgd');
 }
 const descente = (M, a, H, S) => M.boite(a - 0.05, a + 0.05, 0, H - 0.1, 0.03, 0.12, K.uni, ton(S.gouttiere), 'agd');
-const platToit = (M, L, D, H) => M.pan([0, H, 0], [L, H, 0], [L, H, -D], [0, H, -D], K.toiture, ton(BLANC));
+const platToit = (M, L, D, H, S) => M.pan([0, H, 0], [L, H, 0], [L, H, -D], [0, H, -D], S?.plat ?? K.toiture, S?.platT ?? ton(BLANC));
+// sous le plancher, dans une pente : pierre sur 40 cm, puis le mur du bâtiment jusqu'au sol
+const pied = (q, l, bas, S) => { const m = Math.max(bas, -0.4); q.plan(0, l, m, 0.02, 0.01, K.pierre, S.soubT, 0.8, 0.9); if (bas < -0.45) q.plan(0, l, bas, m, 0.01, S.mur, S.murT, 0.7, 0.85); };
 const acrotere = (M, L, D, H, c, niv) => { for (const [q, l] of tour(M, L, D)) q.boite(-0.04, l + 0.04, H - 0.14, H + 0.08, -0.15, 0.05, K.uni, ton(c), niv > 1 ? 'ahbr' : 'ahr'); };
 
 // ---------- Style d'une maison ----------
@@ -168,7 +170,7 @@ export function style(r, genre) { // 'ouvriere', 'maitre', 'pavillon', 'fermette
   S.caisson = r() < 0.55; S.volet = r() < 0.7 ? '#e9e9e5' : '#8c8f92'; S.imposte = mtr || r() < 0.3;
   S.battants = genre === 'fermette' && r() < 0.6 ? un(r, ['#2f4a3a', '#7a2a26', '#e8e6dc', '#35506b']) : null;
   S.gouttiere = r() < 0.6 ? ZINC : un(r, ['#e8e8e4', '#5c4436', '#3d4145']); S.corniche = r() < 0.65 ? '#efede6' : un(r, ['#5b3d28', '#3a3d42', '#c9c2b2']);
-  S.soub = !pav && r() < 0.75; S.soubT = ton(r() < 0.6 ? '#6f767e' : un(r, ['#2c2c2e', '#8d8a84', '#a39d92']));
+  S.soub = !pav && r() < 0.75; S.soubT = ton(r() < 0.6 ? '#6f767e' : un(r, ['#4b4b4c', '#8d8a84', '#a39d92']));
   S.garage = un(r, ['#ecece8', '#ecece8', '#8d9195', '#5b3d28', '#3c4046']);
   return S;
 }
@@ -188,9 +190,9 @@ export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = t
   if (niv < 1) {
     lointain(M, L, H, he, S); lointain(A, L, H, he, S);
     for (const [q, on] of [[G, !mg], [R, !md]]) if (on && lib) lointain(q, Dm, H, he, S); else q.plan(0, Dm, 0, H, 0, S.mur, S.murT, 0.7);
-    if (plat) platToit(M, L, Dm, H); else { toit(M, L, Dm, H, h, S, 0, { ov: tv.v ? 0.03 : 0.28, oa: tv.r && reste < 0.1 ? 0.03 : 0.28 }); souche(M, 0.5, -Dm * 0.5, H + h - 0.4, H + h + 0.9, S, 0); }
+    if (plat) platToit(M, L, Dm, H, S); else { toit(M, L, Dm, H, h, S, 0, { ov: tv.v ? 0.03 : 0.28, oa: tv.r && reste < 0.1 ? 0.03 : 0.28 }); souche(M, 0.5, -Dm * 0.5, H + h - 0.4, H + h + 0.9, S, 0); }
     if (reste > 1.5) A.boite(L * 0.1, L * 0.9, 0, 2.8, 0, reste, S.mur, S.murT, 'ahgd');
-    if (bas < -0.4) for (const [q, l] of tour(M, L, Dm)) q.plan(0, l, bas, 0, 0, K.pierre, S.soubT, 0.5, 0.8);
+    if (bas < -0.4) for (const [q, l] of tour(M, L, Dm)) q.plan(0, l, bas, 0, 0, S.mur, S.murT, 0.65, 0.75);
     return H + h;
   }
   const nf = L > 8.5 ? 3 : L > 4.2 ? 2 : 1, lw = Math.min(1.25, (L / nf) * 0.52), F = [], pw = 0.98;
@@ -212,9 +214,10 @@ export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = t
   mur(M, L, 0, H, F, S, niv, sol, bas);
   if (S.soub && !rez) { // soubassement de pierre bleue, coupé aux portes
     let a = 0;
-    const c = niv > 1 ? 'ahgd' : 'a';
-    for (const b of F.filter((q) => q.y0 < 0.6).sort((p, q) => p.a0 - q.a0)) { M.boite(a, b.a0 - 0.02, bas, 0.72, 0, 0.035, K.pierre, S.soubT, c); a = b.a1 + 0.02; }
-    M.boite(a, L, bas, 0.72, 0, 0.035, K.pierre, S.soubT, c);
+    const c = niv > 1 ? 'ahgd' : 'a', haut = Math.max(bas, -0.4);
+    for (const b of F.filter((q) => q.y0 < 0.6).sort((p, q) => p.a0 - q.a0)) { M.boite(a, b.a0 - 0.02, haut, 0.72, 0, 0.035, K.pierre, S.soubT, c); a = b.a1 + 0.02; }
+    M.boite(a, L, haut, 0.72, 0, 0.035, K.pierre, S.soubT, c);
+    if (bas < -0.45) M.plan(0, L, bas, haut, 0.02, S.mur, S.murT, 0.7, 0.85);
   }
   if (mtr) { // bandeaux, corniche à modillons, balcon de fer
     const co = ton(S.corniche);
@@ -232,14 +235,14 @@ export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = t
   for (let e = 0; e < n; e++) for (const b of rang(L, nf, e ? Math.min(1.1, lw) : Math.min(1.5, lw * 1.25), e ? yb(e) + 0.1 : sol + 0.9, yh(e) - 0.1, sol + he * e)) if (!(an && !e && b.a1 > a0 - 0.1 && b.a0 < a0 + an + 0.1)) BR.push({ ...b, volet: r() < 0.2 ? r() : 0 });
   if (!an) { const b = BR[0]; if (b) { b.y0 = sol; b.seuil = false; b.plein = true; b.a0 -= 0.15; b.a1 += 0.15; } } // porte-fenêtre
   mur(A, L, 0, H, BR, SA, niv, sol, bas);
-  if (bas < -0.05) for (const [q, l, on] of [[A, L, 1], [G, Dm, !mg], [R, Dm, !md], [M, L, !S.soub || rez]]) if (on) q.plan(0, l, bas, 0.02, 0.01, K.pierre, S.soubT, 0.5, 0.8);
+  if (bas < -0.05) for (const [q, l, on] of [[A, L, 1], [G, Dm, !mg], [R, Dm, !md], [M, L, !S.soub || rez]]) if (on) pied(q, l, bas, S);
   for (const [q, on] of [[G, !mg], [R, !md]]) { // pignons
     if (!on) { q.plan(0, Dm, 0, H, 0, S.chem, S.chemT, 0.7, 1); continue; }
     const B = [];
     if (lib || r() < 0.4) for (let e = 0; e < n; e++) for (const b of rang(Dm, Dm > 7 ? 2 : 1, 1, yb(e), yh(e), sol + he * e)) if (r() < 0.7) B.push(b);
     mur(q, Dm, 0, H, B, S, niv, sol, bas);
   }
-  if (plat) { platToit(M, L, Dm, H + 0.02); acrotere(M, L, Dm, H + 0.2, '#6b6f73', niv); } else {
+  if (plat) { platToit(M, L, Dm, H + 0.02, S); acrotere(M, L, Dm, H + 0.2, '#6b6f73', niv); } else {
     const croupe = pav && L > Dm * 0.95 && r() < 0.35 ? Dm * 0.45 : 0;
     toit(M, L, Dm, H, h, S, niv, { ov: tv.v ? 0.03 : lib ? 0.5 : mtr ? 0.42 : 0.26, oa: tv.r && reste < 0.1 ? 0.03 : lib ? 0.5 : mtr ? 0.42 : 0.26, g: lib ? 0.35 : 0, pignonG: !mg && !tv.g, pignonD: !md && !tv.d, croupe });
     if (niv > 1) {
@@ -261,13 +264,13 @@ function annexe(A, a0, an, p, n, S, SA, niv, sol, bas) {
   mur(N, an, 0, hb, B, X, niv, sol, bas);
   mur(C, p, 0, hb, p > 3 ? [{ a0: p / 2 - 0.5, a1: p / 2 + 0.5, y0: 1.2, y1: 2.2, g: 'f', sol }] : [], X, niv, sol, bas);
   F.plan(0, p, 0, hb, 0, X.mur, X.murT, 0.7);
-  if (bas < -0.05) for (const [q, l] of [[N, an], [C, p], [F, p]]) q.plan(0, l, bas, 0.02, 0.01, K.pierre, S.soubT, 0.5, 0.8);
+  if (bas < -0.05) for (const [q, l] of [[N, an], [C, p], [F, p]]) pied(q, l, bas, S);
   if (pente) {
     N.pan([-0.12, hb, 0.2], [an + 0.12, hb, 0.2], [an + 0.12, hb + 0.95, -p], [-0.12, hb + 0.95, -p], S.toit, S.toitT);
     N.pan([an, hb, 0], [an, hb, -p], [an, hb + 0.9, -p], null, X.mur, X.murT); N.pan([0, hb, -p], [0, hb, 0], [0, hb + 0.9, -p], null, X.mur, X.murT);
     N.boite(-0.12, an + 0.12, hb - 0.1, hb + 0.02, 0.16, 0.28, K.uni, ton(S.gouttiere), 'ahbgd');
   } else {
-    platToit(N, an, p, hb);
+    platToit(N, an, p, hb, S);
     for (const [q, l] of [[N, an], [C, p], [F, p]]) q.boite(-0.04, l + 0.04, hb - 0.12, hb + 0.08, -0.15, 0.05, K.uni, ton('#7c8185'), 'ahbr');
     if (niv > 1 && an > 2.5 && p > 2.5 && r() < 0.4) N.boite(an / 2 - 0.6, an / 2 + 0.6, hb, hb + 0.3, -p / 2 - 0.6, -p / 2 + 0.6, K.uni, ton('#e7e9ea'), 'ahgdr'); // coupole
   }
@@ -277,7 +280,7 @@ function annexe(A, a0, an, p, n, S, SA, niv, sol, bas) {
 export function immeuble(M, L, D, S, niv, { n, bas, pub, rez = null, tv = NUL }) {
   const r = S.r, he = pub ? 3.5 : 2.9, sol = 0.25, H = sol + he * n + 0.5, V = { ...S, linteau: pub && r() < 0.5 ? 'pierre' : '', battants: null, creux: 0.14, imposte: pub };
   const balcon = !pub && n > 2 && r() < 0.75, bt = ton(un(r, ['#d9d8d2', '#c9cdd0', '#5a6066']));
-  platToit(M, L, D, H);
+  platToit(M, L, D, H, S);
   tour(M, L, D).forEach(([q, l], k) => {
     if (niv < 1) { lointain(q, l, H, he, S); return; }
     const c = Math.max(1, Math.round(l / (pub ? 2.7 : 3.1))), B = [];
@@ -364,7 +367,7 @@ export function garage(M, L, D, S, niv, { bas, rue, tv = NUL }) {
   for (const [q, l] of T.slice(1)) q.plan(0, l, 0, H, 0, c, t, 0.7);
   if (bas < -0.05) for (const [q, l] of T) q.plan(0, l, bas, 0.02, 0.01, K.beton, ton('#a8a49a'), 0.5, 0.8);
   if (D < 8 && r() < 0.45) { const h = Math.min(1.6, D * 0.24); toit(M, L, D, H, h, V, Math.min(niv, 1), { ov: tv.v ? 0.03 : 0.2, oa: tv.r ? 0.03 : 0.2, g: 0.15, pignonG: !tv.g, pignonD: !tv.d }); return H + h; }
-  platToit(M, L, D, H);
+  platToit(M, L, D, H, S);
   if (niv > 0) acrotere(M, L, D, H, '#8c9195', niv);
   return H;
 }
