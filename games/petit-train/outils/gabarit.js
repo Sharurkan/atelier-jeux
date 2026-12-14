@@ -1,6 +1,6 @@
 // Contrôle du gabarit, dans la page du jeu (?test) : aucun objet fixe dans le volume de passage des trains.
 // Pour chaque voie, tranche par tranche, une caméra droite regarde vers l'avant dans le rectangle de passage :
-// tout pixel dessiné est un intrus. Les trains, wagons, voitures, fils et heurtoirs (userData.roulant) sont masqués.
+// tout pixel dessiné est un intrus. Les trains, wagons, voitures, fils, heurtoirs (userData.roulant) et halos de lumière (mélange additif) sont masqués.
 // Lancé par outils/verifier-gabarit.mjs, ou à la main : (await import('/games/petit-train/outils/gabarit.js')).gabarit()
 export async function gabarit({ u0 = 0, u1 = window.__track.length, pas = 4, demi = 1.55, bas = 0.95, haut = 5.35 } = {}) {
   const T = window.__THREE, W = window.__world, piste = window.__track, r = window.__three.renderer, sc = window.__three.scene;
@@ -16,7 +16,7 @@ export async function gabarit({ u0 = 0, u1 = window.__track.length, pas = 4, dem
       W.update(u, window.__route(), 25000, 0.016, 0);
       W.decor.traffic.active = false;
       vu = u;
-      sc.traverse((o) => { if (o.visible && (o.isLine || o.userData.roulant)) { o.visible = false; caches.push(o); } });
+      sc.traverse((o) => { if (o.visible && (o.isLine || o.userData.roulant || o.material?.blending === T.AdditiveBlending)) { o.visible = false; caches.push(o); } });
       await new Promise((f) => setTimeout(f, 0));
     }
     sc.background = null; sc.fog = null; r.shadowMap.enabled = false; window.__cam.visible = false;

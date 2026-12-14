@@ -23,7 +23,7 @@ export function createSignalisation({ scene, track, line, voies, data, gares, am
   const S = [];
   for (const [t, txt, e, n, cap, cote] of data.s) {
     track.locate(...jeu(e, n), L);
-    if (Math.abs(L.lat) > 60) continue;
+    if (Math.abs(L.lat) > 60 || L.u < 3 || L.u > track.length - 3) continue; // au-delà du bout de la ligne : pas de position exacte
     track.frame(L.u, F);
     const a = (cap * Math.PI) / 180, dx = Math.cos(a) * fn - Math.sin(a) * fe, dz = -Math.cos(a) * fe - Math.sin(a) * fn, dir = dx * F.fx + dz * F.fz > 0 ? 1 : -1;
     S.push({ t, txt, u: L.u, voie: L.lat, dir, cote: cote * dir, notre: dir > 0 && Math.abs(L.lat) < 2.6 });

@@ -140,6 +140,7 @@ float solBruit( vec2 p ) { return bosses( p ) * 0.6 + bosses( p * 2.7 + 11.3 ) *
   sMod *= 0.58 + 0.24 * g1 + 0.16 * g2;
   diffuseColor.rgb *= sD * sMod;
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.05, 0.98, 0.88 ), smoothstep( 0.45, 0.8, solBruit( sP * 0.083 + 31.0 ) ) * ( 1.0 - sW.x ) );
+  diffuseColor.rgb *= mix( vec3( 0.7, 0.77, 0.6 ), vec3( 0.92 ), clamp( sW.x * 1.4, 0.0, 1.0 ) ); // herbe : pas trop pâle en plein soleil
   solPente += vec2( sN.x, - sN.y ) * 0.7;
 }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {

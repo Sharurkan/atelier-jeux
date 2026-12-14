@@ -38,7 +38,7 @@ export function createForet({ line, bin, track, sol, libre, low }) {
     if (h < 9 && cl === C.meadow && dense < 1 && a < 0.6) return 'saule_tetard';
     return tire(CHOIX.pre, a);
   }
-  function preparer(c) { // x, y, z, hauteur, essence, tirage, densité, ampleur
+  function preparer(c) { // x, y, z, hauteur, essence, tirage, densité, ampleur (négative : taillé, jamais élargi)
     const l = [];
     for (let i = 0; i < c.k; i++) {
       const o = c.o + i * 4, E = c.e * COTE + D.getUint8(o) + 0.5 - O.e, N = c.n * COTE + D.getUint8(o + 1) + 0.5 - O.n;
@@ -48,8 +48,8 @@ export function createForet({ line, bin, track, sol, libre, low }) {
       const a = hash2(Math.round(E * 2 + O.e * 2), Math.round(N * 2 + O.n * 2)), nom = essence(h, dr, track.landAt(LOC.u, LOC.lat), a);
       const dense = (dr >> 4) & 3;
       let large = (dr & 64 ? 1.12 : 1) * (h < 5 ? 1.15 : dense > 1 ? 0.95 : 1.05), haut = h;
-      const place = sol.distVoie(x, z) - 3.3; // branches taillées : rien au-dessus des voies
-      if (rayon(nom) * h * large > place) { large = Math.max(0.6, place / (rayon(nom) * h)); haut = Math.min(h, place / (rayon(nom) * large)); if (haut < 1.3) continue; }
+      const place = sol.distVoie(x, z) - 3.8; // branches taillées : rien au-dessus des voies
+      if (rayon(nom) * h * large > place) { large = Math.max(0.6, place / (rayon(nom) * h)); haut = Math.min(h, place / (rayon(nom) * large)); if (haut < 1.3) continue; large = -large; }
       l.push(x, sol.hauteur(x, z), z, haut, NOMS.indexOf(nom), a, dense, large);
     }
     c.l = new Float32Array(l);
@@ -72,7 +72,7 @@ export function createForet({ line, bin, track, sol, libre, low }) {
         let p = 1;
         if (d > net) p = Math.min(1, (net / d) ** (dense > 1 ? 1.5 : 0.7) * (h < 4 ? 0.75 : 1) * (low ? 0.8 : 1));
         if (b > p) continue;
-        pose(l[i], l[i + 1], l[i + 2], NOMS[l[i + 4]], h, a * 40, 0.86 + ((a * 131) % 1) * 0.26, ((a * 577) % 1) * 2 - 1, l[i + 7] * Math.min(1.5, p ** -0.4));
+        pose(l[i], l[i + 1], l[i + 2], NOMS[l[i + 4]], h, a * 40, 0.86 + ((a * 131) % 1) * 0.26, ((a * 577) % 1) * 2 - 1, l[i + 7] < 0 ? -l[i + 7] : l[i + 7] * Math.min(1.5, p ** -0.4));
         n++;
       }
     }
