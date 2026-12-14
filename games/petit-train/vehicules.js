@@ -151,7 +151,7 @@ export function voiture(nom, leger = false) {
     }
     if (nom === 'fourgon') pare(1.98, 1.26, 1.27, 2.08, w - 0.16);
     if (nom === 'camion') { pare(3.8, 1.5, 3.57, 2.42, w - 0.1); A.peint(0, 0.75); A.boite(5.35, 2.5, 2.4, -1.12, 2.2, 0, '#e6e6e1'); A.boite(5.4, 0.1, 2.44, -1.12, 0.95, 0, '#5a5f63'); A.boite(5.4, 0.3, 0.8, -1, 0.78, 0, NOIR); A.boite(0.08, 0.1, 2.2, -3.75, 0.55, 0, NOIR); }
-    if (nom === 'bus') { pare(6, 1.15, 5.95, 2.62, w - 0.1); A.peint(0, 0.3); A.boite(0.04, 0.24, 1.7, 5.98, 2.78, 0, '#15171a'); A.boite(0.03, 0.13, 1.1, 6.005, 2.78, 0, '#ffb43a'); A.peint(0, 0.06); A.boite(0.02, 0.9, 2, -6.03, 1.9, 0, VITRE); A.peint(1, 0.4); A.boite(3, 0.2, 1.6, -2, 3.12, 0, BLANC); }
+    if (nom === 'bus') { pare(6.01, 1.15, 6.01, 2.6, w - 0.1); A.peint(0, 0.3); A.boite(0.04, 0.24, 1.7, 5.98, 2.78, 0, '#15171a'); A.boite(0.03, 0.13, 1.1, 6.005, 2.78, 0, '#ffb43a'); A.peint(0, 0.06); A.boite(0.02, 0.9, 2, -6.03, 1.9, 0, VITRE); A.peint(1, 0.4); A.boite(3, 0.2, 1.6, -2, 3.12, 0, BLANC); }
     void y2;
   }
   // --- feux, calandre, plaques

@@ -728,11 +728,15 @@ export function createAbords({ scene, track, line, data, sol, voies, decor, creu
   function peupler(g, n) {
     alea = graine(40 + g.si);
     for (let i = 0; i < n; i++) {
-      const e = un(g.aretes);
+      let e, dir, s; // jamais deux véhicules l'un dans l'autre au départ
+      for (let k = 0; k < 8; k++) {
+        e = un(g.aretes); dir = e.sens || (alea() < 0.5 ? 1 : -1); s = alea() * e.l;
+        if (!roule.some((v) => v.e === e && v.dir === dir && Math.abs(v.s - s) < 18)) break;
+      }
       const lourd = e.w < 5.4 || e.v < 10;
       let m = un(ROULE);
-      if (lourd && m > 5) m = 1;
-      roule.push({ g, e, dir: e.sens || (alea() < 0.5 ? 1 : -1), s: alea() * e.l, v: e.v * 0.8, m, c: teinte(m, alea()), cap: null, x: 0, z: 0, bloque: 0, tour: 0, frein: 0 });
+      if (m > 5 && (lourd || roule.some((v) => v.g === g && v.m === m))) m = 1; // un bus et un camion au plus par quartier
+      roule.push({ g, e, dir, s, v: e.v * 0.8, m, c: teinte(m, alea()), cap: null, x: 0, z: 0, bloque: 0, tour: 0, frein: 0 });
     }
   }
   // tronçon suivant au croisement ; sans issue, la voiture repart ailleurs

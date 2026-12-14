@@ -196,7 +196,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const buildings = (() => {
     const B = line.arr.buildings; // [u, x, z, largeur, profondeur, angle, hauteur, type + remplissage/2]
     const NB = B.length / 8;
-    const MAXB = opts.low ? 1600 : WORLD.maxHouses;
+    const MAXB = opts.low ? 1300 : WORLD.maxHouses;
     const lat = new Float32Array(NB);
     const skip = new Uint8Array(NB);
     const lm = line.landmarks.filter((l) => ['cathedral', 'belfry', 'cement'].includes(l.type));

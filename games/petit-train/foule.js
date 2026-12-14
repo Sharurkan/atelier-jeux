@@ -373,7 +373,7 @@ export function createFoule({ scene, track, line, gares, decor, rames, modele, l
   // ---------- Rendu ----------
   const m4 = new THREE.Matrix4(); const q4 = new THREE.Quaternion(); const p3 = new THREE.Vector3(); const s3 = new THREE.Vector3(); const UP = new THREE.Vector3(0, 1, 0);
   const fosseProche = (g) => R.type === 'passerelle' || R.sorties.some((s) => Math.abs(g.l - s.l) < 6 && (g.u - s.u) * s.dir > -1 && (g.u - s.ub) * s.dir < 1) || R.quais.some((x) => x.volees.some((v) => Math.abs(g.l - v.l) < 6 && (g.u - v.u) * v.dir > -1 && (g.u - v.ua) * v.dir < 2.5));
-  const PRES = low ? 5 : 15; const LOIN = low ? 26 : 70; // seuils de détail (m)
+  const PRES = low ? 4 : 15; const LOIN = low ? 18 : 70; // seuils de détail (m)
   const phaseDe = (g, c) => (c in PAS ? g.phase : uT.value / (c === 'telephone' ? 8 : 10) + g.rang);
   function render(camU = 0) {
     let vus = 0;

@@ -68,7 +68,6 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
   const vcMatMatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-  const concrete = new THREE.MeshStandardMaterial({ color: '#a9a69e', roughness: 0.95 });
   const embank = grass || new THREE.MeshStandardMaterial({ color: '#6f8a44', roughness: 1 });
   const asphaltTex = asphaltTexture();
   const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

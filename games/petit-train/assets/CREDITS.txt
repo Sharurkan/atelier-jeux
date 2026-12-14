@@ -37,6 +37,7 @@ Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/li
     ligne.json et ligne.bin sont une base de données dérivée : elle est elle aussi sous licence ODbL.
   Abords des 12 gares (abords.json, acces.js) : rues, parkings, escaliers, commerces, arbres. Même source, même licence (relevé du 13/12/2026).
     Noms des commerces écrits en lettres génériques, sans logo.
+  Ponts, rues en contrebas, canaux et rivières (eau.json, abords.json) : même source, même licence ODbL (relevé du 14/12/2026).
   Relief : SRTM 1 seconde d'arc (NASA / USGS, domaine public), tuiles N50E003 et N50E004,
     téléchargées depuis le miroir public AWS « Terrain Tiles » (skadi).
   Données brutes (outils/brut/) : non publiées ; régénérables avec outils/blocs.mjs et outils/ligne-reelle.mjs.

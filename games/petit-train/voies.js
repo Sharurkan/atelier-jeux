@@ -252,7 +252,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
   const case4 = (x, z) => Math.floor(x / 0.4) * 1000003 + Math.floor(z / 0.4);
   function poserTraverses(u0) {
     // portée selon l'éloignement latéral : notre voie loin, le faisceau près
-    const portee = opts.low ? [330, 90, 50] : [430, 190, 120];
+    const portee = opts.low ? [240, 70, 40] : [430, 190, 120];
     const lot = [];
     const vus = new Set();
     for (let k = Math.floor((u0 - 30) / CASE); k <= Math.floor((u0 + portee[0]) / CASE); k++) {
