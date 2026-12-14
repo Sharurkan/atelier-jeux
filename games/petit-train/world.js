@@ -1,6 +1,7 @@
 // Monde extérieur : ciel, relief, voie (ballast, rails, traverses), caténaire, signaux, panneaux, gares, arbres, maisons.
 // Les éléments longs sont « balayés » le long du tracé dans une fenêtre qui suit le train (buffers réutilisés).
 import { THREE } from '@kit/three.js';
+import { createEmprises } from './emprises.js';
 import { createAmbiance, fenetres, lumineux, vitreTrain, sombre } from './ambiance.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
@@ -125,6 +126,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((N + 1) * (N + 1) * 3), 3));
   const terrainBase = terrainGeo.attributes.position.array.slice();
   const terrain = new THREE.Mesh(terrainGeo, M.ground);
+  terrain.name = 'terrain'; // repéré par outils/defauts.js
   terrain.receiveShadow = true;
   terrain.frustumCulled = false;
   scene.add(terrain);
@@ -189,6 +191,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     for (let i = 0; i < horsPlan.length; i++) {
       const [x, z, w, d, an] = B.subarray(i * 8 + 1, i * 8 + 6), r = Math.hypot(w, d) / 2;
       for (const l of lm) if (Math.hypot(x - l.x, z - l.z) < ({ cathedral: 75, cement: 80 }[l.type] || 30)) horsPlan[i] = 1;
+      if (!B[i * 8 + 6]) { horsPlan[i] = 1; continue; } // retiré : pris dans un voisin
       // bâtiment posé sur une voie (hall de dépôt, abri de quai mal placé) : pas dessiné
       track.locate(x, z, LOC);
       if (Math.abs(LOC.lat) > 450 || (r < 13 && sol.distVoie(x, z) > r + 2.4)) continue;
@@ -237,11 +240,12 @@ export function createWorld({ three, track, line, opts = {} }) {
         track.locate(x, z, LOC);
         const u = LOC.u;
         const d = LOC.d;
-        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || decor.onRoad(u) || regions.blocked(x, z) || abords.occupe(x, z) || creux.occupe(x, z)) continue;
+        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || regions.blocked(x, z) || abords.occupe(x, z) || creux.occupe(x, z)) continue;
         const cl = track.landAt(u, LOC.lat);
         if (nearStation(u) && d < 40) continue;
         const dens = TREE_DENS[cl] ?? 0.02;
         if (h > dens) continue;
+        if (dansBat(x, z, 1.6) >= 0) continue;
         const y = groundHeight(x, z);
         const conifer = hash2(gx * 11, gz * 13) < (cl === CLS.forest ? 0.3 : 0.12);
         if (nl >= WORLD.maxTrees) continue;
@@ -310,10 +314,11 @@ export function createWorld({ three, track, line, opts = {} }) {
   const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
   const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, sol, opts });
+  const dansBat = createEmprises(line.arr.buildings);
   const privees = new Map(); // voitures dans les allées : remplie par batiments.js, dessinée par abords.js
-  const abords = createAbords({ ambiance, scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, privees, low: opts.low });
+  const abords = createAbords({ ambiance, scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, privees, dansBat, low: opts.low });
   creux.finir();
-  const buildings = createBatiments({ scene, track, line, infos: opts.modeles.infos, mat: opts.modeles.facades, sol, passe: horsPlan, occupe: (x, z) => abords.bloque(x, z) || creux.occupe(x, z), pave: abords.pave, places: privees, low: opts.low, portee: WORLD.buildAhead,
+  const buildings = createBatiments({ scene, track, line, infos: opts.modeles.infos, mat: opts.modeles.facades, sol, passe: horsPlan, occupe: (x, z) => abords.bloque(x, z) || creux.occupe(x, z), pave: abords.pave, dansBat, creuse: (x, z) => creux.occupe(x, z), places: privees, low: opts.low, portee: WORLD.buildAhead,
     boutique: createBoutiques(opts.commerces, opts.retour ? 1 : 0), signe: (S) => enseignes(S, (map) => lumineux(new THREE.MeshStandardMaterial({ map, roughness: 0.5 }), 1), opts.low) });
   const bord = createBord({ scene, track, line, voies, sol, creux, abords, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie

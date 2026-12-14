@@ -3,6 +3,7 @@
 // véhicules en instances, qui roulent sur les vraies rues et s'arrêtent aux passages à niveau, aux feux et derrière les autres.
 // Tout est visuel : aléatoire local à graine fixe, l'état du jeu n'en dépend pas.
 import { THREE } from '@kit/three.js';
+import { createPassages, DALLE } from './passages.js';
 import { lampe, lumineux, flaques } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 import { souterrains } from './acces.js';
@@ -66,12 +67,12 @@ function grain(base, alea, joints) {
   return t;
 }
 
-export function createAbords({ ambiance, scene, track, line, data, sol, voies, decor, creux, pieds = [], privees = new Map(), low = false }) {
+export function createAbords({ ambiance, scene, track, line, data, sol, voies, decor, creux, pieds = [], privees = new Map(), dansBat = () => -1, low = false }) {
   const { fe, fn } = line.rot;
   const O = line.origin;
   const KX = Math.cos((O.lat * Math.PI) / 180) * 111320;
   const L = {};
-  const reel = { routes: [], faits: [] };
+  const reel = { faits: [] };
   const groupes = [];
   // Chaussées et trottoirs, par cases de 20 m : [ax, az, bx, bz, demi-largeur, trottoir, rue]
   const troncs = new Map(), dallage = new Set(); // dallage : carrés d'un mètre à hauteur de trottoir
@@ -113,8 +114,11 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     }
     return false;
   }
+  // une voiture garée là, dans cet axe, toucherait une maison
+  const placeLibre = (x, z, c) => ![-2, 0, 2].some((t) => dansBat(x + Math.cos(c) * t, z - Math.sin(c) * t, 1) >= 0);
   // sous un bâtiment voyageurs
   function surBat(x, z, m = 0) {
+    if (dansBat(x, z, Math.min(m, 1.5) * 0.6) >= 0) return true;
     for (const { bat } of line.stations) {
       if (!bat || Math.abs(bat.x - x) > 90 || Math.abs(bat.z - z) > 90) continue;
       const c = Math.cos(bat.ang), k = Math.sin(bat.ang), dx = x - bat.x, dz = z - bat.z;
@@ -144,6 +148,11 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       const [a, b, c] = P;
       const haut = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
       for (const i of haut ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { this.p.push(P[i][0], Y[i], P[i][1]); this.t.push(P[i][0] / 4, P[i][1] / 4); }
+    }
+    // polygone convexe à hauteurs imposées
+    eventail(P, Y) {
+      const [a, b, c] = P, k = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
+      for (let i = 2; i < P.length; i++) for (const j of k ? [0, i - 1, i] : [0, i, i - 1]) { this.p.push(P[j][0], Y[j], P[j][1]); this.t.push(P[j][0] / 4, P[j][1] / 4); }
     }
     quad(a, b, c, d, h) { this.tri(a, b, c, h); this.tri(a, c, d, h); }
     poly(P, h) {
@@ -209,6 +218,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     const D = { ...VIDE, ...data[st.name] };
     const libre = !!data[st.name].u; // tronçon de pleine voie
     const habite = (x, z) => { if (!libre) return true; track.locate(x, z, L); return track.landAt(L.u, L.lat) === line.classes.residential; };
+    const habitee = (r) => r.g.filter((p) => habite(p[0], p[1])).length * 3 >= r.g.length; // rue en zone habitée sur un tiers au moins
     const ce = (D.o[1] - O.lon) * KX - O.e;
     const cn = (D.o[0] - O.lat) * 110540 - O.n;
     const rnd = graine(900 + si * 17);
@@ -251,6 +261,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         if (d < s[6] && d < m) { m = d; y = s[2] + (s[5] - s[2]) * t; sous = s[11]; }
       }
       const g = sol.hauteur(x, z);
+      if (y === null && PN.proche(x, z)) { const p = PN.haut(x, z); return p === null ? g : Math.max(p, g); }
       return y === null ? g : sous ? y : Math.max(y, g);
     };
     { // peinture au sol posée sur les rampes
@@ -278,8 +289,18 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       if (Math.min(ya, yb, yc, yd) < 5.6 && Math.max(ya, yb, yc, yd) > 0.75) for (let k = 0; k <= 12; k++) if (pris(p[0] + ((q[0] - p[0]) * k) / 12, p[1] + ((q[1] - p[1]) * k) / 12, 0.35)) return;
  n.p.push(p[0], ya, p[1], q[0], yb, q[1], q[0], yc, q[1], p[0], ya, p[1], q[0], yc, q[1], p[0], yd, p[1]); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) n.t.push(u, v); };
     const noeuds = new Map();
-    const larges = (r) => (/primary|secondary|tertiary|residential|unclassified/.test(r.t) && habite(...r.g[r.g.length >> 1]) && r.w > 4 ? (r.t === 'residential' ? 1.6 : 2) : 0); // trottoir
+    const larges = (r) => (/primary|secondary|tertiary|residential|unclassified/.test(r.t) && habitee(r) && r.w > 4 ? (r.t === 'residential' ? 1.6 : 2) : 0); // trottoir
     for (const r of rues) { r.tr = larges(r); for (let i = 1; i < r.g.length; i++) tronc(r.g[i - 1], r.g[i], r.w / 2, r.tr, r); }
+    for (const r of rues) if (!r.pont && !r.ds && !r.dp && r.t !== 'service' && r.t !== 'pedestrian') PN.croiser(r);
+    // passage sans rue dans le relevé : c'est un chemin de champs, étroit, qui serpente un peu
+    if (libre) for (const u of PN.u0) if (Math.abs(u - milieu) < moitie && !PN.liste.some((c) => c.u === u)) {
+      const f = {}, r = { t: 'chemin', w: 3.4, pont: 0, rail: 0, sens: 0, x: [], g: [], dp: null, ds: null, tr: 0 };
+      track.frame(u, f);
+      for (let l = -150; l <= 150; l += 15) { const e = Math.max(0, Math.abs(l) - 30) ** 1.5 * 0.018 * Math.sin(l * 0.035 + u); r.g.push([f.x + f.rx * l + f.fx * e, f.z + f.rz * l + f.fz * e]); }
+      for (let i = 1; i < r.g.length; i++) tronc(r.g[i - 1], r.g[i], r.w / 2, 0, r);
+      rues.push(r); PN.croiser(r);
+    }
+    PN.finir(rues);
     const cle = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
     for (const r of rues) {
       if (r.pont && !r.dp && r.g.length > 1 && r.g.some((p) => sol.hauteur(p[0], p[1]) < -30)) continue;
@@ -296,25 +317,27 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       for (let i = 1; i < r.g.length; i++) {
         const [ax, az] = r.g[i - 1], [bx, bz] = r.g[i];
         const d = Math.hypot(bx - ax, bz - az);
-        const n = Math.max(1, Math.ceil(d / 5));
-        for (let k = i === 1 ? 0 : 1; k <= n; k++) {
-          const q = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, s + (d * k) / n];
+        const coupes = [0]; // un point tous les 5 m, tous les 1,2 m près d'un passage à niveau
+        for (let t = 0; t < d - 0.01;) { t = Math.min(d, t + (r.t !== 'service' && PN.proche(ax + ((bx - ax) * t) / d, az + ((bz - az) * t) / d, 32) ? 1.2 : 5)); if (d - t < 0.4) t = d; coupes.push(t); }
+        const n = d || 1;
+        for (const k of i === 1 ? coupes : coupes.slice(1)) {
+          const q = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, s + k];
           E.push(q);
           let y = null, creuse = null, passe = false;
           const gh = sol.hauteur(q[0], q[1]);
           if (r.dp) {
-            const D2 = r.rail ? 0 : Math.min(r.dp[i - 1] / 10 + (d * k) / n, r.dp[i] / 10 + (d * (n - k)) / n);
+            const D2 = r.rail ? 0 : Math.min(r.dp[i - 1] / 10 + k, r.dp[i] / 10 + d - k);
             const v = rampe(D2);
             if (v > gh + 0.03) y = v;
           }
           if (r.ds) { // sous les rails : 4,3 m libres, puis rampe de 7 %
-            const e = Math.min(r.ds[i - 1] / 10 + (d * k) / n, r.ds[i] / 10 + (d * (n - k)) / n);
+            const e = Math.min(r.ds[i - 1] / 10 + k, r.ds[i] / 10 + d - k);
             const v = e < 12 ? -5.9 + 0.0029 * e * e : -5.48 + 0.07 * (e - 12);
             if (v < gh - 0.05) creuse = v;
           }
           if (y === null && creuse === null && r.t !== 'service' && r.t !== 'pedestrian') {
-            track.locate(q[0], q[1], L);
-            if (Math.abs(L.lat) < 24 && passages.some((u) => Math.abs(u - L.u) < 11 && reel.routes.push(u))) { y = decor.yPassage(L.lat, gh + 0.02) - H.rue; passe = true; }
+            const v = PN.proche(q[0], q[1]) ? PN.haut(q[0], q[1]) : null;
+            if (v !== null) { y = Math.max(v, gh); passe = true; }
           }
           Y.push(y); T.push(creuse); pn.push(passe);
         }
@@ -325,7 +348,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       const ok = E.map((p, i) => T[i] === null && (libreSol[i] || (Y[i] !== null && (Y[i] > 5.6 || !r.dp))));
       const auto = E.map((p, i) => libreSol[i] || T[i] !== null || pn[i] || (Y[i] !== null && Y[i] > 5.6)); // où les voitures peuvent rouler
       const route = /primary|secondary|tertiary|residential|unclassified|motorway|trunk/.test(r.t), rapide = /motorway|trunk/.test(r.t);
-      const bati = habite(...r.g[r.g.length >> 1]);
+      const bati = habitee(r);
       const pieton = r.t === 'pedestrian';
       const tr = r.tr;
       const h = r.w / 2;
@@ -333,7 +356,10 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       const bande = (nappe, i, a, b, y) => {
         const P = [bord(i - 1, a), bord(i, a), bord(i, b), bord(i - 1, b)];
         if (Y[i] === null && Y[i - 1] === null) nappe.quad(...P, y);
-        else nappe.libre(P, [i - 1, i, i, i - 1].map((j, k) => (Y[j] ?? sol.hauteur(P[k][0], P[k][1])) + y));
+        else if (pn[i] || pn[i - 1]) { // près des rails : chaque coin à sa hauteur, dalles entre les rails
+          const c = PN.liste.find((q) => q.rs.includes(r)), sur = (p) => Math.max(PN.haut(p[0], p[1]) ?? -1e9, sol.hauteur(p[0], p[1])) + y;
+          if (c) PN.decouper(c, P, (q) => nappe.eventail(q, q.map(sur)), (q) => dur.eventail(q, q.map(() => DALLE))); else nappe.libre(P, P.map(sur));
+        } else nappe.libre(P, [i - 1, i, i, i - 1].map((j, k) => (Y[j] ?? sol.hauteur(P[k][0], P[k][1])) + y));
       };
       if (r.rail) { const m = E.map((p) => { track.locate(p[0], p[1], L); return [Math.abs(L.lat), L.u]; }).sort((a, b) => a[0] - b[0])[0]; if (m[0] < 10) reel.faits.push(m[1]); }
       let pile = 0;
@@ -399,7 +425,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
             objets.push(box(l, 0.75, 1.05, 0, 0, 0, '#a39f95').applyMatrix4(pose((p[0][0] + p[8][0]) / 2, y - 0.37, (p[0][1] + p[8][1]) / 2, Math.atan2(-(p[8][1] - p[0][1]), p[8][0] - p[0][0]))));
           }
         } else {
-          const pied = (j, k) => { const y = sy(j), e = (y - sol.hauteur(...bord(j, k * R))) * 1.5, f = bord(j, k * (R + Math.max(0.2, e))); return pris(f[0], f[1], 0.6) ? bord(j, k * (R + 0.2)) : f; };
+          const pied = (j, k) => { const y = sy(j); let e = (y - sol.hauteur(...bord(j, k * R))) * 1.5; for (let t = 0.4; t < e + 0.8; t += 0.5) if (dansBat(...bord(j, k * (R + t)), 0.3) >= 0) { e = t - 0.9; break; } const f = bord(j, k * (R + Math.max(0.2, e))); return pris(f[0], f[1], 0.6) ? bord(j, k * (R + 0.2)) : f; };
           // bout du remblai contre le pont : mur en aile
           for (const j of [i === 1 || avant ? i - 1 : -1, i === E.length - 1 ? i : -1]) if (j >= 0 && sy(j) > 3.5) { const g = pied(j, -1), d = pied(j, 1); dur.libre([bord(j, -R), bord(j, R), d, g], [sy(j), sy(j), sol.hauteur(...d) - 0.3, sol.hauteur(...g) - 0.3]); }
           for (const k of [-1, 1]) {
@@ -418,6 +444,33 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         }
         avant = pont;
       }
+      // flancs de la rue près des rails : bordure de béton contre le ballast, talus d'herbe ensuite
+      const croise = PN.liste.find((c) => c.rs.includes(r));
+      if (croise) {
+        const R = h + tr, base = (p) => Math.max(PN.haut(p[0], p[1]) ?? -1e9, sol.hauteur(p[0], p[1])) + H.rue;
+        for (let i = 1; i < E.length; i++) if ((pn[i] || pn[i - 1]) && ok[i] && ok[i - 1]) for (const k of [-1, 1]) {
+          const p = bord(i - 1, k * R), q = bord(i, k * R), a = base(p), b = base(q), l = PN.lat(bord(i, k * R));
+          if (l > croise.g0 - 4.5 && l < croise.g1 + 4.5) { mur(dur, p, q, a, b, b - 0.75, a - 0.75); continue; }
+          const pied = (j, y) => { const g = sol.hauteur(...bord(j, k * R)), e = Math.max(0.05, (y - g) * 1.6); return bord(j, k * (R + e)); }, f0 = pied(i - 1, a), f1 = pied(i, b);
+          if (a - sol.hauteur(...p) > 0.1 || b - sol.hauteur(...q) > 0.1) talus.libre([p, q, f1, f0], [a - 0.01, b - 0.01, sol.hauteur(...f1) - 0.08, sol.hauteur(...f0) - 0.08]);
+        }
+        // ligne d'arrêt devant chaque barrière
+        for (const q of croise.cotes) {
+          const c = croise, O = q.o, D = [O[1], -O[0]], P = (t, e) => [q.x + O[0] * t + D[0] * e, q.z + O[1] * t + D[1] * e], t = 2.1;
+          const Y = (p) => { // hauteur de la chaussée telle qu'elle est dessinée, d'un bord à l'autre
+            let m = 1e9, y = 0;
+            for (let i = 1; i < E.length; i++) {
+              const X = E[i][0] - E[i - 1][0], Z = E[i][1] - E[i - 1][1], w = Math.max(0, Math.min(1, ((p[0] - E[i - 1][0]) * X + (p[1] - E[i - 1][1]) * Z) / (X * X + Z * Z || 1))), x = p[0] - E[i - 1][0] - X * w, z = p[1] - E[i - 1][1] - Z * w, d = Math.hypot(x, z);
+              if (d >= m) continue;
+              const e = Math.max(-1, Math.min(1, (x * N[i][0] + z * N[i][1]) / h)), cote = (j) => ((1 - e) * base(bord(j, -h)) + (1 + e) * base(bord(j, h))) / 2;
+              m = d; y = cote(i - 1) * (1 - w) + cote(i) * w;
+            }
+            return y + 0.035;
+          };
+          const e0 = q.dedans > 0 ? 0.1 : 0.1 - c.h, n = Math.ceil((c.h - 0.15 - e0) / 0.5), pas = (c.h - 0.15 - e0) / n;
+          if (PN.distAxe({ axe: E }, ...P(t + 0.15, 0)) < 0.4) for (let i = 0; i < n; i++) { const C = [P(t, e0 + i * pas), P(t + 0.3, e0 + i * pas), P(t + 0.3, e0 + (i + 1) * pas), P(t, e0 + (i + 1) * pas)]; marq.libre(C, C.map(Y)); }
+        }
+      }
       // trottoirs relevés, bordure de pierre, abaissés aux croisements
       if (tr) for (const k of [-1, 1]) {
         const S = [];
@@ -431,7 +484,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         }
         S.forEach((s, j) => {
           if (!s) return;
-          if (s.plat) { if (!s.t0) bande(trot, s.i, k * (h - 0.1), k * (h + tr), H.rue + 0.02); return; }
+          if (s.plat) { if (!s.t0) { const mord = [0, 0.5, 1].some((t) => [h, h + tr / 2, h + tr].some((e) => auBord(...s.P(t * s.t1, e), r) < 0)); bande(trot, s.i, k * (h - 0.1), k * (h + tr), H.rue + (mord ? -0.04 : 0.02)); } return; } // sous la chaussée d'une autre rue qui se détache là
           const y = (v) => (s.haut && v?.haut ? H.trottoir : H.rue + 0.012), y0 = y(S[j - 1]), y1 = y(S[j + 1]), q = [h, h + 0.14, h + tr].map((e) => [s.P(s.t0, e), s.P(s.t1, e)]);
           if (!s.haut && auBord(...s.P((s.t0 + s.t1) / 2, h + tr / 2), r) < 0) return; // chaussée d'une autre rue
           const Y4 = (A, C, d = 0) => [A[0], A[1], C[1], C[0]].map((p, m) => sol.hauteur(p[0], p[1]) + (m === 0 || m === 3 ? y0 : y1) + d);
@@ -452,7 +505,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         // ligne axiale en tirets, interrompue aux croisements
         const p = E[i - 1], q = E[i], d = q[2] - p[2];
         if (rapide) for (const k of [-1, 1]) { const y = H.marque, e = k * (h - 0.35), P = [bord(i - 1, e - 0.08), bord(i, e - 0.08), bord(i, e + 0.08), bord(i - 1, e + 0.08)]; marq.quad(...P, y); }
-        if (route && r.w >= 6 && (!r.sens || rapide) && d > 1 && Math.floor(p[2] / 5) % 2 === 0 && loin(p[0], p[1], 9)) {
+        if (route && r.w >= 6 && (!r.sens || rapide) && d > 1 && Math.floor(p[2] / 5) % 2 === 0 && loin(p[0], p[1], 9) && !(pn[i] && (pris(p[0], p[1], 1) || pris(q[0], q[1], 1)))) {
           const t = Math.min(1, 3 / d), n = N[i], b = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], e = 0.06;
           marq.quad([p[0] + n[0] * e, p[1] + n[1] * e], [b[0] + n[0] * e, b[1] + n[1] * e], [b[0] - n[0] * e, b[1] - n[1] * e], [p[0] - n[0] * e, p[1] - n[1] * e], H.marque);
         }
@@ -461,12 +514,12 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
           f += 32;
           cote = -cote;
           const [x, z] = bord(i, (h + 0.6) * cote);
-          if (loin(x, z, 7) && !pris(x, z, 1.5) && !surBat(x, z, 1)) reverbere(x, z, Math.atan2(N[i][1] * cote, -N[i][0] * cote));
+          if (loin(x, z, 7) && !PN.proche(x, z, 18) && !pris(x, z, 1.5) && !surBat(x, z, 1)) reverbere(x, z, Math.atan2(N[i][1] * cote, -N[i][0] * cote));
         }
         // trottoirs habités : voitures garées à cheval, poubelles, bacs, armoires techniques
         if (tr && Y[i] === null && Y[i - 1] === null && loin(q[0], q[1], 13) && q[2] - p[2] > 2) {
           const v = rnd(), c = Math.atan2(-(q[1] - p[1]), q[0] - p[0]), [x, z] = bord(i, (h + 0.25) * (r.coteGare ||= rnd() < 0.5 ? 1 : -1)), [a, b] = bord(i, (h + tr - 0.45) * -r.coteGare);
-          if (v < 0.34 && r.w > 4.5 && q[2] - (r.garee || 0) > 6 && !pris(x, z, 2.6) && !surBat(x, z, 3)) { r.garee = q[2]; garees.push([x, z, c + (r.coteGare > 0 ? 0 : Math.PI), rnd(), rnd(), H.trottoir - 0.04]); }
+          if (v < 0.34 && r.w > 4.5 && q[2] - (r.garee || 0) > 6 && !pris(x, z, 2.6) && !surBat(x, z, 3) && placeLibre(x, z, c)) { r.garee = q[2]; garees.push([x, z, c + (r.coteGare > 0 ? 0 : Math.PI), rnd(), rnd(), H.trottoir - 0.04]); }
           if (!pris(a, b, 1.5) && !surBat(a, b, 1) && auBord(a, b, r) > 0.8) { const w = rnd(); if (w < 0.035) add(G.poubelle, a, b, c); else if (w < 0.055) add(G.armoire, a, b, c + (r.coteGare > 0 ? 0 : Math.PI)); else if (w < 0.08 && r.t !== 'residential') add(G.bac, a, b, c); }
         }
       }
@@ -475,7 +528,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       if (!pieton) for (const p of [...croix, ...virages]) if (T.every((y) => y === null) && !pris(p[0], p[1], h + 0.6) || haut(p[0], p[1]) > 5.6) for (let i = 0; i < 8; i++) {
         const a = (i / 8) * 6.2832, b = ((i + 1) / 8) * 6.2832, R = h + 0.5;
         const A = [p[0] + Math.cos(a) * R, p[1] + Math.sin(a) * R], C = [p[0] + Math.cos(b) * R, p[1] + Math.sin(b) * R], y = haut(p[0], p[1]);
-        if (y > sol.hauteur(p[0], p[1]) + 0.03) rue.libre([p, A, C, C], [y, y, y, y].map((v) => v + H.rue + 0.004)); else rue.tri(p, A, C, H.rue + 0.004);
+        if (y > sol.hauteur(p[0], p[1]) + 0.03) rue.libre([p, A, C, C], [p, A, C, C].map((v) => (PN.proche(v[0], v[1]) ? haut(v[0], v[1]) : y) + H.rue + 0.004)); else rue.tri(p, A, C, H.rue + 0.004);
       }
       // panneaux : zone 30 à l'entrée des rues résidentielles, stationnement
       if (tr && E.length > 8 && !r.dp) for (const [i, k] of [[2, 1], [E.length - 3, -1]]) {
@@ -489,14 +542,13 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         const P = r.g.slice(C[k - 1], C[k] + 1);
         let l = 0;
         const S = P.map((p, i) => (i ? (l += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])) : 0));
-        if (l < 2 || E.some((p, i) => !auto[i] && P.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 12))) continue;
+        if (l < 0.3 || E.some((p, i) => !auto[i] && P.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 12))) continue;
         const e = { P, S, l, sens: r.sens, w: r.w, v: rapide ? 30 : r.t === 'residential' ? 8 : bati ? 12.5 : 19, pn: [], a: cle(P[0]), b: cle(P[P.length - 1]) };
         const q = [0, 0, 0]; // passages à niveau franchis : [début, fin, abscisse de la ligne]
         if (pn.some(Boolean)) for (let s = 0; s <= l; s += 1) {
           point(e, s, q);
-          track.locate(q[0], q[1], L);
-          const u = passages.find((v) => Math.abs(v - L.u) < 14);
-          if (u === undefined || !voies.coupe(L.u).some((v) => Math.abs(v - L.lat) < 4.6)) continue;
+          const c = PN.proche(q[0], q[1]), u = c?.u;
+          if (!c || (([t, l]) => t > l + 1)(((t) => [Math.abs(t), c.cotes[t > 0 ? 0 : 1].recul])(PN.long(c, q[0], q[1]))) || PN.distAxe(c, q[0], q[1]) > c.h) continue; // entre les barrières
           const m = e.pn.find((v) => v[2] === u);
           if (m) m[1] = s; else e.pn.push([s, s, u]);
         }
@@ -549,8 +601,8 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     }
 
     // --- Trottoir entre la rue et les façades proches
-    if (!libre) for (let i = 0; i < B.length; i += 8) {
-      if (Math.abs(B[i] - st.u) > 380) continue;
+    for (let i = 0; i < B.length; i += 8) {
+      if (!B[i + 6] || (libre ? Math.abs(B[i] - milieu) > moitie : Math.abs(B[i] - st.u) > 380)) continue;
       const [bx, bz, w, d, an] = [B[i + 1], B[i + 2], B[i + 3], B[i + 4], B[i + 5]];
       const R = rueProche(bx, bz, 8 + Math.max(w, d) / 2 + 6);
       if (!R) continue;
@@ -559,6 +611,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
       if (f.v < 0.8 || recul < 1 || recul > 11.5) continue;
       const bout = (s, k) => [f.fx - f.nz * s * (f.l / 2 + 0.3) + f.nx * k, f.fz + f.nx * s * (f.l / 2 + 0.3) + f.nz * k];
       const k = recul - R[3] / 2 - (R[4] ? R[4] - 0.7 : 0);
+      if (libre && (!R[4] || k > 3)) continue; // au-delà, c'est un jardinet
       if (k > 0.5 && ![-1, 1].some((s) => pris(...bout(s, k), 1) || pris(...bout(s, 0), 1))) { trot.quad(bout(-1, -0.2), bout(1, -0.2), bout(1, k), bout(-1, k), H.trottoir - 0.012); for (const s of [-1, 1]) if (auBord(...bout(s, k / 2), null, true) > 0.1) { const p = bout(s, 0), q = bout(s, k); mur(bordure, p, q, sol.hauteur(...p), sol.hauteur(...q), sol.hauteur(...q) + H.trottoir, sol.hauteur(...p) + H.trottoir); } if (!R[4]) { const p = bout(-1, k), q = bout(1, k); mur(bordure, p, q, sol.hauteur(...p), sol.hauteur(...q), sol.hauteur(...q) + H.trottoir, sol.hauteur(...p) + H.trottoir); } daller(bout(-1, 0.2), bout(1, 0.2), bout(1, k)); }
     }
 
@@ -599,7 +652,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     for (let i = 0; i < D.cases.length; i += 5) {
       const [x, z] = W(D.cases[i], D.cases[i + 1]);
       const c = cap(D.cases[i + 2]), l = D.cases[i + 3] / 20, w = D.cases[i + 4] / 20;
-      if (pris(x, z, l * 0.8) || surBat(x, z, 3) || haut(x, z) > sol.hauteur(x, z) + 0.3) continue;
+      if (pris(x, z, l * 0.8) || surBat(x, z, 3) || !placeLibre(x, z, c) || haut(x, z) > sol.hauteur(x, z) + 0.3) continue;
       note(x, z);
       const P = repere(x, z, c);
       park.quad(P(-l, -w), P(l, -w), P(l, w), P(-l, w), H.parking + 0.005);
@@ -687,7 +740,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     }
     // feux d'un même carrefour : une rue après l'autre
     for (const f of feux) { const o = feux.find((q) => Math.hypot(q[0] - f[0], q[1] - f[1]) < 45); f[3] = Math.abs(Math.cos(f[2] - o[2])) > 0.7 ? 0 : 20; }
-    groupes.push({ g, si, u0: libre ? milieu - moitie : st.u - 560, u1: libre ? milieu + moitie : st.u + 330, nom: st.name, garees, velos, cases, pleins, arbres, noeuds, haut: leves.length ? haut : null, aretes: [...new Set([...noeuds.values()].flat())], feux });
+    groupes.push({ g, si, u0: libre ? milieu - moitie : st.u - 560, u1: libre ? milieu + moitie : st.u + 330, nom: st.name, garees, velos, cases, pleins, arbres, noeuds, haut: leves.length || PN.liste.some((c) => rues.some((r) => r.g.some((p) => Math.abs(p[0] - c.x) < 200 && Math.abs(p[1] - c.z) < 200))) ? haut : null, aretes: [...new Set([...noeuds.values()].flat())], feux });
   }
 
   // Face d'un bâtiment tournée vers le point de rue R
@@ -703,10 +756,10 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   }
   // passages à niveau tout près des gares : la vraie rue franchit les rails
   const couloirs = souterrains(line, track);
-  const passages = line.crossings.filter((u) => !line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4));
+  const PN = createPassages({ track, line, sol, voies, rue: H.rue });
   line.stations.forEach(construire);
   Object.keys(data).filter((k) => /^t\d+$/.test(k)).forEach((name, i) => construire({ name, u: (data[name].u[0] + data[name].u[1]) / 2 }, 20 + i));
-  decor.reels({ routes: [...new Set(reel.routes)], faits: reel.faits });
+  decor.reels({ croisements: PN.liste, faits: reel.faits });
 
   // ---------- Véhicules et vélos en instances ----------
   const couleur = new THREE.Color();
@@ -764,13 +817,14 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     parc.forEach((m, i) => { fixes[i] = m.count; fini(m); });
     fini(bicy);
   }
+  const surVoies = (e, dir, s) => e.pn.some(([a, b]) => { const q = dir > 0 ? s : e.l - s; return q > a - 6 && q < b + 6; }); // entre les barrières d'un passage à niveau
   function peupler(g, n) {
     alea = graine(40 + g.si);
     for (let i = 0; i < n; i++) {
       let e, dir, s; // jamais deux véhicules l'un dans l'autre au départ
       for (let k = 0; k < 8; k++) {
         e = un(g.aretes); dir = e.sens || (alea() < 0.5 ? 1 : -1); s = alea() * e.l;
-        if (!roule.some((v) => v.e === e && v.dir === dir && Math.abs(v.s - s) < 18)) break;
+        if (!roule.some((v) => v.e === e && v.dir === dir && Math.abs(v.s - s) < 18) && !surVoies(e, dir, s)) break;
       }
       const lourd = e.w < 5.4 || e.v < 10;
       let m = un(ROULE);
@@ -783,7 +837,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
     const n = v.dir > 0 ? v.e.b : v.e.a;
     const choix = v.g.noeuds.get(n).filter((e) => e !== v.e && (!e.sens || (e.sens > 0 ? e.a === n : e.b === n)) && (v.m < 6 || e.w > 5));
     const trop = v.s - v.e.l;
-    if (choix.length) { v.e = un(choix); v.dir = v.e.a === n && !(v.e.b === n && alea() < 0.5) ? 1 : -1; if (v.e.sens) v.dir = v.e.sens; v.s = Math.min(trop, v.e.l - 0.1); } else { v.e = un(v.g.aretes); v.dir = v.e.sens || 1; v.s = 0; v.cap = null; v.v = v.e.v * 0.6; }
+    if (choix.length) { v.e = un(choix); v.dir = v.e.a === n && !(v.e.b === n && alea() < 0.5) ? 1 : -1; if (v.e.sens) v.dir = v.e.sens; v.s = Math.min(trop, v.e.l - 0.1); } else { for (let k = 0; k < 12; k++) { v.e = un(v.g.aretes); v.dir = v.e.sens || 1; if (!surVoies(v.e, v.dir, 0)) break; } v.s = 0; v.cap = null; v.v = v.e.v * 0.6; }
   }
   const P0 = [0, 0, 0];
   let temps = 0;
@@ -887,7 +941,9 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   const occupe = (x, z) => { const k = `${Math.round(x / 4)},${Math.round(z / 4)}`; return actifs.some((g) => g.cases.has(k)); };
   // pour les jardins et devantures : chaussée, trottoir, place ou parking
   const bloque = (x, z) => auBord(x, z, null, true) < 0.1 || ((k) => actifs.some((g) => g.pleins.has(k)))(`${Math.round(x / 4)},${Math.round(z / 4)}`);
-  return { update, occupe, bloque, pave, groupes, arbres: () => plante, roule };
+  // voitures garées trop près d'une voie (outils/defauts.js)
+  const places = () => [...privees.values(), ...groupes.flatMap((g) => g.garees)].flatMap(([x, z]) => { track.locate(x, z, L); return Math.abs(L.lat) < 60 && voies.coupe(L.u).some((v) => Math.abs(v - L.lat) < 5) ? [L.u] : []; });
+  return { update, places, passages: PN, occupe, bloque, pave, groupes, arbres: () => plante, roule };
 }
 
 // point à la distance s le long d'une rue : x, z, cap

@@ -11,37 +11,40 @@ const TY = { maison: 0, rangee: 1, appart: 2, ferme: 3, usine: 4, commerce: 5, e
 const PRES = 60, LOIN = 120; // m : longueur des tranches proches et lointaines
 
 // boutique(i) : devanture du bâtiment i (commerces.js) ou null ; signe(liste) : maillage des enseignes d'une tranche
-export function createBatiments({ scene, track, line, infos: I, mat, sol, passe, occupe, pave = () => 0, places = new Map(), boutique = () => null, signe, low = false, portee = 2700 }) {
+export function createBatiments({ scene, track, line, infos: I, mat, sol, passe, occupe, pave = () => 0, places = new Map(), dansBat = () => -1, creuse = () => false, boutique = () => null, signe, low = false, portee = 2700 }) {
   const B = line.arr.buildings, NB = B.length / 8, lat = new Float32Array(NB), L0 = { u: 0, lat: 0, d: 0 };
   for (let i = 0; i < NB; i++) { track.locate(B[i * 8 + 1], B[i * 8 + 2], L0); lat[i] = L0.lat; }
   // écart à la voie (m) : détail complet, puis moyen, puis lointain ; AVANT : longueur détaillée devant la cabine
   const PLEIN = low ? 32 : 95, MOYEN = low ? 80 : 230, AVANT = low ? 200 : 560, fin = B[(NB - 1) * 8];
   const premier = (v) => { let lo = 0, hi = NB; while (lo < hi) { const m = (lo + hi) >> 1; if (B[m * 8] < v) lo = m + 1; else hi = m; } return lo; };
   const mm = [0, 0];
-  const libre = (x, z) => sol.distVoie(x, z) > 4.2 && !occupe(x, z);
+  let moi = -1; // bâtiment en cours
+  const libre = (x, z) => sol.distVoie(x, z) > 4.2 && !occupe(x, z) && dansBat(x, z, 0.15, moi) < 0;
 
   const proche = (i) => Math.abs(lat[i]) < 140; // voitures dessinées près de la voie seulement
   function construire(E, i, niv) {
     const o = i * 8, x = B[o + 1], z = B[o + 2], w = B[o + 3], d = B[o + 4], an = B[o + 5], hh = B[o + 6], kind = Math.floor(B[o + 7]);
     const type = I[o], niveaux = I[o + 1], cap = (I[o + 2] / 256) * 6.28319, fl = I[o + 3], prof = I[o + 4] / 5, recul = I[o + 5] / 5, ag = (I[o + 6] >> 4) / 2, ad = (I[o + 6] & 15) / 2;
+    moi = i;
+    const tv = { g: !!(fl & 16), d: !!(fl & 32), r: !!(fl & 64), v: !!(fl & 128) };
     const r = alea(i * 7 + 3), c = Math.cos(an), s = Math.sin(an), fx = Math.sin(cap), fz = Math.cos(cap), p = fx * c + fz * s, q = -fx * s + fz * c;
     let nx, nz, L, D; // façade : le côté de l'emprise tourné vers la rue
     if (Math.abs(p) > Math.abs(q)) { const k = Math.sign(p); nx = c * k; nz = s * k; L = d; D = w; } else { const k = Math.sign(q); nx = -s * k; nz = c * k; L = w; D = d; }
     sol.sous(x, z, w, d, an, mm);
     const y = plancher(mm), bas = Math.min(-0.05, mm[0] - y - 0.35), M = new Mur(E, x + (nx * D - nz * L) / 2, z + (nz * D + nx * L) / 2, nx, nz, y);
     const mg = !!(fl & 1), md = !!(fl & 2), rue = !!(fl & 8), aire = w * d, shop = boutique(i), S = (g) => style(r, g);
-    const rez = shop && niv > 0 ? shop.baie(L) : null, pose = (haut) => { if (rez) shop.poser(E, M, rez, niv, { recul: rue ? recul : 2, sol: (x, z) => sol.hauteur(x, z) + pave(x, z), pave, libre, haut }); };
+    const rez = shop && niv > 0 ? shop.baie(L) : null, pose = (haut) => { if (rez) shop.poser(E, M, rez, niv, { recul: rue ? recul : 2, larg: L, sol: (x, z, nu) => sol.hauteur(x, z) + (nu ? 0 : pave(x, z)), posable: (x, z) => sol.distVoie(x, z) > 3 && dansBat(x, z, 0, i) < 0 && !creuse(x, z), pave, libre, haut }); };
     if (type === TY.eglise || type === TY.chapelle) return eglise(M, L, D, S('maitre'), niv, { H: hh, bas, chapelle: type === TY.chapelle });
     if (type === TY.serre) return serre(M, L, D, niv, { bas });
-    if (type === TY.grange) return grange(M, L, D, S('fermette'), niv, { bas });
-    if (type === TY.garage && aire < 90 && !shop) return garage(M, L, D, S('ouvriere'), niv, { bas, rue: rue && L > 2.3 });
+    if (type === TY.grange) return grange(M, L, D, S('fermette'), niv, { bas, tv });
+    if (type === TY.garage && aire < 90 && !shop) return garage(M, L, D, S('ouvriere'), niv, { bas, rue: rue && L > 2.3, tv });
     if (type === TY.usine || type === TY.commerce || type === TY.station || kind === 2 || (aire > 520 && type !== TY.appart && type !== TY.public && type !== TY.ferme)) {
-      const commerce = type === TY.commerce || type === TY.station || !!shop, H = Math.max(4.2, Math.min(commerce ? 6.5 : 14, hh));
+      const commerce = type === TY.commerce || type === TY.station || !!shop, H = Math.max(Math.min(4.2, 1.6 + Math.min(w, d)), Math.min(commerce ? 6.5 : 14, hh, 1 + Math.min(w, d))); // un petit local n'est pas une tour
       if (!(commerce && aire < 220)) { hall(M, L, D, S('ouvriere'), niv, { H, bas, commerce, rez }); pose(H); return H; }
     }
     if (type === TY.appart || type === TY.public || (hh > 10.2 && aire > 170) || (aire > 300 && type !== TY.ferme)) {
       const pub = type === TY.public, n = Math.max(1, niveaux || (pub ? Math.min(3, Math.round(hh / 4.4)) : Math.max(2, Math.min(8, Math.round((hh - 1) / 3.1)))));
-      const h = immeuble(M, L, D, S('ouvriere'), niv, { n, bas, pub, rez });
+      const h = immeuble(M, L, D, S('ouvriere'), niv, { n, bas, pub, rez, tv });
       pose();
       return h;
     }
@@ -56,13 +59,13 @@ export function createBatiments({ scene, track, line, infos: I, mat, sol, passe,
       const X = j ? S(genre) : S0; // toujours tiré : même suite de nombres à tous les niveaux de détail
       const V = !j || !jumeaux ? X : r() < 0.4 ? { ...S0, porte: X.porte, chassis: X.chassis } : S0;
       const N = k > 1 ? M.decale(j * l, 0) : M, G = j > 0 || mg, R = j < k - 1 || md;
-      haut = Math.max(haut, logement(N, l, D, { ...V, r: alea(i * 31 + j) }, niv, { mg: G, md: R, bas, n, rez, auto: rue && recul < 30 }));
+      haut = Math.max(haut, logement(N, l, D, { ...V, r: alea(i * 31 + j) }, niv, { mg: G, md: R, bas, n, rez, auto: rue && recul < 30, tv: { g: tv.g || j > 0, d: tv.d || j < k - 1, r: tv.r, v: tv.v } }));
       if (niv > 0 && prof > 2.6 && Math.abs(lat[i]) < PLEIN * 1.4) jardin(E, N.arriere(l, D), l, prof, alea(i * 37 + j), niv, sol.hauteur, libre, !G);
     }
     pose();
     if (niv > 0 && !rez && rue && recul > 2.2 && recul < 26) {
-      const v = devant(E, M, L, recul, alea(i * 41), niv, sol.hauteur, libre, ag, ad);
-      if (v && proche(i)) places.set(i, [v[0], v[2], Math.atan2(-nz, nx) + (r() < 0.5 ? Math.PI : 0), r(), r(), 0.06]);
+      const v = devant(E, M, L, recul, alea(i * 41), niv, sol.hauteur, (x, z) => libre(x, z) && !pave(x, z), ag, ad);
+      if (v && proche(i) && sol.distVoie(v[0], v[2]) > 8) places.set(i, [v[0], v[2], Math.atan2(-nz, nx) + (r() < 0.5 ? Math.PI : 0), r(), r(), 0.06]);
     }
     return haut;
   }
@@ -113,5 +116,5 @@ export function createBatiments({ scene, track, line, infos: I, mat, sol, passe,
     for (const [k, p] of pres) { const l = loin.get(k >> 1); if (p.m) p.m.visible = !l?.m?.visible; }
   }
   // l'arrière du train : les tranches derrière la cabine restent détaillées une centaine de mètres
-  return { update, hauts, lat, places, pres, loin, etat: () => ({ pres: pres.size, loin: loin.size, ktris: Math.round([...pres.values(), ...loin.values()].reduce((s, t) => s + (t.m?.visible ? t.m.geometry.index.count / 3 : 0), 0) / 1000) }) };
+  return { update, hauts, lat, places, pres, loin, boutique, passe, pret: (u) => [-1, 0, 1, 2, 3].every((k) => Math.floor(u / PRES) + k < 0 || pres.has(Math.floor(u / PRES) + k) || (Math.floor(u / PRES) + k) * PRES > fin), etat: () => ({ pres: pres.size, loin: loin.size, ktris: Math.round([...pres.values(), ...loin.values()].reduce((s, t) => s + (t.m?.visible ? t.m.geometry.index.count / 3 : 0), 0) / 1000) }) };
 }

@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createTrack } from '../track.js';
+import { croisement, coupe, coins, aire, chaussees, jardin, Cases } from './rect.mjs';
 import { createSol, plancher, fbm, smooth } from '../sol.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -216,6 +217,7 @@ export function controler(nom) {
   const gares = line.stations.filter((s) => s.bat && s.name !== 'Mons').map((s) => s.bat);
   let nb = 0;
   for (let i = 0; i < B.length; i += 8) {
+    if (!B[i + 6]) continue; // retirée par emprises.mjs
     const b = { u: B[i], x: B[i + 1], z: B[i + 2], w: B[i + 3], d: B[i + 4], ang: B[i + 5] };
     track.locate(b.x, b.z, L);
     if (ancien && (L.d ?? Math.abs(L.lat)) < 12) continue; // l'ancien jeu les retirait déjà
@@ -246,6 +248,28 @@ export function controler(nom) {
     const y = ancien ? { sol: sol.pose(b.x, b.z) + 0.4, bas: sol.pose(b.x, b.z) } : sol.sous(b);
     noter('maisons : en l’air (jour sous un mur)', y.bas > lo + 0.02, [Math.round(b.u), +L.lat.toFixed(0), +(y.bas - lo).toFixed(2)]);
     noter('maisons : enterrées de plus de 60 cm', hi - y.sol > 0.6, [Math.round(b.u), +L.lat.toFixed(0), +(hi - y.sol).toFixed(2)]);
+  }
+
+  // murs, toits, jardins et rues les uns dans les autres (emprises.mjs et batiments.mjs)
+  const modeles = path.join(DOSSIER, `batiments${nom === 'ligne' ? '' : '-retour'}.bin`);
+  if (existsSync(modeles)) {
+    const I = readFileSync(modeles), abords = JSON.parse(readFileSync(path.join(DOSSIER, 'abords.json'))), M = new Cases(30), C = new Cases(30), J = new Cases(30);
+    const rect = (o) => ({ i: o / 8, u: B[o], x: B[o + 1], z: B[o + 2], w: B[o + 3], d: B[o + 4], ang: B[o + 5] }), lieu = (r) => [Math.round(r.u), r.i];
+    const mord = (a, b, p, s) => croisement(a, b) > p && aire(coupe(coins(a), coins(b))) > s;
+    for (const c of chaussees(abords, line)) C.mettre(c, c);
+    for (let o = 0; o < B.length; o += 8) if (B[o + 6]) { const r = rect(o); M.mettre(r, r); }
+    for (let o = 0; o < B.length; o += 8) {
+      if (!B[o + 6]) continue;
+      const r = rect(o);
+      noter('maisons : toits ou murs qui se croisent', [...M.voisins(r)].some((q) => q.i > r.i && croisement(r, q) > 0.3), lieu(r));
+      noter('maisons : sur la chaussée', [...C.voisins(r)].some((c) => mord(r, c, 0.3, 0.5)), lieu(r));
+      if (I[o + 4] < 13) continue;
+      const j = { ...jardin(B, I, r.i), u: r.u };
+      noter('jardins : dans une maison', [...M.voisins(j)].some((q) => q.i !== r.i && q.w * q.d > 12 && mord(j, q, 0.5, 1)), lieu(r));
+      noter('jardins : sur la chaussée', [...C.voisins(j)].some((c) => mord(j, c, 0.5, 1)), lieu(r));
+      noter('jardins : l’un dans l’autre', [...J.voisins(j)].some((q) => mord(j, q, 0.6, 1)), lieu(r));
+      J.mettre(j, j);
+    }
   }
 
   // ---------- 3. Quais, poteaux, terrain, bâtiments de gare ----------

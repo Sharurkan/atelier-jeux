@@ -49,7 +49,7 @@ function devanture(nom, type, k) {
     nom: texteEnseigne, type,
     // largeur prise dans la façade de longueur L
     baie(L) { const w = Math.min(L - 0.7, grand ? 16 : 7.5); return w < 2 ? null : { a0: (L - w) / 2, a1: (L + w) / 2, y0: 0.04, y1: grand ? 3 : 2.85, g: 'b' }; },
-    poser(E, M, b, niv, { recul, sol, pave, libre, haut = 99 }) {
+    poser(E, M, b, niv, { recul, sol, pave, libre, posable = libre, larg = b.a1 + 0.4, haut = 99 }) {
       const L = b.a1 - b.a0, e = niv > 1 ? -0.16 : 0.02, c = ton(cadre), f = ton(fond), t = ton(texte), h = b.y1, al = grand ? 0.1 : 0.42, R = alea(k * 17 + 1), bl = ton('#ffffff');
       if (niv > 1) { // épaisseur du mur
         M.pan([b.a0, b.y0, 0], [b.a0, b.y0, e], [b.a0, h, e], [b.a0, h, 0], K.uni, c, 0.8, 0.6); M.pan([b.a1, b.y0, e], [b.a1, b.y0, 0], [b.a1, h, 0], [b.a1, h, e], K.uni, c, 0.8, 0.6);
@@ -76,6 +76,11 @@ function devanture(nom, type, k) {
       M.boite(sx, sx + bx, ys, ys + hs, 0, 0.12, K.uni, f, 'ahbgd');
       const lw = Math.min(bx - 0.06, hs * 14);
       E.signes?.push({ M, a0: sx + (bx - lw) / 2, a1: sx + (bx + lw) / 2, y0: ys + 0.02, y1: ys + hs - 0.02, e: 0.13, nom: texteEnseigne, type, fond, texte });
+      { // parvis pavé, de la façade jusque sous le bord de la chaussée, du parking ou du trottoir (ils passent par-dessus)
+        const prof = recul > 9 ? 6 : Math.max(1.2, recul + 1.3), ne = Math.ceil(prof / 0.9), g = Math.max(-0.3, b.a0 - 3), d = Math.min(larg + 0.3, b.a1 + 3), na = Math.ceil((d - g) / 0.9), de = prof / ne, da = (d - g) / na;
+        const S = (a, e) => { const p = M.P(a, 0, e); p[1] = sol(p[0], p[2], true) + 0.055; return p; };
+        for (let i = 0; i < na; i++) for (let j = 0; j < ne; j++) { const a = g + i * da, e = j ? j * de : -0.05, a2 = a + da, e2 = (j + 1) * de, libre = [[a, e2], [a2, e2], [a, e], [a2, e], [(a + a2) / 2, (e + e2) / 2]].some(([x, y]) => { const m = M.P(x, 0, Math.max(y, 0.1)); return posable(m[0], m[2]); }); if (libre) E.face(S(a, e), S(a, e2), S(a2, e2), S(a2, e), [a / 2, e / 2, a / 2, e2 / 2, a2 / 2, e2 / 2, a2 / 2, e / 2], K.paves, ton('#8f8a80')); }
+      }
       if (niv < 2) return;
       for (let a = sx + 0.6; a < sx + bx && !grand; a += 1.6) M.boite(a - 0.03, a + 0.03, ys + hs + 0.12, ys + hs + 0.17, 0, 0.42, K.uni, ton('#2b2d30'), 'ahbgd'); // spots
       // enseigne en drapeau
@@ -88,10 +93,6 @@ function devanture(nom, type, k) {
       // sur le trottoir : terrasse, pots, cageots, chevalet
       const pied = (a, q) => { const p = M.P(a, 0, q); return libre(p[0], p[2]) || q < recul - 0.6 ? new Mur(E, p[0], p[2], M.nx, M.nz, sol(p[0], p[2]) + (pave(p[0], p[2]) ? 0.005 : 0.06)) : null; };
       const bloc = (a, q, l, d, hh, g, y = 0, m = K.uni) => pied(a, q)?.boite(-l / 2, l / 2, y, y + hh, -d / 2, d / 2, m, g, y ? 'ahgdrb' : 'ahgdr');
-      if (recul > 1.6) for (let a = b.a0 - 0.4, n = Math.ceil((L + 0.8) / 3), w = (L + 0.8) / n, i = 0; i < n; i++, a += w) { // parvis pavé
-        const d = Math.min(recul - 0.2, 3.4), q = [[a, -0.05], [a, d], [a + w, d], [a + w, -0.05]].map(([x, z]) => { const p = M.P(x, 0, z); p[1] = sol(p[0], p[2]) + 0.055; return p; });
-        if (![0, 1, 2, 3].some((z) => pave(q[z][0], q[z][2])) && libre(q[1][0], q[1][2]) && libre(q[2][0], q[2][2])) E.face(...q, [a / 2, 0, a / 2, d / 2, (a + w) / 2, d / 2, (a + w) / 2, 0], K.paves, ton('#c4beb2'));
-      }
       if (vide) return;
       if (G.table && recul > 2.2) {
         const g = ton(un(R, ['#3b3f44', '#8a6a48', '#b33a30', '#e6e4dc'])), rangs = recul > 4.4 ? 2 : 1, ab = recul > 3.4 && R() < 0.7 ? ton(un(R, ['#8f2a26', '#e6ddc6', '#2f5a44', '#c4772b'])) : null;

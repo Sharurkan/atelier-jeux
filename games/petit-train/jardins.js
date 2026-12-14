@@ -28,24 +28,25 @@ function troncon(E, p, q, genre, h, r, niv) {
 // N : mur arrière de la parcelle (a vers la droite, e vers le fond) ; fermeD : clôture aussi du côté a = L
 export function jardin(E, N, L, prof, r, niv, sol, libre, fermeD) {
   const P = poser(E, N, sol), lib = (a, e) => { const p = N.P(a, 0, e); return libre(p[0], p[2]); };
+  const large = (a, e, l, d) => [[0, 0], [-l, -d], [l, -d], [l, d], [-l, d]].every(([x, y]) => lib(a + x, e + y));
   const pied = (a, e) => { const p = P(a, e); return new Mur(E, p[0], p[2], N.nx, N.nz, p[1]); };
   const bloc = (a, e, l, d, h, t, y = 0, c = K.uni) => pied(a, e).boite(-l / 2, l / 2, y ? y : -0.1, y + h, -d / 2, d / 2, c, t, y ? 'ahgdrb' : 'ahgdr');
   const genre = un(r, ['haie', 'haie', 'beton', 'bois', 'treillis', 'mur', 'treillis']), h = genre === 'treillis' ? 1.3 : genre === 'haie' ? 1.35 + r() * 0.6 : 1.8;
   const cloture = (a0, e0, a1, e1, g) => {
     const n = Math.max(1, Math.round(Math.hypot(a1 - a0, e1 - e0) / (g === 'haie' ? 3 : 2.2)));
-    for (let i = 0; i < n; i++) { const A = [a0 + ((a1 - a0) * i) / n, e0 + ((e1 - e0) * i) / n], B = [a0 + ((a1 - a0) * (i + 1)) / n, e0 + ((e1 - e0) * (i + 1)) / n]; if (lib(...A) && lib(...B)) troncon(E, P(...A), P(...B), g, h, r, niv); }
+    for (let i = 0; i < n; i++) { const A = [a0 + ((a1 - a0) * i) / n, e0 + ((e1 - e0) * i) / n], B = [a0 + ((a1 - a0) * (i + 1)) / n, e0 + ((e1 - e0) * (i + 1)) / n]; if (lib(...A) && lib(...B) && lib((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) troncon(E, P(...A), P(...B), g, h, r, niv); }
   };
   cloture(0, 0.2, 0, prof, genre);
   if (fermeD) cloture(L, 0.2, L, prof, genre);
   cloture(0, prof, L, prof, genre === 'treillis' || r() < 0.5 ? 'haie' : genre);
   if (niv < 2 || L < 2.5) return;
   const tp = Math.min(3.4, prof * 0.4); // terrasse contre la maison
-  for (let i = 0; i < 2; i++) {
+  if (large(L / 2, tp / 2 + 0.2, L / 2 - 0.3, tp / 2 - 0.1)) for (let i = 0; i < 2; i++) {
     const e0 = (tp * i) / 2, e1 = e0 + tp / 2, w = L - 0.4, q = [P(0.2, e0), P(0.2, e1), P(L - 0.2, e1), P(L - 0.2, e0)];
     for (const p of q) p[1] += 0.06;
     E.face(...q, [0, e0 / 2, 0, e1 / 2, w / 2, e1 / 2, w / 2, e0 / 2], K.paves, ton('#c9c0b2'));
   }
-  if (prof > 5 && r() < 0.6 && lib(L / 2, tp / 2 + 0.3)) { // table, chaises, parasol
+  if (prof > 5 && r() < 0.6 && large(L / 2, tp / 2 + 0.4, 1, 1.1)) { // table, chaises, parasol
     const a = L / 2, e = tp / 2 + 0.4, b = ton(un(r, ['#f0f0ec', '#3b3f44', '#8a6a48']));
     bloc(a, e, 1.3, 0.8, 0.06, b, 0.72); bloc(a, e, 0.1, 0.1, 0.72, b);
     for (const [x, y] of [[-0.35, 0.75], [0.35, 0.75], [-0.35, -0.75], [0.35, -0.75]]) { bloc(a + x, e + y, 0.42, 0.42, 0.05, b, 0.45); bloc(a + x, e + y + Math.sign(y) * 0.2, 0.42, 0.04, 0.5, b, 0.48); for (const s of [-0.18, 0.18]) bloc(a + x + s, e + y, 0.04, 0.36, 0.45, b); }
@@ -53,7 +54,7 @@ export function jardin(E, N, L, prof, r, niv, sol, libre, fermeD) {
   }
   if (prof < 7) return;
   const cote = r() < 0.5, abri = L > 3.6 && r() < 0.62;
-  if (abri && lib(cote ? 1.7 : L - 1.7, prof - 1.9)) { // abri de jardin, porte vers la maison
+  if (abri && large(cote ? 1.7 : L - 1.7, prof - 1.9, 1.3, 1.1)) { // abri de jardin, porte vers la maison
     const w = 2.4, d = 2, q = P(cote ? 0.5 + w : L - 0.5, prof - 0.9 - d), M = new Mur(E, q[0], q[2], -N.nx, -N.nz, q[1]), t = ton(un(r, ['#9a7a54', '#7c6a52', '#6e7f6a', '#b3a58c', '#59534b']));
     for (const [m, l] of [[M, w], [M.droite(w), d], [M.arriere(w, d), w], [M.gauche(d), d]]) m.plan(0, l, -0.2, 1.95, 0, K.planches, t, 0.7);
     M.plan(0.75, 1.65, 0.05, 1.8, 0.03, K.planches, t.map((v) => v * 0.75));
@@ -62,13 +63,13 @@ export function jardin(E, N, L, prof, r, niv, sol, libre, fermeD) {
   const q = r(), pp = Math.min(5, prof - tp - 3), m = prof * 0.58;
   if (q < 0.4 && pp > 2) { // potager : terre, rangs de légumes
     const w = Math.min(4.5, abri ? L - 3.8 : L - 1), b = cote ? L - 0.5 - w : 0.5, e0 = prof - 1 - pp, n = Math.floor(pp / 0.75);
-    if (w > 1.2) {
+    if (w > 1.2 && large(b + w / 2, e0 + pp / 2, w / 2, pp / 2)) {
       const k = [P(b, e0), P(b, e0 + pp), P(b + w, e0 + pp), P(b + w, e0)];
       for (const p of k) p[1] += 0.08;
       E.face(...k, [0, 0, 0, pp / 2, w / 2, pp / 2, w / 2, 0], K.terre, ton('#d8c8b8'));
       for (let i = 0; i < n; i++) { const e = e0 + (i + 0.5) * (pp / n), hh = un(r, [0.18, 0.28, 0.45, 1.5]); if (lib(b + w / 2, e)) bloc(b + w / 2, e, w - 0.4, hh > 1 ? 0.12 : 0.34, hh, ton(un(r, ['#e9f2cf', '#b9d08a', '#ffffff', '#8fb08a'])), 0, K.haie); }
     }
-  } else if (q < 0.62 && prof > 9 && lib(L / 2, m)) { // corde à linge
+  } else if (q < 0.62 && prof > 9 && large(L / 2, m, L / 2 - 0.6, 0.6)) { // corde à linge
     const g = ton('#8f969b');
     for (const x of [0.8, L - 0.8]) { bloc(x, m, 0.06, 0.06, 2.05, g); bloc(x, m, 0.06, 1.1, 0.06, g, 2); }
     for (const s of [-0.45, 0.45]) {
@@ -79,10 +80,10 @@ export function jardin(E, N, L, prof, r, niv, sol, libre, fermeD) {
         x += w + 0.12;
       }
     }
-  } else if (q < 0.74 && L > 4.5 && prof > 9 && lib(L / 2, m)) { // trampoline
+  } else if (q < 0.74 && L > 4.5 && prof > 9 && large(L / 2, m, Math.min(1.7, L / 2 - 0.6), 1.7)) { // trampoline
     const M = pied(L / 2, m), R = Math.min(1.7, L / 2 - 0.6), c = (z, k, y) => [Math.cos(z) * k, y, -Math.sin(z) * k];
     TOURS(12, (u, v, i) => { M.pan([0, 0.72, 0], c(u, R * 0.84, 0.75), c(v, R * 0.84, 0.75), null, K.uni, ton('#1c1e21')); M.pan(c(u, R * 0.84, 0.76), c(u, R, 0.76), c(v, R, 0.76), c(v, R * 0.84, 0.76), K.uni, ton('#2a5fa8')); if (i % 2) { const k = c(u, R, 0); M.boite(k[0] - 0.03, k[0] + 0.03, 0, 2.4, k[2] - 0.03, k[2] + 0.03, K.uni, ton('#9aa0a5'), 'agdr'); } });
-  } else if (q < 0.86 && L > 3.6 && lib(L / 2, m)) { // portique
+  } else if (q < 0.86 && L > 3.6 && large(L / 2, m, 1.5, 0.6)) { // portique
     const g = ton('#b5483a');
     for (const x of [-1.4, 1.4]) for (const s of [-0.5, 0.5]) bloc(L / 2 + x, m + s, 0.07, 0.07, 2.1, g);
     bloc(L / 2, m, 2.9, 0.07, 0.07, g, 2.08); for (const x of [-1.4, 1.4]) bloc(L / 2 + x, m, 0.07, 1.05, 0.07, g, 2.06);

@@ -118,22 +118,24 @@ function panneaux(M, L, D, H, h) { // photovoltaïque
   for (let j = 0; j < (dv * 2 + 0.2 < 0.9 ? 2 : 1); j++) for (let i = 0; i < n; i++) { const a = a0 + i * 1.05, v = 0.14 + j * dv; M.pan(P(a, v), P(a + 1.02, v), P(a + 1.02, v + dv - 0.015), P(a, v + dv - 0.015), K.uni, ton('#1a2234')); }
 }
 // Deux pans, faîte parallèle à la façade, sur un corps L × D ; g : débord des pignons ; croupe : longueur des croupes
-export function toit(M, L, D, H, h, S, niv, { ov = 0.28, g = 0, pignonG = true, pignonD = true, croupe: k = 0 } = {}) {
-  const m = D / 2, p = h / m, ye = H - ov * p + 0.06, yr = H + h + 0.06, c = S.toit, t = S.toitT, G = g && pignonG ? g : 0, R = g && pignonD ? g : 0;
+export function toit(M, L, D, H, h, S, niv, { ov = 0.28, oa = ov, g = 0, pignonG = true, pignonD = true, croupe: k = 0 } = {}) {
+  const m = D / 2, p = h / m, ye = H - ov * p + 0.06, ya = H - oa * p + 0.06, yr = H + h + 0.06, c = S.toit, t = S.toitT, G = g && pignonG ? g : 0, R = g && pignonD ? g : 0;
   M.pan([-G, ye, ov], [L + R, ye, ov], [L + R - k, yr, -m], [-G + k, yr, -m], c, t, 0.9, 1);
-  M.pan([L + R, ye, -D - ov], [-G, ye, -D - ov], [-G + k, yr, -m], [L + R - k, yr, -m], c, t, 0.9, 1);
-  if (k) { M.pan([L + R, ye, ov], [L + R, ye, -D - ov], [L + R - k, yr, -m], null, c, t, 0.9, 1); M.pan([-G, ye, -D - ov], [-G, ye, ov], [-G + k, yr, -m], null, c, t, 0.9, 1); } else { M.pan([0, H, -D], [0, H, 0], [0, H + h, -m], null, S.mur, S.murT); M.pan([L, H, 0], [L, H, -D], [L, H + h, -m], null, S.mur, S.murT); }
+  M.pan([L + R, ya, -D - oa], [-G, ya, -D - oa], [-G + k, yr, -m], [L + R - k, yr, -m], c, t, 0.9, 1);
+  if (k) { M.pan([L + R, ye, ov], [L + R, ya, -D - oa], [L + R - k, yr, -m], null, c, t, 0.9, 1); M.pan([-G, ya, -D - oa], [-G, ye, ov], [-G + k, yr, -m], null, c, t, 0.9, 1); } else { M.pan([0, H, -D], [0, H, 0], [0, H + h, -m], null, S.mur, S.murT); M.pan([L, H, 0], [L, H, -D], [L, H + h, -m], null, S.mur, S.murT); }
   if (niv < 1) return;
   const z = ton(S.gouttiere), pl = ton(S.corniche);
-  if (ov > 0.1) {
-    for (const [q, s] of [[M, 0], [M.arriere(L, D), 1]]) { // gouttière, dessous de toit, frise
+  {
+    const avant = ov, av = ye;
+    for (const [q, s, ov, ye] of [[M, 0, avant, av], [M.arriere(L, D), 1, oa, ya]]) { // gouttière, dessous de toit, frise
+      if (ov < 0.1) continue;
       const a0 = s ? -R : -G, a1 = s ? L + G : L + R;
       q.boite(a0, a1, ye - 0.16, ye + 0.02, ov - 0.04, ov + 0.1, K.uni, z, niv > 1 ? 'ahbgd' : 'ab');
       q.pan([a0, ye - 0.12, 0], [a1, ye - 0.12, 0], [a1, ye - 0.1, ov], [a0, ye - 0.1, ov], K.planches, pl, 0.45, 0.6);
       if (niv > 1) q.boite(a0, a1, H - 0.34, H - 0.12, 0, 0.05, K.uni, pl, 'ab');
     }
     if (!k) for (const [x, on, s] of [[-G, G, -1], [L + R, R, 1]]) if (on) for (const o of [0, 1]) { // planches de rive
-      const e0 = o ? -D - ov : ov, A = [x, ye - 0.2, e0], B = [x, ye, e0], C = [x, yr, -m], F = [x, yr - 0.2, -m];
+      const e0 = o ? -D - oa : ov, y0 = o ? ya : ye, A = [x, y0 - 0.2, e0], B = [x, y0, e0], C = [x, yr, -m], F = [x, yr - 0.2, -m];
       if ((s > 0) === !o) M.pan(A, F, C, B, K.uni, pl); else M.pan(A, B, C, F, K.uni, pl);
     }
   }
@@ -174,7 +176,9 @@ export function style(r, genre) { // 'ouvriere', 'maitre', 'pavillon', 'fermette
 // ---------- Maison ----------
 // Façade avant M, largeur L, profondeur D ; mg, md : murs mitoyens ; bas : niveau du sol sous le plancher ; n : niveaux ;
 // rez : baie de devanture qui remplace le rez-de-chaussée ; auto : garage possible en façade
-export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = true }) {
+// tv : côtés touchés par un voisin { g, d, r (arrière), v (avant) }
+const NUL = { g: false, d: false, r: false, v: false };
+export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = true, tv = NUL }) {
   const { genre: g, r } = S, mtr = g === 'maitre', pav = g === 'pavillon', lib = pav || g === 'fermette', plat = g === 'cube';
   const he = mtr ? 3.35 : 2.85, sol = 0.25, H = sol + he * n + (mtr ? 0.35 : 0.1);
   // corps principal peu profond ; le reste de l'emprise devient l'annexe arrière (cuisine, buanderie)
@@ -184,7 +188,7 @@ export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = t
   if (niv < 1) {
     lointain(M, L, H, he, S); lointain(A, L, H, he, S);
     for (const [q, on] of [[G, !mg], [R, !md]]) if (on && lib) lointain(q, Dm, H, he, S); else q.plan(0, Dm, 0, H, 0, S.mur, S.murT, 0.7);
-    if (plat) platToit(M, L, Dm, H); else { toit(M, L, Dm, H, h, S, 0); souche(M, 0.5, -Dm * 0.5, H + h - 0.4, H + h + 0.9, S, 0); }
+    if (plat) platToit(M, L, Dm, H); else { toit(M, L, Dm, H, h, S, 0, { ov: tv.v ? 0.03 : 0.28, oa: tv.r && reste < 0.1 ? 0.03 : 0.28 }); souche(M, 0.5, -Dm * 0.5, H + h - 0.4, H + h + 0.9, S, 0); }
     if (reste > 1.5) A.boite(L * 0.1, L * 0.9, 0, 2.8, 0, reste, S.mur, S.murT, 'ahgd');
     if (bas < -0.4) for (const [q, l] of tour(M, L, Dm)) q.plan(0, l, bas, 0, 0, K.pierre, S.soubT, 0.5, 0.8);
     return H + h;
@@ -237,7 +241,7 @@ export function logement(M, L, D, S, niv, { mg, md, bas, n, rez = null, auto = t
   }
   if (plat) { platToit(M, L, Dm, H + 0.02); acrotere(M, L, Dm, H + 0.2, '#6b6f73', niv); } else {
     const croupe = pav && L > Dm * 0.95 && r() < 0.35 ? Dm * 0.45 : 0;
-    toit(M, L, Dm, H, h, S, niv, { ov: lib ? 0.5 : mtr ? 0.42 : 0.26, g: lib ? 0.35 : 0, pignonG: !mg, pignonD: !md, croupe });
+    toit(M, L, Dm, H, h, S, niv, { ov: tv.v ? 0.03 : lib ? 0.5 : mtr ? 0.42 : 0.26, oa: tv.r && reste < 0.1 ? 0.03 : lib ? 0.5 : mtr ? 0.42 : 0.26, g: lib ? 0.35 : 0, pignonG: !mg && !tv.g, pignonD: !md && !tv.d, croupe });
     if (niv > 1) {
       if (lib && !croupe && h > 2.6) for (const q of [G, R]) fenetre(q, { a0: Dm / 2 - 0.45, a1: Dm / 2 + 0.45, y0: H + 0.3, y1: H + 1.3, g: 'f' }, { ...S, linteau: '' }, 1, H - 0.6);
       if (!croupe) { const q = r(); if (q < 0.3) velux(M, L * (0.3 + 0.4 * r()), 0.42, H, h, Dm); if (q > 0.75 && h > 2.8) lucarne(M, L / 2, H, h, Dm, S, niv); if (r() < 0.4) velux(A, L * (0.3 + 0.4 * r()), 0.4, H, h, Dm); else if (r() < 0.16) panneaux(A, L, Dm, H, h); }
@@ -270,7 +274,7 @@ function annexe(A, a0, an, p, n, S, SA, niv, sol, bas) {
 }
 
 // ---------- Immeuble à appartements, école, bureaux ----------
-export function immeuble(M, L, D, S, niv, { n, bas, pub, rez = null }) {
+export function immeuble(M, L, D, S, niv, { n, bas, pub, rez = null, tv = NUL }) {
   const r = S.r, he = pub ? 3.5 : 2.9, sol = 0.25, H = sol + he * n + 0.5, V = { ...S, linteau: pub && r() < 0.5 ? 'pierre' : '', battants: null, creux: 0.14, imposte: pub };
   const balcon = !pub && n > 2 && r() < 0.75, bt = ton(un(r, ['#d9d8d2', '#c9cdd0', '#5a6066']));
   platToit(M, L, D, H);
@@ -279,7 +283,7 @@ export function immeuble(M, L, D, S, niv, { n, bas, pub, rez = null }) {
     const c = Math.max(1, Math.round(l / (pub ? 2.7 : 3.1))), B = [];
     for (let e = 0; e < n; e++) for (const b of rang(l, c, pub ? 1.7 : 1.5, sol + he * e + 0.85, sol + he * e + 2.45, sol + he * e)) if (!(rez && !k && !e)) B.push({ ...b, e, volet: pub || r() > 0.2 ? 0 : r() });
     if (!k) { if (rez) B.push(rez); else { const b = B[c >> 1], m = (b.a0 + b.a1) / 2; Object.assign(b, { g: 'p', y0: sol, y1: sol + 2.6, a0: m - 0.8, a1: m + 0.8 }); } }
-    if (balcon && k % 2 === 0) B.forEach((b, i) => {
+    if (balcon && k % 2 === 0 && !(k ? tv.r : tv.v)) B.forEach((b, i) => {
       if (!b.e || (i % c) % 2 !== k / 2 || (rez && !k && b.e === 1)) return;
       Object.assign(b, { y0: sol + he * b.e + 0.05, seuil: false, plein: true, a0: b.a0 - 0.3, a1: b.a1 + 0.3, k: 3 });
       const x0 = b.a0 - 0.35, x1 = b.a1 + 0.35, y = b.y0 - 0.02;
@@ -341,24 +345,25 @@ export function hall(M, L, D, S, niv, { H, bas, commerce, rez = null }) {
 }
 
 // ---------- Grange, garage, serre ----------
-export function grange(M, L, D, S, niv, { bas }) {
+export function grange(M, L, D, S, niv, { bas, tv = NUL }) {
   const r = S.r, H = 4.2, q = L >= D ? M : M.droite(L), l = Math.max(L, D), d = Math.min(L, D), h = Math.min(4, d * 0.28), tole = r() < 0.5, bois = niv > 0 && r() < 0.4;
   const V = { ...S, toit: tole ? K.bardage : K.tuileVieille, toitT: ton(tole ? '#a9b0b4' : '#e8d8cc'), mur: S.mur === K.enduit ? K.peinte : S.mur };
   for (const [m, x] of tour(q, l, d)) { m.plan(0, x, bas, 1.6, 0, K.beton, ton('#b9b4a8'), 0.6, 0.9); m.plan(0, x, 1.6, H, 0, bois ? K.bois : V.mur, bois ? ton('#d8cdbd') : V.murT); }
-  toit(q, l, d, H, h, V, niv, { ov: 0.5, g: 0.4 });
+  const serree = tv.g || tv.d || tv.r || tv.v;
+  toit(q, l, d, H, h, V, niv, { ov: serree ? 0.03 : 0.5, g: serree ? 0 : 0.4 });
   if (niv > 0) {
     for (let x = l * 0.2; x < l - 4.2; x += Math.max(5, l * 0.3)) { q.boite(x - 0.1, x + 4.1, 0, 3.7, 0, 0.05, K.bois, ton('#8d8478'), 'ahgd'); q.plan(x, x + 4, 0, 3.6, 0.06, K.planches, ton(un(r, ['#6d2a24', '#31503d', '#7b7f80']))); }
     if (d > 6) q.droite(l).plan(d / 2 - 2, d / 2 + 2, 0, 3.8, 0.04, K.uni, ton('#17191b'));
   }
   return H + h;
 }
-export function garage(M, L, D, S, niv, { bas, rue }) {
+export function garage(M, L, D, S, niv, { bas, rue, tv = NUL }) {
   const r = S.r, H = 2.55, bois = L * D < 14 && r() < 0.7, c = bois ? K.planches : S.mur, t = bois ? ton(un(r, ['#8a6f50', '#6f6a60', '#5b4632', '#8d9a86'])) : S.murT, n = L > 5.6 ? Math.round(L / 3) : 1;
   const V = { ...S, mur: c, murT: t, linteau: '', creux: 0.1, battants: null, caisson: false }, T = tour(M, L, D);
   mur(M, L, 0, H, niv < 1 ? [] : bois || !rue ? (L > 1.2 ? [{ a0: L / 2 - 0.45, a1: L / 2 + 0.45, y0: 0.08, y1: 2.05, g: 'p' }] : []) : rang(L, n, Math.min(2.45, (L / n) * 0.82), 0.03, 2.2, 0, { g: 'g' }), V, niv, 0, bas);
   for (const [q, l] of T.slice(1)) q.plan(0, l, 0, H, 0, c, t, 0.7);
   if (bas < -0.05) for (const [q, l] of T) q.plan(0, l, bas, 0.02, 0.01, K.beton, ton('#a8a49a'), 0.5, 0.8);
-  if (D < 8 && r() < 0.45) { const h = Math.min(1.6, D * 0.24); toit(M, L, D, H, h, V, Math.min(niv, 1), { ov: 0.2, g: 0.15 }); return H + h; }
+  if (D < 8 && r() < 0.45) { const h = Math.min(1.6, D * 0.24); toit(M, L, D, H, h, V, Math.min(niv, 1), { ov: tv.v ? 0.03 : 0.2, oa: tv.r ? 0.03 : 0.2, g: 0.15, pignonG: !tv.g, pignonD: !tv.d }); return H + h; }
   platToit(M, L, D, H);
   if (niv > 0) acrotere(M, L, D, H, '#8c9195', niv);
   return H;

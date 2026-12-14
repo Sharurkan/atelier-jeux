@@ -6,7 +6,7 @@ const SENS = ['ligne', 'ligne-retour'].map((nom) => {
   const L = JSON.parse(fs.readFileSync(`../assets/${nom}.json`)), b = fs.readFileSync(`../assets/${nom}.bin`), e = L.index.find((q) => q.name === 'buildings');
   const B = new Float32Array(b.buffer.slice(b.byteOffset + e.off, b.byteOffset + e.off + e.len * 4)), O = L.origin, { fe, fn } = L.rot, KX = Math.cos((O.lat * Math.PI) / 180) * 111320;
   const I = fs.readFileSync(`../assets/batiments${nom === 'ligne' ? '' : '-retour'}.bin`), G = new Map();
-  for (let i = 0; i < B.length / 8; i++) { const k = `${Math.floor(B[i * 8 + 1] / 60)},${Math.floor(B[i * 8 + 2] / 60)}`; if (!G.has(k)) G.set(k, []); G.get(k).push(i); }
+  for (let i = 0; i < B.length / 8; i++) { if (!B[i * 8 + 6]) continue; const k = `${Math.floor(B[i * 8 + 1] / 60)},${Math.floor(B[i * 8 + 2] / 60)}`; if (!G.has(k)) G.set(k, []); G.get(k).push(i); }
   return (la, lo) => {
     const E = (lo - O.lon) * KX - (O.e || 0), n = (la - O.lat) * 110540 - (O.n || 0), x = E * fn - n * fe, z = -(E * fe + n * fn);
     let m = 9, r = -1;

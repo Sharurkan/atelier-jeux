@@ -4,7 +4,7 @@
 import { THREE } from '@kit/three.js';
 import { flaques } from './ambiance.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { asphaltTexture, barrierTexture } from './textures.js';
+import { barrierTexture } from './textures.js';
 import { voiture, COULEURS, matiereVehicule } from './vehicules.js';
 
 export const TRACK2 = 4.5; // entraxe de la 2e voie : à droite (en Belgique, les trains roulent à gauche)
@@ -70,8 +70,6 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
   const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
   const vcMatMatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const embank = grass || new THREE.MeshStandardMaterial({ color: '#6f8a44', roughness: 1 });
-  const asphaltTex = asphaltTexture();
-  const asphalt = flaques(new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const rnd = seeded(opts.seed ?? 7);
 
   // ---------- Train croisé (voie 2, sens inverse) ----------
@@ -160,63 +158,19 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
 
   // ---------- Ouvrages : positions (passages à niveau, ponts) selon les gares ----------
   let crossings = [];
-  const reel = { routes: [], faits: [] }; // abords.js : passages où la vraie rue est dessinée, vrais ponts routiers
+  const reel = { croisements: [], faits: [] }; // abords.js : passages où la vraie rue est dessinée, vrais ponts routiers
   function layout(route) {
     crossings = [];
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }
     const st = route.allStations || route.stations;
     if (!st.length) return;
-    const r = seeded(1234 + Math.round(st[0].u));
     // passages à niveau réels (OpenStreetMap), même tout près des quais
-    for (const u of track.line.crossings) if (!track.line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4)) crossings.push({ u, ref: null, rue: reel.routes.some((v) => Math.abs(v - u) < 14) });
+    for (const u of track.line.crossings) if (!track.line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4)) { const cr = reel.croisements.find((c) => c.u === u); if (cr) crossings.push({ u, ref: null, cr }); }
     crossings.sort((p, q) => p.u - q.u);
-    for (const c of crossings) { c.cars = 1 + Math.floor(r() * 3); if (c.rue) c.cars = Math.min(c.cars, 2); }
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }
   }
 
-  // Ruban de route perpendiculaire à la voie, en coordonnées monde. y(s) donné par la fonction hy.
-  function roadStrip(mesh, u, s0, s1, width, hy, ds = 4) {
-    track.frame(u, F);
-    const n = Math.ceil((s1 - s0) / ds) + 1;
-    const pos = new Float32Array(n * 2 * 3);
-    const uv = new Float32Array(n * 2 * 2);
-    const idx = [];
-    for (let i = 0; i < n; i++) {
-      const s = s0 + ((s1 - s0) * i) / (n - 1);
-      for (let k = 0; k < 2; k++) {
-        const t = (k ? 1 : -1) * width * 0.5;
-        const x = F.x + F.rx * s + F.fx * t;
-        const z = F.z + F.rz * s + F.fz * t;
-        const j = (i * 2 + k) * 3;
-        pos[j] = x;
-        pos[j + 1] = hy(s, x, z);
-        pos[j + 2] = z;
-        uv[(i * 2 + k) * 2] = k;
-        uv[(i * 2 + k) * 2 + 1] = s / 12;
-      }
-      if (i < n - 1) {
-        const a = i * 2;
-        idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    // face vers le haut quel que soit le sens de balayage
-    if (g.attributes.normal.array[1] < 0) {
-      for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
-      g.setIndex(idx);
-      g.computeVertexNormals();
-    }
-    mesh.geometry.dispose();
-    mesh.geometry = g;
-  }
-  const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
-
   // ---------- Passages à niveau (pool de 2) ----------
-  const ROAD_W = 6;
   const armGeo = new THREE.BoxGeometry(0.12, 0.12, 4.4).translate(0, 0, 2.3);
   const armMat = new THREE.MeshStandardMaterial({ map: barrierTexture(), roughness: 0.5 });
   {
@@ -225,83 +179,39 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
     const p = armGeo.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getZ(i) - 0.1) / 4.4, 0.5);
   }
-  // supports (repère local : x = latéral, z = -avant), une approche = poteau + croix + feux + coffret
-  function approachParts(s, t, face) {
-    const z = -t;
+  // une approche, repère local : x = le long de la rue, vers l'extérieur ; z = la gauche du conducteur qui arrive ; origine = poteau, à sa droite
+  const PIED = 0.5; // m : la barrière est un peu plus loin de la rue que le poteau
+  const lampDisc = (y, z) => new THREE.CircleGeometry(0.11, 12).rotateY(Math.PI / 2).translate(0.19, y, z);
+  const staticCrossGeo = (() => {
     const parts = [
-      cyl(0.07, 0.08, 3.4, s, 1.1, z, '#d9d9d6'),
-      box(0.25, 0.45, 0.25, s, 2.9, z, '#1b1d1f'),
-      box(0.5, 0.8, 0.5, s + face * 0.6, -0.1, z - Math.sign(t) * 0.9, '#c9c9c4'), // socle barrière
-      box(0.3, 0.6, 0.3, s + face * 0.6, 0.55, z - Math.sign(t) * 0.9, '#d42a22'),
+      cyl(0.07, 0.08, 4.2, 0, 1.5, 0, '#d9d9d6'),
+      box(0.5, 1.2, 0.5, 0.6, -0.3, -PIED, '#c9c9c4'), // socle barrière
+      box(0.3, 0.6, 0.3, 0.6, 0.55, -PIED, '#d42a22'),
     ];
-    // croix de Saint-André, face à la route
-    for (const a of [Math.PI / 4, -Math.PI / 4]) {
-      parts.push(box(0.04, 0.2, 1.3, s + face * 0.06, 3.4, z, '#d42a22', a));
-      parts.push(box(0.05, 0.13, 1.2, s + face * 0.07, 3.4, z, '#f4f4f1', a));
-    }
-    // visières des feux
-    for (const dz of [-0.3, 0.3]) parts.push(box(0.12, 0.34, 0.34, s + face * 0.12, 2.3, z + dz, '#111'));
-    parts.push(box(0.06, 0.4, 1.0, s + face * 0.04, 2.3, z, '#111'));
-    return parts;
-  }
-  const lampGeoA = [];
-  const lampGeoB = [];
-  function lampDisc(s, y, z, face) {
-    const g = new THREE.CircleGeometry(0.11, 12).rotateY(face > 0 ? Math.PI / 2 : -Math.PI / 2);
-    g.translate(s + face * 0.19, y, z);
-    return g;
-  }
-  const APPROACH = [
-    { s: -SIDE2 * 5.6, t: 3.9, face: -SIDE2 },
-    { s: TRACK2 + SIDE2 * 5.6, t: -3.9, face: SIDE2 },
-  ];
-  for (const A of APPROACH) {
-    lampGeoA.push(lampDisc(A.s, 2.3, -A.t - 0.3, A.face));
-    lampGeoB.push(lampDisc(A.s, 2.3, -A.t + 0.3, A.face));
-  }
-  const staticCrossGeo = merge(APPROACH.flatMap((A) => approachParts(A.s, A.t, A.face)));
-  const lampA = mergeGeometries(lampGeoA);
-  const lampB = mergeGeometries(lampGeoB);
+    for (const a of [Math.PI / 4, -Math.PI / 4]) parts.push(box(0.04, 0.2, 1.3, 0.1, 3.3, 0, '#d42a22', a), box(0.05, 0.13, 1.2, 0.11, 3.3, 0, '#f4f4f1', a)); // croix de Saint-André, face à la route
+    for (const dz of [-0.3, 0.3]) parts.push(box(0.12, 0.34, 0.34, 0.12, 2.3, dz, '#111')); // visières des feux
+    parts.push(box(0.06, 0.4, 1, 0.04, 2.3, 0, '#111'));
+    return merge(parts);
+  })();
+  const lampA = lampDisc(2.3, -0.3), lampB = lampDisc(2.3, 0.3);
   const crossPool = Array.from({ length: 4 }, () => {
     const group = new THREE.Group();
-    const local = new THREE.Group(); // suit le repère de la voie
-    const stat = new THREE.Mesh(staticCrossGeo, vcMatMatte);
     const la = new THREE.MeshBasicMaterial({ color: '#2a0606' });
     const lb = new THREE.MeshBasicMaterial({ color: '#2a0606' });
-    local.add(stat, new THREE.Mesh(lampA, la), new THREE.Mesh(lampB, lb));
-    const arms = APPROACH.map((A) => {
-      const pivot = new THREE.Group();
-      pivot.rotation.order = 'YXZ';
-      pivot.position.set(A.s + A.face * 0.6, 0.95, -A.t - Math.sign(A.t) * 0.9);
-      pivot.rotation.y = A.t < 0 ? Math.PI : 0; // la lisse part vers le milieu de la route
-      pivot.add(new THREE.Mesh(armGeo, armMat));
-      local.add(pivot);
-      return pivot;
+    const cotes = [1, -1].map(() => {
+      const g = new THREE.Group(), lisse = new THREE.Group();
+      lisse.rotation.order = 'YXZ';
+      lisse.position.set(0.6, 0.95, -PIED);
+      lisse.add(new THREE.Mesh(armGeo, armMat));
+      g.add(new THREE.Mesh(staticCrossGeo, vcMatMatte), new THREE.Mesh(lampA, la), new THREE.Mesh(lampB, lb), lisse);
+      group.add(g);
+      return g;
     });
-    const road = new THREE.Mesh(new THREE.BufferGeometry(), asphalt);
-    road.receiveShadow = true;
-    group.add(local, road);
+    const arms = cotes.map((g) => g.children[3]);
     group.visible = false;
     scene.add(group);
-    return { group, local, la, lb, arms, road, ref: null, k: 0, blink: 0 };
+    return { group, cotes, la, lb, arms, ref: null, k: 0, blink: 0 };
   });
-  function crossingY(s, x, z) {
-    const a = Math.abs(s - TRACK2 / 2);
-    const gh = groundHeight(x, z) + 0.22;
-    return a < 6.5 ? 0.715 : lerp(0.715, gh, (a - 6.5) / 9);
-  }
-
-  // Voitures : à l'arrêt devant les barrières + garées dans les villages (world les ajoute)
-  const carGeo = carGeometry(opts.low);
-  const carMat = matiereVehicule();
-  carGeo.setAttribute('tour', new THREE.InstancedBufferAttribute(new Float32Array(8), 1));
-  const crossCars = new THREE.InstancedMesh(carGeo, carMat, 8);
-  crossCars.frustumCulled = false;
-  crossCars.count = 0;
-  crossCars.userData.roulant = true;
-  scene.add(crossCars);
-  for (let i = 0; i < 8; i++) crossCars.setColorAt(i, tmpC.set(CAR_COLORS[i % CAR_COLORS.length]));
-
   const DECK_Y = 8.3; // dessus des ponts routiers réels (abords.js) : le dessous passe au-dessus de la caténaire
 
   // ---------- Éoliennes (parcs au loin) ----------
@@ -377,11 +287,13 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
     }
   }
   function setupCrossing(view, c) {
-    track.frame(c.u, F);
-    view.local.position.set(F.x, 0, F.z);
-    view.local.rotation.set(0, F.yaw, 0);
-    view.road.visible = !c.rue;
-    if (!c.rue) roadStrip(view.road, c.u, -150, 150, ROAD_W, crossingY, 3);
+    const cr = c.cr;
+    [0, 1].forEach((i) => { // barrière et feux de chaque côté, à droite du conducteur qui arrive
+      const { o: O, x: X, z: Z } = cr.cotes[i], x = X + O[1] * cr.bout, z = Z - O[0] * cr.bout, g = view.cotes[i];
+      g.position.set(x, Math.max(cr.y(x, z) ?? -1e9, groundHeight(x, z)) - 0.08, z);
+      g.rotation.y = Math.atan2(-O[1], O[0]);
+      view.arms[i].scale.z = (cr.bout + PIED - cr.cotes[i].dedans) / 4.4;
+    });
     view.k = 0;
   }
 
@@ -402,7 +314,6 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
     }
     assign(crossPool, crossings, camU, setupCrossing);
     // passages à niveau : fermés quand un train approche (le nôtre ou celui d'en face)
-    let nc = 0;
     for (const v of crossPool) {
       if (!v.ref) continue;
       const c = v.ref;
@@ -426,32 +337,8 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
       const a = Math.min(1, Math.max(0, (v.k - 0.35) / 0.65));
       const ease = a * a * (3 - 2 * a);
       for (const p of v.arms) p.rotation.x = -Math.PI / 2 * (1 - ease);
-      // voitures en attente : une file de chaque côté pendant la fermeture
-      if (v.k > 0.3 && !c.rue) { // vraie rue : les voitures de abords.js s'arrêtent d'elles-mêmes
-        track.frame(c.u, F);
-        for (const A of APPROACH) {
-          const side = A.face;
-          for (let i = 0; i < c.cars && nc < 8; i++) {
-            const s = A.s + side * (5 + i * 6.2);
-            const t = side * 1.6; // voie de droite de la route
-            const x = F.x + F.rx * s + F.fx * t;
-            const z = F.z + F.rz * s + F.fz * t;
-            tmpQ.setFromAxisAngle(UP, F.yaw + (side > 0 ? Math.PI : 0));
-            tmpM.compose(tmpP.set(x, crossingY(s, x, z) - 0.02, z), tmpQ, tmpS.set(1, 1, 1));
-            crossCars.setMatrixAt(nc++, tmpM);
-          }
-        }
-      }
     }
-    crossCars.count = nc;
-    if (nc) crossCars.instanceMatrix.needsUpdate = true;
     updateTurbines(camU, time);
-  }
-
-  // Zones sans arbres ni maisons (routes) : renvoie vrai si (u, latéral) est sur une route
-  function onRoad(u) {
-    for (const c of crossings) if (!c.rue && Math.abs(u - c.u) < 9) return true;
-    return false;
   }
 
   // Passage à niveau le plus proche devant (m), pour la sonnerie
@@ -467,5 +354,5 @@ export function createDecor({ ambiance, scene, track, groundHeight, grass, opts 
   // fermeture (0 à 1) du passage à niveau à l'abscisse u
   const ferme = (u) => { for (const v of crossPool) if (v.ref && Math.abs(v.ref.u - u) < 14) return v.k; return 0; };
   const reels = (o) => { Object.assign(reel, o); if (lastRoute) layout(lastRoute); };
-  return { reels, ferme, yPassage: (s, gh) => { const a = Math.abs(s - TRACK2 / 2); return a < 6.5 ? 0.715 : lerp(0.715, gh, (a - 6.5) / 9); }, hautPont: DECK_Y, talus: embank, update, onRoad, nextCrossing, traffic, list: (k) => (k === 'pont' ? reel.faits.map((u) => ({ u })) : crossings), layout: (r) => { lastRoute = r; layout(r); }, ZERO };
+  return { reels, ferme, hautPont: DECK_Y, talus: embank, update, nextCrossing, traffic, list: (k) => (k === 'pont' ? reel.faits.map((u) => ({ u })) : crossings), layout: (r) => { lastRoute = r; layout(r); }, ZERO };
 }

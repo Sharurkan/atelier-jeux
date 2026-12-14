@@ -24,13 +24,14 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, low 
   const maisons = new Set(); // cases de 5 m prises par un bâtiment, près de la ligne
   const B = line.arr.buildings;
   for (let i = 0; i < B.length; i += 8) {
+    if (!B[i + 6]) continue;
     track.locate(B[i + 1], B[i + 2], F);
     if (Math.abs(F.lat) > 45) continue;
     const r = Math.hypot(B[i + 3], B[i + 4]) / 2 + 1.5;
     for (let a = -r; a <= r; a += 4) for (let b = -r; b <= r; b += 4) if (a * a + b * b <= r * r) maisons.add(`${Math.round((B[i + 1] + a) / 5)},${Math.round((B[i + 2] + b) / 5)}`);
   }
   const quaiA = (u, m) => line.quais.some((q) => u > q.pts[0][0] - m && u < q.pts[q.pts.length - 1][0] + m);
-  const passage = (u, m) => line.crossings.some((c) => Math.abs(c - u) < m);
+  const passage = (u, m) => line.crossings.some((c) => { const p = abords.passages?.liste.find((q) => q.u === c); return p ? Math.abs(c + p.ecart - u) < m - 4 + (p.h + p.tr + 1 + 7 * Math.abs(p.sin)) / p.cos : Math.abs(c - u) < m; }); // rue de biais : place libre plus longue
   const bords = (u) => { let a = 0, b = 0; for (const l of voies.coupe(u)) { if (l < a && l > -40) a = l; if (l > b && l < 40) b = l; } return [a, b]; }; // voies extrêmes
   function libre(u, l, r = 5.5) {
     track.frame(u, F);
