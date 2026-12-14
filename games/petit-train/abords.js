@@ -519,7 +519,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         // trottoirs habités : voitures garées à cheval, poubelles, bacs, armoires techniques
         if (tr && Y[i] === null && Y[i - 1] === null && loin(q[0], q[1], 13) && q[2] - p[2] > 2) {
           const v = rnd(), c = Math.atan2(-(q[1] - p[1]), q[0] - p[0]), [x, z] = bord(i, (h + 0.25) * (r.coteGare ||= rnd() < 0.5 ? 1 : -1)), [a, b] = bord(i, (h + tr - 0.45) * -r.coteGare);
-          if (v < 0.34 && r.w > 4.5 && q[2] - (r.garee || 0) > 6 && !pris(x, z, 2.6) && !surBat(x, z, 3) && placeLibre(x, z, c)) { r.garee = q[2]; garees.push([x, z, c + (r.coteGare > 0 ? 0 : Math.PI), rnd(), rnd(), H.trottoir - 0.04]); }
+          if (v < 0.34 && r.w > 4.5 && q[2] - (r.garee || 0) > 6 && !pris(x, z, 3.5) && !surBat(x, z, 3) && placeLibre(x, z, c)) { r.garee = q[2]; garees.push([x, z, c + (r.coteGare > 0 ? 0 : Math.PI), rnd(), rnd(), H.trottoir - 0.04]); }
           if (!pris(a, b, 1.5) && !surBat(a, b, 1) && auBord(a, b, r) > 0.8) { const w = rnd(); if (w < 0.035) add(G.poubelle, a, b, c); else if (w < 0.055) add(G.armoire, a, b, c + (r.coteGare > 0 ? 0 : Math.PI)); else if (w < 0.08 && r.t !== 'residential') add(G.bac, a, b, c); }
         }
       }
