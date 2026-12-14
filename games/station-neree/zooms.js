@@ -6,15 +6,17 @@ import {
   P, ctx, rr, rond, ovale, ligne, courbe, txt, bloc, couper, pieuvre, TENUES, icone, objet, signe, bouton, etoile, halo, titre,
 } from './dessin.js';
 import { horloge } from './lieux.js';
+import { EQUIPAGE } from './partie2.js';
+import { humain } from './personnages.js';
 
-const L = 500;
+export const L = 500;
 const TOUR = Math.PI * 2;
-const tete = (s, col = P.secondary) => txt(s, L / 2, 46, { t: 29, al: 'center', col, bord: 6 });
-const lire = (g, doc) => g.ouvrir('doc', { doc });
+export const tete = (s, col = P.secondary) => txt(s, L / 2, 46, { t: 29, al: 'center', col, bord: 6 });
+export const lire = (g, doc) => g.ouvrir('doc', { doc });
 // Bouton : le même rectangle sert au dessin et au toucher.
-const BT = (id, x, y, w, h, s, o = {}) => ({ id, x, y, w, h, s, o });
-const dess = (g, b) => bouton(b.x, b.y, b.w, b.h, b.s, { ...b.o, appui: g.appui === b.id });
-const zone = (add, b, fn) => add(b.id, b.x, b.y, b.w, b.h, b.s, fn);
+export const BT = (id, x, y, w, h, s, o = {}) => ({ id, x, y, w, h, s, o });
+export const dess = (g, b) => bouton(b.x, b.y, b.w, b.h, b.s, { ...b.o, appui: g.appui === b.id });
+export const zone = (add, b, fn) => add(b.id, b.x, b.y, b.w, b.h, b.s, fn);
 
 // ---------- Réparation : réseau de tuyaux à relier ----------
 const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // haut, droite, bas, gauche
@@ -126,10 +128,12 @@ const B = {
   indice: BT('indice', 80, 0, 340, 66, ''),
   son: BT('sonmenu', 90, 100, 320, 62, ''),
   reset: BT('reset', 90, 182, 320, 62, ''),
+  autreCarte: BT('autrecarte', 90, 540, 320, 60, '', { col: 'mauve', t: 20 }),
+  page: BT('page', 100, 600, 300, 54, '', { col: 'mauve', t: 19 }),
   fin: BT('finok', 110, 500, 280, 66, 'Continuer'),
 };
 const couleur = (b) => ({ ...b, o: { ...b.o, col: P[b.o.col] || b.o.col } });
-const D = (g, b, plus = {}) => dess(g, { ...couleur(b), ...plus, o: { ...couleur(b).o, ...(plus.o || {}) } });
+export const D = (g, b, plus = {}) => dess(g, { ...couleur(b), ...plus, o: { ...couleur(b).o, ...(plus.o || {}) } });
 
 // ---------- Les fenêtres ----------
 const hauteurDoc = (g, z) => Math.max(330, Math.min(720, couper(g.doc(z.doc)[1], 410, 21).reduce((n, l) => n + 21 * 1.35 * (l ? 1 : 0.55), 0) + 130));
@@ -137,9 +141,14 @@ const casesVente = (g) => Object.entries(g.S.butin).filter(([, n]) => n > 0);
 const casesRepare = (g) => casesVente(g).filter(([id]) => id.endsWith('*'));
 const posCase = (i, y0 = 92) => [28 + (i % 3) * 151, y0 + Math.floor(i / 3) * 116, 142, 106];
 const posGrille = (r) => { const s = taille(r); return [(L - s * r.w) / 2, 96, s]; };
-const hautPiece = (z) => (z.nom === 'atelier' ? 590 : z.nom === 'aquarium' ? 640 : 480);
+const hautPiece = (z) => (z.nom === 'atelier' || z.nom === 'dortoir' ? 590 : z.nom === 'aquarium' ? 640 : 480);
 const posObjet = (i) => [40 + (i % 4) * 108, 300 + Math.floor(i / 4) * 104, 96, 94];
-const docsConnus = (g) => g.S.carnet;
+const docsConnus = (g) => [...g.S.carnet].reverse();
+const pageDocs = (g, z) => docsConnus(g).slice((z.page || 0) * 7, (z.page || 0) * 7 + 7);
+const lieuxDe = (z) => Object.entries(LIEUX).filter(([, l]) => (l.ch || 1) === (z.ch || 1));
+const FERME = { epave: '', grotte: 'Trop sombre. Il faut la lampe du labo.', module: 'Trop profond. Il faut un scaphandre.', ville: 'Le hangar doit réparer le Nautile.', theatre: 'Trop sombre. Il faut des phares.', puits: 'Trop profond. Il faut un treuil.' };
+const haut = (s, w, t) => couper(s, w, t).reduce((n, l) => n + t * 1.35 * (l ? 1 : 0.55), 0);
+const hautIndices = (g) => 132 + haut(g.objectif()[1], 420, 22) + g.indices().lus.reduce((n, s) => n + haut(s, 394, 20) + 12, 0);
 
 export const ZOOMS = {
   doc: {
@@ -166,7 +175,7 @@ export const ZOOMS = {
       pieuvre(250, 234, 2.35 * g.irisE.scale, { col: s ? P[COULEURS[s[0]]] : P.primary, n: s ? s[1] : 0, t, chapeau: 'noeud', regard: [0, Math.sin(t) * 0.3], parle: s && t % 0.5 < 0.25 ? 1 : 0 });
       const x0 = 250 - (ph.length - 1) * 48;
       ph.forEach(([c, n], i) => signe(P[COULEURS[c]], n, x0 + i * 96, 452, i === k ? 41 : 35, { contour: i === k ? P.creme : P.encre, lw: i === k ? 5 : 4 }));
-      txt(g.S.resolu.vannes ? (g.S.resolu.maths && !g.S.resolu.radio ? 'Elle insiste sur un seul signe.' : 'Rouge, bleu, jaune... comme sur la carte ?') : 'Sa peau change. Elle te dicte quelque chose !', 250, 522, { t: 20, al: 'center' });
+      txt(g.S.faits.chaine && !g.S.resolu.anneaux ? 'Trois signes. Comme trois anneaux ?' : g.S.resolu.vannes ? (g.S.resolu.maths && !g.S.resolu.radio ? 'Elle insiste sur un seul signe.' : 'Rouge, bleu, jaune... comme sur la carte ?') : 'Sa peau change. Elle te dicte quelque chose !', 250, 522, { t: 20, al: 'center' });
     },
     zones(g, add) { add('calin', 120, 90, 260, 300, 'Câlin', () => g.calin()); },
   },
@@ -274,8 +283,8 @@ export const ZOOMS = {
       const m = g.memo.maths;
       tete('Professeur Encre', P.mauve);
       pieuvre(96, 128, 0.82, { col: P.violet, chapeau: 'lunettes', t: g.temps, regard: [0.6, 0.6] });
-      txt('Il écrit sur la vitre...', 176, 108, { t: 20 });
-      txt('puis il te regarde.', 176, 138, { t: 20 });
+      txt('Chaque motif est un nombre.', 176, 108, { t: 19 });
+      txt('Chaque signe, un calcul.', 176, 138, { t: 19 });
       for (let i = 0; i < 3; i++) { rond(188 + i * 32, 168, 10, i < m.n ? P.lueur : P.encre, { lw: 3.5 }); }
       rr(26, 196, 448, 190, 10, P.encre, { lw: 4, encre: P.bois });
       EXEMPLES.forEach(([a, op, b, r], i) => {
@@ -349,6 +358,11 @@ export const ZOOMS = {
       }
       const h = hautPiece(z);
       if (z.nom === 'atelier') { D(g, B.reparer, { y: 402, o: { actif: n > 0 } }); D(g, B.assembler, { y: 402, o: { actif: n > 0 } }); }
+      if (z.nom === 'dortoir') {
+        const la = g.equipe();
+        if (!la.length) bloc("Tout l'équipage est encore à Octopolis. Aide-les, et ils reviendront.", 40, 372, 420, { t: 19, col: P.mauve });
+        la.forEach((q, i) => { const ok = g.logesEquipe().includes(q); ctx().globalAlpha = ok ? 1 : 0.45; humain(q, 74 + i * 88, 392, 0.62, { t: g.temps + i, coucou: ok && i % 2 === 0, humeur: ok ? 'content' : 'triste' }); ctx().globalAlpha = 1; txt(EQUIPAGE[q].nom, 74 + i * 88, 456, { t: 17, al: 'center', col: ok ? P.lueur : P.mauve }); });
+      }
       if (z.nom === 'aquarium') {
         if (!g.S.pieuvres.length) bloc("Personne pour l'instant. Des pieuvres attendent peut-être de l'aide, dehors.", 40, 360, 420, { t: 19, col: P.mauve });
         g.S.pieuvres.forEach((p, i) => {
@@ -362,7 +376,7 @@ export const ZOOMS = {
       if (n < 3) {
         const c = g.cout(z.nom);
         const manque = g.manque(z.nom);
-        D(g, B.ameliorer, { y: h - 96, s: manque ? 'Cristal de glace requis' : `Travaux : ${c} perles`, o: { actif: g.S.perles >= c && !manque, ico: 'perle' } });
+        D(g, B.ameliorer, { y: h - 96, s: manque || `Travaux : ${c} perles`, o: { actif: g.S.perles >= c && !manque, ico: 'perle' } });
       } else txt('Pièce terminée !', L / 2, h - 60, { t: 25, al: 'center', col: P.secondary, bord: 5 });
     },
     zones(g, add, z) {
@@ -457,7 +471,7 @@ export const ZOOMS = {
   },
 
   vente: {
-    h: (g) => 204 + 116 * Math.min(4, Math.max(3, Math.ceil(casesVente(g).length / 3))),
+    h: (g) => 204 + 116 * Math.min(5, Math.max(3, Math.ceil(casesVente(g).length / 3))),
     dessine(g) {
       tete('Le tube de vente');
       const la = casesVente(g);
@@ -467,7 +481,7 @@ export const ZOOMS = {
         bloc('Ton sac est vide. Pars plonger et ramasse tout ce qui brille !', 60, 420, 380, { t: 22 });
         return;
       }
-      la.slice(0, 12).forEach(([id, n], i) => {
+      la.slice(0, 15).forEach(([id, n], i) => {
         const [x, y, w, h] = posCase(i, 98);
         rr(x, y, w, h, 12, g.appui === `v${id}` ? P.mauve : P.metal2, { lw: 4 });
         objet(id, x + 42, y + 42, 1.15);
@@ -478,61 +492,68 @@ export const ZOOMS = {
       D(g, B.toutVendre, { s: 'Tout vendre, sauf cassé', y: ZOOMS.vente.h(g) - 88, o: { actif: la.some(([id]) => !id.endsWith('*')) } });
     },
     zones(g, add) {
-      casesVente(g).slice(0, 12).forEach(([id], i) => add(`v${id}`, ...posCase(i, 98), BUTIN[id.replace('*', '')].nom, () => g.vendre(id, 1, i)));
+      casesVente(g).slice(0, 15).forEach(([id], i) => add(`v${id}`, ...posCase(i, 98), BUTIN[id.replace('*', '')].nom, () => g.vendre(id, 1, i)));
       if (casesVente(g).length) zone(add, { ...B.toutVendre, y: ZOOMS.vente.h(g) - 88 }, () => g.toutVendre());
     },
   },
 
-  carte: {
-    h: () => 560,
-    dessine(g) {
+  carte: { // ch : 1 autour de la station, 2 avec le Nautile
+    h: (g) => (g.chapitre2() ? 630 : 560),
+    dessine(g, z) {
       tete('Où plonger ?');
-      Object.entries(LIEUX).forEach(([id, l], i) => {
+      lieuxDe(z).forEach(([id, l], i) => {
         const y = 88 + i * 148;
         const ok = g.ouvert(id);
         rr(30, y, 440, 130, 18, g.appui === `va${id}` ? P.mauve : ok ? P.sarcelle : P.metal2, { vers: P.bg, y0: y, y1: y + 170, lw: 5 });
         if (ok) signe(P[l.couleur], Math.min(5, g.nbTrouvailles(id)), 92, y + 65, 40);
         else { rond(92, y + 65, 40, P.encre, { lw: 4, encre: P[l.couleur] }); txt('?', 92, y + 68, { t: 44, al: 'center', col: P[l.couleur] }); }
         txt(l.nom, 152, y + 46, { t: 23 });
-        txt(ok ? 'En route !' : { grotte: 'Trop sombre. Il faut la lampe du labo.', module: 'Trop profond. Il faut un scaphandre.', epave: '' }[id], 152, y + 84, { t: 17, gras: false, col: ok ? P.lueur : P.mauve });
+        txt(ok ? 'En route !' : FERME[id], 152, y + 84, { t: 17, gras: false, col: ok ? P.lueur : P.mauve });
       });
+      if (g.chapitre2()) D(g, B.autreCarte, { s: z.ch === 2 ? 'Autour de la station' : 'Vers Octopolis' });
     },
-    zones(g, add) {
-      Object.entries(LIEUX).forEach(([id, l], i) => add(`va${id}`, 30, 88 + i * 148, 440, 130, l.nom, () => {
+    zones(g, add, z) {
+      lieuxDe(z).forEach(([id, l], i) => add(`va${id}`, 30, 88 + i * 148, 440, 130, l.nom, () => {
         if (g.ouvert(id)) g.aller(l.vues[0]);
-        else { g.dire(id === 'grotte' ? 'Le labo peut fabriquer une lampe.' : 'Le labo, niveau 2, fabrique un scaphandre.'); g.son('non'); }
+        else { g.dire(FERME[id]); g.son('non'); }
       }));
+      if (g.chapitre2()) zone(add, B.autreCarte, () => { z.ch = z.ch === 2 ? 1 : 2; g.son('ouvre'); });
     },
   },
 
   indice: {
-    h: () => 560,
-    dessine(g) {
+    h: (g) => Math.max(560, hautIndices(g) + 110),
+    dessine(g, z) {
       const h = g.indices();
       tete("Besoin d'aide ?");
       txt('À faire', 40, 92, { t: 18, col: P.mauve });
       let y = 118 + bloc(g.objectif()[1], 40, 118, 420, { t: 22, gras: true, col: P.lueur }) + 14;
       h.lus.forEach((s) => { ovale(48, y, 6, 6, P.secondary, { lw: 2.5 }); y += bloc(s, 66, y, 394, { t: 20 }) + 12; });
-      if (h.n < 3) D(g, B.indice, { y: 468, s: h.prix ? `Indice : ${h.prix} perles` : 'Indice gratuit', o: { actif: g.S.perles >= h.prix, ico: 'ampoule' } });
-      else txt('Tu sais tout !', L / 2, 500, { t: 22, al: 'center', col: P.secondary });
+      const bas = ZOOMS.indice.h(g, z) - 92;
+      if (h.n < 3) D(g, B.indice, { y: bas, s: h.prix ? `Indice : ${h.prix} perles` : 'Indice gratuit', o: { actif: g.S.perles >= h.prix, ico: 'ampoule' } });
+      else txt('Tu sais tout !', L / 2, bas + 40, { t: 22, al: 'center', col: P.secondary });
     },
-    zones(g, add) { if (g.indices().n < 3) add('indice', 80, 468, 340, 66, 'Indice', () => { if (g.acheterIndice()) g.son('indice'); else { g.son('non'); g.dire('Pas assez de perles. Va vendre des trouvailles !'); } }); },
+    zones(g, add, z) { if (g.indices().n < 3) add('indice', 80, ZOOMS.indice.h(g, z) - 92, 340, 66, 'Indice', () => { if (g.acheterIndice()) g.son('indice'); else { g.son('non'); g.dire('Pas assez de perles. Va vendre des trouvailles !'); } }); },
   },
 
-  carnet: {
-    h: () => 660,
-    dessine(g) {
+  carnet: { // 7 notes par page, les plus récentes d'abord
+    h: () => 680,
+    dessine(g, z) {
       tete('Carnet');
       txt('À faire', 40, 90, { t: 18, col: P.mauve });
       bloc(g.objectif()[1], 40, 116, 420, { t: 21, gras: true, col: P.lueur });
       if (!docsConnus(g).length) txt('Aucune note trouvée.', 40, 190, { t: 20 });
-      docsConnus(g).forEach((d, i) => {
+      pageDocs(g, z).forEach((d, i) => {
         const y = 166 + i * 60;
         rr(34, y, 432, 52, 10, g.appui === `d${d}` ? P.secondary : P.creme, { lw: 4 });
         txt(g.doc(d)[0], 56, y + 27, { t: 20, col: P.encre });
       });
+      if (docsConnus(g).length > 7) D(g, B.page, { s: z.page ? 'Notes récentes' : 'Notes plus anciennes' });
     },
-    zones(g, add) { docsConnus(g).forEach((d, i) => add(`d${d}`, 34, 166 + i * 60, 432, 56, 'Lire', () => lire(g, d))); },
+    zones(g, add, z) {
+      pageDocs(g, z).forEach((d, i) => add(`d${d}`, 34, 166 + i * 60, 432, 56, 'Lire', () => lire(g, d)));
+      if (docsConnus(g).length > 7) zone(add, B.page, () => { const n = Math.ceil(docsConnus(g).length / 7); z.page = ((z.page || 0) + 1) % n; g.son('ouvre'); });
+    },
   },
 
   menu: {

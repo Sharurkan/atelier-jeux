@@ -31,7 +31,7 @@ La **couleur** dit de quoi on parle, le **motif** est un nombre : uni 0, points 
 | 6 | Grotte, salle | 7 méduses à allumer | Chacune change ses deux voisines |
 | 7 | Module 7, couloir | Calcul du Professeur | Déduire 3 opérations : plus, moins, plus grand |
 | 8 | Module 7, contrôle | Fréquence radio | Cloche, fresque, équipage, Iris |
-| + | Atelier | Réparer un objet | Réseau de tuyaux tiré au sort, sans fin |
+| + | Atelier | Réparer un objet | 4 mini-jeux, jamais deux fois le même de suite : tuyaux, morceaux à échanger, mélodie à refaire, vis au bon moment |
 
 ## Pièces (3 niveaux)
 Atelier (réparer, vendre plus cher), Serre (revenu), Labo (lampe, scaphandre, sonar), Aquarium (places pour les pieuvres), Chambre (bonus de revenu).
@@ -41,6 +41,24 @@ Iris (guide), Boulon (répare tout seul), Lichen (double la serre), Professeur E
 
 ## Mystère
 L'équipage n'a pas disparu : les pieuvres l'ont invité dans leur ville, tout en bas. L'acheteur mystère du tube, c'est lui.
+
+## Chapitre 2 : le Fantôme d'Octopolis
+Une trappe s'ouvre sous la station : aile basse (Hangar, Cuisine, Salon de musique, Dortoir) et un sous-marin, le Nautile. À Octopolis, un fantôme vole les lanternes. C'est Pépin, un tout petit kraken qui a peur du noir.
+
+| # | Lieu | Énigme | Où est la réponse |
+|---|---|---|---|
+| 1 | Place | Numéro de Maren | Les pieuvres comptent par 6 (croquis de Sacha + panneau) |
+| 2 | Marché | Bidons d'huile | Transvaser pour avoir la quantité exacte |
+| 3 | Marché | Fausse perle parmi 9 | 2 pesées ; la chance n'aide pas |
+| 4 | Théâtre | Affiche déchirée | Taquin 3 x 3 |
+| 5 | Théâtre, scène | Fin de la mélodie | Chaque ligne est décalée du même nombre |
+| 6 | Place | Qui était où, avec quoi | Témoignages (solution unique garantie) |
+| 7 | Puits | Trois anneaux liés | Iris donne les signes |
+| 8 | Nid | Lanternes, d'un seul trait | 3 grilles, au toucher ou en glissant |
+
+- Objets réutilisés : bouchon (baril d'Abel), cuillère (baguette du Maestro), pince (chaîne du puits).
+- Hangar 1, 2, 3 : ouvre la ville, le théâtre, le puits. Cuisine : revenu. Musique : prix de vente. Dortoir : places pour l'équipage, qui rapporte.
+- Une partie du chapitre 1 déjà commencée ou finie continue sans rien perdre.
 
 ## Direction artistique
 - Style en 3 mots : sombre, rond, mystérieux.
@@ -60,11 +78,11 @@ L'équipage n'a pas disparu : les pieuvres l'ont invité dans leur ville, tout e
 ## Technique
 - Portrait 540 de large, hauteur 960 à 1180 selon l'écran. Aucun fichier image ni son : tout est dessiné et synthétisé.
 - Décor fixe peint une fois dans un calque, repeint seulement quand il change.
-- Fichiers : `partie.js` (état, économie, énigmes, textes), `dessin.js` (formes, pieuvres, icônes), `base.js` (station), `lieux.js` (6 écrans), `zooms.js` (fenêtres), `main.js` (réglages, actions, interface).
-- Tests : `node games/station-neree/outils/partie.mjs 1,2,3` joue la partie entière ; `outils/planche.mjs` met plusieurs écrans côte à côte (`?etape=0..4&vue=...&zoom=...`).
+- Fichiers : `partie.js` (état, économie, énigmes, textes), `dessin.js` (formes, pieuvres, icônes), `base.js` (station), `lieux.js` (6 écrans), `zooms.js` (fenêtres), `main.js` (réglages, actions, interface). Chapitre 2 : `partie2.js` (énigmes, textes), `ville.js` (6 écrans), `personnages.js`, `aile.js` (aile basse), `zooms2.js` (fenêtres et réparations), `actions2.js`.
+- Tests : `node games/station-neree/outils/partie.mjs 1,2,3` joue les deux chapitres en entier (`SITE=https://...` pour la version en ligne) ; `outils/planche.mjs` met plusieurs écrans côte à côte (`?etape=0..9&aile=1&vue=...&zoom=...`).
 
-## Hors périmètre (v1)
-- Chapitre 2 (la ville des pieuvres, retour de l'équipage), décoration libre, musique.
+## Hors périmètre
+- Décoration libre, vraie musique de fond, chapitre 3.
 
 ## Assets externes
 Aucun.
@@ -80,9 +98,12 @@ Aucun.
 - [x] 6. Mobile / tablette vérifié (`--mobile`)
 - [x] 7. Assets externes crédités et optimisés (aucun)
 - [x] 8. Vignette + description (`game.json`)
-- [ ] 9. Test en famille (`/retours`)
+- [x] 9. Test en famille (`/retours`) : chapitre 1 ; chapitre 2 à tester
 - [x] 10. Publié (`/publier`) : 14 décembre 2026, demande de Bryan
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
 |---|---|---|---|
+| 2026-12-14 | Elle | Chapitre 1 fini | Chapitre 2 créé |
+| 2026-12-14 | Bryan | Professeur Encre, consigne radio et bouteille pas clairs | « Chaque motif est un nombre, chaque signe un calcul », bouteille qui brille, consigne qui cite la bouteille |
+| 2026-12-14 | Bryan | Alterner les mini-jeux de réparation | 4 mini-jeux au lieu d'un, dans les deux chapitres |

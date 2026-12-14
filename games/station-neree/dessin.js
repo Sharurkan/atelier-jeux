@@ -298,11 +298,11 @@ export function pieuvre(x, y, s, { col = P.primary, n = 0, colMotif = P.creme, t
   else if (humeur === 'triste') courbe([[-6, 27], [0, 20], [6, 27]], P.encre, 3.5);
   else courbe([[-7, 21], [0, 29], [7, 21]], P.encre, 3.5);
   if (humeur === 'triste' && !dort) for (const sx of [-1, 1]) courbe([[sx * 10, -20], [sx * 18, -20], [sx * 28, -14]], P.encre, 3.5);
-  chapeaux[chapeau]?.();
+  CHAPEAUX[chapeau]?.();
   c.restore();
   c.restore();
 }
-const chapeaux = {
+export const CHAPEAUX = {
   noeud() {
     for (const k of [-1, 1]) poly([[25, -58], [25 + k * 19, -71], [25 + k * 19, -46]], P.secondary, { lw: 3.5 });
     rond(25, -58, 6, P.orange, { lw: 3.5 });
@@ -341,11 +341,11 @@ export function yeux(x, y, s, t, col = P.secondary) {
 
 // ---------- Icônes (boîte de 40 x 40, centrée) ----------
 const O = { lw: 3 };
-const I = {
+export const ICONES = {
   perle() { rond(0, 0, 14, P.creme, O); ovale(-5, -5, 5, 3, '#ffffff', { lw: 0 }, -0.6); ovale(4, 6, 7, 3.5, 'rgba(120,90,170,0.35)', { lw: 0 }, -0.5); },
   coquille() { forme(trace((p) => { p.moveTo(0, 15); p.quadraticCurveTo(-22, 2, -15, -10); p.quadraticCurveTo(0, -20, 15, -10); p.quadraticCurveTo(22, 2, 0, 15); }), P.joue, O); for (const k of [-9, 0, 9]) ligne([[0, 14], [k, -12]], P.encre, 2); },
   piece() { rond(0, 0, 15, P.secondary, O); rond(0, 0, 9.5, P.orange, { lw: 2 }); etoile(0, 0, 6, P.secondary, { lw: 0 }); },
-  perleN() { I.perle(); },
+  perleN() { ICONES.perle(); },
   hublot() { rond(0, 0, 16, P.orange, O); rond(0, 0, 9, P.eau1, O); for (let i = 0; i < 6; i++) rond(Math.cos(i * 1.047) * 12.6, Math.sin(i * 1.047) * 12.6, 1.5, P.encre, { lw: 0 }); },
   montre() { rr(-4, -20, 8, 7, 2, P.secondary, O); rond(0, 2, 15, P.secondary, O); rond(0, 2, 10, P.creme, { lw: 2 }); ligne([[0, -4], [0, 2], [5, 5]], P.encre, 2.5); },
   lampe() { rr(-9, -10, 18, 20, 4, P.lueur, O); rr(-12, 8, 24, 8, 3, P.danger, O); rr(-9, -15, 18, 7, 3, P.danger, O); courbe([[-8, -14], [0, -27], [8, -14]], P.encre, 3); },
@@ -383,7 +383,7 @@ export function icone(id, x, y, s = 1) {
   c.scale(s, s);
   c.save();
   if (casse) c.rotate(-0.16);
-  if (base === 'perle' && id === 'perle') { I.perle(); } else I[base]?.();
+  if (base === 'perle' && id === 'perle') { ICONES.perle(); } else ICONES[base]?.();
   c.restore();
   if (casse) { ligne([[-3, -18], [3, -8], [-5, -1], [4, 8], [-1, 17]], P.encre, 4.5); ligne([[-3, -18], [3, -8], [-5, -1], [4, 8], [-1, 17]], P.creme, 1.6); }
   c.restore();

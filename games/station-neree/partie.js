@@ -1,5 +1,6 @@
 // État de la partie : sauvegarde, argent, énigmes tirées au sort, objectifs, indices, carnet.
 import { rng, store, params, clamp } from '@kit/index.js';
+import { LIEUX2, BUTIN2, CACHETTES2, OBJETS2, PIECES2, SUITE, tirage2, indices2, docs2 } from './partie2.js';
 
 export const COULEURS = ['rouge', 'bleu', 'jaune', 'vert'];
 export const MOTIFS = ['uni', 'points', 'rayures', 'anneaux', 'vagues', 'étoiles'];
@@ -17,11 +18,13 @@ export const BUTIN = {
   lampe: { nom: 'Lanterne', prix: 62, brise: 13, t: [4, 3] },
   boite: { nom: 'Boîte à musique', prix: 88, brise: 17, t: [4, 4] },
   sextant: { nom: 'Sextant', prix: 130, brise: 24, t: [4, 5] },
+  ...BUTIN2,
 };
 export const LIEUX = {
   epave: { nom: "L'Épave du Marsouin", vues: ['pont', 'cabine'], couleur: 'rouge', butin: ['coquille', 'piece', 'piece', 'montre', 'montre', 'hublot', 'lampe'] },
   grotte: { nom: 'La Grotte qui chante', vues: ['entree', 'salle'], couleur: 'bleu', butin: ['perle', 'coquille', 'perle', 'lampe', 'boite', 'montre'] },
   module: { nom: 'Le Module 7', vues: ['couloir', 'controle'], couleur: 'jaune', butin: ['hublot', 'boite', 'sextant', 'lampe', 'sextant', 'perle'] },
+  ...LIEUX2,
 };
 // Endroits où une trouvaille peut briller, par vue (repère de la scène 540 x 768).
 export const CACHETTES = {
@@ -31,11 +34,13 @@ export const CACHETTES = {
   salle: [[45, 420], [500, 440], [180, 560], [360, 560], [500, 160], [50, 170]],
   couloir: [[60, 540], [190, 620], [330, 665], [480, 640], [90, 700], [250, 520]],
   controle: [[50, 450], [490, 430], [110, 690], [420, 700], [270, 690], [40, 590]],
+  ...CACHETTES2,
 };
 
 export const OBJETS = {
   manche: 'Manche solide', lame: 'Lames rouillées', ressort: 'Ressort', cuillere: "Cuillère d'argent", bouchon: 'Bouchon de liège',
   pince: 'Grosse pince', badge: 'Badge du Module 7', cristal: 'Cristal de glace',
+  ...OBJETS2,
 };
 
 export const PIEUVRES = {
@@ -67,6 +72,7 @@ export const PIECES = {
     nom: 'Chambre',
     effets: ['Froide et poussiéreuse.', 'Un bon lit : tous les revenus +10 %.', 'Un vrai cocon : revenus +25 %.', 'La plus belle chambre des abysses : revenus +50 %.'],
   },
+  ...PIECES2,
 };
 
 // ---------- Tirage des énigmes ----------
@@ -143,9 +149,10 @@ export const SECRETS = ['vannes', 'porte', 'coffre', 'pince', 'echo', 'meduses',
 export function creerPartie(T) {
   const neuve = () => ({
     v: 1, perles: 0, gagne: 0, codes: tirageEnigmes(),
-    pieces: { atelier: 0, serre: 0, labo: 0, aquarium: 0, chambre: 0 },
+    pieces: { atelier: 0, serre: 0, labo: 0, aquarium: 0, chambre: 0, hangar: 0, cuisine: 0, musique: 0, dortoir: 0 },
     objets: [], pris: {}, butin: {}, carnet: [], resolu: {}, pieuvres: [], badge: false,
     trouvailles: {}, repousse: {}, indices: {}, boulonT: 0, vu: {}, fin: false, derniere: 0,
+    faits: {}, codes2: tirage2(), fin2: false, dernierJeu: null,
   });
   const g = {
     T, S: null, ecran: 'titre', vue: null, zoom: null, tenu: null,
@@ -161,7 +168,9 @@ export function creerPartie(T) {
   g.charger = () => {
     const s = store.get('partie');
     if (!s || s.v !== 1) return false;
-    g.S = s;
+    const n = neuve(); // ancienne partie : on ajoute ce qui manque, on ne touche à rien d'autre
+    g.S = { ...n, ...s, pieces: { ...n.pieces, ...s.pieces } };
+    for (const l in LIEUX2) if (!LIEUX2[l].vues.some((v) => g.S.trouvailles[v])) g.semer(l, 4);
     const min = s.derniere ? clamp((Date.now() - s.derniere) / 60000, 0, T.absenceMax) : 0;
     g.absence = Math.floor(g.revenu() * min * T.absencePart);
     if (g.absence > 0) g.gagner(g.absence);
@@ -186,19 +195,28 @@ export function creerPartie(T) {
   g.logees = () => g.S.pieuvres.slice(0, g.niveau('aquarium'));
   g.travaille = (p) => g.logees().includes(p);
   g.confort = () => 1 + [0, 0.1, 0.25, 0.5][g.niveau('chambre')];
+  g.chapitre2 = () => !!g.S.resolu.radio;
+  g.equipe = () => { const R = g.S.resolu; return R.lueurs ? ['abel', 'lou', 'oriol', 'sacha', 'maren'] : R.temoins ? ['abel', 'lou'] : R.huile ? ['abel'] : []; };
+  g.logesEquipe = () => g.equipe().slice(0, [0, 2, 4, 5][g.niveau('dortoir')]);
   g.revenu = () => { // perles par minute
     const serre = T.serre[g.niveau('serre')] * (g.travaille('lichen') ? 2 : 1);
     const p = g.logees().length * T.salairePieuvre * (g.niveau('aquarium') > 2 ? 1.5 : 1);
-    return Math.round((serre + p) * g.confort());
+    const c = T.cuisine[g.niveau('cuisine')] + g.logesEquipe().length * T.salaireEquipe;
+    return Math.round((serre + p + c) * g.confort());
   };
   g.prix = (id) => {
     const casse = id.endsWith('*');
     const b = BUTIN[casse ? id.slice(0, -1) : id];
     if (casse) return b.brise;
-    return Math.round(b.prix * (b.brise ? 1 + [0, 0, 0.3, 0.7][g.niveau('atelier')] : 1));
+    return Math.round(b.prix * (b.brise ? 1 + [0, 0, 0.3, 0.7][g.niveau('atelier')] : 1) * [1, 1, 1.1, 1.25][g.niveau('musique')]);
   };
   g.cout = (p) => T.couts[p][g.niveau(p)];
-  g.manque = (p) => (p === 'labo' && g.niveau('labo') === 1 && !g.a('cristal') ? 'Il faut aussi un Cristal de glace' : null);
+  g.manque = (p) => {
+    if (p === 'labo' && g.niveau('labo') === 1 && !g.a('cristal')) return 'Cristal de glace requis';
+    if (p === 'hangar' && g.niveau(p) === 1 && !g.S.resolu.balance) return "D'abord : le marché";
+    if (p === 'hangar' && g.niveau(p) === 2 && !g.S.resolu.temoins) return "D'abord : les suspects";
+    return null;
+  };
   g.ameliorer = (p) => {
     const c = g.cout(p);
     if (c === undefined || g.S.perles < c || g.manque(p)) return false;
@@ -209,10 +227,13 @@ export function creerPartie(T) {
     g.sauver();
     return true;
   };
-  g.restauration = () => Math.round((Object.values(g.S.pieces).reduce((a, b) => a + b, 0) / 15) * 100);
+  g.restauration = () => { // l'aile basse compte à partir du chapitre 2
+    const la = Object.keys(g.S.pieces).filter((p) => g.chapitre2() || !PIECES2[p]);
+    return Math.round((la.reduce((a, p) => a + g.niveau(p), 0) / (la.length * 3)) * 100);
+  };
 
   // ---------- Lieux et trouvailles ----------
-  g.ouvert = (l) => ({ epave: !!g.S.resolu.vannes, grotte: g.niveau('labo') >= 1, module: g.niveau('labo') >= 2 }[l]);
+  g.ouvert = (l) => ({ epave: !!g.S.resolu.vannes, grotte: g.niveau('labo') >= 1, module: g.niveau('labo') >= 2, ville: g.niveau('hangar') >= 1, theatre: g.niveau('hangar') >= 2, puits: g.niveau('hangar') >= 3 }[l]);
   g.nbTrouvailles = (l) => LIEUX[l].vues.reduce((n, v) => n + (g.S.trouvailles[v]?.length || 0), 0);
   g.semer = (l, n) => {
     const vues = LIEUX[l].vues;
@@ -257,6 +278,8 @@ export function creerPartie(T) {
     if (!g.S.badge) return ['badge', 'Ouvrir le volet du Module 7'];
     if (!R.maths) return ['maths', 'Répondre au Professeur Encre'];
     if (!R.radio) return ['radio', "Capter le message de l'équipage"];
+    const s = SUITE.find(([, , faux]) => faux(g));
+    if (s) return s;
     return ['libre', `Restaurer la station (${g.restauration()} %)`];
   };
   const C = () => g.S.codes;
@@ -274,8 +297,9 @@ export function creerPartie(T) {
     labo2: ['Le labo a besoin du cristal de glace et de perles.', 'Répare les boîtes à musique : elles valent cher.', () => `Il faut ${T.couts.labo[1]} perles et le cristal.`],
     badge: ['Le lecteur du couloir attend une carte.', 'Elle était dans le coffre du capitaine.', () => 'Touche le badge dans ton sac, puis le lecteur entre la vitre et la porte.'],
     maths: ['Les motifs sont des nombres. Le Professeur calcule.', 'Compare les exemples : un signe ajoute, un autre enlève, le dernier choisit.', () => 'Bulle = plus. Tache = moins. Couronne = garder le plus grand des deux. On calcule de gauche à droite.'],
-    radio: ["La consigne posée sur la console cite quatre endroits déjà visités.", 'Cloche : touche-la et compte les coups. Grotte : la fresque est une phrase de pieuvre. Équipage : compte les noms du mot dans la bouteille.', () => `Rouge ${C().cloche}, bleu ${C().fresque}, jaune 5, vert ${C().irisRadio}.`],
-    libre: ['Le chapitre 1 est fini. Il reste la station à embellir !', 'Le sonar du labo fait revenir les trouvailles plus vite.', () => 'Le sextant du Module 7 est le plus rentable.'],
+    radio: ["La consigne posée sur la console cite quatre endroits déjà visités.", 'Cloche : touche-la et compte les coups. Grotte : la fresque est une phrase de pieuvre. Équipage : compte les noms du mot dans la bouteille verte, en bas de la salle des méduses.', () => `Rouge ${C().cloche}, bleu ${C().fresque}, jaune 5, vert ${C().irisRadio}.`],
+    ...indices2(g),
+    libre: ['Le chapitre 2 est fini. Il reste la station à embellir !', 'Le sonar du labo fait revenir les trouvailles plus vite.', () => 'Le télescope du Puits sans fond est le plus rentable.'],
   };
   g.indices = () => {
     const [id] = g.objectif();
@@ -296,18 +320,20 @@ export function creerPartie(T) {
     const c = C();
     if (!g.S.resolu.vannes) return c.ordreIris.map((i) => [i, c.vannes[i]]);
     if (g.S.resolu.maths && !g.S.resolu.radio) return [[3, c.irisRadio]];
-    return Object.keys(LIEUX).filter(g.ouvert).map((l) => [COULEURS.indexOf(LIEUX[l].couleur), Math.min(5, g.nbTrouvailles(l))]);
+    if (g.S.faits.chaine && !g.S.resolu.anneaux) return g.S.codes2.anneaux.map((n, i) => [i, n]);
+    return Object.keys(LIEUX).filter((l) => !LIEUX[l].ch && g.ouvert(l)).map((l) => [COULEURS.indexOf(LIEUX[l].couleur), Math.min(5, g.nbTrouvailles(l))]);
   };
 
   // ---------- Documents du carnet ----------
   const DOCS = {
+    ...docs2(g),
     maren1: () => ['Carnet de Maren', "Jour 12. Les pieuvres parlent avec leur peau ! Je donne 2 crevettes à Iris : elle devient rayée. J'en donne 5 : des étoiles partout.\n\nJour 14. Une seule crevette : des points. J'en ajoute 2 : les points deviennent des anneaux.\n\nJour 15. Il manque un motif entre les anneaux et les étoiles : les vagues. Elle compte !\n\nEt la couleur ? Elle dit de QUOI Iris parle. Abel refuse de me croire. Pourtant elle connaît notre générateur mieux que lui."],
     poeme: () => ['La statue du Marsouin', `« Cinq signes gardent ma porte,\nde gauche à droite, en file.\n\n${C().porte.indices.map(phraseIndice).join('\n')}\n\nQui se trompe réveille mes planches. »`],
     oriol: () => ['Journal du capitaine Oriol', "Mon code a changé.\n\nD'abord l'heure exacte où tout s'est arrêté, en trois chiffres. Ensuite le nombre de bras de mes trois amies du portrait.\n\nEt qu'on ne me réponde pas vingt-quatre. Moi, je les ai comptés."],
     maren2: () => ['Carnet de Maren, jour 31', "Les pieuvres reviennent chaque nuit devant les hublots. Toujours le même message : elles veulent qu'on descende.\n\nOriol a rangé le badge du Module 7 ici, avec ces vieilles lames. Il a peur qu'on parte sans lui.\n\nMoi je crois qu'elles nous invitent."],
     pierre: () => ['Pierre gravée', '« La grotte rend tout ce que le masque chante.\n\nMais elle est vieille, et elle commence toujours par la fin. »'],
     sacha: () => ['Mot dans une bouteille', "Si quelqu'un lit ceci : nous allons bien !\n\nMaren a tout compris, Oriol a pris son parapluie, Abel râle, Lou chante, et moi je dessine.\n\nOn a suivi la lumière.\n\nSacha"],
-    consigne: () => ['Consigne radio', "Fréquence de secours, pour qui viendra après nous :\n\nRouge : les coups de la cloche du Marsouin.\nBleu : ce que dit la fresque de la grotte.\nJaune : combien nous étions.\nVert : demande à Iris. Elle est au courant."],
+    consigne: () => ['Consigne radio', "Fréquence de secours, pour qui viendra après nous :\n\nRouge : les coups de la cloche du Marsouin.\nBleu : ce que dit la fresque de la grotte.\nJaune : combien nous étions (Sacha a mis tous nos noms dans une bouteille).\nVert : demande à Iris. Elle est au courant."],
     final: () => ['Message capté', "« Ici Maren ! Tu as réparé la station ? Formidable !\n\nPersonne n'a disparu. Les pieuvres ont une ville, tout en bas. Elles nous ont invités, et on n'a plus voulu repartir.\n\nAu fait, le tube du sas... c'est nous qui achetions tes trouvailles ! On en avait besoin pour décorer.\n\nFinis la station. On remonte te voir bientôt. Et on ne viendra pas seuls. »"],
   };
   g.doc = (id) => DOCS[id]();

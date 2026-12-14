@@ -16,7 +16,7 @@ const COULEUR_PIEUVRE = { boulon: 'orange', lichen: 'mousse', encre: 'violet' };
 const COULEUR = ['rouge', 'bleu', 'jaune', 'vert'];
 
 // ---------- Décor fixe ----------
-function eau(haut, bas) {
+export function eau(haut, bas) {
   const c = ctx();
   const g = c.createLinearGradient(0, haut, 0, bas);
   g.addColorStop(0, P.eau1);
@@ -50,7 +50,7 @@ function pose(x, y, a, fn) {
 }
 
 // Mobilier par niveau (repère de la pièce : 240 x 192, sol à 166).
-const meubles = {
+export const meubles = {
   sas(n) {
     rr(12, 58, 82, 104, 8, P.metal, { vers: P.metal2, y0: 58, y1: 162 });
     COULEUR.forEach((k, i) => rond(32 + (i % 2) * 40, 84 + (i >> 1) * 34, 12, P[k], { lw: 3.5 }));
@@ -220,10 +220,9 @@ const meubles = {
   },
 };
 
-const MUR = { sas: 'metal2', atelier: 'brun', serre: 'sarcelle', labo: 'nuit', aquarium: 'prune', chambre: 'prune' };
+export const MUR = { sas: 'metal2', atelier: 'brun', serre: 'sarcelle', labo: 'nuit', aquarium: 'prune', chambre: 'prune' };
 
 export function fondBase(g, haut, bas) {
-  const c = ctx();
   const courant = !!g.S.resolu.vannes;
   eau(haut, bas);
   halo(90, haut + 20, 300, P.accent, 0.5);
@@ -257,7 +256,14 @@ export function fondBase(g, haut, bas) {
   for (let i = 0; i < 18; i++) for (const x of [17, 523]) rond(x, 130 + i * 35, 2.6, P.encre, { lw: 0 });
   // Pièces
   for (const [nom, [x, y]] of Object.entries(PLACE)) {
-    const n = nom === 'sas' ? (courant ? 1 : 0) : g.niveau(nom);
+    peindrePiece(nom, x, y, nom === 'sas' ? (courant ? 1 : 0) : g.niveau(nom), courant);
+  }
+  algue(8, 800, 110, P.bg, 1, 20);
+  algue(530, 810, 130, P.bg, -1, 22);
+}
+export function peindrePiece(nom, x, y, n, courant) {
+  const c = ctx();
+  {
     const cadre = trace((p) => p.roundRect(x, y, L, H, 12));
     c.save();
     c.clip(cadre);
@@ -289,8 +295,6 @@ export function fondBase(g, haut, bas) {
     c.restore();
     forme(cadre, 'rgba(0,0,0,0)', { lw: 6 });
   }
-  algue(8, 800, 110, P.bg, 1, 20);
-  algue(530, 810, 130, P.bg, -1, 22);
 }
 
 // ---------- Vie ----------

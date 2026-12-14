@@ -6,9 +6,9 @@ import {
 } from './dessin.js';
 import { pic, algue } from './base.js';
 
-const TOUR = Math.PI * 2;
-const VIDE = 'rgba(0,0,0,0)';
-const AFFICHE = '"Arial Black", "sans-serif-black", sans-serif';
+export const TOUR = Math.PI * 2;
+export const VIDE = 'rgba(0,0,0,0)';
+export const AFFICHE = '"Arial Black", "sans-serif-black", sans-serif';
 export const NOTES = ['rouge', 'orange', 'jaune', 'vert', 'bleu'];
 const X_CRISTAL = [66, 166, 270, 374, 474];
 const MED = Array.from({ length: 7 }, (_, i) => {
@@ -17,7 +17,7 @@ const MED = Array.from({ length: 7 }, (_, i) => {
 });
 
 // ---------- Outils de décor ----------
-function ciel(haut, bas, a, b, d, graine) {
+export function ciel(haut, bas, a, b, d, graine) {
   const c = ctx();
   const g = c.createLinearGradient(0, haut, 0, bas);
   g.addColorStop(0, a);
@@ -27,7 +27,7 @@ function ciel(haut, bas, a, b, d, graine) {
   c.fillRect(-10, haut, 560, bas - haut);
   brosse(trace((p) => p.rect(-10, haut, 560, bas - haut)), [0, haut, 540, bas - haut], [a, P.mauve, P.accent, P.bg], 80, graine, { alpha: 0.12, ep: 46, angle: -0.5, long: 0.45 });
 }
-function pose(x, y, a, fn) {
+export function pose(x, y, a, fn) {
   const c = ctx();
   c.save();
   c.translate(x, y);
@@ -35,14 +35,14 @@ function pose(x, y, a, fn) {
   fn();
   c.restore();
 }
-function dans(chemin, fn) {
+export function dans(chemin, fn) {
   const c = ctx();
   c.save();
   c.clip(chemin);
   fn();
   c.restore();
 }
-function vignette(haut, bas, f = 0.75) {
+export function vignette(haut, bas, f = 0.75) {
   const c = ctx();
   const g = c.createRadialGradient(270, 370, 190, 270, 370, 620);
   g.addColorStop(0, 'rgba(8,6,30,0)');
@@ -50,7 +50,7 @@ function vignette(haut, bas, f = 0.75) {
   c.fillStyle = g;
   c.fillRect(-10, haut, 560, bas - haut);
 }
-function planches(x0, x1, y0, y1, n, col, graine) {
+export function planches(x0, x1, y0, y1, n, col, graine) {
   const p = trace((q) => q.rect(-10, y0, 560, y1 - y0));
   forme(p, col, { vers: P.bg, y0, y1, lw: 5 });
   brosse(p, [0, y0, 540, y1 - y0], [P.encre, P.mauve, P.orange, P.encre], 60, graine, { alpha: 0.16, ep: 9, long: 0.3 });
@@ -59,7 +59,7 @@ function planches(x0, x1, y0, y1, n, col, graine) {
     ligne([[x, y0], [270 + (x - 270) * 2.3, y1]], P.encre, 3.5);
   }
 }
-function stalactites(y, n, col, k) {
+export function stalactites(y, n, col, k) {
   for (let i = 0; i < n; i++) {
     const x = (i + 0.5) * (540 / n) + ((i * k * 37) % 24) - 12;
     const w = 560 / n + 22;
@@ -72,7 +72,7 @@ function stalactites(y, n, col, k) {
     }), col, { lw: 4 });
   }
 }
-const coffreSol = (points, haut, bas) => trace((p) => {
+export const sol5 = (points, haut, bas) => trace((p) => {
   const [a, b, d, e, f] = points;
   p.moveTo(-20, a);
   p.quadraticCurveTo(150, b, 275, d);
@@ -83,7 +83,7 @@ const coffreSol = (points, haut, bas) => trace((p) => {
 });
 
 // ---------- Décors fixes ----------
-const FOND = {
+export const FOND = {
   pont(g, haut, bas) {
     ciel(haut, bas, P.sarcelle, P.eau2, P.bg, 21);
     halo(430, 40, 260, P.lueur, 0.65);
@@ -263,7 +263,7 @@ const FOND = {
     stalactites(haut - 4, 5, P.bg, 5);
     poly([[-10, haut], [70, haut], [26, 260], [44, 420], [-10, 560]], P.bg, { lw: 5 });
     poly([[550, haut], [478, haut], [520, 200], [498, 400], [550, 560]], P.bg, { lw: 5 });
-    const sol = coffreSol([520, 486, 508, 490, 530], haut, bas);
+    const sol = sol5([520, 486, 508, 490, 530], haut, bas);
     forme(sol, P.nuit, { vers: P.bg, y0: 500, y1: bas, lw: 5 });
     brosse(sol, [0, 500, 540, 300], [P.mauve, P.accent, P.encre], 60, 6, { alpha: 0.2, ep: 14 });
     ovale(270, 330, 126, 178, P.encre, { lw: 6 });
@@ -294,7 +294,7 @@ const FOND = {
     c.setLineDash([4, 14]);
     for (const r of [226, 130]) rond(270, 300, r, VIDE, { lw: 3, encre: P.mauve });
     c.setLineDash([]);
-    const sol = coffreSol([574, 530, 560, 530, 570], haut, bas);
+    const sol = sol5([574, 530, 560, 530, 570], haut, bas);
     forme(sol, P.prune, { vers: P.bg, y0: 540, y1: bas, lw: 5 });
     brosse(sol, [0, 540, 540, 260], [P.mauve, P.accent, P.encre], 50, 16, { alpha: 0.2, ep: 14 });
     // Fresque
@@ -499,7 +499,7 @@ const CHEMIN_FILET = trace((p) => {
 });
 const HAUTEUR_CRISTAL = [92, 120, 104, 126, 96];
 
-const VIE = {
+export const VIE = {
   pont(g, t) {
     yeux(176, 336, 0.9, t);
     yeux(366, 336, 0.9, t + 1.4, P.lueur);
@@ -581,6 +581,7 @@ const VIE = {
       icone('cristal', 454, 604, 2.1);
     }
     if (!g.S.carnet.includes('sacha')) {
+      halo(268, 656, 70, P.secondary, 0.7 + Math.sin(t * 4) * 0.25);
       pose(268, 664 + Math.sin(t * 1.5) * 3, 0.5, () => {
         rr(-5, -44, 10, 16, 2, P.bois, { lw: 3.5 });
         rr(-11, -30, 22, 52, 9, P.lueur, { lw: 4 });
@@ -672,18 +673,18 @@ function ramasser(g, s) {
   g.sale = true;
   g.sauver();
 }
-function prendre(g, o, x, y, texte) {
+export function prendre(g, o, x, y, texte) {
   g.prendre(o);
   g.vole(o, x, y);
   g.dire(texte);
   g.son('tresor');
   g.sauver();
 }
-const refus = (g, texte) => { g.dire(texte); g.son('non'); };
-const note = (g, texte) => { g.dire(texte); g.son('clic'); };
-const lire = (g, doc) => { g.lire(doc); g.ouvrir('doc', { doc }); };
+export const refus = (g, texte) => { g.dire(texte); g.son('non'); };
+export const note = (g, texte) => { g.dire(texte); g.son('clic'); };
+export const lire = (g, doc) => { g.lire(doc); g.ouvrir('doc', { doc }); };
 
-const ZONES = {
+export const ZONES = {
   pont(g, z) {
     z('statue', 22, 296, 112, 220, 'Statue gravée', () => lire(g, 'poeme'));
     z('cloche', 430, 300, 92, 106, 'Cloche', () => g.sonner());
