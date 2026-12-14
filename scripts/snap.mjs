@@ -65,6 +65,7 @@ async function run(slug, look, outDir) {
     : { viewport: { width: 1280, height: 720 } };
   const context = await browser.newContext(ctxOpts);
   const page = await context.newPage();
+  await page.addInitScript({ path: new URL('./memoire-gpu.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1') });
   const logs = [];
   page.on('console', (m) => {
     if (m.text().includes('GL Driver Message')) return; // bruit du rendu logiciel headless
@@ -84,10 +85,11 @@ async function run(slug, look, outDir) {
   let state = null;
   let perf = null;
   let debugInfo = null;
+  let vram = null;
 
   try {
     await page.goto(`${base}games/${slug}/?${q.join('&')}`);
-    await page.waitForFunction(() => window.__game?.ready, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
     for (const item of opt.actions.split(',').map((s) => s.trim()).filter(Boolean)) {
       const [action, n = '1'] = item.split('*');
       if (action === 'wait') await page.evaluate((k) => window.__game.step(k), +n);
@@ -114,6 +116,7 @@ async function run(slug, look, outDir) {
     }
     state = await page.evaluate(() => window.__game.state());
     debugInfo = await page.evaluate(() => window.__game.debugInfo());
+    vram = await page.evaluate(() => window.__vram?.() ?? null);
   } catch (e) {
     logs.push(`[snap] ${String(e.message).split('\n')[0]}`);
     try {
@@ -125,7 +128,7 @@ async function run(slug, look, outDir) {
     }
   }
   await context.close();
-  return { look: look || null, shots, state, perf, debugInfo, logs };
+  return { look: look || null, shots, state, perf, debugInfo, vram, logs };
 }
 
 // Planche comparative : les captures côte à côte avec leur nom.
@@ -170,6 +173,7 @@ for (const slug of games) {
   failed ||= hasErr;
   const report = { jeu: slug, seed: opt.seed, frames: opt.frames, actions: opt.actions, mobile: opt.mobile, planche: sheet, resultats: results };
   writeFileSync(join(outDir, 'rapport.json'), JSON.stringify(report, null, 2));
+  if (opt.mobile) writeFileSync(join(outDir, 'rapport-mobile.json'), JSON.stringify(report, null, 2)); // lu par npm run poids
 
   console.log(`${hasErr ? '✗' : '✓'} ${slug}`);
   for (const r of results) {
@@ -177,6 +181,7 @@ for (const slug of games) {
     for (const s of r.shots) console.log(`  capture : ${resolve(s)}`);
     if (r.state) console.log(`  état    : ${JSON.stringify(r.state)}`);
     if (r.debugInfo) console.log(`  debug   : ${JSON.stringify(r.debugInfo)}`);
+    if (r.vram?.total) console.log(`  mémoire : ${r.vram.total} Mo de mémoire graphique (textures ${r.vram.textures}, géométrie ${r.vram.geometrie})`);
     if (r.perf) console.log(`  perf    : ${JSON.stringify(r.perf)}`);
     for (const l of r.logs) console.log(`  ${l}`);
   }

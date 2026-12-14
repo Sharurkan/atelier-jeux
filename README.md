@@ -43,6 +43,7 @@ Pas de commande disponible (ex : projets) ? Demande simplement en français : `C
 - `npm run new -- <slug> <2d|3d> "Titre"`
 - `npm run snap -- <slug>` (options dans `scripts/snap.mjs`)
 - `npm run check` : teste tous les jeux
-- `npm run poids` : poids des jeux et alertes (budget tablette)
+- `npm run poids` : mémoire et fluidité sur tablette, taille des fichiers
+- `npm run lumiere` : lumière précalculée d'un décor (Blender)
 - `npm run optimiser -- <fichier.glb | dossier>` : compresse les modèles 3D
 - `npm run build` : site statique dans `dist/`, à mettre en ligne (itch.io, GitHub Pages, Netlify...)
