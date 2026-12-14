@@ -440,11 +440,9 @@ for (const st of stations) {
   const c = gares.filter((g) => Math.abs(g.lat) < 90 && g.u > st.platform?.[0] - 150 && g.u < st.platform?.[1] + 150).sort((a, b) => b.w * b.d - a.w * a.d)[0];
   if (c) { c.nom = st.name; st.bat = { x: +c.x.toFixed(2), z: +c.z.toFixed(2), w: +c.w.toFixed(2), d: +c.d.toFixed(2), ang: +c.ang.toFixed(4), lat: +c.lat.toFixed(1), u: Math.round(c.u) }; }
 }
-{ // Tournai : le bâtiment manque dans l'extrait OSM ; il fait face à la place Crombez (milieu entre les nos 10 et 11), le long du quai 1
-  const st = stations.find((s) => s.name === 'Tournai'); const L = locate(...LL2W(50.61217, 3.39632)); const s = Math.sign(L.lat); const F = frame(L.u);
-  // 15,5 m au-delà de la dernière voie de ce côté
-  let ext = 0; for (let u = L.u - 40; u <= L.u + 40; u += 5) for (const t of coupe(u)) if (t.lat * s < Math.abs(L.lat) - 20) ext = Math.max(ext, t.lat * s); const l = +(s * (ext + 15.5)).toFixed(1);
-  if (!st.bat) { const a = Math.atan2(F.fz, F.fx); st.bat = { x: +(F.x + F.rx * l).toFixed(2), z: +(F.z + F.rz * l).toFixed(2), w: 66, d: 15, ang: +a.toFixed(4), lat: l, u: Math.round(L.u), tour: s < 0 }; }
+{ // Tournai : le bâtiment (relation OSM 16760132, plan PICC 118 x 18 m) manque dans l'extrait : milieu, façade place, deux bouts
+  const st = stations.find((s) => s.name === 'Tournai'); const c = LL2W(50.612776, 3.396762), a = LL2W(50.612979, 3.39599), b = LL2W(50.612573, 3.397533), L = locate(...c);
+  if (!st.bat) st.bat = { x: +c[0].toFixed(2), z: +c[1].toFixed(2), w: 118, d: 18, ang: +Math.atan2(a[1] - b[1], a[0] - b[0]).toFixed(4), lat: +L.lat.toFixed(1), u: Math.round(L.u), tour: L.lat < 0 };
 }
 for (const g of gares) if (!g.nom) bld.push({ u: g.u, x: g.x, z: g.z, w: g.w, d: g.d, ang: g.ang, h: 5, kind: g.w * g.d < 40 ? 4 : 1, fill: 1 });
 { // rien sous un bâtiment voyageurs

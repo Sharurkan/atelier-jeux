@@ -81,6 +81,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const ambiance = createAmbiance({ three, skyTex, rot: line.rot, portee: WORLD.fogFar, low: opts.low });
   // fenêtres allumées la nuit : maisons, gares, trains
   fenetres(opts.modeles.gares.mat, { part: 1 });
+  fenetres(opts.modeles.tournai.mat, { part: 1, taille: 1024 });
   fenetres(opts.modeles.train.mat, { part: 2, vitre: vitreTrain, taille: 1024 });
   hemi.color.set('#dce8f2');
   hemi.groundColor.set('#5d5a48');

@@ -1,4 +1,4 @@
-# Repères de la ligne : cathédrale de Tournai, beffroi de Mons, passerelle de la gare de Mons, gare de Tournai,
+# Repères de la ligne : cathédrale de Tournai, beffroi de Mons, passerelle de la gare de Mons,
 # chevalement de mine, cimenterie d'Antoing, cheminée d'usine. Un seul atlas.
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -239,71 +239,6 @@ for x in (-31, -17, 12, 25):  # poteaux en V hors des voies
     for s in (1, -1):
         for z in (3.5, -3.5):
             m.barre((x, -0.5, 0), (x + s * 2.6, 8.6, z), 0.55, 'acierb', 0.4)
-liste.append(m)
-
-# ---------- Gare de Tournai (z = le long du quai) ----------
-m = Modele('gare_tournai', 2.2)
-
-
-def corps(cle, z0, z1, W, H, ht, n, ny, pign=True, cotes=True):
-    q = W / 2
-    m.boite(-q, q, 0, H, z0, z1, 'briqueT', cle=cle, sans=('bas', 'haut') if cotes else ('bas', 'haut', 'avant', 'arriere'))
-    m.toit(-q, q, z0, z1, H, ht, 'ardoise', 'briqueT' if pign else None, cle=cle + 'T', deb=0.35)
-    L = z1 - z0
-    F, P = Repere((q, 0, z1), (0, 0, -1)), Repere((-q, 0, z1), (1, 0, 0))
-    if (cle, 'fait') in vus:
-        return
-    vus.add((cle, 'fait'))
-    P = Repere((q, 0, z0), (-1, 0, 0))
-    for G_, l, k in ((F, L, n), (P, W, 3)) if cotes else ((F, L, n),):
-        m.d(G_, 0, l, 0, 1.0, 0, 0.14, 'socle')
-        for y in (2.2, 3.4, 5.1, 6.6, 8.2):
-            if y < H - 1:
-                m.d(G_, 0, l, y, y + 0.22, 0, 0.06, 'blanc')
-        m.d(G_, 0, l, H - 0.5, H - 0.15, 0, 0.25, 'blanc'); m.d(G_, 0, l, H - 0.15, H, 0, 0.45, 'zinc')
-        for y in range(int(H / 0.6)):
-            e = 0.45 if y % 2 else 0.32
-            m.d(G_, 0, e, y * 0.6, y * 0.6 + 0.4, 0, 0.1, 'blanc'); m.d(G_, l - e, l, y * 0.6, y * 0.6 + 0.4, 0, 0.1, 'blanc')
-        for i in range(k):
-            a = (i + 0.5) * l / k
-            for e in range(ny):
-                y = 1.4 if e == 0 else 5.9
-                pt = e == 0 and i % 3 == 1
-                hd = (3.2 if pt else 2.0) if e == 0 else 1.6
-                m.arc(G_, a, 0.2 if pt else y, 1.5, hd, 0.04, 'porte' if pt else 'vitre', 0.26, 'blanc')
-                m.d(G_, a - 0.05, a + 0.05, 0.2 if pt else y, y + (2.6 if e == 0 else 2.2), 0.04, 0.12, 'blanc')
-                m.d(G_, a - 0.75, a + 0.75, y + 1.9 - 0.4 * e, y + 2.0 - 0.4 * e, 0.04, 0.12, 'blanc')
-
-
-vus = set()
-corps('aile', 9, 24, 12, 9.4, 3.6, 5, 2, False, False); corps('aile', -24, -9, 12, 9.4, 3.6, 5, 2, False, False)
-corps('pav', -33, -24, 14, 11, 5.5, 3, 2); corps('pav', 24, 33, 14, 11, 5.5, 3, 2)
-corps('cen', -9, 9, 15, 13, 6.5, 5, 2)
-# fronton de l'horloge, sur les deux faces
-for s in (1, -1):
-    x = 7.5 * s
-    q = [(x + 0.25 * s, 11.5, 3.2 * s), (x + 0.25 * s, 11.5, -3.2 * s), (x + 0.25 * s, 15.2, -3.2 * s), (x + 0.25 * s, 17.8, 0), (x + 0.25 * s, 15.2, 3.2 * s)]
-    m.f(q, 'briqueT', 'front')
-    for k in (1, -1):
-        a = [(x + 0.4 * s, 15, 3.5 * k), (x + 0.4 * s, 18.1, 0), (x - 5.2 * s, 18.1, 0), (x - 2.6 * s, 15, 3.5 * k)]
-        m.f(a if k * s > 0 else a[::-1], 'ardoise', f'fT{k * s}')
-        b = [(x + 0.25 * s, 11.5, 3.2 * k), (x + 0.25 * s, 15.2, 3.2 * k), (x - 2.6 * s, 15.2, 3.2 * k), (x - 0.2 * s, 11.5, 3.2 * k)]
-        m.f(b if k * s < 0 else b[::-1], 'briqueT', f'fC{k * s}')
-K = Repere((7.75, 0, 3.2), (0, 0, -1))
-for rr, e, mt in ((1.35, 0.08, 'blanc'), (1.1, 0.12, 'horloge')):
-    m.h([K.p(3.2 + rr * math.cos(2 * math.pi * i / 20), 14.6 + rr * math.sin(2 * math.pi * i / 20), e) for i in range(20)], mt)
-m.d(K, 3.15, 3.25, 14.5, 15.4, 0.12, 0.15, 'noir'); m.d(K, 3.1, 3.8, 14.55, 14.65, 0.12, 0.15, 'noir')
-m.d(K, 0, 6.4, 11.6, 12, 0, 0.15, 'blanc'); m.d(K, 0, 0.4, 11.5, 15.2, 0, 0.12, 'blanc'); m.d(K, 6, 6.4, 11.5, 15.2, 0, 0.12, 'blanc')
-for z in (-20, -13, 13, 20):
-    m.boite(-0.5, 0.5, 11.5, 14.6, z - 0.8, z + 0.8, 'briqueT', cle='chem', haut='zinc')
-# marquise sur le quai, des deux côtés (le modèle est symétrique)
-for s in (1, -1):
-    q = [(6 * s, 4.6, 22), (10.2 * s, 4.1, 22), (10.2 * s, 4.1, -22), (6 * s, 4.6, -22)]
-    for k, f in enumerate((q if s > 0 else q[::-1], q[::-1] if s > 0 else q)):
-        m.uni(f, 'verre' if k == 0 else 'acierb')
-    m.uboite(min(10.1 * s, 10.3 * s), max(10.1 * s, 10.3 * s), 3.75, 4.15, -22, 22, 'porte')
-    for i in range(9):
-        m.barre((9.7 * s, 0, -20 + i * 5), (9.7 * s, 4.1, -20 + i * 5), 0.16, 'porte')
 liste.append(m)
 
 # ---------- Chevalement de mine ----------

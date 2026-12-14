@@ -4,7 +4,7 @@ import { THREE } from '@kit/three.js';
 import { lampe as allumer, lumineux } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 import { poserAcces } from './acces.js';
-import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, passageCouvert, auvent, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
+import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, passage, auvent, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
 
 export const H_QUAI = 1.45;
 // modèle du bâtiment voyageurs ; les autres arrêts n'ont que des abris (comme en vrai)
@@ -14,8 +14,9 @@ const TAILLE = { saint_ghislain: [78.4, 12.8, 4.75, 0.7], peruwelz: [65, 13.7, 4
 const H_PONT = 6.75; // plancher de la passerelle de Mons au-dessus du quai
 
 export function createGares({ scene, track, line, M, modeles, voies, sol, opts }) {
+  const LOC = { u: 0, lat: 0, d: 0 };
   const F = {};
-  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
+  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   const verre = M.glass;
   const groupes = [];
   // bord des quais hors du gabarit de chaque voie voisine
@@ -305,7 +306,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       // côté sans voie (dos des abris) : +1 = droite
       const dos = central ? 0 : q.bords[0] ? 1 : -1;
       const devant = fac && !central && Math.sign(fac.s) === dos ? fac : null;
-      const enFace = (u) => devant && u > devant.u0 - 2 && u < devant.u1 + 2;
+      const enFace = (u) => devant && st.name !== 'Tournai' && u > devant.u0 - 2 && u < devant.u1 + 2;
       const lat = (u, marge) => { const [a, b] = bords(q, u); return central ? (a + b) / 2 : dos > 0 ? Math.max((a + b) / 2, b - marge) : Math.min((a + b) / 2, a + marge); };
       const placer = (u, marge, r = 1) => { for (const d of [0, 5, -5, 10, -10, 15, -15, 20, -20]) { const v = u + d; if (v < u0 + 2 || v > u1 - 2) continue; const l = lat(v, marge); if (!enFace(v) && libre(v, l, r)) return [v, l]; } return null; };
 
@@ -465,17 +466,17 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       signes.push(...pancarte(2.7, 0.42, 2.62, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.75)), P.cell.acces));
       R.sorties.push({ u: b.u, l: b.l, y, ub: b.u + dir * run, yb: y - H, dir });
     }
-    // petit tunnel de plain-pied à côté du bâtiment, du premier quai à la place
+    // passage de plain-pied dans le bâtiment, du premier quai à la place (Tournai : sous le grand arc du pavillon d'angle, blender/tournai.py)
     if (acc && acc.passage) {
       const [r, q] = acc.passage;
       const s = Math.sign(q.l - r.l), b = infos.map((i) => bords(i.q, q.u)).filter(Boolean).sort((x, y) => Math.abs(x[0] - q.l) - Math.abs(y[0] - q.l))[0];
       const bord = s > 0 ? b[0] : b[1], long = Math.abs(q.l - r.l);
       track.frame(q.u, F);
       const l0 = r.l - s * 2.6, yr = sol.hauteur(F.x + F.rx * l0, F.z + F.rz * l0) + 0.1;
-      const T = passageCouvert(long, Math.abs(bord - q.l) + 0.1, H_QUAI - yr);
+      const T = passage(long, H_QUAI - yr);
       const m = pose(q.u, (q.l + r.l) / 2, H_QUAI, s > 0 ? 0 : Math.PI);
       add(T.plein, m);
-      for (const e of [-1, 1]) signes.push(uvs(new THREE.PlaneGeometry(2.3, 0.36).rotateY((e * Math.PI) / 2).translate(e * (long / 2 + 0.34), 3.32, 0), e > 0 ? P.cell.sortie : P.cell.acces).applyMatrix4(m));
+      for (const e of [-1, 1]) signes.push(uvs(new THREE.PlaneGeometry(2.3, 0.36).rotateY((e * Math.PI) / 2).translate(e * (long / 2 + 0.3), 4.6, 0), e > 0 ? P.cell.sortie : P.cell.acces).applyMatrix4(m));
       R.passage = { u: q.u, l0, l1: bord, yr, s };
     }
     // repère d'arrêt au bout de notre quai
@@ -566,16 +567,41 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       }
     }
     if (st.name === 'Tournai' && bat) {
-      const m = new THREE.Mesh(modeles.monuments.geo.gare_tournai, modeles.monuments.mat);
+      const m = new THREE.Mesh(modeles.tournai.geo.tournai, modeles.tournai.mat);
       m.position.set(bat.x, H_QUAI - 0.1, bat.z);
-      m.rotation.y = -bat.ang - Math.PI / 2 + (bat.tour ? Math.PI : 0);
+      m.rotation.y = -bat.ang - Math.PI / 2;
       // le côté -x du modèle doit donner sur la place
       if (-Math.cos(m.rotation.y) * bat.rue[0] + Math.sin(m.rotation.y) * bat.rue[1] < 0) m.rotation.y += Math.PI;
-      place(m, bat, 66, 15, si);
+      place(m, bat, bat.w, bat.d, si);
       m.castShadow = true;
       m.receiveShadow = true;
-      sansPoteaux(m);
       g.add(m);
+      // marquise continue du premier quai, de la façade presque jusqu'au bord
+      const bm = new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position), AC = '#59666c';
+      const prof = 5, x0 = bat.d / 2, n = 12, pas = (bat.w - 4) / n;
+      for (let i = 0; i < n; i++) {
+        const z = (i + 0.5 - n / 2) * pas;
+        add(merge([
+          box(prof, 0.1, pas, x0 + prof / 2, 4.5, z, '#b4b9ba', 0, 0, 0.03), box(prof, 0.05, pas, x0 + prof / 2, 4.36, z, '#e6e3d9', 0, 0, 0.03), // tôle, sous-face claire
+          box(0.14, 0.42, pas, x0 + prof, 4.5, z, AC), box(prof, 0.26, 0.14, x0 + prof / 2, 4.2, z, AC),
+          box(0.1, 0.06, 1.5, x0 + prof * 0.6, 4.3, z + pas / 2 - 0.1, '#fffdf0'),
+        ]), bm);
+        // poteau, décalé devant le passage et les escaliers
+        for (const d of i === 0 ? [-4.4] : i === n - 1 ? [4.4] : [0, 2.5, -2.5, 4.5, -4.5]) {
+          p3.set(x0 + 2.5, 0, z + d).applyMatrix4(bm); track.locate(p3.x, p3.z, LOC);
+          if (!libre(LOC.u, LOC.lat, 0.4)) continue;
+          add(merge([cyl(0.09, 0.11, 4.2, x0 + 2.5, 2.1, z + d, AC, 8), box(0.34, 0.5, 0.34, x0 + 2.5, 0.25, z + d, '#8d8a82')]), bm);
+          break;
+        }
+        p3.set(x0 + prof * 0.6, 4.1, z + pas / 2).applyMatrix4(bm);
+        allumer(p3.x, p3.y, p3.z, { type: 'quai', rayon: 12, force: 0.7, halo: 0.45 });
+      }
+      // lampadaires de la place, devant la façade
+      for (const z of [-44, -24, -8, 8, 24, 44]) {
+        add(merge([cyl(0.06, 0.1, 5.4, -x0 - 9, 2.7, z, '#3c4347', 8), box(0.5, 0.12, 0.3, -x0 - 8.8, 5.4, z, '#3c4347'), box(0.36, 0.04, 0.24, -x0 - 8.8, 5.33, z, '#fffdf0')]), bm);
+        p3.set(-x0 - 8.8, 5.2, z).applyMatrix4(bm);
+        allumer(p3.x, p3.y, p3.z, { type: 'rue', rayon: 18, force: 0.9, halo: 0.6 });
+      }
     }
     if (st.name === 'Mons' && bat) {
       const m = new THREE.Mesh(modeles.gares.geo.mons, modeles.gares.mat);

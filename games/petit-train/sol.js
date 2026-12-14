@@ -113,7 +113,7 @@ export function createSol(track, line) {
     return b;
   }
 
-  const parvis = line.stations.filter((s) => s.bat && s.bat.rue).map((s) => ({ x: s.bat.x, z: s.bat.z, nx: s.bat.rue[0], nz: s.bat.rue[1], p: Math.min(s.bat.w, s.bat.d) / 2 + Math.max(6, s.bat.parvis), l: Math.max(s.bat.w, s.bat.d) }));
+  const parvis = line.stations.filter((s) => s.bat && s.bat.rue).map((s) => ({ x: s.bat.x, z: s.bat.z, nx: s.bat.rue[0], nz: s.bat.rue[1], p: Math.min(s.bat.w, s.bat.d) / 2 + Math.max(6, s.bat.parvis), l: Math.max(s.bat.w, s.bat.d), pres: s.bat.w > 100 ? 10 : 27 })); // grande gare (Tournai) : la place arrive de plain-pied contre les murs
   const LOC = { u: 0, lat: 0, d: 0 };
   const memo = new Float32Array(W * H).fill(NaN);
   function calcul(x, z, d, y, dv) {
@@ -125,7 +125,7 @@ export function createSol(track, line) {
       const a = (x - p.x) * p.nx + (z - p.z) * p.nz;
       if (a < 0 || a > 130) continue;
       const b = Math.abs((x - p.x) * p.nz - (z - p.z) * p.nx) - p.l / 2 - 12;
-      const k = smooth(27, 42, dv) * (1 - smooth(12, 75, Math.hypot(Math.max(0, a - p.p), Math.max(0, b))));
+      const k = smooth(p.pres, p.pres + 15, dv) * (1 - smooth(12, 75, Math.hypot(Math.max(0, a - p.p), Math.max(0, b))));
       h += (1.22 - h) * k;
     }
     return h;

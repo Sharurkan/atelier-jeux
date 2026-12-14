@@ -78,7 +78,8 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - `cabine` : pupitre, instruments, parois, siège, manipulateur, essuie-glaces (33 000 triangles)
 - `monuments` : cathédrale de Tournai (5 clochers), beffroi et passerelle de Mons, gare de Tournai, chevalement, cimenterie d'Antoing, cheminée
 - `train` : motrice et voiture des trains croisés
-- `gares` : Saint-Ghislain, Péruwelz, Jemappes, Quaregnon, Blaton, Antoing, hall de Mons (Tournai est dans `monuments`)
+- `gares` : Saint-Ghislain, Péruwelz, Jemappes, Quaregnon, Blaton, Antoing, hall de Mons
+- `tournai` : vraie gare de Tournai (118 × 18 m), passage ouvert sous le pavillon
 - Tablette (écran tactile) : pas de carte de relief sur le décor, moins de bâtiments. Modèles assez légers pour se passer de versions « loin ».
 - Essais : `?test&pos=<m>&regard=<rad>` place le train n'importe où. En capture headless, une plaque brune peut traverser la cabine : bug du rendu logiciel, absent sur une vraie carte graphique.
 
@@ -87,7 +88,7 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - `sol.js` : une seule formule de terrain (grille fixe de 25 m), lue par le décor, les maisons et le test. Chaque maison a un socle jusqu'au point le plus bas.
 - `voies.js` (rails, traverses, caténaire), `gares.js` (quais, abris, bâtiments, parvis), `wagons.js` (wagons garés).
 - **Test automatique** : `node games/petit-train/outils/verifier-ligne.mjs [--detail]`, 22 contrôles dans les deux sens (dont toits et murs qui se croisent, maisons et jardins sur la chaussée, jardins dans une maison), cible 0. À relancer après toute modif des données ou du sol.
-- Approximatif : façades d'après photos, sens de la tour de Saint-Ghislain, escaliers de couloir sous voies supposés, place du bâtiment de Tournai (absent d'OSM), parkings et wagons inventés, traversées-jonctions simplifiées en aiguillages.
+- Approximatif : façades d'après photos, sens de la tour de Saint-Ghislain, escaliers de couloir sous voies supposés, parkings et wagons inventés, traversées-jonctions simplifiées en aiguillages.
 - Mesures : PC 270 à 740 000 triangles, tablette 250 à 515 000, 70 à 141 appels de dessin (maximum à Saint-Ghislain et Quaregnon).
 
 ## Maisons, commerces et rues
@@ -154,3 +155,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-14 | Bryan | Encore plus de réalisme : maisons, magasins, rues | 40 000 bâtiments réels en maisons belges variées avec jardins, 575 vrais commerces, trottoirs relevés, panneaux et mobilier, voitures garées. Trajets omnibus complets : PC 205 appels, 2,55 M triangles au plus ; tablette 159 appels, 622 000 triangles au plus (41 relevés sur 819 au-dessus de 500 000). Gabarit et ligne : 0 défaut. À essayer sur une vraie tablette |
 | 2026-12-14 | Bryan | Finir les défauts du décor : toits qui se croisent, herbe devant les magasins | Maisons recalées sur leur contour et leurs voisins, jardins recoupés, devantures pavées. Contrôle automatique : 14 094 maisons qui se croisent avant, 0 après. Trajets omnibus : PC 202 appels, 2,53 M triangles au plus ; tablette 165 appels, 636 000 |
 | 2026-12-14 | Bryan | Problème avec les routes des passages à niveau | 15 passages refaits : rails visibles dans des dalles, rampes, barrières du bon côté et dans l'axe de la rue, poteaux écartés, voitures posées sur la route. Contrôle automatique, 0 défaut |
+| 2026-12-14 | Bryan | Le passage de côté de Tournai fait partie de la gare | Gare refaite d'après le plan OpenStreetMap et les hauteurs du relevé laser du SPW : pavillons, horloge, lucarnes, bandes de brique et de pierre. Passage ouvert sous le grand arc, marquise sur le quai 1, place au niveau du bâtiment. Gabarit, ligne et passages : 0 défaut dans les deux sens |

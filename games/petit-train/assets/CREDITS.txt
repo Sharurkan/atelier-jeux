@@ -69,3 +69,8 @@ Sons (sons.webm) : extraits coupés, filtrés, mis en boucle et remis à niveau 
     https://commons.wikimedia.org/wiki/File:WWS_TheStationTunnelOfTheTampereStation.ogg
   Tonnerre : « Rhumphries - rbh-thunder-storm », RHumphries, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modifié.
     https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg
+
+Relief laser de Wallonie : hauteurs du bâtiment de la gare de Tournai (tournai.glb, modèle fait ici)
+  Source : Service public de Wallonie (SPW) - Relief de la Wallonie - Modèle Numérique de Surface (MNS) 2021-2022 - https://geodata.wallonie.be/id/5a4c28fe-d30c-493e-861e-a80ebc703b64
+  Source : Service public de Wallonie (SPW) - Relief de la Wallonie - Modèle Numérique de Terrain (MNT) 2021-2022 - https://geodata.wallonie.be/id/a004e570-99d6-4fe5-b83d-49b774409278
+  Licence : Creative Commons Attribution 4.0 (CC-BY 4.0)
