@@ -230,5 +230,5 @@ export function createBord({ scene, track, line, voies, sol, creux, abords, pk, 
       }
     }
   }
-  return { update, buissons, refaire: () => { dernier = -1e9; } };
+  return { update, buissons, herbes, refaire: () => { dernier = -1e9; } };
 }

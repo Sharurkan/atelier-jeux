@@ -7,6 +7,8 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { createTrack, loadLine } from './track.js';
+import { creerRelief } from './relief.js';
+import { createImage } from './image.js';
 import { createWorld } from './world.js';
 import { createFoule } from './foule.js';
 import { sieges } from './commerces.js';
@@ -114,6 +116,10 @@ const PRESETS = {
 const PRESET_LABEL = { P: 'Omnibus P · 12 gares', L: 'Train L · 8 gares', IC: 'IC direct · 3 gares' };
 
 // ---------- Mise en place ----------
+// Qualité de l'image : ultra et haute sur PC ; tablette = version légère
+const QUALITES = { ultra: 'Ultra', haute: 'Haute', tablette: 'Légère' };
+const QUALITE = isTouch ? 'tablette' : [params.get('qualite'), params.test ? 'ultra' : store.get('qualite', 'ultra')].find((q) => q in QUALITES) || 'ultra';
+const LEGER = QUALITE === 'tablette';
 const three = createThree({ background: '#c3cfd8', fog: [250, 2200], fov: 62, near: 0.04, far: 4000 });
 const { scene, camera } = three;
 if (params.test) { window.__scene = scene; window.__three = three; }
@@ -148,17 +154,23 @@ createTouchControls({
   labels: { up: 'Traction +', down: 'Frein −', action: 'VA / Portes', action2: 'Avertisseur', wipers: 'Essuie-glace', sable: 'Sable' },
 });
 
+async function chargerSol() {
+  const l = (f) => fetch(new URL(`./assets/sol/${f}`, import.meta.url));
+  const [infos, a, b] = await Promise.all([l('index.json').then((r) => r.json()), l('relief.bin').then((r) => r.arrayBuffer()), l('relief-loin.bin').then((r) => r.arrayBuffer())]);
+  return { infos, relief: await creerRelief(infos, a, b) };
+}
 // textures (ciel, briques, arbres…) : on attend leur chargement avant de démarrer (max 10 s)
-const [lineData, modeles, abords, eau, commerces, voyageurs, champs, arbresReels, bordReel] = await Promise.all([
+const [lineData, modeles, abords, eau, commerces, voyageurs, champs, arbresReels, bordReel, solReel] = await Promise.all([
   loadLine(SENS),
-  loadModeles({ low: isTouch, sens: SENS }),
+  loadModeles({ low: LEGER, sens: SENS }),
   fetch(new URL('./assets/abords.json', import.meta.url)).then((r) => r.json()), // rues, ponts, parkings, commerces réels
   fetch(new URL('./assets/eau.json', import.meta.url)).then((r) => r.json()), // canaux, étangs, ponts et tunnel de la ligne
   fetch(new URL('./assets/commerces.json', import.meta.url)).then((r) => r.json()), // commerces réels et leur bâtiment
-  loadGens({ low: isTouch }),
+  loadGens({ low: LEGER }),
   fetch(new URL('./assets/champs.bin', import.meta.url)).then((r) => r.arrayBuffer()), // vraies parcelles agricoles
   fetch(new URL('./assets/arbres-reels.bin', import.meta.url)).then((r) => r.arrayBuffer()), // chaque arbre, d'après le relevé laser
   fetch(new URL('./assets/bord.json', import.meta.url)).then((r) => r.json()), // signaux, panneaux, repères d'arrêt et bornes réels
+  LEGER ? null : chargerSol(), // PC : relief laser et photo aérienne
 ]);
 const texturesReady = new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; });
 // tracé, relief, sol et bâtiments réels (outils/ligne-reelle.mjs)
@@ -175,8 +187,10 @@ const track = createTrack(lineData);
     if (V.length) s.u = Math.min(s.u, Math.max(q.pts[0][0] + 82, Math.min(...V.map((b) => b.u)) - 14));
   }
 }
-const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: isTouch, modeles, abords, eau, commerces, champs, arbresReels, bord: bordReel, retour: SENS === 'retour' } });
+const world = createWorld({ three, track, line: lineData, opts: { croise: params.test && params.get('croise') !== null, low: LEGER, relief: solReel?.relief, sol: solReel?.infos, qualite: QUALITE, modeles, abords, eau, commerces, champs, arbresReels, bord: bordReel, retour: SENS === 'retour' } });
 if (params.test) { window.__world = world; window.__three = three; window.__track = track; window.__ligne = lineData; window.__modeles = modeles; window.__cam = camera; window.__THREE = THREE; window.__route = () => game.route; }
+const image = LEGER ? null : createImage({ three, ambiance: world.ambiance, qualite: QUALITE }); // PC : ombres de contact, éblouissement, couleurs d'appareil photo
+if (params.test) window.__image = image;
 const cab = createCab({ modele: modeles.cabine });
 // Objets 3D de quai (horloge, buisson) : chargés en arrière-plan
 loadProps().then((models) => world.setProps(models)).catch((e) => console.error('Modèles de quai :', e));
@@ -199,8 +213,8 @@ const UPV = new THREE.Vector3(0, 1, 0);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // ---------- Voyageurs ----------
-const rames = createRames({ scene, line: lineData, track, gares: world.gares, modeles, low: isTouch });
-const foule = createFoule({ scene, modele: voyageurs, rames, track, line: lineData, gares: world.gares, decor: world.decor, rue: { abords: world.abords, sol: world.sol, matiere: world.abords.matiere, sieges, dansBat: world.dansBat }, low: isTouch });
+const rames = createRames({ scene, line: lineData, track, gares: world.gares, modeles, low: LEGER });
+const foule = createFoule({ scene, modele: voyageurs, rames, track, line: lineData, gares: world.gares, decor: world.decor, rue: { abords: world.abords, sol: world.sol, matiere: world.abords.matiere, sieges, dansBat: world.dansBat }, low: LEGER });
 if (params.test) { window.__foule = foule; window.__rames = rames; }
 const jeuFoule = { portes: false, u: 0, voitures: 3, dessert: (nom) => game.route.stations.some((s) => s.name === nom) };
 
@@ -1093,7 +1107,7 @@ function mountStops(root) {
   const served = LINE.filter((l) => stops.has(l.name)).map((l) => l.name);
   slot.innerHTML = `<div class="pt-stops"><div class="pt-presets pt-sens">${[['aller', 'Mons → Tournai'], ['retour', 'Tournai → Mons']].map(([k, t]) => `<button type="button" class="pt-pre${SENS === k ? ' on' : ''}" data-sens="${k}">${t}</button>`).join('')}</div><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
     <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
-    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div><div class="pt-presets"><span class="pt-nom">Heure</span>${Object.entries(HEURES).map(([k, [t]]) => `<button type="button" class="pt-pre${heure === k ? ' on' : ''}" data-heure="${k}">${t}</button>`).join('')}<button type="button" class="pt-pre${cycle ? ' on' : ''}" data-cycle title="Une journée entière pendant le trajet">Cycle rapide</button></div><div class="pt-presets"><span class="pt-nom">Temps</span>${Object.entries(METEOS).map(([k, o]) => `<button type="button" class="pt-pre${meteo === k ? ' on' : ''}" data-meteo="${k}">${o.nom}</button>`).join('')}</div><div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
+    <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div><div class="pt-presets"><span class="pt-nom">Heure</span>${Object.entries(HEURES).map(([k, [t]]) => `<button type="button" class="pt-pre${heure === k ? ' on' : ''}" data-heure="${k}">${t}</button>`).join('')}<button type="button" class="pt-pre${cycle ? ' on' : ''}" data-cycle title="Une journée entière pendant le trajet">Cycle rapide</button></div><div class="pt-presets"><span class="pt-nom">Temps</span>${Object.entries(METEOS).map(([k, o]) => `<button type="button" class="pt-pre${meteo === k ? ' on' : ''}" data-meteo="${k}">${o.nom}</button>`).join('')}</div>${isTouch ? '' : `<div class="pt-presets"><span class="pt-nom">Image</span>${Object.entries(QUALITES).map(([k, t]) => `<button type="button" class="pt-pre${QUALITE === k ? ' on' : ''}" data-qualite="${k}">${t}</button>`).join('')}</div>`}<div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
     ${libre ? `<div class="pt-route">Jusqu'à environ 350 km/h, sans amende de vitesse. Les signaux rouges et les arrêts comptent toujours.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>`;
   slot.addEventListener('pointerdown', (e) => e.stopPropagation());
   slot.querySelectorAll('[data-sens]').forEach((b) => b.addEventListener('click', (e) => {
@@ -1104,6 +1118,17 @@ function mountStops(root) {
     // autre voie, autres données : on recharge le jeu dans l'autre sens
     const q = new URLSearchParams(location.search);
     q.set('sens', b.dataset.sens);
+    if (params.test) q.set('screen', 'title');
+    location.search = q.toString();
+  }));
+  slot.querySelectorAll('[data-qualite]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (b.dataset.qualite === QUALITE) return;
+    SFX.click();
+    if (!params.test) store.set('qualite', b.dataset.qualite);
+    // autres données à charger : on recharge le jeu
+    const q = new URLSearchParams(location.search);
+    q.set('qualite', b.dataset.qualite);
     if (params.test) q.set('screen', 'title');
     location.search = q.toString();
   }));
@@ -1263,7 +1288,8 @@ function render(alpha, delta) {
   camera.getWorldPosition(camPos);
   track.frame(u, F);
   rain.update(Math.min(delta || 1 / 60, 0.1), camPos, F.fx, F.fz, game.v, game.rainK, world.ambiance, game.pleins ? 2 : 1);
-  three.render();
+  world.herbe?.update(camera, Math.min(delta || 1 / 60, 0.1), game.v, e);
+  if (image) image.rendre(camera); else three.render();
   ui.syncFlash();
   ui.setHud(
     game.mode === 'play'
@@ -1279,7 +1305,7 @@ await Promise.race([texturesReady, new Promise((r) => setTimeout(r, 10000))]);
 const loop = startGame({
   update,
   render,
-  debugInfo: three.info,
+  debugInfo: () => image?.info || three.info(),
   state: () => {
     const st = game.route.stations[game.stationIdx];
     const sig = nextSignal(game.u);

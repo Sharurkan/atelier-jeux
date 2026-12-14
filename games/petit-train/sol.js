@@ -1,9 +1,10 @@
-// Sol : relief réel sur une trame fixe de 25 m, aplani autour de toutes les voies, des quais et des gares.
+// Sol : relief réel sur une trame fixe (25 m sur tablette ; 5 m sur PC, avec le relevé laser de relief.js), aplani autour de toutes les voies, des quais et des gares.
 // Le maillage du terrain, les maisons, les arbres et les routes lisent la même surface : rien ne flotte.
 // Sans three.js : le script de contrôle (outils/verifier-ligne.mjs) utilise le même code.
-export const MAILLE = 25;
-const PLAT = 23; // m autour des voies : plateforme plane
-const RACCORD = 76; // m : fin du talus
+export let MAILLE = 25;
+let PLAT = 23; // m autour des voies : plateforme plane
+let RACCORD = 76; // m : fin du talus
+const COTE = 32; // nœuds par carré de mémoire
 
 export function hash2(x, y) {
   let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
@@ -64,35 +65,47 @@ export function pointsPlats(track, line) {
   return out;
 }
 
-export function createSol(track, line) {
-  const T = line.arr.track;
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-  for (let i = 0; i < T.length; i += 2) {
-    x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]);
-    z0 = Math.min(z0, T[i + 1]); z1 = Math.max(z1, T[i + 1]);
+// relief : relevé laser (creerRelief), ou rien : relief SRTM rangé dans ligne.bin
+export function createSol(track, line, relief = null) {
+  [MAILLE, PLAT, RACCORD] = relief ? [5, 12, 42] : [25, 23, 76];
+  // carrés de mémoire : distance au point plat le plus proche, à la voie la plus proche, hauteur de ce point, hauteur calculée
+  const carres = new Map();
+  let der = null, derK = NaN;
+  function carre(a, b, creer) {
+    const k = Math.floor(a / COTE) * 100003 + Math.floor(b / COTE);
+    if (k === derK) return der;
+    let c = carres.get(k);
+    if (!c) { if (!creer) return null; const n = COTE * COTE; carres.set(k, (c = { dist: new Float32Array(n).fill(1e9), distV: new Float32Array(n).fill(1e9), niv: new Float32Array(n), memo: new Float32Array(n).fill(NaN) })); }
+    derK = k; der = c;
+    return c;
   }
-  const ix0 = Math.floor((x0 - 600) / MAILLE);
-  const iz0 = Math.floor((z0 - 600) / MAILLE);
-  const W = Math.ceil((x1 + 600) / MAILLE) - ix0 + 1;
-  const H = Math.ceil((z1 + 600) / MAILLE) - iz0 + 1;
-  const dist = new Float32Array(W * H).fill(1e9); // distance au point plat le plus proche
-  const distV = new Float32Array(W * H).fill(1e9); // distance à la voie la plus proche (sans les quais)
-  const niv = new Float32Array(W * H); // hauteur de ce point
+  const rang = (a, b) => (b - Math.floor(b / COTE) * COTE) * COTE + a - Math.floor(a / COTE) * COTE;
   const P = pointsPlats(track, line);
   const nVoies = P.voies;
   const R = Math.ceil(RACCORD / MAILLE);
   for (let i = 0; i < P.length; i += 3) {
     const cx = Math.round(P[i] / MAILLE);
     const cz = Math.round(P[i + 1] / MAILLE);
-    for (let a = cx - R; a <= cx + R; a++) for (let b = cz - R; b <= cz + R; b++) {
-      const c = a - ix0;
-      const r = b - iz0;
-      if (c < 0 || r < 0 || c >= W || r >= H) continue;
-      const d = Math.hypot(a * MAILLE - P[i], b * MAILLE - P[i + 1]);
-      const k = r * W + c;
-      if (i < nVoies && d < distV[k]) distV[k] = d;
-      if (d < dist[k]) { dist[k] = d; niv[k] = P[i + 2]; }
+    for (let b = cz - R; b <= cz + R; b++) for (let a = cx - R; a <= cx + R; a++) {
+      const dx = a * MAILLE - P[i], dz = b * MAILLE - P[i + 1], d = Math.sqrt(dx * dx + dz * dz);
+      const c = carre(a, b, true), k = rang(a, b);
+      if (i < nVoies && d < c.distV[k]) c.distV[k] = d;
+      if (d < c.dist[k]) { c.dist[k] = d; c.niv[k] = P[i + 2]; }
     }
+  }
+  // altitude des rails d'après le laser : médiane sur 240 m (ponts et tunnel ne comptent pas), puis moyenne
+  const PR = 20, rail = relief && (() => {
+    const n = Math.ceil(track.length / PR) + 1, F = {}, O = line.origin, { fe, fn } = line.rot, h = [];
+    for (let i = 0; i < n; i++) { track.frame(Math.min(track.length, i * PR), F); h.push(relief.alt(F.x * fn - F.z * fe + O.e, -F.x * fe - F.z * fn + O.n)); }
+    const med = h.map((_, i) => { const t = h.slice(Math.max(0, i - 6), i + 7).sort((a, b) => a - b); return t[t.length >> 1]; });
+    return Float32Array.from(med, (_, i) => { let t = 0, m = 0; for (let k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) { t += med[k]; m++; } return t / m; });
+  })();
+  const altRail = (u) => { const f = Math.min(rail.length - 1.001, Math.max(0, u / PR)), i = Math.floor(f); return rail[i] + (rail[i + 1] - rail[i]) * (f - i); };
+  // hauteur du terrain au-dessus des rails, LOC étant à jour
+  function naturel(x, z) {
+    if (!relief) return track.reliefAt(LOC.u, LOC.lat) + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2;
+    const { fe, fn } = line.rot;
+    return relief.alt(x * fn - z * fe + line.origin.e, -x * fe - z * fn + line.origin.n, LOC.d) - altRail(LOC.u) - 0.3;
   }
   // cases de 16 m pour « quelle distance à la voie la plus proche ? » (arbres, signaux)
   const cases = new Map();
@@ -115,10 +128,9 @@ export function createSol(track, line) {
 
   const parvis = line.stations.filter((s) => s.bat && s.bat.rue).map((s) => ({ x: s.bat.x, z: s.bat.z, nx: s.bat.rue[0], nz: s.bat.rue[1], p: Math.min(s.bat.w, s.bat.d) / 2 + Math.max(6, s.bat.parvis), l: Math.max(s.bat.w, s.bat.d), pres: s.bat.w > 100 ? 10 : 27 })); // grande gare (Tournai) : la place arrive de plain-pied contre les murs
   const LOC = { u: 0, lat: 0, d: 0 };
-  const memo = new Float32Array(W * H).fill(NaN);
   function calcul(x, z, d, y, dv) {
     track.locate(x, z, LOC);
-    let h = track.reliefAt(LOC.u, LOC.lat) + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2;
+    let h = naturel(x, z);
     const base = y - 0.55;
     h = base + (h - base) * smooth(PLAT, RACCORD, d);
     for (const p of parvis) { // place de la gare : presque au niveau du quai
@@ -130,14 +142,13 @@ export function createSol(track, line) {
     }
     return h;
   }
-  // hauteur d'un nœud de la trame (indices entiers)
-  function noeud(a, b) {
-    const c = a - ix0;
-    const r = b - iz0;
-    if (c < 0 || r < 0 || c >= W || r >= H) return calcul(a * MAILLE, b * MAILLE, 1e9, 0, 1e9);
-    const k = r * W + c;
-    if (Number.isNaN(memo[k])) memo[k] = calcul(a * MAILLE, b * MAILLE, dist[k], niv[k], distV[k]);
-    return memo[k];
+  // hauteur d'un nœud de la trame (indices entiers) ; garder = false : point lointain, pas mis en mémoire
+  function noeud(a, b, garder = true) {
+    const c = carre(a, b, garder);
+    if (!c) return calcul(a * MAILLE, b * MAILLE, 1e9, 0, 1e9);
+    const k = rang(a, b);
+    if (Number.isNaN(c.memo[k])) c.memo[k] = calcul(a * MAILLE, b * MAILLE, c.dist[k], c.niv[k], c.distV[k]);
+    return c.memo[k];
   }
   // hauteur exacte du terrain dessiné (mêmes triangles que PlaneGeometry)
   function hauteur(x, z) {
@@ -154,14 +165,13 @@ export function createSol(track, line) {
     const hc = noeud(a + 1, b + 1);
     return hc + (1 - fx) * (hb - hc) + (1 - fz) * (hd - hc);
   }
-  // sol sous un rectangle : [min, max], un point tous les 6 m au plus
+  // sol sous un rectangle : [min, max], un point tous les 6 m au plus (2 m avec le relief laser)
   function sous(x, z, w, d, ang, out) {
-    const c = Math.cos(ang);
-    const s = Math.sin(ang);
+    const c = Math.cos(ang), s = Math.sin(ang), pas = relief ? 2 : 6;
     out[0] = 1e9;
     out[1] = -1e9;
-    const nw = Math.max(2, Math.ceil(w / 6));
-    const nd = Math.max(2, Math.ceil(d / 6));
+    const nw = Math.max(2, Math.ceil(w / pas));
+    const nd = Math.max(2, Math.ceil(d / pas));
     for (let i = 0; i <= nw; i++) for (let j = 0; j <= nd; j++) {
       const a = (i / nw - 0.5) * w;
       const b = (j / nd - 0.5) * d;

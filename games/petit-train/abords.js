@@ -183,7 +183,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   const pose = (x, y, z, cap) => m4.compose(p3.set(x, y, z), q4.setFromAxisAngle(UP, cap), UN);
   const beton = usure(new THREE.MeshStandardMaterial({ color: '#85827a', roughness: 0.92, side: THREE.DoubleSide }), 3);
   const pierre = new THREE.MeshStandardMaterial({ color: '#b3b3ad', roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const talusM = Object.assign(decor.talus.clone(), { side: THREE.DoubleSide, onBeforeCompile: decor.talus.onBeforeCompile, customProgramCacheKey: decor.talus.customProgramCacheKey });
+  const talusM = Object.assign(decor.talus.clone(), { side: THREE.DoubleSide, defines: { ...decor.talus.defines }, onBeforeCompile: decor.talus.onBeforeCompile, customProgramCacheKey: decor.talus.customProgramCacheKey });
   const bois = '#7c5836', fer = '#3a3f44', verre = '#66737a', mat = '#4d5459';
   const G = {
     lampe: merge([cyl(0.06, 0.1, 6.2, 0, 3.1, 0, mat, 5), box(1.5, 0.07, 0.07, 0.7, 6.2, 0, mat), box(0.62, 0.1, 0.24, 1.5, 6.17, 0, '#b9bec0'), box(0.5, 0.02, 0.18, 1.5, 6.11, 0, '#fff7d8')]),
@@ -960,7 +960,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   const bloque = (x, z) => auBord(x, z, null, true) < 0.1 || ((k) => actifs.some((g) => g.pleins.has(k)))(`${Math.round(x / 4)},${Math.round(z / 4)}`);
   // voitures garées trop près d'une voie (outils/defauts.js)
   const places = () => [...privees.values(), ...groupes.flatMap((g) => g.garees)].flatMap(([x, z]) => { track.locate(x, z, L); return Math.abs(L.lat) < 60 && voies.coupe(L.u).some((v) => Math.abs(v - L.lat) < 5) ? [L.u] : []; });
-  return { update, places, passages: PN, occupe, bloque, pave, groupes, actifs: () => actifs, matiere: M.voiture, arbres: () => plante, roule };
+  return { update, places, passages: PN, occupe, bloque, pave, groupes, actifs: () => actifs, matiere: M.voiture, talus: talusM, arbres: () => plante, roule };
 }
 
 // point à la distance s le long d'une rue : x, z, cap

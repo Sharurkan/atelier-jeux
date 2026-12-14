@@ -112,6 +112,15 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - Données préparées par `outils/spw.mjs`, `parcelles.mjs`, `champs.mjs`, `sols.mjs`, `laser.mjs`, `arbres-reels.mjs`, `toits.mjs`, `bord-reel.mjs`.
 - Tablette : voies simplifiées, petites maisons lointaines une sur deux, petits objets de rue près de la voie seulement.
 
+## Version PC : sol, herbe et image
+- Trois qualités (choix « Image » à l'écran de départ) : **Ultra**, **Haute** (herbe plus légère, forêts moins loin), **Légère** (version tablette). Sur tablette : toujours Légère.
+- `outils/sol-reel.mjs` prépare `assets/sol/` : relief laser du SPW tous les 5 m près de la voie, tous les 60 m au loin ; photos aériennes 2025 passées en hiver, arbres et toits effacés.
+- `relief.js` lit le relief, `sol.js` l'aplanit autour des voies, `terrain.js` le dessine en carrés emboîtés jusqu'à 9 km (normales tirées du relief : aucune facette).
+- `photosol.js` assemble les photos autour du train (1 m par pixel). `champs.js` en tire la couleur et choisit la matière de près : herbe, terre, feuilles.
+- `herbe.js` : herbe brin par brin jusqu'à 140 m. Une vue du dessus dit où le sol est libre. Vent, et souffle du train.
+- `image.js` : ombres de contact, éblouissement, couleurs AgX, léger grain.
+- `vie.js` : fumée des cheminées, vols d'oiseaux.
+
 ## Vie des gares
 - `quais.js` : style propre à chaque gare (pavés, bordure, marquise, bancs, rampes). `acces.js` : escaliers, escaliers mécaniques, ascenseurs, souterrains et passerelle à leur vraie place (OpenStreetMap).
 - `foule.js` : les voyageurs suivent un graphe rue ↔ souterrain ou passerelle ↔ escaliers ↔ quais ↔ trains. 220 personnes au plus sur PC, 80 sur tablette.
@@ -169,3 +178,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-14 | Bryan | Le passage de côté de Tournai fait partie de la gare | Gare refaite d'après le plan OpenStreetMap et les hauteurs du relevé laser du SPW : pavillons, horloge, lucarnes, bandes de brique et de pierre. Passage ouvert sous le grand arc, marquise sur le quai 1, place au niveau du bâtiment. Gabarit, ligne et passages : 0 défaut dans les deux sens |
 | 2026-12-14 | Bryan | Photo du passage de Tournai, côté place | Avant-corps en saillie, arc de 4,2 m, imposte en bois, fronton, balcon, œils-de-bœuf, pierres et briques plus grises |
 | 2026-12-14 | Bryan | Décor extrêmement réaliste : nature et lumière, villes, bord de voie, tablette | 437 000 arbres réels, 3 039 champs, bêtes, toits à leur vraie couleur, usure, passants, signaux et bornes réels, tags. Tablette : 613 000 triangles avant allègement, environ 490 000 à Mons après |
+| 2026-12-14 | Bryan | Réalisme au maximum sur PC, plus de collines « en vectoriel », l'impression d'être dans la vraie vie | Version PC : relief laser du SPW, photos aériennes, herbe en volume, occlusion, halo et étalonnage photo, vent, fumée, oiseaux, ciel moins orange au lever. Choix « Image » au départ : Ultra, Haute, Légère (tablette inchangée). Arbres remis à leur vraie place (carrés laser lus dans le mauvais ordre avant). Ultra en 2560×1440 sur le PC de Bryan : 3,4 à 4,2 ms par image, 20 ms au pire en roulant ; 3,9 M triangles. Contrôles à 0 dans les deux sens, avec et sans relief laser |

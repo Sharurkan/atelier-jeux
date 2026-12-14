@@ -514,7 +514,7 @@ export function createAmbiance({ three, skyTex, rot, portee, low }) {
     u.uTeinte.value.lerpColors(a[2], b[2], k).multiplyScalar(v(1) * v(1));
     u.uHaut.value.set('#0b1430').multiplyScalar(0.35 * (1 - v(1)));
     const soir = Math.exp(-((h + 1.5) ** 2) / 26);
-    u.uLueur.value.set('#ff7a32').multiplyScalar(soir * 0.75 * (1 - couvert));
+    u.uLueur.value.set(low ? '#ff7a32' : '#ff9f66').multiplyScalar(soir * (low ? 0.75 : 0.3) * (1 - couvert));
     u.uEtoiles.value = THREE.MathUtils.smoothstep(-h, 4, 11) * (1 - couvert);
     u.uCouvert.value = C0 * 0.97;
     u.uVoile.value = br;

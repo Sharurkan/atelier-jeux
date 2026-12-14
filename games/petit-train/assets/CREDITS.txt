@@ -78,7 +78,7 @@ Relief laser de Wallonie : hauteurs du bâtiment de la gare de Tournai (tournai.
 Sols (sols-couleur.webp, sols-normale.webp) : textures Poly Haven, CC0 1.0, assemblées et recolorées. Téléchargées le 2026-12-14.
   leafy_grass et withered_grass (Charlotte Baglioni), farm_soil (Amal Kumar), winter_leaves (Dimitrios Savva). https://polyhaven.com/textures
 
-Champs, toits et arbres réels (champs.bin, toits.bin, toits-retour.bin, arbres-reels.bin) : données du SPW lues et simplifiées pour ce jeu.
+Champs, toits, arbres, relief et photos du sol réels (champs.bin, toits.bin, toits-retour.bin, arbres-reels.bin, sol/*) : données du SPW lues et simplifiées pour ce jeu.
   Source : Service public de Wallonie (SPW) - Parcellaire agricole anonyme 2022 - https://geodata.wallonie.be/id/49294570-2a8d-49ca-995c-1b0890672bc8
   Source : Service public de Wallonie (SPW) - Orthophotos 2025 - Printemps - https://geoportail.wallonie.be/catalogue/3d2b2938-4c84-44e8-824f-2556d391ed2b.html
   Source : Service public de Wallonie (SPW) - Infrarouge des orthophotos 2025 - Printemps - https://geodata.wallonie.be/id/703e4a29-b2fc-4e96-89d9-012fe6b01bed
@@ -87,3 +87,4 @@ Champs, toits et arbres réels (champs.bin, toits.bin, toits-retour.bin, arbres-
   Licence : Creative Commons Attribution 4.0 (CC-BY 4.0). Modifié.
 
 Signaux, panneaux et bornes (bord.json) : © contributeurs OpenStreetMap, ODbL 1.0, https://www.openstreetmap.org/copyright
+  Hors de Wallonie, le relief lointain (sol/relief-loin.bin) vient du relevé SRTM de la NASA (domaine public).

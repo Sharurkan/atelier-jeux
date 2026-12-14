@@ -60,8 +60,15 @@ export function createTreeImpostors(max, { low } = {}) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', decl + `
         uniform vec4 uSol3;
+        uniform vec4 aTemps;
         varying vec3 vJour;`)
       .replace('#include <project_vertex>', VERTEX.replace('VERS', 'cameraPosition.xz - centre.xz') + `
+        { // vent : le houppier balance, les rameaux du haut davantage
+          float hT = length( instanceMatrix[1].xyz ), ph = centre.x * 0.13 + centre.z * 0.17, t = aTemps.y;
+          float raf = 0.55 + 0.45 * sin( t * 0.31 + ph * 0.3 );
+          mvPosition.x += position.y * position.y * hT * 0.0075 * raf * ( sin( t * 1.25 + ph ) + 0.4 * sin( t * 3.1 + ph * 2.0 + position.x * 5.0 ) );
+          gl_Position = projectionMatrix * mvPosition;
+        }
         // soleil d'hiver : le houppier est traité comme une boule
         vec3 nB = normalize(droite * position.x * 2.2 + vec3(versCam.x, 0.0, versCam.y) * sqrt(max(0.0, 1.0 - position.x * position.x * 3.4)) + vec3(0.0, position.y - 0.45, 0.0));
         float face = dot(nB, uSol3.xyz);
@@ -76,7 +83,7 @@ export function createTreeImpostors(max, { low } = {}) {
       .replace('#include <map_fragment>', `
         vec4 c0 = texture2D(map, vUv0), c1 = texture2D(map, vUv1);
         float bruit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        vec4 sampledDiffuseColor = vMelange > bruit ? c1 : c0;
+        vec4 sampledDiffuseColor = ${low ? 'vMelange > bruit ? c1 : c0' : 'vec4( mix( c0.rgb * c0.a, c1.rgb * c1.a, vMelange ) / max( mix( c0.a, c1.a, vMelange ), 0.001 ), max( mix( c0.a, c1.a, vMelange ), max( c0.a * ( 1.0 - vMelange ), c1.a * vMelange ) ) )'};
         vec2 ddx = dFdx(vUv0 * ${cote}.0), ddy = dFdy(vUv0 * ${cote}.0);
         float lod = 0.5 * log2(max(max(dot(ddx, ddx), dot(ddy, ddy)), 1e-8));
         sampledDiffuseColor.a = min(1.0, sampledDiffuseColor.a * (1.1 + max(lod, 0.0) * 0.16));
@@ -87,6 +94,7 @@ export function createTreeImpostors(max, { low } = {}) {
           float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
           float vif = smoothstep( 0.62, 0.9, ( hi - lo ) / max( hi, 0.001 ) ) * step( diffuseColor.g, diffuseColor.r );
           diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) * vec3( 1.25, 0.98, 0.72 ), vif * 0.75 );
+          ${low ? '' : 'diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) * vec3( 1.06, 1.0, 0.9 ), 0.38 ) * 0.82;'}
         }
 `)
       // branches fines : la transparence donne le nombre d'échantillons couverts

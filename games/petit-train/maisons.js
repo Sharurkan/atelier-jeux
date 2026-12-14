@@ -93,7 +93,9 @@ const lointain = (q, l, H, he, S) => q.E.face(q.P(0, 0), q.P(l, 0), q.P(l, H), q
 const tour = (M, L, D) => [[M, L], [M.droite(L), D], [M.arriere(L, D), L], [M.gauche(D), D]];
 
 // ---------- Toits ----------
+export const FOYERS = new Map(); // cheminées qui fument (vie.js) : clé -> [x, y, z]
 function souche(M, a, e, y0, y1, S, niv, w = 0.62) { // cheminée
+  if (niv > 1) { const p = M.P(a, y1 + 0.45, e), k = Math.round(p[0] * 10) * 1e6 + Math.round(p[2] * 10); if (Math.abs(Math.sin(k * 0.0123) * 4375.85) % 1 < 0.3) FOYERS.set(k, p); }
   const N = M.decale(a - w / 2, e + 0.22);
   N.boite(0, w, y0, y1, -0.44, 0, S.chem, S.chemT, 'agdr');
   N.boite(-0.05, w + 0.05, y1, y1 + 0.1, -0.5, 0.05, K.beton, ton('#8e8b84'), niv > 1 ? 'ahgdrb' : 'ahgdr');

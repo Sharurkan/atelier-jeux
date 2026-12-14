@@ -21,7 +21,11 @@ import { createVoies } from './voies.js';
 import { createBord } from './bord.js';
 import { createGares } from './gares.js';
 import { createWagons } from './wagons.js';
-import { createChamps, matiereSol } from './champs.js';
+import { createChamps, matiereSol, activerPhoto } from './champs.js';
+import { createTerrain } from './terrain.js';
+import { createPhotoSol } from './photosol.js';
+import { createHerbe } from './herbe.js';
+import { createVie } from './vie.js';
 import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -60,6 +64,8 @@ export function createWorld({ three, track, line, opts = {} }) {
     WORLD.maxTrees = 8000;
     WORLD.buildAhead = 2700;
   }
+  const REEL = opts.relief; // PC : relief laser et photo aérienne
+  if (REEL) { activerPhoto(); WORLD.fogFar = 7000; if (opts.qualite === 'ultra') { WORLD.treeRadius = 2300; WORLD.maxTrees = 15000; } }
   const CLS = line.classes;
   const { scene, renderer, camera, sun, hemi } = three;
   const F = { x: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 };
@@ -72,7 +78,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     const ONE = new THREE.Vector3(1, 1, 1);
 
   // ---------- Ciel physique + environnement (reflets PBR) ----------
-  camera.far = 6500;
+  camera.far = REEL ? 12000 : 6500;
   camera.updateProjectionMatrix();
   // Ciel photo (Poly Haven « Farm Field (Pure Sky) », CC0) : fond et reflets
   const skyTex = new THREE.TextureLoader().load(new URL('./assets/ciel.webp', import.meta.url).href, (t) => {
@@ -105,11 +111,11 @@ export function createWorld({ three, track, line, opts = {} }) {
   // ---------- Matériaux ----------
   const texEdge = platformEdgeTexture();
   const M = {
-    ground: matiereSol({ parcelles: true, vertexColors: true }),
+    ground: matiereSol({ parcelles: true, vertexColors: !REEL }),
     formation: matiereSol({ color: '#6b6a47', poids: [0.2, 0.35, 0] }),
-    bank: matiereSol({ color: '#6b6c4c', poids: [0.05, 0.4, 0.05], side: THREE.DoubleSide }),
+    bank: matiereSol({ color: REEL ? '#504e38' : '#6b6c4c', poids: [0.05, 0.4, 0.05], side: THREE.DoubleSide }),
     ballast: pbrMaterial('ballast', { color: new THREE.Color(1.75, 1.66, 1.55), normalScale: 1.5, envMapIntensity: 0.3 }),
-    rail: pbrMaterial('rouille', { color: '#a49a92', metal: true, repeat: [1, 0.2] }),
+    rail: pbrMaterial('rouille', { color: REEL ? '#6d6f72' : '#a49a92', metal: true, repeat: [1, 0.2] }),
     sleeper: pbrMaterial('quai', { color: '#9a958d', repeat: [0.5, 0.5] }),
     steel: new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: 0.6, roughness: 0.5 }),
     darkSteel: new THREE.MeshStandardMaterial({ color: '#33363a', metalness: 0.5, roughness: 0.6 }),
@@ -123,25 +129,42 @@ export function createWorld({ three, track, line, opts = {} }) {
     signalHead: new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.7 }),
   };
 
+  if (REEL) {
+    // fils : leur vraie épaisseur (14 mm), donc de plus en plus effacés au loin
+    M.wire.transparent = true;
+    M.wire.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_FOG\ndiffuseColor.a *= clamp( 15.0 / vFogDepth, 0.1, 1.0 );\n#endif'); };
+    // ballast : plaques brunies par la poussière de frein, cailloux plus clairs par endroits
+    M.ballast.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBal;').replace('#include <project_vertex>', '#include <project_vertex>\nvBal = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBal;').replace('#include <roughnessmap_fragment>', `{
+        float a = bosses( vBal.xz * 0.11 ) * 0.6 + bosses( vBal.xz * 0.7 + 3.0 ) * 0.4, b = bosses( vBal.xz * 9.0 ) * 0.5 + bosses( vBal.xz * 23.0 ) * 0.5;
+        diffuseColor.rgb *= mix( vec3( 1.02, 1.0, 0.97 ), vec3( 0.74, 0.6, 0.47 ), smoothstep( 0.35, 0.8, a ) ) * ( 0.62 + 0.62 * b );
+      }
+      #include <roughnessmap_fragment>`);
+    };
+  }
+
   // ---------- Sol commun et voies réelles ----------
-  const sol = createSol(track, line);
+  const sol = createSol(track, line, REEL);
   const groundHeight = sol.hauteur;
   const voies = createVoies({ scene, track, line, M, opts, avant: WORLD.ahead });
   track.voies = voies.coupe;
   const wagons = createWagons({ scene, line, track, voies, opts });
 
   // ---------- Relief ----------
-  const N = WORLD.terrainCells;
+  const champs = createChamps({ line, bin: opts.champs, low: opts.low });
+  const photoSol = REEL && createPhotoSol({ renderer, line, infos: opts.sol });
+  const terrainPC = REEL && createTerrain({ scene, sol, maille: MAILLE, matiere: M.ground });
+  const N = REEL ? 1 : WORLD.terrainCells;
   const terrainGeo = new THREE.PlaneGeometry(WORLD.terrainSize, WORLD.terrainSize, N, N).rotateX(-Math.PI / 2);
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array((N + 1) * (N + 1) * 3), 3));
   terrainGeo.setAttribute('aPoids', new THREE.BufferAttribute(new Float32Array((N + 1) * (N + 1) * 3), 3));
-  const champs = createChamps({ line, bin: opts.champs, low: opts.low });
   const terrainBase = terrainGeo.attributes.position.array.slice();
   const terrain = new THREE.Mesh(terrainGeo, M.ground);
-  terrain.name = 'terrain'; // repéré par outils/defauts.js
+  if (!REEL) terrain.name = 'terrain'; // repéré par outils/defauts.js
   terrain.receiveShadow = true;
   terrain.frustumCulled = false;
-  scene.add(terrain);
+  if (!REEL) scene.add(terrain);
 
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
   const regions = createRegions({ scene, track, line, modeles: opts.modeles });
@@ -195,7 +218,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   }
 
   // Canaux, étangs et rues sous les rails : creusés dans le terrain (creux.js)
-  const creux = createCreux({ track, line, sol, scene, data: opts.eau });
+  const creux = createCreux({ track, line, sol, scene, data: opts.eau, berge: REEL && (M.berge = matiereSol({ color: '#48482f', poids: [0.06, 0.35, 0.03], part: 0.4, side: THREE.DoubleSide })) });
   const ouvrages = createOuvrages({ scene, track, line, sol, voies, data: opts.eau, sous: opts.abords.sous, creux, herbe: M.bank });
 
   const decor = createDecor({ ambiance, scene, track, groundHeight, grass: M.bank, opts });
@@ -221,7 +244,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     forest.ombres(cx - 250 * F.fx, cz - 250 * F.fz, 130);
   }
 
-  const LQ = { u: 0, lat: 0, d: 0 };
+  const LQ = { u: 0, lat: 0, d: 0 }, terrainVu = { x: 1e9, z: 1e9 };
 
   // ---------- Signaux lumineux (pool) ----------
   const lampGeo = new THREE.CircleGeometry(0.11, 16);
@@ -304,6 +327,9 @@ export function createWorld({ three, track, line, opts = {} }) {
   const signalisation = createSignalisation({ scene, track, line, voies, data: opts.bord, gares, ambiance, low: opts.low });
   const tags = createTags({ scene, low: opts.low });
   const bord = createBord({ scene, track, line, voies, sol, creux, abords, pk: signalisation, ballast: M.ballast, low: opts.low });
+  const herbe = REEL && createHerbe({ scene, renderer, sol, receveurs: [M.ground, M.formation, M.bank, M.berge, abords.talus], cacher: [forest.mesh, bord.herbes], fine: opts.qualite === 'ultra' });
+  if (REEL) scene.remove(bord.herbes); // remplacées par l'herbe en volume
+  const vie = REEL && createVie({ scene, track, sol, ambiance, portee: WORLD.fogFar });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
   const latPoteau = (u, marge = 1.85) => voies.libre(u, [-2.6, -2.9, -2.3, track.lat2(u) / 2, 2.6, 2.9, 2.2], marge) ?? -2.1 /* à gauche, côté de circulation */;
 
@@ -367,6 +393,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   // etat : heure, jour, pluie, brume, orage, mouille, flash, phares (voir ambiance.js)
   const cible = new THREE.Vector3();
   function eclairer(etat, dt, camU) {
+    if (vie) vie.update(dt, camU, etat);
     track.frame(camU, F);
     ambiance.regler(etat, dt, camera, F, cible.set(F.x + F.fx * (OMB * 0.72 - 8), 0, F.z + F.fz * (OMB * 0.72 - 8)));
   }
@@ -401,9 +428,15 @@ export function createWorld({ three, track, line, opts = {} }) {
     const tx = Math.round((F.x + F.fx * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
     const tz = Math.round((F.z + F.fz * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
     champs.update(tx, tz);
+    if (REEL) {
+      const saut = Math.hypot(F.x - terrainVu.x, F.z - terrainVu.z) > 400;
+      terrainVu.x = F.x; terrainVu.z = F.z;
+      terrainPC.update(F.x + F.fx * 60, F.z + F.fz * 60, { tout: saut });
+      photoSol.update(F.x + F.fx * 900, F.z + F.fz * 900, performance.now() / 1000);
+    }
     if (tx !== lastTerrain.x || tz !== lastTerrain.z) {
       lastTerrain = { x: tx, z: tz };
-      updateTerrain(tx, tz);
+      if (!REEL) updateTerrain(tx, tz);
       updateDecor(F.x + F.fx * 350, F.z + F.fz * 350, camU);
     }
 
@@ -454,5 +487,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { buildings, dansBat, update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, signalisation, tags, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
+  return { terrainPC, photoSol, herbe, buildings, dansBat, update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, signalisation, tags, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

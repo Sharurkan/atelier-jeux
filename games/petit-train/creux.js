@@ -6,7 +6,7 @@ import { MAILLE } from './sol.js';
 import { ORDRE } from './quais.js';
 
 const C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const COL = { herbe: C('#5f6343'), herbe2: C('#54553a'), pierre: C('#6f6b61'), chemin: C('#8a8375'), vase: C('#3a3a2a'), beton: C('#b5b0a5'), beton2: C('#98938a'), bitume: C('#75777a'), ligne: C('#dcdad2') };
+const COL = { herbe: C('#5f6343'), herbe2: C('#54553a'), pierre: C('#6f6b61'), chemin: C('#8a8375'), vase: C('#3a3a2a'), beton: C('#a3a2a0'), beton2: C('#73736f'), bitume: C('#75777a'), ligne: C('#dcdad2') };
 
 class Pieces { // triangles rangés par pièce, puis triés par abscisse
   constructor(taille) { this.t = taille; this.l = []; }
@@ -73,11 +73,12 @@ function tachete() {
 const aire = (P) => { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return a / 2; };
 const demi = (P, f) => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], A = f(a), B = f(b); if (A >= 0) o.push(a); if ((A >= 0) !== (B >= 0)) { const t = A / (A - B); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
 
-export function createCreux({ scene, track, line, sol, data, herbe }) {
+// berge : matière « sol » des talus d'herbe (version PC) ; sans elle, couleur unie
+export function createCreux({ scene, track, line, sol, data, berge = null }) {
   const { fe, fn } = line.rot;
   const monde = (e, n) => [e * fn - n * fe, -(e * fe + n * fn)];
   const L = {};
-  const fond = new Pieces(), eau = new Pieces(), couv = new Pieces();
+  const fond = new Pieces(), eau = new Pieces(), couv = new Pieces(), talus = new Pieces();
   // ponts de notre ligne : milieu, et s'il enjambe de l'eau
   const ponts = data.rails.filter((r) => !r[0]).map(([, a, b, c, d]) => { const [x, z] = monde((a + c) / 2, (b + d) / 2); return { x, z, eau: data.eau.some((q) => { if (!q[1]) return false; for (let i = 3; i < q.length; i += 2) if (Math.hypot(q[i] / 10 - (a + c) / 2, q[i + 1] / 10 - (b + d) / 2) < 45) return true; return false; }) }; });
   const cases = new Set(); // cases de 8 m : pas d'arbre ni de maison dans un creux
@@ -127,7 +128,7 @@ export function createCreux({ scene, track, line, sol, data, herbe }) {
     const nor = (i) => { const a = W[i], b = W[(i + 1) % n], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(-(b[1] - a[1]) / d) * sens, ((b[0] - a[0]) / d) * sens]; };
     // le bon côté : on s'éloigne du polygone
     const vrai = (() => { const i = 0, m = nor(i), a = W[0], b = W[1], q = [(a[0] + b[0]) / 2 + m[0] * 0.05, (a[1] + b[1]) / 2 + m[1] * 0.05]; let k = false; for (let s = 0, j = n - 1; s < n; j = s++) if (W[s][1] > q[1] !== W[j][1] > q[1] && q[0] < ((W[j][0] - W[s][0]) * (q[1] - W[s][1])) / (W[j][1] - W[s][1]) + W[s][0]) k = !k; return k ? -1 : 1; })();
-    const p = [], c = [], e = [], v = [];
+    const p = [], c = [], e = [], v = [], h = [];
     const tri = THREE.ShapeUtils.triangulateShape(W.map((q) => new THREE.Vector2(q[0], q[1])), []);
     for (const t of tri) {
       const T = t.map((i) => W[i]);
@@ -149,11 +150,12 @@ export function createCreux({ scene, track, line, sol, data, herbe }) {
       };
       const A = bout(i, av), B = bout(j, ap);
       const K = canal ? [COL.beton2, COL.pierre, COL.chemin, COL.herbe] : [COL.vase, COL.herbe2];
-      for (let k = 1; k < A.length; k++) quad(p, c, A[k - 1], B[k - 1], B[k], A[k], K[k - 1], canal || k > 1 ? K[k - 1] : COL.herbe2);
+      for (let k = 1; k < A.length; k++) if (berge && k === A.length - 1) quad(h, [], A[k - 1], B[k - 1], B[k], A[k], COL.herbe); else quad(p, c, A[k - 1], B[k - 1], B[k], A[k], K[k - 1], canal || k > 1 ? K[k - 1] : COL.herbe2);
       const f = A.length - 1, Q = [W[i], W[j], [B[f][0], B[f][2]], [A[f][0], A[f][2]]];
       poseSurSol([Q[0], Q[1], Q[2]], v); poseSurSol([Q[0], Q[2], Q[3]], v);
     }
     fond.ajoute(u, p, c); eau.ajoute(u, e); couv.ajoute(u, v);
+    if (h.length) talus.ajoute(u, h);
   }
 
   // ---------- Rue creusée : un tronçon entre deux sections [gauche, droite, hauteur] ----------
@@ -186,6 +188,11 @@ export function createCreux({ scene, track, line, sol, data, herbe }) {
     ];
     const M = [gf, ge, gc].map((g, i) => { const m = new THREE.Mesh(g, mats[i]); m.frustumCulled = false; m.renderOrder = i === 2 ? ORDRE.couvercle : ORDRE.fosse; m.receiveShadow = i === 0; scene.add(m); return m; });
     G = { M, P: [fond, eau, couv], n };
+    if (berge) {
+      const g = talus.fini(); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, berge); m.frustumCulled = false; m.renderOrder = ORDRE.fosse; m.receiveShadow = true; scene.add(m);
+      M.push(m); G.P.push(talus);
+    }
   }
   let vu = -1e9;
   function update(dt, camU, avant) {

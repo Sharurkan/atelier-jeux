@@ -61,7 +61,7 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('outils/laser.mjs')) {
     for (let q = 0; q < X.length; q++) for (let a = -4; a <= 4; a++) for (let b2 = -4; b2 <= 4; b2++) { const i = Math.floor((X[q] - x0) / 256) + a, j = Math.floor((y0 - Y[q]) / 256) + b2; if (Math.hypot((i + 0.5) * 256 - X[q] + x0, (j + 0.5) * 256 - y0 + Y[q]) < 1000) C.set(i + j * 1000, 0); }
     [...C.keys()].sort((a, b2) => a - b2).forEach((k2, q) => C.set(k2, q));
     T.C = C;
-    fs.writeFileSync(new URL('cadre.json', D), JSON.stringify({ x0, y0, pas, carres: [...C.keys()] }));
+    fs.writeFileSync(new URL('cadre.json', D), JSON.stringify({ x0, y0, pas, carres: [...C.keys()].sort((a, b2) => a - b2) })); // dans l'ordre d'écriture
     console.log(C.size, 'carrés');
     T.out = new Int16Array(C.size * 65536).fill(-32768); courant = s0;
     T.ligne = new Uint8Array(W * 4 * rp);

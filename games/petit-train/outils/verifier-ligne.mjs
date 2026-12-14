@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createTrack } from '../track.js';
 import { croisement, coupe, coins, aire, chaussees, jardin, Cases } from './rect.mjs';
 import { createSol, plancher, fbm, smooth } from '../sol.js';
+import { creerRelief } from '../relief.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const arg = process.argv.indexOf('--dossier');
@@ -41,7 +42,7 @@ class Grille {
   }
 }
 
-export function controler(nom) {
+export function controler(nom, relief = null) {
   const line = lire(nom);
   const track = createTrack(line);
   const ancien = !line.arr.voies;
@@ -102,7 +103,7 @@ export function controler(nom) {
       voies.push({ pts, type: 3 });
     }
   } else {
-    const s = createSol(track, line);
+    const s = createSol(track, line, relief);
     const mm = [0, 0];
     sol = { hauteur: s.hauteur, sous: (b) => { s.sous(b.x, b.z, b.w, b.d, b.ang, mm); return { sol: plancher(mm), bas: mm[0] - 0.3 }; } };
     const V = line.arr.voies;
@@ -302,10 +303,12 @@ export function controler(nom) {
 
 const LARGEUR = 160;
 let total = 0;
-for (const nom of ['ligne', 'ligne-retour']) {
+const SOL = path.join(DOSSIER, 'sol'), ab = (f) => { const b = readFileSync(path.join(SOL, f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const laser = existsSync(path.join(SOL, 'relief.bin')) ? await creerRelief(JSON.parse(readFileSync(path.join(SOL, 'index.json'))), ab('relief.bin'), ab('relief-loin.bin')) : null;
+for (const relief of laser ? [null, laser] : [null]) for (const nom of ['ligne', 'ligne-retour']) {
   if (!existsSync(path.join(DOSSIER, nom + '.json'))) continue;
-  const r = controler(nom);
-  console.log(`\n${nom === 'ligne' ? 'Mons → Tournai' : 'Tournai → Mons'} : ${r.voies} voies, ${r.km} km, ${r.aiguillages} aiguillages, ${r.heurtoirs} heurtoirs, ${r.maisons} maisons`);
+  const r = controler(nom, relief);
+  console.log(`\n${nom === 'ligne' ? 'Mons → Tournai' : 'Tournai → Mons'}${relief ? ', relief laser (PC)' : ''} : ${r.voies} voies, ${r.km} km, ${r.aiguillages} aiguillages, ${r.heurtoirs} heurtoirs, ${r.maisons} maisons`);
   for (const [k, v] of Object.entries(r.res)) { total += v; console.log(`  ${v ? '✗' : '✓'} ${String(v).padStart(6)}  ${k}`); if (v && DETAIL) console.log('          ', r.fautes[k].slice(0, 14).map((f) => JSON.stringify(f)).join(' ')); }
 }
 console.log(`\nTotal : ${total} défaut(s)`);
