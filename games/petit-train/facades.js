@@ -127,7 +127,7 @@ const COULEUR = /* glsl */`
 export async function loadFacades({ low = false } = {}) {
   const T = low ? 256 : 512;
   const pile = async (nom, srgb) => {
-    const i = await new THREE.ImageLoader().loadAsync(new URL(nom === 'couleur' ? './assets/facades-couleur.webp' : './assets/facades-relief.webp', import.meta.url).href);
+    const i = await new THREE.ImageLoader().loadAsync(new URL(`./assets/facades-${nom === 'couleur' ? 'couleur' : 'relief'}.webp`, import.meta.url).href);
     const c = document.createElement('canvas');
     c.width = T; c.height = T * NB;
     const g = c.getContext('2d', { willReadFrequently: true });

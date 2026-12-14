@@ -1099,6 +1099,14 @@ function presetOf() {
   for (const k of Object.keys(PRESETS)) if (PRESETS[k].length === stops.size && PRESETS[k].every((s) => stops.has(s))) return k;
   return null;
 }
+// Sources affichées sur l'écran titre (demandé par les licences ODbL et CC-BY) ; le détail est dans assets/CREDITS.txt
+const lien = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+const CREDITS = `<details class="pt-credits"><summary>© les contributeurs OpenStreetMap · Service public de Wallonie · autres crédits</summary>
+  <p>Ligne, gares, rues, bâtiments : ${lien('https://www.openstreetmap.org/copyright', '© les contributeurs OpenStreetMap')}, licence ODbL.</p>
+  <p>Relief laser, photos aériennes, parcelles, arbres : ${lien('https://geoportail.wallonie.be', 'Service public de Wallonie (SPW)')}, ${lien('https://creativecommons.org/licenses/by/4.0/', 'CC-BY 4.0')}, données modifiées. Relief lointain : NASA SRTM.</p>
+  <p>Matières, ciel, objets : ${lien('https://polyhaven.com', 'Poly Haven')} (CC0). Voyageurs : ${lien('http://www.makehumancommunity.org', 'MakeHuman')} (CC0).</p>
+  <p>Sons, via Wikimedia Commons, modifiés : Work With Sounds / Torsten Nilsson et Werstas (CC-BY 4.0), RHumphries (${lien('https://creativecommons.org/licenses/by/3.0/', 'CC-BY 3.0')}), TheFrog001 et Ural-66 (CC0), stephan (domaine public).</p>
+  <p>${lien(new URL('./assets/CREDITS.txt', import.meta.url).href, 'Liste complète')}. Jeu amateur, sans lien avec la SNCB ni Infrabel.</p></details>`;
 function mountStops(root) {
   const slot = root && root.querySelector('.pt-stops-slot');
   if (!slot) return;
@@ -1107,7 +1115,7 @@ function mountStops(root) {
   slot.innerHTML = `<div class="pt-stops"><div class="pt-presets pt-sens">${[['aller', 'Mons → Tournai'], ['retour', 'Tournai → Mons']].map(([k, t]) => `<button type="button" class="pt-pre${SENS === k ? ' on' : ''}" data-sens="${k}">${t}</button>`).join('')}</div><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
     <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
     <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div><div class="pt-presets"><span class="pt-nom">Heure</span>${Object.entries(HEURES).map(([k, [t]]) => `<button type="button" class="pt-pre${heure === k ? ' on' : ''}" data-heure="${k}">${t}</button>`).join('')}<button type="button" class="pt-pre${cycle ? ' on' : ''}" data-cycle title="Une journée entière pendant le trajet">Cycle rapide</button></div><div class="pt-presets"><span class="pt-nom">Temps</span>${Object.entries(METEOS).map(([k, o]) => `<button type="button" class="pt-pre${meteo === k ? ' on' : ''}" data-meteo="${k}">${o.nom}</button>`).join('')}</div>${isTouch ? '' : `<div class="pt-presets"><span class="pt-nom">Image</span>${Object.entries(QUALITES).map(([k, t]) => `<button type="button" class="pt-pre${QUALITE === k ? ' on' : ''}" data-qualite="${k}">${t}</button>`).join('')}</div>`}<div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
-    ${libre ? `<div class="pt-route">Jusqu'à environ 400 km/h, moteur et freins au maximum d'office, sans amende de vitesse. Signaux toujours verts, pas de veille (VA). Seuls les arrêts comptent.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>`;
+    ${libre ? `<div class="pt-route">Jusqu'à environ 400 km/h, moteur et freins au maximum d'office, sans amende de vitesse. Signaux toujours verts, pas de veille (VA). Seuls les arrêts comptent.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>${CREDITS}`;
   slot.addEventListener('pointerdown', (e) => e.stopPropagation());
   slot.querySelectorAll('[data-sens]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();

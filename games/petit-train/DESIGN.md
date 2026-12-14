@@ -155,7 +155,7 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - [ ] 7. Assets externes crédités et optimisés (`npm run poids`)
 - [ ] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
-- [ ] 10. Publié (`/publier`)
+- [x] 10. Publié (`/publier`) : 14 décembre 2026, accord de Bryan
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
@@ -183,3 +183,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-14 | Bryan | Sans limite de vitesse : le train au maximum d'office | Moteur et freins au niveau 4 sans rien acheter dans ce mode ; la progression ne change pas |
 | 2026-12-14 | Bryan | Sans limite de vitesse : retirer la VA et les signaux rouges | Veille coupée et signaux toujours verts dans ce mode, aucune pénalité ; mode normal inchangé |
 | 2026-12-14 | Bryan | Améliorer encore les gares, surtout Blaton ; collines et formes trop anguleuses | Blaton : le bâtiment était sur le mauvais terrain, 200 m trop loin et de l'autre côté des voies. Refait d'après photos et vue aérienne à sa vraie place (gare bleue de 1960, cabine de signalisation en brique, local technique, abris voûtés). Toutes les gares : quais plus bas (38 cm au-dessus du rail), sol voisin à sa hauteur mesurée, bouts en pente, sols, abris et clôtures propres à chaque arrêt. Relief lissé (spline, maille de 2,5 m), ballast arrondi, traverses en béton gris. Contrôle « arête vive » ajouté : 0 |
+| 2026-12-14 | Bryan | Publier pour faire tester | En ligne. Crédits sur l'écran titre, vignette refaite. Corrigé dans la version construite : adresses de fichiers, style des boutons tactiles. Menu défilant sur téléphone. Téléchargement : 32 Mo sur PC, 21 Mo sur tablette |
