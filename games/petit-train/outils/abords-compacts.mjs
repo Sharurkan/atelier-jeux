@@ -87,6 +87,7 @@ const tousPonts = [...surRails.values()].map(([a, c]) => ul(a, c)).filter((p) =>
 const zoneGare = L.stations.map((s) => { const i = Math.round(Math.max(0, s.u - 90) / L.step); const x = tr[2 * i], z = tr[2 * i + 1]; return [L.origin.lat + (-x * fe - z * fn) / 110540, L.origin.lon + (x * fn - z * fe) / KX]; });
 const pontsGare = zoneGare.map(([la, lo]) => [...surRails.values(), ...[...sousRails.values()].map((q) => q.p)].map(([a, c]) => [(c - lo) * KX, (a - la) * 110540]).filter((p) => Math.hypot(...p) < 480));
 const enGare = (p) => zoneGare.some(([la, lo], k) => { const a = (p.lon - lo) * KX, c = (p.lat - la) * 110540; return (Math.abs(a) < 330 && Math.abs(c) < 330) || pontsGare[k].some((q) => Math.hypot(a - q[0], c - q[1]) < 190); });
+const mobilier = fs.existsSync('brut/commerces.json') ? JSON.parse(fs.readFileSync('brut/commerces.json')) : [];
 const troncons = [];
 {
   const obst = [...tousPonts.map((p) => p[0]), ...[...sousRails.values()].map((p) => p.u)];
@@ -110,7 +111,7 @@ for (const s of [...L.stations, ...troncons]) {
   }
   const N = new Map(E.filter((q) => q.type === 'node').map((q) => [q.id, q]));
   const xy = (p) => [(p.lon - lo) * KX, (p.lat - la) * 110540]; const pres = ([a, c], r = 330) => Math.abs(a) < r && Math.abs(c) < r;
-  const O = { o: [+la.toFixed(6), +lo.toFixed(6)], rues: [], places: [], parkings: [], cases: [], zebres: [], cedez: [], feux: [], lampes: [], arbres: [], bus: [], bancs: [], haies: [], velos: [], magasins: [] };
+  const O = { o: [+la.toFixed(6), +lo.toFixed(6)], rues: [], places: [], parkings: [], cases: [], zebres: [], cedez: [], feux: [], lampes: [], arbres: [], bus: [], bancs: [], haies: [], velos: [] };
   const P0 = [...surRails, ...[...sousRails].map(([id, q]) => [id, q.p])].filter(([id]) => E.some((q) => q.id === id)).filter(([, p]) => { if (!libre) return true; const q = ul(p[0], p[1]); return q[0] >= s.u0 && q[0] < s.u1 && Math.abs(q[1]) < 300; }).map(([, p]) => xy({ lat: p[0], lon: p[1] })).filter((p) => libre || Math.hypot(...p) < 480);
   const zone = (p, k) => (libre ? (!enGare(k) && (() => { const q = UL.get(k.id); return (q[0] >= s.u0 && q[0] < s.u1 && Math.abs(q[1]) < 280); })()) : pres(p)) || (!libre || !enGare(k)) && P0.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 190); // rampes des ponts comprises
   const R = []; const usage = new Map();
@@ -144,6 +145,13 @@ for (const s of [...L.stations, ...troncons]) {
     r.x = r.n.map((k, j) => (usage.get(k) > 1 && !(usage.get(k) === 2 && bouts.get(k) === 2) ? j : -1)).filter((j) => j >= 0);
     O.rues.push([CODE.indexOf(r.t), dm(r.w), (r.pont ? 1 : 0) + (r.s === 'parking_aisle' ? 2 : 0) + (r.s === 'driveway' ? 4 : 0) + (r.rail ? 8 : 0) + (r.sous ? 16 : 0), r.sens, r.x, plat(r.g), ...(r.n.some((k) => (dp.get(k) ?? 1e9) < 170) ? [r.n.map((k) => Math.min(9000, dm(dp.get(k) ?? 900)))] : r.n.some((k) => (ds.get(k) ?? 1e9) < 130) ? [0, r.n.map((k) => Math.min(9000, dm(ds.get(k) ?? 900)))] : [])]);
   }
+  // arrêts de bus, bancs, poubelles, boîtes aux lettres et bulles à verre (commerces.mjs)
+  const MOB = { waste_basket: 0, post_box: 1, recycling: 2 };
+  for (const m of mobilier) {
+    if (!m.la) continue; const p = xy({ lat: m.la, lon: m.lo }); if (libre) { const q = ul(m.la, m.lo); if (q[0] < s.u0 || q[0] >= s.u1 || Math.abs(q[1]) > 280) continue; } else if (!pres(p)) continue;
+    const P = [dm(p[0]), dm(p[1])], a = m.t.amenity;
+    if (a in MOB) (O.mob ||= []).push(MOB[a], ...P); else if (libre && m.t.highway === 'bus_stop') O.bus.push(...P, m.t.shelter === 'yes' ? 1 : 0); else if (libre && a === 'bench') O.bancs.push(...P);
+  }
   if (libre) { if (O.rues.length) { O.u = [Math.round(s.u0), Math.round(s.u1)]; for (const k of Object.keys(O)) if (Array.isArray(O[k]) && !O[k].length) delete O[k]; out[s.name] = O; } continue; }
   const espaces = [];
   for (const q of E) if (q.type === 'way' && q.tags?.amenity === 'parking_space') { const p = q.nodes.map((k) => N.get(k)).filter(Boolean).map(xy); if (p.length > 3) espaces.push(boite(p)); }
@@ -169,9 +177,8 @@ for (const s of [...L.stations, ...troncons]) {
       if (t.amenity === 'bench') O.bancs.push(...P);
     }
     if (t.amenity === 'bicycle_parking') O.velos.push([...P, q.b ? Math.round(q.b[2] * 100) : 999, q.b ? dm(q.b[3]) : 0, Math.min(60, +t.capacity || 10), t.covered === 'yes' ? 1 : 0]);
-    if (t.name && (t.shop || /^(cafe|restaurant|bar|pub|fast_food|pharmacy|bank)$/.test(t.amenity || '')) && t.shop !== 'vacant') O.magasins.push([...P, t.name, t.shop || t.amenity]);
   }
-  out[s.name] = O; console.log(s.name, 'rues', O.rues.length, 'ponts', O.rues.filter((r) => r[2] & 1).length, 'places', O.places.length, 'parkings', O.parkings.length, 'cases', O.cases.length / 5, 'zèbres', O.zebres.length / 4, 'lampes', O.lampes.length / 2, 'arbres', O.arbres.length / 2, 'magasins', O.magasins.length);
+  out[s.name] = O; console.log(s.name, 'rues', O.rues.length, 'ponts', O.rues.filter((r) => r[2] & 1).length, 'places', O.places.length, 'parkings', O.parkings.length, 'cases', O.cases.length / 5, 'zèbres', O.zebres.length / 4, 'lampes', O.lampes.length / 2, 'arbres', O.arbres.length / 2);
 }
 out.sous = [...sousRails.values()].filter((q) => !q.auto).map((q) => q.p.map((v) => +v.toFixed(6))); delete out.ponts;
 fs.writeFileSync('../assets/abords.json', JSON.stringify(out)); console.log(fs.statSync('../assets/abords.json').size >> 10, 'Ko');

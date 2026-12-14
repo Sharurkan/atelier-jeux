@@ -7,7 +7,7 @@ Modèles photographiés sous 8 angles avec Blender, tous Poly Haven, CC0 (https:
   Jacaranda Tree (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/jacaranda_tree
   Tree Small 02 (Rico Cilliers)                       https://polyhaven.com/a/tree_small_02
 
-cabine, monuments, maisons, train, gares (.glb + -couleur, -normale, -arm .webp) : modèles originaux de ce projet,
+cabine, monuments, train, gares (.glb + -couleur, -normale, -arm .webp) : modèles originaux de ce projet,
   fabriqués par les scripts de blender/ (matières procédurales, aucun fichier externe). Gares : dimensions d'après les emprises
   OpenStreetMap, façades dessinées d'après des photos consultées (aucune photo utilisée).
 
@@ -23,12 +23,17 @@ Modèles et textures Poly Haven, CC0 (https://polyhaven.com, licence https://pol
   quai-*.webp     "Concrete Pavement"   https://polyhaven.com/a/concrete_pavement
   herbe-*.webp    "Sparse Grass"        https://polyhaven.com/a/sparse_grass
   rouille-*.webp  "Rust Coarse 01"      https://polyhaven.com/a/rust_coarse_01
-  brique-*.webp   "Red Brick"           https://polyhaven.com/a/red_brick
   toit-*.webp     "Grey Roof Tiles"     https://polyhaven.com/a/grey_roof_tiles
   Modifications : couleur 1024 px, normale et ARM 512 px, WebP.
 
   ciel.webp       "Farm Field (Pure Sky)" HDRI   https://polyhaven.com/a/farm_field_puresky
   Modification : HDR 2k converti en image LDR (exposition, contraste), WebP 2048 × 1024.
+
+  facades-couleur.webp, facades-relief.webp (pile de matières des maisons, outils/facades.mjs) :
+    red_bricks_04, brick_wall_001, yellow_brick, brick_wall_09, whitewashed_brick, painted_plaster_wall, white_plaster_02,
+    concrete_wall_004, roof_tiles, roof_07, roof_slates_03, tarred_gravel, white_planks_clean, factory_wall, brown_planks_03,
+    concrete_pavers_02, brown_mud_leaves_01 : https://polyhaven.com/a/<nom>. Téléchargées le 2026-12-14.
+  Modifications : 512 px, couleurs et contraste ajustés, WebP. Vitrines, haies et rideaux dessinés par le code.
 
 Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/ligne-reelle.mjs)
   Tracé de la voie, gares, passages à niveau, bâtiments, eau, bois, occupation du sol :
@@ -36,6 +41,8 @@ Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/li
     Licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/). Accord de Bryan le 2026-12-10.
     ligne.json et ligne.bin sont une base de données dérivée : elle est elle aussi sous licence ODbL.
   Abords des 12 gares (abords.json, acces.js) : rues, parkings, escaliers, commerces, arbres. Même source, même licence (relevé du 13/12/2026).
+  Commerces, arrêts de bus, bancs, poubelles, boîtes aux lettres, bulles à verre (commerces.json, abords.json) : même source, même licence ODbL
+    (relevé du 14/12/2026). batiments.bin et batiments-retour.bin en sont dérivés (type, rue, jardin de chaque bâtiment).
     Noms des commerces écrits en lettres génériques, sans logo.
   Ponts, rues en contrebas, canaux et rivières (eau.json, abords.json) : même source, même licence ODbL (relevé du 14/12/2026).
   Relief : SRTM 1 seconde d'arc (NASA / USGS, domaine public), tuiles N50E003 et N50E004,

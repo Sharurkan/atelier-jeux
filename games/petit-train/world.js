@@ -1,12 +1,14 @@
 // Monde extérieur : ciel, relief, voie (ballast, rails, traverses), caténaire, signaux, panneaux, gares, arbres, maisons.
 // Les éléments longs sont « balayés » le long du tracé dans une fenêtre qui suit le train (buffers réutilisés).
 import { THREE } from '@kit/three.js';
-import { createAmbiance, fenetres, vitreTrain, sombre } from './ambiance.js';
+import { createAmbiance, fenetres, lumineux, vitreTrain, sombre } from './ambiance.js';
 import { createTreeImpostors, ESSENCES } from './trees.js';
 import { propSet } from './props.js';
 import { createDecor } from './decor.js';
 import { createAbords } from './abords.js';
-import { createSol, hash2, vnoise, MAILLE, plancher } from './sol.js';
+import { createBatiments } from './batiments.js';
+import { createBoutiques, enseignes } from './commerces.js';
+import { createSol, hash2, vnoise, MAILLE } from './sol.js';
 import { createCreux } from './creux.js';
 import { createOuvrages } from './ouvrages.js';
 import { createVoies } from './voies.js';
@@ -16,7 +18,7 @@ import { createWagons } from './wagons.js';
 import { createRegions } from './regions.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  platformEdgeTexture, speedSignTexture, pbrMaterial, facadeTexture,
+  platformEdgeTexture, speedSignTexture, pbrMaterial,
 } from './textures.js';
 
 export const WORLD = {
@@ -34,7 +36,6 @@ export const WORLD = {
   treeCell: 21,
   treeRadius: 950,
   maxTrees: 2600,
-  maxHouses: 4200, // bâtiments réels affichés (tablette : voir opts.low)
   sunElevation: 32,
   sunAzimuth: 205,
   fogFar: 2200,
@@ -61,10 +62,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   const tmpP = new THREE.Vector3();
   const tmpC = new THREE.Color();
   const UP = new THREE.Vector3(0, 1, 0);
-  const tmpQ2 = new THREE.Quaternion();
-  const QY90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-  const QY180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
-  const ONE = new THREE.Vector3(1, 1, 1);
+    const ONE = new THREE.Vector3(1, 1, 1);
 
   // ---------- Ciel physique + environnement (reflets PBR) ----------
   camera.far = 6500;
@@ -81,7 +79,6 @@ export function createWorld({ three, track, line, opts = {} }) {
   scene.fog = new THREE.Fog('#cbd3db', 250, 2200);
   const ambiance = createAmbiance({ three, skyTex, rot: line.rot, portee: WORLD.fogFar, low: opts.low });
   // fenêtres allumées la nuit : maisons, gares, trains
-  fenetres(opts.modeles.maisons.mat);
   fenetres(opts.modeles.gares.mat, { part: 1 });
   fenetres(opts.modeles.train.mat, { part: 2, vitre: vitreTrain, taille: 1024 });
   hemi.color.set('#dce8f2');
@@ -110,7 +107,6 @@ export function createWorld({ three, track, line, opts = {} }) {
     edge: new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.8, side: THREE.DoubleSide }),
     trunk: new THREE.MeshStandardMaterial({ color: '#4b3a2a', roughness: 1 }),
     leaves: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }),
-    brick: pbrMaterial('brique', { repeat: [3, 2] }),
     glass: new THREE.MeshStandardMaterial({ color: '#7f97a8', metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.55 }),
     white: new THREE.MeshStandardMaterial({ color: '#f1f1ee', roughness: 0.6 }),
     signalHead: new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.7 }),
@@ -136,12 +132,13 @@ export function createWorld({ three, track, line, opts = {} }) {
   // Hauteur du sol (hors voie), utilisée aussi pour poser arbres et maisons
   const regions = createRegions({ scene, track, line, modeles: opts.modeles });
   const fieldCols = ['#5a8a34', '#68963a', '#4f8030', '#78a040', '#4a7a2e', '#86a848', '#9aa850', '#7a6646', '#a8a85a', '#5e8a36', '#63903a'].map((c) => new THREE.Color(c));
+  const labour = fieldCols[7];
   const landCols = [];
   landCols[CLS.meadow] = new THREE.Color('#5e8c36');
   landCols[CLS.forest] = new THREE.Color('#3d6128');
   landCols[CLS.scrub] = new THREE.Color('#587a34');
   landCols[CLS.water] = new THREE.Color('#4a5a3c');
-  landCols[CLS.residential] = new THREE.Color('#6d8650');
+  landCols[CLS.residential] = new THREE.Color('#658a45');
   landCols[CLS.industrial] = new THREE.Color('#8a8a80');
   landCols[CLS.quarry] = new THREE.Color('#cfcbbd');
   landCols[CLS.spoil] = new THREE.Color('#3f3d37');
@@ -150,6 +147,8 @@ export function createWorld({ three, track, line, opts = {} }) {
   landCols[CLS.cemetery] = new THREE.Color('#6f8a58');
   landCols[CLS.road] = new THREE.Color('#5f5f5c');
   landCols[CLS.rail] = new THREE.Color('#77736a');
+  const CLAIR = 4; // l'herbe photographiée est sombre
+  M.bank.color.multiplyScalar(1.33);
   function updateTerrain(cx, cz) {
     const pos = terrainGeo.attributes.position.array;
     const col = terrainGeo.attributes.color.array;
@@ -168,11 +167,12 @@ export function createWorld({ three, track, line, opts = {} }) {
         const fx = Math.floor((LOC.lat + vnoise(x * 0.01, z * 0.01) * 60) / 160);
         const fz = Math.floor((LOC.u + vnoise(z * 0.01, x * 0.01) * 60) / 230);
         base = fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
+        if (base === labour && line.stations.some((s) => Math.abs(s.u - LOC.u) < 700)) base = fieldCols[0]; // pas de labour en pleine ville
       }
       const v = 0.85 + vnoise(x * 0.05, z * 0.05) * 0.3;
-      col[i] = base.r * v * 3.0;
-      col[i + 1] = base.g * v * 3.0;
-      col[i + 2] = base.b * v * 3.0;
+      col[i] = base.r * v * CLAIR;
+      col[i + 1] = base.g * v * CLAIR;
+      col[i + 2] = base.b * v * CLAIR;
     }
     terrainGeo.attributes.position.needsUpdate = true;
     terrainGeo.attributes.color.needsUpdate = true;
@@ -182,175 +182,20 @@ export function createWorld({ three, track, line, opts = {} }) {
   // ---------- Arbres et maisons ----------
   const forest = createTreeImpostors(WORLD.maxTrees);
   scene.add(forest.mesh);
-  // Bâtiments réels (OpenStreetMap) : murs, toits à deux pans (maisons, églises), toits plats (halls, immeubles)
-  const buildings = (() => {
-    const B = line.arr.buildings; // [u, x, z, largeur, profondeur, angle, hauteur, type + remplissage/2]
-    const NB = B.length / 8;
-    const MAXB = opts.low ? 1300 : WORLD.maxHouses;
-    const lat = new Float32Array(NB);
-    const skip = new Uint8Array(NB);
+  // Bâtiments réels (OpenStreetMap), construits par batiments.js ; ici, ceux qu'on ne dessine pas
+  const B = line.arr.buildings, horsPlan = new Uint8Array(B.length / 8);
+  {
     const lm = line.landmarks.filter((l) => ['cathedral', 'belfry', 'cement'].includes(l.type));
-    for (let i = 0; i < NB; i++) {
-      track.locate(B[i * 8 + 1], B[i * 8 + 2], LOC);
-      lat[i] = LOC.lat;
-      for (const l of lm) if (Math.hypot(B[i * 8 + 1] - l.x, B[i * 8 + 2] - l.z) < ({ cathedral: 75, cement: 80 }[l.type] || 30)) skip[i] = 1;
-      // bâtiment posé sur une voie (hall de dépôt, abri de quai mal placé) : pas dessiné
+    for (let i = 0; i < horsPlan.length; i++) {
       const [x, z, w, d, an] = B.subarray(i * 8 + 1, i * 8 + 6), r = Math.hypot(w, d) / 2;
+      for (const l of lm) if (Math.hypot(x - l.x, z - l.z) < ({ cathedral: 75, cement: 80 }[l.type] || 30)) horsPlan[i] = 1;
+      // bâtiment posé sur une voie (hall de dépôt, abri de quai mal placé) : pas dessiné
+      track.locate(x, z, LOC);
       if (Math.abs(LOC.lat) > 450 || (r < 13 && sol.distVoie(x, z) > r + 2.4)) continue;
       const c = Math.cos(an), s = Math.sin(an), n = Math.max(2, Math.ceil(w / 3)), m = Math.max(2, Math.ceil(d / 3));
-      for (let a = 0; a <= n && !skip[i]; a++) for (let b = 0; b <= m; b++) { const p = w * (a / n - 0.5), q = d * (b / m - 0.5); if (sol.distVoie(x + c * p - s * q, z + s * p + c * q) < 2) { skip[i] = 1; break; } }
+      for (let a = 0; a <= n && !horsPlan[i]; a++) for (let b = 0; b <= m; b++) { const p = w * (a / n - 0.5), q = d * (b / m - 0.5); if (sol.distVoie(x + c * p - s * q, z + s * p + c * q) < 2) { horsPlan[i] = 1; break; } }
     }
-    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    // Texture à l'échelle réelle sur les grands bâtiments, quelle que soit la taille de l'instance (tuile : m)
-    const alEchelle = (mat, calcul) => {
-      mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-          vec3 tailleI = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
-          vec2 faceI = abs( normal.x ) > 0.5 ? tailleI.zy : tailleI.xy;
-          vec2 uvI = ${calcul};
-          #ifdef USE_MAP
-            vMapUv = uvI;
-          #endif
-          #ifdef USE_NORMALMAP
-            vNormalMapUv = uvI;
-          #endif
-          #ifdef USE_ROUGHNESSMAP
-            vRoughnessMapUv = uvI;
-          #endif
-          #ifdef USE_METALNESSMAP
-            vMetalnessMapUv = uvI;
-          #endif
-          #ifdef USE_AOMAP
-            vAoMapUv = uvI;
-          #endif`);
-      };
-      mat.customProgramCacheKey = () => calcul;
-      return mat;
-    };
-    const walls = new THREE.InstancedMesh(box, alEchelle(M.brick.clone(), 'uv * faceI / 2.2'), MAXB);
-    const halls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0.25 }), MAXB);
-    // maisons, garages, églises : modèles Blender (faîte selon z), [géométrie, largeur, hauteur du mur, longueur]
-    const MG = opts.modeles.maisons.geo;
-    const VAR = {
-      a: ['maison_a', 6, 7.2, 10], b: ['maison_b', 7, 7.2, 11], c: ['maison_c', 5.6, 7.2, 9], d: ['maison_d', 9, 7.2, 14],
-      rang: ['maison_rang', 7, 7.2, 22], garage: ['garage', 3.5, 2.6, 6], eglise: ['eglise', 10, 8, 24],
-    };
-    const maisons = Object.values(VAR).map((v, k) => {
-      const m = new THREE.InstancedMesh(MG[v[0]], opts.modeles.maisons.mat, k > 5 ? 60 : MAXB);
-      v.push(m);
-      return m;
-    });
-    // nuances de brique et de tuile, propres à chaque maison
-    const TONS = ['#ffffff', '#f3e6da', '#e2d5c8', '#fff6ec', '#d9cfc8', '#f0dccf', '#cfc9c4'].map((c) => new THREE.Color(c));
-    const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 1).translate(0, 0.175, 0), new THREE.MeshStandardMaterial({ color: '#4a4b4d', roughness: 0.95 }), MAXB);
-    const facadeTex = facadeTexture();
-    facadeTex.wrapS = THREE.RepeatWrapping;
-    const facadeMat = new THREE.MeshStandardMaterial({ map: facadeTex, alphaTest: 0.5, roughness: 0.4, metalness: 0.1 });
-    fenetres(facadeMat, { taille: 256, vitre: (r, g, b) => r < 95 && b > r + 15 });
-    const facadeGeo = mergeGeometries([
-      new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2).translate(0.505, 0.5, 0),
-      new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(-0.505, 0.5, 0),
-      new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0.505),
-      new THREE.PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, -0.505),
-    ]);
-    const facades = new THREE.InstancedMesh(facadeGeo, alEchelle(facadeMat, 'vec2( uv.x * max( 1.0, floor( faceI.x / 11.0 + 0.5 ) ), uv.y )'), MAXB);
-    const BRICKS = ['#ffffff', '#f2d6c4', '#d9b8a0', '#ffffff', '#f6efe6', '#c99c84', '#e8e0d4'].map((c) => new THREE.Color(c));
-    const HALLS = ['#c9ccc8', '#a9b0b4', '#d8d2c0', '#8f9aa0', '#b8b0a0', '#9aa49a'].map((c) => new THREE.Color(c));
-    for (let i = 0; i < MAXB; i++) {
-      walls.setColorAt(i, BRICKS[i % BRICKS.length]);
-      halls.setColorAt(i, HALLS[(i * 5) % HALLS.length]);
-    }
-    const all = [walls, halls, caps, facades, ...maisons];
-    for (const m of all) {
-      m.frustumCulled = false;
-      m.castShadow = false; // ombres : volumes simples des bâtiments proches (ombres)
-      m.receiveShadow = true;
-      m.count = 0;
-      scene.add(m);
-    }
-    // premier bâtiment dont u >= v (recherche dichotomique)
-    function first(v) {
-      let lo = 0, hi = NB;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (B[mid * 8] < v) lo = mid + 1; else hi = mid; }
-      return lo;
-    }
-    const n = { w: 0, h: 0, c: 0, f: 0, m: 0 };
-    // soubassement : du plancher jusqu'au point le plus bas du terrain
-    const cotes = box.clone(); // sans dessus ni dessous
-    cotes.setIndex([...box.index.array].filter((_, i) => i < 12 || i >= 24));
-    const ombres = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 260);
-    ombres.frustumCulled = false;
-    ombres.castShadow = true;
-    scene.add(ombres);
-    const socles = new THREE.InstancedMesh(cotes, new THREE.MeshStandardMaterial({ color: '#77736b', roughness: 0.95 }), MAXB);
-    socles.frustumCulled = false;
-    socles.receiveShadow = true;
-    scene.add(socles);
-    const mm = [0, 0];
-    function update(camU) {
-      let ns = 0;
-      let no = 0;
-      n.w = n.h = n.c = n.f = n.m = 0;
-      for (const m of maisons) m.count = 0;
-      const i0 = first(camU - 160);
-      const i1 = first(camU + WORLD.buildAhead);
-      for (let pass = 0; pass < 2; pass++) {
-        for (let i = i0; i < i1; i++) {
-          if (skip[i]) continue;
-          const al = Math.abs(lat[i]);
-          if ((pass === 0) !== (al < 260)) continue;
-          if (n.w + n.h + n.m >= MAXB) break;
-          const x = B[i * 8 + 1];
-          const z = B[i * 8 + 2];
-          const w = B[i * 8 + 3];
-          const dep = B[i * 8 + 4];
-          const kf = B[i * 8 + 7];
-          const kind = Math.floor(kf);
-          const hh = B[i * 8 + 6];
-          tmpQ.setFromAxisAngle(UP, -B[i * 8 + 5]);
-          sol.sous(x, z, w, dep, B[i * 8 + 5], mm);
-          const y = plancher(mm);
-          if (y - mm[0] > 0.12 && (!opts.low || al < 130)) socles.setMatrixAt(ns++, tmpM.compose(tmpP.set(x, mm[0] - 0.3, z), tmpQ, tmpS.set(w + 0.16, y - mm[0] + 0.32, dep + 0.16)));
-          if (al < 75 && no < 260 && B[i * 8] < camU + 230) ombres.setMatrixAt(no++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w - 0.6, hh + 0.6, dep - 0.6)));
-          const big = kind === 2 || kind === 5 || w * dep > 450 || (hh > 12 && kind !== 3);
-          if (kind === 2) {
-            halls.setMatrixAt(n.h++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
-            caps.setMatrixAt(n.c++, tmpM.compose(tmpP.set(x, y + hh, z), tmpQ, tmpS.set(w * 1.01, 1, dep * 1.01)));
-            continue;
-          }
-          if (big) {
-            walls.setMatrixAt(n.w++, tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(w, hh, dep)));
-            facades.setMatrixAt(n.f++, tmpM);
-            caps.setMatrixAt(n.c++, tmpM.compose(tmpP.set(x, y + hh, z), tmpQ, tmpS.set(w * 1.01, 1, dep * 1.01)));
-            continue;
-          }
-          // modèle choisi selon les proportions réelles, faîte dans le sens de la plus grande longueur
-          const along = w > dep;
-          const rw = along ? dep : w;
-          const rd = along ? w : dep;
-          const h = hash2(i, 7);
-          const V = kind === 3 && rw > 6 ? VAR.eglise : kind === 4 || rw < 3.6 ? VAR.garage
-            : rd / rw > 2.1 ? VAR.rang : rw > 8 ? VAR.d : h < 0.4 ? VAR.a : h < 0.7 ? VAR.b : VAR.c;
-          const m = V[4];
-          if (m.count >= m.instanceMatrix.count) continue;
-          const rq = tmpQ2.copy(tmpQ);
-          if (along) rq.multiply(QY90);
-          if (hash2(i, 3) < 0.5) rq.multiply(QY180);
-          m.setMatrixAt(m.count, tmpM.compose(tmpP.set(x, y, z), rq, tmpS.set(rw / V[1], kind === 3 ? Math.min(hh / V[2], (rw / V[1]) * 1.4) : hh / V[2], rd / V[3])));
-          m.setColorAt(m.count++, TONS[Math.floor(hash2(i, 5) * TONS.length)]);
-          n.m++;
-        }
-      }
-      socles.count = ns;
-      ombres.count = no;
-      ombres.instanceMatrix.needsUpdate = true;
-      socles.instanceMatrix.needsUpdate = true;
-      walls.count = n.w; halls.count = n.h; caps.count = n.c; facades.count = n.f;
-      for (const m of maisons) if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      for (const m of all) m.instanceMatrix.needsUpdate = true;
-    }
-    return { update, count: () => n.w + n.h + n.m };
-  })();
+  }
 
   // Canaux, étangs et rues sous les rails : creusés dans le terrain (creux.js)
   const creux = createCreux({ track, line, sol, scene, data: opts.eau });
@@ -465,8 +310,11 @@ export function createWorld({ three, track, line, opts = {} }) {
   const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
   const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, sol, opts });
-  const abords = createAbords({ ambiance, scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, low: opts.low });
+  const privees = new Map(); // voitures dans les allées : remplie par batiments.js, dessinée par abords.js
+  const abords = createAbords({ ambiance, scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, privees, low: opts.low });
   creux.finir();
+  const buildings = createBatiments({ scene, track, line, infos: opts.modeles.infos, mat: opts.modeles.facades, sol, passe: horsPlan, occupe: (x, z) => abords.bloque(x, z) || creux.occupe(x, z), pave: abords.pave, places: privees, low: opts.low, portee: WORLD.buildAhead,
+    boutique: createBoutiques(opts.commerces, opts.retour ? 1 : 0), signe: (S) => enseignes(S, (map) => lumineux(new THREE.MeshStandardMaterial({ map, roughness: 0.5 }), 1), opts.low) });
   const bord = createBord({ scene, track, line, voies, sol, creux, abords, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
   const latPoteau = (u, marge = 1.85) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], marge) ?? -2.1;
@@ -557,6 +405,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       wagons.update(lastShift);
     }
     bord.update(camU, route);
+    buildings.update(camU);
     regions.update(Math.min(dt, 0.1), camU, lastShift - WORLD.behind, WORLD.behind + WORLD.ahead, false, groundHeight);
     track.frame(camU, F);
     const tx = Math.round((F.x + F.fx * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
@@ -565,7 +414,6 @@ export function createWorld({ three, track, line, opts = {} }) {
       lastTerrain = { x: tx, z: tz };
       updateTerrain(tx, tz);
       updateDecor(F.x + F.fx * 350, F.z + F.fz * 350, camU);
-      buildings.update(camU);
     }
 
     // Signaux visibles
@@ -613,5 +461,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
+  return { buildings, update, pointAt, groundHeight, setProps, eclairer, ambiance, decor, regions, abords, creux, ouvrages, bord, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

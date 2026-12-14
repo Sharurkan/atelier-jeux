@@ -1,8 +1,9 @@
 // Modèles fabriqués avec Blender (scripts dans blender/) : une géométrie par nom + un matériau par famille.
 // Chaque famille partage un atlas de 3 images : couleur (ombres douces et saleté cuites), relief, rugosité / métal.
 import { THREE, createGLTFLoader } from '@kit/three.js';
+import { loadFacades } from './facades.js';
 
-const FICHIERS = import.meta.glob(['./assets/{cabine,gares,maisons,monuments,train}*.{glb,webp}'], { eager: true, query: '?url', import: 'default' });
+const FICHIERS = import.meta.glob(['./assets/{cabine,gares,monuments,train}*.{glb,webp}'], { eager: true, query: '?url', import: 'default' });
 const url = (f) => FICHIERS[`./assets/${f}`];
 
 // Attributs compressés (entiers) → flottants, pour pouvoir transformer et fusionner les géométries
@@ -20,7 +21,7 @@ function flottants(mesh) {
 }
 
 // low (tablette) : pas de carte de relief pour les décors, seulement pour la cabine
-export async function loadModeles({ low = false } = {}) {
+export async function loadModeles({ low = false, sens = 'aller' } = {}) {
   const loader = createGLTFLoader();
   const tl = new THREE.TextureLoader();
   const image = async (f, srgb) => {
@@ -31,7 +32,10 @@ export async function loadModeles({ low = false } = {}) {
     return t;
   };
   const out = {};
-  await Promise.all(['cabine', 'gares', 'maisons', 'monuments', 'train'].map(async (nom) => {
+  // maisons : pile de matières, et type, rue, jardin de chaque bâtiment (outils/batiments.mjs)
+  const infos = new URL(sens === 'retour' ? './assets/batiments-retour.bin' : './assets/batiments.bin', import.meta.url);
+  [out.facades, out.infos] = await Promise.all([loadFacades({ low }), fetch(infos).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]);
+  await Promise.all(['cabine', 'gares', 'monuments', 'train'].map(async (nom) => {
     const relief = !low || nom === 'cabine';
     const [gltf, map, normalMap, arm] = await Promise.all([
       loader.loadAsync(url(nom + '.glb')),

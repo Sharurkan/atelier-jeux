@@ -1,0 +1,117 @@
+// Les 40 800 bâtiments réels de la ligne, à leurs vraies dimensions et tournés vers leur vraie rue (outils/batiments.mjs) :
+// choix du type, puis découpe en tranches le long de la voie. Les tranches proches sont détaillées (maisons.js, jardins.js),
+// les lointaines simples ; elles se construisent un peu à chaque image. Décor tiré d'une graine par bâtiment : le même à chaque partie.
+import { THREE } from '@kit/three.js';
+import { Ecrivain, Mur } from './facades.js';
+import { alea, style, logement, immeuble, hall, grange, garage, serre, eglise } from './maisons.js';
+import { jardin, devant } from './jardins.js';
+import { plancher } from './sol.js';
+
+const TY = { maison: 0, rangee: 1, appart: 2, ferme: 3, usine: 4, commerce: 5, eglise: 6, public: 7, garage: 8, serre: 9, grange: 10, inconnu: 11, chapelle: 12, station: 13 };
+const PRES = 60, LOIN = 120; // m : longueur des tranches proches et lointaines
+
+// boutique(i) : devanture du bâtiment i (commerces.js) ou null ; signe(liste) : maillage des enseignes d'une tranche
+export function createBatiments({ scene, track, line, infos: I, mat, sol, passe, occupe, pave = () => 0, places = new Map(), boutique = () => null, signe, low = false, portee = 2700 }) {
+  const B = line.arr.buildings, NB = B.length / 8, lat = new Float32Array(NB), L0 = { u: 0, lat: 0, d: 0 };
+  for (let i = 0; i < NB; i++) { track.locate(B[i * 8 + 1], B[i * 8 + 2], L0); lat[i] = L0.lat; }
+  // écart à la voie (m) : détail complet, puis moyen, puis lointain ; AVANT : longueur détaillée devant la cabine
+  const PLEIN = low ? 45 : 95, MOYEN = low ? 100 : 230, AVANT = low ? 240 : 560, fin = B[(NB - 1) * 8];
+  const premier = (v) => { let lo = 0, hi = NB; while (lo < hi) { const m = (lo + hi) >> 1; if (B[m * 8] < v) lo = m + 1; else hi = m; } return lo; };
+  const mm = [0, 0];
+  const libre = (x, z) => sol.distVoie(x, z) > 4.2 && !occupe(x, z);
+
+  const proche = (i) => Math.abs(lat[i]) < 140; // voitures dessinées près de la voie seulement
+  function construire(E, i, niv) {
+    const o = i * 8, x = B[o + 1], z = B[o + 2], w = B[o + 3], d = B[o + 4], an = B[o + 5], hh = B[o + 6], kind = Math.floor(B[o + 7]);
+    const type = I[o], niveaux = I[o + 1], cap = (I[o + 2] / 256) * 6.28319, fl = I[o + 3], prof = I[o + 4] / 5, recul = I[o + 5] / 5, ag = (I[o + 6] >> 4) / 2, ad = (I[o + 6] & 15) / 2;
+    const r = alea(i * 7 + 3), c = Math.cos(an), s = Math.sin(an), fx = Math.sin(cap), fz = Math.cos(cap), p = fx * c + fz * s, q = -fx * s + fz * c;
+    let nx, nz, L, D; // façade : le côté de l'emprise tourné vers la rue
+    if (Math.abs(p) > Math.abs(q)) { const k = Math.sign(p); nx = c * k; nz = s * k; L = d; D = w; } else { const k = Math.sign(q); nx = -s * k; nz = c * k; L = w; D = d; }
+    sol.sous(x, z, w, d, an, mm);
+    const y = plancher(mm), bas = Math.min(-0.05, mm[0] - y - 0.35), M = new Mur(E, x + (nx * D - nz * L) / 2, z + (nz * D + nx * L) / 2, nx, nz, y);
+    const mg = !!(fl & 1), md = !!(fl & 2), rue = !!(fl & 8), aire = w * d, shop = boutique(i), S = (g) => style(r, g);
+    const rez = shop && niv > 0 ? shop.baie(L) : null, pose = (haut) => { if (rez) shop.poser(E, M, rez, niv, { recul: rue ? recul : 2, sol: (x, z) => sol.hauteur(x, z) + pave(x, z), pave, libre, haut }); };
+    if (type === TY.eglise || type === TY.chapelle) return eglise(M, L, D, S('maitre'), niv, { H: hh, bas, chapelle: type === TY.chapelle });
+    if (type === TY.serre) return serre(M, L, D, niv, { bas });
+    if (type === TY.grange) return grange(M, L, D, S('fermette'), niv, { bas });
+    if (type === TY.garage && aire < 90 && !shop) return garage(M, L, D, S('ouvriere'), niv, { bas, rue: rue && L > 2.3 });
+    if (type === TY.usine || type === TY.commerce || type === TY.station || kind === 2 || (aire > 520 && type !== TY.appart && type !== TY.public && type !== TY.ferme)) {
+      const commerce = type === TY.commerce || type === TY.station || !!shop, H = Math.max(4.2, Math.min(commerce ? 6.5 : 14, hh));
+      if (!(commerce && aire < 220)) { hall(M, L, D, S('ouvriere'), niv, { H, bas, commerce, rez }); pose(H); return H; }
+    }
+    if (type === TY.appart || type === TY.public || (hh > 10.2 && aire > 170) || (aire > 300 && type !== TY.ferme)) {
+      const pub = type === TY.public, n = Math.max(1, niveaux || (pub ? Math.min(3, Math.round(hh / 4.4)) : Math.max(2, Math.min(8, Math.round((hh - 1) / 3.1)))));
+      const h = immeuble(M, L, D, S('ouvriere'), niv, { n, bas, pub, rez });
+      pose();
+      return h;
+    }
+    const seul = !mg && !md, haute = hh > 9.4 || niveaux > 2;
+    const genre = type === TY.ferme ? 'fermette' : seul && recul > 3.2 && aire > 62 && !shop ? (r() < 0.16 ? 'fermette' : 'pavillon') : haute || (L > 5.4 && r() < 0.13 && !seul) ? 'maitre' : 'ouvriere';
+    const n = niveaux ? Math.min(5, niveaux) : haute ? 3 : genre === 'maitre' ? (r() < 0.6 ? 3 : 2) : genre === 'pavillon' ? (aire > 130 || r() < 0.4 ? 1 : 2) : genre === 'fermette' ? (r() < 0.6 ? 1 : 2) : aire < 38 ? 1 : 2;
+    // longue emprise mitoyenne : plusieurs logements côte à côte, souvent jumeaux (corons)
+    const k = !rez && genre !== 'pavillon' && genre !== 'fermette' && L > 10.2 ? Math.max(2, Math.round(L / 5.7)) : 1, l = L / k, jumeaux = type === TY.rangee || r() < 0.55;
+    const S0 = S(genre === 'ouvriere' && r() < 0.04 ? 'cube' : genre);
+    let haut = 0;
+    for (let j = 0; j < k; j++) {
+      const X = j ? S(genre) : S0; // toujours tiré : même suite de nombres à tous les niveaux de détail
+      const V = !j || !jumeaux ? X : r() < 0.4 ? { ...S0, porte: X.porte, chassis: X.chassis } : S0;
+      const N = k > 1 ? M.decale(j * l, 0) : M, G = j > 0 || mg, R = j < k - 1 || md;
+      haut = Math.max(haut, logement(N, l, D, { ...V, r: alea(i * 31 + j) }, niv, { mg: G, md: R, bas, n, rez, auto: rue && recul < 30 }));
+      if (niv > 0 && prof > 2.6 && Math.abs(lat[i]) < PLEIN * 1.4) jardin(E, N.arriere(l, D), l, prof, alea(i * 37 + j), niv, sol.hauteur, libre, !G);
+    }
+    pose();
+    if (niv > 0 && !rez && rue && recul > 2.2 && recul < 26) {
+      const v = devant(E, M, L, recul, alea(i * 41), niv, sol.hauteur, libre, ag, ad);
+      if (v && proche(i)) places.set(i, [v[0], v[2], Math.atan2(-nz, nx) + (r() < 0.5 ? Math.PI : 0), r(), r(), 0.06]);
+    }
+    return haut;
+  }
+
+  // ---------- Tranches ----------
+  const E0 = new Ecrivain(120000), E1 = new Ecrivain(60000), hauts = new Float32Array(NB), loin = new Map(), pres = new Map();
+  const maille = (E, ombre) => { const g = E.geometrie(); if (!g) return null; const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = ombre; m.visible = false; scene.add(m); return m; };
+  function* tranche(E, u0, u1, detail) {
+    E.vide();
+    E.signes = detail ? [] : null;
+    for (let i = premier(u0), n = premier(u1); i < n; i++) {
+      if (passe[i]) continue;
+      const a = Math.abs(lat[i]);
+      hauts[i] = construire(E, i, !detail ? 0 : a < PLEIN ? 2 : a < MOYEN ? 1 : 0);
+      yield;
+    }
+  }
+  let cours = null; // tranche en construction
+  const demarre = (k, detail) => { const T = detail ? PRES : LOIN, E = detail ? E0 : E1; cours = { it: tranche(E, k * T, (k + 1) * T, detail), E, k, detail }; };
+  function avance(ms) {
+    const t = performance.now();
+    do if (cours.it.next().done) {
+      const { E, detail, k } = cours, m = maille(E, detail && !low), s = E.signes?.length && m ? signe(E.signes) : null;
+      if (s) { s.matrixAutoUpdate = false; m.add(s); }
+      (detail ? pres : loin).set(k, { m });
+      cours = null;
+      return;
+    } while (performance.now() - t < ms);
+  }
+  const jette = (c, k) => { const t = c.get(k); if (t.m) { scene.remove(t.m); t.m.geometry.dispose(); for (const s of t.m.children) { s.geometry.dispose(); s.material.map.dispose(); s.material.dispose(); } } c.delete(k); };
+  let der = -1e9;
+  function update(camU) { // à chaque image
+    const saut = Math.abs(camU - der) > 400;
+    der = camU;
+    const a0 = Math.max(0, Math.floor((camU - 130) / PRES)), a1 = Math.floor((camU + AVANT) / PRES), b0 = Math.max(0, Math.floor((camU - 200) / LOIN)), b1 = Math.floor(Math.min(fin, camU + portee) / LOIN);
+    for (const k of pres.keys()) if (k < a0 - 1 || k > a1 + 3) jette(pres, k);
+    for (const i of places.keys()) if (B[i * 8] < camU - 220 || B[i * 8] > camU + AVANT + 200) places.delete(i);
+    for (const k of loin.keys()) if (k < b0 - 1 || k > b1 + 2) jette(loin, k);
+    if (cours && saut) cours = null;
+    const suivante = () => {
+      for (let k = a0; k <= a1 + 1; k++) if (!pres.has(k)) { demarre(k, true); return true; }
+      for (let k = b0; k <= b1; k++) if (!loin.has(k)) { demarre(k, false); return true; }
+      return false;
+    };
+    if (saut) while (cours || suivante()) avance(1e9); else if (cours || suivante()) avance(low ? 2.5 : 3.5);
+    // une tranche lointaine s'efface quand ses deux moitiés détaillées sont prêtes
+    for (const [k, t] of loin) { const on = pres.has(2 * k) && pres.has(2 * k + 1) && 2 * k + 1 <= a1 + 1; if (t.m) t.m.visible = !on && k >= b0; }
+    for (const [k, p] of pres) { const l = loin.get(k >> 1); if (p.m) p.m.visible = !l?.m?.visible; }
+  }
+  // l'arrière du train : les tranches derrière la cabine restent détaillées une centaine de mètres
+  return { update, hauts, lat, places, pres, loin, etat: () => ({ pres: pres.size, loin: loin.size, ktris: Math.round([...pres.values(), ...loin.values()].reduce((s, t) => s + (t.m?.visible ? t.m.geometry.index.count / 3 : 0), 0) / 1000) }) };
+}

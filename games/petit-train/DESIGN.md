@@ -74,10 +74,9 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 Textures et objets de quai Poly Haven (CC0), tracé et bâtiments OpenStreetMap (ODbL), relief SRTM : voir `assets/CREDITS.txt`.
 
 ## Modèles Blender
-Fabriqués par les scripts Python de `blender/` (relance : `powershell -File blender/lancer.ps1 cabine|monuments|maisons|train|gares`, bridé à 25 % du processeur). Détails cuits dans un atlas par famille (couleur avec ombres douces et saleté, relief, rugosité / métal).
+Fabriqués par les scripts Python de `blender/` (relance : `powershell -File blender/lancer.ps1 cabine|monuments|train|gares`, bridé à 25 % du processeur). Détails cuits dans un atlas par famille (couleur avec ombres douces et saleté, relief, rugosité / métal).
 - `cabine` : pupitre, instruments, parois, siège, manipulateur, essuie-glaces (33 000 triangles)
 - `monuments` : cathédrale de Tournai (5 clochers), beffroi et passerelle de Mons, gare de Tournai, chevalement, cimenterie d'Antoing, cheminée
-- `maisons` : 5 maisons belges, garage, église, gare de village (10 à 58 triangles, instanciées sur les bâtiments réels, variante choisie selon leurs proportions)
 - `train` : motrice et voiture des trains croisés
 - `gares` : Saint-Ghislain, Péruwelz, Jemappes, Quaregnon, Blaton, Antoing, hall de Mons (Tournai est dans `monuments`)
 - Tablette (écran tactile) : pas de carte de relief sur le décor, moins de bâtiments. Modèles assez légers pour se passer de versions « loin ».
@@ -90,6 +89,14 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 - **Test automatique** : `node games/petit-train/outils/verifier-ligne.mjs [--detail]`, 17 contrôles dans les deux sens, cible 0. À relancer après toute modif des données ou du sol.
 - Approximatif : façades d'après photos, sens de la tour de Saint-Ghislain, escaliers de couloir sous voies supposés, place du bâtiment de Tournai (absent d'OSM), parkings et wagons inventés, traversées-jonctions simplifiées en aiguillages.
 - Mesures : PC 270 à 740 000 triangles, tablette 250 à 515 000, 70 à 141 appels de dessin (maximum à Saint-Ghislain et Quaregnon).
+
+## Maisons, commerces et rues
+- `outils/batiments.mjs` calcule pour chacun des 40 000 bâtiments réels : type, étages, côté rue, murs mitoyens, recul et jardin (`batiments.bin`, 8 octets par bâtiment).
+- `batiments.js` construit les maisons par carrés, au fil du trajet, en 3 niveaux de détail. `maisons.js` : mitoyennes, maisons de maître, pavillons, immeubles, fermes, hangars, garages, serres, églises. `jardins.js` : haies, clôtures, terrasses, abris, potagers, linge, allées.
+- `facades.js` : une seule matière (pile de 22 textures) et des fenêtres avec une fausse pièce derrière la vitre. Teinte, châssis, volets et rideaux tirés au hasard avec graine.
+- `commerces.js` : 575 commerces OpenStreetMap rattachés à leur bâtiment, avec vitrine selon le métier, store, terrasse, enseigne éclairée la nuit. Relevé : `outils/commerces.mjs` puis `outils/commerces-compacts.mjs`.
+- `abords.js` : trottoirs relevés avec bordure, abaissés aux croisements, panneaux belges, mobilier réel, voitures à cheval sur le trottoir et dans les allées.
+- Inventé : couleurs, matières et intérieurs (pas de photo par maison), place des panneaux de zone 30 et de stationnement.
 
 ## Vie des gares
 - `quais.js` : style propre à chaque gare (pavés, bordure, marquise, bancs, rampes). `acces.js` : escaliers, escaliers mécaniques, ascenseurs, souterrains et passerelle à leur vraie place (OpenStreetMap).
