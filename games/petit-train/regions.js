@@ -61,7 +61,7 @@ export function createRegions({ scene, track, line, modeles }) {
     // cheminées et puits de mine (chevalements) proches de la ligne
     const east = Math.atan2(line.rot.fe, line.rot.fn); // cap de l'est dans le repère du jeu
     for (const l of line.landmarks) {
-      if (l.type === 'footbridge') { sites.push({ type: 'footbridge', u: l.u, lat: 0, yaw: 0 }); continue; }
+      if (l.type === 'footbridge') continue; // ancienne passerelle : remplacée par le hall de Mons (gares.js)
       const s = { type: l.type, u: l.u, x: l.x, z: l.z, yaw: l.type === 'cathedral' ? east : 0.4, scale: l.type === 'chimney' ? l.h / 45 : 1 };
       if (l.type === 'cement') { track.frame(l.u, F); s.yaw = F.yaw + Math.PI / 2; } // silos le long de la voie
       if (models[s.type]) sites.push(s);
@@ -197,7 +197,6 @@ export function createRegions({ scene, track, line, modeles }) {
   const models = {
     cathedral: { geo: G.cathedrale, max: 1, range: 5200 },
     belfry: { geo: G.beffroi, max: 1, range: 4500 },
-    footbridge: { geo: G.passerelle, max: 1, range: 1600 },
     headframe: { geo: G.chevalement, max: 6, range: 3200 },
     cement: { geo: G.cimenterie, max: 2, range: 2800 },
     chimney: { geo: G.cheminee, max: 8, range: 3600 },
@@ -219,7 +218,7 @@ export function createRegions({ scene, track, line, modeles }) {
       track.frame(s.u, F);
       const x = s.x !== undefined ? s.x : F.x + F.rx * s.lat;
       const z = s.z !== undefined ? s.z : F.z + F.rz * s.lat;
-      const y = s.type === 'footbridge' ? 0 : groundHeight(x, z) - 0.5;
+      const y = groundHeight(x, z) - 0.5;
       tmpQ.setFromAxisAngle(UP, (s.x !== undefined ? 0 : F.yaw) + s.yaw);
       const sc = s.scale || 1;
       if (s.type === 'chimney') tmpS.set(1, sc, 1);

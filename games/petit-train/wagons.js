@@ -59,7 +59,7 @@ export function createWagons({ scene, line, track, voies, opts }) {
   }
   const MAX = opts.low ? 24 : 70;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1 });
-  const mailles = MODELES.map((f) => { const m = new THREE.InstancedMesh(f(), mat, MAX); m.frustumCulled = false; m.count = 0; m.castShadow = !opts.low; m.receiveShadow = true; scene.add(m); return m; });
+  const mailles = MODELES.map((f) => { const m = new THREE.InstancedMesh(f(), mat, MAX); m.frustumCulled = false; m.count = 0; m.castShadow = !opts.low; m.receiveShadow = true; m.userData.roulant = true; scene.add(m); return m; });
   const m4 = new THREE.Matrix4();
   const q4 = new THREE.Quaternion();
   const p3 = new THREE.Vector3();

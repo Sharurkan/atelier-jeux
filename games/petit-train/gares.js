@@ -3,7 +3,7 @@
 import { THREE } from '@kit/three.js';
 import { box, cyl, merge } from './decor.js';
 import { poserAcces } from './acces.js';
-import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
+import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, passageCouvert, auvent, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
 
 export const H_QUAI = 1.45;
 // modèle du bâtiment voyageurs ; les autres arrêts n'ont que des abris (comme en vrai)
@@ -12,11 +12,14 @@ const MODELES = { 'Saint-Ghislain': 'saint_ghislain', Péruwelz: 'peruwelz', Jem
 const TAILLE = { saint_ghislain: [78.4, 12.8, 4.75, 0.7], peruwelz: [65, 13.7, 4.7, 0.9], jemappes: [58.7, 12.7, 4.6, 0.6], quaregnon: [34.5, 7.4, 4.38, 1.75], blaton: [50.1, 13.8, 3.22, -1.1], antoing: [41.1, 11.8, 2.7, 0.35] };
 const H_PONT = 6.75; // plancher de la passerelle de Mons au-dessus du quai
 
-export function createGares({ scene, track, line, M, modeles, voies, opts }) {
+export function createGares({ scene, track, line, M, modeles, voies, sol, opts }) {
   const F = {};
   const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
   const verre = M.glass;
   const groupes = [];
+  // bord des quais hors du gabarit de chaque voie voisine
+  const degager = (p) => { for (const v of voies.coupe(p[0])) if (v < (p[1] + p[2]) / 2) p[1] = Math.max(p[1], v + 1.64); else p[2] = Math.min(p[2], v - 1.64); return p; };
+  for (const q of line.quais) q.pts.forEach(degager);
 
   // bords du quai q à l'abscisse u : [gauche, droite]
   function bords(q, u) {
@@ -37,6 +40,18 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
 
   // talus d'herbe derrière un quai latéral, sauf contre une maison
   const B = line.arr.buildings;
+  // places de parking au pied des quais : le talus s'arrête avant (mur de soutènement)
+  const garees = new Set();
+  for (const st of line.stations) {
+    const A = opts.abords && opts.abords[st.name], { fe, fn } = line.rot;
+    if (!A || !A.cases) continue;
+    const O = line.origin, ce = (A.o[1] - O.lon) * Math.cos((O.lat * Math.PI) / 180) * 111320 - O.e, cn = (A.o[0] - O.lat) * 110540 - O.n;
+    for (let i = 0; i < A.cases.length; i += 5) {
+      const e = ce + A.cases[i] / 10, n = cn + A.cases[i + 1] / 10, x = e * fn - n * fe, z = -(e * fe + n * fn);
+      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (a * a + b * b < 10) garees.add(`${Math.round(x + a)},${Math.round(z + b)}`);
+    }
+  }
+  const placeTalus = (x, z, rx, rz) => { for (let d = 0.2; d < 4.4; d += 0.4) if (garees.has(`${Math.round(x + rx * d)},${Math.round(z + rz * d)}`)) return Math.max(0.12, d - 0.3); return 4.2; };
   const maisonPres = (x, z, u) => { for (let i = 0; i < B.length; i += 8) if (Math.abs(B[i] - u) < 60 && Math.hypot(B[i + 1] - x, B[i + 2] - z) < Math.hypot(B[i + 3], B[i + 4]) / 2 + 3.5) return true; return false; };
   function quaiGeo(q, fac, S, trous, ext, plat, mur, bord, talus) {
     const face = (dst, a, b, c, d, nx, ny, nz, uvs) => {
@@ -64,12 +79,12 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
         if (fac.s < 0 && !q.bords[0] && fac.lat < a && a - fac.lat < 16) l0 = fac.lat;
       }
       for (const e of ext) if (u >= e.u0 && u <= e.u1) { l0 = Math.min(l0, e.l - DEMI - 0.5); l1 = Math.max(l1, e.l + DEMI + 0.5); }
-      const at = (l, y) => [x + rx * l, y, z + rz * l];
+      const at = (l, y) => [x + rx * l, y, z + rz * l], at2 = (l) => [x + rx * l, z + rz * l];
       const V = track.voies(u);
       const t0 = !q.bords[0] && l0 === a && !V.some((v) => v < a && v > a - 7) && !maisonPres(x + rx * (a - 3), z + rz * (a - 3), u);
       const t1 = !q.bords[1] && l1 === b && !V.some((v) => v > b && v < b + 7) && !maisonPres(x + rx * (b + 3), z + rz * (b + 3), u);
       const e = H_QUAI + 0.006;
-      return { u, l0, l1, t0, t1, haut: at, at: { h0: at(l0, H_QUAI - 0.12), p0: at(l0 - large, -0.85), h1: at(l1, H_QUAI - 0.12), p1: at(l1 + large, -0.85), g: at(l0, H_QUAI), d: at(l1, H_QUAI), gb: at(l0, -0.75), db: at(l1, -0.75), g1: at(a, e), g2: at(a + S.bande, e), d1: at(b, e), d2: at(b - S.bande, e) }, r: [rx, rz], f: [fx, fz] };
+      return { u, l0, l1, t0, t1, haut: at, at: { h0: at(l0, H_QUAI - 0.12), p0: at(l0 - Math.min(large, placeTalus(...at2(l0), -rx, -rz)), -0.85), h1: at(l1, H_QUAI - 0.12), p1: at(l1 + Math.min(large, placeTalus(...at2(l1), rx, rz)), -0.85), g: at(l0, H_QUAI), d: at(l1, H_QUAI), gb: at(l0, -0.75), db: at(l1, -0.75), g1: at(a, e), g2: at(a + S.bande, e), d1: at(b, e), d2: at(b - S.bande, e) }, r: [rx, rz], f: [fx, fz] };
     });
     for (let i = 1; i < sec.length; i++) {
       const A = sec[i - 1];
@@ -138,6 +153,14 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
   const ACC = poserAcces(line, track);
   function preparer(st, S, Q) {
     const A = ACC[st.name];
+    // un escalier débouche juste avant le quai : on prolonge le quai jusqu'à lui (Antoing)
+    if (A && A.type === 'souterrain') for (const e of A.esc) for (const q of Q) {
+      const P = q.pts, D = P[0], E = P[P.length - 1];
+      for (const [B, k] of [[D, -1], [E, 1]]) {
+        const d = (e.b.u - B[0]) * k;
+        if (d > 0 && d < 12 && e.b.l > B[1] - 5 && e.b.l < B[2] + 5) { const fin = e.a.u + Math.sign(e.a.u - e.b.u) * 3.4; for (let u = B[0] + k * 4; (fin - u) * k > 2; u += k * 4) { const p = degager([u, B[1], B[2]]); if (k < 0) P.unshift(p); else P.push(p); } const p = degager([fin, B[1], B[2]]); if (k < 0) P.unshift(p); else P.push(p); e.bout = true; }
+      }
+    }
     const infos = Q.map((q) => ({ q, volees: [], trous: [], ext: [], asc: [] }));
     if (!A) return { infos, acc: null };
     const pont = A.type === 'passerelle';
@@ -167,7 +190,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
         const long = run - Math.min(2.9, run * 0.4);
         v.trou = { u0: Math.min(v.u, v.u + dir * long), u1: Math.max(v.u, v.u + dir * long), l, long };
         i.trous.push(v.trou);
-        if ((l - DEMI < a && !i.q.bords[0]) || (l + DEMI > b && !i.q.bords[1])) i.ext.push({ u0: Math.min(v.trou.u0, v.u - dir * 4), u1: Math.max(v.trou.u1, v.u - dir * 4), l });
+        if ((l - DEMI < a && !i.q.bords[0]) || (l + DEMI > b && !i.q.bords[1])) { const f = [v.trou.u0, v.trou.u1, v.u - dir * 4, ...(e.bout ? [v.ua + dir * 3.2] : [])]; i.ext.push({ u0: Math.min(...f), u1: Math.max(...f), l }); }
       }
       i.volees.push(v);
     }
@@ -198,7 +221,8 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     const n = V.join(' – ').split(/[ –]+/).filter((s) => /^\d+$/.test(s)).map(Number).sort((a, b) => a - b);
     const plage = n.length > 1 ? `Voies ${n[0]} à ${n[n.length - 1]}` : 'Voies';
     ecrit('dir', 0, 124, 640, 100, `${acc && acc.type === 'passerelle' ? '↑' : '↓'}  ${plage}   ·   Sortie`, { cadre: false });
-    ecrit('gare', 644, 124, 376, 100, 'GARE', { cadre: false });
+    ecrit('acces', 644, 124, 186, 100, 'GARE · VOIES', { cadre: false, t: 30 });
+    ecrit('sortie', 834, 124, 186, 100, 'SORTIE →', { cadre: false, t: 34 });
     V.forEach((r, i) => ecrit('q' + r, (i % 6) * 170, 228 + Math.floor(i / 6) * 4, 166, 100, r, { t: 72 }));
     cell.ecran = [0, 0, 1, (512 - 332) / 512 - 0.004];
     const t = new THREE.CanvasTexture(c);
@@ -268,7 +292,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
     const trousTous = infos.flatMap((i) => [...i.trous, ...i.volees.filter((v) => v.pont).map((v) => ({ u0: Math.min(v.u, v.ua) - 1.2, u1: Math.max(v.u, v.ua) + 1.2, l: v.l })), ...i.asc.map((p) => ({ u0: p.u - 1.5, u1: p.u + 1.5, l: p.l }))]);
     // décale une abscisse qui tomberait sur un escalier ou un ascenseur
     const libre = (u, l, r = 1) => !trousTous.some((t) => u > t.u0 - r - 1 && u < t.u1 + r + 1 && Math.abs(l - t.l) < DEMI + r);
-    reseau[si] = { nom: st.name, type: acc ? acc.type : 'surface', axe: acc ? { u: acc.axe.reduce((s, p) => s + p.u, 0) / acc.axe.length, l0: Math.min(...acc.axe.map((p) => p.l)), l1: Math.max(...acc.axe.map((p) => p.l)) } : null, sortie: acc ? acc.sortie.map((s) => s[0]) : [], facade: fac, quais: infos.map((i) => ({ q: i.q, volees: i.volees })), poteaux: [], bancs: [] };
+    reseau[si] = { nom: st.name, type: acc ? acc.type : 'surface', axe: acc ? { u: acc.axe.reduce((s, p) => s + p.u, 0) / acc.axe.length, l0: Math.min(...acc.axe.map((p) => p.l)), l1: Math.max(...acc.axe.map((p) => p.l)) } : null, sorties: [], passage: null, facade: fac, quais: infos.map((i) => ({ q: i.q, volees: i.volees, rampes: [] })), poteaux: [], bancs: [] };
     const R = reseau[si];
     for (const info of infos) {
       const { q, volees, trous, ext } = info;
@@ -292,7 +316,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
           add(e.plein, m); glace(e.verre, m);
         } else {
           add(tremieReelle(v.trou.long, -v.H / v.run, S), m);
-          const f = fosse(v.run, -v.H, v.trou.long, volees.some((w) => w !== v && w.dir !== v.dir && Math.abs(w.ua - v.ua) < 4 && Math.abs(w.l - v.l) < 1.5));
+          const f = fosse(v.run, -v.H, v.trou.long, volees.some((w) => w !== v && w.dir !== v.dir && Math.abs(w.ua - v.ua) < 4 && Math.abs(w.l - v.l) < 1.5), Math.min(v.ua - u0, u1 - v.ua) < 5 ? DEMI + 0.05 : 7);
           fosses.push(f.plein.applyMatrix4(m)); couvercles.push(f.couvercle.applyMatrix4(m)); trappes.push(m.clone().invert(), v.trou.long);
           // panneau de direction au-dessus de la première marche
           add(merge([cyl(0.04, 0.04, 2.75, -DEMI - 0.12, 1.37, 0.1, S.rampe, 6), cyl(0.04, 0.04, 2.75, DEMI + 0.12, 1.37, 0.1, S.rampe, 6), box(2.4, 0.46, 0.06, 0, 2.55, 0.1, '#1b2f55')]), m);
@@ -339,6 +363,30 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
         add(abri, M1);
         glace(abriVerre, M1);
         couvert.push(pl[0]);
+      }
+      // clôture à l'arrière du quai et rampes d'accès aux deux bouts (petites gares, quais latéraux)
+      if (!S.marquise && dos) {
+        const arr = (u) => { const [a, b] = bords(q, u); return dos > 0 ? b + 0.04 : a - 0.04; };
+        const pas = opts.low ? 5 : 2.5;
+        for (let u = u0 + 0.3; u + pas < u1 - 0.2; u += pas) {
+          if (enFace(u) || enFace(u + pas) || ext.some((e) => u + pas > e.u0 - 0.4 && u < e.u1 + 0.4)) continue;
+          const [la, lb] = [arr(u), arr(u + pas)];
+          const c = merge([box(0.06, 1.15, 0.06, 0, 0.57, pas / 2, S.acier), ...[0.12, 0.6, 1.12].map((y) => box(0.045, 0.045, pas, 0, y, 0, S.acier)), ...(opts.low ? [] : Array.from({ length: 8 }, (_, i) => box(0.018, 1.0, 0.018, 0, 0.62, pas / 2 - (i + 0.5) * (pas / 8), S.acier)))]);
+          add(c.rotateY(Math.atan2(lb - la, pas)), pose(u + pas / 2, (la + lb) / 2, H_QUAI));
+        }
+        for (const [ub, k] of [[u0, -1], [u1, 1]]) {
+          const [a, b] = bords(q, ub), l = dos > 0 ? b - 0.9 : a + 0.9;
+          const route = Math.min(...line.crossings.map((c) => (c - ub) * k).filter((d) => d > 0)); // passage à niveau voisin
+          const long = Math.min(13, route - 5.5);
+          const bon = long > 5 && [0, 0.3, 0.6, 1].every((d) => track.voies(ub + k * d * long).every((v) => Math.abs(v - l) > 2.62));
+          if (!bon) continue;
+          track.frame(ub + k * long, F);
+          const y = sol.hauteur(F.x + F.rx * l, F.z + F.rz * l) + 0.05, d = H_QUAI - y, p = -Math.atan2(d, long), L = Math.hypot(d, long), m = pose(ub + (k * long) / 2, l, (H_QUAI + y) / 2, k > 0 ? 0 : Math.PI);
+          const t = [box(1.75, 0.5, L, 0, -0.25, 0, '#a7a196', p)];
+          for (const s of [-1, 1]) { for (const h of [0.55, 1]) t.push(box(0.045, 0.045, L, s * 0.84, h, 0, S.rampe, p)); for (let i = 0; i <= 5; i++) { const z = -long / 2 + (i * long) / 5; t.push(box(0.05, 1, 0.05, s * 0.84, 0.5 + (z / long) * d, z, S.rampe)); } }
+          add(merge(t), m);
+          R.quais[infos.indexOf(info)].rampes.push({ u: ub, pied: ub + k * long, l, y });
+        }
       }
       const degage = (u, r = 2) => !couvert.some((c) => Math.abs(c - u) < r);
       const sous = (u) => couvert.some((c) => Math.abs(c - u) < 9);
@@ -398,6 +446,35 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       const pH = pl2(0.56, 0.6, 1);
       if (pH) { objets.push({ gare: si, type: 'horloge', u: pH[0], l: pH[1], tour: 0 }); add(mat, pose(pH[0], pH[1], H_QUAI)); }
     }
+    // sortie du souterrain vers la rue, de l'autre côté des voies : escalier sous un auvent de verre
+    if (acc && acc.type === 'souterrain') for (const s of acc.sortie) {
+      const [a, b] = s;
+      const dir = Math.sign(a.u - b.u) || 1;
+      track.frame(b.u, F);
+      const y = sol.hauteur(F.x + F.rx * b.l, F.z + F.rz * b.l) + 0.16;
+      const run = Math.max(7.4, Math.abs(a.u - b.u)), H = Math.max(3.6, y - H_QUAI + 3.9), long = run - 2.9;
+      const m = pose(b.u, b.l, y, dir > 0 ? 0 : Math.PI);
+      add(tremieReelle(long, H / run, S), m);
+      const f = fosse(run, H, long, false);
+      fosses.push(f.plein.applyMatrix4(m)); couvercles.push(f.couvercle.applyMatrix4(m));
+      const V = auvent(long, S);
+      add(V.plein, m); glace(V.verre, m);
+      signes.push(...pancarte(2.7, 0.42, 2.62, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.75)), P.cell.acces));
+      R.sorties.push({ u: b.u, l: b.l, y, ub: b.u + dir * run, yb: y - H, dir });
+    }
+    // petit tunnel de plain-pied à côté du bâtiment, du premier quai à la place
+    if (acc && acc.passage) {
+      const [r, q] = acc.passage;
+      const s = Math.sign(q.l - r.l), b = infos.map((i) => bords(i.q, q.u)).filter(Boolean).sort((x, y) => Math.abs(x[0] - q.l) - Math.abs(y[0] - q.l))[0];
+      const bord = s > 0 ? b[0] : b[1], long = Math.abs(q.l - r.l);
+      track.frame(q.u, F);
+      const l0 = r.l - s * 2.6, yr = sol.hauteur(F.x + F.rx * l0, F.z + F.rz * l0) + 0.1;
+      const T = passageCouvert(long, Math.abs(bord - q.l) + 0.1, H_QUAI - yr);
+      const m = pose(q.u, (q.l + r.l) / 2, H_QUAI, s > 0 ? 0 : Math.PI);
+      add(T.plein, m);
+      for (const e of [-1, 1]) signes.push(uvs(new THREE.PlaneGeometry(2.3, 0.36).rotateY((e * Math.PI) / 2).translate(e * (long / 2 + 0.34), 3.32, 0), e > 0 ? P.cell.sortie : P.cell.acces).applyMatrix4(m));
+      R.passage = { u: q.u, l0, l1: bord, yr, s };
+    }
     // repère d'arrêt au bout de notre quai
     {
       const m = pose(st.u, (st.side || 1) * 2.4, H_QUAI);
@@ -453,6 +530,23 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       }
       m.geometry = geo;
     }
+    // retire les appuis du modèle qui tombent sur une voie
+    function horsGabarit(m) {
+      m.updateMatrixWorld(true);
+      const geo = m.geometry.clone(), A = geo.attributes.position, I = geo.index, n = I ? I.count : A.count, Z = new THREE.Vector3(), L = {};
+      const S = Array.from({ length: A.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(A, i).applyMatrix4(m.matrixWorld));
+      const dans = (p) => { if (p.y < 0.8 || p.y > 5.5) return false; track.locate(p.x, p.z, L); return voies.coupe(L.u).some((v) => Math.abs(v - L.lat) < 1.75); };
+      for (let i = 0; i < n; i += 3) {
+        const T = [0, 1, 2].map((j) => (I ? I.getX(i + j) : i + j));
+        const [a, b, c] = T.map((k) => S[k]);
+        if (Math.max(a.y, b.y, c.y) < 0.8 || Math.min(a.y, b.y, c.y) > 5.5) continue;
+        let mal = false;
+        for (let s = 0; s <= 6 && !mal; s++) for (let t = 0; t <= 6 - s && !mal; t++) mal = dans(Z.copy(a).multiplyScalar(s / 6).addScaledVector(b, t / 6).addScaledVector(c, (6 - s - t) / 6));
+        if (!mal) continue;
+        if (I) { I.setX(i + 1, T[0]); I.setX(i + 2, T[0]); } else for (const j of [1, 2]) A.setXYZ(i + j, A.getX(i), A.getY(i), A.getZ(i));
+      }
+      m.geometry = geo;
+    }
     function place(m, bat, W, D, si) {
       // soubassement, parvis et parking côté rue
       const bm = new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position);
@@ -484,6 +578,7 @@ export function createGares({ scene, track, line, M, modeles, voies, opts }) {
       const m = new THREE.Mesh(modeles.gares.geo.mons, modeles.gares.mat);
       m.position.set(bat.x, 0, bat.z);
       m.rotation.y = -bat.ang;
+      horsGabarit(m);
       m.castShadow = true;
       m.receiveShadow = true;
       g.add(m);

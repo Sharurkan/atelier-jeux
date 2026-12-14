@@ -164,7 +164,7 @@ export function materiauFosse() {
 }
 const UNI = [0.25, 0.14]; // point de la texture sans joint : surfaces unies
 // de (0,0,0) au quai jusqu'à (0,-H,-run) ; trou = longueur ouverte ; face = un autre escalier arrive en face
-export function fosse(run, H, trou, face) {
+export function fosse(run, H, trou, face, large = 7) { // large : demi-largeur du couloir vu au pied
   const p = []; const uv = []; const col = []; const W = DEMI + 0.01;
   const C = new THREE.Color();
   const jour = (y, z) => Math.max(0, 1 + y / 2.6) * Math.max(0, Math.min(1, (z + trou + 1.2) / 2.4)); // lumière du ciel
@@ -200,7 +200,7 @@ export function fosse(run, H, trou, face) {
   pan([-W, 0, -trou], [2 * W, 0, 0], [0, -0.42, 0], 1, 1, '#9b968b', 0, 0.9);
   pan([-W, -0.42, -trou], [2 * W, 0, 0], [0, yC + 0.42, trou - run], 1, 4, '#d9d7cf', 0, 0.75);
   pan([-0.09, yC + 0.1, -run + 0.5], [0.18, 0, 0], [0, 0, 0.9], 1, 1, '#ffffff', 0, 1, 1);
-  const prof = face ? 0.55 : 3; const X = 7; const zf = -run - prof;
+  const prof = face ? 0.55 : 3; const X = large; const zf = -run - prof;
   pan([-X, -H, -run], [2 * X, 0, 0], [0, 0, -prof], 8, 1, '#a8a59c', 0, 0.9);
   pan([-X, yC, -run], [2 * X, 0, 0], [0, 0, -prof], 8, 1, '#d9d7cf', 0, 0.8);
   pan([-X, -H, zf], [2 * X, 0, 0], [0, yC + H, 0], 8, 2, '#f4f3ec', 0.6, 1);
@@ -213,6 +213,42 @@ export function fosse(run, H, trou, face) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const c = new THREE.PlaneGeometry(2 * DEMI, trou).rotateX(-Math.PI / 2).translate(0, -0.015, -trou / 2);
   return { plein: g, couvercle: c };
+}
+// Auvent de verre au-dessus d'un escalier qui descend depuis la rue : repère de la trémie (ouverte vers -z)
+export function auvent(long, S) {
+  const P = [], W = DEMI + 0.32, L = long + 2.2, A = S.acier;
+  for (const x of [-W, W]) for (const z of [0.7, -long / 2 + 0.3, -long - 0.6]) P.push(box(0.1, 2.75, 0.1, x, 1.37, z, A));
+  for (const x of [-W, W]) P.push(box(0.12, 0.14, L, x, 2.8, -long / 2 + 0.1, A));
+  for (let i = 0; i <= 5; i++) P.push(box(2 * W, 0.08, 0.07, 0, 2.86, 0.9 - (i * (L - 0.1)) / 5, A));
+  P.push(box(2 * W + 2.4, 0.16, L + 2.6, 0, -0.1, -long / 2 + 0.9, '#8f8a80').translate(0, -0.02, 0)); // dalle : le couvercle invisible de la fosse la perce
+  const t = new THREE.BoxGeometry(2 * W + 0.3, 0.03, L).translate(0, 2.92, -long / 2 + 0.1);
+  const v = [-1, 1].map((s) => new THREE.BoxGeometry(0.03, 1.6, long + 0.9).translate(s * W, 1.7, -long / 2 - 0.1));
+  return { plein: merge(P), verre: merge([t, ...v]) };
+}
+// Petit tunnel de plain-pied (axe x, quai vers +x) : briques, bandeaux de pierre, voûte claire, lampes
+export function passageCouvert(long, avance, dy) {
+  const P = [], BR = '#9a5542', PI = '#d9d3c3', W = 1.55, e = 0.42, haut = 3.05;
+  P.push(box(long + 0.4, 0.3, 2 * W, 0, -0.14, 0, '#8d877b'), box(avance, 0.3, 3.6, long / 2 + avance / 2, -0.145, 0, '#948e82'), box(avance, 2.2, 3.5, long / 2 + avance / 2, -1.25, 0, '#77736b'), box(long + 0.4, 2.2, 2 * (W + e), 0, -1.4, 0, '#77736b'));
+  for (const s of [-1, 1]) {
+    P.push(box(long, haut + 0.5, e, 0, (haut + 0.5) / 2, s * (W + e / 2), BR));
+    for (const y of [0.25, 1.5, 2.75]) P.push(box(long + 0.02, 0.16, e + 0.05, 0, y, s * (W + e / 2 + 0.01), PI));
+    P.push(box(long - 0.1, 1.15, 0.03, 0, 0.6, s * (W - 0.015), '#6d7f86'), box(long - 0.1, 1.2, 0.03, 0, 1.75, s * (W - 0.015), '#e9e5d8'));
+  }
+  const n = 8; // voûte
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI, r = W; P.push(box(long, 0.1, (Math.PI * r) / n + 0.06, 0, 1.95 + Math.sin(a) * 1.0, Math.cos(a) * r, '#efeade', Math.atan2(Math.cos(a) * 1.0, Math.sin(a) * r))); }
+  for (const s of [-1, 1]) P.push(box(long + 0.5, 0.12, W + e + 0.35, 0, haut + 0.85, (s * (W + e)) / 2, '#4a5158', s * 0.38)); // toit d'ardoise
+  for (let x = -long / 2 + 2; x < long / 2; x += 3.4) P.push(box(1.1, 0.06, 0.2, x, 2.84, 0, '#fffdf0'));
+  for (const d of [-1, 1]) { // têtes en arc
+    const s = new THREE.Shape();
+    s.moveTo(-W - e, -0.2); s.lineTo(-W - e, haut + 0.6); s.lineTo(0, haut + 1.35); s.lineTo(W + e, haut + 0.6); s.lineTo(W + e, -0.2); s.lineTo(W - 0.2, -0.2); s.lineTo(W - 0.2, 1.75);
+    s.absarc(0, 1.75, W - 0.2, 0, Math.PI, false); s.lineTo(-W + 0.2, -0.2); s.closePath();
+    for (const [f, h, c] of [[1, 0.3, BR]]) { const g = new THREE.ExtrudeGeometry(s, { depth: h * f, bevelEnabled: false, curveSegments: 10 }); g.deleteAttribute('uv'); g.rotateY(Math.PI / 2).translate((d * long) / 2 + (d < 0 ? -0.15 : -0.15), 0, 0); const k = new THREE.Color(c), N = g.attributes.position.count, a = new Float32Array(N * 3); for (let i = 0; i < N; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); P.push(g); }
+    for (let i = 0; i < 9; i++) { const a = ((i + 0.5) / 9) * Math.PI; P.push(box(0.36, 0.34, 0.3, (d * long) / 2 + d * 0.02, 1.75 + Math.sin(a) * (W - 0.03), Math.cos(a) * (W - 0.03), i % 2 ? PI : '#c9c2b0', Math.PI / 2 - a)); } // claveaux
+    for (const z of [-1, 1]) P.push(box(0.36, 0.2, 0.5, (d * long) / 2 + d * 0.02, 1.68, z * (W + 0.05), PI));
+  }
+  const N = Math.max(1, Math.round(Math.abs(dy) / 0.16)); // marches jusqu'à la place
+  for (let i = 0; i < N; i++) P.push(box(0.36, 1.6, 3.6, -long / 2 - 0.35 - i * 0.34, -0.8 - (i * dy) / N, 0, i % 2 ? '#a29c90' : '#989286'));
+  return { plein: merge(P) };
 }
 // Escalier fixe ou mécanique vers la passerelle : de (0,0,0) au quai à (0, H, -run)
 export function escalierHaut(run, H, meca, low) {

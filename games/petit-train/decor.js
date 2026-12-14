@@ -4,7 +4,7 @@
 import { THREE } from '@kit/three.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { asphaltTexture, barrierTexture } from './textures.js';
-import { voiture, COULEURS } from './vehicules.js';
+import { voiture, COULEURS, matiereVehicule } from './vehicules.js';
 
 export const TRACK2 = 4.5; // entraxe de la 2e voie : à droite (en Belgique, les trains roulent à gauche)
 export const SIDE2 = Math.sign(TRACK2);
@@ -54,7 +54,7 @@ export const merge = (list) => {
 };
 
 // Voiture : longue selon x, roues au sol (y = 0)
-export const carGeometry = () => voiture('berline');
+export const carGeometry = (low) => voiture('berline', low);
 export const CAR_COLORS = COULEURS;
 
 export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
@@ -85,6 +85,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     m.castShadow = !opts.low;
     m.receiveShadow = true;
     m.count = 0;
+    m.userData.roulant = true;
     scene.add(m);
     return m;
   });
@@ -159,39 +160,18 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
 
   // ---------- Ouvrages : positions (passages à niveau, ponts) selon les gares ----------
   let crossings = [];
-  let bridges = [];
-  const reel = { routes: [], ponts: null, faits: [] }; // abords.js : passages où la vraie rue est dessinée, vrais ponts routiers, ponts déjà construits
+  const reel = { routes: [], faits: [] }; // abords.js : passages où la vraie rue est dessinée, vrais ponts routiers
   function layout(route) {
     crossings = [];
-    bridges = [];
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }
-    for (const v of bridgePool) { v.ref = null; v.group.visible = false; }
     const st = route.allStations || route.stations;
     if (!st.length) return;
     const r = seeded(1234 + Math.round(st[0].u));
-    const real = track.line && track.line.crossings.length ? track.line.crossings : null;
-    for (let i = 1; i < st.length; i++) {
-      const a = st[i - 1].u + 350;
-      const b = st[i].u - 650;
-      if (b - a < 900) continue;
-      const span = b - a;
-      const c = a + span * (0.15 + r() * 0.3);
-      let br = a + span * (0.6 + r() * 0.3);
-      // les culées (-16 m et +11 m) ne doivent toucher aucune voie
-      for (let k = 0; k < 40 && track.voies && track.voies(br).some((l) => l < -13 || l > 8); k++) br = a + span * 0.2 + ((br - a - span * 0.2 + 90) % (span * 0.75));
-      if (!real) crossings.push({ u: c, ref: null });
-      if (real ? !real.some((p) => Math.abs(p - br) < 500) : Math.abs(br - c) > 400) bridges.push({ u: br, ref: null });
-    }
-    if (reel.ponts) bridges = reel.ponts.filter((u) => !(track.voies && track.voies(u).some((l) => l < -13 || l > 8))).map((u) => ({ u, ref: null }));
-    for (const u of (track.line && track.line.ponts) || []) { bridges = bridges.filter((b) => Math.abs(b.u - u) > 500); bridges.push({ u, ref: null }); }
-    bridges.sort((p, q) => p.u - q.u);
     // passages à niveau réels (OpenStreetMap), même tout près des quais
-    if (real) for (const u of real) if (!track.line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4)) crossings.push({ u, ref: null, rue: reel.routes.some((v) => Math.abs(v - u) < 14) });
+    for (const u of track.line.crossings) if (!track.line.quais.some((q) => u > q.pts[0][0] - 4 && u < q.pts[q.pts.length - 1][0] + 4)) crossings.push({ u, ref: null, rue: reel.routes.some((v) => Math.abs(v - u) < 14) });
     crossings.sort((p, q) => p.u - q.u);
-    // une campagne avant la première gare d'arrivée aussi
     for (const c of crossings) { c.cars = 1 + Math.floor(r() * 3); if (c.rue) c.cars = Math.min(c.cars, 2); }
     for (const v of crossPool) { v.ref = null; v.group.visible = false; }
-    for (const v of bridgePool) { v.ref = null; v.group.visible = false; }
   }
 
   // Ruban de route perpendiculaire à la voie, en coordonnées monde. y(s) donné par la fonction hy.
@@ -282,7 +262,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   const staticCrossGeo = merge(APPROACH.flatMap((A) => approachParts(A.s, A.t, A.face)));
   const lampA = mergeGeometries(lampGeoA);
   const lampB = mergeGeometries(lampGeoB);
-  const crossPool = Array.from({ length: 3 }, () => {
+  const crossPool = Array.from({ length: 4 }, () => {
     const group = new THREE.Group();
     const local = new THREE.Group(); // suit le repère de la voie
     const stat = new THREE.Mesh(staticCrossGeo, vcMatMatte);
@@ -312,81 +292,17 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
   }
 
   // Voitures : à l'arrêt devant les barrières + garées dans les villages (world les ajoute)
-  const carGeo = carGeometry();
-  const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.4 });
+  const carGeo = carGeometry(opts.low);
+  const carMat = matiereVehicule();
+  carGeo.setAttribute('tour', new THREE.InstancedBufferAttribute(new Float32Array(8), 1));
   const crossCars = new THREE.InstancedMesh(carGeo, carMat, 8);
   crossCars.frustumCulled = false;
   crossCars.count = 0;
+  crossCars.userData.roulant = true;
   scene.add(crossCars);
   for (let i = 0; i < 8; i++) crossCars.setColorAt(i, tmpC.set(CAR_COLORS[i % CAR_COLORS.length]));
 
-  // ---------- Ponts routiers (pool de 2) ----------
-  const DECK_Y = 7.6;
-  // repère local : x = le long de la route (latéral voie), z = le long de la voie
-  const bridgeGeo = merge([
-    box(28.6, 1.0, 10, -2.7, DECK_Y - 0.5, 0, '#8e8a82'), // tablier
-    box(28.6, 1.0, 0.3, -2.7, DECK_Y + 0.5, 4.85, '#9a968e'), // parapets
-    box(28.6, 1.0, 0.3, -2.7, DECK_Y + 0.5, -4.85, '#9a968e'),
-    box(1.6, DECK_Y + 1.2, 9, 10.8, DECK_Y / 2 - 0.6, 0, '#86827a'), // culées
-    box(1.6, DECK_Y + 1.2, 9, -16.2, DECK_Y / 2 - 0.6, 0, '#86827a'),
-  ]);
-  const bridgePool = Array.from({ length: 2 }, () => {
-    const group = new THREE.Group();
-    const deck = new THREE.Mesh(bridgeGeo, vcMatMatte);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    const road = new THREE.Mesh(new THREE.BufferGeometry(), asphalt);
-    const bank = new THREE.Mesh(new THREE.BufferGeometry(), embank);
-    bank.receiveShadow = true;
-    group.add(deck, road, bank);
-    group.visible = false;
-    scene.add(group);
-    return { group, deck, road, bank, ref: null };
-  });
-  // Talus des rampes d'accès : section trapézoïdale qui descend du tablier jusqu'au terrain
-  function buildBank(view, u) {
-    track.frame(u, F);
-    const pos = [];
-    const uvs = [];
-    const idx = [];
-    const prof = [-11, -4.2, 4.2, 11];
-    const sides = [[-17, -150], [11.6, 150]];
-    let base = 0;
-    for (const [sA, sB] of sides) {
-      const n = 30;
-      for (let i = 0; i <= n; i++) {
-        const s = sA + ((sB - sA) * i) / n;
-        const top = rampY(s, F.x + F.rx * s, F.z + F.rz * s) - 0.25;
-        for (let j = 0; j < 4; j++) {
-          const t = prof[j];
-          const x = F.x + F.rx * s + F.fx * t;
-          const z = F.z + F.rz * s + F.fz * t;
-          const g = groundHeight(x, z) - 0.6;
-          pos.push(x, j === 0 || j === 3 ? g : Math.max(g, top), z);
-          uvs.push(x * 0.12, z * 0.12);
-        }
-        if (i < n) for (let j = 0; j < 3; j++) {
-          const a = base + i * 4 + j;
-          idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5);
-        }
-      }
-      base += (n + 1) * 4;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    view.bank.geometry.dispose();
-    view.bank.geometry = g;
-  }
-  function rampY(s, x, z) {
-    const gh = groundHeight(x, z) + 0.15;
-    if (s > -17 && s < 11.6) return DECK_Y + 0.02;
-    const a = s < 0 ? -17 - s : s - 11.6;
-    const k = Math.min(1, a / 110);
-    return Math.max(gh, lerp(DECK_Y + 0.02, gh, k * k * (3 - 2 * k)));
-  }
+  const DECK_Y = 8.3; // dessus des ponts routiers réels (abords.js) : le dessous passe au-dessus de la caténaire
 
   // ---------- Éoliennes (parcs au loin) ----------
   const TURB = 10;
@@ -468,13 +384,6 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     if (!c.rue) roadStrip(view.road, c.u, -150, 150, ROAD_W, crossingY, 3);
     view.k = 0;
   }
-  function setupBridge(view, b) {
-    track.frame(b.u, F);
-    view.deck.position.set(F.x, 0, F.z);
-    view.deck.rotation.set(0, F.yaw, 0);
-    roadStrip(view.road, b.u, -150, 150, ROAD_W, rampY, 3);
-    buildBank(view, b.u);
-  }
 
   let lastRoute = null;
   let time = 0;
@@ -487,7 +396,6 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     }
     updateTraffic(dt, camU);
     assign(crossPool, crossings, camU, setupCrossing);
-    assign(bridgePool, bridges, camU, setupBridge);
     // passages à niveau : fermés quand un train approche (le nôtre ou celui d'en face)
     let nc = 0;
     for (const v of crossPool) {
@@ -514,7 +422,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
       const ease = a * a * (3 - 2 * a);
       for (const p of v.arms) p.rotation.x = -Math.PI / 2 * (1 - ease);
       // voitures en attente : une file de chaque côté pendant la fermeture
-      if (v.k > 0.3) {
+      if (v.k > 0.3 && !c.rue) { // vraie rue : les voitures de abords.js s'arrêtent d'elles-mêmes
         track.frame(c.u, F);
         for (const A of APPROACH) {
           const side = A.face;
@@ -537,9 +445,7 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
 
   // Zones sans arbres ni maisons (routes) : renvoie vrai si (u, latéral) est sur une route
   function onRoad(u) {
-    for (const c of crossings) if (Math.abs(u - c.u) < 9) return true;
-    for (const b of bridges) if (Math.abs(u - b.u) < 16) return true;
-    for (const b of reel.faits) if (Math.abs(u - b) < 12) return true;
+    for (const c of crossings) if (!c.rue && Math.abs(u - c.u) < 9) return true;
     return false;
   }
 
@@ -553,6 +459,8 @@ export function createDecor({ scene, track, groundHeight, grass, opts = {} }) {
     return best;
   }
 
+  // fermeture (0 à 1) du passage à niveau à l'abscisse u
+  const ferme = (u) => { for (const v of crossPool) if (v.ref && Math.abs(v.ref.u - u) < 14) return v.k; return 0; };
   const reels = (o) => { Object.assign(reel, o); if (lastRoute) layout(lastRoute); };
-  return { reels, yPassage: (s, gh) => { const a = Math.abs(s - TRACK2 / 2); return a < 6.5 ? 0.715 : lerp(0.715, gh, (a - 6.5) / 9); }, hautPont: DECK_Y, talus: embank, update, onRoad, nextCrossing, traffic, list: (k) => (k === 'pont' ? bridges : crossings), layout: (r) => { lastRoute = r; layout(r); }, ZERO };
+  return { reels, ferme, yPassage: (s, gh) => { const a = Math.abs(s - TRACK2 / 2); return a < 6.5 ? 0.715 : lerp(0.715, gh, (a - 6.5) / 9); }, hautPont: DECK_Y, talus: embank, update, onRoad, nextCrossing, traffic, list: (k) => (k === 'pont' ? reel.faits.map((u) => ({ u })) : crossings), layout: (r) => { lastRoute = r; layout(r); }, ZERO };
 }

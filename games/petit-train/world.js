@@ -7,7 +7,10 @@ import { propSet } from './props.js';
 import { createDecor } from './decor.js';
 import { createAbords } from './abords.js';
 import { createSol, hash2, vnoise, MAILLE, plancher } from './sol.js';
+import { createCreux } from './creux.js';
+import { createOuvrages } from './ouvrages.js';
 import { createVoies } from './voies.js';
+import { createBord } from './bord.js';
 import { createGares } from './gares.js';
 import { createWagons } from './wagons.js';
 import { createRegions } from './regions.js';
@@ -201,6 +204,11 @@ export function createWorld({ three, track, line, opts = {} }) {
       track.locate(B[i * 8 + 1], B[i * 8 + 2], LOC);
       lat[i] = LOC.lat;
       for (const l of lm) if (Math.hypot(B[i * 8 + 1] - l.x, B[i * 8 + 2] - l.z) < ({ cathedral: 75, cement: 80 }[l.type] || 30)) skip[i] = 1;
+      // bâtiment posé sur une voie (hall de dépôt, abri de quai mal placé) : pas dessiné
+      const [x, z, w, d, an] = B.subarray(i * 8 + 1, i * 8 + 6), r = Math.hypot(w, d) / 2;
+      if (Math.abs(LOC.lat) > 450 || (r < 13 && sol.distVoie(x, z) > r + 2.4)) continue;
+      const c = Math.cos(an), s = Math.sin(an), n = Math.max(2, Math.ceil(w / 3)), m = Math.max(2, Math.ceil(d / 3));
+      for (let a = 0; a <= n && !skip[i]; a++) for (let b = 0; b <= m; b++) { const p = w * (a / n - 0.5), q = d * (b / m - 0.5); if (sol.distVoie(x + c * p - s * q, z + s * p + c * q) < 2) { skip[i] = 1; break; } }
     }
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
     // Texture à l'échelle réelle sur les grands bâtiments, quelle que soit la taille de l'instance (tuile : m)
@@ -352,19 +360,9 @@ export function createWorld({ three, track, line, opts = {} }) {
     return { update, count: () => n.w + n.h + n.m };
   })();
 
-  // Eau réelle (canal Nimy-Blaton, Haine, étangs, Escaut) : un seul maillage, préparé hors ligne
-  {
-    const W = line.arr.water;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(W), 3));
-    const nrm = new Float32Array(W.length);
-    for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
-    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-    const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#1b2d36', roughness: 0.22, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide }));
-    water.receiveShadow = true;
-    water.frustumCulled = false;
-    scene.add(water);
-  }
+  // Canaux, étangs et rues sous les rails : creusés dans le terrain (creux.js)
+  const creux = createCreux({ track, line, sol, scene, data: opts.eau });
+  const ouvrages = createOuvrages({ scene, track, line, sol, voies, data: opts.eau, sous: opts.abords.sous, creux, herbe: M.bank });
 
   const decor = createDecor({ scene, track, groundHeight, grass: M.bank, opts });
   let stationsForDecor = [];
@@ -393,6 +391,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       const x = reels[i], z = reels[i + 1], h = hash2(Math.round(x), Math.round(z));
       forest.set(nl++, x, groundHeight(x, z), z, forest.pick(ESSENCES.feuillu, h), h * 0.6, h * 40, 0.95 + h * 0.1);
     }
+    bord.buissons(camU, (u, l) => TREE_DENS[track.landAt(u, l)] ?? 0.02, (x, y, z, ess, t, rot, lum) => { if (nl < WORLD.maxTrees) forest.set(nl++, x, y, z, ess, t, rot, lum); });
     for (let gx = gx0; gx <= gx1; gx++) {
       for (let gz = gz0; gz <= gz1; gz++) {
         const h = hash2(gx, gz);
@@ -401,7 +400,7 @@ export function createWorld({ three, track, line, opts = {} }) {
         track.locate(x, z, LOC);
         const u = LOC.u;
         const d = LOC.d;
-        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || decor.onRoad(u) || regions.blocked(x, z) || abords.occupe(x, z)) continue;
+        if (u < camU - 150 || d < 12 || sol.distVoie(x, z) < 9 || decor.onRoad(u) || regions.blocked(x, z) || abords.occupe(x, z) || creux.occupe(x, z)) continue;
         const cl = track.landAt(u, LOC.lat);
         if (nearStation(u) && d < 40) continue;
         const dens = TREE_DENS[cl] ?? 0.02;
@@ -418,12 +417,13 @@ export function createWorld({ three, track, line, opts = {} }) {
 
   // ---------- Signaux lumineux (pool) ----------
   const lampGeo = new THREE.CircleGeometry(0.11, 16);
+  const lueur = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createRadialGradient(32, 32, 2, 32, 32, 32); d.addColorStop(0, '#fff'); d.addColorStop(0.3, 'rgba(255,255,255,0.45)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(); // halo rond des feux
   const signalPool = Array.from({ length: 5 }, () => {
     const g = new THREE.Group();
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.2, 8).translate(0, 2.6, 0), M.steel);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.25, 0.25), M.signalHead);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.25, 0.25), M.signalHead);
     head.position.set(0, 5.6, 0);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.4, 0.02), M.signalHead);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.02), M.signalHead);
     plate.position.set(0, 5.6, 0.14);
     g.add(mast, head, plate);
     const lamps = {};
@@ -433,7 +433,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       l.position.set(0, y, -0.13);
       l.rotation.y = Math.PI;
       // halo visible de loin
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: lueur, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       halo.position.set(0, y, -0.2);
       halo.scale.setScalar(0.9);
       g.add(l, halo);
@@ -472,10 +472,12 @@ export function createWorld({ three, track, line, opts = {} }) {
   // ---------- Gares réelles ----------
   const PLAT_BACK = 240;
   const PLAT_FRONT = 18;
-  const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, opts });
-  const abords = createAbords({ scene, track, line, data: opts.abords, sol, voies, decor, low: opts.low });
+  const gares = createGares({ scene, track, line, M, modeles: opts.modeles, voies, sol, opts });
+  const abords = createAbords({ scene, track, line, data: opts.abords, sol, voies, decor, creux, pieds: gares.reseau, low: opts.low });
+  creux.finir();
+  const bord = createBord({ scene, track, line, voies, sol, creux, abords, low: opts.low });
   // poteaux (signaux, panneaux) : entre les deux voies, sinon à gauche, sinon à droite, jamais sur une autre voie
-  const latPoteau = (u) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], 1.85) ?? -2.1;
+  const latPoteau = (u, marge = 1.85) => voies.libre(u, [track.lat2(u) / 2, -2.5, 2.5, -2.8, 2.8, -2.2, 2.2], marge) ?? -2.1;
 
   // Place un objet à (u, latéral, hauteur), tourné face au train si `face`
   function place(obj, u, lat, y = 0, turn = 0) {
@@ -557,6 +559,8 @@ export function createWorld({ three, track, line, opts = {} }) {
   function update(camU, route, clockSeconds, dt = 1 / 60, trainV = 0) {
     decor.update(Math.min(dt, 0.1), camU, route, trainV);
     abords.update(dt, camU, WORLD.ahead);
+    creux.update(Math.min(dt, 0.1), camU, WORLD.buildAhead);
+    ouvrages.update(camU, WORLD.ahead);
     if (route !== lastRoute) {
       lastRoute = route;
       regions.setRoute(route);
@@ -568,6 +572,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       voies.update(lastShift);
       wagons.update(lastShift);
     }
+    bord.update(camU, route);
     regions.update(Math.min(dt, 0.1), camU, lastShift - WORLD.behind, WORLD.behind + WORLD.ahead, false, groundHeight);
     track.frame(camU, F);
     const tx = Math.round((F.x + F.fx * WORLD.terrainSize * 0.3) / WORLD.terrainSnap) * WORLD.terrainSnap;
@@ -586,7 +591,7 @@ export function createWorld({ three, track, line, opts = {} }) {
     for (const v of signalPool) if (v.ref) setAspect(v, v.ref.aspect);
     // Panneaux de vitesse
     assignPool(speedPool, route.limits, camU, (view, lim) => {
-      place(view.group, lim.u, latPoteau(lim.u), 0, Math.PI);
+      place(view.group, lim.u, latPoteau(lim.u, 1.97), 0, Math.PI);
       view.mat.map = speedSignTexture(lim.kmh);
       view.mat.needsUpdate = true;
     });
@@ -622,5 +627,5 @@ export function createWorld({ three, track, line, opts = {} }) {
     return out.set(F.x + F.rx * lat, y, F.z + F.rz * lat);
   }
 
-  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, abords, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
+  return { update, pointAt, groundHeight, setProps, setWeather, decor, regions, abords, creux, ouvrages, bord, gares, voies, wagons, sol, PLAT_BACK, PLAT_FRONT };
 }

@@ -87,13 +87,15 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
     if (b - a < 1e-4 || b - a > 60) continue;
     for (let k = Math.floor(a / CASE); k <= Math.floor(b / CASE); k++) { let c = index.get(k); if (!c) index.set(k, (c = [])); c.push(v.id, j); }
   }
-  function coupe(u) {
+  function coupe(u, hauteurs = null) { // hauteurs : tableau rempli avec la hauteur de chaque voie
     const out = [];
     const c = index.get(Math.floor(u / CASE)) || [];
     for (let i = 0; i < c.length; i += 2) {
       const j = c[i + 1];
       const t = (u - U[j - 1]) / (U[j] - U[j - 1]);
-      if (t >= 0 && t < 1) out.push(LAT[j - 1] + (LAT[j] - LAT[j - 1]) * t);
+      if (t < 0 || t >= 1) continue;
+      out.push(LAT[j - 1] + (LAT[j] - LAT[j - 1]) * t);
+      if (hauteurs) hauteurs.push(V[j * 5 - 3] + (V[j * 5 + 2] - V[j * 5 - 3]) * t);
     }
     return out;
   }
@@ -194,6 +196,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
           const n = Math.max(1, Math.ceil((B.s - A.s) / 8));
           for (let q = 0; q < n; q++) {
             const P = [q / n, (q + 1) / n].map((t) => [A.x + (B.x - A.x) * t - o.x, A.z + (B.z - A.z) * t - o.z, U[j - 1] + (U[j] - U[j - 1]) * t, A.y + (B.y - A.y) * t]);
+            if (!opts.low && (v.type < 2 || Math.abs(LAT[j]) < 20)) { const [x, z, u, y] = P[0]; fils.push(x, y + 5.6, z, x, y + tirant(u), z); } // pendule entre les deux fils
             for (const h of [() => 5.6, tirant]) for (const [x, z, u, y] of P) fils.push(x, y + h(u), z);
           }
         }
@@ -311,12 +314,13 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
 
   // ---------- Pièces fixes : heurtoirs et moteurs d'aiguille ----------
   const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.2 });
-  const poser = (geo, liste, ombre) => {
+  const poser = (geo, liste, ombre, bout = false) => {
     const m = new THREE.InstancedMesh(geo, vc, Math.max(1, liste.length));
     liste.forEach(([x, y, z, yaw], i) => m.setMatrixAt(i, m4.compose(p3.set(x, y, z), q4.setFromAxisAngle(UP, yaw), s3.set(1, 1, 1))));
     m.count = liste.length;
     m.castShadow = ombre;
     m.frustumCulled = false;
+    m.userData.roulant = bout; // heurtoirs : en bout de voie, hors du contrôle de gabarit
     scene.add(m);
   };
   poser(merge([
@@ -325,7 +329,7 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
     box(2.5, 0.36, 0.14, 0, 1.6, 0.04, '#c8281e'), box(0.5, 0.37, 0.15, -0.62, 1.6, 0.04, '#f1f1ec'), box(0.5, 0.37, 0.15, 0.62, 1.6, 0.04, '#f1f1ec'),
     cyl(0.16, 0.16, 0.3, -DEMI, 1.6, 0.2, '#2b2d30'), cyl(0.16, 0.16, 0.3, DEMI, 1.6, 0.2, '#2b2d30'),
     box(2.7, 0.5, 1.3, 0, 0.45, -1.2, '#7d766a'),
-  ]), line.heurtoirs.map(([x, z, y, yaw]) => [x, y, z, yaw]), true);
+  ]), line.heurtoirs.map(([x, z, y, yaw]) => [x, y, z, yaw]), true, true);
   poser(merge([box(0.45, 0.26, 0.75, 0, 0.62, 0, '#6f7478'), box(1.1, 0.05, 0.08, -0.7, 0.56, 0, '#3a3d40'), box(0.5, 0.04, 0.8, 0, 0.77, 0, '#8b9094')]),
     line.aiguilles.map((g) => { // boîtier à côté de la pointe, du côté opposé à la branche
       const rx = Math.cos(g.yaw);
@@ -352,9 +356,12 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
     } };
   };
   const pose = (A, i, n, m, y, sx) => m.setMatrixAt(n, m4.compose(p3.set(A[i + 1], A[i + 2] + y, A[i + 3]), q4.setFromAxisAngle(UP, A[i + 4]), s3.set(sx, 1, 1)));
+  // un poteau du relevé trop près d'une voie (moins de 1,9 m) n'est pas dessiné
+  const mats = []; for (let i = 0; i < line.arr.mats.length; i += 6) { const A = line.arr.mats; track.locate(A[i + 1], A[i + 3], L); if (!coupe(L.u).some((v) => Math.abs(v - L.lat) < 1.9)) mats.push(...A.subarray(i, i + 6)); }
   const supports = [
-    fenetre(line.arr.mats, new THREE.BoxGeometry(0.26, 8, 0.2).translate(0, 4, 0), M.steel, 220, (A, i, n, m) => pose(A, i, n, m, -0.2, 1)),
-    fenetre(line.arr.poutres, new THREE.BoxGeometry(1, 0.22, 0.16).translate(0, 7.05, 0), M.darkSteel, 160, (A, i, n, m) => pose(A, i, n, m, 0, A[i + 5])),
+    fenetre(mats, opts.low ? merge([box(0.26, 8, 0.2, 0, 4, 0, '#9aa2a8')]) : merge([ // profilé en H sur massif de béton, plaque de numéro
+      box(0.03, 8, 0.24, -0.12, 4, 0, '#9fa7ac'), box(0.03, 8, 0.24, 0.12, 4, 0, '#9fa7ac'), box(0.22, 8, 0.03, 0, 4, 0, '#8b9398'), box(0.6, 0.5, 0.6, 0, -0.02, 0, '#a7a399'), box(0.42, 0.04, 0.42, 0, 0.25, 0, '#7f878c'), box(0.2, 0.3, 0.012, 0, 2.3, 0.126, '#e9e9e2'), box(0.3, 0.3, 0.3, 0, 7.15, 0, '#7f878c')]), vc, 220, (A, i, n, m) => pose(A, i, n, m, -0.2, 1)),
+    fenetre(line.arr.poutres, opts.low ? merge([box(1, 0.22, 0.16, 0, 7.05, 0, '#6d7479')]) : merge([box(1, 0.07, 0.14, 0, 7.28, 0, '#7d858a'), box(1, 0.07, 0.14, 0, 6.92, 0, '#7d858a'), ...Array.from({ length: 10 }, (_, i) => box(0.006, 0.32, 0.05, (i + 0.5) / 10 - 0.5, 7.1, 0, '#7d858a'))]), vc, 160, (A, i, n, m) => pose(A, i, n, m, 0, A[i + 5])),
     fenetre(line.arr.pendules, merge([box(0.05, 1.45, 0.05, 0, 6.35, 0, '#3a3d40'), cyl(0.07, 0.07, 0.34, 0, 6.85, 0, '#e8e8e4', 6), box(0.9, 0.04, 0.04, 0.35, 5.68, 0, '#3a3d40')]), vc, 620, (A, i, n, m) => pose(A, i, n, m, 0, 1)),
   ];
   supports[0].mesh.castShadow = true;

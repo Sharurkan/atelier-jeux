@@ -26,6 +26,7 @@ export function createRames({ scene, line, track, gares, modeles, low }) {
   const [motrices, voitures] = ['motrice', 'voiture'].map((nom) => {
     const m = new THREE.InstancedMesh(modeles.train.geo[nom], modeles.train.mat, MAX);
     m.frustumCulled = false; m.castShadow = !low; m.receiveShadow = true; m.count = 0; m.visible = false;
+    m.userData.roulant = true;
     scene.add(m);
     return m;
   });

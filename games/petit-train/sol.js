@@ -65,7 +65,6 @@ export function pointsPlats(track, line) {
 }
 
 export function createSol(track, line) {
-  const CL = line.classes;
   const T = line.arr.track;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < T.length; i += 2) {
@@ -120,7 +119,6 @@ export function createSol(track, line) {
   function calcul(x, z, d, y, dv) {
     track.locate(x, z, LOC);
     let h = track.reliefAt(LOC.u, LOC.lat) + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2;
-    if (LOC.d < 1500 && track.landAt(LOC.u, LOC.lat) === CL.water) h -= 2.6;
     const base = y - 0.55;
     h = base + (h - base) * smooth(PLAT, RACCORD, d);
     for (const p of parvis) { // place de la gare : presque au niveau du quai

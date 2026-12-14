@@ -1,17 +1,19 @@
 // Escaliers, ascenseurs, souterrains et passerelle réels des gares (OpenStreetMap, relevé du 13/12/2026).
 // Points en latitude, longitude ; convertis en mètres puis en (abscisse, latéral) au chargement, dans les deux sens.
-// esc : [bas ou couloir, quai] (volée d'escalier) ; asc : ascenseur ; axe : couloir ; sortie : vers la rue.
+// esc : [bas ou couloir, quai] (volée d'escalier) ; asc : ascenseur ; axe : couloir ; sortie : [bout du couloir, haut de l'escalier
+// vers la rue] ; passage : petit tunnel de plain-pied à côté du bâtiment, [rue, quai].
 export const ACCES = {
   Tournai: {
     type: 'souterrain',
     axe: [[50.613003, 3.396342], [50.613115, 3.396413], [50.613217, 3.396481], [50.613901, 3.396907]],
     esc: [
-      [[50.612975, 3.396401], [50.612941, 3.396521]],
+      [[50.612975, 3.396401], [50.612941, 3.396521]], [[50.612993, 3.396335], [50.613027, 3.396205]],
       [[50.613115, 3.396413], [50.61309, 3.396504]], [[50.613115, 3.396413], [50.613139, 3.396321]],
       [[50.613217, 3.396481], [50.613193, 3.396573]], [[50.613217, 3.396481], [50.613241, 3.39639]],
     ],
     asc: [[50.612982, 3.396327]],
     sortie: [[[50.613901, 3.396907], [50.613871, 3.397018]]],
+    passage: [[50.612889, 3.396055], [50.613026, 3.396144]],
   },
   'Saint-Ghislain': {
     type: 'souterrain',
@@ -57,9 +59,12 @@ export const ACCES = {
   Antoing: {
     type: 'souterrain', axe: [[50.569102, 3.451985], [50.569195, 3.452146], [50.569382, 3.45246]],
     esc: [[[50.569102, 3.451985], [50.569172, 3.451888]], [[50.569195, 3.452146], [50.569269, 3.452037]]],
-    asc: [], sortie: [],
+    asc: [], sortie: [[[50.569418, 3.452524], [50.569459, 3.452458]]],
   },
 };
+
+// Abscisses des couloirs souterrains : le chemin n'y est pas une rue creusée à ciel ouvert.
+export const souterrains = (line, track) => Object.values(poserAcces(line, track)).filter((a) => a.type === 'souterrain').map((a) => a.axe.reduce((s, p) => s + p.u, 0) / a.axe.length);
 
 // Convertit tous les points en { u, l } sur la voie parcourue.
 export function poserAcces(line, track) {
@@ -75,6 +80,6 @@ export function poserAcces(line, track) {
   return Object.fromEntries(Object.entries(ACCES).map(([nom, a]) => [nom, {
     type: a.type, axe: a.axe.map(pt), asc: a.asc.map(pt),
     esc: a.esc.map((e) => ({ a: pt(e[0]), b: pt(e[1]), meca: !!e[2] })),
-    sortie: a.sortie.map((s) => s.map(pt)),
+    sortie: a.sortie.map((s) => s.map(pt)), passage: a.passage ? a.passage.map(pt) : null,
   }]));
 }
