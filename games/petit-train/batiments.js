@@ -15,7 +15,7 @@ export function createBatiments({ scene, track, line, infos: I, mat, sol, passe,
   const B = line.arr.buildings, NB = B.length / 8, lat = new Float32Array(NB), L0 = { u: 0, lat: 0, d: 0 };
   for (let i = 0; i < NB; i++) { track.locate(B[i * 8 + 1], B[i * 8 + 2], L0); lat[i] = L0.lat; }
   // écart à la voie (m) : détail complet, puis moyen, puis lointain ; AVANT : longueur détaillée devant la cabine
-  const PLEIN = low ? 45 : 95, MOYEN = low ? 100 : 230, AVANT = low ? 240 : 560, fin = B[(NB - 1) * 8];
+  const PLEIN = low ? 32 : 95, MOYEN = low ? 80 : 230, AVANT = low ? 200 : 560, fin = B[(NB - 1) * 8];
   const premier = (v) => { let lo = 0, hi = NB; while (lo < hi) { const m = (lo + hi) >> 1; if (B[m * 8] < v) lo = m + 1; else hi = m; } return lo; };
   const mm = [0, 0];
   const libre = (x, z) => sol.distVoie(x, z) > 4.2 && !occupe(x, z);

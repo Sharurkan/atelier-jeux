@@ -167,7 +167,7 @@ export function createWorld({ three, track, line, opts = {} }) {
         const fx = Math.floor((LOC.lat + vnoise(x * 0.01, z * 0.01) * 60) / 160);
         const fz = Math.floor((LOC.u + vnoise(z * 0.01, x * 0.01) * 60) / 230);
         base = fieldCols[Math.floor(hash2(fx, fz) * fieldCols.length)];
-        if (base === labour && line.stations.some((s) => Math.abs(s.u - LOC.u) < 700)) base = fieldCols[0]; // pas de labour en pleine ville
+        if (base === labour && line.stations.some((s) => Math.abs(s.u - LOC.u) < 1400)) base = fieldCols[0]; // pas de labour en pleine ville
       }
       const v = 0.85 + vnoise(x * 0.05, z * 0.05) * 0.3;
       col[i] = base.r * v * CLAIR;

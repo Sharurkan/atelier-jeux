@@ -423,7 +423,7 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
         const S = [];
         for (let i = 1; i < E.length; i++) {
           if (!ok[i] || !ok[i - 1]) { S.push(null); continue; }
-          const n = Math.max(1, Math.round((E[i][2] - E[i - 1][2]) / 1.7)), plat = Y[i] !== null || Y[i - 1] !== null;
+          const n = Math.max(1, Math.round((E[i][2] - E[i - 1][2]) / (low ? 4 : 1.7))), plat = Y[i] !== null || Y[i - 1] !== null;
           for (let j = 0; j < n; j++) {
             const P = (t, e) => { const a = bord(i - 1, k * e), b = bord(i, k * e); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }, t0 = j / n, t1 = (j + 1) / n, c = P((t0 + t1) / 2, h + tr / 2);
             S.push({ P, t0, t1, i, plat, haut: !plat && auBord(...c, r) > tr / 2 + 0.2 && !croix.some((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < h + tr / 2 + 0.7) });
@@ -439,7 +439,8 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
           bordure.libre([q[0][0], q[0][1], q[1][1], q[1][0]], Y4(q[0], q[1], 0.005));
           const g0 = sol.hauteur(...q[0][0]), g1 = sol.hauteur(...q[0][1]);
           mur(bordure, q[0][0], q[0][1], g0, g1, g1 + y1 + 0.005, g0 + y0 + 0.005);
-          if (s.haut) { mur(bordure, q[2][0], q[2][1], g0 - 0.1, g1 - 0.1, sol.hauteur(...q[2][1]) + y1, sol.hauteur(...q[2][0]) + y0); daller(q[0][0], q[0][1], q[2][1]); }
+          if (s.haut && !low) mur(bordure, q[2][0], q[2][1], g0 - 0.1, g1 - 0.1, sol.hauteur(...q[2][1]) + y1, sol.hauteur(...q[2][0]) + y0);
+          if (s.haut) daller(q[0][0], q[0][1], q[2][1]);
         });
       }
       const loin = (x, z, d) => croix.every((c) => Math.hypot(c[0] - x, c[1] - z) > d);
