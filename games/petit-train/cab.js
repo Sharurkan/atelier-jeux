@@ -263,11 +263,11 @@ void main() {
     d.needle.rotation.z = -a - Math.PI / 2; // 3D : sens anti-horaire, aiguille le long de +y
   };
   const speedo = dial(-0.36, 0.0, 0.16, { max: 160, step: 10, major: 20, label: 'km/h', red: 140 });
-  // mode sans limite : compteur gradué jusqu'à 400 km/h
-  const cadrans = { 160: speedo.face.map, 400: null };
+  // mode sans limite : compteur gradué jusqu'à 450 km/h
+  const cadrans = { 160: speedo.face.map, 450: null };
   function setSpeedo(max) {
     if (speedo.max === max) return;
-    cadrans[max] ||= dialTexture({ max: 400, step: 25, major: 50, label: 'km/h' });
+    cadrans[max] ||= dialTexture({ max: 450, step: 25, major: 50, label: 'km/h' });
     speedo.max = max;
     speedo.face.map = cadrans[max];
   }
@@ -340,7 +340,7 @@ void main() {
   let screenT = 0;
   let lastName = null;
   function update(dt, s) {
-    setSpeedo(s.libre ? 400 : 160);
+    setSpeedo(s.libre ? 450 : 160);
     limitMark.visible = !s.libre;
     setNeedle(speedo, s.kmh);
     setNeedle(cg, s.cg);

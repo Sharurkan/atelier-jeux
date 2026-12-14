@@ -35,7 +35,7 @@ s'arrêter au repère d'arrêt (±2 m), ouvrir les portes, attendre la fermeture
 
 ## Mode sans limite de vitesse
 - Choix sur l'écran de départ et au dépôt (sauvegardé ; essais : `?test&libre`). Ni panneaux, ni amendes, ni contrôle de vitesse.
-- Puissance × 3 et freins × 1,5 (`TUNING.librePower`, `libreBrake`) : environ 355 km/h au maximum, limité par la résistance à l'air.
+- Puissance × 3 et freins × 1,5 (`TUNING.librePower`, `libreBrake`) : environ 400 km/h au maximum (406 mesurés entre Saint-Ghislain et Tournai, signaux ouverts), limité par la résistance à l'air. Moteur et freins comptent d'office au niveau 4 ; les améliorations achetées ne servent qu'en vitesse limitée.
 - Signaux rouges, veille et arrêts gardés. La cabine annonce « Freine : gare / signal rouge à … » selon la distance d'arrêt réelle.
 - Horaire remplacé par un chrono, record par sens et par desserte (aucun si une gare est dépassée).
 - Gare dépassée (les deux modes) : −30 €, on continue vers la suivante. Avant, le service restait bloqué.
@@ -179,3 +179,4 @@ Fabriqués par les scripts Python de `blender/` (relance : `powershell -File ble
 | 2026-12-14 | Bryan | Photo du passage de Tournai, côté place | Avant-corps en saillie, arc de 4,2 m, imposte en bois, fronton, balcon, œils-de-bœuf, pierres et briques plus grises |
 | 2026-12-14 | Bryan | Décor extrêmement réaliste : nature et lumière, villes, bord de voie, tablette | 437 000 arbres réels, 3 039 champs, bêtes, toits à leur vraie couleur, usure, passants, signaux et bornes réels, tags. Tablette : 613 000 triangles avant allègement, environ 490 000 à Mons après |
 | 2026-12-14 | Bryan | Réalisme au maximum sur PC, plus de collines « en vectoriel », l'impression d'être dans la vraie vie | Version PC : relief laser du SPW, photos aériennes, herbe en volume, occlusion, halo et étalonnage photo, vent, fumée, oiseaux, ciel moins orange au lever. Choix « Image » au départ : Ultra, Haute, Légère (tablette inchangée). Arbres remis à leur vraie place (carrés laser lus dans le mauvais ordre avant). Ultra en 2560×1440 sur le PC de Bryan : 3,4 à 4,2 ms par image, 20 ms au pire en roulant ; 3,9 M triangles. Contrôles à 0 dans les deux sens, avec et sans relief laser |
+| 2026-12-14 | Bryan | Sans limite de vitesse : le train au maximum d'office | Moteur et freins au niveau 4 sans rien acheter dans ce mode ; la progression ne change pas |

@@ -64,7 +64,7 @@ const TUNING = {
   lookSpeed: 0.0045,
   lookKeys: 1.4, // rad/s
   bob: 0.012,
-  librePower: 3, // mode sans limite : puissance multipliée (environ 350 km/h au maximum)
+  librePower: 3, // mode sans limite : puissance multipliée (environ 400 km/h au maximum)
   libreBrake: 1.5, // et freinage renforcé (patins magnétiques)
   missedFine: 30, // gare dépassée
 };
@@ -406,14 +406,16 @@ function stopDist(v) {
 }
 // Adhérence (m/s²) : effort au plus avant que les roues glissent
 const adherence = () => TUNING.adherence * Math.min(1, game.adh + (game.sableT > 0 ? TUNING.sable : 0)) * (libre ? 3 : 1);
-const limiteTraction = () => adherence() * (1 + game.engine * 0.1);
-const limiteFrein = () => adherence() * (1 + game.brakes * TUNING.brakePerLevel);
+// niveau du moteur ou des freins : au maximum d'office sans limite de vitesse (la sauvegarde ne change pas)
+const niveau = (id) => (libre ? UPGRADES.find((u) => u.id === id).max : game[id]);
+const limiteTraction = () => adherence() * (1 + niveau('engine') * 0.1);
+const limiteFrein = () => adherence() * (1 + niveau('brakes') * TUNING.brakePerLevel);
 // Décélération au cran F6 (m/s²) : améliorations, mode sans limite
 function brakeForce() {
   return TUNING.brakeMax * brakeGain();
 }
 function brakeGain() {
-  return (1 + game.brakes * TUNING.brakePerLevel) * (libre ? TUNING.libreBrake : 1);
+  return (1 + niveau('brakes') * TUNING.brakePerLevel) * (libre ? TUNING.libreBrake : 1);
 }
 // Mode sans limite : la cabine annonce le prochain arrêt (gare ou signal rouge), car à 300 km/h on le voit trop tard
 function updateBut() {
@@ -624,7 +626,7 @@ function start() {
 function updateTrain(dt) {
   const m = mass();
   // sans limite : puissance renforcée, gardée par tonne quand on ajoute des voitures
-  const k = (1 + game.engine * TUNING.enginePerLevel) * (libre ? m / TUNING.massBase : 1);
+  const k = (1 + niveau('engine') * TUNING.enginePerLevel) * (libre ? m / TUNING.massBase : 1);
   // Traction (coupée portes ouvertes, en urgence ou en freinage)
   let tr = 0;
   if (game.notch > 0 && !game.doors && !game.emergency) tr = game.notch / 5;
@@ -1108,7 +1110,7 @@ function mountStops(root) {
   slot.innerHTML = `<div class="pt-stops"><div class="pt-presets pt-sens">${[['aller', 'Mons → Tournai'], ['retour', 'Tournai → Mons']].map(([k, t]) => `<button type="button" class="pt-pre${SENS === k ? ' on' : ''}" data-sens="${k}">${t}</button>`).join('')}</div><div class="pt-presets">${Object.keys(PRESETS).map((k) => `<button type="button" class="pt-pre${pre === k ? ' on' : ''}" data-p="${k}">${PRESET_LABEL[k]}</button>`).join('')}<span class="pt-pre-perso${pre ? '' : ' on'}">Personnalisé</span></div>
     <div class="pt-grid">${LINE.map((l) => `<label class="${stops.has(l.name) ? 'on' : ''}"><input type="checkbox" data-s="${l.name}"${stops.has(l.name) ? ' checked' : ''}>${l.name}</label>`).join('')}</div>
     <div class="pt-route">Départ : <b>${served[0]}</b> · Terminus : <b>${served[served.length - 1]}</b> · ${served.length} arrêts</div><div class="pt-presets"><span class="pt-nom">Heure</span>${Object.entries(HEURES).map(([k, [t]]) => `<button type="button" class="pt-pre${heure === k ? ' on' : ''}" data-heure="${k}">${t}</button>`).join('')}<button type="button" class="pt-pre${cycle ? ' on' : ''}" data-cycle title="Une journée entière pendant le trajet">Cycle rapide</button></div><div class="pt-presets"><span class="pt-nom">Temps</span>${Object.entries(METEOS).map(([k, o]) => `<button type="button" class="pt-pre${meteo === k ? ' on' : ''}" data-meteo="${k}">${o.nom}</button>`).join('')}</div>${isTouch ? '' : `<div class="pt-presets"><span class="pt-nom">Image</span>${Object.entries(QUALITES).map(([k, t]) => `<button type="button" class="pt-pre${QUALITE === k ? ' on' : ''}" data-qualite="${k}">${t}</button>`).join('')}</div>`}<div class="pt-presets pt-vitesse">${[['', 'Vitesse limitée'], ['1', 'Sans limite de vitesse']].map(([k, t]) => `<button type="button" class="pt-pre${libre === !!k ? ' on' : ''}" data-libre="${k}">${t}</button>`).join('')}</div>
-    ${libre ? `<div class="pt-route">Jusqu'à environ 350 km/h, sans amende de vitesse. Les signaux rouges et les arrêts comptent toujours.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>`;
+    ${libre ? `<div class="pt-route">Jusqu'à environ 400 km/h, moteur et freins au maximum d'office, sans amende de vitesse. Les signaux rouges et les arrêts comptent toujours.${store.get(CHRONO_KEY, {})[chronoId()] ? ` Record : <b>${fmtChrono(store.get(CHRONO_KEY, {})[chronoId()])}</b>` : ''}</div>` : ''}</div>`;
   slot.addEventListener('pointerdown', (e) => e.stopPropagation());
   slot.querySelectorAll('[data-sens]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1247,7 +1249,7 @@ function render(alpha, delta) {
   const atStart = game.stationIdx === 0;
   const dist = st ? Math.max(0, (st.u - u) * track.stretch(u)) : 0;
   const delay = st ? game.clock - (atStart ? st.dep : st.arr) : 0;
-  const bk = TUNING.brakeEmergency * (1 + game.brakes * TUNING.brakePerLevel);
+  const bk = TUNING.brakeEmergency * (1 + niveau('brakes') * TUNING.brakePerLevel);
   const s = cabState;
   s.kmh = kmh * (1 - 0.35 * game.enraye * (0.6 + 0.4 * Math.sin(game.clock * 9))) + game.patine * (9 + 4 * Math.sin(game.clock * 7)); // le compteur lit la vitesse des roues
   s.glisse = Math.max(game.patine, game.enraye) > 0.4;
