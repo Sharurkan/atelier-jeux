@@ -50,7 +50,9 @@ export function createForet({ line, bin, track, sol, libre, low }) {
       let large = (dr & 64 ? 1.12 : 1) * (h < 5 ? 1.15 : dense > 1 ? 0.95 : 1.05), haut = h;
       const place = sol.distVoie(x, z) - 3.8; // branches taillées : rien au-dessus des voies
       if (rayon(nom) * h * large > place) { large = Math.max(0.6, place / (rayon(nom) * h)); haut = Math.min(h, place / (rayon(nom) * large)); if (haut < 1.3) continue; large = -large; }
-      l.push(x, sol.hauteur(x, z), z, haut, NOMS.indexOf(nom), a, dense, large);
+      let y = sol.hauteur(x, z);
+      if (!low && h > 4) { const r = 0.25 + h * 0.025; y = Math.min(y, sol.hauteur(x + r, z), sol.hauteur(x - r, z), sol.hauteur(x, z + r), sol.hauteur(x, z - r)) - Math.min(0.25, h * 0.015); } // pied enfoncé dans la pente
+      l.push(x, y, z, haut, NOMS.indexOf(nom), a, dense, large);
     }
     c.l = new Float32Array(l);
   }

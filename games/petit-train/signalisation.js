@@ -4,7 +4,7 @@
 import { THREE } from '@kit/three.js';
 import { box, cyl, merge } from './decor.js';
 
-const H_QUAI = 1.45;
+import { H_QUAI } from './gares.js';
 
 export function createSignalisation({ scene, track, line, voies, data, gares, ambiance, low }) {
   const { fe, fn } = line.rot, O = line.origin, L = { u: 0, lat: 0, d: 0 }, F = {};

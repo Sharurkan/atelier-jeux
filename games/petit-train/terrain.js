@@ -1,4 +1,4 @@
-// Terrain de la version PC : carrés emboîtés, fins près de la caméra (5 m), plus larges au loin, jusqu'à l'horizon.
+// Terrain de la version PC : carrés emboîtés, fins près de la caméra (2,5 m), plus larges au loin, jusqu'à l'horizon.
 // Les normales viennent du relief lui-même, pas des triangles : aucune facette. Les bords descendent un peu (jupe) : aucun jour.
 import { THREE } from '@kit/three.js';
 
@@ -13,7 +13,7 @@ const index = (() => {
 })();
 const NV = (N + 1) ** 2 + index.bord.length;
 
-export function createTerrain({ scene, sol, maille, matiere, niveaux = 6, horizon = 9000 }) {
+export function createTerrain({ scene, sol, maille, matiere, niveaux = 7, horizon = 9000 }) {
   const racine = maille * N * 2 ** (niveaux - 1), cases = new Map(), groupe = new THREE.Group();
   groupe.name = 'terrain'; // repéré par outils/defauts.js
   groupe.matiere = matiere;
@@ -49,7 +49,7 @@ export function createTerrain({ scene, sol, maille, matiere, niveaux = 6, horizo
   function choisir(c, x, z, out) {
     const T = maille * N * 2 ** c.n, dx = Math.max(0, Math.abs(x - (c.a + 0.5) * T) - T / 2), dz = Math.max(0, Math.abs(z - (c.b + 0.5) * T) - T / 2), d = Math.hypot(dx, dz);
     if (d > horizon) return;
-    if (c.n && d < T * 0.85) {
+    if (c.n && d < T * 1.5) {
       const E = [0, 1, 2, 3].map((i) => prendre(c.n - 1, c.a * 2 + (i & 1), c.b * 2 + (i >> 1)));
       for (const e of E) demander(e, d + e.n);
       if (E.every((e) => e.o)) { for (const e of E) choisir(e, x, z, out); return; }

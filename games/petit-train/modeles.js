@@ -3,7 +3,7 @@
 import { THREE, createGLTFLoader } from '@kit/three.js';
 import { loadFacades } from './facades.js';
 
-const FICHIERS = import.meta.glob(['./assets/{cabine,gares,monuments,tournai,train}*.{glb,webp}'], { eager: true, query: '?url', import: 'default' });
+const FICHIERS = import.meta.glob(['./assets/{blaton,cabine,gares,monuments,tournai,train}*.{glb,webp}'], { eager: true, query: '?url', import: 'default' });
 const url = (f) => FICHIERS[`./assets/${f}`];
 
 // Attributs compressés (entiers) → flottants, pour pouvoir transformer et fusionner les géométries
@@ -37,7 +37,7 @@ export async function loadModeles({ low = false, sens = 'aller' } = {}) {
   const toits = new URL(sens === 'retour' ? './assets/toits-retour.bin' : './assets/toits.bin', import.meta.url);
   const prendre = (u) => fetch(u).then((r) => r.arrayBuffer());
   [out.facades, out.infos, out.toits] = await Promise.all([loadFacades({ low }), prendre(infos).then((b) => new Uint8Array(b)), prendre(toits).then((b) => new Uint16Array(b))]);
-  await Promise.all(['cabine', 'gares', 'monuments', 'tournai', 'train'].map(async (nom) => {
+  await Promise.all(['blaton', 'cabine', 'gares', 'monuments', 'tournai', 'train'].map(async (nom) => {
     const relief = !low || nom === 'cabine';
     const [gltf, map, normalMap, arm] = await Promise.all([
       loader.loadAsync(url(nom + '.glb')),

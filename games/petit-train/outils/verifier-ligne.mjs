@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createTrack } from '../track.js';
 import { croisement, coupe, coins, aire, chaussees, jardin, Cases } from './rect.mjs';
-import { createSol, plancher, fbm, smooth } from '../sol.js';
+import { createSol, plancher, fbm, smooth, MAILLE } from '../sol.js';
 import { creerRelief } from '../relief.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -105,7 +105,7 @@ export function controler(nom, relief = null) {
   } else {
     const s = createSol(track, line, relief);
     const mm = [0, 0];
-    sol = { hauteur: s.hauteur, sous: (b) => { s.sous(b.x, b.z, b.w, b.d, b.ang, mm); return { sol: plancher(mm), bas: mm[0] - 0.3 }; } };
+    sol = { noeud: s.noeud, hauteur: s.hauteur, sous: (b) => { s.sous(b.x, b.z, b.w, b.d, b.ang, mm); return { sol: plancher(mm), bas: mm[0] - 0.3 }; } };
     const V = line.arr.voies;
     const I = line.arr.voiesIdx;
     for (let k = 0; k < I.length; k += 3) { const pts = []; for (let j = I[k]; j < I[k] + I[k + 1]; j++) pts.push([V[j * 5], V[j * 5 + 1], V[j * 5 + 2]]); voies.push({ pts, type: I[k + 2] & 7 }); }
@@ -292,13 +292,32 @@ export function controler(nom, relief = null) {
     const A = line.arr.mats;
     for (let i = 0; i < A.length; i += 6) { const o = proche(A[i + 1], A[i + 3], -1, 4); noter('poteaux : mât à moins de 1,8 m d’une voie', o && o.d < 1.8, [Math.round(A[i]), o && +o.d.toFixed(2)]); }
     for (const v of voies) for (let i = 0; i < v.pts.length; i++) { const [x, z, y] = v.pts[i]; noter('terrain : au-dessus du ballast', sol.hauteur(x, z) > y + 0.35, [Math.round(track.locate(x, z, L).u), +L.lat.toFixed(0), +(sol.hauteur(x, z) - y).toFixed(2)]); }
+    // relief dessiné : deux facettes voisines ne font jamais un angle vif (pli de plus de 40°), de 5 à 250 m de la voie
+    if (relief) {
+      const pente = (a, b, c, d) => Math.atan((sol.noeud(c, d) - sol.noeud(a, b)) / MAILLE), vus = new Set();
+      let pire = 0;
+      for (let u = 5; u < track.length; u += 5) {
+        track.frame(u, F);
+        for (const s of [-1, 1]) for (let l = 5; l <= 250; l += l < 60 ? 2.5 : 7.5) {
+          const a = Math.round((F.x + F.rx * l * s) / MAILLE), b = Math.round((F.z + F.rz * l * s) / MAILLE), k = a * 1e6 + b;
+          if (vus.has(k)) continue;
+          vus.add(k);
+          const pli = Math.max(Math.abs(pente(a, b, a + 1, b) - pente(a - 1, b, a, b)), Math.abs(pente(a, b, a, b + 1) - pente(a, b - 1, a, b))) * 57.3;
+          pire = Math.max(pire, pli);
+          noter('terrain : arête vive (pli de plus de 40°)', pli > 40, [Math.round(u), Math.round(l * s), Math.round(pli)]);
+        }
+      }
+      res.pli = pire;
+      for (const q of quais) for (let l = q.g; l <= q.d; l += 1) { track.frame(q.u, F); const h = sol.hauteur(F.x + F.rx * l, F.z + F.rz * l); noter('quais : terrain qui dépasse du quai', h > 1.06, [q.q.gare, Math.round(q.u), +l.toFixed(1), +h.toFixed(2)]); }
+    }
     for (const s of line.stations) if (s.bat && s.name !== 'Mons') {
       let d = 1e9;
       for (const p of G.autour(s.bat.x, s.bat.z, 60)) d = Math.min(d, distRect(s.bat, p.x, p.z));
       noter('gares : bâtiment à moins de 3 m d’une voie', d < 3, [s.name, +d.toFixed(1)]);
     }
   }
-  return { nom, voies: voies.length, km: +(voies.reduce((t, v) => t + v.L, 0) / 1000).toFixed(1), maisons: nb, aiguillages: (line.aiguilles || []).length, heurtoirs: H.length, res, fautes };
+  const pli = res.pli; delete res.pli;
+  return { nom, pli, voies: voies.length, km: +(voies.reduce((t, v) => t + v.L, 0) / 1000).toFixed(1), maisons: nb, aiguillages: (line.aiguilles || []).length, heurtoirs: H.length, res, fautes };
 }
 
 const LARGEUR = 160;
@@ -309,6 +328,7 @@ for (const relief of laser ? [null, laser] : [null]) for (const nom of ['ligne',
   if (!existsSync(path.join(DOSSIER, nom + '.json'))) continue;
   const r = controler(nom, relief);
   console.log(`\n${nom === 'ligne' ? 'Mons → Tournai' : 'Tournai → Mons'}${relief ? ', relief laser (PC)' : ''} : ${r.voies} voies, ${r.km} km, ${r.aiguillages} aiguillages, ${r.heurtoirs} heurtoirs, ${r.maisons} maisons`);
+  if (r.pli) console.log(`  pli le plus marqué du relief : ${r.pli.toFixed(0)}°`);
   for (const [k, v] of Object.entries(r.res)) { total += v; console.log(`  ${v ? '✗' : '✓'} ${String(v).padStart(6)}  ${k}`); if (v && DETAIL) console.log('          ', r.fautes[k].slice(0, 14).map((f) => JSON.stringify(f)).join(' ')); }
 }
 console.log(`\nTotal : ${total} défaut(s)`);

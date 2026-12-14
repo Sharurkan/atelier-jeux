@@ -1,16 +1,16 @@
 // Gares réelles : quais OpenStreetMap calés au bord des rails, marquises, abris, panneaux, bâtiments voyageurs
-// modélisés d'après photos (blender/gares.py), parvis. Tout est fixe : un groupe par gare.
+// modélisés d'après photos (blender/gares.py, blaton.py), parvis. Tout est fixe : un groupe par gare.
 import { THREE } from '@kit/three.js';
 import { lampe as allumer, lumineux } from './ambiance.js';
 import { box, cyl, merge } from './decor.js';
 import { poserAcces } from './acces.js';
 import { styleDe, materiauxQuai, TRAVEES, coupeVent, tremieReelle, passage, auvent, fosse, materiauFosse, ORDRE, escalierHaut, ascenseur, mobilier, DEMI } from './quais.js';
 
-export const H_QUAI = 1.45;
+export const H_QUAI = 1.1; // 38 cm au-dessus des rails : quais bas de la ligne
 // modèle du bâtiment voyageurs ; les autres arrêts n'ont que des abris (comme en vrai)
 const MODELES = { 'Saint-Ghislain': 'saint_ghislain', Péruwelz: 'peruwelz', Jemappes: 'jemappes', Quaregnon: 'quaregnon', Blaton: 'blaton', Antoing: 'antoing' };
 // longueur et profondeur des modèles (m), enseigne : hauteur et avancée sur la façade côté quai
-const TAILLE = { saint_ghislain: [78.4, 12.8, 4.75, 0.7], peruwelz: [65, 13.7, 4.7, 0.9], jemappes: [58.7, 12.7, 4.6, 0.6], quaregnon: [34.5, 7.4, 4.38, 1.75], blaton: [50.1, 13.8, 3.22, -1.1], antoing: [41.1, 11.8, 2.7, 0.35] };
+const TAILLE = { saint_ghislain: [78.4, 12.8, 4.75, 0.7], peruwelz: [65, 13.7, 4.7, 0.9], jemappes: [58.7, 12.7, 4.6, 0.6], quaregnon: [34.5, 7.4, 4.38, 1.75], blaton: [39.2, 8.2, 2.62, 0.1, 6.2, 1.9, 0.42], antoing: [41.1, 11.8, 2.7, 0.35] };
 const H_PONT = 6.75; // plancher de la passerelle de Mons au-dessus du quai
 
 export function createGares({ scene, track, line, M, modeles, voies, sol, opts }) {
@@ -107,10 +107,40 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       if (q.bords[1]) face(bord, A.at.d2, A.at.d1, B.at.d1, B.at.d2, 0, 1, 0, [1, ua, 0, ua, 0, ub, 1, ub]);
     }
     for (const [S1, k] of [[sec[0], -1], [sec[sec.length - 1], 1]]) {
+      const pente = boutPente(S1.u, k, S1.l0, S1.l1);
+      if (pente) {
+        let A = { u: S1.u, a: S1.l0, b: S1.l1, y: H_QUAI };
+        const P = (c, l, y) => { track.frame(c.u, F); return [F.x + F.rx * l, y, F.z + F.rz * l]; };
+        for (const B of pente) {
+          const [p, q] = k > 0 ? [A, B] : [B, A], ua = p.u * 0.25, ub = q.u * 0.25; track.frame(A.u, F); const { rx, rz } = F;
+          face(plat, P(p, p.a, p.y), P(p, p.b, p.y), P(q, q.b, q.y), P(q, q.a, q.y), 0, 1, 0, [p.a * 0.25, ua, p.b * 0.25, ua, q.b * 0.25, ub, q.a * 0.25, ub]);
+          face(mur, P(p, p.a, -0.9), P(p, p.a, p.y), P(q, q.a, q.y), P(q, q.a, -0.9), -rx, 0, -rz, [0, ua, p.y * 0.25 + 0.22, ua, q.y * 0.25 + 0.22, ub, 0, ub]);
+          face(mur, P(p, p.b, p.y), P(p, p.b, -0.9), P(q, q.b, -0.9), P(q, q.b, q.y), rx, 0, rz, [p.y * 0.25 + 0.22, ua, 0, ua, 0, ub, q.y * 0.25 + 0.22, ub]);
+          A = B;
+        }
+        continue;
+      }
       const w = (S1.l1 - S1.l0) * 0.25;
       const p = k < 0 ? [S1.at.db, S1.at.d, S1.at.g, S1.at.gb] : [S1.at.gb, S1.at.g, S1.at.d, S1.at.db];
       face(mur, ...p, S1.f[0] * k, 0, S1.f[1] * k, [0, 0, 0, 0.55, w, 0.55, w, 0]);
     }
+  }
+  // bout de quai : rampe de 9 m arrondie jusqu'au sol, entre les voies ; null s'il n'y a pas la place (voie, passage à niveau)
+  const PENTE = 9;
+  function boutPente(ub, k, a, b) {
+    if (Math.min(...line.crossings.map((c) => (c - ub) * k).filter((d) => d > 0)) < PENTE + 5) return null;
+    const out = [];
+    for (let i = 1; i <= 6; i++) {
+      const u = ub + (k * PENTE * i) / 6;
+      if (u < 5 || u > track.length - 5) return null;
+      for (const v of voies.coupe(u)) if (v > a - 1.6 && v < b + 1.6) { if (v < (a + b) / 2) a = Math.max(a, v + 1.64); else b = Math.min(b, v - 1.64); }
+      if (b - a < 1) return null;
+      out.push({ u, a, b, t: i / 6 });
+    }
+    const e = out[5]; track.frame(e.u, F);
+    const m = (e.a + e.b) / 2, bas = Math.min(0.5, Math.max(-0.16, sol.hauteur(F.x + F.rx * m, F.z + F.rz * m))) - 0.04;
+    for (const p of out) p.y = H_QUAI + (bas - H_QUAI) * p.t * p.t * (3 - 2 * p.t);
+    return out;
   }
   const vide = () => ({ p: [], n: [], t: [], i: [] });
   function maille(d, mat) {
@@ -132,6 +162,43 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
     ...[-3, -1, 1, 3].map((z) => box(0.08, 2.5, 0.08, 0.85, 1.25, z, ROUGE)), box(0.08, 2.5, 0.08, -0.85, 1.25, -3, ROUGE), box(0.08, 2.5, 0.08, -0.85, 1.25, 3, ROUGE),
     box(0.06, 0.08, 6, 0.85, 0.45, 0, ROUGE), box(0.42, 0.06, 3.6, 0.5, 0.5, 0, '#b63a34'), box(0.3, 0.45, 0.08, 0.5, 0.22, -1.4, ACIER), box(0.3, 0.45, 0.08, 0.5, 0.22, 1.4, ACIER),
   ]);
+  // abri à toit voûté brun translucide, montants blancs (Blaton et petites gares)
+  const abriVoute = (() => {
+    const BL = '#e2e3df', L = 5.2, P = [];
+    for (const x of [-0.95, 0.95]) for (const z of [-L / 2, -L / 6, L / 6, L / 2]) if (x > 0 || Math.abs(z) > 2) P.push(cyl(0.045, 0.045, 2.3, x, 1.15, z, BL, 10));
+    for (const x of [-0.98, 0.98]) P.push(box(0.09, 0.12, L + 0.2, x, 2.33, 0, BL));
+    const n = opts.low ? 6 : 14, r = 1.28, y = (t) => 2.36 + 0.5 * Math.cos(t), xx = (t) => r * Math.sin(t) / Math.sin(1.25) * 0.86;
+    for (let i = 0; i < n; i++) { const a = -1.25 + (2.5 * i) / n, b = -1.25 + (2.5 * (i + 1)) / n, w = Math.hypot(xx(b) - xx(a), y(b) - y(a)); P.push(box(w + 0.015, 0.025, L + 0.5, (xx(a) + xx(b)) / 2, (y(a) + y(b)) / 2 + 0.02, 0, '#4f443d', 0, 0, Math.atan2(y(b) - y(a), xx(b) - xx(a)))); }
+    for (const z of [-L / 2 - 0.2, -L / 6, L / 6, L / 2 + 0.2]) for (let i = 0; i < n; i++) { const a = -1.25 + (2.5 * i) / n, b = -1.25 + (2.5 * (i + 1)) / n, w = Math.hypot(xx(b) - xx(a), y(b) - y(a)); P.push(box(w + 0.02, 0.06, 0.05, (xx(a) + xx(b)) / 2, (y(a) + y(b)) / 2 + 0.05, z, '#5f3a34', 0, 0, Math.atan2(y(b) - y(a), xx(b) - xx(a)))); }
+    for (const z of [-0.9, -0.3, 0.3, 0.9]) P.push(box(0.46, 0.07, 0.5, 0.55, 0.47, z, '#7d2f35'), box(0.07, 0.42, 0.5, 0.78, 0.72, z, '#7d2f35', 0, 0, -0.15));
+    P.push(box(0.08, 0.08, 2.4, 0.6, 0.4, 0, '#3b4046'), box(0.08, 0.42, 0.08, 0.6, 0.2, -0.9, '#3b4046'), box(0.08, 0.42, 0.08, 0.6, 0.2, 0.9, '#3b4046'));
+    const v2 = new THREE.BoxGeometry(0.025, 1.85, L - 0.1).translate(0.95, 1.25, 0), b1 = new THREE.BoxGeometry(1.75, 1.85, 0.025).translate(0, 1.25, -L / 2), b2 = new THREE.BoxGeometry(1.75, 1.85, 0.025).translate(0, 1.25, L / 2);
+    return { plein: merge(P), verre: merge([v2, b1, b2]) };
+  })();
+  // abri à soubassement et montants blancs, vitré, toit plat (Harchies, Callenelle)
+  const abriBlanc = (() => {
+    const BL = '#d9dad5', L = 4.6, W = 1.7, P = [box(W + 0.5, 0.1, L + 0.5, 0, 2.42, 0, '#c3c4bf'), box(W + 0.54, 0.05, L + 0.54, 0, 2.49, 0, '#7f807c'), box(0.06, 0.85, L, W / 2, 0.43, 0, BL)];
+    for (const z of [-L / 2, L / 2]) P.push(box(W, 0.85, 0.06, 0, 0.43, z, BL));
+    for (let i = 0; i <= 5; i++) P.push(box(0.07, 2.4, 0.07, W / 2, 1.2, -L / 2 + (L * i) / 5, BL));
+    for (const z of [-L / 2, L / 2]) for (const x of [-W / 2, 0]) P.push(box(0.07, 2.4, 0.07, x, 1.2, z, BL));
+    P.push(box(0.08, 0.1, L, W / 2, 2.32, 0, BL), box(0.08, 0.1, L, -W / 2, 2.32, 0, BL), box(0.4, 0.06, L - 0.5, 0.5, 0.48, 0, '#8a6a4a'), box(0.3, 0.45, 0.08, 0.5, 0.22, -1.5, '#3b4046'), box(0.3, 0.45, 0.08, 0.5, 0.22, 1.5, '#3b4046'));
+    return { plein: merge(P), verre: merge([new THREE.BoxGeometry(0.025, 1.45, L).translate(W / 2, 1.58, 0), ...[-L / 2, L / 2].map((z) => new THREE.BoxGeometry(W, 1.45, 0.025).translate(0, 1.58, z))]) };
+  })();
+  // abri en panneaux de béton gris, toit plat débordant (Jemappes, Ville-Pommeroeul)
+  const abriBeton = (() => {
+    const B1 = '#8c8f8f', B2 = '#7d8080', L = 4, W = 1.7, P = [box(W + 0.5, 0.12, L + 0.6, -0.05, 2.5, 0, '#9b9c99', 0, 0, 0.03), box(W + 0.56, 0.05, L + 0.66, -0.05, 2.59, 0, '#5f605e', 0, 0, 0.03)];
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) P.push(box(0.07, 0.795, L / 4 - 0.02, W / 2, 0.4 + k * 0.81, -L / 2 + (i + 0.5) * (L / 4), (i + k) % 2 ? B1 : B2));
+    for (const z of [-L / 2, L / 2]) { P.push(box(W, 1.1, 0.07, 0, 0.55, z, B1)); for (const x of [-W / 2, 0, W / 2]) P.push(box(0.09, 2.45, 0.09, x, 1.22, z, '#a3a5a2')); }
+    P.push(box(0.4, 0.06, L - 0.6, 0.5, 0.48, 0, '#8a6a4a'), box(0.3, 0.45, 0.08, 0.5, 0.22, -1.2, '#3b4046'), box(0.3, 0.45, 0.08, 0.5, 0.22, 1.2, '#3b4046'));
+    return { plein: merge(P), verre: merge([-L / 2, L / 2].map((z) => new THREE.BoxGeometry(W, 1.25, 0.025).translate(0, 1.75, z))) };
+  })();
+  // clôtures de fond de quai, une longueur : palissade de béton blanc, bornes, treillis vert, garde-corps brun à croisillons
+  const CLOTURES = {
+    palis: (p) => merge([box(0.14, 1.25, 0.14, 0, 0.6, p / 2, '#cfcdc2'), ...[0.35, 0.9].map((y) => box(0.05, 0.1, p, 0.03, y, 0, '#cfcdc2')), ...Array.from({ length: opts.low ? 6 : 14 }, (_, i, a) => { const n = opts.low ? 6 : 14, z = -p / 2 + ((i + 0.5) * p) / n, h = 1.02 + ((i * 7) % 3) * 0.012; return box(0.035, h, (p / n) * 0.56, -0.01, h / 2 + 0.08, z, i % 5 === 2 ? '#bdbbae' : '#d8d6cc'); })]),
+    bornes: (p) => merge([cyl(0.085, 0.1, 1.05, 0, 0.5, 0, '#d8d6cc', 10), cyl(0.02, 0.085, 0.07, 0, 1.06, 0, '#bdbbae', 10)]),
+    verte: (p) => merge([cyl(0.035, 0.035, 1.5, 0, 0.75, p / 2, '#25503a', 8), ...(opts.low ? [0.2, 0.8, 1.4] : [0.15, 0.35, 0.55, 0.75, 0.95, 1.15, 1.4]).map((y) => box(0.012, 0.014, p, 0, y, 0, '#25503a')), ...Array.from({ length: opts.low ? 5 : 22 }, (_, i) => box(0.009, 1.3, 0.009, 0, 0.78, -p / 2 + ((i + 0.5) * p) / (opts.low ? 5 : 22), '#25503a'))]),
+    brune: (p) => { const n = opts.low ? 2 : 4, w = p / n, C = '#4b2b27', L = []; for (let i = 0; i < n; i++) { const z = -p / 2 + (i + 0.5) * w, t = Math.atan2(0.78, w); L.push(box(0.05, 1.08, 0.05, 0, 0.54, z + w / 2, C)); for (const s of [-1, 1]) L.push(box(0.02, 0.022, Math.hypot(0.78, w), 0, 0.6, z, C, s * t)); } for (const y of [0.18, 1.02]) L.push(box(0.045, 0.045, p, 0, y, 0, C)); return merge(L); },
+  };
   const abriVerre = new THREE.BoxGeometry(0.03, 1.9, 5.8).translate(0.85, 1.5, 0);
   const poteaux = (l) => merge([cyl(0.045, 0.045, 2.9, 0, 1.45, -l / 2, '#d8dad8', 6), cyl(0.045, 0.045, 2.9, 0, 1.45, l / 2, '#d8dad8', 6)]);
   const mat = cyl(0.05, 0.05, 3.3, 0, 1.65, 0, '#3a3f45', 6); // mât d'horloge
@@ -217,7 +284,8 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       if (l > W - 36) { t *= (W - 36) / l; x.font = `bold ${t}px Arial, sans-serif`; }
       x.fillText(txt, X + W / 2, Y + H / 2 + 2);
     };
-    ecrit('nom', 0, 0, 640, 120, st.name.toUpperCase());
+    const petit = styleDe(st.name).min; // petites haltes : nom en minuscules, sans cadre
+    ecrit('nom', 0, 0, 640, 120, petit ? st.name : st.name.toUpperCase(), petit ? { cadre: false, t: 58, bg: '#22459a' } : {});
     ecrit('arret', 644, 0, 160, 120, 'ARRÊT', { bg: '#f2f2ee', fg: '#111', t: 40 });
     const V = Q.map((q) => q.ref).filter(Boolean);
     const n = V.join(' – ').split(/[ –]+/).filter((s) => /^\d+$/.test(s)).map(Number).sort((a, b) => a - b);
@@ -363,24 +431,31 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
         const [aa, bb] = bords(q, pl[0]);
         if (bb - aa < 3.2) continue;
         const M1 = pose(pl[0], pl[1], H_QUAI, dos < 0 ? Math.PI : 0);
-        add(abri, M1);
-        glace(abriVerre, M1);
+        const A = { voute: abriVoute, vouteR: abriVoute, blanc: abriBlanc, beton: abriBeton }[S.abri];
+        if (A) { add(A.plein, M1); if (A.verre) glace(A.verre, M1); } else { add(abri, M1); glace(abriVerre, M1); }
         p3.set(0, 2.4, 0).applyMatrix4(M1); allumer(p3.x, p3.y, p3.z, { type: 'quai', rayon: 8, force: 0.5, halo: 0.35 });
         couvert.push(pl[0]);
       }
       // clôture à l'arrière du quai et rampes d'accès aux deux bouts (petites gares, quais latéraux)
-      if (!S.marquise && dos) {
+      if (!S.marquise && S.cloture !== null && dos) {
         const arr = (u) => { const [a, b] = bords(q, u); return dos > 0 ? b + 0.04 : a - 0.04; };
         const pas = opts.low ? 5 : 2.5;
         for (let u = u0 + 0.3; u + pas < u1 - 0.2; u += pas) {
           if (enFace(u) || enFace(u + pas) || ext.some((e) => u + pas > e.u0 - 0.4 && u < e.u1 + 0.4)) continue;
           const [la, lb] = [arr(u), arr(u + pas)];
+          if (S.cloture && S.cloture !== 'blanche') { add(CLOTURES[S.cloture](pas).rotateY(Math.atan2(lb - la, pas)), pose(u + pas / 2, (la + lb) / 2, H_QUAI)); continue; }
+          if (S.cloture === 'blanche') { // barrière de béton peinte en blanc : poteaux et deux lisses rondes
+            add(merge([box(0.16, 1.05, 0.14, 0, 0.5, pas / 2, '#dcdad2'), box(0.16, 0.07, 0.14, 0, 1.06, pas / 2, '#c9c6bc', 0, Math.PI / 4), ...[0.42, 0.84].map((y) => cyl(0.045, 0.045, pas, 0, 0, 0, '#d8d6ce', 8).rotateX(Math.PI / 2).translate(0, y, 0))]).rotateY(Math.atan2(lb - la, pas)), pose(u + pas / 2, (la + lb) / 2, H_QUAI));
+            continue;
+          }
           const c = merge([box(0.06, 1.15, 0.06, 0, 0.57, pas / 2, S.acier), ...[0.12, 0.6, 1.12].map((y) => box(0.045, 0.045, pas, 0, y, 0, S.acier)), ...(opts.low ? [] : Array.from({ length: 8 }, (_, i) => box(0.018, 1.0, 0.018, 0, 0.62, pas / 2 - (i + 0.5) * (pas / 8), S.acier)))]);
           add(c.rotateY(Math.atan2(lb - la, pas)), pose(u + pas / 2, (la + lb) / 2, H_QUAI));
         }
         for (const [ub, k] of [[u0, -1], [u1, 1]]) {
           const [a, b] = bords(q, ub), l = dos > 0 ? b - 0.9 : a + 0.9;
           const route = Math.min(...line.crossings.map((c) => (c - ub) * k).filter((d) => d > 0)); // passage à niveau voisin
+          const pente = boutPente(ub, k, a, b);
+          if (pente) { R.quais[infos.indexOf(info)].rampes.push({ u: ub, pied: ub + k * PENTE, l: (pente[5].a + pente[5].b) / 2, y: pente[5].y }); continue; }
           const long = Math.min(13, route - 5.5);
           const bon = long > 5 && [0, 0.3, 0.6, 1].every((d) => track.voies(ub + k * d * long).every((v) => Math.abs(v - l) > 2.62));
           if (!bon) continue;
@@ -440,7 +515,7 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       const banc = mobilier[S.banc]();
       const tourB = dos < 0 ? Math.PI : 0;
       if (S.marquise !== 'mons') for (const t of [0.18, 0.27, 0.46, 0.62, 0.74, 0.88]) { const p = pl2(t, 0.7, central ? 2.6 : 1.2); if (!p) continue; add(banc, pose(p[0], p[1], H_QUAI, tourB)); assise(p[0], p[1], tourB ? 1 : -1); if (central) { add(banc, pose(p[0] + 2.6, p[1], H_QUAI, Math.PI)); assise(p[0] + 2.6, p[1], 1); } }
-      for (const t of [0.22, 0.44, 0.7, 0.86]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.tri(), pose(p[0] + 0.6, p[1], H_QUAI, Math.PI / 2)); }
+      for (const t of [0.22, 0.44, 0.7, 0.86]) { const p = pl2(t, 0.6, 0.9); if (p && !S.marquise) add(merge([cyl(0.2, 0.17, 0.72, 0, 0.5, 0, '#33383b', 14), cyl(0.22, 0.22, 0.05, 0, 0.88, 0, '#9aa0a2', 14), cyl(0.03, 0.03, 0.3, 0, 0.1, 0, '#33383b', 6)]), pose(p[0] + 0.6, p[1], H_QUAI)); else if (p) add(mobilier.tri(), pose(p[0] + 0.6, p[1], H_QUAI, Math.PI / 2)); }
       for (const t of [0.3, 0.64]) { const p = pl2(t, 0.6, 0.9); if (p) add(mobilier.affiche(), pose(p[0], p[1], H_QUAI)); }
       if (st.bat || acc) {
         let t = volees.length ? Math.min(0.9, Math.max(0.1, (volees[0].u - volees[0].dir * 8 - u0) / long)) : 0.5;
@@ -497,9 +572,10 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
     const bat = st.bat;
     let enseigne = null;
     if (bat && MODELES[st.name]) {
-      const geo = modeles.gares.geo[MODELES[st.name]];
+      const lot = modeles.blaton.geo[MODELES[st.name]] ? modeles.blaton : modeles.gares;
+      const geo = lot.geo[MODELES[st.name]];
       const T = TAILLE[MODELES[st.name]];
-      const m = new THREE.Mesh(geo, modeles.gares.mat);
+      const m = new THREE.Mesh(geo, lot.mat);
       const along = bat.w >= bat.d;
       const W = along ? bat.w : bat.d;
       const D = along ? bat.d : bat.w;
@@ -515,8 +591,19 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
       m.receiveShadow = true;
       sansPoteaux(m);
       g.add(m);
-      enseigne = new THREE.PlaneGeometry(4.4, 0.9).rotateY(Math.PI / 2).translate(D / 2 + T[3], T[2] + 0.45, 0).applyMatrix4(new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position));
+      enseigne = new THREE.PlaneGeometry(T[5] || 4.4, T[6] || 0.9).rotateY(Math.PI / 2).translate(D / 2 + T[3], T[2] + (T[6] || 0.9) / 2, T[4] || 0).applyMatrix4(new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position));
       place(m, bat, W, D, si);
+    }
+    // bâtiments voisins qui ont leur modèle (cabine de signalisation, local technique)
+    for (const b of st.annexes || []) {
+      const m = new THREE.Mesh(modeles.blaton.geo[b.modele], modeles.blaton.mat);
+      track.frame(b.u, F);
+      const s = (F.x - b.x) * -Math.sin(b.ang) + (F.z - b.z) * Math.cos(b.ang) >= 0 ? 1 : -1;
+      m.rotation.y = Math.atan2(-Math.cos(b.ang) * s, -Math.sin(b.ang) * s);
+      m.position.set(b.x, sol.sous(b.x, b.z, b.w, b.d, b.ang, [0, 0])[1] + 0.04, b.z);
+      m.castShadow = m.receiveShadow = true;
+      add(box(b.d - 0.1, 2, b.w - 0.1, 0, -1.01, 0, '#77736b'), new THREE.Matrix4().makeRotationY(m.rotation.y).setPosition(m.position));
+      g.add(m);
     }
     // les auvents ont des poteaux réguliers : pas de poteau au milieu de l'escalier
     function sansPoteaux(m) {
@@ -562,8 +649,10 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
         const at = (x, y, z, r = 0) => new THREE.Matrix4().makeRotationY(r).setPosition(x, y, z).premultiply(pm);
         // terrasse au pied du bâtiment, puis marches jusqu'à la rue réelle (abords.js dessine rues et parkings)
         add(box(3.4, 2.4, L, 0, -1.2, 0, '#7a756b'), at(-D / 2 - 1.4, -0.02, 0));
-        for (let i = 0; i < 8; i++) add(box(0.36, 2.2, L - 4, 0, -1.1, 0, i % 2 ? '#a29c90' : '#979185'), at(-D / 2 - 3.28 - i * 0.34, -0.2 - i * 0.17, 0));
-        for (const e of [-1, 0, 1]) add(box(2.9, 0.06, 0.06, 0, 0, 0, '#5b6168', 0, 0, 0.46), at(-D / 2 - 4.4, 0.35, (e * (L - 5)) / 2));
+        p3.set(-D / 2 - 4, 0, 0).applyMatrix4(pm);
+        const marches = Math.max(0, Math.min(8, Math.round((H_QUAI - 0.03 - sol.hauteur(p3.x, p3.z)) / 0.17) - 1));
+        for (let i = 0; i < marches; i++) add(box(0.36, 2.2, L - 4, 0, -1.1, 0, i % 2 ? '#a29c90' : '#979185'), at(-D / 2 - 3.28 - i * 0.34, -0.2 - i * 0.17, 0));
+        if (marches > 3) for (const e of [-1, 0, 1]) add(box(2.9, 0.06, 0.06, 0, 0, 0, '#5b6168', 0, 0, 0.46), at(-D / 2 - 4.4, 0.35, (e * (L - 5)) / 2));
       }
     }
     if (st.name === 'Tournai' && bat) {
@@ -644,5 +733,5 @@ export function createGares({ scene, track, line, M, modeles, voies, sol, opts }
     cle = k;
     return change ? pres : null;
   }
-  return { update, objets, bords, reseau, groupes };
+  return { update, objets, bords, reseau, groupes, batiments: line.stations.flatMap((s) => [s.bat, ...(s.annexes || [])]).filter(Boolean) };
 }

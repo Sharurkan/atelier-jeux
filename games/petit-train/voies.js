@@ -17,8 +17,25 @@ const DESSUS = [[[0.036, 0.721], [-0.036, 0.721], 0, 1]];
 const BALLAST = [[[-1.75, 0.5], [-3.1, -0.12], -0.17, 0.985], [[1.75, 0.5], [-1.75, 0.5], 0, 1], [[3.1, -0.12], [1.75, 0.5], 0.17, 0.985]];
 const PISTE = [[[-4.4, -0.12], [-6.6, -0.75], -0.1, 0.995], [[4.4, -0.12], [-4.4, -0.12], 0, 1], [[6.6, -0.75], [4.4, -0.12], 0.1, 0.995]];
 
+// version PC : épaules de ballast et bords de piste arrondis (points [latéral, hauteur] du milieu vers le bord)
+const LIT_ROND = [[0, 0.5], [1.5, 0.5], [1.8, 0.48], [2.06, 0.41], [2.4, 0.25], [2.75, 0.07], [3.1, -0.06], [3.5, -0.13]];
+const PISTE_ROND = [[0, -0.12], [4.0, -0.12], [4.5, -0.16], [5.0, -0.27], [5.6, -0.46], [6.2, -0.63], [6.9, -0.78]];
+const coupeRonde = (P, adouci) => { // deux côtés, normales continues
+  const Q = [...P.slice(1).reverse().map(([l, y]) => [-l, y]), ...P];
+  return Q.map(([l, y], i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], dy = (-(b[1] - a[1]) / (b[0] - a[0])) * adouci, n = Math.hypot(dy, 1); return [l, y, dy / n, 1 / n]; });
+};
+const LIT_PC = coupeRonde(LIT_ROND, 0.45), PISTE_PC = coupeRonde(PISTE_ROND, 0.4);
+
 class Paquet {
   constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
+  nappe(A, B, Q, o, k) {
+    const b = this.p.length / 3, n = Q.length;
+    for (const S of [A, B]) for (const [l, y, nl, ny] of Q) {
+      const x = S.x + S.rx * l - o.x, z = S.z + S.rz * l - o.z;
+      this.p.push(x, S.y + y, z); this.n.push(S.rx * nl, ny, S.rz * nl); this.t.push(x * k, z * k);
+    }
+    for (let i = 0; i < n - 1; i++) this.i.push(b + i, b + i + 1, b + n + i, b + i + 1, b + n + i + 1, b + n + i);
+  }
   // face balayée entre deux sections (points + vecteur « droite »)
   bande(A, B, f, dA, dB, o, mode, k) {
     const b = this.p.length / 3;
@@ -137,9 +154,9 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
   c2.width = 64;
   c2.height = 64;
   const g2 = c2.getContext('2d');
-  g2.fillStyle = '#5f584d';
+  g2.fillStyle = '#75726b';
   g2.fillRect(0, 0, 64, 28);
-  g2.fillStyle = '#3f3a32';
+  g2.fillStyle = '#45423c';
   g2.fillRect(0, 26, 64, 4);
   const semelle = new THREE.CanvasTexture(c2);
   semelle.colorSpace = THREE.SRGBColorSpace;
@@ -172,8 +189,10 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
         const A = sec(jA);
         const B = sec(j);
         const pres = opts.low ? v.type < 1 || Math.abs(LAT[j]) < 2 : v.type < 2 || Math.abs(LAT[j]) < 9;
-        for (const f of BALLAST) lit.bande(A, B, f, 0, 0, o, 1, 0.5);
-        for (const f of PISTE) sol.bande(A, B, f, 0, 0, o, 1, 0.5);
+        if (opts.low) {
+          for (const f of BALLAST) lit.bande(A, B, f, 0, 0, o, 1, 0.5);
+          for (const f of PISTE) sol.bande(A, B, f, 0, 0, o, 1, 0.5);
+        } else { lit.nappe(A, B, LIT_PC, o, 0.5); sol.nappe(A, B, PISTE_PC, o, 0.5); }
         { // entre deux voies voisines (moins de 17 m) : terrain plat, pas de fossé
           const u = (U[jA] + U[j]) / 2;
           const la = (LAT[jA] + LAT[j]) / 2;
@@ -181,7 +200,12 @@ export function createVoies({ scene, track, line, M, opts, avant }) {
           const s = RX[j] * L.rx + RZ[j] * L.rz >= 0 ? 1 : -1;
           let dr = 99;
           let ga = 99;
-          for (const l of coupe(u)) { const d = (l - la) * s; if (d > 8.5) dr = Math.min(dr, d); else if (d < -8.5) ga = Math.min(ga, -d); else if (d > 3) dr = 0; else if (d < -3) ga = 0; }
+          let vd = 99, vg = 99; // voie voisine proche : l'entre-voies est rempli de ballast
+          for (const l of coupe(u)) { const d = (l - la) * s; if (d > 3) vd = Math.min(vd, d); else if (d < -3) vg = Math.min(vg, -d); if (d > 8.5) dr = Math.min(dr, d); else if (d < -8.5) ga = Math.min(ga, -d); else if (d > 3) dr = 0; else if (d < -3) ga = 0; }
+          if (!opts.low) for (const [w, c] of [[vd, 1], [vg, -1]]) if (w < 6.4) {
+            const m = w / 2 + 0.06, p = [[1.5, 0.5, 0, 1], [Math.max(1.55, m - 0.25), 0.455, 0, 1], [m, 0.45, 0, 1]];
+            lit.nappe(A, B, c > 0 ? p : p.map(([l, y]) => [-l, y, 0, 1]).reverse(), o, 0.5);
+          }
           if (dr > 0 && dr < 17) sol.bande(A, B, [[dr / 2 + 0.4, -0.12], [4.4, -0.12], 0, 1], 0, 0, o, 1, 0.5);
           if (ga > 0 && ga < 17) sol.bande(A, B, [[-4.4, -0.12], [-ga / 2 - 0.4, -0.12], 0, 1], 0, 0, o, 1, 0.5);
         }

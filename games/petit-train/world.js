@@ -19,7 +19,7 @@ import { createCreux } from './creux.js';
 import { createOuvrages } from './ouvrages.js';
 import { createVoies } from './voies.js';
 import { createBord } from './bord.js';
-import { createGares } from './gares.js';
+import { createGares, H_QUAI } from './gares.js';
 import { createWagons } from './wagons.js';
 import { createChamps, matiereSol, activerPhoto } from './champs.js';
 import { createTerrain } from './terrain.js';
@@ -114,13 +114,13 @@ export function createWorld({ three, track, line, opts = {} }) {
     ground: matiereSol({ parcelles: true, vertexColors: !REEL }),
     formation: matiereSol({ color: '#6b6a47', poids: [0.2, 0.35, 0] }),
     bank: matiereSol({ color: REEL ? '#504e38' : '#6b6c4c', poids: [0.05, 0.4, 0.05], side: THREE.DoubleSide }),
-    ballast: pbrMaterial('ballast', { color: new THREE.Color(1.75, 1.66, 1.55), normalScale: 1.5, envMapIntensity: 0.3 }),
+    ballast: pbrMaterial('ballast', { color: new THREE.Color(1.95, 1.92, 1.86), normalScale: 1.5, envMapIntensity: 0.3 }),
     rail: pbrMaterial('rouille', { color: REEL ? '#6d6f72' : '#a49a92', metal: true, repeat: [1, 0.2] }),
-    sleeper: pbrMaterial('quai', { color: '#9a958d', repeat: [0.5, 0.5] }),
+    sleeper: pbrMaterial('quai', { color: new THREE.Color(0.68, 0.82, 1.0), repeat: [0.5, 0.5] }),
     steel: new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: 0.6, roughness: 0.5 }),
     darkSteel: new THREE.MeshStandardMaterial({ color: '#33363a', metalness: 0.5, roughness: 0.6 }),
     wire: sombre(new THREE.LineBasicMaterial({ color: '#2b2b2b', fog: true })),
-    platform: pbrMaterial('quai', { side: THREE.DoubleSide }),
+    platform: pbrMaterial('quai', { color: new THREE.Color(0.62, 0.69, 0.76), side: THREE.DoubleSide }),
     edge: usure(new THREE.MeshStandardMaterial({ map: texEdge, roughness: 0.85, side: THREE.DoubleSide }), 3),
     trunk: new THREE.MeshStandardMaterial({ color: '#4b3a2a', roughness: 1 }),
     leaves: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }),
@@ -138,7 +138,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBal;').replace('#include <project_vertex>', '#include <project_vertex>\nvBal = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBal;').replace('#include <roughnessmap_fragment>', `{
         float a = bosses( vBal.xz * 0.11 ) * 0.6 + bosses( vBal.xz * 0.7 + 3.0 ) * 0.4, b = bosses( vBal.xz * 9.0 ) * 0.5 + bosses( vBal.xz * 23.0 ) * 0.5;
-        diffuseColor.rgb *= mix( vec3( 1.02, 1.0, 0.97 ), vec3( 0.74, 0.6, 0.47 ), smoothstep( 0.35, 0.8, a ) ) * ( 0.62 + 0.62 * b );
+        diffuseColor.rgb *= mix( vec3( 1.02, 1.0, 0.97 ), vec3( 0.8, 0.69, 0.57 ), smoothstep( 0.35, 0.8, a ) ) * ( 0.62 + 0.62 * b );
       }
       #include <roughnessmap_fragment>`);
     };
@@ -233,7 +233,7 @@ export function createWorld({ three, track, line, opts = {} }) {
   function updateDecor(cx, cz, camU) {
     let nl = 0;
     const surQuai = (x, z) => { track.locate(x, z, LQ); return line.quais.some((q) => { const b = LQ.u > q.pts[0][0] - 2 && LQ.u < q.pts[q.pts.length - 1][0] + 2 && gares.bords(q, Math.min(q.pts[q.pts.length - 1][0], Math.max(q.pts[0][0], LQ.u))); return b && LQ.lat > b[0] - 1.2 && LQ.lat < b[1] + 1.2; }); };
-    const dansGare = (x, z) => line.stations.some(({ bat: b }) => { if (!b) return false; const dx = x - b.x, dz = z - b.z, c = Math.cos(b.ang), s = Math.sin(b.ang); return Math.abs(dx * c + dz * s) < b.w / 2 + 1.5 && Math.abs(dz * c - dx * s) < b.d / 2 + 1.5; });
+    const dansGare = (x, z) => gares.batiments.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.ang), s = Math.sin(b.ang); return Math.abs(dx * c + dz * s) < b.w / 2 + 1.5 && Math.abs(dz * c - dx * s) < b.d / 2 + 1.5; });
     const pose = (x, y, z, nom, h, tour, lum, ton, ampleur) => { if (nl < WORLD.maxTrees) forest.poser(nl++, x, y, z, nom, h, tour, lum, ton, ampleur); };
     const place = (x, z, m, v) => sol.distVoie(x, z) > v && !regions.blocked(x, z) && !abords.occupe(x, z) && !creux.occupe(x, z) && dansBat(x, z, m) < 0 && !surQuai(x, z) && !dansGare(x, z);
     foret ||= createForet({ line, bin: opts.arbresReels, track, sol, low: opts.low, libre: (x, z, h) => place(x, z, h < 4 ? 0.3 : 1, h < 3 ? 5.2 : 6.5) });
@@ -378,7 +378,7 @@ export function createWorld({ three, track, line, opts = {} }) {
       for (const o of gares.objets) if (o.type === nom && liste.includes(o.gare) && n < max) {
         track.frame(o.u, F);
         tmpQ.setFromAxisAngle(UP, F.yaw + o.tour);
-        propMats[n++].compose(tmpP.set(F.x + F.rx * o.l, 1.45 + (nom === 'horloge' ? 3.25 : 0), F.z + F.rz * o.l), tmpQ, tmpS.set(1, 1, 1));
+        propMats[n++].compose(tmpP.set(F.x + F.rx * o.l, H_QUAI + (nom === 'horloge' ? 3.25 : 0), F.z + F.rz * o.l), tmpQ, tmpS.set(1, 1, 1));
       }
       props[nom].set(propMats, n);
       if (nom === 'horloge') {

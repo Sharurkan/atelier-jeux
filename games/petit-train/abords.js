@@ -119,10 +119,11 @@ export function createAbords({ ambiance, scene, track, line, data, sol, voies, d
   // une voiture garée là, dans cet axe, toucherait une maison
   const placeLibre = (x, z, c) => ![-2, 0, 2].some((t) => dansBat(x + Math.cos(c) * t, z - Math.sin(c) * t, 1) >= 0);
   // sous un bâtiment voyageurs
+  const batsGare = line.stations.flatMap((s) => [s.bat, ...(s.annexes || [])]).filter(Boolean);
   function surBat(x, z, m = 0) {
     if (dansBat(x, z, Math.min(m, 1.5) * 0.6) >= 0) return true;
-    for (const { bat } of line.stations) {
-      if (!bat || Math.abs(bat.x - x) > 90 || Math.abs(bat.z - z) > 90) continue;
+    for (const bat of batsGare) {
+      if (Math.abs(bat.x - x) > 90 || Math.abs(bat.z - z) > 90) continue;
       const c = Math.cos(bat.ang), k = Math.sin(bat.ang), dx = x - bat.x, dz = z - bat.z;
       if (Math.abs(dx * c + dz * k) < bat.w / 2 + m && Math.abs(-dx * k + dz * c) < bat.d / 2 + m) return true;
     }

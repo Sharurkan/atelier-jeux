@@ -9,6 +9,16 @@ export const STYLES = {
   Mons: { sol: 'gris', bord: 'granit', bande: 1.1, marquise: 'mons', acier: '#e9e9e5', rampe: '#c9ced1', banc: 'bois' },
   'Saint-Ghislain': { sol: 'paves', bord: 'jaune', bande: 1.0, marquise: 'ghislain', acier: '#2c2524', rampe: '#2c2a2b', banc: 'coque' },
   Tournai: { sol: 'paves', bord: 'blanche', bande: 1.0, marquise: 'tournai', acier: '#74828a', rampe: '#5d6a72', banc: 'rouge' },
+  Blaton: { sol: 'klinkers', bord: 'jaune', bande: 0.8, marquise: null, abri: 'voute', cloture: 'blanche', acier: '#d9dad6', rampe: '#e3e4e0', banc: 'rouge' },
+  // petites gares, d'après photos : quais de gravier ou de pavés, bordure de pierre, abris et clôtures de chacune ; min = nom en minuscules
+  Jemappes: { sol: 'gres', bord: 'pierreJ', bande: 0.8, marquise: null, abri: 'beton', cloture: 'palis', acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
+  Quaregnon: { sol: 'gravier', bord: 'pierreJ', bande: 0.8, marquise: null, abri: 'blanc', cloture: 'blanche', acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
+  'Ville-Pommeroeul': { sol: 'gravier', bord: 'pierre', bande: 0.8, marquise: null, abri: 'beton', cloture: null, min: true, acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
+  Harchies: { sol: 'gravier', bord: 'pierre', bande: 0.8, marquise: null, abri: 'blanc', cloture: 'bornes', min: true, acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
+  Péruwelz: { sol: 'terre', bord: 'pierre', bande: 0.8, marquise: null, abri: 'voute', cloture: 'verte', acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
+  Callenelle: { sol: 'gravier', bord: 'pierre', bande: 0.8, marquise: null, abri: 'blanc', cloture: 'blanche', min: true, acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
+  Maubray: { sol: 'gravier', bord: 'pierreJ', bande: 0.8, marquise: null, abri: 'blanc', cloture: 'brune', min: true, acier: '#3b4046', rampe: '#6a3a34', banc: 'rouge' },
+  Antoing: { sol: 'klinkers', bord: 'jaune', bande: 0.8, marquise: null, abri: 'vouteR', cloture: 'brune', acier: '#3b4046', rampe: '#6a3a34', banc: 'rouge' },
   defaut: { sol: 'beton', bord: 'jaune', bande: 0.8, marquise: null, acier: '#3b4046', rampe: '#8d9399', banc: 'rouge' },
 };
 export const styleDe = (nom) => STYLES[nom] || STYLES.defaut;
@@ -41,9 +51,33 @@ function paver(g, r, x0, w, h, lw, lh, base, ecart, joint) { // dalles en quinco
 const SOLS = { // 4 m x 4 m
   gris: (g, r) => { paver(g, r, 0, 512, 512, 128, 64, [92, 93, 97], 12, '#4c4d51'); salir(g, r, 512, 512, 26); },
   paves: (g, r) => { paver(g, r, 0, 512, 512, 51.2, 32, [112, 101, 90], 24, '#4f473e'); salir(g, r, 512, 512, 40, 1.3); },
+  gravier: (g, r) => semer(g, r, '#77726a', [['#8f8a80', 5200, 1.6], ['#5c574f', 4200, 1.5], ['#a39d90', 1500, 1.8]], 60),
+  terre: (g, r) => semer(g, r, '#8d806b', [['#a3967d', 3800, 1.7], ['#75695a', 3200, 1.5], ['#b5a98f', 900, 2]], 45),
+  gres: (g, r) => { // pavés de grès usés, posés en lignes
+    g.fillStyle = '#4d463b'; g.fillRect(0, 0, 512, 512);
+    for (let y = 0, k = 0; y < 512; y += 17.07, k++) for (let x = k % 2 ? -11 : 0; x < 512; x += 22.26) { const v = 112 + r() * 46; g.fillStyle = `rgb(${v | 0},${v * 0.94 | 0},${v * 0.84 | 0})`; g.beginPath(); g.roundRect(x + 1.2 + r(), y + 1 + r(), 19 + r() * 1.6, 14 + r() * 1.4, 4); g.fill(); g.fillStyle = 'rgba(255,250,235,0.10)'; g.fillRect(x + 5, y + 4, 9, 4); }
+    mousse(g, r, 512, 512, 90); salir(g, r, 512, 512, 34, 1.2);
+  },
+  klinkers: (g, r) => { paver(g, r, 0, 512, 512, 25.6, 12.8, [146, 137, 122], 20, '#6b6456'); salir(g, r, 512, 512, 44, 1.3); for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(84,92,52,${0.2 + r() * 0.3})`; g.fillRect(r() * 512, Math.floor(r() * 40) * 12.8, 3 + r() * 14, 2); } },
   beton: (g, r) => { paver(g, r, 0, 512, 512, 64, 64, [158, 152, 142], 22, '#7c766c'); salir(g, r, 512, 512, 34, 1.1); },
 };
-const BORDS = { // 128 px = largeur de la bande, 512 px = 4 m ; x = 0 côté voie
+function mousse(g, r, w, h, n) { for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h, s = 3 + r() * 22; const d = g.createRadialGradient(x, y, 0, x, y, s); d.addColorStop(0, `rgba(78,88,44,${0.18 + r() * 0.4})`); d.addColorStop(1, 'rgba(78,88,44,0)'); g.fillStyle = d; g.fillRect(x - s, y - s, s * 2, s * 2); } }
+function semer(g, r, fond, grains, vert, w = 512, h = 512) { // gravier tassé : grains clairs et foncés, plaques d'usure, mousse
+  g.fillStyle = fond; g.fillRect(0, 0, w, h);
+  for (const [c, n, t] of grains) { g.fillStyle = c; for (let i = 0, N = (n * w * h) / 262144; i < N; i++) { const s = 0.6 + r() * t; g.globalAlpha = 0.35 + r() * 0.5; g.fillRect(r() * w, r() * h, s, s * (0.7 + r() * 0.6)); } }
+  g.globalAlpha = 1; salir(g, r, w, h, (30 * w) / 512 + 8, 1.5); mousse(g, r, w, h, (vert * w) / 512);
+}
+// nez de quai en pierre ou en béton noirci, puis gravier et herbe
+function bordPierre(g, r, jaune) {
+  semer(g, r, '#77726a', [['#8f8a80', 5200, 1.6], ['#5c574f', 4200, 1.5]], 220, 128, 512);
+  for (let y = 0; y < 512; y += 128) { const v = 104 + r() * 30; g.fillStyle = gris(v); g.fillRect(0, y + 1, 46, 126); }
+  g.fillStyle = '#39352e'; for (let y = 0; y < 512; y += 128) g.fillRect(0, y, 46, 3); g.fillRect(45, 0, 4, 512);
+  if (jaune) { g.fillStyle = '#b9a03a'; g.fillRect(74, 0, 9, 512); for (let i = 0; i < 620; i++) { g.fillStyle = `rgba(112,106,96,${0.3 + r() * 0.6})`; g.fillRect(72 + r() * 11, r() * 512, 1 + r() * 5, 1 + r() * 7); } }
+  mousse(g, r, 60, 512, 46); salir(g, r, 128, 512, 18, 1.5);
+}
+const BORDS = {
+  pierre: (g, r) => bordPierre(g, r, false),
+  pierreJ: (g, r) => bordPierre(g, r, true), // 128 px = largeur de la bande, 512 px = 4 m ; x = 0 côté voie
   granit: (g, r) => {
     for (let y = 0; y < 512; y += 128) { const v = 205 + r() * 14; g.fillStyle = gris(v); g.fillRect(0, y + 1, 128, 126); }
     g.fillStyle = 'rgba(60,60,60,0.5)'; for (let y = 0; y < 512; y += 128) g.fillRect(0, y, 128, 2);
@@ -268,8 +302,8 @@ export const mobilier = {
   },
   rouge: () => { // banc d'acier rouge à lattes
     const P = [];
-    for (let k = 0; k < 4; k++) P.push(box(0.1, 0.03, 1.9, -0.18 + k * 0.12, 0.45, 0, '#a5271f'));
-    for (let k = 0; k < 3; k++) P.push(box(0.03, 0.1, 1.9, 0.27, 0.6 + k * 0.14, 0, '#b02c23'));
+    for (let k = 0; k < 4; k++) P.push(box(0.1, 0.03, 1.9, -0.18 + k * 0.12, 0.45, 0, '#86251f'));
+    for (let k = 0; k < 3; k++) P.push(box(0.03, 0.1, 1.9, 0.27, 0.6 + k * 0.14, 0, '#8e2a23'));
     for (const z of [-0.75, 0.75]) P.push(box(0.46, 0.05, 0.06, 0, 0.41, z, '#3b4046'), box(0.05, 0.42, 0.06, -0.16, 0.21, z, '#3b4046'), box(0.05, 0.92, 0.06, 0.25, 0.46, z, '#3b4046'));
     return merge(P);
   },

@@ -1,5 +1,5 @@
 # Bâtiments voyageurs de la ligne, d'après photos (vues sur Wikimedia Commons, non reprises) et emprises OpenStreetMap :
-# Saint-Ghislain, Péruwelz, Jemappes (néo-Renaissance flamande, 1889-1899), Quaregnon, Blaton, Antoing, hall de Mons.
+# Saint-Ghislain, Péruwelz, Jemappes (néo-Renaissance flamande, 1889-1899), Quaregnon, Antoing, hall de Mons.
 # Repère : z = le long des voies, +x = côté quai. Les travées répétées partagent la même zone de texture.
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -7,10 +7,10 @@ from commun import *
 
 vide()
 G = dict(dist=1.6)
-Mat('brique', '#9d4b38', 0.9, 'brique', '#853c2d', '#b09c8e', sale=0.3, sol=1.2)
-Mat('briqueF', '#5d3a32', 0.9, 'brique', '#4c2e28', '#8b8078', sale=0.35, sol=1.2)
-Mat('briqueJ', '#b99a68', 0.9, 'brique', '#a48555', '#8d7c62', sale=0.3, sol=1)
-Mat('blanc', '#ded8c9', 0.7, sale=0.25, dist=0.5)
+Mat('brique', '#7a4239', 0.9, 'brique', '#65352f', '#95867b', sale=0.3, sol=1.2)
+Mat('briqueF', '#463630', 0.9, 'brique', '#392b27', '#6f675f', sale=0.35, sol=1.2)
+Mat('briqueJ', '#a39173', 0.9, 'brique', '#8f7c5e', '#8d7c62', sale=0.3, sol=1)
+Mat('blanc', '#c2bcad', 0.7, sale=0.25, dist=0.5)
 Mat('bleue', '#858c92', 0.75, 'pierre', '#767d84', '#5a6066', sale=0.35, dist=0.5, sol=0.8)
 Mat('ardoise', '#565f6a', 0.55, 'ardoise', '#454d57', '#2b3036', sale=0.35, **G)
 Mat('tuile', '#9c5a42', 0.85, 'tuile', '#7f4633', '#4a2a20', sale=0.4, **G)
@@ -342,37 +342,6 @@ for x in (-q - 1.1, q + 1.3):
     for z in (9.2, 16.6):
         m.uboite(x - 0.15, x + 0.15, 0, 4, z - 0.15, z + 0.15, 'betonc')
 m.boite(-1.6, 0.2, 0, 5.6, -15.5, -13.2, 'bleue', cle='chm', haut='fer')
-liste.append(m)
-
-
-# ---------- Blaton (50 x 13,8) : 1960, long toit de tuiles à croupes ----------
-def blaton(m, F, a, w, H, k):
-    m.d(F, a, a + w, 0, 1.15, 0, 0.06, 'brique'); m.d(F, a, a + w, 1.15, 1.25, 0, 0.1, 'panneau')
-    c = a + w / 2
-    if k == 'f':
-        m.d(F, c - 1.2, c + 1.2, 1.4, 2.9, 0, 0.03, 'vitre')
-        for e in (-1.25, -0.4, 0.33, 1.18):
-            m.d(F, c + e, c + e + 0.07, 1.4, 2.9, 0.03, 0.08, 'bleup')
-        m.d(F, c - 1.25, c + 1.25, 2.35, 2.42, 0.03, 0.08, 'bleup'); m.d(F, c - 1.4, c + 1.4, 1.25, 1.4, 0, 0.14, 'panneau')
-    elif k == 'p':
-        m.d(F, a, a + w, 0, H, 0, 0.05, 'brique')
-        m.d(F, c - 1.3, c + 1.3, 0.05, 2.9, 0.05, 0.08, 'vitre')
-        for e in (-1.35, -0.45, 0.4, 1.28):
-            m.d(F, c + e, c + e + 0.09, 0.05, 2.9, 0.08, 0.14, 'bleup')
-        m.d(F, c - 1.3, c + 1.3, 0.05, 0.7, 0.08, 0.12, 'bleup'); m.d(F, c - 1.9, c + 1.9, 2.95, 3.5, 0.05, 0.2, 'bleuf')
-
-
-m = Modele('blaton', 1.0)
-q = 5.6
-mur(m, DROITE(q, 24), 48, 3.7, 10, 'ffpfffpfff', 'bleuc', 'A', blaton)
-mur(m, GAUCHE(q, -24), 48, 3.7, 10, 'fffpffffpf', 'bleuc', 'A', blaton)
-for F in (AVANT(q, -24), ARRIERE(q, 24)):
-    mur(m, F, 2 * q, 3.7, 2, 'ff', 'bleuc', 'A', blaton)
-toiture(m, q, -24, 24, 3.95, 4.2, 'tuile', 'T', 4, croupe=(6, 6), deb=1.25)
-for s in (1, -1):
-    m.uboite(min(s * 6.83, s * 6.93), max(s * 6.83, s * 6.93), 2.9, 3.2, -24.4, 24.4, 'bleup'); m.uboite(-6.9, 6.9, 2.9, 3.2, s * 24.3 - 0.05, s * 24.3 + 0.05, 'bleup')
-m.uni([(6.9, 3.12, 24.3), (-6.9, 3.12, 24.3), (-6.9, 3.12, -24.3), (6.9, 3.12, -24.3)], 'panneau')
-cheminee(m, 1, -14, 6.5, 9.6)
 liste.append(m)
 
 

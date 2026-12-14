@@ -7,7 +7,7 @@ Modèles photographiés sous 8 angles avec Blender, tous Poly Haven, CC0 (https:
   Jacaranda Tree (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/jacaranda_tree
   Tree Small 02 (Rico Cilliers)                       https://polyhaven.com/a/tree_small_02
 
-cabine, monuments, train, gares (.glb + -couleur, -normale, -arm .webp) : modèles originaux de ce projet,
+cabine, monuments, train, gares, blaton (.glb + -couleur, -normale, -arm .webp) : modèles originaux de ce projet,
   fabriqués par les scripts de blender/ (matières procédurales, aucun fichier externe). Gares : dimensions d'après les emprises
   OpenStreetMap, façades dessinées d'après des photos consultées (aucune photo utilisée).
 
