@@ -9,13 +9,13 @@ export const MOTS = [
   'Tu es la plus Pipoute des Pipoutes',
   'Continue comme ça ma puante',
   'Je veux un gros câlin',
-  'Tes petits knacky me manquent',
+  'Tes petits Knacki me manquent',
   'Pipou, il veut des bisous',
   'Je t\'aime mon petit cœur d\'amour',
   'Moooooh, t\'es toute mimi',
 ];
 /** Le mot qui s'affiche une seule fois après une mise à jour. Pour une prochaine : changer le texte et augmenter id. */
-export const MISE_A_JOUR = { id: 42, texte: 'Une nouvelle mise à jour est arrivée pour ma Pipoute d\'amour chérie que j\'aime à la folie d\'amour' };
+export const MISE_A_JOUR = { id: 43, texte: 'La 4.2 vient d\'arriver à bon port. Bon amusement, ma petite poule d\'amour que j\'aime !' };
 const COEUR = [[0, 10, 1], [-11, -1], [-10, -10], [-3, -10], [0, -4, 1], [3, -10], [10, -10], [11, -1]];
 const coeur = (c, x, y, s, k = P.rose) => { c.save(); c.translate(x, y); c.scale(s, s); peindre(c, lisse(COEUR), k, P.encre, 3); c.restore(); };
 
