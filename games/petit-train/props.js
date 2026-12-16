@@ -1,4 +1,4 @@
-// Objets 3D de quai (Poly Haven, CC0) : banc, lampadaire, poubelle, horloge, buisson.
+// Objets 3D de quai (Poly Haven, CC0) : horloge, buisson.
 // Chaque modèle est découpé en pièces (géométrie + matériau) normalisées : posé au sol, hauteur voulue.
 // Toutes les copies d'un modèle = 1 InstancedMesh par pièce (peu de draw calls).
 import { THREE, createGLTFLoader } from '@kit/three.js';
@@ -7,9 +7,6 @@ const asset = (f) => new URL(`./assets/${f}`, import.meta.url).href;
 
 // nom → [fichier, hauteur (m), filtre de nœuds]
 const MODELES = {
-  banc: ['banc.glb', 0.85],
-  lampadaire: ['lampadaire.glb', 1.0],
-  poubelle: ['poubelle.glb', 0.95, (n) => n === 'metal_trash_can' || n === 'metal_trash_can_lid'],
   horloge: ['horloge.glb', 0.7, (n) => !/hand/.test(n)],
   buisson: ['buisson.glb', 1.6],
 };

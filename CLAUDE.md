@@ -39,8 +39,9 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
   - `--frames 120` `--shots 3` `--seed 1` `--mobile` `--title` (écran titre) `--cover` (vignette galerie) `--perf` `--query "veh=train"` (paramètres d'URL en plus)
   - sortie : `.snaps/<slug>/*.png` + `rapport.json`
 - `npm run check` : capture rapide de tous les jeux (erreurs console)
-- `npm run poids [-- <slug>]` : poids des jeux et alertes selon le budget tablette
-- `npm run optimiser -- <fichier.glb | dossier> [--essai] [--simplifier 0.5]` : compresse les modèles (gltf-transform)
+- `npm run poids [-- <slug>]` : mémoire graphique, appels et triangles sur tablette (mesurés par `snap --mobile`), alertes ; taille des fichiers pour information
+- `npm run lumiere -- <decor.glb | .blend> <sortie.glb> [--ao] [--ktx2]` : peint la lumière sur un décor fixe avec Blender
+- `npm run optimiser -- <fichier.glb | dossier> [--essai] [--simplifier 0.5] [--ktx2]` : compresse les modèles (gltf-transform)
 - `npm run build` : site statique dans `dist/`
 
 ## Règles
@@ -56,8 +57,9 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 9. Perf : pas d'allocation dans la boucle, pools, géométries/matériaux partagés, InstancedMesh pour les objets répétés. Voir `docs/performance.md`.
 10. Chaque action du joueur a un retour : son + effet visuel. Voir `docs/game-feel.md`.
 11. Une palette par jeu, rien en dehors. Voir `docs/direction-artistique.md`.
-12. Assets (modèles, textures, sons) : licence CC0 ou CC-BY uniquement, ligne dans `games/<slug>/assets/CREDITS.txt`. Modèles chargés avec `createGLTFLoader()` et passés par `npm run optimiser`. Budget : `npm run poids`.
-13. Cible principale : tablette Android (Chrome), PWA. Budget chiffré dans `docs/performance.md`.
+12. Assets (modèles, textures, sons) : licence CC0 ou CC-BY uniquement, ligne dans `games/<slug>/assets/CREDITS.txt`. Modèles chargés avec `createGLTFLoader()` et passés par `npm run optimiser`. Mémoire : `npm run poids`.
+13. Cible principale : tablette Android (Chrome), PWA. Pas de plafond de téléchargement : on surveille la mémoire graphique et la fluidité (`docs/performance.md`). Écran de chargement (`createLoading`) au-delà de quelques Mo.
+14. Nouveau jeu 3D : `createQuality`, `createFinish`, décor fixe passé par `npm run lumiere`. Recette « beau sur tablette » et piste WebGPU (foule, milliers d'objets) : `docs/performance.md`, « Pistes pour les prochains jeux ».
 
 ## Kit (`@kit/index.js`)
 
@@ -74,6 +76,9 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 | `createTouchControls` | boutons tactiles reliés aux actions |
 | `palettes` / `applyPalette` | palettes prêtes, variables CSS |
 | `store` | sauvegarde locale (record) |
-| `@kit/three.js` | `createThree` (rendu réglé), `createParticles3D`, `createGLTFLoader`, `THREE` |
+| `createQuality` | profils Ultra / Haute / Tablette, détection, résolution adaptée |
+| `createLoading` | écran de chargement avec progression |
+| `@kit/three.js` | `createThree` (rendu réglé), `createParticles3D`, `createGLTFLoader`, `createFinish` (couleurs, vignette, LUT), `applyBaked`, `createBlobShadows`, `THREE` |
+| `@kit/ktx2.js` | `createKTX2Loader` (textures KTX2) |
 
 API détaillée : `docs/kit.md`. Les gabarits `templates/2d` et `templates/3d` montrent l'usage complet.

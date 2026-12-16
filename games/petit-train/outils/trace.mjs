@@ -149,6 +149,21 @@ if (QUAIS && blocs.length) {
   if (ok) {
     // prolongement : du point de départ de la voie actuelle jusqu'à Mons n'est pas nécessaire (on part de Mons)
     path = full; refine.used = true;
+    // prolongement le long des voies réelles : 600 m avant le départ, 800 m après le terminus
+    const prolonger = (a, b, but) => { // a -> b : sens de sortie ; renvoie les nœuds suivants
+      const out = []; let L = 0;
+      while (L < but) {
+        let best = null, bc = 0.9;
+        for (const m of G.get(b) || []) { if (m === a) continue; const c = ang(a, b, m) - (GW.get(b + ':' + m).tags.usage === 'main' ? 0 : 0.004); if (c > bc) { bc = c; best = m; } }
+        if (best == null) break;
+        const [x1, y1] = GP.get(b), [x2, y2] = GP.get(best); L += Math.hypot(x2 - x1, y2 - y1); out.push(best); a = b; b = best;
+      }
+      return out;
+    };
+    const apres = prolonger(path[path.length - 2], path[path.length - 1], 800);
+    const avant = prolonger(path[1], path[0], 600).reverse();
+    refine.avant = avant.length;
+    path = avant.concat(path, apres);
     // aiguillages franchis : nœuds switch du chemin où l'on change de voie (way différent avant/après)
     for (let i = 1; i < path.length - 1; i++) {
       const w1 = GW.get(path[i - 1] + ':' + path[i]), w2 = GW.get(path[i] + ':' + path[i + 1]);
@@ -174,19 +189,33 @@ for (let i = 1; i < pts.length; i++) {
   while (t <= L) { out.push([x1 + ((x2 - x1) * t) / L, y1 + ((y2 - y1) * t) / L]); outV.push(maxsp[i - 1]); t += STEP; }
   acc = L - (t - STEP);
 }
-// lissage (moyenne glissante +-30 m, 2 passes)
+// lissage (moyenne glissante +-30 m, 2 passes ; +-10 m autour des aiguillages pris en déviation)
 let s = out;
+const fen = new Array(out.length).fill(6);
+{
+  let L = 0; const cum = [0];
+  for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); cum.push(L); }
+  for (const i of refine.switches) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+    const d = Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])));
+    if (d < 0.025) continue;
+    const k = Math.round(cum[i] / STEP);
+    for (let j = Math.max(0, k - 14); j <= Math.min(out.length - 1, k + 14); j++) fen[j] = Math.min(fen[j], 2 + Math.max(0, Math.round((Math.abs(j - k) - 8) / 1.5)));
+  }
+}
 for (let pass = 0; pass < 2; pass++) {
-  const r = 6; const n = [];
+  const n = [];
   for (let i = 0; i < s.length; i++) {
+    const r = Math.min(fen[i], i, s.length - 1 - i);
     let sx = 0, sy = 0, c = 0;
     for (let k = -r; k <= r; k++) { const p = s[Math.min(s.length - 1, Math.max(0, i + k))]; sx += p[0]; sy += p[1]; c++; }
     n.push([sx / c, sy / c]);
   }
   s = n;
 }
-export const track = { pts: s, maxspeed: outV, step: STEP, LAT0, LON0, KX, KY, nodePos: pos };
-if ((process.argv[1] || '').endsWith('trace.mjs')) {
+export const track = { pts: s, maxspeed: outV, step: STEP, LAT0, LON0, KX, KY, nodePos: pos, noeuds: path };
+if (process.argv.includes('--noeuds')) fs.writeFileSync(process.argv[process.argv.indexOf('--noeuds') + 1], JSON.stringify(path));
+else if ((process.argv[1] || '').endsWith('trace.mjs')) {
   const L = (s.length - 1) * STEP;
   const [ex, ey] = s[s.length - 1];
   const ax = ex / Math.hypot(ex, ey), ay = ey / Math.hypot(ex, ey);

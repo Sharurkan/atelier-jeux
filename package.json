@@ -10,6 +10,7 @@
     "snap": "node scripts/snap.mjs",
     "check": "node scripts/snap.mjs --all --frames 90",
     "optimiser": "node scripts/optimiser-glb.mjs",
+    "lumiere": "node scripts/lumiere.mjs",
     "poids": "node scripts/poids.mjs"
   },
   "dependencies": {

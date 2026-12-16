@@ -7,33 +7,84 @@ Modèles photographiés sous 8 angles avec Blender, tous Poly Haven, CC0 (https:
   Jacaranda Tree (Rob Tuytel, Rico Cilliers)          https://polyhaven.com/a/jacaranda_tree
   Tree Small 02 (Rico Cilliers)                       https://polyhaven.com/a/tree_small_02
 
-Le reste (cabine, caténaire, signaux, abris, voyageurs) est généré par le code.
+cabine, monuments, train, gares, blaton (.glb + -couleur, -normale, -arm .webp) : modèles originaux de ce projet,
+  fabriqués par les scripts de blender/ (matières procédurales, aucun fichier externe). Gares : dimensions d'après les emprises
+  OpenStreetMap, façades dessinées d'après des photos consultées (aucune photo utilisée).
+
+Le reste (caténaire, signaux, quais, marquises, escaliers, voyageurs, voitures, vélos, vitrines) est généré par le code.
 
 Modèles et textures Poly Haven, CC0 (https://polyhaven.com, licence https://polyhaven.com/license) :
-  banc.glb        "Painted Wooden Bench" (Kirill Sannikov)        https://polyhaven.com/a/painted_wooden_bench
-  lampadaire.glb  "Street Lamp 02" (Josh Dean)                    https://polyhaven.com/a/street_lamp_02
-  poubelle.glb    "Metal Trash Can" (GurJas Studios)              https://polyhaven.com/a/metal_trash_can
   horloge.glb     "Wall Clock" (PierreB3D)                        https://polyhaven.com/a/wall_clock
   buisson.glb     "Shrub 02" (Rico Cilliers)                      https://polyhaven.com/a/shrub_02
   Modifications : convertis en .glb, simplifiés (gltf-transform simplify), textures WebP 512 px,
-  version « rouillée » de la poubelle et aiguilles de l'horloge retirées, verre sans transmission.
+  aiguilles de l'horloge retirées, verre sans transmission.
 
   ballast-*.webp  "Gravel Stones"       https://polyhaven.com/a/gravel_stones
   quai-*.webp     "Concrete Pavement"   https://polyhaven.com/a/concrete_pavement
   herbe-*.webp    "Sparse Grass"        https://polyhaven.com/a/sparse_grass
   rouille-*.webp  "Rust Coarse 01"      https://polyhaven.com/a/rust_coarse_01
-  brique-*.webp   "Red Brick"           https://polyhaven.com/a/red_brick
   toit-*.webp     "Grey Roof Tiles"     https://polyhaven.com/a/grey_roof_tiles
   Modifications : couleur 1024 px, normale et ARM 512 px, WebP.
 
   ciel.webp       "Farm Field (Pure Sky)" HDRI   https://polyhaven.com/a/farm_field_puresky
   Modification : HDR 2k converti en image LDR (exposition, contraste), WebP 2048 × 1024.
 
+  facades-couleur.webp, facades-relief.webp (pile de matières des maisons, outils/facades.mjs) :
+    red_bricks_04, brick_wall_001, yellow_brick, brick_wall_09, whitewashed_brick, painted_plaster_wall, white_plaster_02,
+    concrete_wall_004, roof_tiles, roof_07, roof_slates_03, tarred_gravel, white_planks_clean, factory_wall, brown_planks_03,
+    concrete_pavers_02, brown_mud_leaves_01 : https://polyhaven.com/a/<nom>. Téléchargées le 2026-12-14.
+  Modifications : 512 px, couleurs et contraste ajustés, WebP. Vitrines, haies et rideaux dessinés par le code.
+
 Ligne réelle Mons – Tournai (ligne.json + ligne.bin, générés par outils/ligne-reelle.mjs)
   Tracé de la voie, gares, passages à niveau, bâtiments, eau, bois, occupation du sol :
     © les contributeurs OpenStreetMap, https://www.openstreetmap.org/copyright
     Licence ODbL 1.0 (https://opendatacommons.org/licenses/odbl/). Accord de Bryan le 2026-12-10.
     ligne.json et ligne.bin sont une base de données dérivée : elle est elle aussi sous licence ODbL.
+  Abords des 12 gares (abords.json, acces.js) : rues, parkings, escaliers, commerces, arbres. Même source, même licence (relevé du 13/12/2026).
+  Commerces, arrêts de bus, bancs, poubelles, boîtes aux lettres, bulles à verre (commerces.json, abords.json) : même source, même licence ODbL
+    (relevé du 14/12/2026). batiments.bin et batiments-retour.bin en sont dérivés (type, rue, jardin de chaque bâtiment).
+    Noms des commerces écrits en lettres génériques, sans logo.
+  Ponts, rues en contrebas, canaux et rivières (eau.json, abords.json) : même source, même licence ODbL (relevé du 14/12/2026).
   Relief : SRTM 1 seconde d'arc (NASA / USGS, domaine public), tuiles N50E003 et N50E004,
     téléchargées depuis le miroir public AWS « Terrain Tiles » (skadi).
   Données brutes (outils/brut/) : non publiées ; régénérables avec outils/blocs.mjs et outils/ligne-reelle.mjs.
+
+Voyageurs (gens.bin, gens-couleur.webp, gens-couleur-2k.webp, gens-normale.webp)
+  Corps, peaux, cheveux, habits et chaussures : MakeHuman system assets, MakeHuman Community, http://www.makehumancommunity.org
+  Tailleurs et costumes : pack suits01 (MargaretToigo) ; casquette : pack hats01 (jujube). Même site.
+  Licence : CC0 1.0. Créés avec MPFB2 (extension Blender, GPL pour le logiciel seulement). Accord de Bryan le 2026-12-13.
+  Manteaux, doudounes, écharpes, bonnets, sacs, valises, téléphones et mouvements : faits pour ce jeu (blender/gens.py, gens.js).
+
+Sons (sons.webm) : extraits coupés, filtrés, mis en boucle et remis à niveau (outils/sons.mjs). Téléchargés depuis Wikimedia Commons le 2026-12-14.
+  Roulement : « Northern Trains 323239 DMSO A, on the Crewe to Manchester line, Jan 2022 », TheFrog001, CC0.
+    https://commons.wikimedia.org/wiki/File:Northern_Trains_323239_DMSO_A,_on_the_Crewe_to_Manchester_line,_Jan_2022.ogg
+  Roues sur les rails : « Стук колёс поезда », Ural-66, CC0.
+    https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D1%83%D0%BA_%D0%BA%D0%BE%D0%BB%D1%91%D1%81_%D0%BF%D0%BE%D0%B5%D0%B7%D0%B4%D0%B0.ogg
+  Pluie : « Rain (1) », domaine public. https://commons.wikimedia.org/wiki/File:Rain_(1).ogg
+  Portes : « Tram doors open and close hiss and beeping », stephan, domaine public.
+    https://commons.wikimedia.org/wiki/File:Tram_doors_open_and_close_hiss_and_beeping.ogg
+  Compresseur : « WWS Aircompressor », Work With Sounds / Torsten Nilsson, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modifié.
+    https://commons.wikimedia.org/wiki/File:WWS_Aircompressor.ogg
+  Gare : « WWS TheStationTunnelOfTheTampereStation », Work With Sounds / Werstas, CC BY 4.0. Modifié.
+    https://commons.wikimedia.org/wiki/File:WWS_TheStationTunnelOfTheTampereStation.ogg
+  Tonnerre : « Rhumphries - rbh-thunder-storm », RHumphries, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modifié.
+    https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg
+
+Relief laser de Wallonie : hauteurs du bâtiment de la gare de Tournai (tournai.glb, modèle fait ici)
+  Source : Service public de Wallonie (SPW) - Relief de la Wallonie - Modèle Numérique de Surface (MNS) 2021-2022 - https://geodata.wallonie.be/id/5a4c28fe-d30c-493e-861e-a80ebc703b64
+  Source : Service public de Wallonie (SPW) - Relief de la Wallonie - Modèle Numérique de Terrain (MNT) 2021-2022 - https://geodata.wallonie.be/id/a004e570-99d6-4fe5-b83d-49b774409278
+  Licence : Creative Commons Attribution 4.0 (CC-BY 4.0)
+
+Sols (sols-couleur.webp, sols-normale.webp) : textures Poly Haven, CC0 1.0, assemblées et recolorées. Téléchargées le 2026-12-14.
+  leafy_grass et withered_grass (Charlotte Baglioni), farm_soil (Amal Kumar), winter_leaves (Dimitrios Savva). https://polyhaven.com/textures
+
+Champs, toits, arbres, relief et photos du sol réels (champs.bin, toits.bin, toits-retour.bin, arbres-reels.bin, sol/*) : données du SPW lues et simplifiées pour ce jeu.
+  Source : Service public de Wallonie (SPW) - Parcellaire agricole anonyme 2022 - https://geodata.wallonie.be/id/49294570-2a8d-49ca-995c-1b0890672bc8
+  Source : Service public de Wallonie (SPW) - Orthophotos 2025 - Printemps - https://geoportail.wallonie.be/catalogue/3d2b2938-4c84-44e8-824f-2556d391ed2b.html
+  Source : Service public de Wallonie (SPW) - Infrarouge des orthophotos 2025 - Printemps - https://geodata.wallonie.be/id/703e4a29-b2fc-4e96-89d9-012fe6b01bed
+  Source : Service public de Wallonie (SPW) - Relief de la Wallonie - MNS 2021-2022, 1 m - https://geodata.wallonie.be/id/e82665e2-4f89-4b7b-87a0-e77a4d4d9c5b
+  Source : Service public de Wallonie (SPW) - Relief de la Wallonie - MNT 2021-2022, 1 m - https://geodata.wallonie.be/id/fe13bc84-e371-46ca-9632-8ad4139f1ee5
+  Licence : Creative Commons Attribution 4.0 (CC-BY 4.0). Modifié.
+
+Signaux, panneaux et bornes (bord.json) : © contributeurs OpenStreetMap, ODbL 1.0, https://www.openstreetmap.org/copyright
+  Hors de Wallonie, le relief lointain (sol/relief-loin.bin) vient du relevé SRTM de la NASA (domaine public).

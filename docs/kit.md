@@ -57,13 +57,55 @@ Touche M = couper le son (géré par le kit).
 ## Affichage
 - `createCanvas2D({ width, height, pixelArt })` → `{ canvas, ctx, width, height, begin(bg), toLocal(x, y) }`
 - `createThree({ background, fog: [near, far], shadows, fov })` → `{ renderer, scene, camera, sun, hemi, render(), followShadow(v), info() }`
+- Avec `quality` (voir plus bas), `createThree({ quality })` règle netteté, ombres et résolution adaptée
 - `createUI()` → `{ setHud(html), show({ title, text, button, onClick }), hide(), visible, syncFlash() }`
 - `createTouchControls({ left: ['left','right'], right: ['action'], labels })`
 
 ## Style
 - `palettes` : sunset, ocean, forest, candy, retro, mono, desert, neon
 - `applyPalette(p)` → variables CSS `--bg --fg --primary --secondary --accent --danger --muted`
+- `createLoading('Titre')` → `{ track([promesses]), done(), fail(texte) }` : écran de chargement avec progression
 - `pickLook(LOOKS)` → le look de `?look=xxx`, sinon le premier
+
+## Qualité d'image (Ultra, Haute, Tablette)
+```js
+const quality = createQuality();              // détection automatique, ou choix du joueur
+const three = createThree({ quality });
+Math.round(400 * quality.density);            // moins de décor sur tablette (jamais le gameplay)
+quality.mountPicker(panneau);                  // boutons « Image » sur l'écran titre
+```
+- `quality` : `id label auto pixelRatio shadowMap anisotropy density textures samples finish`. Remplacer une valeur : `createQuality({ profiles: { tablette: { density: 0.3 } } })`
+- Écran tactile → Tablette ; carte graphique puissante → Ultra ; sinon Haute. `?qualite=tablette` pour essayer. En test : Haute, ou Tablette avec `--mobile`
+- La résolution baisse par petits pas quand le jeu passe sous ~50 images/s, puis remonte (jamais en test)
+
+## Finition d'image
+```js
+createFinish(three, { look: 'jouet' });                            // naturel, jouet, doux, cine, nuit
+createFinish(three, { look: 'cine', vignette: 0.3, warmth: 0.2, lut: await loadLUT(url) });
+```
+- Réglages : `tone exposure contrast saturation warmth shadows highlights vignette`, plus `lut` (.cube) et `lutIntensity`
+- À appeler une fois, juste après `createThree`. Sur tablette (`'direct'`) : aucune passe en plus, la LUT est approchée. Sur PC (`'full'`) : passe finale, LUT exacte
+
+## Décor à lumière précalculée
+```
+npm run lumiere -- decor.glb games/<slug>/assets/decor.glb [--ao] [--taille 1024] [--qualite 128] [--sauf porte,roue] [--ktx2]
+```
+```js
+const { scene: decor } = await createGLTFLoader().loadAsync(url);
+three.scene.add(applyBaked(decor));           // avant le premier rendu
+const blobs = createBlobShadows(three.scene); // ombres rondes des objets qui bougent
+blobs.set(0, x, solY, z, 0.6);
+```
+- Accepte un .glb, ou un .blend avec ses propres lampes. Demande Blender. Environ 1 min 30 pour 50 objets en 1024 px
+- Par défaut le soleil et le ciel sont accordés à ceux de `createThree`. Le décor ne réagit plus aux lampes du jeu ; `--ao` garde l'éclairage normal et n'ajoute que les ombres de contact
+- Le décor doit rester immobile. Une seule image de lumière par fichier : couper un grand monde en plusieurs .glb
+
+## Textures KTX2
+```js
+import { createKTX2Loader } from '@kit/ktx2.js';
+const loader = createGLTFLoader(null, { ktx2: createKTX2Loader(three.renderer) });
+```
+Fichiers créés par `npm run optimiser -- <fichier.glb> --ktx2` (demande KTX-Software, gratuit).
 
 ## Divers
 - `store.get(k, défaut)`, `store.set(k, v)`, `store.best('best', score)` → true si record

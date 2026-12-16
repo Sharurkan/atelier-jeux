@@ -1,9 +1,9 @@
 // Gabarit 3D : petit jeu démo "boule qui ramasse des gemmes dans la forêt".
 // Remplacer la logique, garder la structure : TUNING, LOOKS, game.mode, startGame, state().
 import {
-  startGame, createUI, input, juice, sfx, rng, params, pickLook, palettes, applyPalette, store, damp,
+  startGame, createUI, input, juice, sfx, rng, params, pickLook, palettes, applyPalette, store, damp, createQuality,
 } from '@kit/index.js';
-import { THREE, createThree, createParticles3D } from '@kit/three.js';
+import { THREE, createThree, createParticles3D, createFinish } from '@kit/three.js';
 import '@kit/ui.css';
 import meta from './game.json';
 
@@ -14,22 +14,24 @@ const TUNING = {
   gemCount: 8,
   roundTime: 40,
   worldRadius: 40,
-  treeCount: 140,
+  treeCount: 140, // les arbres du tour sont moins nombreux sur tablette (quality.density)
   cameraHeight: 13,
   cameraDistance: 11,
 };
 
 // ---------- Variantes visuelles (?look=xxx) ----------
 const LOOKS = {
-  foret: { palette: palettes.forest, sky: '#a9d6e5', ground: '#7fb069', trunk: '#7a5230', leaves: '#3f7d4e' },
-  desert: { palette: palettes.desert, sky: '#f6d6a8', ground: '#e2b97f', trunk: '#8a5a3b', leaves: '#5c9e6e' },
-  neon: { palette: palettes.neon, sky: '#14112e', ground: '#231d4d', trunk: '#3b2f7a', leaves: '#b967ff' },
+  foret: { palette: palettes.forest, sky: '#a9d6e5', ground: '#7fb069', trunk: '#7a5230', leaves: '#3f7d4e', finish: 'jouet' },
+  desert: { palette: palettes.desert, sky: '#f6d6a8', ground: '#e2b97f', trunk: '#8a5a3b', leaves: '#5c9e6e', finish: 'doux' },
+  neon: { palette: palettes.neon, sky: '#14112e', ground: '#231d4d', trunk: '#3b2f7a', leaves: '#b967ff', finish: 'nuit' },
 };
 const LOOK = pickLook(LOOKS);
 const PAL = applyPalette(LOOK.palette);
 
 // ---------- Mise en place ----------
-const three = createThree({ background: LOOK.sky, fog: [25, 75] });
+const quality = createQuality(); // Ultra, Haute ou Tablette, selon l'appareil (?qualite=tablette pour essayer)
+const three = createThree({ background: LOOK.sky, fog: [25, 75], quality });
+createFinish(three, { look: LOOK.finish }); // couleurs et vignette : voir FINISH_LOOKS dans kit/finish.js
 const { scene, camera } = three;
 const ui = createUI();
 const particles = createParticles3D(scene);
@@ -39,6 +41,10 @@ input.bindPointer(three.renderer.domElement);
 const UP = new THREE.Vector3(0, 1, 0);
 const tmpV = new THREE.Vector3();
 const camTarget = new THREE.Vector3();
+
+// Décor fait dans Blender : `npm run lumiere -- decor.glb games/<slug>/assets/decor.glb` peint les ombres douces dessus, puis
+//   const { scene: decor } = await createGLTFLoader().loadAsync(new URL('./assets/decor.glb', import.meta.url).href);
+//   scene.add(applyBaked(decor));  // et createBlobShadows(scene) pour l'ombre des objets qui bougent
 
 // Sol
 const ground = new THREE.Mesh(
@@ -59,6 +65,7 @@ const trees = [];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
+  let n = 0;
   for (let i = 0; i < TUNING.treeCount; i++) {
     const a = rng.range(0, Math.PI * 2);
     // 1/3 dans l'aire de jeu (obstacles), le reste autour (décor) : la caméra reste dégagée.
@@ -68,10 +75,13 @@ const trees = [];
     const k = rng.range(0.7, 1.5);
     q.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
     m.compose(tmpV.set(x, 0, z), q, s.set(k, k, k));
-    trunks.setMatrixAt(i, m);
-    leaves.setMatrixAt(i, m);
+    // obstacles toujours là (la partie reste la même partout) ; arbres du tour allégés selon la qualité
+    if (i % 3 && (i * 0.618) % 1 > quality.density) continue;
+    trunks.setMatrixAt(n, m);
+    leaves.setMatrixAt(n++, m);
     trees.push({ x, z, r: 0.45 * k });
   }
+  trunks.count = leaves.count = n;
   trunks.castShadow = leaves.castShadow = true;
   trunks.computeBoundingSphere();
   leaves.computeBoundingSphere();
@@ -259,4 +269,5 @@ ui.show({
   button: 'Jouer',
   onClick: start,
 });
+quality.mountPicker(document.querySelector('.overlay .panel'));
 if (params.test && params.get('screen') !== 'title') start();

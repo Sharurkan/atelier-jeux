@@ -2,3 +2,4 @@ node_modules/
 dist/
 .snaps/
 games/petit-train/outils/brut/
+games/trajet-voiture/outils/brut/
