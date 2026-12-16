@@ -25,9 +25,10 @@ export const son = {
     tone({ type: 'sine', freq: 659, dur: 0.6, vol: 0.12, delay: 0.16 });
   },
   voix(qui) {
-    const f = { pipoute: 620, loup: 230, lune: 920 }[qui];
+    const f = { pipoute: 620, loup: 230, lune: 920, blanche: 780 }[qui];
     tone({ type: qui === 'loup' ? 'triangle' : 'sine', freq: f, to: f * 1.12, dur: 0.07, vol: 0.08, vary: 0.12 });
   },
+  filante: () => arpege([8, 7, 5, 7, 8], 0.07, { type: 'sine', dur: 0.4, vol: 0.07 }),
   page: () => tone({ type: 'sine', freq: 500, dur: 0.06, vol: 0.1 }),
   lune: () => arpege([0, 2, 4, 5, 7, 8], 0.17, { type: 'sine', dur: 1.6, vol: 0.14 }),
 };

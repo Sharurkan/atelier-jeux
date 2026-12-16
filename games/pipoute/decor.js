@@ -2,6 +2,9 @@
 // Pièces, sol, feuillage et objets sont peints une fois dans des images, puis copiés.
 import { createRng } from '@kit/index.js';
 import { P, accessoires } from './personnages.js';
+import { etage, tailleMonde } from './economie.js';
+import { monde } from './mondes.js';
+import { MURS_SUITE, MEUBLES_SUITE, OBJETS_SUITE, AIDES_SUITE } from './decor-suite.js';
 
 const { rond, lisse, peindre, remplir, ombrer, ligne, champignon, fiole, etoile, panier } = accessoires;
 export const ET = 190;          // hauteur d'un étage
@@ -18,7 +21,7 @@ export function image(w, h, dessin, net = NET) {
   dessin(x);
   return { c, w, h };
 }
-const boite = (c, x, y, w, h, r, fond, trait = P.encre, lw = 3) => {
+export const boite = (c, x, y, w, h, r, fond, trait = P.encre, lw = 3) => {
   const p = new Path2D();
   p.roundRect(x, y, w, h, r);
   peindre(c, p, fond, trait, lw);
@@ -26,7 +29,17 @@ const boite = (c, x, y, w, h, r, fond, trait = P.encre, lw = 3) => {
 };
 
 // ---------- Lune ----------
-export function lune(c, x, y, r, t = 0, visage = 0) {
+const DECOS = {
+  noeud: (c) => { for (const k of [-1, 1]) peindre(c, lisse([[0, -92, 1], [k * 34, -116], [k * 36, -74]]), P.rose, P.encre, 5); peindre(c, rond(0, -93, 9), '#b04a5e', P.encre, 5); },
+  fleur: (c) => { for (let i = 0; i < 5; i++) peindre(c, rond(52 + Math.cos(i * 1.2566) * 14, -76 + Math.sin(i * 1.2566) * 14, 11), '#fffaf0', P.encre, 4); remplir(c, rond(52, -76, 10), P.miel); },
+  bonnet: (c) => { peindre(c, lisse([[-66, -72, 1], [-30, -128], [34, -146], [72, -112, 1], [50, -108], [66, -72, 1], [0, -92]]), P.canard, P.encre, 5); peindre(c, rond(74, -108, 14), P.creme, P.encre, 5); peindre(c, lisse([[-70, -66], [0, -90], [70, -66], [66, -54], [0, -76], [-66, -54]]), P.creme, P.encre, 5); },
+  couronne: (c) => { peindre(c, lisse([[-38, -86, 1], [-46, -128, 1], [-20, -108, 1], [0, -138, 1], [20, -108, 1], [46, -128, 1], [38, -86, 1], [0, -94]]), P.miel, P.encre, 5); for (const x of [-22, 0, 22]) remplir(c, rond(x, -101, 5), P.rose); },
+  etoile: (c) => { etoile(c, 56, -78, 24, P.miel, 0.3, 5); },
+  halo: (c) => { c.lineWidth = 5; c.strokeStyle = '#d6b0f0'; c.stroke(rond(0, 0, 100)); },
+};
+/** style : le monde de la lune ({ lune: [couleur, cratères], deco }). */
+export function lune(c, x, y, r, t = 0, visage = 0, style = null) {
+  const [robe, crateres] = style?.lune ?? ['#fff3dc', '#f3dfba'];
   c.save();
   c.translate(x, y);
   const h = c.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 2.1);
@@ -35,19 +48,21 @@ export function lune(c, x, y, r, t = 0, visage = 0) {
   c.fillStyle = h;
   c.fillRect(-r * 2.1, -r * 2.1, r * 4.2, r * 4.2);
   c.scale(r / 100, r / 100);
-  remplir(c, rond(0, 0, 100), P.creme);
-  for (const [a, b, q] of [[-52, -48, 15], [48, -58, 11], [66, 30, 17], [-64, 34, 10], [8, -76, 7], [20, 74, 12]]) remplir(c, rond(a, b, q), '#f3dfba');
+  remplir(c, rond(0, 0, 100), robe);
+  for (const [a, b, q] of [[-52, -48, 15], [48, -58, 11], [66, 30, 17], [-64, 34, 10], [8, -76, 7], [20, 74, 12]]) remplir(c, rond(a, b, q), crateres);
   if (visage > 0) {
     c.globalAlpha = visage;
+    const oeil = style?.deco === 'halo' ? P.creme : P.encre; // visage clair sur la lune sombre
     const cli = (t % 4.1) < 0.15;
     for (const k of [-1, 1]) {
-      if (cli) ligne(c, [[k * 26 - 8, 0], [k * 26, 5], [k * 26 + 8, 0]], P.encre, 5);
-      else { remplir(c, rond(k * 26, 0, 7, 10), P.encre); remplir(c, rond(k * 26 - 2, -4, 2.6, 3.4), '#ffffff'); }
+      if (cli) ligne(c, [[k * 26 - 8, 0], [k * 26, 5], [k * 26 + 8, 0]], oeil, 5);
+      else { remplir(c, rond(k * 26, 0, 7, 10), oeil); remplir(c, rond(k * 26 - 2, -4, 2.6, 3.4), '#ffffff'); }
       c.globalAlpha = visage * 0.6;
       remplir(c, rond(k * 44, 18, 11, 7), P.rose);
       c.globalAlpha = visage;
     }
-    ligne(c, [[-11, 17], [0, 26], [11, 17]], P.encre, 5);
+    ligne(c, [[-11, 17], [0, 26], [11, 17]], oeil, 5);
+    if (style?.deco) DECOS[style.deco](c);
   }
   c.restore();
 }
@@ -61,10 +76,15 @@ const CIELS = [
 ];
 const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
 const ASTRES = (() => { const r = createRng(11); return Array.from({ length: 110 }, () => [r.range(0, 960), r.range(0, 900), r.range(0.6, 2), r.range(0, 6)]); })();
+/** pos : monde + fraction montée. Chaque monde a son ciel, on glisse doucement de l'un à l'autre. */
+function etapes(pos) {
+  if (pos < 1) { let i = 0; while (i < CIELS.length - 2 && pos > CIELS[i + 1][0]) i++; return [CIELS[i], CIELS[i + 1]]; }
+  const m = Math.floor(pos), avant = m === 1 ? CIELS.at(-1) : [m, ...monde(m - 1).ciel];
+  const ici = monde(m).ciel;
+  return pos < m + 0.12 ? [[m, ...avant.slice(1)], [m + 0.12, ...ici]] : [[m + 0.12, ...ici], [m + 1, ...ici]];
+}
 export function ciel(c, W, H, alt, cam, t) {
-  let i = 0;
-  while (i < CIELS.length - 2 && alt > CIELS[i + 1][0]) i++;
-  const A = CIELS[i], B = CIELS[i + 1];
+  const [A, B] = etapes(alt);
   const k = Math.max(0, Math.min(1, (alt - A[0]) / (B[0] - A[0])));
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, mix(A[1], B[1], k));
@@ -118,7 +138,7 @@ export const imageRacines = () => image(960, 90, (c) => {
 });
 
 // ---------- Pièces ----------
-const MURS = [['#c98d5c', '#a96f47'], ['#8c5f5a', '#6e4648'], ['#8fb59a', '#6b957f'], ['#4a5c86', '#374569'], ['#a97350', '#845540'], ['#a9c2dc', '#85a3c6'], ['#3f4a80', '#2e3765'], ['#5a6aa6', '#434f8a']];
+const MURS = [['#c98d5c', '#a96f47'], ['#8c5f5a', '#6e4648'], ['#8fb59a', '#6b957f'], ['#4a5c86', '#374569'], ['#a97350', '#845540'], ['#a9c2dc', '#85a3c6'], ['#3f4a80', '#2e3765'], ['#5a6aa6', '#434f8a'], ...MURS_SUITE];
 
 function ecorce(c) {
   for (const k of [-1, 1]) {
@@ -131,26 +151,26 @@ function ecorce(c) {
     });
   }
 }
-function fenetre(c, x, y, r, taille, ciel1) {
+function fenetre(c, x, y, r, taille, ciel1, M) {
   peindre(c, rond(x, y, r + 5), P.bois);
   c.save();
   c.clip(rond(x, y, r));
   c.fillStyle = ciel1;
   c.fillRect(x - r, y - r, r * 2, r * 2);
   for (const [a, b] of [[-0.6, -0.4], [0.5, -0.6], [-0.3, 0.5], [0.65, 0.4]]) remplir(c, rond(x + a * r, y + b * r, 1.5), P.creme);
-  lune(c, x + r * 0.12, y - r * 0.05, taille);
+  lune(c, x + r * 0.12, y - r * 0.05, taille, 0, 0, M);
   c.restore();
   c.lineWidth = 3; c.strokeStyle = P.encre; c.stroke(rond(x, y, r));
 }
-function pot(c, x, y, s, plante) {
+export function pot(c, x, y, s, plante) {
   c.save(); c.translate(x, y); c.scale(s, s);
   plante?.(c);
   ombrer(c, lisse([[-17, -24, 1], [17, -24, 1], [12, 0, 1], [-12, 0, 1]]), P.mielFonce, () => { c.fillStyle = P.bois; c.fillRect(5, -30, 20, 40); });
   boite(c, -20, -30, 40, 9, 3, P.miel);
   c.restore();
 }
-const feuilles = (c) => { for (const a of [-0.8, -0.35, 0.1, 0.55, 0.95]) { c.save(); c.translate(0, -28); c.rotate(a); peindre(c, lisse([[0, 0, 1], [-8, -20], [0, -42, 1], [8, -20]]), P.mousse); c.restore(); } };
-function etagere(c, x, y, w) { boite(c, x, y, w, 8, 3, P.bois); }
+export const feuilles = (c) => { for (const a of [-0.8, -0.35, 0.1, 0.55, 0.95]) { c.save(); c.translate(0, -28); c.rotate(a); peindre(c, lisse([[0, 0, 1], [-8, -20], [0, -42, 1], [8, -20]]), P.mousse); c.restore(); } };
+export function etagere(c, x, y, w) { boite(c, x, y, w, 8, 3, P.bois); }
 function livres(c, x, y, w, graine) {
   const r = createRng(graine);
   const tons = [P.canard, P.rose, P.miel, P.creme, P.canardPale, '#b04a5e', P.mousse];
@@ -223,16 +243,21 @@ const MEUBLES = [
     ligne(c, [[76, 10], [220, 40], [380, 18], [540, 40], [684, 10]], P.encre, 3);
     for (const [x, y] of [[150, 40], [270, 44], [490, 44], [610, 38]]) { const g = c.createRadialGradient(x, y, 2, x, y, 34); g.addColorStop(0, 'rgba(255,231,160,0.8)'); g.addColorStop(1, 'rgba(255,231,160,0)'); c.fillStyle = g; c.fillRect(x - 34, y - 34, 68, 68); peindre(c, rond(x, y, 11, 13), P.miel); }
   },
+  ...MEUBLES_SUITE,
 ];
+const rvb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+/** i : numéro de l'étage, aussi haut qu'on veut. */
 export const imagePiece = (i) => image(760, ET, (c) => {
-  const [a, b] = MURS[i];
+  const { type, monde: m, rang } = etage(i), M = monde(m), part = rang / tailleMonde(m);
+  // Au-delà du 2e monde, les pièces reviennent avec la lumière du monde où l'on est.
+  const [a, b] = m < 2 ? MURS[type] : MURS[type].map((k, j) => mix(rvb(k), rvb(M.mur).map((v) => v * (j ? 0.72 : 1)), 0.5));
   const g = c.createLinearGradient(0, 0, 0, HAUT);
   g.addColorStop(0, b); g.addColorStop(1, a);
   c.fillStyle = g;
   c.fillRect(70, 0, 620, HAUT);
-  if (i < 6) { c.globalAlpha = 0.1; c.fillStyle = P.encre; for (let x = 96; x < 690; x += 46) c.fillRect(x, 0, 3, HAUT); c.globalAlpha = 1; }
-  fenetre(c, 380, 58, i === 7 ? 50 : 42, 11 + i * 4.4, i < 3 ? '#35557a' : '#20285a');
-  MEUBLES[i](c);
+  if (![6, 7, 11, 12, 15].includes(type)) { c.globalAlpha = 0.1; c.fillStyle = P.encre; for (let x = 96; x < 690; x += 46) c.fillRect(x, 0, 3, HAUT); c.globalAlpha = 1; }
+  fenetre(c, 380, 58, type === 7 ? 50 : 42, 11 + part * 35, m ? mix(M.ciel[0], M.ciel[1], 0.5) : i < 3 ? '#35557a' : '#20285a', M);
+  MEUBLES[type](c);
   c.globalAlpha = 0.22; c.fillStyle = P.encre; c.fillRect(70, 0, 620, 9); c.globalAlpha = 1; // ombre du plafond
   boite(c, 66, HAUT, 628, 16, 2, P.bois);
   for (let x = 120; x < 690; x += 94) ligne(c, [[x, HAUT + 3], [x, HAUT + 13]], P.boisFonce, 2.5);
@@ -240,13 +265,6 @@ export const imagePiece = (i) => image(760, ET, (c) => {
 });
 
 // ---------- Feuillage (couleur selon la lune en cours) ----------
-export const SAISONS = [
-  { nom: 'Printemps', base: '#6fa86a', ombre: '#447a5c', clair: '#a4cf80' },
-  { nom: 'Automne', base: '#e08a3c', ombre: '#a9502c', clair: '#f7bb4f' },
-  { nom: 'Cerisier', base: '#f0a0b4', ombre: '#c06a8c', clair: '#ffd3da' },
-  { nom: 'Givre', base: '#9cc7dc', ombre: '#6590b8', clair: '#e2f4fa' },
-  { nom: 'Doré', base: '#f0c04c', ombre: '#c48a30', clair: '#ffe9a0' },
-];
 export const CIME_BAS = 250;
 export const imageCime = (s) => image(960, 300, (c) => {
   const q = [[120, 210, 50], [180, 160, 62], [270, 120, 66], [370, 96, 72], [480, 84, 76], [590, 96, 72], [690, 120, 66], [780, 160, 62], [840, 210, 50], [170, 226, 46], [790, 226, 46]];
@@ -268,7 +286,7 @@ export const imageBranche = (s) => image(120, 80, (c) => {
 });
 
 // ---------- Objets à cueillir (dessinés centrés, rayon ~16) ----------
-const halo = (c, r, couleur) => { const g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, couleur); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); };
+export const halo = (c, r, couleur) => { const g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, couleur); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); };
 const OBJETS = {
   champignon: (c) => { halo(c, 28, 'rgba(255,220,160,0.7)'); champignon(c, 0, 15, 1.15, P.rose); },
   bulle: (c) => { halo(c, 28, 'rgba(168,240,208,0.8)'); c.globalAlpha = 0.85; peindre(c, rond(0, 0, 15), P.lueur); c.globalAlpha = 1; remplir(c, rond(-5, -6, 4.5, 3.4, -0.6), '#ffffff'); ligne(c, [[3, 9], [9, 5], [10, -1]], '#ffffff', 2.4); },
@@ -278,11 +296,26 @@ const OBJETS = {
   nuage: (c) => { halo(c, 30, 'rgba(255,255,255,0.8)'); const q = [[-11, 4, 9], [0, -4, 12], [11, 4, 9], [0, 6, 9]]; for (const [x, y, r] of q) peindre(c, rond(x, y, r), null, P.encre, 5); for (const [x, y, r] of q) remplir(c, rond(x, y, r), '#ffffff'); for (const k of [-1, 1]) { remplir(c, rond(k * 4, 1, 1.6, 2.2), P.encre); remplir(c, rond(k * 8, 5, 2.6, 1.6), P.rose); } },
   etoile: (c) => { halo(c, 32, 'rgba(255,225,120,0.95)'); etoile(c, 0, 0, 15, P.miel, 0.15); remplir(c, rond(-4, 0, 1.6, 2.2), P.encre); remplir(c, rond(4, 0, 1.6, 2.2), P.encre); },
   poussiere: (c) => { halo(c, 32, 'rgba(255,243,220,1)'); peindre(c, lisse([[0, -17, 1], [5, -5], [14, 0, 1], [5, 5], [0, 17, 1], [-5, 5], [-14, 0, 1], [-5, -5]]), '#fffaf0'); remplir(c, rond(0, 0, 4), P.canardPale); },
+  ...OBJETS_SUITE,
 };
-export const imageObjet = (nom) => image(68, 68, (c) => { c.translate(34, 34); OBJETS[nom](c); }, 2.5);
+/** rare : 0 normal, 1 argenté, 2 doré, 3 arc-en-ciel. */
+export const imageObjet = (nom, rare = 0) => image(68, 68, (c) => {
+  if (!rare) { c.translate(34, 34); OBJETS[nom](c); return; }
+  const im = image(68, 68, (x) => {
+    x.translate(34, 34); OBJETS[nom](x);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    const g = x.createLinearGradient(30, 30, 140, 140);
+    const tons = [null, ['#ffffff', '#a9b8cc', '#eef4fb'], ['#fff2b0', '#f0a818', '#ffe27a'], ['#ff8fa8', '#ffd76a', '#8ff0b4', '#7fc4ff', '#cf9cf6']][rare];
+    tons.forEach((k, i) => g.addColorStop(i / (tons.length - 1), k));
+    x.globalAlpha = 0.62; x.fillStyle = g; x.fillRect(0, 0, 170, 170);
+  }, 2.5);
+  c.drawImage(im.c, 0, 0, 68, 68);
+  for (const [x, y, q] of [[13, 14, 6], [55, 20, 4.5], [50, 54, 5.5]]) remplir(c, lisse([[x, y - q, 1], [x + q * 0.25, y - q * 0.25], [x + q, y, 1], [x + q * 0.25, y + q * 0.25], [x, y + q, 1], [x - q * 0.25, y + q * 0.25], [x - q, y, 1], [x - q * 0.25, y - q * 0.25]]), '#ffffff');
+}, 2.5);
 
 // ---------- Aides : objets enchantés avec un petit visage ----------
-function frimousse(c, x, y, s = 1) {
+export function frimousse(c, x, y, s = 1) {
   for (const k of [-1, 1]) { remplir(c, rond(x + k * 5 * s, y, 1.9 * s, 2.6 * s), P.encre); c.globalAlpha = 0.6; remplir(c, rond(x + k * 9 * s, y + 4 * s, 2.8 * s, 1.8 * s), P.rose); c.globalAlpha = 1; }
   ligne(c, [[x - 3 * s, y + 4 * s], [x, y + 6 * s], [x + 3 * s, y + 4 * s]], P.encre, 2 * s);
 }
@@ -295,5 +328,7 @@ const AIDES = [
   (c) => { ligne(c, [[0, -4], [0, 22], [5, 25], [9, 21]], P.encre, 7); ligne(c, [[0, -4], [0, 22], [5, 25], [9, 21]], P.bois, 3); ombrer(c, lisse([[-24, 2, 1], [-18, -16], [0, -24], [18, -16], [24, 2, 1], [12, -2], [0, 2, 1], [-12, -2]]), P.rose, () => { remplir(c, rond(0, -8, 7, 20), P.creme); }); frimousse(c, 0, -10, 0.9); },
   (c) => { c.rotate(-0.4); boite(c, -20, -9, 26, 18, 4, P.canard); boite(c, 4, -12, 16, 24, 4, P.miel); boite(c, -27, -6, 8, 12, 3, P.mielFonce); frimousse(c, -7, -1, 0.85); },
   (c) => { halo(c, 30, 'rgba(255,255,255,0.6)'); c.rotate(0.5); ombrer(c, lisse([[0, 26, 1], [-11, 8], [-10, -12], [2, -28, 1], [11, -10], [10, 8]]), '#fffaf0', () => ligne(c, [[0, 26], [1, 0], [2, -24]], P.argentFonce, 2)); frimousse(c, 0, -2, 0.9); },
+  ...AIDES_SUITE,
 ];
+/** type : sorte de pièce. */
 export const imageAide = (i) => image(76, 76, (c) => { c.translate(38, 38); AIDES[i](c); }, 2.5);

@@ -1,33 +1,40 @@
-// Simule une partie pour régler le rythme : node games/pipoute/outils/rythme.mjs [lunes]
-import { ECO, ETAGES, prixNiveau, prixLune, gainObjet, parSeconde, nouvelEtage, nombre } from '../economie.js';
-const lunes = +(process.argv[2] ?? 0);
-for (const [nom, main] of [['actif', 0.7], ['tranquille', 0.3]]) {
+// Simule un long voyage pour régler le rythme : node games/pipoute/outils/rythme.mjs [lunes]
+// Joueuse qui achète au mieux, fait environ un vœu par minute et améliore « La Grande Lune » et « La Main douce ».
+globalThis.location = { search: '', pathname: '' }; // le kit attend un navigateur
+const { ECO, debutMonde, etage, prixNiveau, prixLune, gainObjet, recolteAide, parSeconde, nouvelEtage, nombre, CONSTELLATIONS, prixConstellation } = await import('../economie.js');
+const but = +(process.argv[2] ?? 16);
+for (const [nom, main, voeux] of [['active', 0.8, 1], ['tranquille', 0.3, 0.4]]) {
   const e = [nouvelEtage()];
-  let or = 0, t = 0, dernier = 0, achats = 0;
+  const ciel = { lune: 0, main: 0 };
+  let or = 0, t = 0, dernier = 0, lunes = 0, pous = 0, long = 0, dernierEtage = 0;
   const lignes = [];
-  while (t < 6 * 3600) {
+  while (t < 200 * 3600 && lunes < but) {
     t++;
-    const haut = e.length - 1;
-    or += parSeconde(e, lunes) + gainObjet(haut, e[haut].niveau, lunes) * (main + 1 / ECO.periodeLoup * 0.7);
-    for (let k = 0; k < 3; k++) {
-      const cible = e.length < ETAGES.length ? ETAGES[e.length].pousse : prixLune(lunes);
+    pous += (voeux * 3 * (1 + lunes * 0.35)) / 60;
+    for (const id of ['lune', 'main']) { const p = prixConstellation(CONSTELLATIONS.find((c) => c.id === id), ciel[id]); if (pous >= p) { pous -= p; ciel[id]++; } }
+    const mult = ECO.parLune ** lunes * 1.2 ** ciel.lune * (1 + Math.min(60, t / 1200) * ECO.album) * (1 + ECO.oracle * (lunes + Math.min(30, Math.sqrt(2 * voeux * t / 60))));
+    const haut = e.length - 1, mainK = main * (1 + ciel.main * 0.5) * 1.5; // 1,5 : rares et étoiles filantes
+    or += parSeconde(e, mult) + gainObjet(haut, e[haut].niveau, mult) * (mainK + 0.3);
+    for (let k = 0; k < 12; k++) {
+      const lune = e.length === debutMonde(lunes + 1);
+      const cible = lune ? prixLune(lunes) : etage(e.length).pousse;
       if (or >= cible) {
         or -= cible;
-        lignes.push(`${((t - dernier) / 60).toFixed(1)}`);
-        dernier = t;
-        if (e.length === ETAGES.length) { console.log(`${nom} : total ${(t / 60).toFixed(0)} min, achats ${achats}, étapes (min) ${lignes.join(' ')}, niveaux ${e.map((x) => x.niveau)}, ${nombre(parSeconde(e, lunes))}/s`); t = 1e9; break; }
+        long = Math.max(long, t - dernierEtage); dernierEtage = t;
+        if (lune) { lignes.push(`${((t - dernier) / 60).toFixed(0)}(max ${(long / 60).toFixed(0)})`); dernier = t; long = 0; lunes++; break; }
         e.push(nouvelEtage());
         continue;
       }
-      // meilleur achat : temps de retour le plus court, s'il se rembourse avant l'étape
       let best = null;
-      e.forEach((x, i) => {
-        const taux = (x.aide ? 1 / ECO.periodeAide : 0) + (i === haut ? main + 0.3 : 0);
-        const p = prixNiveau(i, x.niveau), g = (gainObjet(i, x.niveau + 1, lunes) - gainObjet(i, x.niveau, lunes)) * taux;
+      for (let i = Math.max(0, haut - 9); i < e.length; i++) {
+        const x = e[i], taux = (x.aide ? 1 / ECO.periodeAide : 0) + (i === haut ? mainK + 0.3 : 0);
+        const p = prixNiveau(i, x.niveau), g = (gainObjet(i, x.niveau + 1, mult) - gainObjet(i, x.niveau, mult)) * taux;
         if (g && (!best || p / g < best.r)) best = { r: p / g, p, f: () => x.niveau++ };
-        if (!x.aide) { const ga = gainObjet(i, x.niveau, lunes) / ECO.periodeAide, pa = ETAGES[i].aide; if (!best || pa / ga < best.r) best = { r: pa / ga, p: pa, f: () => { x.aide = true; } }; }
-      });
-      if (best && or >= best.p && best.r < 400) { or -= best.p; best.f(); achats++; } else break;
+        if (!x.aide) { const pa = etage(i).aide, r = pa / recolteAide(i, { niveau: x.niveau, aide: true }, mult); if (!best || r < best.r) best = { r, p: pa, f: () => { x.aide = true; } }; }
+      }
+      if (best && or >= best.p && best.r < 400) { or -= best.p; best.f(); } else break;
     }
   }
+  console.log(`${nom} : ${lunes} lunes en ${(t / 3600).toFixed(1)} h, minutes par lune : ${lignes.join(' ')}`);
+  console.log(`   niveaux du haut ${e.slice(-8).map((x) => x.niveau)}, ciel ${JSON.stringify(ciel)}, ${nombre(or)}`);
 }

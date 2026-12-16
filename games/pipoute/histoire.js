@@ -7,11 +7,6 @@ export const PROLOGUE = [
   ['pipoute', 'Pas sans moi, mon loup. On y va ensemble !'],
   ['pipoute', 'J\'ai gardé une graine magique. Il lui faut juste un peu de lueur… et nous deux.'],
 ];
-export const PROLOGUE_SUITE = [
-  ['loup', 'Regarde. Une nouvelle lune est née cette nuit.'],
-  ['pipoute', 'Elle a l\'air bien seule, là-haut. On y va ensemble ?'],
-  ['loup', 'Toujours.'],
-];
 export const CHAPITRES = [
   [
     ['loup', 'Un arbre ! Et il y a déjà un potager dedans !'],
@@ -65,8 +60,7 @@ export const EPILOGUE = [
   ['loup', 'Promesse tenue.'],
   ['pipoute', 'Tu as décroché la lune pour moi.'],
   ['loup', 'Non. On l\'a décrochée ensemble.'],
-  ['lune', 'Une nouvelle lune naîtra bientôt. Elle aussi aura besoin d\'amis…'],
 ];
 // Petits mots quand on fait un câlin au loup.
 export const CALINS = ['Câlin !', 'On est une bonne équipe', 'Tout là-haut, avec toi', 'Encore un peu plus haut ?', 'Tu me tiens la patte ?', 'Plus près de la lune', 'Avec toi, pas de vertige', 'Promis, on y arrive'];
-export const NOMS = { pipoute: 'Pipoute', loup: 'Le loup', lune: 'La lune' };
+export const NOMS = { pipoute: 'Pipoute', loup: 'Le loup', lune: 'La lune', blanche: 'Blanche' };

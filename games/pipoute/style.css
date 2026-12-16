@@ -10,3 +10,66 @@
   .panel { max-width: 50vw; padding: 26px 34px; }
   .panel h1 { font-size: clamp(28px, 4.6vw, 60px); }
 }
+
+/* Le carnet : vœux, constellations, album, lunes. */
+.carnet { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(31, 43, 69, 0.55); touch-action: pan-y; }
+.carnet.cache { display: none; }
+.carnet-page { width: min(96vw, 860px); height: min(94vh, 620px); height: min(94dvh, 620px); display: flex; flex-direction: column; background: #fff3dc; color: #2b1e3a; border: 4px solid #2b1e3a; border-radius: 24px; overflow: hidden; }
+.carnet-barre { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #04484b; flex-wrap: wrap; }
+.carnet button { font: inherit; font-weight: 800; border: 0; border-radius: 14px; min-height: 44px; padding: 6px 14px; color: #2b1e3a; background: #f7bb4f; cursor: pointer; }
+.carnet button:disabled { background: #d9ccb8; color: #7d7183; }
+.carnet .onglet { position: relative; background: transparent; color: #fff3dc; }
+.carnet .onglet.actif { background: #fff3dc; color: #04484b; }
+.carnet .point { position: absolute; top: 4px; right: 4px; width: 11px; height: 11px; border-radius: 50%; background: #f28a9b; }
+.carnet .fermer { margin-left: 4px; }
+.carnet .discret { background: #e6d8c0; }
+.poussiere { font-weight: 800; color: #07686a; white-space: nowrap; }
+.poussiere::before { content: '✦ '; }
+.carnet-barre .poussiere { margin-left: auto; color: #a8f0d0; font-size: 19px; }
+.carnet-btn.achat::before { content: '✦ '; }
+.carnet-corps { flex: 1; overflow-y: auto; padding: 10px 14px 16px; overscroll-behavior: contain; }
+.carnet-note { margin: 4px 4px 12px; font-weight: 700; color: #5b4a66; }
+.carnet-ligne { display: flex; align-items: center; gap: 12px; padding: 9px 12px; margin-bottom: 8px; background: #fffaf0; border-radius: 16px; }
+.carnet-texte { flex: 1; display: grid; gap: 2px; }
+.carnet-texte b { font-size: 17px; }
+.carnet-texte em { font-style: normal; font-size: 14px; color: #07686a; }
+.jauge { height: 8px; border-radius: 4px; background: #e6d8c0; overflow: hidden; margin-top: 4px; }
+.jauge i { display: block; height: 100%; background: #07686a; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.album:not(.lunes) { grid-template-columns: repeat(8, 1fr); }
+.case { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 100px; padding: 5px 3px; text-align: center; background: #fffaf0; border-radius: 14px; font-size: 12px; font-weight: 700; line-height: 1.15; }
+.lunes .case { background: #2c3a60; color: #fff3dc; min-height: 118px; }
+.case em { font-style: normal; opacity: 0.75; font-weight: 600; }
+.case.vide { opacity: 0.6; }
+.album:not(.lunes) .case.vide canvas { filter: brightness(0); opacity: 0.3; }
+.mystere { flex: 1; display: grid; place-items: center; font-size: 30px; opacity: 0.35; }
+@media (max-width: 760px) { .album:not(.lunes) { grid-template-columns: repeat(4, 1fr); } .carnet button { padding: 6px 9px; } }
+
+/* L'oracle */
+.carnet-titre { margin: 14px 4px 8px; color: #04484b; font-size: 17px; }
+.carnet .appel { background: #f28a9b; animation: appel 1s ease-in-out infinite alternate; }
+@keyframes appel { to { transform: scale(1.06); } }
+.oracle { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.carnet .carte { background: none; padding: 0; border-radius: 10px; }
+.carnet .carte:disabled { background: none; }
+.carte canvas { display: block; width: 100%; aspect-ratio: 200 / 320; }
+.carte.cachee { opacity: 0.35; }
+.tirage { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 3vh 4vw; background: radial-gradient(circle, rgba(62, 46, 110, 0.95), rgba(20, 16, 46, 0.97)); color: #fff3dc; }
+.tirage.cache { display: none; }
+.consigne { margin: 0; font-size: clamp(17px, 2.8vw, 26px); font-weight: 800; text-align: center; }
+.rang { display: flex; gap: 4vw; }
+.dos { background: none; border: 0; padding: 0; cursor: pointer; animation: flotte 2.4s ease-in-out calc(var(--i) * -0.8s) infinite alternate; transition: opacity 0.5s, scale 0.5s; }
+.dos canvas { display: block; height: min(56vh, 42vw); width: auto; aspect-ratio: 200 / 320; }
+@keyframes flotte { from { transform: translateY(6px) rotate(-1.5deg); } to { transform: translateY(-8px) rotate(1.5deg); } }
+.choisi .dos { opacity: 0; }
+.choisi .dos.elue { opacity: 1; scale: 1.12; }
+.lecture { display: flex; align-items: center; gap: 4vw; max-width: 900px; }
+.grande { height: min(84vh, 560px); width: auto; aspect-ratio: 200 / 320; }
+.retournee { animation: retourne 0.6s ease-out; }
+@keyframes retourne { from { transform: rotateY(90deg) scale(1.08); } to { transform: none; } }
+.lecture-texte { flex: 1; min-width: 0; }
+.lecture-texte em { font-style: normal; font-weight: 800; color: #a8f0d0; }
+.lecture-texte h2 { margin: 6px 0 10px; font-size: clamp(26px, 4.4vw, 44px); color: #f7bb4f; }
+.lecture-texte p { margin: 0 0 22px; font-size: clamp(17px, 2.6vw, 25px); line-height: 1.4; }
+.tirage .carnet-btn { font: inherit; font-weight: 800; font-size: 18px; border: 0; border-radius: 16px; min-height: 50px; padding: 8px 22px; background: #f7bb4f; color: #2b1e3a; cursor: pointer; }
+@media (max-aspect-ratio: 1/1) { .lecture { flex-direction: column; text-align: center; } .grande { height: min(50vh, 480px); } .dos canvas { height: 40vw; } }

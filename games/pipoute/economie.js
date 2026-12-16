@@ -1,48 +1,163 @@
-// Règles et nombres du jeu, sans dessin : lus par main.js et par le réglage du rythme.
+// Règles et nombres du jeu, sans dessin : lus par partie.js, main.js et le réglage du rythme.
+import { createRng } from '../../kit/rng.js'; // (rythme.mjs le charge aussi, hors navigateur)
+
 export const ECO = {
+  lunes: 14,            // les sœurs à retrouver ; ensuite, des bébés lunes sans fin
+  etagesMonde: [8, 21], // 8 étages pour la première lune, un de plus à chaque lune, 21 au plus
   pousseObjet: 0.85,    // un objet apparaît toutes les N secondes par étage
   maxObjets: 7,
   periodeAide: 2.6,     // une aide cueille un objet toutes les N secondes
   periodeLoup: 2.2,     // le loup, à l'étage où se trouvent les deux
   croissanceNiveau: 1.16,
-  paliers: [10, 25, 50, 100, 150, 200], // récolte doublée à chaque palier
+  paliers: [10, 25, 50, 100, 150, 200], // récolte doublée à chaque palier, puis tous les 50 niveaux
+  parLune: 2,           // chaque lune décrochée double toutes les récoltes
   calin: { gain: 2, duree: 15, recharge: 45 },
   absenceMax: 8 * 3600, // secondes de récolte pendant l'absence
   absencePart: 0.15,    // à petite vitesse, pour ne pas sauter des chapitres
+  // D'un étage au suivant, après le premier monde
+  suite: 4.4,           // valeur des objets
+  forceAttendue: 2.4,   // les prix suivent la force de la joueuse (constellations, album) : (lunes) ** forceAttendue
+  longueur: [1, 1.1],   // prix des étages : de plus en plus longs, à chaque lune
+  prixLune: 5,          // en nombre de fois le prix du dernier étage du monde
+  gardienne: 0.01,      // les lunes décrochées améliorent leurs étages si ça coûte moins que cette part de la bourse
+  // Objets rares : une chance sur N, gain multiplié, poussières à la première trouvaille
+  rares: [null, { nom: 'argenté', chance: 45, gain: 10, poussieres: 2 }, { nom: 'doré', chance: 220, gain: 50, poussieres: 6 }, { nom: 'arc-en-ciel', chance: 1200, gain: 300, poussieres: 20 }],
+  album: 0.03,          // +3 % sur toutes les récoltes par case remplie
+  oracle: 0.02,         // +2 % sur toutes les récoltes par carte d'oracle
+  filante: [35, 60],    // secondes entre deux étoiles filantes
 };
 
-// valeur : lueurs par objet au niveau 1. pousse : prix pour faire pousser l'étage. aide : prix de l'aide.
-export const ETAGES = [
-  { id: 'potager', nom: 'Le potager', objet: 'champignon', aideNom: 'Panier', valeur: 1, niveau: 6, pousse: 0, aide: 30 },
-  { id: 'chaudron', nom: 'Le chaudron', objet: 'bulle', aideNom: 'Cuillère', valeur: 6, niveau: 50, pousse: 60, aide: 320 },
-  { id: 'serre', nom: 'La serre', objet: 'fleur', aideNom: 'Arrosoir', valeur: 34, niveau: 420, pousse: 900, aide: 3200 },
-  { id: 'lucioles', nom: 'Le salon des lucioles', objet: 'luciole', aideNom: 'Lanterne', valeur: 190, niveau: 3200, pousse: 9000, aide: 26000 },
-  { id: 'livres', nom: 'La bibliothèque', objet: 'page', aideNom: 'Hibou', valeur: 1050, niveau: 24000, pousse: 75000, aide: 210000 },
-  { id: 'nuages', nom: "L'atelier des nuages", objet: 'nuage', aideNom: 'Parapluie', valeur: 5800, niveau: 170000, pousse: 900000, aide: 2.2e6 },
-  { id: 'etoiles', nom: "L'observatoire", objet: 'etoile', aideNom: 'Longue-vue', valeur: 32000, niveau: 1.2e6, pousse: 1e7, aide: 2.4e7 },
-  { id: 'ponton', nom: 'Le ponton de lune', objet: 'poussiere', aideNom: 'Plume', valeur: 180000, niveau: 8.5e6, pousse: 9e7, aide: 2e8 },
+// Les 16 sortes de pièces. mouvement : façon dont l'objet bouge.
+export const PIECES = [
+  { id: 'potager', nom: 'Le potager', objet: 'champignon', un: 'champignon', des: 'champignons', aideNom: 'Panier' },
+  { id: 'chaudron', nom: 'Le chaudron', objet: 'bulle', un: 'bulle', des: 'bulles', aideNom: 'Cuillère', f: true },
+  { id: 'serre', nom: 'La serre', objet: 'fleur', un: 'fleur', des: 'fleurs', aideNom: 'Arrosoir', f: true },
+  { id: 'lucioles', nom: 'Le salon des lucioles', objet: 'luciole', un: 'luciole', des: 'lucioles', aideNom: 'Lanterne', f: true },
+  { id: 'livres', nom: 'La bibliothèque', objet: 'page', un: 'page', des: 'pages', aideNom: 'Hibou', f: true },
+  { id: 'nuages', nom: "L'atelier des nuages", objet: 'nuage', un: 'nuage', des: 'nuages', aideNom: 'Parapluie' },
+  { id: 'etoiles', nom: "L'observatoire", objet: 'etoile', un: 'étoile', des: 'étoiles', aideNom: 'Longue-vue', f: true },
+  { id: 'ponton', nom: 'Le ponton de lune', objet: 'poussiere', un: 'éclat de lune', des: 'éclats de lune', aideNom: 'Plume' },
+  { id: 'cuisine', nom: 'La cuisine', objet: 'biscuit', un: 'biscuit', des: 'biscuits', aideNom: 'Rouleau' },
+  { id: 'musique', nom: 'Le salon de musique', objet: 'note', un: 'note', des: 'notes', aideNom: 'Clochette', f: true },
+  { id: 'couture', nom: "L'atelier de laine", objet: 'pelote', un: 'pelote', des: 'pelotes', aideNom: 'Bobine', f: true },
+  { id: 'bassin', nom: 'Le bassin suspendu', objet: 'poisson', un: 'poisson-lune', des: 'poissons-lunes', aideNom: 'Épuisette' },
+  { id: 'cristaux', nom: 'La grotte de cristal', objet: 'cristal', un: 'cristal', des: 'cristaux', aideNom: 'Pioche' },
+  { id: 'ruche', nom: 'La ruche dorée', objet: 'goutte', un: 'goutte de miel', des: 'gouttes de miel', aideNom: 'Abeille', f: true },
+  { id: 'the', nom: 'Le salon de thé', objet: 'tasse', un: 'tasse', des: 'tasses', aideNom: 'Théière', f: true },
+  { id: 'reves', nom: 'La chambre des rêves', objet: 'reve', un: 'rêve', des: 'rêves', aideNom: 'Oreiller' },
 ];
-export const PRIX_LUNE = 1.2e9;
+
+// Premier monde, réglé à la main. valeur : lueurs par objet au niveau 1. pousse : prix de l'étage.
+const DEBUT = [
+  { valeur: 1, niveau: 6, pousse: 0, aide: 30 },
+  { valeur: 6, niveau: 50, pousse: 60, aide: 320 },
+  { valeur: 34, niveau: 420, pousse: 900, aide: 3200 },
+  { valeur: 190, niveau: 3200, pousse: 9000, aide: 26000 },
+  { valeur: 1050, niveau: 24000, pousse: 75000, aide: 210000 },
+  { valeur: 5800, niveau: 170000, pousse: 900000, aide: 2.2e6 },
+  { valeur: 32000, niveau: 1.2e6, pousse: 1e7, aide: 2.4e7 },
+  { valeur: 180000, niveau: 8.5e6, pousse: 9e7, aide: 2e8 },
+];
+// Départ de la suite (étage 9).
+const RELAIS = { valeur: 900000, niveau: 20, aide: 700, pousse: 4000 }; // prix : en nombre d'objets de base
+
+/** Nombre d'étages d'un monde, et numéro de son premier étage. */
+export const tailleMonde = (m) => Math.min(ECO.etagesMonde[1], ECO.etagesMonde[0] + m);
+const debuts = [0];
+export function debutMonde(m) {
+  while (debuts.length <= m) debuts.push(debuts.at(-1) + tailleMonde(debuts.length - 1));
+  return debuts[m];
+}
+export function mondeDe(i) { let m = 0; while (debutMonde(m + 1) <= i) m++; return m; }
+
+// Les mondes 1 et 2 montrent les 16 pièces dans l'ordre, les suivants les mélangent.
+const ordres = new Map();
+function ordre(monde) {
+  if (monde < 2) return null;
+  if (!ordres.has(monde)) ordres.set(monde, createRng(900 + monde).shuffle(PIECES.map((_, k) => k)));
+  return ordres.get(monde);
+}
+const fiches = [];
+/** Tout ce qu'il faut savoir d'un étage, quel que soit son numéro. */
+export function etage(i) {
+  if (fiches[i]) return fiches[i];
+  const monde = mondeDe(i), k = i - debutMonde(monde);
+  const type = monde < 2 ? i % PIECES.length : ordre(monde)[k % PIECES.length];
+  let nombres = DEBUT[i];
+  if (!nombres) {
+    // p : lunes décrochées, avec la fraction du monde en cours. force : récoltes attendues à ce moment.
+    const p = monde + k / tailleMonde(monde);
+    const valeur = RELAIS.valeur * ECO.suite ** (i - DEBUT.length);
+    const force = valeur * ECO.parLune ** (p - 1) * p ** ECO.forceAttendue;
+    nombres = { valeur, niveau: RELAIS.niveau * force, aide: RELAIS.aide * force, pousse: RELAIS.pousse * force * (ECO.longueur[0] + ECO.longueur[1] * (p - 1)) };
+  }
+  return (fiches[i] = { ...PIECES[type], type, monde, rang: k, ...nombres });
+}
 
 export const nouvelEtage = () => ({ niveau: 1, aide: false });
-export const multLunes = (lunes) => 1 + lunes;
-export const prixLune = (lunes) => PRIX_LUNE * 8 ** lunes;
-const paliersPasses = (n) => ECO.paliers.filter((p) => n >= p).length;
-export const prochainPalier = (n) => ECO.paliers.find((p) => p > n) ?? null;
-export const prixNiveau = (i, n) => Math.ceil(ETAGES[i].niveau * ECO.croissanceNiveau ** (n - 1));
-export const gainObjet = (i, n, lunes = 0) => ETAGES[i].valeur * n * 2 ** paliersPasses(n) * multLunes(lunes);
-export const periodeAide = (n) => ECO.periodeAide / (1 + 0.2 * paliersPasses(n));
-export function parSeconde(etages, lunes) {
+export const prixLune = (lunes) => (lunes === 0 ? 1.2e9 : etage(debutMonde(lunes + 1) - 1).pousse * ECO.prixLune);
+const DERNIER = ECO.paliers.at(-1);
+const paliersPasses = (n) => (n >= DERNIER ? ECO.paliers.length + Math.floor((n - DERNIER) / 50) : ECO.paliers.filter((p) => n >= p).length);
+export const prochainPalier = (n) => ECO.paliers.find((p) => p > n) ?? DERNIER + 50 * (Math.floor((n - DERNIER) / 50) + 1);
+export const prixNiveau = (i, n) => Math.ceil(etage(i).niveau * ECO.croissanceNiveau ** (n - 1));
+/** Lueurs par objet. mult : lunes, constellations et album réunis. */
+export const gainObjet = (i, n, mult = 1) => etage(i).valeur * n * 2 ** paliersPasses(n) * mult;
+export const periodeAide = (n) => ECO.periodeAide / (1 + 0.2 * Math.min(6, paliersPasses(n)));
+export const recolteAide = (i, e, mult) => (e.aide ? gainObjet(i, e.niveau, mult) / periodeAide(e.niveau) : 0);
+export function parSeconde(etages, mult) {
   let s = 0;
-  etages.forEach((e, i) => { if (e.aide) s += gainObjet(i, e.niveau, lunes) / periodeAide(e.niveau); });
+  for (let i = 0; i < etages.length; i++) s += recolteAide(i, etages[i], mult);
   return s;
 }
 
-const UNITES = ['', ' k', ' M', ' Md', ' Bn', ' Bd', ' Tn'];
+// ---------- Constellations : améliorations pour toujours, payées en poussières d'étoile ----------
+export const CONSTELLATIONS = [
+  { id: 'lune', nom: 'La Grande Lune', effet: (n) => `Toutes les récoltes x${(1.2 ** n).toFixed(2).replace('.', ',')}`, prix: 6, max: Infinity },
+  { id: 'main', nom: 'La Main douce', effet: (n) => `Récolte à la main +${n * 50} %`, prix: 4, max: Infinity },
+  { id: 'loup', nom: 'Le Grand Loup', effet: (n) => `Le loup cueille ${n * 20} % plus vite`, prix: 4, max: 10 },
+  { id: 'filet', nom: 'Le Filet', effet: (n) => `Cueille plus loin autour du doigt (+${n * 12} %)`, prix: 5, max: 6 },
+  { id: 'trefle', nom: 'Le Trèfle', effet: (n) => `Trésors rares +${n * 20} %`, prix: 6, max: 15 },
+  { id: 'comete', nom: 'La Comète', effet: (n) => `Étoiles filantes ${n * 10} % plus fréquentes`, prix: 5, max: 10 },
+  { id: 'coeur', nom: 'Le Cœur', effet: (n) => `Câlins : ${15 + n * 3} s, prêts plus vite`, prix: 5, max: 10 },
+  { id: 'echo', nom: "L'Écho", effet: (n) => `Les aides comptent pour les vœux (${n * 8} %)`, prix: 8, max: 10 },
+  { id: 'sommeil', nom: 'Le Sommeil', effet: (n) => `Récolte en ton absence : ${15 + n * 5} %`, prix: 6, max: 10 },
+];
+export const prixConstellation = (c, n) => Math.ceil(c.prix * 1.32 ** n);
+
+// ---------- Vœux des habitants de la forêt : il y en a toujours trois ----------
+export const HABITANTS = ['Noisette', 'Ronron', 'Ploc', 'Piquette', 'Coton', 'Hulotte'];
+/** Un nouveau vœu. etages : nombre d'étages de l'arbre. */
+export function creerVoeu(rng, etages, lunes, autres = []) {
+  const genre = rng.pick(['objet', 'objet', 'objet', 'objet', 'objet', 'serie', 'serie', 'filante', 'niveau', 'calin']);
+  const libre = HABITANTS.map((_, k) => k).filter((k) => !autres.some((v) => v.qui === k));
+  const v = { qui: rng.pick(libre), genre: !autres.some((a) => a.genre === 'objet') || autres.some((a) => a.genre === genre) ? 'objet' : genre, fait: 0, mot: rng.int(0, 99) };
+  if (v.genre === 'objet') {
+    // Surtout les étages du haut, parfois un vieux voyage vers le bas.
+    v.etage = rng.chance(0.7) ? rng.int(Math.max(0, etages - 4), etages - 1) : rng.int(0, etages - 1);
+    for (let k = 0; k < etages && autres.some((a) => a.etage === v.etage); k++) v.etage = (v.etage + etages - 1) % etages;
+    if (autres.some((a) => a.etage === v.etage)) { // arbre trop petit : un vœu d'un autre genre
+      delete v.etage;
+      v.genre = ['serie', 'niveau', 'calin'].find((g) => !autres.some((a) => a.genre === g)) ?? 'filante';
+    }
+  }
+  if (v.genre === 'objet') {
+    v.but = rng.pick([20, 30, 40]);
+    v.prix = v.but / 10;
+  } else if (v.genre === 'serie') { v.but = rng.pick([8, 12, 16]); v.prix = 3; }
+  else if (v.genre === 'filante') { v.but = 2; v.prix = 4; }
+  else if (v.genre === 'niveau') { v.but = rng.pick([15, 25]); v.prix = 3; }
+  else { v.but = 1; v.prix = 2; }
+  v.prix = Math.round(v.prix * (1 + lunes * 0.35));
+  return v;
+}
+
+// ---------- Nombres ----------
+const UNITES = ['', ' k', ' M', ' Md', ' Bn', ' Bd', ' Tn', ' Td'];
+const unite = (u) => UNITES[u] ?? ` ${String.fromCharCode(97 + Math.floor((u - 8) / 26))}${String.fromCharCode(97 + ((u - 8) % 26))}`;
 export function nombre(v) {
   if (v < 1000) return String(Math.floor(v));
   let u = 0;
-  while (v >= 1000 && u < UNITES.length - 1) { v /= 1000; u++; }
+  while (v >= 1000) { v /= 1000; u++; }
   const c = v >= 100 ? 1 : v >= 10 ? 10 : 100; // 3 chiffres, arrondis vers le bas
-  return (Math.floor(v * c) / c).toString().replace('.', ',') + UNITES[u];
+  return (Math.floor(v * c) / c).toString().replace('.', ',') + unite(u);
 }

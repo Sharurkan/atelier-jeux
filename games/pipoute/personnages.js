@@ -739,4 +739,4 @@ export function dessinerLoup(c, x, y, s, t, pose = 'assis', opts = {}) {
   c.restore();
 }
 
-export const accessoires = { champignon, panier, fiole, etoile, rond, lisse, peindre, remplir, ombrer, ligne };
+export const accessoires = { champignon, panier, fiole, etoile, rond, lisse, peindre, remplir, ombrer, ligne, oeil, balai, baguette, VISAGE };
