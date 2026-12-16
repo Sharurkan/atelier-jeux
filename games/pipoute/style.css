@@ -15,10 +15,10 @@
 .carnet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(31, 43, 69, 0.55); touch-action: pan-y; }
 .carnet.cache { display: none; }
 .carnet-page { width: min(96vw, 860px); height: min(94vh, 620px); height: min(94dvh, 620px); display: flex; flex-direction: column; background: #fff3dc; color: #2b1e3a; border: 4px solid #2b1e3a; border-radius: 24px; overflow: hidden; }
-.carnet-barre { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #04484b; flex-wrap: wrap; }
+.carnet-barre { display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: #04484b; flex-wrap: wrap; }
 .carnet button { font: inherit; font-weight: 800; border: 0; border-radius: 14px; min-height: 44px; padding: 6px 14px; color: #2b1e3a; background: #f7bb4f; cursor: pointer; }
 .carnet button:disabled { background: #d9ccb8; color: #7d7183; }
-.carnet .onglet { position: relative; background: transparent; color: #fff3dc; }
+.carnet .onglet { position: relative; padding: 6px 8px; background: transparent; color: #fff3dc; }
 .carnet .onglet.actif { background: #fff3dc; color: #04484b; }
 .carnet .point { position: absolute; top: 4px; right: 4px; width: 11px; height: 11px; border-radius: 50%; background: #f28a9b; }
 .carnet .fermer { margin-left: 4px; }
@@ -102,3 +102,37 @@
 .version { margin: 4px; text-align: right; font-size: 13px; color: #7d7183; }
 .version-titre { position: absolute; left: 12px; bottom: 8px; font-size: 13px; color: #fff3dc; opacity: 0.55; }
 .lien { display: block; margin: 12px auto 0; min-height: 44px; padding: 6px 14px; border: 0; background: none; color: #fff3dc; font: inherit; font-size: 16px; text-decoration: underline; cursor: pointer; }
+
+/* L'invitation de Noël */
+.invitation { display: grid; justify-items: center; gap: 10px; max-width: 560px; padding: 18px 22px 16px; background: #fff3dc; color: #2b1e3a; border: 4px solid #2b1e3a; border-radius: 26px; text-align: center; animation: arrive 0.5s ease-out; }
+@keyframes arrive { from { transform: translateY(24px) scale(0.94); opacity: 0; } }
+.invitation canvas { width: 100%; height: auto; max-height: 42vh; object-fit: contain; }
+.invitation h2 { margin: 2px 0 0; font-size: clamp(22px, 3.6vw, 32px); color: #b8303c; }
+.invitation p { margin: 0; font-size: clamp(16px, 2.4vw, 20px); font-weight: 700; line-height: 1.35; }
+.invitation em { font-style: normal; font-size: 14px; color: #6b5a76; }
+.invitation .choix-mode { margin: 4px 0 0; justify-content: center; }
+.tirage .invitation .carnet-btn { min-width: 150px; }
+.tirage .invitation .fete { background: #c8323c; color: #ffffff; }
+.tirage .invitation .calme { background: #e6d8c0; }
+@media (max-height: 460px) {
+  .invitation { gap: 5px; padding: 10px 18px; }
+  .invitation canvas { max-height: 32vh; }
+  .invitation h2 { font-size: 21px; }
+  .invitation p { font-size: 15px; }
+  .invitation em { display: none; }
+}
+
+/* Mots doux et coffre à souvenirs */
+.motdoux { display: grid; justify-items: center; gap: 2vh; max-width: 620px; }
+.mot-image { height: min(30vh, 190px) !important; width: auto !important; position: relative; z-index: 1; margin-bottom: -5vh; animation: mot-arrive 0.8s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes mot-arrive { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } }
+.lettre { box-sizing: border-box; width: min(560px, 88vw); padding: 6vh 34px 22px; background: #fff3dc; color: #2b1e3a; border: 4px solid #2b1e3a; border-radius: 10px 26px 12px 24px; box-shadow: 0 0 60px rgba(255, 226, 130, 0.55); text-align: center; transform-origin: top; animation: lettre 0.6s 0.35s ease-out backwards; }
+@keyframes lettre { from { transform: scaleY(0); opacity: 0; } }
+.lettre p { margin: 0; font-size: clamp(24px, 4.6vw, 38px); font-weight: 800; line-height: 1.25; color: #b8303c; text-wrap: balance; }
+.lettre em { display: block; margin-top: 12px; text-align: right; font-size: 18px; font-weight: 700; color: #07686a; }
+.coffre-image { width: 112px !important; height: auto !important; }
+.mots { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.carnet .mot { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 128px; padding: 10px; background: #fffaf0; line-height: 1.2; }
+.mot canvas { width: 84px !important; height: auto !important; }
+.carnet .mot:disabled { background: #efe4d0; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .mot-image, .lettre { animation: none; } }

@@ -1,8 +1,10 @@
 // Tout ce qui surprend : quêtes des cartes, visiteurs, choix de l'histoire, promenades du loup. Données et textes.
 // Habitants : 0 Noisette (écureuil), 1 Ronron (chat), 2 Ploc (grenouille), 3 Piquette (hérisson), 4 Coton (lapin), 5 Hulotte (chouette)
+import { QUETES_NOEL } from './noel.js';
 
 /** Une carte d'oracle contre une petite quête. cle : compteur dans game.faits. jeu : petit jeu à ouvrir. */
 export const QUETES = {
+  ...QUETES_NOEL,
   chaudron: { cle: 'potion', but: 1, texte: 'Réussir une potion', jeu: 'potion' },
   potion: { cle: 'recettes', but: 5, texte: 'Trouver 5 recettes différentes', jeu: 'potion' },
   baguette: { cle: 'constellation', but: 1, texte: 'Relier une constellation', jeu: 'constellation' },

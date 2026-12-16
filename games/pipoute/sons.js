@@ -29,8 +29,12 @@ export const son = {
     const f = { pipoute: 620, loup: 230, lune: 920, blanche: 780 }[qui] ?? 700;
     tone({ type: qui === 'loup' ? 'triangle' : 'sine', freq: f, to: f * 1.12, dur: 0.07, vol: 0.08, vary: 0.12 });
   },
+  motDoux: () => arpege([0, 4, 5, 7, 9], 0.14, { type: 'sine', dur: 0.8, vol: 0.09 }),
   filante: () => arpege([8, 7, 5, 7, 8], 0.07, { type: 'sine', dur: 0.4, vol: 0.07 }),
   page: () => tone({ type: 'sine', freq: 500, dur: 0.06, vol: 0.1 }),
+  // Vive le vent, sur la gamme du jeu
+  noel: () => [[2, 0], [2, 1], [2, 2], [2, 4], [2, 5], [2, 6], [2, 8], [3, 9], [0, 10], [1, 11], [2, 12]].forEach(([n, k]) => { tone({ type: 'sine', freq: GAMME[n] * 2, dur: 0.5, vol: 0.09, vary: 0, delay: k * 0.2 }); tone({ type: 'triangle', freq: GAMME[n], dur: 0.35, vol: 0.07, vary: 0, delay: k * 0.2 }); }),
+  portail() { GAMME.forEach((f, i) => tone({ type: 'sine', freq: f, to: f * 1.5, dur: 0.5, vol: 0.06, vary: 0, delay: i * 0.2 })); tone({ noise: true, freq: 400, to: 1800, dur: 2, vol: 0.06 }); },
   lune: () => arpege([0, 2, 4, 5, 7, 8], 0.17, { type: 'sine', dur: 1.6, vol: 0.14 }),
 };
 

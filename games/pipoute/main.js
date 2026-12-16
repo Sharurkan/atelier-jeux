@@ -3,7 +3,8 @@
 // ?planche : toutes les poses des personnages.
 // Tests : ?test&etages=5&niveau=9&aides&lueurs=1e6&sanshistoire&absence=3600&poussieres=50
 //   &exauces=9&cartes=2 : oracle
-//   &jeu=potion &corse &surprise=0 : petits jeux, portes et visiteurs
+//   &jeu=potion &corse &surprise=0 : petits jeux, portes et visiteurs ; &doree=0 &mots=2 : étoile dorée, mots déjà lus
+//   &noel : ouvre l'événement de Noël ; &noel=dedans&etages=12 : commence dans le sapin ; &fini
 //   &lunes=3 : déjà 3 lunes, etages compte alors les étages du 4e monde
 import { startGame, createCanvas2D, createUI, input, juice, fx2d, isMuted, params, applyPalette, clamp, lerp } from '@kit/index.js';
 import '@kit/ui.css';
@@ -15,14 +16,18 @@ import { PIECES, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prochainPa
 import { NOMS } from './histoire.js';
 import { JEUX, dessinerJeu, dessinerBravo } from './jeux.js';
 import { autourObjet, dessusPiece } from './regles.js';
-import { PLACES, ROBES, CAPES, habiller, imageDeco } from './maison.js';
+import { PLACES, ROBES, CAPES, TENUE_NOEL, habiller, imageDeco } from './maison.js';
 import { monde, saison, NB_SOEURS } from './mondes.js';
 import { imageTete, imageHabitant } from './decor-suite.js';
 import * as carnet from './carnet.js';
-import { imageDos, CARTES } from './oracle.js';
+import { imageDoree, imageEnveloppe } from './motsdoux.js';
+import { NOMS_NOEL } from './noel.js';
+import { imageChalet, dessinerPereNoel } from './noel-decor.js';
+import { imageGarcon, imageLuge, imageCouronne, dessinerPortail, dessinerNeige, dessinerAurore, imageInvitation, iconeNoel, iconeRetour } from './noel-scene.js';
+import { imageDos, CARTES, CARTES_NOEL, dessinerGarcon } from './oracle.js';
 import {
-  TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, tiragePret,
-  RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, quitterJeu, lancerJeu, veiller,
+  TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, nbCartesNoel, tiragePret,
+  garcons, boutonNoel, repondreInvitation, lunesEnTout, RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, quitterJeu, lancerJeu, veiller,
   BOUTON, CIME, FLECHES, VOEUX, dans, update, commencer, continuer, charger, sauver, defiler,
 } from './partie.js';
 
@@ -132,6 +137,7 @@ function dessinerObjets(i) {
 // ---------- Lune ----------
 // Petite au loin, immense vue de la cime. Pendant le final, elle rejoint le duo.
 function dessinerLune() {
+  if (game.noel) { dessinerBut(); return; }
   const n = nbEtages(), { envol, adopte, t, lunes } = game, part = n ? (n - debutMonde(lunes)) / tailleMonde(lunes) : 0;
   const k = n ? clamp(game.cam - (n - 1), 0, 1) : 1;
   let x = lerp(74, n ? 690 : 290, k), y = lerp(112, n ? 120 - part * 16 : 150, k), r = lerp(n ? 22 + part * 20 : 0, n ? 54 + part * 78 : 66, k);
@@ -142,11 +148,37 @@ function dessinerLune() {
   D.lune(ctx, x, y, r, t, part >= 0.75 ? Math.max(k, adopte) : 0, monde(lunes));
 }
 
+// À Noël, le but est le chalet du Père Noël, sur son nuage. À la fin, il rejoint la terrasse.
+const placeChalet = { x: 0, y: 0, s: 0 };
+function dessinerBut() {
+  const n = nbEtages(), part = n / tailleMonde(0), k = n ? clamp(game.cam - (n - 1), 0, 1) : 1, q = placeChalet;
+  q.x = lerp(76, n ? 668 : 660, k); q.y = lerp(122, n ? 138 : 92, k) + Math.sin(game.t * 0.8) * 3; q.s = lerp(0.2 + part * 0.16, n ? 0.36 + part * 0.5 : 0.36, k);
+  coller(img('chalet', imageChalet), q.x - 160 * q.s, q.y - 140 * q.s, q.s);
+}
+function dessinerHote() {
+  const { adopte: a, envol, t } = game, sol = ecranY(nbEtages());
+  if (game.fini) { if (sol > -20 && sol < H + 160) dessinerPereNoel(ctx, 620, sol, 0.5, t, { bras: pip.f >= nbEtages() && t % 9 < 2.4 ? 1 : 0, echarpe: true }); return; }
+  const q = placeChalet;
+  if (!a) { if (nbEtages() >= tailleMonde(0) && game.cam > nbEtages() - 0.5) dessinerPereNoel(ctx, q.x - 70 * q.s, q.y + 88 * q.s, 0.3 * q.s, t, { bras: 1 }); return; }
+  dessinerPereNoel(ctx, lerp(q.x - 70 * q.s, lerp(620, 690, envol), a), lerp(q.y + 88 * q.s, lerp(sol, 430, envol), a), lerp(0.3 * q.s, lerp(0.5, 0.66, envol), a), t, { bras: envol > 0 ? 1 : 0, joie: true, echarpe: envol < 0.5 });
+}
+function dessinerGarcons(y) {
+  const { t } = game;
+  for (const g of garcons) {
+    const saut = g.marche ? Math.abs(Math.sin(t * 9 + (g.qui === 'harry' ? 1 : 0))) * 5 : Math.sin((g.saut / 0.45) * Math.PI) * 20, joie = g.saut > 0 || game.calin > dureeCalin() - 2.5 || !!game.veillee, im = img(`garcon${g.qui}${joie}`, () => imageGarcon(g.qui, joie));
+    ctx.save(); ctx.translate(g.x, y - saut); if (g.vers < 0) ctx.scale(-1, 1); if (g.marche) ctx.rotate(Math.sin(t * 9) * 0.05); coller(im, -55, -108); ctx.restore();
+  }
+}
+function luge(x, y, s, corde) {
+  if (corde) { ctx.beginPath(); ctx.moveTo(x + 66 * s, y - 24 * s); ctx.quadraticCurveTo((x + corde[0]) / 2, Math.max(y, corde[1]) + 8, corde[0], corde[1]); ctx.lineWidth = 3; ctx.strokeStyle = P.encre; ctx.stroke(); }
+  ctx.save(); ctx.translate(x, y + Math.sin(game.t * 2.4 + 1) * 4 * s); ctx.rotate(Math.sin(game.t * 1.9) * 0.04); coller(img('luge', imageLuge), -80 * s, -112 * s, s); ctx.restore();
+}
+
 // ---------- Duo ----------
 const COEUR = lisse([[0, 9, 1], [-10, -1], [-9, -9], [-3, -9], [0, -4, 1], [3, -9], [9, -9], [10, -1]]);
 function coeur(x, y, s) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); peindre(ctx, COEUR, P.rose); ctx.restore(); }
-const pipoute = (...a) => habiller(ROBES[game.maison.robe], () => dessinerPipoute(...a));
-const leLoup = (...a) => habiller(CAPES[game.maison.cape], () => dessinerLoup(...a));
+const pipoute = (...a) => habiller(game.noel ? TENUE_NOEL : ROBES[game.maison.robe], () => dessinerPipoute(...a));
+const leLoup = (...a) => habiller(game.noel ? TENUE_NOEL : CAPES[game.maison.cape], () => dessinerLoup(...a));
 function dessinerSurprises() {
   if (enVol() || pip.f >= nbEtages() || game.mode !== 'jeu' || game.veillee) return;
   const { porte, visiteur, t } = game, y = ecranY(pip.f);
@@ -161,6 +193,25 @@ function dessinerSurprises() {
     if (k === 1 && !game.dialogue) { const b = Math.sin(t * 3) * 3; cadre(x - 18, y - 140 + b, 36, 30, 12, P.creme, P.encre, 3); texte('?', x, y - 117 + b, 22, P.canard, 'center'); }
   }
 }
+function dessinerDoree() {
+  const d = game.doree;
+  if (!d || game.mode !== 'jeu') return;
+  const { t } = game, x = d.x, y = ecranY(d.i) + d.y + Math.sin(t * 1.6) * 4, k = juice.ease.outBack(clamp((t - d.t) / 0.7, 0, 1)), s = k * (1 + Math.sin(t * 2.4) * 0.07);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.save(); ctx.rotate(t * 0.3); ctx.fillStyle = 'rgba(255,236,160,0.5)'; ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * 0.7854, r = i % 2 ? 46 : 64 + Math.sin(t * 2.4) * 6; ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineTo(Math.cos(a + 1.5) * 9, Math.sin(a + 1.5) * 9); ctx.lineTo(Math.cos(a - 1.5) * 9, Math.sin(a - 1.5) * 9); }
+  ctx.fill(); ctx.restore();
+  ctx.rotate(Math.sin(t * 1.3) * 0.1); coller(img('doree', imageDoree), -60, -60); ctx.restore();
+}
+// Le loup montre l'enveloppe qu'il a rapportée.
+function dessinerEnveloppe() {
+  const d = game.dialogue;
+  if (!game.enveloppe || !d || d.i !== d.lignes.length - 1) return;
+  const s = 1.15 + Math.sin(game.t * 2) * 0.03, y = 215 + Math.sin(game.t * 1.8) * 6;
+  ctx.save(); ctx.translate(480, y); ctx.rotate(Math.sin(game.t * 1.2) * 0.05); ctx.scale(s, s);
+  coller(img('haloMot', () => D.image(300, 300, (c) => { c.translate(150, 150); D.halo(c, 148, 'rgba(255,226,130,0.6)'); })), -150, -140);
+  coller(img('enveloppe', () => imageEnveloppe()), -100, -95); ctx.restore();
+}
 const imagePorte = () => D.image(90, 110, (c) => {
   peindre(c, lisse([[12, 108, 1], [12, 46], [45, 8], [78, 46], [78, 108, 1]]), P.boisFonce);
   const g = c.createRadialGradient(45, 66, 4, 45, 66, 50); g.addColorStop(0, '#fff6d0'); g.addColorStop(0.5, '#f7bb4f'); g.addColorStop(1, '#b592dc');
@@ -172,11 +223,13 @@ function dessinerDuo() {
   const { t } = game, ep = TUNING.echellePipoute;
   if (game.envol > 0) {
     const k = game.envol;
+    if (game.noel) luge(lerp(200, 250, k), lerp(ecranY(nbEtages()), 390, k) - Math.sin(k * Math.PI) * 50, lerp(1, 1.15, k), [lerp(262, 376, k), lerp(ecranY(nbEtages()) - 22, 284, k) - Math.sin(k * Math.PI) * 50]);
     pipoute(ctx, lerp(300, 460, k), lerp(ecranY(nbEtages()), 330, k) - Math.sin(k * Math.PI) * 50, ep * lerp(1, 1.3, k), t, 'balai', { loupSurBalai: true });
     return;
   }
   const y = ecranY(pip.f);
-  if (enVol()) { pipoute(ctx, pip.x, y, ep, t, 'balai', { loupSurBalai: !game.promenade }); return; }
+  if (enVol()) { if (game.noel) { const s = pip.x < 400 ? 1 : -1; luge(pip.x + s * 155, y + 6, 0.9, s < 0 ? [pip.x - 50, y - 20] : null); } pipoute(ctx, pip.x, y, ep, t, 'balai', { loupSurBalai: !game.promenade }); return; }
+  if (game.noel) dessinerGarcons(y);
   if (game.veillee) { pipoute(ctx, 400, y, ep, t, 'dodo'); if (!game.promenade) leLoup(ctx, 500, y, TUNING.echelleLoup, t, 'dodo'); return; }
   const terrasse = pip.f >= nbEtages();
   const calin = game.calin > dureeCalin() - 2.5;
@@ -206,7 +259,7 @@ function dessinerCime() {
 }
 function boutonCime() {
   const n = nbEtages();
-  if (!n || game.pousse < 1 || game.mode !== 'jeu') return;
+  if (!n || game.pousse < 1 || game.mode !== 'jeu' || game.fini) return;
   const y = ecranY(n) + CIME.y, v = prixCime(), ok = game.lueurs >= v, { w, h } = CIME;
   if (y > H || y < -100) return;
   const s = ok ? 1 + Math.sin(game.t * 4) * 0.02 : 1, k = clamp(game.lueurs / v, 0, 1);
@@ -216,7 +269,7 @@ function boutonCime() {
   ctx.translate(-w / 2, -h / 2);
   cadre(0, 5, w, h, 20, P.encre, null);
   cadre(0, 0, w, h, 20, ok ? P.miel : ETEINT, P.encre, 4);
-  texte(auPiedDeLaLune() ? (game.lunes ? `Décrocher ${monde(game.lunes).nom}` : 'Décrocher la lune') : "Faire pousser l'arbre", w / 2, 26, 18, ok ? P.encre : P.creme, 'center');
+  texte(auPiedDeLaLune() ? game.noel ? 'Rejoindre le Père Noël' : (game.lunes ? `Décrocher ${monde(game.lunes).nom}` : 'Décrocher la lune') : game.noel ? 'Faire pousser le sapin' : "Faire pousser l'arbre", w / 2, 26, 18, ok ? P.encre : P.creme, 'center');
   prix(v, w / 2, 51, 21, ok);
   cadre(18, 60, w - 36, 13, 6, 'rgba(43,30,58,0.45)', null);
   if (k > 0.04) cadre(18, 60, (w - 36) * k, 13, 6, P.lueur, null);
@@ -248,16 +301,16 @@ function dessinerHud() {
     ctx.beginPath(); ctx.arc(x, 27, (ici ? 8 : 5.5) * petit, 0, 7); ctx.fillStyle = coul; ctx.fill();
     if (ici) { ctx.beginPath(); ctx.arc(x, 27, 4 * petit, 0, 7); ctx.fillStyle = P.encre; ctx.fill(); }
   }
-  D.lune(ctx, 602, 27, 12, t, 0, monde(m));
+  if (game.noel) coller(img('chalet', imageChalet), 582, 9, 0.125); else D.lune(ctx, 602, 27, 12, t, 0, monde(m));
   // Poussières d'étoile, lunes réunies, carnet
-  if (game.poussieres || game.lunes || game.exauces) {
+  if (game.poussieres || lunesEnTout() || game.exauces) {
     cadre(220, 10, 100, 34, 17, VOILE, null);
     coller(imagePoussiere(), 226, 14, 1.1);
     texte(nombre(game.poussieres), 256, 34, 18, P.lueur);
   }
   cadre(640, 10, 104, 34, 17, VOILE, null);
-  D.lune(ctx, 660, 27, 10, t, 0);
-  texte(game.lunes < NB_SOEURS ? `${game.lunes} / ${NB_SOEURS}` : String(game.lunes), 678, 34, 17, P.creme);
+  if (game.noel) { coller(img('sapinHud', () => D.image(40, 40, (c) => { c.translate(20, 20); iconeNoel(c); })), 642, 7); texte(`${n} / ${T}`, 680, 34, 17, P.creme); } else D.lune(ctx, 660, 27, 10, t, 0);
+  if (!game.noel) texte(game.lunes < NB_SOEURS ? `${game.lunes} / ${NB_SOEURS}` : String(game.lunes), 678, 34, 17, P.creme);
   const tirage = tiragePret(); // l'oracle : la carte danse quand un tirage attend
   cadre(752, 10, 100, 34, 17, tirage ? P.miel : VOILE, tirage ? P.encre : null);
   ctx.save();
@@ -265,7 +318,7 @@ function dessinerHud() {
   const e = tirage ? 0.16 + Math.sin(t * 4) * 0.012 : 0.1;
   coller(img('dos', imageDos), -100 * e, -160 * e, e);
   ctx.restore();
-  texte(tirage ? 'Tirer' : `${nbCartes()} / ${CARTES.length}`, 820, 33, 16, tirage ? P.encre : P.creme, 'center');
+  texte(tirage ? 'Tirer' : game.noel ? `${nbCartesNoel()} / ${CARTES_NOEL.length}` : `${nbCartes()} / ${CARTES.length}`, 820, 33, 16, tirage ? P.encre : P.creme, 'center');
   cadre(862, 10, 40, 40, 14, VOILE, null);
   coller(img('livre', () => D.image(30, 30, (c) => { peindre(c, lisse([[4, 4, 1], [24, 4, 1], [26, 7], [26, 26, 1], [4, 26, 1]]), P.canardPale); c.fillStyle = P.creme; c.fillRect(8, 21, 17, 3); etoile(c, 15, 12, 5, P.miel, 0, 0); })), 867, 15);
   if (cielAchetable()) { const p = 1 + Math.sin(t * 5) * 0.12; remplir(ctx, rond(900, 14, 7 * p), P.encre); remplir(ctx, rond(900, 14, 5 * p), P.rose); }
@@ -273,7 +326,7 @@ function dessinerHud() {
   const b = pret ? Math.sin(t * 5) * 3 : 0;
   if (pret && focus() < n - 1) { // sinon le bouton de la cime est déjà à l'écran
     cadre(360, 52 + b, 240, 28, 14, P.miel, P.encre, 2.5);
-    texte(auPiedDeLaLune() ? 'Une lune vous attend, là-haut !' : "L'arbre peut grandir, là-haut !", 480, 71 + b, 14, P.encre, 'center');
+    texte(auPiedDeLaLune() ? game.noel ? 'Le Père Noël est juste là-haut !' : 'Une lune vous attend, là-haut !' : game.noel ? 'Le sapin peut grandir, là-haut !' : "L'arbre peut grandir, là-haut !", 480, 71 + b, 14, P.encre, 'center');
   }
   // Son
   cadre(912, 10, 40, 40, 14, VOILE, null);
@@ -281,7 +334,12 @@ function dessinerHud() {
   if (isMuted()) { ctx.beginPath(); ctx.moveTo(921, 40); ctx.lineTo(944, 20); ctx.lineWidth = 3; ctx.strokeStyle = P.rose; ctx.stroke(); }
   // Flèches d'étage, petits jeux, veillée
   if (game.dialogue) return;
-  for (const b of RONDS) { remplir(ctx, rond(b.x, b.y + 3, 24), P.encre); peindre(ctx, rond(b.x, b.y, 24), b.type === 'jeux' ? P.miel : '#4a4a8c'); coller(img(`rond${b.type}`, () => D.image(40, 40, (c) => { c.translate(20, 20); ICONES_RONDS[b.type](c); })), b.x - 20, b.y - 20); }
+  for (const b of RONDS) {
+    if (b.type === 'noel' && !boutonNoel()) continue;
+    if (b.type === 'noel' && !game.faits.n_entree) { ctx.globalAlpha = 0.35 + Math.sin(t * 3) * 0.2; remplir(ctx, rond(b.x, b.y, 34), '#ffe9a8'); ctx.globalAlpha = 1; } // tant qu'elle n'y est jamais allée
+    remplir(ctx, rond(b.x, b.y + 3, 24), P.encre); peindre(ctx, rond(b.x, b.y, 24), b.type === 'jeux' ? P.miel : b.type === 'noel' ? (game.noel ? '#ffe9a8' : '#c8323c') : '#4a4a8c');
+    coller(img(`rond${b.type}${b.type === 'noel' ? game.noel : ''}`, () => D.image(40, 40, (c) => { c.translate(20, 20); (b.type !== 'noel' ? ICONES_RONDS[b.type] : game.noel ? iconeRetour : iconeNoel)(c); })), b.x - 20, b.y - 20);
+  }
   for (const f of FLECHES) {
     const haut = f.d > 0, y = f.y - (haut ? b : 0), s = haut ? 1 : -1;
     ctx.globalAlpha = (haut ? game.camCible < n : game.camCible > 0) ? 1 : 0.35;
@@ -371,10 +429,12 @@ function dessinerDialogue() {
   const saut = parle ? Math.abs(Math.sin(t * 9)) * 4 : 0;
   if (gauche) pipoute(ctx, 118, 600 - saut, 0.95, t, 'repos', { regard: 1 });
   else if (qui === 'loup') leLoup(ctx, 838, 548 - saut, 1.25, t, 'assis', { regard: -1 });
+  else if (qui === 'viggo' || qui === 'harry') dessinerGarcon(ctx, 838, 606 - saut, 1.2, qui, { noel: game.noel, joie: !parle, baguetteA: 1 });
+  else if (qui === 'perenoel') dessinerPereNoel(ctx, 842, 640 - saut, 1.16, t, { echarpe: game.adopte > 0 || game.fini });
   else if (hab >= 0) coller(img(`hab${hab}`, () => imageHabitant(hab)), 722, 274 - saut, 2.3);
   else D.lune(ctx, 838, 440 - saut, 78, t, 1, monde(qui === 'blanche' ? 0 : game.lunes));
   const tx = gauche ? 232 : 180;
-  texte(qui === 'lune' && game.lunes ? monde(game.lunes).nom : hab >= 0 ? HABITANTS[hab] : NOMS[qui], tx, y + 30, 17, P.canard);
+  texte(qui === 'lune' && game.lunes ? monde(game.lunes).nom : hab >= 0 ? HABITANTS[hab] : (game.noel && NOMS_NOEL[qui]) || NOMS[qui], tx, y + 30, 17, P.canard);
   const lignes = couper(s, 545);
   let reste = d.lettres | 0;
   ctx.font = police(21, 700);
@@ -410,7 +470,8 @@ function render() {
   if (planche) { dessinerPlanche(); return; }
   const n = nbEtages(), sol = ecranY(0), o = juice.offset;
   D.ciel(ctx, W, H, altitude(), game.cam, game.t);
-  if (!game.adopte) dessinerLune();
+  if (game.noel) { dessinerAurore(ctx, game.t, clamp((game.cam / tailleMonde(0) - 0.3) * 2, 0, 1)); dessinerNeige(ctx, game.t, game.cam); }
+  if (!game.adopte || game.noel) dessinerLune();
   ctx.save();
   ctx.translate(o.x, o.y);
   if (sol - D.SOL_HAUT < H) coller(img('sol', D.imageSol), 0, sol - D.SOL_HAUT);
@@ -422,15 +483,33 @@ function render() {
   if (!game.dialogue && !game.veillee) boutonCime();
   for (let i = bas; i < haut; i++) dessinerObjets(i);
   dessinerSurprises();
-  dessinerDuo();
-  if (game.adopte) dessinerLune();
+  dessinerDoree();
+  if (game.noel) dessinerHote();
+  if (!game.portail) dessinerDuo();
+  if (game.adopte && !game.noel) dessinerLune();
   dessinerFilante();
   fx2d.draw(ctx);
   ctx.restore();
   if (game.veillee) dessinerVeillee(); else if (game.mode === 'jeu') dessinerHud();
+  dessinerPassage();
   dessinerBandeau();
   dessinerDialogue();
+  dessinerEnveloppe();
   ui.syncFlash();
+}
+
+// Le portail s'ouvre au milieu de l'écran, tout le monde y file, et on ressort de l'autre côté.
+function dessinerPassage() {
+  const p = game.portail;
+  if (!p) return;
+  const { t } = p, [milieu, fin] = TUNING.portail, { outBack, inOutCubic } = juice.ease;
+  const r = t < milieu ? (t < 1.7 ? 150 * outBack(clamp(t / 0.8, 0, 1)) : lerp(150, 780, ((t - 1.7) / (milieu - 1.7)) ** 3)) : 780 * (1 - inOutCubic(clamp((t - milieu) / (fin - milieu - 0.15), 0, 1)));
+  dessinerPortail(ctx, 480, 250, Math.max(0, r), t, p.fait ? !game.noel : game.noel, img('couronne', imageCouronne));
+  const k = t < milieu ? inOutCubic(clamp((t - 0.5) / 1.2, 0, 1)) : 1 - inOutCubic(clamp((t - milieu - 0.3) / 0.9, 0, 1)); // 0 : à l'étage, 1 : au cœur du portail
+  if (k > 0.97) return;
+  const s = 1 - k, x = lerp(pip.x, 480, k), y = lerp(ecranY(pip.f), 270, k) - Math.sin(k * Math.PI) * 60;
+  luge(lerp(pip.x + 170, 480, k), lerp(ecranY(pip.f), 290, k) - Math.sin(k * Math.PI) * 30, s, null);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(k * 1.4); pipoute(ctx, 0, 0, TUNING.echellePipoute * s, game.t, 'balai', { loupSurBalai: true }); ctx.restore();
 }
 
 function dessinerVeillee() {
@@ -447,8 +526,16 @@ function dessinerVeillee() {
 liens.cacherEcran = () => ui.hide();
 liens.nouvelleSaison = () => cache.delete('cime');
 liens.carnet = carnet.ouvrir;
+liens.montrerMot = carnet.montrerMot;
+liens.inviter = () => carnet.inviter(imageInvitation().c, repondreInvitation);
+liens.changerMonde = () => { for (const cle of cache.keys()) if (/^(piece|cime|branche|sol|racines)/.test(cle)) { cache.get(cle).c.width = 0; cache.delete(cle); } };
 liens.montrerCarte = (id) => carnet.montrerCarte(id, 'Quête accomplie !');
 liens.carteFin = () => {
+  if (game.noel) {
+    const min = Math.max(1, Math.round(game.duree / 60));
+    ui.show({ title: 'Joyeux Noël !', text: `Vingt-quatre étages, tous ensemble, en ${min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`}.\nLe Père Noël s'installe sur la terrasse.\nLe bouton à gauche vous ramène à l'arbre de lune quand vous voulez.`, button: 'Ouvrir son cadeau', onClick: continuer });
+    return;
+  }
   const h = Math.floor(game.duree / 3600), min = Math.max(1, Math.round((game.duree % 3600) / 60)), M = monde(game.lunes), k = game.lunes + 1;
   const duree = `${h ? `${h} h ` : ''}${min} min`;
   ui.show({
@@ -490,8 +577,9 @@ const loop = startGame({
     loup: [Math.round(loup.x), Math.round(ecranY(pip.f))], pipoute: +pip.f.toFixed(2), prixCime: nbEtages() ? prixCime() : 0,
     force: game.force, poussieres: game.poussieres, voeux: game.voeux.map((v) => `${v.genre}${v.etage ?? ''} ${v.fait.toFixed(1)}/${v.but}`), filante: game.filante && [Math.round(game.filante.x), Math.round(game.filante.y)],
     rares: game.pieces.reduce((q, p) => q + p.objets.filter((o) => o.rare).length, 0), exauces: game.exauces ?? 0, oracle: game.oracle, cartes: nbCartes(), menu: game.menu,
-    tirages: game.tirages, faits: game.faits, choix: game.choix, souvenirs: game.souvenirs, promenade: game.promenade, maison: game.maison, bandeau: game.bandeau?.haut ?? null, repliques: game.dialogue?.lignes.length ?? 0,
+    tirages: game.tirages, faits: game.faits, choix: game.choix, souvenirs: game.souvenirs, mots: game.mots, doree: game.doree && [game.doree.x, Math.round(ecranY(game.doree.i) + game.doree.y)], enveloppe: game.enveloppe, promenade: game.promenade, maison: game.maison, bandeau: game.bandeau?.haut ?? null, repliques: game.dialogue?.lignes.length ?? 0,
     porte: game.porte && [game.porte.x, Math.round(ecranY(pip.f)) - 45], visiteur: game.visiteur && [game.visiteur.x, Math.round(ecranY(pip.f)) - 50], choixPret: choixVisible(game.dialogue),
+    noel: game.noel, fini: game.fini, portail: game.portail?.t ?? null, boutonNoel: boutonNoel(), garcons: garcons.map((g) => Math.round(g.x)), lunesEnTout: lunesEnTout(),
     veillee: !!game.veillee, epreuve: game.epreuve && (params.test ? game.epreuve : game.epreuve.id),
   }),
   onPause(p) {
@@ -502,7 +590,7 @@ const loop = startGame({
   },
 });
 if (!planche) {
-  const suite = nbEtages() > 0 || game.lunes > 0;
+  const suite = nbEtages() > 0 || game.lunes > 0 || game.noel;
   ui.show({
     title: meta.title,
     text: suite ? 'Votre arbre vous attend.' : 'Une graine, une promesse, et la lune tout là-haut.\nGlisse le doigt sur les objets pour les cueillir.',

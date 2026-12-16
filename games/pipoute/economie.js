@@ -47,6 +47,21 @@ export const PIECES = [
   { id: 'reves', nom: 'La chambre des rêves', objet: 'reve', un: 'rêve', des: 'rêves', aideNom: 'Oreiller' },
 ];
 
+// ---------- Noël : un sapin à part, de 24 étages comme un calendrier de l'Avent ----------
+export const evenement = { noel: false }; // vrai quand c'est le monde de Noël qui est à l'écran
+export const ECO_NOEL = { etages: 24, suite: 4.4, longueur: 2, palierCiel: 4, carte: 0.05, perenoel: 3 };
+export const PIECES_NOEL = [
+  { id: 'neige', nom: 'Le jardin de neige', objet: 'flocon', un: 'flocon', des: 'flocons', aideNom: 'Pelle' },
+  { id: 'sapin', nom: 'Le salon du sapin', objet: 'boule', un: 'boule de Noël', des: 'boules de Noël', aideNom: 'Escabeau', f: true },
+  { id: 'cheminee', nom: 'Le coin du feu', objet: 'chaussette', un: 'chaussette', des: 'chaussettes', aideNom: 'Bûche', f: true },
+  { id: 'chocolat', nom: 'Le bar à chocolat', objet: 'chocolat', un: 'chocolat chaud', des: 'chocolats chauds', aideNom: 'Fouet' },
+  { id: 'epices', nom: "La maison d'épices", objet: 'epice', un: "bonhomme d'épices", des: "bonshommes d'épices", aideNom: 'Moufle' },
+  { id: 'jouets', nom: "L'atelier des lutins", objet: 'cadeau', un: 'cadeau', des: 'cadeaux', aideNom: 'Petit train' },
+  { id: 'sucres', nom: "Les sucres d'orge", objet: 'sucre', un: "sucre d'orge", des: "sucres d'orge", aideNom: 'Bocal' },
+  { id: 'rennes', nom: "L'écurie des rennes", objet: 'grelot', un: 'grelot', des: 'grelots', aideNom: 'Seau' },
+];
+export const piece = (type) => PIECES[type] ?? PIECES_NOEL[type - PIECES.length];
+
 // Premier monde, réglé à la main. valeur : lueurs par objet au niveau 1. pousse : prix de l'étage.
 const DEBUT = [
   { valeur: 1, niveau: 6, pousse: 0, aide: 30 },
@@ -62,9 +77,10 @@ const DEBUT = [
 const RELAIS = { valeur: 900000, niveau: 20, aide: 700, pousse: 4000 }; // prix : en nombre d'objets de base
 
 /** Nombre d'étages d'un monde, et numéro de son premier étage. */
-export const tailleMonde = (m) => Math.min(ECO.etagesMonde[1], ECO.etagesMonde[0] + m);
+export const tailleMonde = (m) => (evenement.noel ? ECO_NOEL.etages : Math.min(ECO.etagesMonde[1], ECO.etagesMonde[0] + m));
 const debuts = [0];
 export function debutMonde(m) {
+  if (evenement.noel) return m * ECO_NOEL.etages;
   while (debuts.length <= m) debuts.push(debuts.at(-1) + tailleMonde(debuts.length - 1));
   return debuts[m];
 }
@@ -77,9 +93,16 @@ function ordre(monde) {
   if (!ordres.has(monde)) ordres.set(monde, createRng(900 + monde).shuffle(PIECES.map((_, k) => k)));
   return ordres.get(monde);
 }
-const fiches = [];
+const fiches = [], fichesNoel = [];
+function etageNoel(i) {
+  if (fichesNoel[i]) return fichesNoel[i];
+  const k = i % PIECES_NOEL.length, j = i - DEBUT.length, v = RELAIS.valeur * ECO_NOEL.suite ** j, l = 1 + ECO_NOEL.longueur * j;
+  const nombres = DEBUT[i] ?? { valeur: v, niveau: RELAIS.niveau * v, aide: RELAIS.aide * v, pousse: RELAIS.pousse * v * l };
+  return (fichesNoel[i] = { ...PIECES_NOEL[k], type: PIECES.length + k, monde: 0, rang: i, ...nombres });
+}
 /** Tout ce qu'il faut savoir d'un étage, quel que soit son numéro. */
 export function etage(i) {
+  if (evenement.noel) return etageNoel(i);
   if (fiches[i]) return fiches[i];
   const monde = mondeDe(i), k = i - debutMonde(monde);
   const type = monde < 2 ? i % PIECES.length : ordre(monde)[k % PIECES.length];
@@ -95,7 +118,7 @@ export function etage(i) {
 }
 
 export const nouvelEtage = () => ({ niveau: 1, aide: false });
-export const prixLune = (lunes) => (lunes === 0 ? 1.2e9 : etage(debutMonde(lunes + 1) - 1).pousse * ECO.prixLune);
+export const prixLune = (lunes) => (evenement.noel ? etage(ECO_NOEL.etages - 1).pousse * ECO_NOEL.perenoel : lunes === 0 ? 1.2e9 : etage(debutMonde(lunes + 1) - 1).pousse * ECO.prixLune);
 const DERNIER = ECO.paliers.at(-1);
 const paliersPasses = (n) => (n >= DERNIER ? ECO.paliers.length + Math.floor((n - DERNIER) / 50) : ECO.paliers.filter((p) => n >= p).length);
 export const prochainPalier = (n) => ECO.paliers.find((p) => p > n) ?? DERNIER + 50 * (Math.floor((n - DERNIER) / 50) + 1);

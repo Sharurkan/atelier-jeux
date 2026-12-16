@@ -1,5 +1,8 @@
 // Les 14 lunes sœurs : couleurs de leur monde, caractère, histoire. Ensuite, des bébés lunes sans fin.
 // ciel : haut, milieu, bas. feuille : base, ombre, clair. [qui, texte] : 'pipoute' | 'loup' | 'lune' (la lune du monde) | 'blanche'
+import { evenement } from './economie.js';
+import { NOEL } from './noel.js';
+
 const MONDES = [
   { nom: 'Blanche', lune: ['#fff3dc', '#f3dfba'], deco: null, feuille: ['#6fa86a', '#447a5c', '#a4cf80'], ciel: [[18, 22, 56], [38, 42, 92], [84, 78, 130]], mur: null },
   {
@@ -128,7 +131,9 @@ export function monde(m) {
   return bebes.get(m);
 }
 export const retour = (m) => RETOURS[m % RETOURS.length];
-export const saison = (m) => { const [base, ombre, clair] = monde(m).feuille; return { base, ombre, clair }; };
+/** Le monde de la scène : celui de Noël pendant l'événement. */
+export const mondeIci = (m) => (evenement.noel ? NOEL : monde(m));
+export const saison = (m) => { const M = mondeIci(m), [base, ombre, clair] = M.feuille; return { base, ombre, clair, noel: M.noel }; };
 
 /** Merci des habitants quand un vœu est exaucé. */
 export const MERCIS = ['Merci, merci !', 'Ma grand-mère va adorer !', 'C\'est le plus beau jour de la semaine !', 'Vous êtes les meilleurs !', 'Je le dirai à toute la forêt !', 'Oh ! Juste ce qu\'il me fallait !', 'Je vous garde une noisette !', 'Vous montez jusqu\'où, comme ça ?'];

@@ -52,6 +52,23 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 - « Poser une question » : relire une carte trouvée au hasard, autant de fois qu'on veut.
 - Limite technique : les nombres de JavaScript s'arrêtent vers l'étage 440, soit environ 25 lunes.
 
+## Mots doux et coffre à souvenirs
+- Quatre mots de Bryan, dans `motsdoux.js`. Pour en ajouter : à la fin de la liste
+- Étoile dorée au mur d'une pièce, toutes les 4 à 7 min (10 à 15 min quand tout est lu). Elle attend sans limite
+- Enveloppe rapportée par le loup : toujours à la première promenade, puis 4 fois sur 10
+- Chaque mot va dans l'onglet « Coffre » du carnet, avec les souvenirs de promenade. On peut tout relire
+- Essayer : `?test&etages=4&doree=0`
+
+## Événement de Noël (1er décembre au 6 janvier)
+- À la première ouverture : une fenêtre propose d'entrer. « Plus tard » : le bouton rond sous manette et lune, quand elle veut
+- Un portail mène à un sapin à part, de 24 étages (8 pièces de Noël). Tout en haut, le Père Noël rejoint la terrasse
+- Pipoute en Mère Noël, le loup (« Pipou », seulement ici) avec son bonnet, Viggo et Harry qui aident et suivent en luge
+- 12 cartes d'oracle de Noël avec leur petite quête, 32 trésors. Fin : 40 poussières et plus, tenues de Noël à garder
+- L'arbre de lune attend à côté, rien n'est perdu. Poussières, oracle, album et tenues sont partagés
+- Le sapin se garde pendant la saison et repart à neuf chaque année. Les cartes restent
+- Simulation : 52 min en jouant beaucoup, 1 h 55 tranquille
+- Essayer hors saison : `?noel`
+
 ## Automatisation
 - Le loup cueille tout seul à l'étage où ils se trouvent.
 - Chaque étage a une aide enchantée qui récolte sans fin.
@@ -79,6 +96,10 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `mondes.js` | les 14 sœurs : couleurs, caractère, dialogues ; bébés lunes |
 | `decor.js`, `decor-suite.js` | pièces, arbre, lunes, ciel, objets, aides, habitants |
 | `betes.js` | les habitants et les animaux de l'oracle, style album griffonné |
+| `motsdoux.js` | mots doux, étoile dorée, enveloppe, coffre |
+| `noel.js` | Noël : dates, dialogues, quêtes |
+| `noel-decor.js` | Noël : pièces, objets, chalet, Père Noël |
+| `noel-scene.js` | Noël : portail, luge, neige, aurore, invitation |
 | `transfert.js` | exporter et importer la partie (code ou fichier) |
 | `jeux.js` | les 12 petits jeux et leur cadre commun |
 | `regles.js` | la magie de chaque monde |
@@ -150,3 +171,5 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-16 | Bryan | Grosse variation, plein de petites quêtes secondaires avec une récompense, par exemple une carte d'oracle | 24 cartes ont leur quête |
 | 2026-12-16 | Bryan | Les personnages autres que Pipoute, le loup, Viggo et Harry dans le style de Chien Pourri | Habitants et animaux de l'oracle redessinés (inspiration, aucun personnage du livre repris) : poil au pinceau, gros yeux de travers, pattes maigres, mouches |
 | 2026-12-16 | Bryan | Exporter et importer la partie (téléphone vers tablette), numéro de version discret | Onglet « Partie » et lien sur l'écran titre ; version dans `game.json`, à changer à chaque publication |
+| 2026-12-16 | Bryan | Événement de Noël : portail, Mère Noël, bonnets, toute la famille, arriver chez le Père Noël, cartes d'oracle, fenêtre à la première ouverture puis petit bouton | Fait, version 4.0 |
+| 2026-12-16 | Bryan | Mots doux cachés dans une étoile dorée ou une enveloppe du loup, gardés dans un coffre à souvenirs | Fait, version 4.0 |

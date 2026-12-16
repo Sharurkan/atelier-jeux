@@ -17,12 +17,14 @@ export async function exporter() {
 }
 
 const objet = (v) => v && typeof v === 'object' && !Array.isArray(v), entier = (v) => Number.isInteger(v) && v >= 0, nombre = (v) => Number.isFinite(v) && v >= 0;
+const etagesOk = (v) => Array.isArray(v) && v.length < 5000 && v.every((e) => objet(e) && entier(e.niveau) && typeof e.aide === 'boolean');
+const noelOk = (w) => w === null || (objet(w) && nombre(w.lueurs) && entier(w.lunes) && etagesOk(w.etages) && w.etages.length <= 24 && Array.isArray(w.voeux) && objet(w.choix) && nombre(w.duree) && objet(w.decos) && entier(w.annee) && typeof w.fini === 'boolean' && nombre(w.date));
 // Ce qu'une partie peut contenir. Le reste est ignoré.
 const FORME = {
   v: entier, lueurs: nombre, lunes: entier, duree: nombre, poussieres: nombre, exauces: entier, tirages: entier, promenade: nombre, date: nombre,
-  etages: (v) => Array.isArray(v) && v.length < 5000 && v.every((e) => objet(e) && entier(e.niveau) && typeof e.aide === 'boolean'),
+  etages: etagesOk, noel: noelOk, la: (v) => typeof v === 'boolean', depart: nombre,
   ciel: objet, album: objet, faits: objet, recettes: objet, choix: objet, vus: objet, maison: (v) => objet(v) && objet(v.achats) && objet(v.pieces) && entier(v.robe) && entier(v.cape),
-  voeux: Array.isArray, oracle: Array.isArray, souvenirs: Array.isArray, corse: (v) => typeof v === 'boolean', vitrail: (v) => v === null || Array.isArray(v),
+  voeux: Array.isArray, oracle: Array.isArray, souvenirs: Array.isArray, mots: (v) => Array.isArray(v) && v.every(entier), corse: (v) => typeof v === 'boolean', vitrail: (v) => v === null || Array.isArray(v),
 };
 /** Lit un code collé. Renvoie la partie, ou null si ce n'est pas un bon code. */
 export async function lire(texte) {
@@ -35,6 +37,7 @@ export async function lire(texte) {
     for (const cle in FORME) if (s[cle] !== undefined) { if (!FORME[cle](s[cle])) return null; p[cle] = s[cle]; }
     if (!p.etages || p.lueurs === undefined || p.lunes === undefined || p.date === undefined) return null;
     p.date = Math.min(p.date, Date.now());
+    if (!p.noel) p.la = false;
     return p;
   } catch { return null; }
 }

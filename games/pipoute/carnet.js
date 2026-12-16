@@ -2,22 +2,23 @@
 import { fxRng } from '@kit/index.js';
 import * as D from './decor.js';
 import { imageTete } from './decor-suite.js';
-import { ECO, PIECES, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
+import { ECO, ECO_NOEL, PIECES, PIECES_NOEL, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
 import { monde, NB_SOEURS } from './mondes.js';
-import { game, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, aCarte, tiragePret, voeuxRestants, tirerCarte,
+import { game, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, nbTirees, nbCartesNoel, lunesEnTout, etagesArbre, noelVisible, tenueNoelOuverte, aCarte, tiragePret, voeuxRestants, tirerCarte,
   lancerJeu, partirEnPromenade, veiller, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
 import { JEUX, ENERGIES, RECETTES } from './jeux.js';
 import { QUETES, PROMENADES } from './aventures.js';
 import { regleDe } from './regles.js';
+import { MOTS, imageDoree, imageEnveloppe, imageCoffre } from './motsdoux.js';
 import { exporter, lire, resume, quand, remplacer, partieIci, partieAvant } from './transfert.js';
 import meta from './game.json';
 import { PLACES, DECOS, ROBES, CAPES, habiller, imageDeco } from './maison.js';
 import { dessinerPipoute, dessinerLoup } from './personnages.js';
-import { CARTES, TIREES, parId, imageCarte, imageDos } from './oracle.js';
+import { CARTES, CARTES_NOEL, TIREES, parId, imageCarte, imageDos } from './oracle.js';
 
 const el = (balise, classe, texte) => { const e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
 const dessin = (im, taille) => { im.c.style.width = im.c.style.height = `${taille}px`; return im.c; };
-const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes'], ['partie', 'Partie']];
+const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes'], ['coffre', 'Coffre'], ['partie', 'Partie']];
 
 const fond = el('div', 'carnet cache');
 const page = el('div', 'carnet-page');
@@ -108,10 +109,6 @@ const PAGES = {
     });
     const n = Object.keys(game.recettes).length;
     if (n) corps.append(el('h3', 'carnet-titre', `Grimoire de recettes : ${n} sur ${RECETTES.length}`), el('p', 'carnet-note', Object.keys(game.recettes).map((k) => RECETTES[k]).join(', ')));
-    if (game.souvenirs.length) {
-      corps.append(el('h3', 'carnet-titre', `Souvenirs du loup : ${game.souvenirs.length} sur ${PROMENADES.length}`));
-      for (const k of game.souvenirs) { const l = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte'); t.append(el('b', '', PROMENADES[k][0]), el('span', '', PROMENADES[k][1])); l.append(t); corps.append(l); }
-    }
   },
   maison() {
     const i = Math.min(focus(), nbEtages() - 1);
@@ -130,10 +127,11 @@ const PAGES = {
       });
       corps.append(g);
     }
+    if (game.noel) { corps.append(el('h3', 'carnet-titre', 'Tenues'), el('p', 'carnet-note', 'Ici, tout le monde porte sa tenue de Noël. Les autres vous attendent dans l\'arbre de lune.')); return; }
     for (const [cle, nom, liste, f] of [['robe', 'Tenue de Pipoute', ROBES, (c) => dessinerPipoute(c, 45, 92, 0.31, 1, 'repos')], ['cape', 'Cape du loup', CAPES, (c) => dessinerLoup(c, 45, 90, 0.52, 1, 'assis')]]) {
       corps.append(el('h3', 'carnet-titre', nom));
       const g = el('div', 'cartons petits');
-      liste.forEach((d, k) => { const im = D.image(90, 98, (c) => habiller(d, () => f(c))).c, prix = prixMaison(cle, k); im.className = 'apercu'; g.append(carton(im, d.nom, prixTexte(prix), () => changerTenue(cle, k), { actif: game.maison[cle] === k, gris: prix > game.poussieres })); });
+      liste.forEach((d, k) => { const cachee = d.noel && !tenueNoelOuverte(); if (cachee && !noelVisible()) return; const im = D.image(90, 98, (c) => habiller(d, () => f(c))).c, prix = prixMaison(cle, k); im.className = 'apercu'; g.append(carton(im, d.nom, cachee ? 'Rejoins le Père Noël' : prixTexte(prix), () => changerTenue(cle, k), { actif: game.maison[cle] === k, gris: cachee || prix > game.poussieres })); });
       corps.append(g);
     }
   },
@@ -151,7 +149,7 @@ const PAGES = {
     });
   },
   oracle() {
-    const n = nbCartes(), fini = game.oracle.length >= TIREES.length, reste = voeuxRestants();
+    const n = nbCartes(), fini = nbTirees() >= TIREES.length, reste = voeuxRestants();
     const tete = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte');
     t.append(el('b', '', `L'oracle de Pipoute : ${n} cartes sur ${CARTES.length}`), el('span', '', tiragePret() ? 'Une carte t\'attend !'
       : fini ? (n < CARTES.length ? 'Il ne manque que des cartes de lune.' : 'L\'oracle est complet. Il est à toi.')
@@ -160,10 +158,13 @@ const PAGES = {
     if (tiragePret()) tete.append(bouton('Tirer une carte', () => tirage(), 'appel'));
     else if (n) tete.append(bouton('Poser une question', () => question(), 'discret'));
     corps.append(tete);
-    for (const groupe of ['La famille', 'La magie et la forêt', 'Les quatorze lunes']) {
-      corps.append(el('h3', 'carnet-titre', groupe));
+    const groupes = ['La famille', 'La magie et la forêt', 'Les quatorze lunes'];
+    if (noelVisible()) groupes.splice(game.noel ? 0 : 3, 0, 'Noël'); // ses cartes d'abord quand on y est
+    for (const groupe of groupes) {
+      corps.append(el('h3', 'carnet-titre', groupe === 'Noël' ? `Noël : ${nbCartesNoel()} cartes sur ${CARTES_NOEL.length}` : groupe));
+      if (groupe === 'Noël') corps.append(el('p', 'carnet-note', `À gagner au pays de Noël. Là-bas, chaque carte : toutes les récoltes +${Math.round(ECO_NOEL.carte * 100)} %.`));
       const g = el('div', 'oracle');
-      for (const k of CARTES) {
+      for (const k of groupe === 'Noël' ? CARTES_NOEL : CARTES) {
         if (k.groupe !== groupe) continue;
         const ok = aCarte(k.id), b = el('button', `carte ${ok ? '' : 'cachee'}`);
         b.append(vignette(ok ? k.id : null));
@@ -178,6 +179,7 @@ const PAGES = {
   },
   ciel() {
     corps.append(el('p', 'carnet-note', 'Allume des étoiles avec tes poussières. Leur effet dure pour toujours.'));
+    if (game.noel) corps.append(el('p', 'carnet-note', `Au pays de Noël, chacune aide jusqu'à son niveau ${ECO_NOEL.palierCiel}.`));
     for (const c of CONSTELLATIONS) {
       const n = niveauCiel(c.id), prix = prixConstellation(c, n), plein = n >= c.max;
       const l = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte');
@@ -190,10 +192,14 @@ const PAGES = {
     }
   },
   album() {
-    const n = casesAlbum();
-    corps.append(el('p', 'carnet-note', `${n} trésor${n > 1 ? 's' : ''} sur ${PIECES.length * 4}. Chaque trésor : toutes les récoltes +${Math.round(ECO.album * 100)} %. Les rares brillent et t'attendent : cueille-les au doigt.`));
+    const n = casesAlbum(), listes = [[PIECES, 0]];
+    if (noelVisible()) listes.splice(game.noel ? 0 : 1, 0, [PIECES_NOEL, PIECES.length]);
+    corps.append(el('p', 'carnet-note', `${n} trésor${n > 1 ? 's' : ''} sur ${listes.reduce((s, [l]) => s + l.length * 4, 0)}. Chaque trésor : ${game.noel ? 'les récoltes de l\'arbre de lune' : 'toutes les récoltes'} +${Math.round(ECO.album * 100)} %. Les rares brillent et t'attendent : cueille-les au doigt.`));
+    for (const [liste, base] of listes) {
     const g = el('div', 'album');
-    PIECES.forEach((p, type) => {
+    if (listes.length > 1) corps.append(el('h3', 'carnet-titre', base ? 'Trésors de Noël' : 'Trésors de l\'arbre'));
+    liste.forEach((p, rang) => {
+      const type = base + rang;
       for (let k = 0; k < 4; k++) {
         const q = game.album[type]?.[k] ?? 0, c = el('div', `case ${q ? '' : 'vide'}`);
         if (q || k === 0) c.append(dessin(D.imageObjet(p.objet, k), 52));
@@ -203,12 +209,34 @@ const PAGES = {
       }
     });
     corps.append(g);
+    }
+  },
+  coffre() {
+    const n = game.mots.length, tete = el('div', 'carnet-ligne coffre'), t = el('div', 'carnet-texte'), im = imageCoffre(n > 0).c;
+    im.className = 'coffre-image';
+    t.append(el('b', '', 'Ton coffre à souvenirs'), el('span', '', n < MOTS.length ? 'Des mots doux se cachent dans les étoiles dorées, et parfois dans une enveloppe rapportée par le loup.' : 'Tous les mots doux sont là. Relis-les quand tu veux.'));
+    tete.append(im, t);
+    corps.append(tete, el('h3', 'carnet-titre', `Mots doux de ton loup : ${n} sur ${MOTS.length}`));
+    const g = el('div', 'mots');
+    MOTS.forEach((m, k) => {
+      const ok = game.mots.includes(k), b = el('button', `mot ${ok ? '' : 'cache-mot'}`), e = imageEnveloppe(ok).c;
+      b.append(e, el('span', '', ok ? m : 'À découvrir'));
+      b.disabled = !ok;
+      b.addEventListener('click', () => montrerMot(k, 'coffre'));
+      g.append(b);
+    });
+    corps.append(g);
+    if (game.souvenirs.length) {
+      corps.append(el('h3', 'carnet-titre', `Souvenirs du loup : ${game.souvenirs.length} sur ${PROMENADES.length}`));
+      for (const k of game.souvenirs) { const l = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte'); t.append(el('b', '', PROMENADES[k][0]), el('span', '', PROMENADES[k][1])); l.append(t); corps.append(l); }
+    }
+    else corps.append(el('p', 'carnet-note', 'Envoie le loup en promenade (onglet Jeux) : il rapporte des souvenirs.'));
   },
   lunes() {
-    const n = game.lunes;
+    const n = lunesEnTout();
     corps.append(el('p', 'carnet-note', n < NB_SOEURS
       ? `${n} lune${n > 1 ? 's' : ''} sur ${NB_SOEURS} à la maison. Chacune double toutes les récoltes et s'occupe de ses étages.`
-      : `Les ${NB_SOEURS} sœurs sont réunies, et ${n - NB_SOEURS} bébé${n - NB_SOEURS > 1 ? 's' : ''} lune${n - NB_SOEURS > 1 ? 's' : ''}. Votre arbre compte ${nbEtages()} étages.`));
+      : `Les ${NB_SOEURS} sœurs sont réunies, et ${n - NB_SOEURS} bébé${n - NB_SOEURS > 1 ? 's' : ''} lune${n - NB_SOEURS > 1 ? 's' : ''}. Votre arbre compte ${etagesArbre()} étages.`));
     const g = el('div', 'album lunes');
     for (let m = 0; m < Math.max(NB_SOEURS, n + 1); m++) {
       const M = monde(m), ok = m < n, c = el('div', `case ${ok ? '' : 'vide'}`);
@@ -257,6 +285,27 @@ function montrer(id, titre = '') {
   scene.replaceChildren(lecture);
   scene.classList.remove('cache');
 }
+/** Un mot doux s'ouvre. de : 'etoile' | 'enveloppe' | 'coffre'. nouveau : il vient d'entrer dans le coffre. */
+export function montrerMot(k, de, nouveau = false) {
+  game.menu = true;
+  const b = el('div', 'motdoux'), lettre = el('div', 'lettre'), im = (de === 'etoile' ? imageDoree() : imageEnveloppe(true)).c;
+  im.className = `mot-image ${de}`;
+  lettre.append(el('p', '', MOTS[k]), el('em', '', 'Ton loup'));
+  b.append(im, lettre, simple(nouveau ? 'Garder dans mon coffre' : 'Refermer', quitter));
+  scene.replaceChildren(b);
+  scene.classList.remove('cache');
+}
+/** La fenêtre qui s'ouvre une fois par Noël. im : une image, repondre(oui). */
+export function inviter(im, repondre) {
+  game.menu = true;
+  const b = el('div', 'invitation'), rang = el('div', 'choix-mode');
+  const dire = (oui) => () => { quitter(); repondre(oui); };
+  rang.append(simple('Entrer', dire(true), 'fete'), simple('Plus tard', dire(false), 'calme'));
+  im.setAttribute('role', 'img'); im.setAttribute('aria-label', 'Un portail de Noël, avec Pipoute, Pipou, Viggo et Harry');
+  b.append(im, el('h2', '', 'Oh ! Un événement de Noël !'), el('p', '', 'Un portail vient de s\'ouvrir vers le pays du Père Noël. Voulez-vous y entrer ?'), rang, el('em', '', 'Tu peux revenir ici quand tu veux. Rien n\'est perdu.'));
+  scene.replaceChildren(b);
+  scene.classList.remove('cache');
+}
 // Trois cartes face cachée : on choisit celle qui appelle.
 function choisir(consigne, quoi) {
   const rang = el('div', 'rang');
@@ -280,7 +329,7 @@ function choisir(consigne, quoi) {
 }
 const tirage = () => choisir('Ferme les yeux une seconde. Choisis la carte qui t\'appelle.', () => { const id = tirerCarte(); if (id) montrer(id, 'Nouvelle carte !'); else quitter(); });
 /** Autant de fois qu'on veut : relit une carte déjà trouvée, au hasard. */
-const question = () => choisir('Pense à une question. Puis choisis une carte.', () => { const a = CARTES.filter((k) => aCarte(k.id)); montrer(fxRng.pick(a).id, 'L\'oracle te répond'); });
+const question = () => choisir('Pense à une question. Puis choisis une carte.', () => { const a = [...CARTES, ...CARTES_NOEL].filter((k) => aCarte(k.id)); montrer(fxRng.pick(a).id, 'L\'oracle te répond'); });
 
 function dessiner() {
   barre.replaceChildren(...ONGLETS.filter(([id]) => game.mode !== 'titre' || id === 'partie').map(([id, nom]) => {

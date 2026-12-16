@@ -3,7 +3,7 @@ import { input, juice, fx2d, rng, fxRng, params, store, clamp, damp, lerp, toggl
 import { P } from './personnages.js';
 import { ET, GAUCHE, DROITE } from './decor.js';
 import {
-  ECO, PIECES, HABITANTS, CONSTELLATIONS, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prixLune, prochainPalier, gainObjet, periodeAide, recolteAide, parSeconde,
+  ECO, PIECES, piece as pieceDe, evenement, ECO_NOEL, HABITANTS, CONSTELLATIONS, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prixLune, prochainPalier, gainObjet, periodeAide, recolteAide, parSeconde,
   nouvelEtage, prixConstellation, creerVoeu, nombre,
 } from './economie.js';
 import { PROLOGUE, CHAPITRES, RENCONTRE, EPILOGUE, CALINS } from './histoire.js';
@@ -13,6 +13,8 @@ import { QUETES, CHOIX, ACCUEILS, VISITEURS, PROMENADES, TITRES_BRAVO, VEILLEE }
 import { JEUX, SORTIE, INDICE, ENCORE, RETOUR as RETOUR_JEU } from './jeux.js';
 import { regleDe, memoire, naitre, prendre, majRegle } from './regles.js';
 import { DECOS, ROBES, CAPES } from './maison.js';
+import { MOTS } from './motsdoux.js';
+import { saisonNoel, anneeNoel, REGLE_NOEL, PROLOGUE_NOEL, CHAPITRES_NOEL, RENCONTRE_NOEL, FIN_NOEL } from './noel.js';
 import { son, berceuse, calmerSerie } from './sons.js';
 
 // ---------- Réglages ----------
@@ -31,14 +33,20 @@ export const TUNING = {
   pluie: [8, 0.1, 18],    // pluie d'objets : durée, intervalle, nombre max
   surprise: [70, 120],    // secondes entre deux surprises (porte mystère ou visiteur)
   promenade: 90,          // durée d'une promenade du loup
+  doree: [240, 420],      // secondes entre deux étoiles dorées tant qu'il reste un mot doux à trouver
+  doreeApres: [600, 900], // ensuite : elles redonnent un mot déjà lu
+  enveloppe: 0.4,         // chance que le loup rapporte une enveloppe (toujours la première fois)
   veillee: 1.25,          // récolte pendant la veillée
   finSerie: 0.8,          // secondes sans cueillir avant la fin d'une suite
+  portail: [2.2, 3.6],    // Noël : changement de monde, puis fin de l'animation
+  garcons: [4, 7],        // Noël : Viggo et Harry cueillent un objet toutes les N secondes
+  cadeauNoel: 40,         // poussières offertes par le Père Noël
 };
 export const W = 960, H = 540, SOL_ECRAN = 400;
 
 // ---------- État ----------
 export const game = {
-  mode: 'titre',          // titre | jeu | envol | fin
+  mode: 'titre',          // titre | jeu | envol | fin | portail
   t: 0, duree: 0,
   lueurs: 0, lunes: 0,
   etages: [],             // { niveau, aide } : sauvegardé
@@ -69,7 +77,20 @@ export const game = {
   // Sauvegardé aussi :
   tirages: 0, faits: {}, recettes: {}, choix: {}, souvenirs: [], promenade: 0, corse: false, vitrail: null, vus: {},
   maison: { achats: {}, pieces: {}, robe: 0, cape: 0 },
+  mots: [], doree: null, prochaineDoree: 120, enveloppe: false, // mots doux trouvés, étoile dorée { i, x, y, t }
+  noel: false, fini: false, // dans le monde de Noël ? Père Noël rejoint ?
+  portail: null,          // { t, fait } : passage d'un monde à l'autre
 };
+/** Viggo et Harry, présents à Noël. */
+export const garcons = ['viggo', 'harry'].map((qui, k) => ({ qui, x: 500 + k * 80, vers: 1, marche: false, attente: 2 + k * 2, saut: 0, cible: null }));
+let ailleurs = null; // le monde qui n'est pas à l'écran (l'arbre de lune quand on est à Noël, et l'inverse)
+let saisonEnCours = saisonNoel();
+/** Lunes décrochées et étages de l'arbre de lune, même vus depuis Noël. */
+export const lunesEnTout = () => (game.noel ? ailleurs.lunes : game.lunes);
+export const etagesArbre = () => (game.noel ? ailleurs.etages.length : game.etages.length);
+export const boutonNoel = () => game.noel || (saisonEnCours && game.etages.length > 1 && game.vus.noel === anneeNoel());
+export const tenueNoelOuverte = () => !!game.vus.noelFini;
+export const noelVisible = () => saisonEnCours || game.noel || game.oracle.some((id) => id.startsWith('n_'));
 export const pip = { x: 230, f: 0, but: 230, vers: 1, marche: false, geste: 0, pose: 'panier' };
 export const loup = { x: 335, vers: 1, marche: false, attente: 1, saut: 0, cible: null };
 export const nbEtages = () => game.etages.length;
@@ -78,13 +99,17 @@ export const ecranY = (f) => SOL_ECRAN + (game.cam - f) * ET; // y écran du sol
 export const enVol = () => Math.abs(pip.f - focus()) > 0.02;
 export const multiplicateur = () => (game.calin > 0 ? ECO.calin.gain : 1) * (game.veillee ? TUNING.veillee : 1);
 export const auPiedDeLaLune = () => nbEtages() === debutMonde(game.lunes + 1);
-export const prixCime = () => (auPiedDeLaLune() ? prixLune(game.lunes) : etage(nbEtages()).pousse);
-export const niveauCiel = (id) => game.ciel[id] ?? 0;
+export const prixCime = () => (game.fini ? Infinity : auPiedDeLaLune() ? prixLune(game.lunes) : etage(nbEtages()).pousse);
+// À Noël, les constellations aident moins : tout le monde a le temps de profiter du sapin.
+export const niveauCiel = (id) => (game.noel ? Math.min(ECO_NOEL.palierCiel, game.ciel[id] ?? 0) : game.ciel[id] ?? 0);
 export const casesAlbum = () => { let n = 0; for (const t in game.album) for (const v of game.album[t]) if (v) n++; return n; };
 // ---------- Oracle : un tirage tous les quelques vœux, une carte par lune ----------
-export const nbCartes = () => game.oracle.length + Math.min(NB_SOEURS, game.lunes);
-export const aCarte = (id) => (id.startsWith('lune') ? +id.slice(4) < game.lunes : game.oracle.includes(id));
-export const tiragePret = () => game.oracle.length < TIREES.length && (game.exauces ?? 0) >= voeuxPourTirage(game.tirages + 1);
+const compter = (noel) => { let n = 0; for (const id of game.oracle) if (id.startsWith('n_') === noel) n++; return n; };
+export const nbTirees = () => compter(false);
+export const nbCartesNoel = () => compter(true);
+export const nbCartes = () => nbTirees() + Math.min(NB_SOEURS, lunesEnTout());
+export const aCarte = (id) => (id.startsWith('lune') ? +id.slice(4) < lunesEnTout() : game.oracle.includes(id));
+export const tiragePret = () => nbTirees() < TIREES.length && (game.exauces ?? 0) >= voeuxPourTirage(game.tirages + 1);
 export const voeuxRestants = () => voeuxPourTirage(game.tirages + 1) - (game.exauces ?? 0);
 export function tirerCarte() {
   if (!tiragePret()) return null;
@@ -96,7 +121,8 @@ export function tirerCarte() {
   return id;
 }
 export function majForce() {
-  game.force = ECO.parLune ** game.lunes * 1.2 ** niveauCiel('lune') * (1 + ECO.album * casesAlbum()) * (1 + ECO.oracle * nbCartes());
+  if (game.noel) { game.force = 1.2 ** niveauCiel('lune') * (1 + ECO_NOEL.carte * nbCartesNoel()); return; }
+  game.force = ECO.parLune ** game.lunes * 1.2 ** niveauCiel('lune') * (1 + ECO.album * casesAlbum()) * (1 + ECO.oracle * (nbCartes() + nbCartesNoel()));
 }
 // ---------- Quêtes : une carte d'oracle contre un petit détour ----------
 export function fait(cle, n = 1) {
@@ -115,10 +141,10 @@ function verifierQuetes() {
 export const dureeCalin = () => ECO.calin.duree + 3 * niveauCiel('coeur');
 
 // Branché par main.js : l'écran de fin et les images à repeindre.
-export const liens = { carteFin() {}, nouvelleSaison() {}, cacherEcran() {}, carnet() {}, montrerCarte() {} };
+export const liens = { carteFin() {}, nouvelleSaison() {}, cacherEcran() {}, carnet() {}, montrerCarte() {}, inviter() {}, changerMonde() {}, montrerMot() {} };
 
 const nouvellePiece = (i) => ({ i, objets: [], apparition: 0.2, aide: { x: 480, y: -120, t: 0, cible: null }, scale: 1, magie: memoire() });
-export const regle = (i) => regleDe(etage(i).monde);
+export const regle = (i) => (game.noel ? REGLE_NOEL : regleDe(etage(i).monde));
 
 // Un trésor, de temps en temps : attend sagement qu'on le cueille à la main.
 function tirerRare() {
@@ -131,7 +157,8 @@ function creerObjet(piece) {
   const type = etage(piece.i).objet;
   const x = rng.range(206, 754);
   const o = { x, y: 0, bx: x, by: -rng.range(40, 135), but: x, f: rng.range(0, 6.28), age: 0, pris: false, rare: piece.objets.filter((q) => q.rare).length < 4 ? tirerRare() : 0 };
-  if (type === 'champignon' || type === 'cristal') o.by = -rng.range(16, 34);
+  if (type === 'champignon' || type === 'cristal' || type === 'cadeau') o.by = -rng.range(16, 34);
+  else if (type === 'chaussette') o.by = -rng.range(96, 142);
   else if (type === 'bulle') o.by = -rng.range(60, 140);
   else if (type === 'fleur') o.by = rng.chance(0.5) ? -rng.range(26, 42) : -rng.range(110, 138);
   else if (type === 'etoile') o.by = -rng.range(50, 148);
@@ -144,13 +171,13 @@ function placer(o, type, dt) {
   if (o.attire) return; // il suit le doigt (monde des timides)
   const t = o.age + o.f;
   switch (type) {
-    case 'champignon': case 'cristal': o.y = o.by; break;
+    case 'champignon': case 'cristal': case 'cadeau': o.y = o.by; break;
     case 'bulle': { const k = Math.min(1, o.age / 1.6); o.x = lerp(480, o.but, k * k) + Math.sin(t * 1.4) * 7; o.y = lerp(-76, o.by, Math.sin(k * 1.57)) + Math.sin(t * 2) * 5; break; }
-    case 'fleur': case 'tasse': case 'biscuit': o.x = o.bx + Math.sin(t * 1.5) * 2; o.y = o.by; break;
-    case 'luciole': case 'note': o.x = clamp(o.bx + Math.sin(t * 0.9) * 46, 200, 760); o.y = o.by + Math.sin(t * 1.7) * 18; break;
+    case 'fleur': case 'tasse': case 'biscuit': case 'chaussette': case 'chocolat': case 'epice': o.x = o.bx + Math.sin(t * 1.5) * 2; o.y = o.by; break;
+    case 'luciole': case 'note': case 'grelot': o.x = clamp(o.bx + Math.sin(t * 0.9) * 46, 200, 760); o.y = o.by + Math.sin(t * 1.7) * 18; break;
     case 'page': case 'reve': o.x = o.bx + Math.sin(t * 0.8) * 22; o.y = o.by + Math.sin(t * 1.6) * 8; break;
     case 'nuage': case 'poisson': o.x = 480 + Math.sin(t * 0.25 + o.f) * 270; o.y = o.by + Math.sin(t) * 5; break;
-    case 'etoile': case 'pelote': o.y = o.by + Math.sin(t * 1.5) * 4; break;
+    case 'etoile': case 'pelote': case 'boule': case 'sucre': o.y = o.by + Math.sin(t * 1.5) * 4; break;
     default: o.x = o.bx + Math.sin(t) * 14; o.y = -148 + ((o.age * 11 + o.f * 18) % 124);
   }
 }
@@ -191,6 +218,7 @@ function cueillir(piece, o, qui, bonus = 1) {
     game.serieT = TUNING.finSerie;
     avancerVoeux('serie', game.serie, null, true);
   }
+  if (game.noel && qui !== 'aide') fait(`n_${etage(piece.i).objet}`);
   if (qui !== 'aide') { noter(type, 0); avancerVoeux('objet', 1, type); }
   else if (niveauCiel('echo')) avancerVoeux('objet', 0.08 * niveauCiel('echo'), type);
   if (y < -20 || y > H + 20 || game.epreuve || game.veillee) return;
@@ -205,7 +233,7 @@ function noter(type, rare) {
   return true;
 }
 function tresor(type, o, y) {
-  const r = ECO.rares[o.rare], p = PIECES[type];
+  const r = ECO.rares[o.rare], p = pieceDe(type);
   son.palier();
   confettis(o.x, y, 30 + o.rare * 20, [80, 420], [P.miel, P.rose, P.lueur, P.creme], 120);
   if (!noter(type, o.rare)) return;
@@ -222,6 +250,7 @@ function avancerVoeux(genre, n, type = null, remplace = false) {
     if (v.fait < v.but - 1e-6) continue;
     v.fini = true;
     game.poussieres += v.prix;
+    if (game.noel) fait('n_voeu');
     const avant = tiragePret();
     game.exauces = (game.exauces ?? 0) + 1;
     if (!avant && tiragePret()) juice.after(1.2, () => annoncer('L\'oracle t\'appelle', 'Une carte t\'attend, tout en haut', 4));
@@ -232,11 +261,11 @@ function avancerVoeux(genre, n, type = null, remplace = false) {
 }
 export function completerVoeux() {
   game.voeux = game.voeux.filter((v) => !v.fini);
-  while (game.voeux.length < 3) game.voeux.push(creerVoeu(rng, nbEtages(), game.lunes, game.voeux));
+  while (game.voeux.length < 3) game.voeux.push(creerVoeu(rng, nbEtages(), lunesEnTout(), game.voeux));
 }
 export function autreVoeu(k) {
   const v = game.voeux[k], reste = game.voeux.filter((x) => x !== v);
-  game.voeux[k] = creerVoeu(rng, nbEtages(), game.lunes, [...reste, v]);
+  game.voeux[k] = creerVoeu(rng, nbEtages(), lunesEnTout(), [...reste, v]);
 }
 export const texteVoeu = (v) => ({
   objet: () => `Cueillir ${v.but} ${etage(v.etage).des}`, serie: () => `Cueillir ${v.but} objets d'affilée, sans pause`,
@@ -280,7 +309,7 @@ function attraperFilante() {
   avancerVoeux('filante', 1);
   const sorte = rng.int(0, 2);
   if (sorte === 0) {
-    const n = Math.round(2 * (1 + game.lunes * 0.35));
+    const n = poussieresDe(2);
     game.poussieres += n;
     annoncer('Étoile filante !', `+${n} poussières d'étoile`);
   } else if (sorte === 1 || !parSeconde(game.etages, game.force)) {
@@ -324,13 +353,14 @@ export function acheterAide(i) {
   return true;
 }
 export function acheterCime() {
-  if (game.pousse < 1 || game.mode !== 'jeu') return false;
+  if (game.pousse < 1 || game.mode !== 'jeu' || game.fini) return false;
   if (game.lueurs < prixCime()) { son.refus(); return false; }
   const lune = auPiedDeLaLune();
   game.lueurs -= prixCime();
-  if (lune) { game.rencontre = true; game.promenade = 0; dialogue(game.lunes ? monde(game.lunes).rencontre : RENCONTRE, envoler); } else pousser();
+  if (lune) { game.rencontre = true; game.promenade = 0; dialogue(game.noel ? RENCONTRE_NOEL : game.lunes ? monde(game.lunes).rencontre : RENCONTRE, envoler); } else pousser();
   return true;
 }
+let histoireEnVue = false; // un chapitre attend d'être raconté : on ne change pas de monde
 function pousser() {
   const i = nbEtages();
   game.etages.push(nouvelEtage());
@@ -342,11 +372,16 @@ function pousser() {
   juice.tween(game, { pousse: 1 }, TUNING.dureePousse, juice.ease.outBack, () => {
     game.pousse = 1;
     const e = etage(i), m = monde(e.monde);
-    if (!e.monde) annoncer(`Chapitre ${i + 1}`, e.nom, 2.6);
+    if (game.noel) {
+      game.faits.n_etage = Math.max(game.faits.n_etage ?? 0, i + 1);
+      verifierQuetes();
+      annoncer(`Étage ${i + 1} sur ${ECO_NOEL.etages}`, e.nom, 2.6);
+    } else if (!e.monde) annoncer(`Chapitre ${i + 1}`, e.nom, 2.6);
     else if (!e.rang) annoncer(`En route vers ${m.nom}`, e.nom, 2.6);
     else annoncer(`Étage ${i + 1}`, e.nom, 2);
-    const lignes = !e.monde ? CHAPITRES[i] : !e.rang ? m.arrivee : e.rang === tailleMonde(e.monde) >> 1 ? m.milieu : null;
-    if (lignes) juice.after(2.4, () => dialogue(lignes, lignes === m.milieu ? () => proposerChoix(e.monde) : null));
+    const lignes = game.noel ? CHAPITRES_NOEL[i] : !e.monde ? CHAPITRES[i] : !e.rang ? m.arrivee : e.rang === tailleMonde(e.monde) >> 1 ? m.milieu : null;
+    if (lignes) histoireEnVue = true;
+    if (lignes) juice.after(2.4, () => { histoireEnVue = false; dialogue(lignes, lignes === m.milieu ? () => proposerChoix(e.monde) : null); });
     sauver();
   });
   const s = saison(game.lunes);
@@ -410,6 +445,25 @@ function majSurprises(dt) {
   const cle = game.porte ? 'porte' : 'visiteur';
   if (!game.vus[cle]) { game.vus[cle] = 1; annoncer(...(game.porte ? ['Une porte mystère !', 'Touche-la, si tu veux'] : ['De la visite !', 'Touche-le, si tu veux']), 4); }
 }
+// ---------- Mots doux : une étoile dorée, ou l'enveloppe du loup ----------
+function majDoree(dt) {
+  if (game.doree || nbEtages() < 2 || (game.prochaineDoree -= dt) > 0) return;
+  game.prochaineDoree = rng.range(...(game.mots.length < MOTS.length ? TUNING.doree : TUNING.doreeApres));
+  // Accrochée au mur d'une pièce, elle attend sans limite de temps.
+  game.doree = { i: Math.min(focus(), nbEtages() - 1), x: rng.pick([290, 385, 590, 680]), y: -132, t: game.t };
+  son.motDoux();
+  if (!game.vus.doree) { game.vus.doree = 1; annoncer('Une étoile dorée !', 'Touche-la : elle cache quelque chose', 4); }
+}
+/** Un mot pas encore lu s'il en reste, sinon un déjà lu. de : 'etoile' | 'enveloppe'. */
+function ouvrirMot(de) {
+  const reste = MOTS.map((_, i) => i).filter((i) => !game.mots.includes(i)), k = rng.pick(reste.length ? reste : MOTS.map((_, i) => i));
+  if (reste.length) game.mots.push(k);
+  game.doree = null;
+  game.enveloppe = false;
+  son.motDoux();
+  sauver();
+  liens.montrerMot(k, de, reste.length > 0);
+}
 function ouvrirPorte() {
   game.porte = null;
   // Un jeu peu joué d'abord, pour que ça change à chaque fois.
@@ -425,7 +479,7 @@ function accueillir() {
   const suite = ([, rep, cadeau]) => () => dialogue([[hab, rep]], () => { offrir(cadeau); fait('visite'); }, null, true);
   dialogue([[hab, question]], null, [[a[0], suite(a)], [b[0], suite(b)]], true);
 }
-const poussieresDe = (n) => Math.round(n * (1 + game.lunes * 0.35));
+const poussieresDe = (n) => Math.round(n * (1 + lunesEnTout() * 0.35));
 const lueursDe = (s) => { const i = nbEtages() - 1; return Math.max(parSeconde(game.etages, game.force) * s, gainObjet(i, game.etages[i].niveau, game.force) * s * 0.4); };
 function offrir(cadeau) {
   if (cadeau === 'lueurs') { const v = lueursDe(40); game.lueurs += v; annoncer('Merci pour l\'accueil !', `+${nombre(v)} lueurs`); }
@@ -489,8 +543,10 @@ function rentrerDePromenade() {
   if (reste.length) game.souvenirs.push(k);
   game.poussieres += n;
   loup.x = 720;
-  const [titre, recit] = PROMENADES[k];
-  dialogue([['loup', `Je suis rentré ! Regarde : ${titre[0].toLowerCase()}${titre.slice(1)}.`], ['loup', recit]], () => { annoncer(titre, `+${n} poussières d'étoile`, 3); fait('promenade'); sauver(); }, null, true);
+  const [titre, recit] = PROMENADES[k], lignes = [['loup', `Je suis rentré ! Regarde : ${titre[0].toLowerCase()}${titre.slice(1)}.`], ['loup', recit]];
+  game.enveloppe = !game.vus.enveloppe || rng.chance(TUNING.enveloppe);
+  if (game.enveloppe) { game.vus.enveloppe = 1; lignes.push(['loup', 'Et il y a aussi une enveloppe. C\'est ton nom dessus !']); }
+  dialogue(lignes, () => { annoncer(titre, `+${n} poussières d'étoile`, 3); fait('promenade'); sauver(); if (game.enveloppe) ouvrirMot('enveloppe'); }, null, true);
 }
 
 // ---------- Veillée : rien à faire ----------
@@ -546,7 +602,7 @@ export function commencer() {
   liens.cacherEcran();
   game.mode = 'jeu';
   if (nbEtages()) absence();
-  else dialogue(PROLOGUE, pousser);
+  else dialogue(game.noel ? PROLOGUE_NOEL : PROLOGUE, pousser);
   if (ancienne) { ancienne = false; dialogue(RETOUR); }
 }
 let secondesAbsence = 0, ancienne = false;
@@ -573,6 +629,7 @@ function envoler() {
   });
 }
 function finDeLune() {
+  if (game.noel) return FIN_NOEL;
   if (!game.lunes) return [...EPILOGUE, ...QUETE];
   const k = game.choix[game.lunes], ami = k === undefined ? -1 : CHOIX[game.lunes][k ? 'b' : 'a'][2];
   const lignes = game.lunes === NB_SOEURS - 1 ? FAMILLE : retour(game.lunes);
@@ -580,6 +637,7 @@ function finDeLune() {
 }
 /** Après la carte de fin : l'arbre continue, rien n'est perdu. */
 export function continuer() {
+  if (game.noel) { finirNoel(); return; }
   game.lunes++;
   game.poussieres += 10 + game.lunes * 5;
   Object.assign(game, { envol: 0, adopte: 0, rencontre: false, mode: 'jeu' });
@@ -590,13 +648,98 @@ export function continuer() {
   sauver();
 }
 
+// ---------- Noël : un portail vers un sapin à part ----------
+const MONDE = ['lueurs', 'lunes', 'etages', 'voeux', 'choix', 'duree'];
+/** Ce qui appartient au monde affiché. Le reste (poussières, oracle, album, tenues…) se partage. */
+function ranger() {
+  const w = { decos: game.maison.pieces, date: Date.now() };
+  for (const k of MONDE) w[k] = game[k];
+  w.voeux = game.voeux.filter((v) => !v.fini);
+  if (game.noel) { w.annee = game.annee; w.fini = game.fini; }
+  return w;
+}
+const sapinNeuf = () => ({ lueurs: 0, lunes: 0, etages: [], voeux: [], choix: {}, duree: 0, decos: {}, annee: anneeNoel(), fini: false, date: Date.now() });
+function poser(w, noel) {
+  evenement.noel = game.noel = noel;
+  for (const k of MONDE) game[k] = w[k];
+  game.annee = w.annee;
+  game.fini = noel && w.fini;
+  game.maison.pieces = w.decos;
+}
+/** Prépare le monde affiché : pièces, vœux, place du duo. */
+function installer() {
+  majForce();
+  if (nbEtages()) completerVoeux();
+  game.pieces = game.etages.map((_, i) => nouvellePiece(i));
+  game.cam = game.camCible = pip.f = Math.max(0, nbEtages() - 1);
+  Object.assign(game, { pousse: 1, calin: 0, pluie: 0, serie: 0, merci: null, filante: null, porte: null, visiteur: null, doree: null });
+  Object.assign(pip, { x: 230, but: 230, marche: false }); Object.assign(loup, { x: 335, marche: false, cible: null });
+  garcons.forEach((g, k) => Object.assign(g, { x: 460 + k * 85, cible: null, marche: false }));
+}
+/** Le portail : le même bouton pour aller et revenir. */
+export function prendrePortail() {
+  if (game.mode !== 'jeu' || game.pousse < 1 || game.dialogue || game.promenade > 0 || histoireEnVue || (!game.noel && !saisonEnCours)) {
+    if (game.promenade > 0) annoncer('On attend Pipou', 'Il rentre bientôt de promenade', 3);
+    son.refus();
+    return;
+  }
+  game.vus.noel = anneeNoel();
+  sauver();
+  Object.assign(game, { mode: 'portail', portail: { t: 0, fait: false }, bandeau: null, filante: null, porte: null, visiteur: null });
+  son.portail();
+}
+function majPortail(dt) {
+  const p = game.portail, [milieu, fin] = TUNING.portail;
+  p.t += dt;
+  if (!p.fait && p.t >= milieu) {
+    p.fait = true;
+    const avant = ranger(), noel = !game.noel, w = noel ? ailleurs ?? sapinNeuf() : ailleurs;
+    poser(w, noel);
+    ailleurs = avant;
+    secondesAbsence = Math.max(0, (Date.now() - w.date) / 1000);
+    installer();
+    liens.changerMonde();
+    if (noel) son.noel(); else son.lune();
+  }
+  if (p.t < fin) return;
+  Object.assign(game, { portail: null, mode: 'jeu' });
+  if (game.noel) fait('n_entree');
+  sauver();
+  if (nbEtages()) absence(); else dialogue(PROLOGUE_NOEL, pousser);
+}
+const invitation = () => !game.noel && saisonEnCours && nbEtages() > 1 && game.vus.noel !== anneeNoel();
+/** Réponse à l'invitation : le bouton reste ensuite à gauche. */
+export function repondreInvitation(oui) {
+  game.vus.noel = anneeNoel();
+  sauver();
+  if (oui) prendrePortail(); else annoncer('Quand tu veux !', 'Le bouton de Noël t\'attend à gauche', 4);
+}
+/** Le Père Noël est sur la terrasse : le sapin est fini, on peut y rester ou rentrer. */
+function finirNoel() {
+  game.fini = true;
+  const n = poussieresDe(TUNING.cadeauNoel);
+  game.poussieres += n;
+  game.vus.noelFini = 1;
+  Object.assign(game, { envol: 0, adopte: 0, rencontre: false, mode: 'jeu' });
+  loup.cible = null;
+  liens.cacherEcran();
+  fait('n_haut');
+  annoncer('Le cadeau du Père Noël', `+${n} poussières, et vos tenues de Noël à garder`, 5);
+  sauver();
+}
+
 // ---------- Sauvegarde ----------
 export function sauver() {
   if (params.test || game.mode === 'titre') return;
   // Pendant le final, l'argent de la lune est déjà dépensé : on garde la partie d'avant.
   if (game.mode !== 'jeu' || game.rencontre) return;
-  const { lueurs, lunes, etages, duree, poussieres, ciel, album, voeux, exauces, oracle, tirages, faits, recettes, choix, souvenirs, promenade, corse, vitrail, vus, maison } = game;
-  store.set('partie', { v: 2, lueurs, lunes, etages, duree, poussieres, ciel, album, voeux: voeux.filter((v) => !v.fini), exauces, oracle, tirages, faits, recettes, choix, souvenirs, promenade, corse, vitrail, vus, maison, date: Date.now() });
+  const ici = ranger(), arbre = game.noel ? ailleurs : ici, { lueurs, lunes, etages, duree, voeux, choix } = arbre;
+  const { poussieres, ciel, album, exauces, oracle, tirages, faits, recettes, souvenirs, mots, promenade, corse, vitrail, vus, maison } = game;
+  // L'arbre de lune garde la même place qu'avant ; Noël est à côté. la : dans quel monde on s'est arrêté. depart : quand on a quitté l'arbre.
+  store.set('partie', {
+    v: 2, lueurs, lunes, etages, duree, poussieres, ciel, album, voeux, exauces, oracle, tirages, faits, recettes, choix, souvenirs, mots, promenade, corse, vitrail, vus, maison: { ...maison, pieces: arbre.decos },
+    noel: game.noel ? ici : ailleurs, la: game.noel, depart: arbre.date, date: Date.now(),
+  });
 }
 // Partie d'avant les 14 sœurs : l'arbre repartait de zéro après chaque lune. On rend tous les étages déjà montés.
 function v2(s) {
@@ -617,20 +760,29 @@ export function charger() {
     game.tirages = game.oracle.length;
     game.corse = params.get('corse') !== null;
     game.surprise = params.num('surprise', 1e9);
+    game.prochaineDoree = params.num('doree', 1e9);
+    game.mots = MOTS.map((_, i) => i).slice(0, params.num('mots', 0));
+    if (params.get('noel') === 'dedans') { // l'arbre de lune à côté, et ces étages-là dans le sapin
+      const noel = { ...ranger(), ...sapinNeuf(), lueurs: game.lueurs, etages: Array.from({ length: Math.min(params.num('etages', 0), ECO_NOEL.etages) }, () => ({ niveau: params.num('niveau', 1), aide: params.get('aides') !== null })), fini: params.get('fini') !== null };
+      ailleurs = { ...ranger(), etages: Array.from({ length: debutMonde(game.lunes) + 2 }, nouvelEtage) };
+      game.vus.noel = anneeNoel();
+      if (noel.fini) game.vus.noelFini = 1;
+      poser(noel, true);
+    }
   } else {
     const s = store.get('partie');
     if (s) {
-      const { date, v, ...reste } = v2(s);
+      const { date, v, noel, la, depart, ...reste } = v2(s);
       Object.assign(game, reste);
-      if (reste.tirages === undefined) game.tirages = game.oracle.length; // parties d'avant les quêtes
-      secondesAbsence = Math.max(0, (Date.now() - s.date) / 1000);
+      if (reste.tirages === undefined) game.tirages = nbTirees(); // parties d'avant les quêtes
+      ailleurs = noel?.annee === anneeNoel() ? noel : null; // un sapin neuf chaque année
+      let vu = s.date;
+      if (la && ailleurs && saisonEnCours) { const arbre = { ...ranger(), date: depart ?? date }; poser(ailleurs, true); ailleurs = arbre; } else if (la) vu = depart ?? date;
+      secondesAbsence = Math.max(0, (Date.now() - vu) / 1000);
       if (game.promenade > 0) game.promenade = Math.max(0.01, game.promenade - secondesAbsence);
     }
   }
-  majForce();
-  if (nbEtages()) completerVoeux();
-  game.pieces = game.etages.map((_, i) => nouvellePiece(i));
-  game.cam = game.camCible = pip.f = Math.max(0, nbEtages() - 1);
+  installer();
 }
 
 // ---------- Doigt et souris ----------
@@ -638,17 +790,18 @@ export const BOUTON = { x: 826, w: 126, h: 62, niveau: -152, aide: -80 };
 export const CIME = { x: 520, y: -152, w: 232, h: 84 };
 export const VOEUX = { x: 8, y: 354, w: 132, h: 108 };
 export const FLECHES = [{ x: 42, y: 498, d: 1 }, { x: 102, y: 498, d: -1 }];
-export const RONDS = [{ x: 42, y: 182, type: 'jeux' }, { x: 102, y: 182, type: 'veillee' }];
+export const RONDS = [{ x: 42, y: 182, type: 'jeux' }, { x: 102, y: 182, type: 'veillee' }, { x: 72, y: 236, type: 'noel' }];
 export const dans = (p, x, y, w, h) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 function boutonSous(p) {
   if (dans(p, 906, 6, 50, 46)) return { type: 'son' };
   if (dans(p, 856, 6, 50, 46)) return { type: 'carnet' };
   if (dans(p, 216, 4, 108, 44)) return { type: 'carnet', onglet: 'ciel' };
   if (dans(p, 750, 4, 104, 46)) return { type: 'carnet', onglet: 'oracle' };
-  if (dans(p, 638, 4, 110, 44)) return { type: 'carnet', onglet: 'lunes' };
+  if (dans(p, 638, 4, 110, 44)) return { type: 'carnet', onglet: game.noel ? 'oracle' : 'lunes' };
   if (dans(p, 330, 4, 300, 78)) return { type: 'sommet' };
   if (nbEtages() && dans(p, VOEUX.x, VOEUX.y, VOEUX.w, VOEUX.h)) return { type: 'carnet', onglet: 'voeux' };
-  if (nbEtages()) for (const b of RONDS) if (Math.hypot(p.x - b.x, p.y - b.y) < 27) return { type: b.type };
+  if (nbEtages()) for (const b of RONDS) if ((b.type !== 'noel' || boutonNoel()) && Math.hypot(p.x - b.x, p.y - b.y) < 27) return { type: b.type };
+  if (game.doree && Math.hypot(p.x - game.doree.x, p.y - ecranY(game.doree.i) - game.doree.y) < 42) return { type: 'doree' };
   const sol = ecranY(pip.f);
   if (!enVol() && pip.f < nbEtages()) {
     if (game.porte && dans(p, game.porte.x - 36, sol - 104, 72, 108)) return { type: 'porte' };
@@ -673,6 +826,8 @@ function appuyer(b) {
   if (b.type === 'sommet') { game.camCible = game.lueurs >= prixCime() ? nbEtages() : nbEtages() - 1; son.page(); }
   if (b.type === 'jeux') liens.carnet('jeux');
   if (b.type === 'veillee') veiller();
+  if (b.type === 'noel') prendrePortail();
+  if (b.type === 'doree') ouvrirMot('etoile');
   if (b.type === 'porte') ouvrirPorte();
   if (b.type === 'visiteur') accueillir();
   if (b.type === 'cime') acheterCime();
@@ -724,6 +879,7 @@ function toucher(dt) {
 }
 function cueilletteClavier() {
   if (game.filante) { attraperFilante(); return; }
+  if (game.doree?.i === focus()) { ouvrirMot('etoile'); return; }
   const p = game.pieces[focus()];
   if (!p) { acheterCime(); return; }
   if (!p.objets.length) return;
@@ -735,6 +891,7 @@ function faireCalin() {
   game.calin = dureeCalin();
   game.calinPret = game.calin + ECO.calin.recharge / (1 + 0.1 * niveauCiel('coeur'));
   avancerVoeux('calin', 1);
+  if (game.noel) fait('n_calin');
   loup.cible = null;
   son.calin();
   const y = ecranY(pip.f);
@@ -748,8 +905,9 @@ let sauveT = 0, gardeT = 0, enPromenade = false;
 // La première fois dans un monde : une phrase pour sa magie.
 function expliquerMagie() {
   const i = focus(), g = i < nbEtages() ? regle(i) : null;
-  if (!g || game.vus[g.id] || game.bandeau || enVol()) return;
-  game.vus[g.id] = 1;
+  const cle = g?.cle ?? g?.id;
+  if (!g || game.vus[cle] || game.bandeau || enVol()) return;
+  game.vus[cle] = 1;
   annoncer(g.nom, g.mot, 5);
 }
 export function update(dt) {
@@ -759,6 +917,7 @@ export function update(dt) {
   if (game.bandeau && (game.bandeau.t -= dt) <= 0) game.bandeau = null;
   if (game.mode === 'titre') { if (input.pressed('action')) commencer(); return; }
   berceuse(dt);
+  if (game.mode === 'portail') { majPortail(dt); return; }
   if (game.mode === 'fin') { if ((game.finT += dt) > 1.5 && input.pressed('action')) continuer(); return; }
   if (game.mode === 'jeu') game.duree += dt;
 
@@ -791,13 +950,14 @@ export function update(dt) {
   if (game.mode === 'jeu' && !game.dialogue && !game.menu && !game.epreuve && !game.veillee && nbEtages() && game.pousse === 1) {
     if (enPromenade && !game.promenade) { enPromenade = false; rentrerDePromenade(); }
     else if (game.cartes.length) liens.montrerCarte(game.cartes.shift());
-    else { majFilante(dt); majSurprises(dt); expliquerMagie(); }
+    else if (invitation() && !histoireEnVue) liens.inviter();
+    else { majFilante(dt); majSurprises(dt); majDoree(dt); expliquerMagie(); }
   }
   if (game.promenade > 0) enPromenade = true;
   for (const p of game.pieces) if (Math.abs(p.i - game.cam) < 2.6) majPiece(p, dt); else recolteLointaine(p, dt);
   if ((gardeT += dt) > 1) { gardeT = 0; gardiennes(); }
   majDuo(dt);
-  if ((sauveT += dt) > TUNING.sauvegarde) { sauveT = 0; sauver(); }
+  if ((sauveT += dt) > TUNING.sauvegarde) { sauveT = 0; saisonEnCours = saisonNoel(); sauver(); }
 }
 // Hors de l'écran : même récolte, sans objets à animer.
 function recolteLointaine(p, dt) {
@@ -844,6 +1004,25 @@ function majPiece(p, dt) {
   a.y = damp(a.y, (c ? c.y - 14 : -110) + Math.sin(game.t * 2.2 + p.i) * 5, 4, dt);
   if (c && a.t >= T) { a.t = 0; cueillir(p, c, 'aide'); a.cible = null; }
 }
+// Viggo et Harry donnent un coup de main, à leur rythme. Sur la terrasse, ils encadrent le duo.
+function majGarcons(dt, but, terrasse) {
+  const piece = terrasse || game.veillee || game.dialogue ? null : game.pieces[but];
+  garcons.forEach((g, k) => {
+    const autre = garcons[1 - k];
+    g.saut = Math.max(0, g.saut - dt);
+    g.attente -= dt;
+    let b = g.x;
+    if (terrasse) { b = nbEtages() ? (k ? 462 : 208) : 460 + k * 85; g.cible = null; } else if (game.veillee) { b = 590 + k * 75; g.cible = null; } else {
+      if (g.cible && (!piece || g.cible.pris || !piece.objets.includes(g.cible))) g.cible = null;
+      if (piece && !g.cible && g.attente < 1) g.cible = piece.objets.find((o) => o.age > 1 && !o.rare && !o.bloque && !o.attire && o !== piece.aide.cible && o !== loup.cible && o !== autre.cible) ?? null;
+      if (g.cible) b = clamp(g.cible.x, 215, 745);
+      else for (const v of [pip, loup, autre]) if (!v.marche && Math.abs(g.x - v.x) < 44) { b = g.x + (g.x >= v.x ? 60 : -60); if (b < 215 || b > 745) b = 480 + (g.x < 480 ? 60 : -60); break; } // pas l'un sur l'autre
+    }
+    const d = b - g.x;
+    g.marche = Math.abs(d) > 5;
+    if (g.marche) { g.vers = Math.sign(d); g.x += g.vers * Math.min(Math.abs(d), 170 * dt); } else if (g.cible && g.attente <= 0) { cueillir(piece, g.cible, 'garcon'); g.cible = null; g.attente = rng.range(...TUNING.garcons); g.saut = 0.45; }
+  });
+}
 function majDuo(dt) {
   const but = focus();
   const ecart = but - pip.f;
@@ -853,6 +1032,7 @@ function majDuo(dt) {
     pip.marche = loup.marche = false;
     loup.x = clamp(pip.x + 95, 230, 745);
     loup.cible = null;
+    garcons.forEach((g, k) => { g.cible = null; g.marche = false; g.x = pip.x > 480 ? 290 + k * 80 : 610 + k * 80; });
     return;
   }
   pip.f = but;
@@ -862,6 +1042,7 @@ function majDuo(dt) {
   const dx = pip.but - pip.x;
   pip.marche = Math.abs(dx) > 4;
   if (pip.marche) { pip.vers = Math.sign(dx); pip.x += pip.vers * Math.min(Math.abs(dx), TUNING.vitessePipoute * dt); }
+  if (game.noel) majGarcons(dt, but, terrasse);
   if (game.promenade > 0 || game.veillee) { loup.marche = false; loup.cible = null; return; }
   // Le loup cueille à l'étage où ils sont
   loup.saut = Math.max(0, loup.saut - dt);

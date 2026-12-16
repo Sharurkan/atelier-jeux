@@ -53,6 +53,10 @@ export const CAPES = [
   { nom: 'Fourrure brune', prix: 0, c: null }, { nom: 'Bleu canard', prix: 6, c: { fourrure: '#07686a', fourrureClair: '#45a597' } }, { nom: 'Rouge', prix: 10, c: { fourrure: '#a83c54', fourrureClair: '#f0909c' } },
   { nom: 'Neige', prix: 14, c: { fourrure: '#dfe8f0', fourrureClair: '#ffffff' } }, { nom: 'Dorée', prix: 20, c: { fourrure: '#d58a35', fourrureClair: '#ffe09a' } },
 ];
+/** Pendant l'événement, tout le monde est en tenue de Noël. Une fois le Père Noël rejoint, elle entre dans la garde-robe. */
+export const TENUE_NOEL = { nom: 'Mère Noël', prix: 0, noel: true, c: { bonnet: 1, raies: '#d23c46', canard: '#b8303c', canardPale: '#fff3dc', canardFonce: '#7e1c2a', cape: '#8e2230', capeFonce: '#641624', fourrure: '#ece7df', fourrureClair: '#ffffff' } };
+ROBES.push(TENUE_NOEL);
+CAPES.push({ ...TENUE_NOEL, nom: 'Bonnet de Noël' });
 /** Dessine avec d'autres couleurs, puis remet la palette. */
 export function habiller(tenue, f) {
   if (!tenue?.c) { f(); return; }

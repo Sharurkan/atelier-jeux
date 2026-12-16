@@ -2,10 +2,12 @@
 // 14 cartes de lune (une par sœur décrochée) + 30 cartes tirées grâce aux vœux exaucés.
 import { P, dessinerPipoute, dessinerLoup, accessoires } from './personnages.js';
 import { image, lune, halo } from './decor.js';
-import { CARTES_BETES } from './betes.js';
+import { CARTES_BETES, dessinerRenne } from './betes.js';
 import { monde, NB_SOEURS } from './mondes.js';
+import { TENUE_NOEL, habiller } from './maison.js';
+import { sapinDecore, bonhommeNeige, bonhommeEpice, chaussette, cadeau, canne, dessinerPereNoel, OBJETS_NOEL } from './noel-decor.js';
 
-const { rond, lisse, peindre, remplir, ombrer, ligne, etoile, champignon, fiole, oeil, balai, baguette, VISAGE } = accessoires;
+const { bonnet, rond, lisse, peindre, remplir, ombrer, ligne, etoile, champignon, fiole, oeil, balai, baguette, VISAGE } = accessoires;
 const OR = '#e8c070', ROUGE = '#b04a5e', VIOLET = '#8f6cb8', VERT = '#5c9a6a', PAPIER = '#f6e6c4';
 
 // ---------- Viggo et Harry, petits apprentis sorciers ----------
@@ -15,9 +17,10 @@ const GARCONS = {
 };
 const BOUCLES = [[-50, -22, 17], [-56, 2, 16], [-55, 24, 14], [50, -22, 17], [56, 2, 16], [55, 24, 14], [-40, -44, 18], [-20, -58, 19], [4, -62, 19], [26, -56, 19], [42, -42, 18]];
 const FRANGE_BOUCLEE = [[-40, -26, 13], [-24, -34, 14], [-6, -36, 14], [12, -36, 14], [28, -32, 14], [42, -23, 12]];
-/** Origine = les pieds, ~210 de haut. qui : 'viggo' | 'harry'. */
-export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false } = {}) {
-  const k = GARCONS[qui], boucle = qui === 'harry';
+const CAPES_NOEL = { viggo: { cape: '#c8323c', capeFonce: '#8f1f2c', col: '#ffffff' }, harry: { cape: '#3f8a5c', capeFonce: '#22583f', col: '#ffffff' } };
+/** Origine = les pieds, ~210 de haut. qui : 'viggo' | 'harry'. noel : bonnet et cape de fête. */
+export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false, noel = false } = {}) {
+  const k = noel ? { ...GARCONS[qui], ...CAPES_NOEL[qui] } : GARCONS[qui], boucle = qui === 'harry';
   const masse = (ronds, couleur) => { for (const [a, b, q] of ronds) peindre(c, rond(a, b, q), null, P.encre, 6); for (const [a, b, q] of ronds) remplir(c, rond(a, b, q), couleur); };
   c.save(); c.translate(x, y); c.scale(s, s);
   c.save(); c.translate(0, -138); // cheveux de derrière
@@ -49,6 +52,7 @@ export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false } 
     ligne(c, [[-9, 31], [1, 35], [12, 29]], P.encre, 3);
     ombrer(c, lisse([[-56, 16, 1], [-60, -22], [-40, -56], [0, -68], [42, -56], [60, -20], [56, 16, 1], [46, -14], [36, -24, 1], [24, -14, 1], [18, -28], [0, -16, 1], [-8, -30], [-26, -12, 1], [-34, -22], [-46, -10]]), k.base, () => { ligne(c, [[-10, -62], [-30, -46], [-40, -22]], k.clair, 4); ligne(c, [[6, -62], [2, -42], [-10, -26]], k.clair, 4); ligne(c, [[16, -60], [34, -42], [40, -24]], k.clair, 3.4); });
   }
+  if (noel) { c.translate(0, -4); c.scale(1.06, 1); bonnet(c, 1); }
   c.restore();
 }
 
@@ -101,7 +105,25 @@ export const CARTES = [
   ...CARTES_TIREES.map(([id, nom, message, fond, dessin, famille]) => ({ id, nom, message, fond, dessin, groupe: famille ? 'La famille' : 'La magie et la forêt' })),
   ...MESSAGES_LUNES.map((message, m) => ({ id: `lune${m}`, nom: m ? monde(m).nom : 'Blanche', message, monde: m, groupe: 'Les quatorze lunes', fond: null, dessin: (c) => { for (const [x, y, q] of [[-52, -70, 6], [50, -60, 5], [-56, 52, 5], [54, 62, 7], [-30, 80, 4], [26, -84, 4]]) etoile(c, x, y, q, P.miel, 0.2, 0); lune(c, 0, 6, 50, 1, 1, monde(m)); } })),
 ];
-export const parId = new Map(CARTES.map((k) => [k.id, k]));
+// Les cartes de Noël : en plus, sans compter dans les 44. Une petite quête chacune (QUETES_NOEL).
+const fete = (f) => (c) => habiller(TENUE_NOEL, () => f(c));
+const flocons = (c) => { for (const [x, y, q] of [[-56, -70, 3], [48, -84, 4], [-30, -92, 2.4], [62, -22, 3], [-62, 4, 2.6], [22, -60, 2.2], [58, 44, 2.4]]) remplir(c, rond(x, y, q), '#ffffff'); };
+const sol = (c) => remplir(c, rond(0, 108, 120, 40), '#eef5fa');
+export const CARTES_NOEL = [
+  ['n_mere', 'La Mère Noël', 'Tu penses à tout le monde. Ce soir, garde un cadeau pour toi.', ['#b8404c', '#4a1830'], fete((c) => { flocons(c); dessinerPipoute(c, 0, 94, 0.58, 1, 'magie', {}); })],
+  ['n_pipou', 'Pipou au pompon', 'Le plus beau manteau, c\'est quelqu\'un contre qui se blottir.', ['#5878a8', '#1d2a52'], fete((c) => { flocons(c); sol(c); dessinerLoup(c, 0, 84, 0.9, 1, 'joie', {}); })],
+  ['n_lutins', 'Les Petits Lutins', 'Une bêtise, deux fous rires. La fête a déjà commencé.', ['#4c9068', '#1c3c40'], (c) => { flocons(c); sol(c); dessinerGarcon(c, -32, 90, 0.52, 'viggo', { baguetteA: -1, joie: true, noel: true }); dessinerGarcon(c, 33, 90, 0.52, 'harry', { joie: true, noel: true }); }],
+  ['n_pere', 'Le Père Noël', 'Celui qui donne toujours a le droit de recevoir. Dis oui au prochain cadeau.', ['#c88c4c', '#5c2030'], (c) => { flocons(c); sol(c); dessinerPereNoel(c, -6, 90, 0.62, 1, { bras: 1, echarpe: true }); }],
+  ['n_flocon', 'Le Flocon', 'Il n\'y en a pas deux pareils. C\'est ce qui rend la neige si belle.', ['#8cbcdc', '#2c4880'], (c) => { flocons(c); halo2(c, 0, -4, 80, 'rgba(255,255,255,0.7)'); c.save(); c.translate(0, -4); c.scale(3.6, 3.6); OBJETS_NOEL.flocon(c); c.restore(); }],
+  ['n_boule', 'La Boule de Noël', 'Fragile et brillante à la fois. On a le droit d\'être les deux.', ['#3f8a6c', '#17383c'], (c) => { ligne(c, [[0, -110], [0, -48]], P.miel, 3); c.save(); c.translate(0, 0); c.scale(3.3, 3.3); OBJETS_NOEL.boule(c); c.restore(); }],
+  ['n_chaussette', 'La Chaussette', 'Laisse un peu de place vide. C\'est là que tombent les surprises.', ['#b86a50', '#42202c'], (c) => { ligne(c, [[-90, -66], [0, -56], [90, -66]], P.encre, 5); for (const [x, y, s, k] of [[-40, -20, 1.6, '#5fb2c6'], [42, -20, 1.6, '#3f8a5c'], [0, 4, 2.7, '#d23c46']]) { c.save(); c.translate(x, y); c.scale(s, s); chaussette(c, k); c.restore(); } }],
+  ['n_epice', 'Le Bonhomme d\'épices', 'Un peu bancal, très aimé. Rien n\'a besoin d\'être parfait pour être bon.', ['#e0a860', '#6c3c30'], (c) => { for (const x of [-52, 52]) { c.save(); c.translate(x, 50); c.scale(x > 0 ? -1.7 : 1.7, 1.7); canne(c); c.restore(); } c.save(); c.translate(0, 4); c.scale(3.5, 3.5); bonhommeEpice(c); c.restore(); }],
+  ['n_cadeau', 'Le Cadeau', 'Ce qui compte ne tient pas dans une boîte. Mais le ruban est joli quand même.', ['#7c5cac', '#2a1c52'], (c) => { halo2(c, 0, 10, 90, 'rgba(255,230,160,0.6)'); for (const [x, y, w, h, k, r] of [[-34, 82, 54, 44, '#5fb2c6', '#ffffff'], [36, 82, 50, 60, '#3f8a5c', '#f7bb4f'], [0, 36, 66, 56, '#d23c46', '#f7bb4f']]) { c.save(); c.translate(x, y); cadeau(c, w, h, k, r); c.restore(); } }],
+  ['n_renne', 'Le Renne', 'Ce dont on se moquait éclaire maintenant le chemin. Garde ton nez rouge.', ['#6c88a8', '#2c2c50'], (c) => { flocons(c); sol(c); c.translate(12, 22); c.scale(1.9, 1.9); dessinerRenne(c); }],
+  ['n_bonhomme', 'Le Bonhomme de neige', 'Il sait qu\'il va fondre, et il sourit. Profite du froid, profite du chaud.', ['#88a8cc', '#33457c'], (c) => { flocons(c); sol(c); c.translate(0, 82); c.scale(1.35, 1.35); bonhommeNeige(c); }],
+  ['n_etoile', 'L\'Étoile du sapin', 'Vous êtes montés ensemble jusqu\'en haut. Regardez comme ça brille.', ['#34508c', '#141c44'], (c) => { flocons(c); sol(c); c.translate(0, 86); c.scale(1.02, 1.02); sapinDecore(c); }],
+].map(([id, nom, message, fond, dessin]) => ({ id, nom, message, fond, dessin, groupe: 'Noël' }));
+export const parId = new Map([...CARTES, ...CARTES_NOEL].map((k) => [k.id, k]));
 export const TIREES = CARTES.filter((k) => k.monde === undefined).map((k) => k.id);
 if (MESSAGES_LUNES.length !== NB_SOEURS) throw new Error('Une carte par lune');
 

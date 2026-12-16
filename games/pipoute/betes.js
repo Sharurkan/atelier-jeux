@@ -152,6 +152,18 @@ export function dessinerBete(c, i, mouches = true) {
 }
 export const dessinerTete = (c, i) => TETES[i](c);
 
+/** Tête de renne, tournée à gauche, ~70 de large avec les bois. nez : rouge et lumineux. */
+export function dessinerRenne(c, nez = true) {
+  for (const [s, x] of [[-1, -6], [1, 10]]) for (const l of [[[x, -14], [x + s * 5, -30], [x + s * 15, -46]], [[x + s * 5, -29], [x - s * 3, -42]], [[x + s * 9, -38], [x + s * 20, -36]]]) { ligne(c, l, NOIR, 5.5); ligne(c, l, '#c79a62', 3); }
+  poil(c, [[14, -10], [24, -20], [32, -16], [22, -4]], TERRE, 4, 61);
+  poil(c, [[-34, 6], [-20, -2], [-10, -16], [8, -17], [19, -3], [16, 14], [2, 20], [-22, 19]], ['#9a6a45', '#5d3d28', '#c3936a'], 4.5, 62);
+  remplir(c, lisse([[-33, 9], [-20, 6], [-8, 12], [-12, 19], [-26, 18]]), '#ecd2a8');
+  ligne(c, [[-29, 15], [-20, 17], [-9, 13]], NOIR, 1.6);
+  if (nez) { c.globalAlpha = 0.35; remplir(c, rond(-34, 4, 13), '#ff7a70'); c.globalAlpha = 1; }
+  remplir(c, rond(-34, 4, 7, 6), nez ? '#e0343c' : NOIR); remplir(c, rond(-36, 2, 2, 1.5), '#ffffff');
+  yeux(c, -5, -5, 8.5, { p: [[-0.3, 0.15], [0.1, 0.3]] });
+}
+
 // ---------- Bêtes des cartes d'oracle (repère de carte : x de -75 à 75, sol vers 76) ----------
 export const CARTES_BETES = {
   chat: (c) => { c.translate(0, 76); c.scale(1.5, 1.5); dessinerBete(c, 1); },

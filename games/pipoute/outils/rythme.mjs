@@ -1,8 +1,10 @@
 // Simule un long voyage pour régler le rythme : node games/pipoute/outils/rythme.mjs [lunes]
 // Joueuse qui achète au mieux, fait environ un vœu par minute et améliore « La Grande Lune » et « La Main douce ».
 globalThis.location = { search: '', pathname: '' }; // le kit attend un navigateur
-const { ECO, debutMonde, etage, prixNiveau, prixLune, gainObjet, recolteAide, parSeconde, nouvelEtage, nombre, CONSTELLATIONS, prixConstellation } = await import('../economie.js');
-const but = +(process.argv[2] ?? 16);
+const noel = process.argv[2] === 'noel'; // node …/rythme.mjs noel : le sapin de 24 étages
+const { evenement, ECO_NOEL, ECO, debutMonde, etage, prixNiveau, prixLune, gainObjet, recolteAide, parSeconde, nouvelEtage, nombre, CONSTELLATIONS, prixConstellation } = await import('../economie.js');
+evenement.noel = noel;
+const but = noel ? 1 : +(process.argv[2] ?? 16);
 for (const [nom, main, voeux] of [['active', 0.8, 1], ['tranquille', 0.3, 0.4]]) {
   const e = [nouvelEtage()];
   const ciel = { lune: 0, main: 0 };
@@ -13,7 +15,7 @@ for (const [nom, main, voeux] of [['active', 0.8, 1], ['tranquille', 0.3, 0.4]])
     pous += (voeux * 3 * (1 + lunes * 0.35)) / 60;
     for (const id of ['lune', 'main']) { const p = prixConstellation(CONSTELLATIONS.find((c) => c.id === id), ciel[id]); if (pous >= p) { pous -= p; ciel[id]++; } }
     const mult = ECO.parLune ** lunes * 1.2 ** ciel.lune * (1 + Math.min(60, t / 1200) * ECO.album) * (1 + ECO.oracle * (lunes + Math.min(30, Math.sqrt(2 * voeux * t / 60))));
-    const haut = e.length - 1, mainK = main * (1 + ciel.main * 0.5) * 1.5; // 1,5 : rares et étoiles filantes
+    const haut = e.length - 1, jalon = noel && e.length % 4 === 0 && !lignes.some((l) => l.startsWith(`${e.length}:`)) && lignes.push(`${e.length}: ${(t / 60).toFixed(0)} min`), mainK = main * (1 + ciel.main * 0.5) * 1.5; // 1,5 : rares et étoiles filantes
     or += parSeconde(e, mult) + gainObjet(haut, e[haut].niveau, mult) * (mainK + 0.3);
     for (let k = 0; k < 12; k++) {
       const lune = e.length === debutMonde(lunes + 1);

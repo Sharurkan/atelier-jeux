@@ -236,6 +236,20 @@ function marteau(c, x, y, s = 1) {
   c.restore();
 }
 
+// Bonnet de Noël, posé sur une tête centrée en (0, 0), large de ~105. Le pompon se balance.
+const BONNET = lisse([[-50, -40, 1], [-46, -82], [-18, -120], [26, -128], [62, -108], [82, -74, 1], [60, -84], [47, -74], [50, -40, 1], [0, -56]]);
+function bonnet(c, t = 0, houx = false) {
+  const b = Math.sin(t * 2.6) * 0.12;
+  ombrer(c, BONNET, '#c8323c', () => { remplir(c, lisse([[20, -140], [26, -100], [22, -30], [80, -30], [110, -110]]), '#8f1f2c'); ligne(c, [[-36, -84], [-18, -108], [8, -118]], '#e8606a', 4.5); });
+  c.save(); c.translate(80, -78); c.rotate(b); peindre(c, rond(2, 13, 13.5), '#ffffff'); remplir(c, rond(6, 17, 8), '#e4e8f2'); c.restore();
+  ligne(c, [[-55, -35], [-30, -47], [0, -51], [30, -47], [55, -35]], P.encre, 25);
+  ligne(c, [[-55, -35], [-30, -47], [0, -51], [30, -47], [55, -35]], '#ffffff', 19);
+  for (const x of [-42, -18, 8, 34]) ligne(c, [[x, -43], [x + 8, -47]], '#dde3ee', 3);
+  if (!houx) return;
+  for (const r of [-1.1, 0.5]) { c.save(); c.translate(-32, -52); c.rotate(r); peindre(c, lisse([[0, 0, 1], [-8, -8], [-6, -16, 1], [0, -27, 1], [6, -16, 1], [8, -8]]), '#3f8a5c'); c.restore(); }
+  for (const [x, y] of [[-37, -52], [-28, -50], [-33, -59]]) peindre(c, rond(x, y, 4.6), '#e0444c', P.encre, 2);
+}
+
 // ---------- Pipoute ----------
 const VISAGE = sym([[0, -56], [40, -44], [51, -10], [49, 15], [35, 38], [15, 48], [0, 50]]);
 const BOUCLES_DOS = [];
@@ -433,7 +447,7 @@ export function dessinerPipoute(c, x, y, s, t, pose = 'repos', opts = {}) {
     if (vol) { c.translate(k * 3, 5); c.rotate(-0.16 + Math.sin(t * 3 + k) * 0.1); }
     const jambe = lisse([[-7, -66], [7, -66], [6.5, -12], [-6.5, -12]]);
     ombrer(c, jambe, P.creme, () => {
-      c.fillStyle = P.canardPale;
+      c.fillStyle = P.raies ?? P.canardPale;
       for (let i = 0; i < 6; i++) c.fillRect(-12, -59 + i * 9, 24, 4.5);
     });
     ombrer(c, BOTTE, P.boisFonce, () => remplir(c, rond(12, -8, 5, 2.4), P.bois));
@@ -501,6 +515,7 @@ export function dessinerPipoute(c, x, y, s, t, pose = 'repos', opts = {}) {
     masse(c, FRANGE, ch.base, rond(0, -44, 50, 14));
     FRANGE.forEach(([x, y, q], i) => spirale(c, x, y + 1, q * 0.58, i % 2 ? 1 : -1, i % 2 ? ch.clair : ch.ombre, 3));
     // Chapeau
+    if (P.bonnet) { c.save(); c.rotate(-0.05); bonnet(c, t, true); c.restore(); return; }
     c.save();
     c.translate(0, 1);
     c.rotate(-0.05 + Math.sin(t * 1.3 - 0.5) * 0.012);
@@ -619,6 +634,7 @@ function teteLoup(c, pel, t, humeur, regard) {
   }
   remplir(c, lisse([[-7.5, 11], [0, 9.5], [7.5, 11], [4, 17.5], [0, 20], [-4, 17.5]]), P.encre);
   remplir(c, rond(-2.4, 12.6, 2.2, 1.3), P.creme);
+  if (P.bonnet) { c.save(); c.translate(2, -17); c.rotate(0.1); c.scale(0.5, 0.52); bonnet(c, t); c.restore(); }
 }
 function tenue(c, t, x = 0) {
   // sangle en cuir et boucle
@@ -739,4 +755,4 @@ export function dessinerLoup(c, x, y, s, t, pose = 'assis', opts = {}) {
   c.restore();
 }
 
-export const accessoires = { champignon, panier, fiole, etoile, rond, lisse, peindre, remplir, ombrer, ligne, oeil, balai, baguette, VISAGE };
+export const accessoires = { bonnet, champignon, panier, fiole, etoile, rond, lisse, peindre, remplir, ombrer, ligne, oeil, balai, baguette, VISAGE };
