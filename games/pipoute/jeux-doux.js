@@ -117,6 +117,22 @@ const sable = {
 };
 
 const CORDES = 9, corde = (i) => 250 + i * 58;
+// Le cadre de la harpe, et la hauteur de la même courbe à un x donné : les cordes vont toujours d'un bois à l'autre.
+const HAUT_HARPE = [[196, 500], [176, 300], [196, 130], [330, 96], [560, 150], [790, 120]], BAS_HARPE = [[196, 500], [420, 496], [640, 380], [790, 120]];
+function yCourbe(pts, x, debut = 0) {
+  const at = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  let mieux = 0, ecart = Infinity;
+  for (let i = debut; i < pts.length - 1; i++) {
+    const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+    for (let j = 0; j <= 60; j++) {
+      const t = j / 60, u = 1 - t, v = (k) => u * u * u * b[k] + 3 * u * u * t * (b[k] + (c[k] - a[k]) / 6) + 3 * u * t * t * (c[k] - (d[k] - b[k]) / 6) + t * t * t * c[k];
+      const e = Math.abs(v(0) - x);
+      if (e < ecart) { ecart = e; mieux = v(1); }
+    }
+  }
+  return mieux;
+}
+const ATTACHES = Array.from({ length: CORDES }, (_, i) => [yCourbe(HAUT_HARPE, corde(i), 2), yCourbe(BAS_HARPE, corde(i))]);
 const harpe = {
   nom: 'La harpe de lune', energie: 0, fond: ['#1c2450', '#7a6aa8'], consigne: 'Glisse le doigt sur les cordes. Tout sonne juste.',
   creer: (corse) => ({ v: Array(CORDES).fill(0), n: 0, but: corse ? 90 : 40, x: 0 }),
@@ -130,14 +146,14 @@ const harpe = {
   },
   dessin(c, s, t) {
     ciel(c, 40); lueur(c, 480, 300, 330, 0.35);
-    const cadre = [[196, 500], [176, 300], [196, 130], [330, 96], [560, 150], [790, 120]];
-    ligne(c, cadre, P.encre, 30); ligne(c, cadre, P.miel, 20); for (const [k, l] of [[P.encre, 30], [P.mielFonce, 20]]) ligne(c, [[196, 500], [420, 496], [640, 380], [790, 120]], k, l);
-    lune(c, 180, 108, 34, t, 1);
     for (let i = 0; i < CORDES; i++) {
-      const x = corde(i), haut = 116 + Math.sin((i / 8) * 4.4) * 18, bas = [494, 496, 490, 474, 450, 418, 376, 320, 244][i], d = Math.sin(t * 46) * s.v[i] * 11;
+      const x = corde(i), [haut, bas] = ATTACHES[i], d = Math.sin(t * 46) * s.v[i] * 11;
       if (s.v[i]) lueur(c, x, (haut + bas) / 2, 70, s.v[i] * 0.6);
       c.beginPath(); c.moveTo(x, haut); c.quadraticCurveTo(x + d * 2, (haut + bas) / 2, x, bas); c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = P.encre; c.stroke(); c.lineWidth = 3.4; c.strokeStyle = i % 2 ? P.lueur : P.creme; c.stroke();
     }
+    ligne(c, HAUT_HARPE, P.encre, 30); ligne(c, HAUT_HARPE, P.miel, 20); ligne(c, BAS_HARPE, P.encre, 30); ligne(c, BAS_HARPE, P.mielFonce, 20);
+    for (let i = 0; i < CORDES; i++) for (const y of ATTACHES[i]) peindre(c, rond(corde(i), y, 4.6), i % 2 ? P.lueur : P.creme, P.encre, 2.4); // chevilles
+    lune(c, 180, 108, 34, t, 1);
     dessinerPipoute(c, 92, 512, 0.5, t, 'magie', { regard: 1 }); dessinerLoup(c, 880, 512, 0.8, t, 'dodo');
   },
   avance: (s) => `${Math.min(s.n, s.but)} / ${s.but} notes`,
