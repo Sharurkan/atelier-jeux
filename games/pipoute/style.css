@@ -12,7 +12,7 @@
 }
 
 /* Le carnet : vœux, constellations, album, lunes. */
-.carnet { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(31, 43, 69, 0.55); touch-action: pan-y; }
+.carnet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(31, 43, 69, 0.55); touch-action: pan-y; }
 .carnet.cache { display: none; }
 .carnet-page { width: min(96vw, 860px); height: min(94vh, 620px); height: min(94dvh, 620px); display: flex; flex-direction: column; background: #fff3dc; color: #2b1e3a; border: 4px solid #2b1e3a; border-radius: 24px; overflow: hidden; }
 .carnet-barre { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #04484b; flex-wrap: wrap; }
@@ -57,7 +57,7 @@
 .carte.cachee canvas { opacity: 0.3; }
 .quete { position: absolute; inset: 8px 5px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 700; line-height: 1.2; color: #2b1e3a; }
 .quete b { color: #07686a; font-size: 14px; }
-.tirage { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 3vh 4vw; background: radial-gradient(circle, rgba(62, 46, 110, 0.95), rgba(20, 16, 46, 0.97)); color: #fff3dc; }
+.tirage { position: fixed; inset: 0; z-index: 31; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 3vh 4vw; background: radial-gradient(circle, rgba(62, 46, 110, 0.95), rgba(20, 16, 46, 0.97)); color: #fff3dc; }
 .tirage.cache { display: none; }
 .consigne { margin: 0; font-size: clamp(17px, 2.8vw, 26px); font-weight: 800; text-align: center; }
 .rang { display: flex; gap: 4vw; }
@@ -89,3 +89,16 @@
 .apercu { max-width: 100%; max-height: 62px; width: auto !important; height: auto !important; object-fit: contain; }
 .carton:disabled .apercu { opacity: 0.45; }
 .case .magie { opacity: 1; color: #a8f0d0; margin-top: 2px; }
+
+/* Passer la partie d'un appareil à l'autre */
+.transfert { display: grid; gap: 8px; padding: 12px 14px; margin-bottom: 10px; background: #fffaf0; border-radius: 16px; }
+.transfert > b { font-size: 18px; }
+.transfert em { font-style: normal; font-weight: 700; color: #07686a; }
+.transfert em.souci { color: #b04a5e; }
+.transfert .choix-mode { margin: 0; }
+.transfert textarea { width: 100%; box-sizing: border-box; resize: none; font: 16px ui-monospace, monospace; color: #2b1e3a; background: #fff; border: 2px solid #c9b99c; border-radius: 12px; padding: 8px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; touch-action: auto; }
+.transfert-suite { display: grid; gap: 6px; }
+.transfert-suite:empty { display: none; }
+.version { margin: 4px; text-align: right; font-size: 13px; color: #7d7183; }
+.version-titre { position: absolute; left: 12px; bottom: 8px; font-size: 13px; color: #fff3dc; opacity: 0.55; }
+.lien { display: block; margin: 12px auto 0; min-height: 44px; padding: 6px 14px; border: 0; background: none; color: #fff3dc; font: inherit; font-size: 16px; text-decoration: underline; cursor: pointer; }

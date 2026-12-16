@@ -9,13 +9,15 @@ import { game, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbu
 import { JEUX, ENERGIES, RECETTES } from './jeux.js';
 import { QUETES, PROMENADES } from './aventures.js';
 import { regleDe } from './regles.js';
+import { exporter, lire, resume, quand, remplacer, partieIci, partieAvant } from './transfert.js';
+import meta from './game.json';
 import { PLACES, DECOS, ROBES, CAPES, habiller, imageDeco } from './maison.js';
 import { dessinerPipoute, dessinerLoup } from './personnages.js';
 import { CARTES, TIREES, parId, imageCarte, imageDos } from './oracle.js';
 
 const el = (balise, classe, texte) => { const e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
 const dessin = (im, taille) => { im.c.style.width = im.c.style.height = `${taille}px`; return im.c; };
-const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes']];
+const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes'], ['partie', 'Partie']];
 
 const fond = el('div', 'carnet cache');
 const page = el('div', 'carnet-page');
@@ -46,7 +48,48 @@ const prixTexte = (n) => (n ? `✦ ${n}` : '');
 const queteDe = (id) => { const c = Object.keys(QUETES).find((k) => QUETES[k].jeu === id && !game.oracle.includes(k)); return c ? `Carte : ${progres(c)}` : ''; };
 const progres = (id) => { const q = QUETES[id], n = Math.min(q.but, Math.floor(game.faits[q.cle] ?? 0)); return q.temps ? `${n} s / ${q.but} s` : `${n} / ${q.but}`; };
 
+const pave = (titre, texte) => { const l = el('div', 'transfert'); l.append(el('b', '', titre), el('span', '', texte)); return l; };
+// Boutons sans redessiner la page : le code collé reste en place.
+const simple = (texte, action, classe = '') => { const b = el('button', `carnet-btn ${classe}`, texte); b.addEventListener('click', action); return b; };
+
 const PAGES = {
+  partie() {
+    const ici = partieIci();
+    if (ici) {
+      const a = pave('Exporter ma partie', `${resume(ici)}. Envoie-toi le code ou le fichier, puis importe-le sur l'autre appareil.`), rang = el('div', 'choix-mode'), dit = el('em', '', '');
+      let code = '';
+      const pret = exporter().then((c) => { code = c; }).catch(() => { dit.textContent = 'Export impossible avec ce navigateur.'; });
+      const zone = Object.assign(el('textarea'), { readOnly: true, rows: 3 }); zone.hidden = true; zone.setAttribute('aria-label', 'Code de la partie');
+      rang.append(simple('Copier le code', async () => {
+        await pret; if (!code) return;
+        try { await navigator.clipboard.writeText(code); dit.textContent = 'Code copié. Colle-le dans un message.'; } catch { zone.hidden = false; zone.value = code; zone.focus(); zone.select(); dit.textContent = 'Copie ce texte en entier.'; }
+      }), simple('Enregistrer un fichier', async () => {
+        await pret; if (!code) return;
+        const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' })); l.download = `pipoute-${new Date().toLocaleDateString('sv')}.txt`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000);
+        dit.textContent = `Fichier ${l.download} enregistré dans les téléchargements.`;
+      }, 'discret'));
+      a.append(rang, zone, dit); corps.append(a);
+    }
+    const b = pave('Importer une partie', 'Colle le code, ou choisis le fichier enregistré sur l\'autre appareil.'), zone = Object.assign(el('textarea'), { rows: 3, placeholder: 'PIPOUTE1.…', spellcheck: false, autocapitalize: 'off' }), suite = el('div', 'transfert-suite'), rang = el('div', 'choix-mode');
+    zone.setAttribute('aria-label', 'Code à importer');
+    const verifier = async () => {
+      const s = await lire(zone.value);
+      suite.replaceChildren();
+      if (!s) { suite.append(el('em', 'souci', zone.value.trim() ? 'Ce code n\'est pas complet. Recopie-le en entier.' : 'Colle d\'abord un code.')); return; }
+      suite.append(el('b', '', `Partie trouvée : ${resume(s)}`), el('span', '', `Enregistrée le ${quand(s)}.${ici ? ` Elle remplacera celle d'ici (${resume(ici)}), qui restera gardée de côté.` : ''}`));
+      const q = el('div', 'choix-mode'); q.append(simple(ici ? 'Remplacer ma partie' : 'Jouer cette partie', () => remplacer(s)), simple('Annuler', () => { zone.value = ''; suite.replaceChildren(); }, 'discret')); suite.append(q);
+      suite.scrollIntoView({ block: 'nearest' });
+    };
+    const fichier = Object.assign(el('input'), { type: 'file', accept: '.txt,text/plain' }); fichier.hidden = true;
+    fichier.addEventListener('change', async () => { const x = fichier.files[0]; fichier.value = ''; if (x && x.size < 2e6) { zone.value = await x.text(); verifier(); } });
+    for (const t of ['keydown', 'keyup']) zone.addEventListener(t, (e) => { if (e.code !== 'Escape') e.stopPropagation(); });
+    zone.addEventListener('input', () => suite.replaceChildren());
+    rang.append(simple('Importer ce code', verifier), simple('Choisir un fichier', () => fichier.click(), 'discret'));
+    b.append(zone, rang, fichier, suite); corps.append(b);
+    const avant = partieAvant();
+    if (avant) { const c = pave('Partie gardée de côté', `${resume(avant)}, du ${quand(avant)}.`), q = el('div', 'choix-mode'); q.append(simple('Reprendre celle-là', () => remplacer(avant), 'discret')); c.append(q); corps.append(c); }
+    corps.append(el('p', 'version', `Version ${meta.version}`));
+  },
   jeux() {
     corps.append(el('p', 'carnet-note', 'Tout est facultatif, sans chrono. Tu peux sortir quand tu veux.'));
     const mode = el('div', 'choix-mode');
@@ -240,7 +283,7 @@ const tirage = () => choisir('Ferme les yeux une seconde. Choisis la carte qui t
 const question = () => choisir('Pense à une question. Puis choisis une carte.', () => { const a = CARTES.filter((k) => aCarte(k.id)); montrer(fxRng.pick(a).id, 'L\'oracle te répond'); });
 
 function dessiner() {
-  barre.replaceChildren(...ONGLETS.map(([id, nom]) => {
+  barre.replaceChildren(...ONGLETS.filter(([id]) => game.mode !== 'titre' || id === 'partie').map(([id, nom]) => {
     const b = el('button', `onglet ${id === onglet ? 'actif' : ''}`, nom);
     if ((id === 'ciel' && cielAchetable()) || (id === 'oracle' && tiragePret())) b.append(el('i', 'point'));
     b.addEventListener('click', () => { onglet = id; corps.scrollTop = 0; dessiner(); });

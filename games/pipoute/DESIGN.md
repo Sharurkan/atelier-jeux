@@ -79,6 +79,7 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `mondes.js` | les 14 sœurs : couleurs, caractère, dialogues ; bébés lunes |
 | `decor.js`, `decor-suite.js` | pièces, arbre, lunes, ciel, objets, aides, habitants |
 | `betes.js` | les habitants et les animaux de l'oracle, style album griffonné |
+| `transfert.js` | exporter et importer la partie (code ou fichier) |
 | `jeux.js` | les 12 petits jeux et leur cadre commun |
 | `regles.js` | la magie de chaque monde |
 | `aventures.js` | quêtes, visiteurs, choix, promenades, phrases de veillée |
@@ -148,3 +149,4 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-16 | Bryan | Rester très détente, jouable très fatiguée ; le plus compliqué totalement secondaire | Veillée, promenade, trois niveaux d'énergie, rien d'obligatoire |
 | 2026-12-16 | Bryan | Grosse variation, plein de petites quêtes secondaires avec une récompense, par exemple une carte d'oracle | 24 cartes ont leur quête |
 | 2026-12-16 | Bryan | Les personnages autres que Pipoute, le loup, Viggo et Harry dans le style de Chien Pourri | Habitants et animaux de l'oracle redessinés (inspiration, aucun personnage du livre repris) : poil au pinceau, gros yeux de travers, pattes maigres, mouches |
+| 2026-12-16 | Bryan | Exporter et importer la partie (téléphone vers tablette), numéro de version discret | Onglet « Partie » et lien sur l'écran titre ; version dans `game.json`, à changer à chaque publication |

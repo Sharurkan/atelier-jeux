@@ -509,5 +509,11 @@ if (!planche) {
     button: suite ? 'Continuer' : 'Commencer',
     onClick: commencer,
   });
+  // Sous le bouton : reprendre une partie venue d'un autre appareil. Au coin : la version.
+  const lien = Object.assign(document.createElement('button'), { className: 'lien', textContent: 'Importer une partie' });
+  lien.addEventListener('pointerdown', (e) => e.stopPropagation());
+  lien.addEventListener('click', (e) => { e.stopPropagation(); carnet.ouvrir('partie'); });
+  document.querySelector('.overlay .panel').append(lien);
+  document.querySelector('.overlay').append(Object.assign(document.createElement('span'), { className: 'version-titre', textContent: `v${meta.version}` }));
   if (params.test && params.get('screen') !== 'title') { commencer(); if (JEUX[params.get('jeu')]) lancerJeu(params.get('jeu')); if (params.get('veillee') !== null) veiller(); }
 }
