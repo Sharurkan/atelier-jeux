@@ -2,6 +2,7 @@
 import { rng, clamp } from '@kit/index.js';
 import { P, dessinerPipoute, dessinerLoup } from './personnages.js';
 import { lune } from './decor.js';
+import { dessinerBulle } from './pets.js';
 import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ligne, etoile, TAU, dist, poser, objet, carre, lueur, bouton, sur } from './jeux-outils.js';
 
@@ -198,15 +199,45 @@ const gateau = {
 };
 
 const FUSEES = ['#ffd76a', '#f0909c', '#a8f0d0', '#b592dc', '#7fd0f0', '#ff9f88'];
+/** Un point du contour d'un cœur, de rayon 1 environ. */
+const pointCoeur = (a) => [Math.sin(a) ** 3, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16];
+/** Le contour en n points bien espacés. */
+const contourCoeur = (n) => {
+  const q = Array.from({ length: 721 }, (_, i) => pointCoeur((i / 720) * TAU)), d = [0];
+  for (let i = 1; i < q.length; i++) d.push(d[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  let j = 0; return Array.from({ length: n }, (_, i) => { while (d[j] < (i / n) * d[720]) j++; return q[j]; });
+};
+const COEURS = [[1, 54, 6], [0.8, 40, 4.4], [0.6, 28, 3.8], [0.4, 17, 3.4], [0.2, 8, 3]].map(([k, n, g]) => [k, contourCoeur(n), g]), PETIT_COEUR = [[1, contourCoeur(32)], [0.62, contourCoeur(18)]];
+const PLEIN = new Path2D(); contourCoeur(60).forEach(([x, y], i) => (i ? PLEIN.lineTo(x * 1.1, y) : PLEIN.moveTo(x * 1.1, y))); PLEIN.closePath();
+const ROSES = ['#ff8fb0', '#ffd76a', '#ff6f8f', '#ffd0dc'], MONTEE = 1, FINAL = 8.5; // le grand cœur : secondes de montée, puis en tout
+/** Le final : un grand cœur qui s'ouvre, bat doucement, reste, puis retombe en étincelles. */
+function grandCoeur(c, u, t) {
+  if (u < MONTEE) { const y = 500 - (500 - 205) * (u / MONTEE); for (let i = 0; i < 6; i++) { c.globalAlpha = 1 - i / 6; remplir(c, rond(480 + Math.sin(i * 2 + t * 20) * 3, y + i * 13, 6 - i * 0.7), i % 2 ? '#ffd76a' : '#ff8fb0'); } c.globalAlpha = 1; return; }
+  const v = u - MONTEE, ouvre = 1 - (1 - Math.min(1, v / 1.1)) ** 3, part = clamp((u - FINAL + 1.5) / 1.5, 0, 1), bat = 1 + Math.max(0, Math.sin(t * 4.2)) ** 6 * 0.05, R = 148 * ouvre * bat;
+  for (const [z, a] of [[1.16, 0.1], [1.07, 0.14], [1, 0.32]]) { c.save(); c.translate(480, 205); c.scale(R * z, R * z); c.globalAlpha = a * (1 - part); c.fillStyle = '#ff5c8a'; c.fill(PLEIN); c.restore(); }
+  for (const [k, q, g] of COEURS) for (let i = 0; i < q.length; i++) {
+    const [x, y] = q[i], chute = part * part * (60 + (i * 37) % 90), brille = 0.55 + 0.45 * Math.sin(t * 7 + i * 1.9 + k * 9);
+    c.globalAlpha = (1 - part) * (k === 1 ? 0.75 + brille * 0.25 : brille); remplir(c, rond(480 + x * R * k * 1.1, 205 + y * R * k + chute, g * (0.8 + brille * 0.4)), ROSES[(i + Math.round(k * 10)) % 4]);
+  }
+  for (let i = 0; i < 10; i++) { const q = (v * 0.35 + i / 10) % 1, a = i * 2.4; c.globalAlpha = (1 - part) * Math.sin(q * Math.PI) * ouvre; c.save(); c.translate(480 + Math.cos(a) * (220 + i * 16), 300 - q * 190 + Math.sin(a) * 50); c.scale(0.7 + (i % 3) * 0.2, 0.7 + (i % 3) * 0.2); remplir(c, COEUR_PLEIN, ROSES[i % 4]); c.restore(); }
+  c.globalAlpha = 1;
+}
+const COEUR_PLEIN = lisse([[0, 10, 1], [-11, -1], [-10, -10], [-3, -10], [0, -4, 1], [3, -10], [10, -10], [11, -1]]);
 const artifice = {
   nom: 'Feu d\'artifice', energie: 0, fond: ['#0c0e2c', '#34305c'], consigne: 'Touche le ciel où tu veux une fleur de lumière.',
-  creer: (corse) => ({ f: [], n: 0, but: corse ? 40 : 18, pause: 0 }),
-  maj(s, dt, p) {
+  creer: (corse) => ({ f: [], n: 0, but: corse ? 40 : 18, pause: 0, final: 0 }),
+  maj(s, dt, p, o) {
+    if (s.final) {
+      const avant = s.final; s.final += dt;
+      if (avant < MONTEE && s.final >= MONTEE) { son.motDoux(); o.eclat(480, 205, 40); }
+      if (s.final >= FINAL || (p.pressed && s.final > 4)) s.fini = true;
+      return;
+    }
     s.pause -= dt;
     for (const f of s.f) { const avant = f.t; f.t += dt; if (avant < 0 && f.t >= 0) son.note(rng.int(2, 8)); }
     s.f = s.f.filter((f) => f.t < 2.2);
-    if (p.down && s.pause <= 0 && s.n < s.but && p.y > 80) { s.pause = 0.28; s.n++; s.f.push({ x: p.x, y: clamp(p.y, 110, 390), t: -0.55, k: rng.int(0, 5), genre: rng.int(0, 3), r: rng.range(95, 150) }); }
-    if (s.n >= s.but && !s.f.length) s.fini = true;
+    if (p.down && s.pause <= 0 && s.n < s.but && p.y > 80) { s.pause = 0.28; s.n++; s.f.push({ x: p.x, y: clamp(p.y, 110, 390), t: -0.55, k: rng.int(0, 5), genre: s.n % 4 === 3 ? 4 : rng.int(0, 3), r: rng.range(95, 150) }); } // un cœur toutes les quatre fusées
+    if (s.n >= s.but && !s.f.length) { s.final = 0.01; son.filante(); }
   },
   dessin(c, s, t) {
     ciel(c, 60, 330);
@@ -216,6 +247,7 @@ const artifice = {
       if (f.t < 0) { const k = -f.t / 0.55; ligne(c, [[f.x, f.y + (500 - f.y) * k], [f.x, f.y + (500 - f.y) * k + 34]], P.creme, 4); continue; }
       const k = 1 - (1 - Math.min(1, f.t / 1.1)) ** 3, n = f.genre === 2 ? 5 : 18;
       c.globalAlpha = Math.max(0, 1 - f.t / 2.2);
+      if (f.genre === 4) { for (const [z, q] of PETIT_COEUR) for (let i = 0; i < q.length; i++) { const [x, y] = q[i]; remplir(c, rond(f.x + x * f.r * k * z, f.y + y * f.r * k * z * 0.92 + f.t * f.t * 12, 4.6 + Math.sin(t * 20 + i) * 1.4), i % 4 ? ROSES[z === 1 ? 0 : 2] : P.creme); } c.globalAlpha = 1; continue; }
       for (let i = 0; i < n * (f.genre === 2 ? 6 : 1); i++) {
         const a = f.genre === 2 ? ((i % 30) / 30) * TAU : (i / n) * TAU, forme = f.genre === 2 ? 0.55 + 0.45 * Math.abs(Math.cos(a * 2.5)) : f.genre === 1 && i % 2 ? 0.55 : 1, r = f.r * k * forme, x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r + f.t * f.t * 16;
         if (f.genre === 3) ligne(c, [[f.x + Math.cos(a) * r * 0.5, f.y + Math.sin(a) * r * 0.5 + f.t * f.t * 8], [x, y]], FUSEES[f.k], 3);
@@ -223,7 +255,9 @@ const artifice = {
       }
       c.globalAlpha = 1;
     }
+    if (s.final) grandCoeur(c, s.final, t);
     dessinerPipoute(c, 440, 520, 0.5, t, 'salut'); dessinerLoup(c, 540, 520, 0.76, t, 'joie');
+    if (s.final > 3) dessinerBulle(c, 540, 428, t, 'Celui-là, il est pour toi.');
   },
   avance: (s) => `${s.n} / ${s.but}`,
 };

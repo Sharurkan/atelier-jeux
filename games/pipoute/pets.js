@@ -22,9 +22,12 @@ export function dessinerPet(c, x, y, t, k) {
   c.globalAlpha = 1;
 }
 /** La bulle de Pipou, sa pointe en (x, y). */
-export function dessinerPlainte(c, x, y, t) {
-  const l = 222, g = Math.max(150, Math.min(810 - l, x - l / 2)), h = y - 58 + Math.sin(t * 3) * 2;
+export const dessinerPlainte = (c, x, y, t) => dessinerBulle(c, x, y, t, REPLIQUE);
+/** Une petite phrase, sa pointe en (x, y). marge : distance aux bords de l'écran. */
+export function dessinerBulle(c, x, y, t, texte, marge = 150) {
+  c.font = '800 18px ui-rounded, "Trebuchet MS", sans-serif';
+  const l = c.measureText(texte).width + 44, g = Math.max(marge, Math.min(960 - marge - l, x - l / 2)), h = y - 58 + Math.sin(t * 3) * 2;
   c.beginPath(); c.roundRect(g, h, l, 42, 16); c.moveTo(x - 9, h + 41); c.lineTo(x, h + 56); c.lineTo(x + 9, h + 41);
   c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = P.encre; c.stroke(); c.fillStyle = P.creme; c.fill();
-  c.font = '800 18px ui-rounded, "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = P.encre; c.fillText(REPLIQUE, g + l / 2, h + 22);
+  c.font = '800 18px ui-rounded, "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = P.encre; c.fillText(texte, g + l / 2, h + 22);
 }

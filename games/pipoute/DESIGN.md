@@ -109,6 +109,15 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `jeux-doux.js` | 7 jeux de repos : nuages, jardin, lanternes, sable, harpe, gâteau, feu d'artifice |
 | `jeux-faciles.js` | 9 jeux faciles : guimauves, intrus, différences, nénuphars, crêpes, chapeaux, chaussettes, puzzle, familles |
 | `jeux-malins.js` | 5 jeux de réflexion : ruisseau, lampions, collier, armoire, balance |
+| `jeux-cocon.js` | coloriage, étoiles à relier, bain, aquarium, cookies |
+| `jeux-rigolos.js` | machine à bulles, queue de Pipou, chatouilles, salon, chewing-gum, château de sable |
+| `jeux-livre.js` | le livre pour enfants : une page dessinée par partie, lecture à la cinquième |
+| `betises.js` | les bêtises de Pipou, au hasard, quand tout est calme |
+| `betes-suite.js` | douze bêtes de plus, même style que `betes.js` |
+| `paroles.js` | tout ce que disent les 18 bêtes : mercis, visites, accueils, nouveaux choix d'amis |
+| `bravos.js` | les mots d'amour et d'encouragement de Pipou à la fin des petits jeux |
+| `loulous.js` | Viggo et Harry : leurs visites, bavardages, tours de magie, places de spectateurs |
+| `jeux-loulous.js` | la bataille de polochons |
 | `jeux-outils.js` | dessin partagé par les petits jeux |
 | `regles.js` | la magie de chaque monde |
 | `aventures.js` | quêtes, visiteurs, choix, promenades, phrases de veillée |
@@ -181,11 +190,25 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-16 | Bryan | Exporter et importer la partie (téléphone vers tablette), numéro de version discret | Onglet « Partie » et lien sur l'écran titre ; version dans `game.json`, à changer à chaque publication |
 | 2026-12-16 | Bryan | Événement de Noël : portail, Mère Noël, bonnets, toute la famille, arriver chez le Père Noël, cartes d'oracle, fenêtre à la première ouverture puis petit bouton | Fait, version 4.0 |
 | 2026-12-16 | Bryan | Mots doux cachés dans une étoile dorée ou une enveloppe du loup, gardés dans un coffre à souvenirs | Fait, version 4.0 |
-| 2026-12-16 | Pipoute (par Bryan) | Plus de portes, et une bien plus grande variété de petits jeux (au moins une trentaine) | Une porte toutes les 35 à 60 s, avec son propre rythme ; 33 petits jeux ; bouton « Surprends-moi » ; version 4.1 |
-| 2026-12-16 | Bryan | En balai, des petits prouts la font voler, et Pipou dit « Oh, mais ça pue ici » | Fait entre les étages, vers la lune et dans la balade en balai. La bulle revient au plus toutes les 25 s |
-| 2026-12-16 | Bryan | Un bouton qui achète le max de niveaux selon l'argent, jusqu'au niveau 50 | Bouton « Max : niveau N » sous « Niveau ». Il montre le niveau atteint et le prix, et disparaît au niveau 50. Au-delà, on monte niveau par niveau |
+| 2026-12-16 | Pipoute (par Bryan) | Plus de portes, et une bien plus grande variété de petits jeux (au moins une trentaine) | Une porte toutes les 35 à 60 s, avec son propre rythme ; 33 petits jeux (46 en 4.2) ; bouton « Surprends-moi » ; version 4.1 |
+| 2026-12-16 | Bryan | En balai, des petits prouts la font voler, et Pipou dit « Oh, mais ça pue ici » | Fait entre les étages, vers la lune et dans la balade en balai. La bulle revenait au plus toutes les 25 s (5 à 8 min depuis la 4.2) |
+| 2026-12-16 | Bryan | Un bouton qui achète le max de niveaux selon l'argent, jusqu'au niveau 50 | Bouton « Max : niveau N » sous « Niveau ». Il montre le niveau atteint et le prix, et s'arrêtait au niveau 50 (il continue depuis la 4.2) |
 | 2026-12-16 | Bryan | Une pop-up avec un mot d'amour à la première ouverture de la mise à jour | `MISE_A_JOUR` dans `motsdoux.js`. Une seule fois, avant l'invitation de Noël, jamais pour une partie neuve. Pour la prochaine version : nouveau texte, `id` plus grand |
 | 2026-12-16 | Bryan | Une 15e lune en 5e position : une lune de mer, où l'on descend (pieuvres, méduses, phoques, bébés phoques) | Nacre, au fond du lac sous les racines. 12 étages vers le bas, bouton vague / arbre pour passer de l'un à l'autre |
+| 2026-12-16 | Bryan | Du doux et du rigolo, sans chrono : dix mini-jeux choisis à l'oral, et Pipou qui fait des bêtises | `jeux-cocon.js`, `jeux-rigolos.js`, `betises.js` ; version 4.2 |
+| 2026-12-16 | Bryan | Un mini-jeu qui revient où elle dessine une page ; à la cinquième, « Voici ton premier livre pour enfants ». Écrire un livre est un de ses rêves | `jeux-livre.js` ; les livres se relisent dans le Coffre, titre et phrases à réécrire |
+| 2026-12-16 | Bryan | Caresser la queue de Pipou, quatre mots doux de plus | Jeu « La queue de Pipou » ; `motsdoux.js` |
+| 2026-12-16 | Bryan | Les bêtes façon chien pourri sont toujours les mêmes, et disent toujours la même chose | 18 bêtes au lieu de 6, 90 mercis (5 chacune, à tour de rôle) et 54 visites au lieu de 12 ; les dernières venues laissent la place (`vus.venues`, `vus.visites`, `vus.mercis`) ; les amis déjà choisis ne bougent pas |
+| 2026-12-17 | Bryan | Des petits mots d'encouragement et d'amour à la fin des mini-jeux | Pipou apparaît à côté de la carte de fin : 40 mots à tour de rôle, et 18 écrits pour un jeu précis |
+| 2026-12-17 | Bryan | Aux trois chapeaux, la couleur suffisait à gagner | Trois chapeaux identiques, la couleur change à chaque manche |
+| 2026-12-17 | Bryan | Plus de Harry et Viggo : ce sont ses loulous, elle les adore | Ils viennent jouer dans l'arbre environ la moitié du temps (14 scènes, 14 bavardages, 4 tours), regardent 20 petits jeux, félicitent une fois sur trois ; jeu « La bataille de polochons » |
+| 2026-12-17 | Bryan | « Elle achète pour arriver à 50, puis elle achète plus », alors que d'autres étages sont à 160 | Le bouton « Max » disparaissait à 50. Il continue maintenant de palier en palier : 100, 150, 200… |
+| 2026-12-17 | Bryan | Feu d'artifice : des cœurs de temps en temps, et un grand cœur qui dure pour finir | Une fusée sur quatre est un cœur ; le final reste environ 6 secondes dans le ciel |
+| 2026-12-17 | Bryan | Pipou dit trop souvent « ça pue » ; qu'il dise aussi des mots doux pour compenser | « Ça pue » toutes les 5 à 8 minutes au plus, une seule fois par balade en balai ; 24 mots doux (`DOUCEURS` dans `paroles.js`), un toutes les 1 à 2 minutes de calme |
+
+Écartés par Bryan : calendrier de l'Avent, karaoké d'animaux, château de cartes, pêche aux chaussettes, nuages à sculpter, boîte à musique.
+
+Le livre : `livre` (pages en cours, brouillon) et `livres` (finis) dans la sauvegarde. Une page = un texte court (couleur, taille, points en base 36). Elle est gardée dès « Page finie ! ». Le livre passe par les portes toutes les 4 à 6 surprises.
 
 ## La mer : numéros et hauteurs
 

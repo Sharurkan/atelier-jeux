@@ -9,7 +9,7 @@ export const ECO = {
   periodeAide: 2.6,     // une aide cueille un objet toutes les N secondes
   periodeLoup: 2.2,     // le loup, à l'étage où se trouvent les deux
   croissanceNiveau: 1.16,
-  niveauMax: 50,        // le bouton « max » s'arrête à ce niveau (niveau par niveau, on peut aller plus haut)
+  niveauMax: 50,        // première étape du bouton « max » ; ensuite il va de palier en palier (100, 150, 200…)
   paliers: [10, 25, 50, 100, 150, 200], // récolte doublée à chaque palier, puis tous les 50 niveaux
   parLune: 2,           // chaque lune décrochée double toutes les récoltes
   calin: { gain: 2, duree: 15, recharge: 45 },
@@ -145,9 +145,10 @@ export const prochainPalier = (n) => ECO.paliers.find((p) => p > n) ?? DERNIER +
 export const prixNiveau = (i, n) => Math.ceil(etage(i).niveau * ECO.croissanceNiveau ** (n - 1));
 /** Prix pour passer du niveau a au niveau b. */
 export function prixNiveaux(i, a, b) { let s = 0; for (let n = a; n < b; n++) s += prixNiveau(i, n); return s; }
-/** Le niveau le plus haut qu'on peut se payer, sans dépasser ECO.niveauMax. */
+/** Le niveau le plus haut qu'on peut se payer, sans dépasser ECO.niveauMax, puis le prochain palier. */
 export function niveauPossible(i, n, bourse) {
-  while (n < ECO.niveauMax && (bourse -= prixNiveau(i, n)) >= 0) n++;
+  const but = n < ECO.niveauMax ? ECO.niveauMax : prochainPalier(n);
+  while (n < but && (bourse -= prixNiveau(i, n)) >= 0) n++;
   return n;
 }
 /** Lueurs par objet. mult : lunes, constellations et album réunis. */
@@ -175,11 +176,11 @@ export const CONSTELLATIONS = [
 export const prixConstellation = (c, n) => Math.ceil(c.prix * 1.32 ** n);
 
 // ---------- Vœux des habitants de la forêt : il y en a toujours trois ----------
-export const HABITANTS = ['Noisette', 'Ronron', 'Ploc', 'Piquette', 'Coton', 'Hulotte'];
-/** Un nouveau vœu. etages : nombre d'étages de l'arbre. */
-export function creerVoeu(rng, etages, lunes, autres = []) {
+export const HABITANTS = ['Noisette', 'Ronron', 'Ploc', 'Piquette', 'Coton', 'Hulotte', 'Mollo', 'Octave', 'Paprika', 'Biquette', 'Pâquerette', 'Crumble', 'Bandit', 'Mirette', 'Couac', 'Carlos', 'Pirouette', 'Turbo'];
+/** Un nouveau vœu. etages : nombre d'étages de l'arbre. vus : les derniers venus, qui laissent la place. */
+export function creerVoeu(rng, etages, lunes, autres = [], vus = []) {
   const genre = rng.pick(['objet', 'objet', 'objet', 'objet', 'objet', 'serie', 'serie', 'filante', 'niveau', 'calin']);
-  const libre = HABITANTS.map((_, k) => k).filter((k) => !autres.some((v) => v.qui === k));
+  const libre = HABITANTS.map((_, k) => k).filter((k) => !vus.includes(k) && !autres.some((v) => v.qui === k));
   const v = { qui: rng.pick(libre), genre: !autres.some((a) => a.genre === 'objet') || autres.some((a) => a.genre === genre) ? 'objet' : genre, fait: 0, mot: rng.int(0, 99) };
   if (v.genre === 'objet') {
     // Surtout les étages du haut, parfois un vieux voyage vers le bas.

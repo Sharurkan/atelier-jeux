@@ -20,7 +20,10 @@ const objet = (v) => v && typeof v === 'object' && !Array.isArray(v), entier = (
 const etagesOk = (v) => Array.isArray(v) && v.length < 5000 && v.every((e) => objet(e) && entier(e.niveau) && typeof e.aide === 'boolean');
 const noelOk = (w) => w === null || (objet(w) && nombre(w.lueurs) && entier(w.lunes) && etagesOk(w.etages) && w.etages.length <= 24 && Array.isArray(w.voeux) && objet(w.choix) && nombre(w.duree) && objet(w.decos) && entier(w.annee) && typeof w.fini === 'boolean' && nombre(w.date));
 // Ce qu'une partie peut contenir. Le reste est ignoré.
+const pagesOk = (v) => Array.isArray(v) && v.length <= 5 && v.every((q) => typeof q === 'string' && /^[0-9a-z;]+$/.test(q));
 const FORME = {
+  livre: (v) => objet(v) && pagesOk(v.pages) && v.pages.length < 5 && typeof v.brouillon === 'string' && /^[0-9a-z;]*$/.test(v.brouillon),
+  livres: (v) => Array.isArray(v) && v.every((l) => objet(l) && entier(l.recit) && typeof l.titre === 'string' && Array.isArray(l.textes) && l.textes.every((q) => q === null || typeof q === 'string') && pagesOk(l.pages) && l.pages.length === 5),
   mer: entier, v: entier, lueurs: nombre, lunes: entier, duree: nombre, poussieres: nombre, exauces: entier, tirages: entier, promenade: nombre, date: nombre,
   etages: etagesOk, noel: noelOk, la: (v) => typeof v === 'boolean', depart: nombre,
   ciel: objet, album: objet, faits: objet, recettes: objet, choix: objet, vus: objet, maison: (v) => objet(v) && objet(v.achats) && objet(v.pieces) && entier(v.robe) && entier(v.cape),

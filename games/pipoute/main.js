@@ -3,7 +3,7 @@
 // ?planche : toutes les poses des personnages.
 // Tests : ?test&etages=5&niveau=9&aides&lueurs=1e6&sanshistoire&absence=3600&poussieres=50
 //   &exauces=9&cartes=2 : oracle
-//   &jeu=potion &corse &porte=0 &surprise=0 : petits jeux, portes et visiteurs ; &doree=0 &mots=2 : étoile dorée, mots déjà lus
+//   &jeu=potion &corse &porte=0 &surprise=0 &loulous=0 : petits jeux, portes et visiteurs ; &doree=0 &mots=2 : étoile dorée, mots déjà lus
 //   &noel : ouvre l'événement de Noël ; &noel=dedans&etages=12 : commence dans le sapin ; &fini
 //   &lunes=3 : déjà 3 lunes, etages compte alors les étages du 4e monde
 import { startGame, createCanvas2D, createUI, input, juice, fx2d, isMuted, params, applyPalette, clamp, lerp } from '@kit/index.js';
@@ -21,7 +21,8 @@ import { monde, saison, NB_SOEURS } from './mondes.js';
 import { dessinerEau, imageBeteMer, imageTortue, imageFond, imageBulle, iconeMer } from './mer-decor.js';
 import { imageTete, imageHabitant } from './decor-suite.js';
 import * as carnet from './carnet.js';
-import { dessinerPet, dessinerPlainte } from './pets.js';
+import { dessinerPet, dessinerPlainte, dessinerBulle } from './pets.js';
+import { BETISES, dessinerBetise } from './betises.js';
 import { imageDoree, imageEnveloppe } from './motsdoux.js';
 import { NOMS_NOEL } from './noel.js';
 import { imageChalet, dessinerPereNoel } from './noel-decor.js';
@@ -29,7 +30,7 @@ import { imageGarcon, imageLuge, imageCouronne, dessinerPortail, dessinerNeige, 
 import { imageDos, CARTES, CARTES_NOEL, dessinerGarcon } from './oracle.js';
 import {
   TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ici, etageA, hauteur, hCime, hHaut, hBas, ecranH, place, enMer, merOuverte, rondVisible, rondX, SOL_ECRAN, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, nbCartesNoel, tiragePret,
-  garcons, boutonNoel, repondreInvitation, lunesEnTout, RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, quitterJeu, lancerJeu, veiller,
+  garcons, boutonNoel, repondreInvitation, lunesEnTout, RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, loulousLa, taillePipou, quitterJeu, lancerJeu, veiller,
   BOUTON, motLu, CIME, FLECHES, VOEUX, dans, update, commencer, continuer, charger, sauver, defiler,
 } from './partie.js';
 
@@ -104,10 +105,8 @@ function dessinerEtage(i) {
   // Boutons de droite
   const { x, w } = BOUTON, pn = prixNiveau(i, e.niveau), pal = prochainPalier(e.niveau);
   bouton(x, y + BOUTON.niveau, w, BOUTON.hNiveau, `Niveau ${e.niveau}`, `x2 au niveau ${pal}`, pn, game.lueurs >= pn);
-  if (e.niveau < ECO.niveauMax) {
-    const but = Math.max(e.niveau + 1, niveauPossible(i, e.niveau, game.lueurs));
-    bouton(x, y + BOUTON.max, w, BOUTON.hMax, `Max : niveau ${but}`, '', prixNiveaux(i, e.niveau, but), game.lueurs >= pn);
-  }
+  const but = Math.max(e.niveau + 1, niveauPossible(i, e.niveau, game.lueurs));
+  bouton(x, y + BOUTON.max, w, BOUTON.hMax, `Max : niveau ${but}`, '', prixNiveaux(i, e.niveau, but), game.lueurs >= pn);
   if (!e.aide) bouton(x, y + BOUTON.aide, w, BOUTON.hAide, info.aideNom, 'cueille tout seul', info.aide, game.lueurs >= info.aide);
 }
 function panneau(i, y) {
@@ -174,7 +173,8 @@ function dessinerHote() {
 function dessinerGarcons(y) {
   const { t } = game;
   for (const g of garcons) {
-    const saut = g.marche ? Math.abs(Math.sin(t * 9 + (g.qui === 'harry' ? 1 : 0))) * 5 : Math.sin((g.saut / 0.45) * Math.PI) * 20, joie = g.saut > 0 || game.calin > dureeCalin() - 2.5 || !!game.veillee, im = img(`garcon${g.qui}${joie}`, () => imageGarcon(g.qui, joie));
+    const pile = game.loulous?.tour?.id === 'pile' && g.qui === 'harry' && Math.abs(g.x - garcons[0].x) < 14 ? 62 : 0;
+    const saut = pile + (g.marche ? Math.abs(Math.sin(t * 9 + (g.qui === 'harry' ? 1 : 0))) * 5 : Math.sin((g.saut / 0.45) * Math.PI) * 20), joie = g.saut > 0 || (game.parole?.qui === g.qui) || !!game.loulous?.tour || game.calin > dureeCalin() - 2.5 || !!game.veillee, im = img(`garcon${g.qui}${joie}${game.noel}`, () => imageGarcon(g.qui, joie, game.noel));
     ctx.save(); ctx.translate(g.x, y - saut); if (g.vers < 0) ctx.scale(-1, 1); if (g.marche) ctx.rotate(Math.sin(t * 9) * 0.05); coller(im, -55, -108); ctx.restore();
   }
 }
@@ -201,6 +201,13 @@ function dessinerSurprises() {
     coller(img(`hab${visiteur.qui}`, () => imageHabitant(visiteur.qui)), x - 58, y - 106 - Math.abs(Math.sin(t * (k < 1 ? 10 : 2))) * 4);
     if (k === 1 && !game.dialogue) { const b = Math.sin(t * 3) * 3; cadre(x - 18, y - 140 + b, 36, 30, 12, P.creme, P.encre, 3); texte('?', x, y - 117 + b, 22, P.canard, 'center'); }
   }
+}
+/** Ce que disent les loulous, et le « ? » quand ils ont quelque chose à raconter. */
+function dessinerParole() {
+  if ((!loulousLa() && !game.parole) || enVol() || game.dialogue || game.mode !== 'jeu' || game.veillee || game.envol > 0) return;
+  const y = ecranH(pip.f), L = game.loulous, m = game.parole, de = m && garcons.find((g) => g.qui === m.qui), v = garcons[0];
+  if (L && L.scene !== null && L.t > 2.5 && !L.tour && !L.part && !m && ici() >= 0) { const b = Math.sin(game.t * 3) * 3; cadre(v.x - 18, y - 138 + b, 36, 30, 12, P.creme, P.encre, 3); texte('?', v.x, y - 115 + b, 22, P.canard, 'center'); }
+  if (m && (de || !game.promenade)) dessinerBulle(ctx, de ? de.x : loup.x, Math.max(116, y - (de ? (L?.tour?.id === 'pile' && de.qui === 'harry' && Math.abs(de.x - v.x) < 14 ? 160 : 104) : 24 + 84 * taillePipou())), game.t, m.texte);
 }
 function dessinerDoree() {
   const d = game.doree;
@@ -238,15 +245,16 @@ function dessinerDuo() {
   }
   const y = ecranH(pip.f);
   if (enVol()) { if (game.noel) { const s = pip.x < 400 ? 1 : -1; luge(pip.x + s * 155, y + 6, 0.9, s < 0 ? [pip.x - 50, y - 20] : null); } pipoute(ctx, pip.x, y, ep, t, 'balai', { loupSurBalai: !game.promenade }); return; }
-  if (game.noel) dessinerGarcons(y);
+  if (loulousLa()) dessinerGarcons(y);
   if (game.veillee) { pipoute(ctx, 400, y, ep, t, 'dodo'); if (!game.promenade) leLoup(ctx, 500, y, TUNING.echelleLoup, t, 'dodo'); return; }
   const terrasse = ici() < 0;
   const calin = game.calin > dureeCalin() - 2.5;
   const pp = pip.marche ? 'marche' : calin ? 'salut' : pip.geste > 0 ? pip.pose : 'repos';
   pipoute(ctx, pip.x, y, ep, t, pp, { miroir: pip.marche && pip.vers < 0, regard: terrasse || loup.x > pip.x ? 1 : -1 });
   if (game.promenade > 0) return;
+  if (game.betise && !terrasse) { dessinerBetise(ctx, game.betise, loup.x, y, TUNING.echelleLoup, t, (x, h, s, pose, o) => leLoup(ctx, x, h, s, t, pose, o)); return; }
   const pl = loup.marche ? (loup.cible ? 'aide' : 'marche') : calin || loup.saut > 0 ? 'joie' : 'assis';
-  leLoup(ctx, loup.x, y - Math.sin((loup.saut / 0.45) * Math.PI) * 26, TUNING.echelleLoup, t, pl, { miroir: loup.marche && loup.vers < 0, regard: terrasse || pip.x > loup.x ? 1 : -1 });
+  leLoup(ctx, loup.x, y - Math.sin((loup.saut / 0.45) * Math.PI) * 26, TUNING.echelleLoup * taillePipou(), t, pl, { miroir: loup.marche && loup.vers < 0, regard: terrasse || pip.x > loup.x ? 1 : -1 });
   if (!terrasse && game.calinPret <= 0 && game.mode === 'jeu') coeur(loup.x + 2, y - 108 + Math.sin(t * 3) * 3, 1 + Math.sin(t * 6) * 0.06);
 }
 
@@ -523,6 +531,8 @@ function render() {
   for (const q of game.pets) dessinerPet(ctx, q.x, SOL_ECRAN + (place(game.cam) - q.f) * ET, q.t, q.k);
   if (!game.portail) { dessinerDuo(); dessinerBulles(); }
   if (game.plainte > 0 && !game.dialogue && game.mode === 'jeu') { const vole = enVol(); dessinerPlainte(ctx, vole ? pip.x - 18 : loup.x, Math.max(116, ecranH(pip.f) - (vole ? 152 : 112)), game.t); }
+  if (game.betise && !game.dialogue) { const { id, t } = game.betise, d = BETISES[id]; if (t > d.dit[0]) dessinerBulle(ctx, loup.x, Math.max(116, ecranH(pip.f) - 116), game.t, d.dit[1]); }
+  dessinerParole();
   if (game.adopte && !game.noel) dessinerLune();
   dessinerFilante();
   fx2d.draw(ctx);
@@ -617,7 +627,8 @@ const loop = startGame({
     rares: game.pieces.reduce((q, p) => q + p.objets.filter((o) => o.rare).length, 0), exauces: game.exauces ?? 0, oracle: game.oracle, cartes: nbCartes(), menu: game.menu,
     tirages: game.tirages, faits: game.faits, choix: game.choix, souvenirs: game.souvenirs, mots: game.mots, doree: game.doree && [game.doree.x, Math.round(ecranY(game.doree.i) + game.doree.y)], enveloppe: game.enveloppe, promenade: game.promenade, maison: game.maison, bandeau: game.bandeau?.haut ?? null, repliques: game.dialogue?.lignes.length ?? 0,
     porte: game.porte && [game.porte.x, Math.round(ecranH(pip.f)) - 45], visiteur: game.visiteur && [game.visiteur.x, Math.round(ecranH(pip.f)) - 50], choixPret: choixVisible(game.dialogue),
-    pets: game.pets.length, plainte: game.plainte,
+    loulous: game.loulous && [game.loulous.scene, game.loulous.tour?.id ?? null, Math.round(game.loulous.reste)], parole: game.parole?.texte ?? null,
+    betise: game.betise?.id ?? null, livre: [game.livre.pages.length, game.livre.brouillon.length, game.livres.length], pets: game.pets.length, plainte: game.plainte,
     noel: game.noel, fini: game.fini, portail: game.portail?.t ?? null, boutonNoel: boutonNoel(), garcons: garcons.map((g) => Math.round(g.x)), lunesEnTout: lunesEnTout(),
     veillee: !!game.veillee, epreuve: game.epreuve && (params.test ? game.epreuve : game.epreuve.id),
   }),

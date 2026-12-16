@@ -1,8 +1,9 @@
 // Tout ce qui surprend : quêtes des cartes, visiteurs, choix de l'histoire, promenades du loup. Données et textes.
-// Habitants : 0 Noisette (écureuil), 1 Ronron (chat), 2 Ploc (grenouille), 3 Piquette (hérisson), 4 Coton (lapin), 5 Hulotte (chouette)
+// Les bêtes et ce qu'elles disent : paroles.js.
 import { sorte } from './economie.js';
 import { CHOIX_MER } from './mer.js';
 import { QUETES_NOEL } from './noel.js';
+import { CHOIX_NEUFS } from './paroles.js';
 
 /** Une carte d'oracle contre une petite quête. cle : compteur dans game.faits. jeu : petit jeu à ouvrir. */
 export const QUETES = {
@@ -35,10 +36,10 @@ export const QUETES = {
 
 // Choix au milieu de chaque monde : qui s'installe ? Le choisi reste vivre à cet étage.
 // q : question. a et b : [libellé, réponse, habitant]
-/** Dit par l'ami installé quand la lune de son monde arrive à la maison. */
-export const ACCUEILS = ['J\'ai gardé des noisettes pour tout le monde !', 'Bienvenue. Le coussin est à moi.', 'On va s\'éclater ! Enfin, s\'éclabousser.', 'Je fais des câlins. Du bout des pattes.', 'J\'ai préparé le thé, pour une fois à l\'heure !', 'Je veillerai sur elle toute la nuit.'];
-/** Le choix du monde m. */
-export const choixDe = (m) => { const s = sorte(m); return s === 'mer' ? CHOIX_MER : CHOIX[s]; };
+/** Le choix du monde m. k, la réponse gardée : 0 ou 1 (anciens choix), 2 ou 3 (nouveaux). */
+export const choixDe = (m, k = 2) => { const s = sorte(m); return s === 'mer' ? CHOIX_MER : (k > 1 && CHOIX_NEUFS[s]) || CHOIX[s]; };
+/** L'ami choisi. */
+export const amiChoisi = (m, k) => choixDe(m, k)[k % 2 ? 'b' : 'a'][2];
 const CHOIX = [null,
   { q: ['loup', 'Il y a deux gourmands devant la cuisine. Qui est-ce qu\'on garde ?'], a: ['Noisette', ['loup', 'Elle a déjà fait des réserves pour trois hivers.'], 0], b: ['Coton', ['loup', 'Il promet de ne manger que les miettes. Les grosses miettes.'], 4] },
   { q: ['pipoute', 'Quelqu\'un de timide attend derrière la porte. On ouvre comment ?'], a: ['Tout doucement', ['pipoute', 'C\'est Piquette. Elle a apporté sa propre couverture.'], 3], b: ['En chantant', ['pipoute', 'C\'est Coton ! Il chantait déjà le refrain.'], 4] },
@@ -53,22 +54,6 @@ const CHOIX = [null,
   { q: ['loup', 'Aurore a besoin d\'un modèle pour son tableau.'], a: ['Noisette', ['loup', 'Elle a bougé. Le tableau a douze queues.'], 0], b: ['Ploc', ['loup', 'Tout est en vert. C\'est très réussi.'], 2] },
   { q: ['pipoute', 'Quelqu\'un doit tenir la lanterne chez Éclipse.'], a: ['Hulotte', ['pipoute', 'Elle voit dans le noir. Mais elle aime bien la lanterne.'], 5], b: ['Piquette', ['pipoute', 'Elle a peur du noir, elle aussi. Elles se tiennent la patte.'], 3] },
   { q: ['loup', 'Opale voudrait un ami de sa taille.'], a: ['Coton', ['loup', 'Il lui prête son doudou. C\'est du sérieux.'], 4], b: ['Noisette', ['loup', 'Elle lui a gardé la plus petite noisette.'], 0] },
-];
-
-// Visiteurs : [habitant, question, [libellé, réponse, cadeau], [libellé, réponse, cadeau]]. cadeau : lueurs | poussieres | pluie | calin
-export const VISITEURS = [
-  [1, 'J\'ai perdu mon coussin. Ou alors je dors dessus, je ne sais plus.', ['Regarder dessous', 'Oh. Il était sous moi. Vous êtes des génies.', 'poussieres'], ['Prêter le nôtre', 'Il sent le loup. C\'est parfait.', 'lueurs']],
-  [0, 'J\'ai deux noisettes. Une pour vous, une pour moi. Laquelle ?', ['La grosse', 'Bon choix. La petite est plus croquante, de toute façon.', 'lueurs'], ['La petite', 'Vous êtes trop gentils. Prenez les deux !', 'poussieres']],
-  [2, 'Il va pleuvoir. Ou alors c\'est moi qui goutte.', ['Danser dessous', 'La pluie adore ça !', 'pluie'], ['Offrir une serviette', 'Comme c\'est moelleux ! Tenez, une pièce de mon étang.', 'poussieres']],
-  [3, 'Je voudrais un câlin. Mais je pique.', ['Un câlin prudent', 'Aïe ? Non ? Oh, que c\'est bon.', 'calin'], ['Un bisou de loin', 'Je l\'ai attrapé. Je le garde dans ma poche.', 'lueurs']],
-  [4, 'Je suis en retard ! Mais je ne sais plus pour quoi.', ['Une tasse de thé', 'Voilà ! J\'étais en retard pour le thé.', 'lueurs'], ['Faire une sieste', 'Meilleure idée de la semaine.', 'poussieres']],
-  [5, 'Devinette : plus on la partage, plus elle grandit. C\'est…', ['La joie', 'Exactement ! Je la partage avec vous.', 'pluie'], ['La tarte', 'Hou hou ! Faux, mais j\'aime votre façon de penser.', 'lueurs']],
-  [0, 'Je vends des chapeaux pour champignons. Ça vous intéresse ?', ['En prendre un', 'Le champignon sera ravi. Cadeau de la maison !', 'poussieres'], ['Juste regarder', 'Regarder, c\'est gratuit. Sourire aussi.', 'lueurs']],
-  [1, 'La lune me suit. Dites-lui d\'arrêter.', ['Lui parler', 'Elle dit qu\'elle vous aime bien. Bon. Ça va, alors.', 'poussieres'], ['Courir avec lui', 'On l\'a presque semée ! Non. Elle rit.', 'calin']],
-  [2, 'On m\'a dit qu\'un bisou me changerait en princesse.', ['Tu l\'es déjà', 'Je le savais !', 'lueurs'], ['Essayer', 'Toujours grenouille. Mais une grenouille très flattée.', 'calin']],
-  [4, 'J\'ai trouvé cette étoile par terre. Elle est à vous ?', ['La remettre au ciel', 'Elle brille plus fort qu\'avant !', 'pluie'], ['Garde-la', 'Je dormirai avec. Tenez, sa poussière.', 'poussieres']],
-  [3, 'Mon parapluie a peur de la pluie. Que faire ?', ['Le rassurer', 'Il s\'est ouvert d\'un coup ! Quel courage.', 'lueurs'], ['Lui offrir un parapluie', 'Un parapluie pour parapluie. Brillant.', 'poussieres']],
-  [5, 'Hou. J\'ai oublié comment on dort la nuit.', ['Une berceuse', 'Hou… hou… zzz… oh, merci.', 'calin'], ['Compter les lunes', 'Une, deux… déjà fini ? Décrochez-en d\'autres !', 'lueurs']],
 ];
 
 /** Les trouvailles du loup en promenade : [titre, récit]. */

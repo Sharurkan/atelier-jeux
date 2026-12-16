@@ -3,6 +3,7 @@
 // Toutes regardent à gauche. Corps : origine au sol, ~95 de haut. Têtes : centrées, museau vers -x.
 import { createRng } from '@kit/index.js';
 import { accessoires } from './personnages.js';
+import { betesSuite } from './betes-suite.js';
 
 const { rond, lisse, remplir, ligne } = accessoires;
 const NOIR = '#2a2024', BLANC = '#fbf6ea', LANGUE = '#d9727e', OCRE = '#d8a23c';
@@ -144,11 +145,14 @@ const CORPS = [
     poil(c, [[14, -50], [26, -34], [24, -16], [15, -26]], BRUME, 6, 31); poil(c, [[-15, -50], [-26, -34], [-25, -18], [-15, -28]], BRUME, 6, 32);
   },
 ];
+const suite = betesSuite({ rond, lisse, remplir, ligne, poil, yeux, patte, pied, pansement, couture, moustaches, NOIR, BLANC, LANGUE, OCRE });
+TETES.push(...suite.TETES);
+CORPS.push(...suite.CORPS);
 /** Tout le personnage, pieds en (0, 0). mouches : deux compagnes fidèles. */
 export function dessinerBete(c, i, mouches = true) {
   c.globalAlpha = 0.22; remplir(c, rond(0, 0, 22, 4), NOIR); c.globalAlpha = 1;
   CORPS[i](c); c.save(); c.translate(0, -64); TETES[i](c); c.restore();
-  if (mouches && i !== 4) { mouche(c, 33, -84, 0.6); if (i % 2) mouche(c, -35, -82, 2.6); }
+  if (mouches && i !== 4 && !(i > 5 && i % 3 === 1)) { mouche(c, 33, -84, 0.6); if (i % 2) mouche(c, -35, -82, 2.6); }
 }
 export const dessinerTete = (c, i) => TETES[i](c);
 

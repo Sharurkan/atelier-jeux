@@ -738,7 +738,7 @@ export function dessinerLoup(c, x, y, s, t, pose = 'assis', opts = {}) {
     c.restore();
   } else {
     if (pose === 'joie') c.translate(0, -Math.abs(Math.sin(t * 5.5)) * 13);
-    queueLoup(c, pel, t, 24, -10, humeur === 'joie');
+    if (!opts.sansQueue) queueLoup(c, pel, t, 24, -10, humeur === 'joie');
     for (const k of [-1, 1]) patte(c, k * 33, 1, pel, 12);
     ombrer(c, L_CORPS, pel.base, () => {
       remplir(c, L_PLASTRON, pel.clair);

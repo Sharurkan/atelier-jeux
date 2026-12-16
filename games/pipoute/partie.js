@@ -7,14 +7,19 @@ import {
   nouvelEtage, prixConstellation, creerVoeu, nombre,
 } from './economie.js';
 import { PROLOGUE, CHAPITRES, RENCONTRE, EPILOGUE, CALINS } from './histoire.js';
-import { monde, saison, retour, QUETE, RETOUR, FAMILLE, MERCIS, NB_SOEURS } from './mondes.js';
+import { monde, saison, retour, QUETE, RETOUR, FAMILLE, NB_SOEURS } from './mondes.js';
 import { TIREES, voeuxPourTirage, carteSuivante } from './oracle.js';
 import { GLISSADE } from './mer.js';
-import { QUETES, choixDe, ACCUEILS, VISITEURS, PROMENADES, TITRES_BRAVO, VEILLEE } from './aventures.js';
+import { QUETES, choixDe, amiChoisi, PROMENADES, TITRES_BRAVO, VEILLEE } from './aventures.js';
+import { MERCIS, ACCUEILS, VISITEURS, DOUCEURS } from './paroles.js';
+import { BRAVOS, BRAVOS_DE } from './bravos.js';
+import { SCENES, BAVARDAGES, RIRES, TOURS, BRAVOS_LOULOUS } from './loulous.js';
 import { JEUX, SORTIE, INDICE, ENCORE, RETOUR as RETOUR_JEU } from './jeux.js';
 import { regleDe, memoire, naitre, prendre, majRegle } from './regles.js';
 import { DECOS, ROBES, CAPES } from './maison.js';
 import { DUREE_PET } from './pets.js';
+import { BETISES } from './betises.js';
+import { PAGES_LIVRE, coder, rangLivre } from './jeux-livre.js';
 import { MOTS, MISE_A_JOUR } from './motsdoux.js';
 import { saisonNoel, anneeNoel, REGLE_NOEL, PROLOGUE_NOEL, CHAPITRES_NOEL, RENCONTRE_NOEL, FIN_NOEL } from './noel.js';
 import { son, berceuse, calmerSerie } from './sons.js';
@@ -37,7 +42,12 @@ export const TUNING = {
   surprise: [90, 150],    // secondes entre deux visiteurs
   memoirePortes: 12,      // une porte ne redonne pas les N derniers petits jeux
   prout: [0.11, 0.4],     // en balai : un nuage et un bruit toutes les N secondes
-  plainte: [2.6, 25],     // « ça pue » : durée de la bulle, repos avant la suivante
+  loulous: [90, 160],    // secondes entre deux venues de Viggo et Harry dans l'arbre
+  loulousReste: [75, 110], // combien de temps ils restent
+  bavardage: [12, 22],   // secondes entre deux de leurs bavardages
+  betise: [45, 90],      // secondes de calme entre deux bêtises de Pipou
+  plainte: [2.6, 300, 480], // « ça pue » : durée de la bulle, repos avant la suivante (de 5 à 8 minutes)
+  douceur: [50, 85],     // secondes de calme entre deux mots doux de Pipou
   promenade: 90,          // durée d'une promenade du loup
   doree: [240, 420],      // secondes entre deux étoiles dorées tant qu'il reste un mot doux à trouver
   doreeApres: [600, 900], // ensuite : elles redonnent un mot déjà lu
@@ -82,7 +92,11 @@ export const game = {
   veillee: null,          // { t, mot, f }
   // Sauvegardé aussi :
   tirages: 0, faits: {}, recettes: {}, choix: {}, souvenirs: [], promenade: 0, corse: false, vitrail: null, vus: {},
+  livre: { pages: [], brouillon: '' }, livres: [], // le livre pour enfants en cours, et ceux déjà finis { recit, titre, textes, pages }
   maison: { achats: {}, pieces: {}, robe: 0, cape: 0 },
+  loulous: null,         // Viggo et Harry en visite { t, reste, scene, tour, part }
+  parole: null,          // ce que dit un loulou { qui, texte, t }
+  betise: null,          // bêtise de Pipou en cours { id, t, sens }
   pets: [], plainte: 0,   // petits prouts du balai, en étages ; bulle de Pipou, en secondes
   mots: [], doree: null, prochaineDoree: 120, enveloppe: false, // mots doux trouvés, étoile dorée { i, x, y, t }
   noel: false, fini: false, // dans le monde de Noël ? Père Noël rejoint ?
@@ -290,6 +304,12 @@ function tresor(type, o, y) {
 export const accorder = (nom, f) => (f && nom !== 'arc-en-ciel' ? `${nom}e` : nom);
 
 // ---------- Vœux ----------
+/** Chaque bête dit ses phrases à tour de rôle. */
+function merciDe(qui) { const m = (game.vus.mercis ??= []), n = m[qui] ?? rng.int(0, MERCIS[qui].length - 1); m[qui] = (n + 1) % MERCIS[qui].length; return MERCIS[qui][n]; }
+/** Les huit dernières bêtes venues, vœux et visites mêlés : elles laissent la place aux autres. */
+const venues = () => (game.vus.venues ??= []);
+function noterVenue(qui) { const l = venues(); l.push(qui); if (l.length > 8) l.shift(); }
+function voeuNeuf(autres) { const v = creerVoeu(rng, nbEtages(), lunesEnTout(), autres, venues()); noterVenue(v.qui); return v; }
 function avancerVoeux(genre, n, type = null, remplace = false) {
   for (const v of game.voeux) {
     if (v.genre !== genre || v.fini || (genre === 'objet' && etage(v.etage).type !== type)) continue;
@@ -301,18 +321,18 @@ function avancerVoeux(genre, n, type = null, remplace = false) {
     const avant = tiragePret();
     game.exauces = (game.exauces ?? 0) + 1;
     if (!avant && tiragePret()) juice.after(1.2, () => annoncer('L\'oracle t\'appelle', 'Une carte t\'attend, tout en haut', 4));
-    game.merci = { qui: v.qui, texte: MERCIS[v.mot % MERCIS.length], prix: v.prix, t: 3 };
+    game.merci = { qui: v.qui, texte: merciDe(v.qui), prix: v.prix, t: 3 };
     son.palier();
     confettis(74, 400, 26, [40, 240], [P.lueur, P.miel, P.rose]);
   }
 }
 export function completerVoeux() {
   game.voeux = game.voeux.filter((v) => !v.fini);
-  while (game.voeux.length < 3) game.voeux.push(creerVoeu(rng, nbEtages(), lunesEnTout(), game.voeux));
+  while (game.voeux.length < 3) game.voeux.push(voeuNeuf(game.voeux));
 }
 export function autreVoeu(k) {
   const v = game.voeux[k], reste = game.voeux.filter((x) => x !== v);
-  game.voeux[k] = creerVoeu(rng, nbEtages(), lunesEnTout(), [...reste, v]);
+  game.voeux[k] = voeuNeuf([...reste, v]);
 }
 export const texteVoeu = (v) => ({
   objet: () => `${etage(v.etage).type >= TYPE_MER ? 'Caresser' : 'Cueillir'} ${v.but} ${etage(v.etage).des}`, serie: () => `Cueillir ${v.but} objets d'affilée, sans pause`,
@@ -476,12 +496,12 @@ function repondre(k) {
 
 // ---------- Choix de l'histoire : un ami s'installe au milieu de chaque monde ----------
 export const etageAmi = (m) => debutMonde(m) + (tailleMonde(m) >> 1);
-export const amiDe = (i) => { const m = etage(i).monde, k = game.choix[m]; return k === undefined || i !== etageAmi(m) ? null : choixDe(m)[k ? 'b' : 'a'][2]; };
+export const amiDe = (i) => { const m = etage(i).monde, k = game.choix[m]; return k === undefined || i !== etageAmi(m) ? null : amiChoisi(m, k); };
 function choixOublie() { for (let m = 1; m < NB_SOEURS; m++) if (game.choix[m] === undefined && etageAmi(m) < nbEtages()) return m; return 0; }
 function proposerChoix(m) {
   const c = choixDe(m);
   if (!c || game.choix[m] !== undefined) return;
-  const suite = (k) => () => { game.choix[m] = k; const [, rep] = k ? c.b : c.a; dialogue([rep], () => { annoncer('Un ami s\'installe', HABITANTS[(k ? c.b : c.a)[2]], 3); fait('choix'); sauver(); }, null, true); };
+  const suite = (k) => () => { game.choix[m] = k + 2; const [, rep] = k ? c.b : c.a; dialogue([rep], () => { annoncer('Un ami s\'installe', HABITANTS[(k ? c.b : c.a)[2]], 3); fait('choix'); sauver(); }, null, true); };
   dialogue([c.q], null, [[c.a[0], suite(0)], [c.b[0], suite(1)]], true);
 }
 
@@ -499,7 +519,13 @@ function majSurprises(dt) {
   game.surprise = rng.range(...TUNING.surprise);
   const m = choixOublie();
   if (m) { game.visiteur = { qui: choixDe(m).a[2], choix: m, x: 690, t: game.t }; son.note(5); return; }
-  const k = rng.int(0, VISITEURS.length - 1);
+  // Une visite jamais vue d'abord, et pas une bête déjà là il y a peu
+  let faites = (game.vus.visites ??= []);
+  if (faites.length >= VISITEURS.length) faites = game.vus.visites = faites.slice(-12);
+  const reste = VISITEURS.map((_, i) => i).filter((i) => !faites.includes(i)), neuves = reste.filter((i) => !venues().includes(VISITEURS[i][0]) && !game.voeux.some((v) => v.qui === VISITEURS[i][0]));
+  const k = rng.pick(neuves.length ? neuves : reste);
+  faites.push(k);
+  noterVenue(VISITEURS[k][0]);
   game.visiteur = { qui: VISITEURS[k][0], k, x: 690, t: game.t };
   son.filante();
   if (!game.vus.visiteur) { game.vus.visiteur = 1; annoncer('De la visite !', 'Touche-le, si tu veux', 4); }
@@ -529,9 +555,12 @@ function ouvrirPorte() {
   jeuSurprise();
 }
 const derniersJeux = [];
+let portesAvantLivre = 2;
 /** Un jeu peu joué d'abord, et jamais un des derniers ouverts : ça change à chaque fois. */
 export function jeuSurprise() {
-  const jeux = rng.shuffle(Object.keys(JEUX).filter((id) => !derniersJeux.includes(id))), joue = (id) => game.faits[id] ?? 0;
+  // Le livre revient de temps en temps : une page toutes les quelques portes
+  if (--portesAvantLivre <= 0) { portesAvantLivre = rng.int(4, 6); lancerJeu('livre'); return; }
+  const jeux = rng.shuffle(Object.keys(JEUX).filter((id) => id !== 'livre' && !derniersJeux.includes(id))), joue = (id) => game.faits[id] ?? 0;
   lancerJeu(jeux.reduce((a, b) => (joue(b) < joue(a) ? b : a)));
 }
 function accueillir() {
@@ -552,6 +581,13 @@ function offrir(cadeau) {
   son.palier();
 }
 
+/** Viggo et Harry racontent : une scène pas encore vue d'abord. */
+function ecouterLoulous() {
+  const k = game.loulous.scene, [lignes, a, b] = SCENES[k];
+  game.loulous.scene = null;
+  const suite = ([, rep, cadeau]) => () => dialogue(rep, () => { offrir(cadeau); fait('visite'); }, null, true);
+  dialogue(lignes, null, [[a[0], suite(a)], [b[0], suite(b)]], true);
+}
 // ---------- Petits jeux ----------
 const effets = {
   eclat: (x, y, n) => confettis(x, y, n, [40, 220], [P.miel, P.creme, P.lueur, P.rose], 60),
@@ -563,10 +599,27 @@ export function lancerJeu(id) {
   game.bandeau = null;
   if (!derniersJeux.includes(id)) derniersJeux.push(id);
   if (derniersJeux.length > TUNING.memoirePortes) derniersJeux.shift();
-  game.epreuve = { id, s: JEUX[id].creer(game.corse), gain: null, finT: 0, titre: '' };
+  game.epreuve = { id, s: JEUX[id].creer(game.corse, game.livre, game.livres.length), gain: null, finT: 0, titre: '' };
   son.filante();
 }
-export function quitterJeu() { game.epreuve = null; son.page(); sauver(); }
+/** Une page finie entre tout de suite dans le livre, même si on ferme le jeu pendant la lecture. */
+function rangerPage(e) {
+  e.range = true;
+  game.livre.pages.push(e.s.rendu);
+  game.livre.brouillon = '';
+  if (game.livre.pages.length >= PAGES_LIVRE) { game.livres.push({ recit: game.livres.length, titre: '', textes: [], pages: game.livre.pages }); game.livre = { pages: [], brouillon: '' }; }
+  sauver();
+}
+/** Page commencée : elle attend, telle quelle. */
+const garderBrouillon = () => { const e = game.epreuve; if (e?.id === 'livre' && !e.range) game.livre.brouillon = e.s.t.length ? coder(e.s) : ''; };
+export function quitterJeu() { garderBrouillon(); game.epreuve = null; son.page(); sauver(); }
+/** Le mot de Pipou : celui de ce jeu-là la première fois, sinon un mot pas encore entendu. */
+function motBravo(id) {
+  if (BRAVOS_DE[id] && (game.faits[id] === 1 || fxRng.chance(0.2))) return BRAVOS_DE[id];
+  const dits = game.vus.bravos?.length < BRAVOS.length ? game.vus.bravos : (game.vus.bravos = (game.vus.bravos ?? []).slice(-10)), k = fxRng.pick(BRAVOS.map((_, i) => i).filter((i) => !dits.includes(i)));
+  dits.push(k);
+  return BRAVOS[k];
+}
 function gagnerJeu(e) {
   const n = poussieresDe((2 + JEUX[e.id].energie) * (game.corse ? 2 : 1)), v = lueursDe(game.corse ? 80 : 40);
   game.poussieres += n;
@@ -576,9 +629,13 @@ function gagnerJeu(e) {
   son.lune();
   effets.eclat(480, 200, 70);
   if (e.id === 'vitrail') { game.vitrail = [...e.s.c]; e.gain[2] = 'Ton vitrail t\'attend dans l\'onglet Maison'; }
+  if (e.id === 'livre') e.gain[2] = e.s.page === PAGES_LIVRE - 1 ? `Ton ${rangLivre(e.s.numero)} livre est dans l'onglet Coffre` : `Page ${e.s.page + 1} sur ${PAGES_LIVRE} de ton livre`;
   if (e.id === 'potion') { game.recettes[e.s.recette] = true; game.faits.recettes = Object.keys(game.recettes).length; }
   const avant = game.cartes.length;
   fait(e.id);
+  e.motDe = (game.vus.gagnes = (game.vus.gagnes ?? 0) + 1) % 3 ? 'loup' : 'loulous';
+  e.mot = e.motDe === 'loup' ? motBravo(e.id) : BRAVOS_LOULOUS[((game.vus.gagnes / 3) - 1) % BRAVOS_LOULOUS.length];
+  juice.after(0.35, () => { if (game.epreuve === e) son.voix(e.motDe === 'loup' ? 'loup' : 'harry'); });
   if (game.cartes.length > avant) e.gain[2] = 'Et une carte pour ton oracle !';
   sauver();
 }
@@ -592,6 +649,7 @@ function majEpreuve(dt) {
   if (sur(SORTIE)) { quitterJeu(); return; }
   if (j.indice && sur(INDICE)) { j.indice(e.s); son.note(4); return; }
   j.maj(e.s, dt, p, effets);
+  if (e.id === 'livre' && e.s.rendu !== null && !e.range) rangerPage(e);
   if (e.s.fini) gagnerJeu(e);
 }
 
@@ -696,7 +754,7 @@ function envoler() {
 function finDeLune() {
   if (game.noel) return FIN_NOEL;
   if (!game.lunes) return [...EPILOGUE, ...QUETE];
-  const k = game.choix[game.lunes], ami = k === undefined ? -1 : choixDe(game.lunes)[k ? 'b' : 'a'][2];
+  const k = game.choix[game.lunes], ami = k === undefined ? -1 : amiChoisi(game.lunes, k);
   const lignes = game.lunes === NB_SOEURS - 1 ? FAMILLE : retour(game.lunes);
   return ami < 0 ? lignes : [...lignes, [`hab${ami}`, ACCUEILS[ami]]];
 }
@@ -739,7 +797,7 @@ function installer() {
   if (nbEtages()) completerVoeux();
   game.pieces = game.etages.map((_, i) => nouvellePiece(i));
   game.cam = game.camCible = pip.f = nbEtages() ? hauteur(nbEtages() - 1) : 0;
-  Object.assign(game, { pousse: 1, calin: 0, pluie: 0, serie: 0, pets: [], plainte: 0, merci: null, filante: null, porte: null, visiteur: null, doree: null });
+  Object.assign(game, { pousse: 1, calin: 0, pluie: 0, serie: 0, pets: [], plainte: 0, betise: null, loulous: null, parole: null, merci: null, filante: null, porte: null, visiteur: null, doree: null });
   Object.assign(pip, { x: 230, but: 230, marche: false }); Object.assign(loup, { x: 335, marche: false, cible: null });
   garcons.forEach((g, k) => Object.assign(g, { x: 460 + k * 85, cible: null, marche: false }));
 }
@@ -812,11 +870,12 @@ export function sauver() {
   if (params.test || game.mode === 'titre') return;
   // Pendant le final, l'argent de la lune est déjà dépensé : on garde la partie d'avant.
   if (game.mode !== 'jeu' || game.rencontre) return;
+  garderBrouillon();
   const ici = ranger(), arbre = game.noel ? ailleurs : ici, { lueurs, lunes, etages, duree, voeux, choix } = arbre;
-  const { poussieres, ciel, album, exauces, oracle, tirages, faits, recettes, souvenirs, mots, promenade, corse, vitrail, vus, maison } = game;
+  const { poussieres, ciel, album, exauces, oracle, tirages, faits, recettes, souvenirs, mots, promenade, corse, vitrail, vus, maison, livre, livres } = game;
   // L'arbre de lune garde la même place qu'avant ; Noël est à côté. la : dans quel monde on s'est arrêté. depart : quand on a quitté l'arbre.
   store.set('partie', {
-    v: 2, mer: voyage.mer, lueurs, lunes, etages, duree, poussieres, ciel, album, voeux, exauces, oracle, tirages, faits, recettes, choix, souvenirs, mots, promenade, corse, vitrail, vus, maison: { ...maison, pieces: arbre.decos },
+    v: 2, mer: voyage.mer, lueurs, lunes, etages, duree, poussieres, ciel, album, voeux, exauces, oracle, tirages, faits, recettes, choix, souvenirs, mots, promenade, corse, vitrail, vus, livre, livres, maison: { ...maison, pieces: arbre.decos },
     noel: game.noel ? ici : ailleurs, la: game.noel, depart: arbre.date, date: Date.now(),
   });
 }
@@ -893,6 +952,8 @@ function boutonSous(p) {
   if (!enVol() && ici() >= 0) {
     if (game.porte && dans(p, game.porte.x - 36, sol - 104, 72, 108)) return { type: 'porte' };
     if (game.visiteur && dans(p, game.visiteur.x - 40, sol - 130, 80, 134)) return { type: 'visiteur' };
+    const L = game.loulous, v = garcons[0];
+    if (L && L.scene !== null && L.t > 2.5 && !L.tour && !L.part && dans(p, v.x - 30, sol - 142, 60, 144)) return { type: 'loulous' };
   }
   for (const f of FLECHES) if (Math.hypot(p.x - f.x, p.y - f.y) < 30) return { type: 'fleche', d: f.d };
   const n = nbEtages();
@@ -900,7 +961,7 @@ function boutonSous(p) {
   for (let i = 0; i < n; i++) {
     const y = ecranY(i);
     if (dans(p, BOUTON.x, y + BOUTON.niveau, BOUTON.w, BOUTON.hNiveau)) return { type: 'niveau', i };
-    if (game.etages[i].niveau < ECO.niveauMax && dans(p, BOUTON.x, y + BOUTON.max, BOUTON.w, BOUTON.hMax)) return { type: 'max', i };
+    if (dans(p, BOUTON.x, y + BOUTON.max, BOUTON.w, BOUTON.hMax)) return { type: 'max', i };
     if (!game.etages[i].aide && dans(p, BOUTON.x, y + BOUTON.aide, BOUTON.w, BOUTON.hAide)) return { type: 'aide', i };
   }
   return null;
@@ -919,6 +980,7 @@ function appuyer(b) {
   if (b.type === 'doree') ouvrirMot('etoile');
   if (b.type === 'porte') ouvrirPorte();
   if (b.type === 'visiteur') accueillir();
+  if (b.type === 'loulous') ecouterLoulous();
   if (b.type === 'cime') acheterCime();
   if (b.type === 'niveau') acheterNiveau(b.i);
   if (b.type === 'max') acheterMax(b.i);
@@ -933,6 +995,7 @@ function toucher(dt) {
     doigt.x = p.x; doigt.y = p.y;
     doigt.glisse = false;
     if (doigt.bouton) { appuyer(doigt.bouton); return; }
+    toucherLoulou(p);
     if (game.calinPret <= 0 && !game.promenade && !enVol() && ici() >= 0 && Math.abs(p.x - loup.x) < 38 && Math.abs(p.y - (ecranH(pip.f) - 55)) < 58) faireCalin();
     doigt.glisse = p.x < GAUCHE - 10 || p.x > DROITE + 10 || ici() < 0;
     doigt.cam0 = game.cam; doigt.y0 = p.y;
@@ -979,6 +1042,7 @@ function cueilletteClavier() {
   toucherObjet(p, o);
 }
 function faireCalin() {
+  game.betise = null;
   game.calin = dureeCalin();
   game.calinPret = game.calin + ECO.calin.recharge / (1 + 0.1 * niveauCiel('coeur'));
   avancerVoeux('calin', 1);
@@ -1101,6 +1165,7 @@ function majPiece(p, dt) {
 // Viggo et Harry donnent un coup de main, à leur rythme. Sur la terrasse, ils encadrent le duo.
 function majGarcons(dt, but, terrasse) {
   const piece = terrasse || game.veillee || game.dialogue ? null : game.pieces[but];
+  const T = game.loulous?.tour;
   garcons.forEach((g, k) => {
     const autre = garcons[1 - k];
     g.saut = Math.max(0, g.saut - dt);
@@ -1112,17 +1177,130 @@ function majGarcons(dt, but, terrasse) {
       if (g.cible) b = clamp(g.cible.x, 215, 745);
       else for (const v of [pip, loup, autre]) if (!v.marche && Math.abs(g.x - v.x) < 44) { b = g.x + (g.x >= v.x ? 60 : -60); if (b < 215 || b > 745) b = 480 + (g.x < 480 ? 60 : -60); break; } // pas l'un sur l'autre
     }
+    if (T?.id === 'course') { const u = T.t * 300 + (k ? 70 : 0), l = 480; b = 235 + Math.abs((u % (2 * l)) - l); g.cible = null; }
+    if (T?.id === 'pile' && k) { b = garcons[0].x; g.cible = null; }
     const d = b - g.x;
     g.marche = Math.abs(d) > 5;
-    if (g.marche) { g.vers = Math.sign(d); g.x += g.vers * Math.min(Math.abs(d), 170 * dt); } else if (g.cible && g.attente <= 0) { cueillir(piece, g.cible, 'garcon'); g.cible = null; g.attente = rng.range(...TUNING.garcons); g.saut = 0.45; }
+    if (g.marche) { g.vers = Math.sign(d); g.x += g.vers * Math.min(Math.abs(d), (T ? 310 : 170) * dt); } else if (g.cible && g.attente <= 0) { cueillir(piece, g.cible, 'garcon'); g.cible = null; g.attente = rng.range(...TUNING.garcons); g.saut = 0.45; }
   });
+}
+// ---------- Viggo et Harry en visite : ils arrivent d'un coup de baguette, jouent, bavardent, et repartent ----------
+let prochainsLoulous = params.num('loulous', params.test ? 1e9 : 25), bavarde = 6, dernierTour = '';
+export const loulousLa = () => game.noel || !!game.loulous;
+const dire = (qui, texte, t = 2.4) => { game.parole = { qui, texte, t }; son.voix(qui); };
+const pouf = () => garcons.forEach((g) => confettis(g.x, ecranH(pip.f) - 50, 16, [30, 170], [P.miel, P.creme, P.lueur, P.rose], 30));
+/** Suivant dans une liste, sans répétition tant que tout n'est pas passé. */
+function aTour(cle, n) { const l = game.vus[cle]?.length < n ? game.vus[cle] : (game.vus[cle] = []), k = rng.pick(Array.from({ length: n }, (_, i) => i).filter((i) => !l.includes(i))); l.push(k); return k; }
+function majLoulous(dt) {
+  if (game.parole && (game.parole.t -= dt) <= 0) game.parole = null;
+  const L = game.loulous, calme = game.mode === 'jeu' && !game.dialogue && !game.menu && !game.epreuve && !game.veillee && !(game.envol > 0) && ici() >= 0 && Math.abs(focus() - pip.f) < 0.02;
+  majDouceur(dt, calme);
+  if (!L) {
+    if (!game.noel) { if ((prochainsLoulous -= dt) > 0 || !calme || nbEtages() < 2) return; }
+    else { majBavardage(dt, calme); return; }
+    garcons.forEach((g, k) => Object.assign(g, { x: (pip.x > 480 ? 270 : 590) + k * 85, cible: null, marche: false, saut: 0.45, vers: pip.x > 480 ? 1 : -1 }));
+    game.loulous = { t: 0, reste: rng.range(...TUNING.loulousReste), scene: aTour('scenes', SCENES.length), tour: null, tourA: rng.range(14, 24), part: 0 };
+    prochainsLoulous = rng.range(...TUNING.loulous);
+    bavarde = 5;
+    pouf(); son.filante();
+    if (!game.vus.loulous) { game.vus.loulous = 1; annoncer('Viggo et Harry sont là !', 'Touche-les, ils ont plein de choses à raconter', 4); } else dire(rng.pick(['viggo', 'harry']), rng.pick(['Coucou Pipoute !', 'On est là !', 'Surprise !', 'C\'est nous !']));
+    return;
+  }
+  L.t += dt;
+  if (!calme) return;
+  L.reste -= dt;
+  if (L.tour) { majTour(L, dt); return; }
+  if (L.part > 0) { if ((L.part -= dt) <= 0) { pouf(); son.filante(); game.loulous = null; game.parole = null; } return; }
+  if (L.reste <= 0) { L.part = 1.6; garcons.forEach((g) => { g.cible = null; g.saut = 0.45; }); dire('harry', rng.pick(['On revient vite !', 'À tout à l\'heure !', 'Gros bisou, Pipoute !']), 1.6); return; }
+  if ((L.tourA -= dt) <= 0 && !game.betise && !game.promenade && game.plainte <= 0 && !loup.marche) { faireTour(); return; }
+  majBavardage(dt, calme);
+}
+/** De temps en temps, Pipou dit un mot doux. */
+let prochaineDouceur = params.num('douceur', params.test ? 1e9 : 20);
+function majDouceur(dt, calme) {
+  if (!calme || game.promenade > 0 || (prochaineDouceur -= dt) > 0) return;
+  if (game.parole || suiteBavardage || game.betise || game.plainte > 0 || game.calin > 0 || game.loulous?.tour || game.loulous?.part || loup.marche) return;
+  prochaineDouceur = rng.range(...TUNING.douceur);
+  dire('loup', DOUCEURS[aTour('douceurs', DOUCEURS.length)], 3.4);
+  confettis(loup.x, ecranH(pip.f) - 70, 7, [20, 90], [P.rose, P.creme], -30);
+}
+let suiteBavardage = null;
+function majBavardage(dt, calme) {
+  if (!calme || game.plainte > 0 || game.betise) return;
+  if (suiteBavardage) { if (!game.parole) { dire(...suiteBavardage); suiteBavardage = null; } return; }
+  if ((bavarde -= dt) > 0 || game.parole) return;
+  bavarde = rng.range(...TUNING.bavardage);
+  const [a, b] = BAVARDAGES[aTour('bavardages', BAVARDAGES.length)];
+  dire(...a); suiteBavardage = b;
+}
+export function faireTour(id) {
+  const L = game.loulous;
+  L.tourA = rng.range(22, 36);
+  dernierTour = TOURS[id] ? id : rng.pick(Object.keys(TOURS).filter((k) => k !== dernierTour));
+  L.tour = { id: dernierTour, t: 0 };
+  loup.cible = null;
+  garcons.forEach((g) => { g.cible = null; });
+}
+function majTour(L, dt) {
+  const T = L.tour, d = TOURS[T.id], avant = T.t;
+  T.t += dt;
+  for (const [q, qui, texte] of d.dit) if (avant < q && T.t >= q) dire(qui, texte, 2.1);
+  if (d.taille && avant < 1.1 && T.t >= 1.1) { son.filante(); confettis(loup.x, ecranH(pip.f) - 45, 30, [40, 230], [P.miel, P.lueur, P.rose, P.creme], 20); }
+  if (d.taille && avant < d.duree - 0.6 && T.t >= d.duree - 0.6) { son.note(8); confettis(loup.x, ecranH(pip.f) - 45, 14, [40, 160], [P.miel, P.creme], 20); }
+  if (T.t >= d.duree) { L.tour = null; loup.attente = Math.max(loup.attente, 0.6); }
+}
+/** Taille de Pipou : les apprentis sorciers s'entraînent sur lui. */
+export function taillePipou() {
+  const T = game.loulous?.tour, q = T && TOURS[T.id].taille;
+  if (!q) return 1;
+  const k = clamp(Math.min((T.t - 1.1) / 0.4, (TOURS[T.id].duree - 0.2 - T.t) / 0.4), 0, 1);
+  return 1 + (q - 1) * juice.ease.outBack(k);
+}
+function toucherLoulou(p) {
+  if (!loulousLa() || enVol() || ici() < 0) return;
+  const g = garcons.find((q) => Math.abs(p.x - q.x) < 24 && Math.abs(p.y - (ecranH(pip.f) - 48)) < 50);
+  if (!g) return;
+  g.saut = 0.45; son.note(rng.int(4, 8));
+  if (!game.parole && !game.loulous?.tour) dire(g.qui, rng.pick(RIRES[g.qui]), 1.6);
+}
+// ---------- Bêtises de Pipou ----------
+let attenteBetise = 25, dernieresBetises = [];
+export function faireBetise(id) {
+  const sousEau = focus() < 0, choix = Object.keys(BETISES).filter((k) => !dernieresBetises.includes(k) && (!sousEau || BETISES[k].eau));
+  const b = { id: BETISES[id] ? id : rng.pick(choix), t: 0, sens: loup.x < 480 ? 1 : -1 };
+  dernieresBetises = [...dernieresBetises, b.id].slice(-3);
+  game.betise = b;
+  loup.cible = null;
+  loup.marche = false;
+}
+/** Vrai tant que Pipou fait l'andouille : il ne cueille pas, les aides continuent. */
+function majBetise(dt) {
+  const b = game.betise;
+  if (!b) {
+    if ((attenteBetise -= dt) > 0) return false; // puis au premier moment calme
+    if (game.loulous?.tour || game.parole || game.mode !== 'jeu' || game.dialogue || game.menu || game.epreuve || game.calin > 0 || game.plainte > 0 || ici() < 0 || loup.marche || loup.saut > 0) return false;
+    attenteBetise = rng.range(...TUNING.betise);
+    faireBetise();
+    return true;
+  }
+  const avant = b.t, passe = (s) => avant < s && b.t >= s, d = BETISES[b.id];
+  b.t += dt;
+  if (b.id === 'glisse') { if (b.t < 0.9) loup.x = clamp(loup.x + b.sens * 190 * dt, 225, 735); if (passe(0.05)) son.filante(); if (passe(0.9)) son.note(0); }
+  if (b.id === 'ronfle' && passe(4)) son.note(8);
+  if (b.id === 'atchoum' && passe(1.5)) { son.prout(); son.note(7); }
+  if (b.id === 'panier') { if (passe(0.4)) son.note(1); if (b.t > 0.8 && b.t < 4) loup.x = clamp(loup.x + Math.sign(Math.cos((b.t - 0.8) * 2)) * 60 * dt, 225, 735); }
+  if (b.id === 'danse' && b.t < 3 && Math.floor(avant * 3) !== Math.floor(b.t * 3)) son.note([0, 2, 4, 2, 5, 4, 2, 1, 0][Math.floor(b.t * 3)]);
+  if (b.id === 'prout' && passe(0.5)) { son.prout(); game.pets.push({ x: loup.x - b.sens * 34, f: pip.f < 0 ? place(pip.f) + 0.12 : pip.f + 0.12, t: 0, k: gaz.k++ }); }
+  if (passe(d.dit[0])) son.voix('loup');
+  if (b.t >= d.duree) { game.betise = null; loup.attente = Math.max(loup.attente, 0.6); }
+  return true;
 }
 const gaz = { nuage: 0, bruit: 0, repos: 0, k: 0 };
 /** Le balai avance aux petits prouts. x, y : l'arrière du balai, à l'écran. */
 function propulser(dt, x, y, parle) {
   if ((gaz.nuage -= dt) <= 0) { gaz.nuage = TUNING.prout[0]; game.pets.push({ x: x + fxRng.range(-5, 5), f: place(game.cam) - (y + fxRng.range(-5, 5) - SOL_ECRAN) / ET, t: 0, k: gaz.k++ }); }
   if ((gaz.bruit -= dt) <= 0) { gaz.bruit = TUNING.prout[1]; son.prout(); }
-  if (parle && gaz.repos <= 0 && !game.promenade && !game.dialogue) { game.plainte = TUNING.plainte[0]; gaz.repos = TUNING.plainte[1]; juice.after(0.35, () => son.voix('loup')); }
+  if (parle && gaz.repos <= 0 && !game.promenade && !game.dialogue) { game.plainte = TUNING.plainte[0]; gaz.repos = rng.range(TUNING.plainte[1], TUNING.plainte[2]); juice.after(0.35, () => son.voix('loup')); }
 }
 function majPets(dt) {
   gaz.repos -= dt;
@@ -1134,12 +1312,14 @@ function majPets(dt) {
   while (game.pets.length && game.pets[0].t >= DUREE_PET) game.pets.shift();
 }
 function majDuo(dt) {
+  majLoulous(dt);
   const but = focus();
   const ecart = but - pip.f;
   pip.geste = Math.max(0, pip.geste - dt);
   if (Math.abs(ecart) > 0.02) { // en balai, avec le loup à l'arrière
     pip.f += Math.sign(ecart) * Math.min(Math.abs(ecart), TUNING.vitesseBalai * dt * Math.max(1, Math.abs(ecart)));
     propulser(dt, pip.x - 60, ecranH(pip.f) - 30, true);
+    game.betise = null;
     pip.marche = loup.marche = false;
     loup.x = clamp(pip.x + 95, 230, 745);
     loup.cible = null;
@@ -1153,8 +1333,11 @@ function majDuo(dt) {
   const dx = pip.but - pip.x;
   pip.marche = Math.abs(dx) > 4;
   if (pip.marche) { pip.vers = Math.sign(dx); pip.x += pip.vers * Math.min(Math.abs(dx), TUNING.vitessePipoute * dt); }
-  if (game.noel) majGarcons(dt, but, terrasse);
-  if (game.promenade > 0 || game.veillee) { loup.marche = false; loup.cible = null; return; }
+  if (loulousLa()) majGarcons(dt, but, terrasse);
+  if (game.promenade > 0 || game.veillee) { game.betise = null; loup.marche = false; loup.cible = null; return; }
+  if (terrasse) game.betise = null;
+  if (game.loulous?.tour && !terrasse) { loup.marche = false; loup.cible = null; if (Math.abs(pip.but - loup.x) < 70) pip.but = pip.x; return; }
+  if (majBetise(dt)) { pip.but = pip.x; return; }
   // Le loup cueille à l'étage où ils sont
   loup.saut = Math.max(0, loup.saut - dt);
   loup.attente -= dt;

@@ -143,3 +143,16 @@
 .mot canvas { width: 84px !important; height: auto !important; }
 .carnet .mot:disabled { background: #efe4d0; opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) { .mot-image, .lettre { animation: none; } }
+
+/* Livres pour enfants */
+.livres canvas { width: auto !important; height: 112px !important; border-radius: 6px; }
+.carnet .mot.suite { justify-content: center; border-style: dashed; }
+.mot.suite canvas { height: 70px !important; border: 2px solid #c9b99c; }
+.liseuse { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1.4vh; max-width: 96vw; max-height: 100%; padding: 14px 20px; background: #07686a; border: 4px solid #2b1e3a; border-radius: 18px; }
+.feuille { display: grid; place-items: center; height: min(58vh, 68vw); }
+.feuille canvas { height: min(58vh, 400px, 60vw); width: auto; max-width: 88vw; border: 4px solid #2b1e3a; border-radius: 6px; background: #fffdf6; }
+.feuille .couverture { border: 0; background: none; }
+.liseuse input { box-sizing: border-box; width: min(620px, 86vw); padding: 8px 12px; font: 700 18px ui-rounded, "Trebuchet MS", sans-serif; text-align: center; color: #2b1e3a; background: #fffdf6; border: 2px dashed #c9b99c; border-radius: 12px; user-select: text; -webkit-user-select: text; touch-action: auto; }
+.liseuse em { font-size: 14px; color: #fff3dc; }
+.liseuse .choix-mode { margin: 0; justify-content: center; }
+@media (max-height: 420px) { .liseuse { gap: 5px; padding: 6px 14px; } .liseuse em { display: none; } .feuille, .feuille canvas { height: 54vh; } }

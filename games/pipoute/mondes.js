@@ -140,4 +140,3 @@ export const mondeIci = (m) => (evenement.noel ? NOEL : monde(m));
 export const saison = (m) => { const M = mondeIci(m), [base, ombre, clair] = M.feuille; return { base, ombre, clair, noel: M.noel }; };
 
 /** Merci des habitants quand un vœu est exaucé. */
-export const MERCIS = ['Merci, merci !', 'Ma grand-mère va adorer !', 'C\'est le plus beau jour de la semaine !', 'Vous êtes les meilleurs !', 'Je le dirai à toute la forêt !', 'Oh ! Juste ce qu\'il me fallait !', 'Je vous garde une noisette !', 'Vous montez jusqu\'où, comme ça ?'];

@@ -8,12 +8,19 @@ import { image, lune } from './decor.js';
 import { imageTete } from './decor-suite.js';
 import { dessinerGarcon } from './oracle.js';
 import { PIECES, HABITANTS } from './economie.js';
+import { dessinerMotBravo } from './bravos.js';
+import { dessinerSpectateurs } from './loulous.js';
+import { polochons } from './jeux-loulous.js';
 import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, fiole, W, H, TAU, dist, img, poser, objet, ecrire, carre } from './jeux-outils.js';
-import { dessinerPet, dessinerPlainte, DUREE_PET } from './pets.js';
+import { dessinerPet, dessinerBulle, REPLIQUE, DUREE_PET } from './pets.js';
+import { DOUCEURS } from './paroles.js';
 import { DOUX } from './jeux-doux.js';
 import { FACILES } from './jeux-faciles.js';
 import { MALINS } from './jeux-malins.js';
+import { COCON } from './jeux-cocon.js';
+import { RIGOLOS } from './jeux-rigolos.js';
+import { livre } from './jeux-livre.js';
 
 
 // ---------- 0. Repos ----------
@@ -152,7 +159,7 @@ const BUISSONS = [[110, 270], [300, 250], [480, 275], [670, 250], [850, 270], [1
 const cachette = {
   nom: 'Cache-cache avec Viggo et Harry', energie: 1, fond: ['#2c4a6c', '#6ca07c'], consigne: 'Où sont-ils ? Touche les buissons qui gigotent.',
   creer(corse) { return { b: this.ranger(), manche: 1, total: corse ? 4 : 2, t: 0, remue: -1, remueT: 0, rires: [], ouvre: [], pause: 0 }; },
-  ranger() { const q = rng.shuffle(['viggo', 'harry', ...rng.shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4), null, null, null]); return BUISSONS.map(([x, y], i) => ({ x, y, qui: q[i], vu: 0 })); },
+  ranger() { const q = rng.shuffle(['viggo', 'harry', ...rng.shuffle(HABITANTS.map((_, k) => k)).slice(0, 4), null, null, null]); return BUISSONS.map(([x, y], i) => ({ x, y, qui: q[i], vu: 0 })); },
   maj(s, dt, p, o) {
     s.t += dt;
     for (const b of s.b) if (b.vu) b.vu = Math.min(1, b.vu + dt * 3);
@@ -211,7 +218,7 @@ const paires = {
 
 const vol = {
   nom: 'Balade en balai', energie: 1, fond: ['#1c1c48', '#7a5aa0'], consigne: 'Glisse le doigt, Pipoute te suit.',
-  creer: (corse) => ({ x: 220, y: 300, n: 0, but: corse ? 60 : 25, o: [], apparition: 0, d: 0, ralenti: 0, vague: 0, pets: [], gaz: 0, bruit: 0.3, k: 0, plainte: -1.2 }),
+  creer: (corse) => ({ x: 220, y: 300, n: 0, but: corse ? 60 : 25, o: [], apparition: 0, d: 0, ralenti: 0, vague: 0, pets: [], gaz: 0, bruit: 0.3, k: 0, plainte: -1.2, doux: '' }),
   maj(s, dt, p, o) {
     s.ralenti = Math.max(0, s.ralenti - dt);
     const v = s.ralenti ? 110 : 230;
@@ -220,7 +227,7 @@ const vol = {
     if ((s.bruit -= dt) <= 0) { s.bruit = rng.range(0.7, 1.5); son.prout(); }
     for (const q of s.pets) { q.t += dt; q.x -= v * 0.5 * dt; }
     if (s.pets[0]?.t >= DUREE_PET) s.pets.shift();
-    const muet = s.plainte < 0; s.plainte += dt; if (muet && s.plainte >= 0) son.voix('loup'); if (s.plainte > 2.6) s.plainte = -14; // Pipou se plaint, puis oublie
+    const muet = s.plainte < 0; s.plainte += dt; if (muet && s.plainte >= 0) son.voix('loup'); if (s.plainte > 2.8) { s.plainte = -rng.range(14, 20); s.doux = rng.pick(DOUCEURS); } // il se plaint une seule fois, puis ce sont des mots doux
     if (p.down) { s.x = lerp(s.x, clamp(p.x - 30, 110, 640), 1 - Math.exp(-5 * dt)); s.y = lerp(s.y, clamp(p.y, 120, 490), 1 - Math.exp(-5 * dt)); }
     if ((s.apparition -= dt) <= 0) { s.apparition = 0.42; s.vague += 0.45; const nuage = rng.chance(0.14); s.o.push({ x: 1010, y: nuage ? rng.range(130, 480) : 300 + Math.sin(s.vague) * 150, nuage, r: !nuage && rng.chance(0.06) ? 2 : 0 }); }
     for (let i = s.o.length - 1; i >= 0; i--) {
@@ -238,7 +245,7 @@ const vol = {
     for (const q of s.o) poser(c, objet(q.nuage ? 'nuage' : 'etoile', q.r), q.x, q.y + Math.sin(t * 3 + q.x * 0.01) * 4, q.nuage ? 1.9 : 0.95);
     for (const q of s.pets) dessinerPet(c, q.x, q.y, q.t, q.k);
     dessinerPipoute(c, s.x, s.y + 78, 0.52, t, 'balai', { loupSurBalai: true });
-    if (s.plainte >= 0) dessinerPlainte(c, s.x - 22, s.y - 92, t);
+    if (s.plainte >= 0) dessinerBulle(c, s.x - 22, s.y - 92, t, s.doux || REPLIQUE);
   },
   avance: (s) => `${Math.min(s.n, s.but)} / ${s.but}`,
 };
@@ -440,7 +447,7 @@ const melodie = {
   avance: (s) => `${s.air.length} notes`,
 };
 
-export const JEUX = { bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...FACILES, ...MALINS };
+export const JEUX = { livre, polochons, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
 export const ENERGIES = ['Pour se reposer', 'Facile', 'Pour réfléchir un peu'];
 
 // ---------- Cadre commun : fond, titre, indice, sortie ----------
@@ -451,6 +458,7 @@ export function dessinerJeu(c, e, t) {
   g.addColorStop(0, j.fond[0]); g.addColorStop(1, j.fond[1]);
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   j.dessin(c, e.s, t);
+  dessinerSpectateurs(c, e, t);
   ecrire(c, j.nom, 24, 30, 23, P.miel, 'left'); ecrire(c, j.consigne, 24, 58, 16, P.creme, 'left');
   const a = j.avance(e.s);
   if (a) ecrire(c, a, j.indice ? 765 : 875, 36, 19, P.creme, 'right');
@@ -462,6 +470,7 @@ export function dessinerBravo(c, e) {
   const k = Math.min(1, e.finT / 0.35);
   c.globalAlpha = k; c.fillStyle = 'rgba(31,43,69,0.55)'; c.fillRect(0, 0, W, H);
   carre(c, 230, 150 + (1 - k) * 20, 500, 290, 30, P.creme, P.encre, 5);
+  if (e.mot) { dessinerMotBravo(c, e.mot, e.finT, e.motDe); c.globalAlpha = k; }
   ecrire(c, e.titre, 480, 200, 34, P.canard);
   e.gain.forEach((l, i) => ecrire(c, l, 480, 248 + i * 30, 20, P.encre));
   for (const [b, s, f] of [[ENCORE, 'Encore', P.canardPale], [RETOUR, 'Retour à l\'arbre', P.miel]]) { carre(c, b.x, b.y, b.w, b.h, 18, f); ecrire(c, s, b.x + b.w / 2, b.y + 31, 20, P.encre); }

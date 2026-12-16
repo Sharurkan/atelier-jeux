@@ -10,9 +10,9 @@ const { rond, lisse, peindre, remplir, ombrer, ligne, etoile } = accessoires;
 const TAU = Math.PI * 2;
 
 /** Viggo ou Harry sur l'étage : pieds en (55, 108), ~95 de haut. */
-export const imageGarcon = (qui, joie) => image(110, 114, (c) => {
+export const imageGarcon = (qui, joie, noel = true) => image(110, 114, (c) => {
   c.globalAlpha = 0.28; remplir(c, rond(55, 109, 17, 3.4), P.encre); c.globalAlpha = 1;
-  dessinerGarcon(c, 55, 108, 0.37, qui, { joie, noel: true });
+  dessinerGarcon(c, 55, 108, 0.37, qui, { joie, noel });
 }, 3);
 /** La luge des deux frères, tournée à droite, ~150 de large. Patins en (75, 112). */
 export const imageLuge = () => image(160, 120, (c) => {

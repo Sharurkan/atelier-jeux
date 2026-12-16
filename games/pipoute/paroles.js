@@ -1,0 +1,112 @@
+// Tout ce que disent les bêtes. Un caractère chacune, et ses phrases à elle : on ne doit pas entendre deux fois la même à la suite.
+// 0 Noisette, 1 Ronron, 2 Ploc, 3 Piquette, 4 Coton, 5 Hulotte, 6 Mollo (paresseux), 7 Octave (pieuvre), 8 Paprika (panda roux),
+// 9 Biquette (chèvre naine), 10 Pâquerette (vache naine), 11 Crumble (petit poney), 12 Bandit (raton laveur), 13 Mirette (taupe),
+// 14 Couac (canard), 15 Carlos (lama), 16 Pirouette (chauve-souris), 17 Turbo (escargot)
+
+/** Merci pour un vœu exaucé (36 signes au plus). */
+export const MERCIS = [
+  ['Je vous garde une noisette !', 'Merci, merci, merci ! Et merci !', 'Vite, je vais le cacher !', 'Je l\'ai déjà perdu. Merci quand même !', 'Ma queue en frétille !'],
+  ['Pas mal. Je reviendrai.', 'Je n\'ai pas souri. C\'était la lune.', 'Posez ça là. Non, là. Parfait.', 'Je vous autorise une caresse.', 'Bon. D\'accord. Merci.'],
+  ['Ploc ! Ça veut dire merci.', 'Je saute de joie ! Pardon pour l\'eau.', 'Ma grand-mère va adorer !', 'C\'est tout mouillé. J\'adore !', 'Un bisou ? Il est un peu gluant.'],
+  ['Merci. Je vous pique d\'amour.', 'Oh ! Juste ce qu\'il me fallait !', 'Je rougis sous mes piquants.', 'Je le plante sur mon dos. Pratique.', 'Vous êtes doux. Moi, j\'essaie.'],
+  ['Je suis en retard, mais MERCI !', 'J\'en ai les oreilles toutes droites !', 'C\'est le plus beau jour du jour !', 'Mon doudou vous dit merci.', 'Oh, je vais pleurer. De joie !'],
+  ['Hou ! Ça veut dire merci.', 'Je le noterai dans mon grand livre.', 'La nuit est belle, avec vous.', 'Je vous raconterai une histoire.', 'J\'avais deviné. Je devine tout.'],
+  ['Meeer… ci. Voilà. Je suis épuisé.', 'Déjà ? Je viens de demander.', 'Je vous applaudis. Demain.', 'Quelle journée. Je retourne au lit.', 'Je cours vous embrasser. Attendez…'],
+  ['Huit fois merci, très chers.', 'Je vous serre toutes les mains.', 'Exquis. Tout simplement exquis.', 'J\'en renverse mon thé !', 'Bravo des huit bras !'],
+  ['Merci ! Ma queue vous dit bonjour.', 'Je fais la roulade de la joie !', 'C\'est doux ? Je peux dormir dessus ?', 'Je vous offre un bambou. Entamé.', 'Trop mignon. Presque autant que moi.'],
+  ['Mêêêrci !', 'Ça se mange ? Trop tard.', 'C\'était délicieux. Même l\'emballage.', 'Je vous donne ma botte gauche !', 'Petite taille, grand merci !'],
+  ['Meuh… rci !', 'Je suis vachement contente.', 'Tenez, un verre de lait. Frais !', 'J\'en ai la larme au mufle.', 'Petite vache, énorme câlin.'],
+  ['Hiii ! Merci !', 'Une mèche dans l\'œil. C\'est l\'émotion.', 'Je galope le dire à tout le monde !', 'Regardez ma crinière : elle brille !', 'Un bonbon ? Il a un peu de poil.'],
+  ['Je ne l\'ai pas volé, celui-là !', 'Merci. Au fait, voici votre cuillère.', 'Chut. On ne s\'est jamais vus.', 'Hop, dans le sac ! Euh, merci.', 'Vous êtes mes meilleurs complices.'],
+  ['Merci ! C\'est vous, là ? Ou l\'arbre ?', 'Magnifique ! Enfin, je crois.', 'Je creuse un tunnel jusqu\'à vous !', 'J\'ai serré la main d\'une chaise.', 'Je ne vois rien, mais j\'adore !'],
+  ['Coin ! Pardon : merci.', 'Vous avez coin-coin dans le mille.', 'Je suis aux anges. Et aux canards.', 'Ma bouée et moi, on est émus.', 'COIN COIN COIN ! C\'est la joie.'],
+  ['Je ne crache pas dessus.', 'Hmpf. C\'est bien. Très bien, même.', 'Je boude. Mais de bonheur.', 'J\'ai failli sourire. Failli.', 'Touchez mes pompons. Une fois.'],
+  ['Merci ! Tu es à l\'envers, non ?', 'J\'ai battu des ailes. De joie !', 'Je le range au plafond.', 'Un bisou dans le cou ? Pour rire !', 'J\'ai crié merci. Très, très aigu.'],
+  ['Vroum ! Merci !', 'Record battu : deux mètres !', 'Je file ! Dites-le-moi dans une heure.', 'J\'ai freiné exprès pour vous.', 'Attention, je démarre. Ça y est. Non.'],
+];
+
+/** Dit par l'ami installé quand la lune de son monde arrive à la maison. */
+export const ACCUEILS = ['J\'ai gardé des noisettes pour tout le monde !', 'Bienvenue. Le coussin est à moi.', 'On va s\'éclater ! Enfin, s\'éclabousser.', 'Je fais des câlins. Du bout des pattes.', 'J\'ai préparé le thé, pour une fois à l\'heure !', 'Je veillerai sur elle toute la nuit.',
+  'Je me suis levé exprès. C\'est vous dire.', 'J\'ai huit bras, et ils sont tous ouverts.', 'Elle peut dormir dans ma queue. C\'est le meilleur lit.', 'Je n\'ai mangé que la moitié du gâteau d\'accueil.', 'J\'ai chauffé du lait pour tout le monde. Du mien !', 'Je lui ai fait une tresse. Deux. Sept.',
+  'Toutes les cuillères sont là. J\'ai recompté. Deux fois.', 'Bienvenue, la lune ! Ah, c\'est le loup ? Bienvenue, le loup !', 'J\'ai prêté ma bouée. On ne sait jamais.', 'Je suis ravi. Ne le répétez pas.', 'J\'ai préparé sa chambre. Au plafond.', 'Je suis parti l\'accueillir hier. Pile à l\'heure !'];
+
+/** Visites : [habitant, question, [libellé, réponse, cadeau] deux fois]. cadeau : lueurs | poussieres | pluie | calin. Ajouter seulement à la fin. */
+export const VISITEURS = [
+  [1, 'J\'ai perdu mon coussin. Ou alors je dors dessus, je ne sais plus.', ['Regarder dessous', 'Oh. Il était sous moi. Vous êtes des génies.', 'poussieres'], ['Prêter le nôtre', 'Il sent le loup. C\'est parfait.', 'lueurs']],
+  [0, 'J\'ai deux noisettes. Une pour vous, une pour moi. Laquelle ?', ['La grosse', 'Bon choix. La petite est plus croquante, de toute façon.', 'lueurs'], ['La petite', 'Vous êtes trop gentils. Prenez les deux !', 'poussieres']],
+  [2, 'Il va pleuvoir. Ou alors c\'est moi qui goutte.', ['Danser dessous', 'La pluie adore ça !', 'pluie'], ['Offrir une serviette', 'Comme c\'est moelleux ! Tenez, une pièce de mon étang.', 'poussieres']],
+  [3, 'Je voudrais un câlin. Mais je pique.', ['Un câlin prudent', 'Aïe ? Non ? Oh, que c\'est bon.', 'calin'], ['Un bisou de loin', 'Je l\'ai attrapé. Je le garde dans ma poche.', 'lueurs']],
+  [4, 'Je suis en retard ! Mais je ne sais plus pour quoi.', ['Une tasse de thé', 'Voilà ! J\'étais en retard pour le thé.', 'lueurs'], ['Faire une sieste', 'Meilleure idée de la semaine.', 'poussieres']],
+  [5, 'Devinette : plus on la partage, plus elle grandit. C\'est…', ['La joie', 'Exactement ! Je la partage avec vous.', 'pluie'], ['La tarte', 'Hou hou ! Faux, mais j\'aime votre façon de penser.', 'lueurs']],
+  [0, 'Je vends des chapeaux pour champignons. Ça vous intéresse ?', ['En prendre un', 'Le champignon sera ravi. Cadeau de la maison !', 'poussieres'], ['Juste regarder', 'Regarder, c\'est gratuit. Sourire aussi.', 'lueurs']],
+  [1, 'La lune me suit. Dites-lui d\'arrêter.', ['Lui parler', 'Elle dit qu\'elle vous aime bien. Bon. Ça va, alors.', 'poussieres'], ['Courir avec lui', 'On l\'a presque semée ! Non. Elle rit.', 'calin']],
+  [2, 'On m\'a dit qu\'un bisou me changerait en princesse.', ['Tu l\'es déjà', 'Je le savais !', 'lueurs'], ['Essayer', 'Toujours grenouille. Mais une grenouille très flattée.', 'calin']],
+  [4, 'J\'ai trouvé cette étoile par terre. Elle est à vous ?', ['La remettre au ciel', 'Elle brille plus fort qu\'avant !', 'pluie'], ['Garde-la', 'Je dormirai avec. Tenez, sa poussière.', 'poussieres']],
+  [3, 'Mon parapluie a peur de la pluie. Que faire ?', ['Le rassurer', 'Il s\'est ouvert d\'un coup ! Quel courage.', 'lueurs'], ['Lui offrir un parapluie', 'Un parapluie pour parapluie. Brillant.', 'poussieres']],
+  [5, 'Hou. J\'ai oublié comment on dort la nuit.', ['Une berceuse', 'Hou… hou… zzz… oh, merci.', 'calin'], ['Compter les lunes', 'Une, deux… déjà fini ? Décrochez-en d\'autres !', 'lueurs']],
+  [6, 'Bonjour. Je suis parti de chez moi au printemps.', ['Un fauteuil', 'Enfin. Réveillez-moi pour le repartir.', 'calin'], ['Un café', 'Oh là. Je vais bouger un doigt. Reculez.', 'lueurs']],
+  [6, 'Je fais la course avec une plante. Elle mène.', ['Encourager Mollo', 'Je sens que je remonte ! Ah non, elle a fleuri.', 'poussieres'], ['Encourager la plante', 'C\'est cruel. Mais elle le mérite.', 'pluie']],
+  [6, 'J\'ai une blague très drôle. C\'est l\'histoire d\'un…', ['Attendre la fin', '…paresseux. Voilà. Je l\'ai finie !', 'poussieres'], ['Rire tout de suite', 'Vous la connaissiez ? Quel succès !', 'lueurs']],
+  [7, 'J\'ai perdu un gant. Enfin, je crois. Vous pouvez recompter ?', ['Compter', 'Huit ! Ils y sont tous. J\'avais compté mon nez.', 'lueurs'], ['En tricoter un', 'Un neuvième ! Au cas où il me pousserait un bras.', 'poussieres']],
+  [7, 'Puis-je vous serrer la main ? Et la main ? Et la main ?', ['Toutes les mains', 'Quelle poigne ! Enfin, quelles poignes.', 'calin'], ['Un seul bisou', 'Au moins, c\'est plus rapide. Charmant.', 'lueurs']],
+  [7, 'Je joue du piano à quatre mains. Tout seul. Deux fois.', ['Un concert !', 'Mon dernier bras vous fait coucou. Vous l\'avez vu ?', 'pluie'], ['Chanter avec', 'Vous chantez faux. Le loup aussi. C\'était parfait.', 'poussieres']],
+  [8, 'Est-ce que ma queue est trop grosse ?', ['Elle est parfaite', 'Je le savais. Je voulais juste l\'entendre.', 'lueurs'], ['Elle est énorme', 'MERCI. C\'est le plus beau compliment du monde.', 'calin']],
+  [8, 'On me prend pour un renard. Ou un chat. Ou un coussin.', ['Tu es un panda', 'Roux. Panda roux. Vous êtes des gens bien.', 'poussieres'], ['S\'asseoir dessus', 'Bon. Coussin, alors. C\'est assez confortable.', 'calin']],
+  [8, 'J\'ai levé les bras pour faire peur. Vous avez eu peur ?', ['Trembler', 'Oh non, pardon ! Venez, je vous fais un câlin.', 'calin'], ['Trouver ça mignon', 'Personne ne me prend au sérieux. Tenez, quand même.', 'lueurs']],
+  [9, 'J\'ai mangé votre paillasson. Il était bien cuit.', ['Bon appétit', 'Je prendrais bien le rideau en dessert.', 'poussieres'], ['On t\'en fait un autre ?', 'À la menthe, si possible. Voilà pour les frais.', 'lueurs']],
+  [9, 'Je suis montée sur la table. Je ne sais plus pourquoi.', ['Monter aussi', 'La vue est superbe ! On voit le beurre.', 'pluie'], ['L\'aider à descendre', 'Merci. Je remonte dans cinq minutes.', 'lueurs']],
+  [9, 'On m\'a dit « naine ». Je préfère « format voyage ».', ['Format voyage, alors', 'Voilà. Et je tiens dans un panier !', 'poussieres'], ['Grande dans le cœur', 'Mêêê… j\'ai une poussière dans l\'œil.', 'calin']],
+  [10, 'J\'ai sauté par-dessus la lune. Enfin, par-dessus une flaque.', ['Applaudir', 'Je recommence ! Attention, ça éclabousse.', 'pluie'], ['Mesurer le saut', 'Huit centimètres ! Mon record.', 'poussieres']],
+  [10, 'J\'ai apporté du lait. Il est passé par un trampoline.', ['Goûter', 'C\'est du beurre ? Oh. C\'est du beurre !', 'lueurs'], ['Essayer le trampoline', 'Meuuuuuh ! Encore !', 'calin']],
+  [10, 'Je rumine une question : pourquoi les nuages ne font pas meuh ?', ['Ils sont timides', 'Les pauvres. Je le ferai pour eux. MEUH !', 'pluie'], ['Ils le font tout bas', 'J\'ai écouté. Vous avez raison !', 'poussieres']],
+  [11, 'Je suis une licorne. La corne est chez le réparateur.', ['On te croit', 'Vous êtes les premiers. Tenez, de la poudre magique !', 'poussieres'], ['Prêter un cornet', 'Vanille ! Je suis une licorne à la vanille !', 'lueurs']],
+  [11, 'J\'ai gagné une médaille. Vous voulez savoir en quoi ?', ['En galop ?', 'En sieste debout. Mais c\'était très disputé.', 'lueurs'], ['En coiffure ?', 'Évidemment. Touchez. Doucement !', 'calin']],
+  [11, 'Je peux sauter cette barrière. Il me faut juste une barrière.', ['Un balai fera l\'affaire', 'Hop ! Vous avez vu ? Je refais ! Hop !', 'pluie'], ['Applaudir d\'avance', 'Du coup, je n\'ai plus besoin de sauter.', 'poussieres']],
+  [12, 'Je rapporte une cuillère. Elle est tombée dans mon sac. Dix fois.', ['Merci, Bandit', 'De rien ! J\'ai aussi votre louche. Et votre porte.', 'poussieres'], ['Garde-la', 'Vraiment ? Je ne sais pas faire, avec un cadeau.', 'calin']],
+  [12, 'Je lave tout ce que je mange. La barbe à papa a disparu.', ['Le consoler', 'Elle était là, et puis plouf. Merci d\'être là.', 'calin'], ['Partager un biscuit', 'Je ne le lave pas. Je ne le lave pas. Oups.', 'lueurs']],
+  [12, 'Vous n\'avez rien vu. Moi non plus. On est bien d\'accord ?', ['Rien vu du tout', 'Parfait. Voici votre part du rien.', 'poussieres'], ['On a tout vu', 'Zut. Bon. C\'était une surprise pour vous.', 'lueurs']],
+  [13, 'Bonjour madame ! Quelle jolie robe !', ['C\'est un rideau', 'Eh bien, il la porte à merveille.', 'lueurs'], ['Remercier', 'La politesse se perd. Pas chez les rideaux.', 'poussieres']],
+  [13, 'Je creusais vers la plage. C\'est ici, la plage ?', ['Presque', 'Je sens l\'air marin ! Ah, c\'est le loup.', 'calin'], ['Lui prêter une serviette', 'Il fait un peu sombre, pour bronzer.', 'lueurs']],
+  [13, 'J\'ai trouvé un trésor en creusant. Ou une patate.', ['C\'est un trésor', 'J\'en étais sûre ! On partage.', 'poussieres'], ['C\'est une patate', 'Encore mieux ! Des frites !', 'pluie']],
+  [14, 'Je ne sais pas nager. Ne le dites pas aux autres canards.', ['Promis', 'La bouée, c\'est pour le style. Voilà tout.', 'poussieres'], ['Lui apprendre', 'Je flotte ! Je flotte ! Ah, je suis sur le tapis.', 'pluie']],
+  [14, 'Coin ?', ['Coin !', 'COIN ! Enfin quelqu\'un qui me comprend.', 'lueurs'], ['Coin coin coin ?', 'Oh ! Vous avez un de ces accents. C\'est adorable.', 'calin']],
+  [14, 'Je cherche un coin. Pour un canard, c\'est un comble.', ['Le coin du feu', 'Le meilleur des coins. Merci, coin.', 'calin'], ['Rire très fort', 'Je la prépare depuis ce matin, celle-là !', 'poussieres']],
+  [15, 'Je suis vexé. Demandez-moi pourquoi.', ['Pourquoi ?', 'Parce que personne ne demandait. Ça va mieux.', 'calin'], ['Attendre', 'Bon. J\'arrête. C\'est long, de bouder.', 'lueurs']],
+  [15, 'On m\'a dit que j\'avais mauvais caractère. Moi ? MOI ?', ['Mais non', 'Merci. Je le lui cracherai poliment.', 'poussieres'], ['Un petit peu', 'Hmpf. J\'aime les gens honnêtes. Tenez.', 'lueurs']],
+  [15, 'Ma couverture a douze pompons. J\'en ai compté onze.', ['Chercher', 'Il était sur le nez du loup ! Ça lui va bien.', 'lueurs'], ['En faire un nouveau', 'Rose ? Je… j\'adore. Ne le répétez pas.', 'poussieres']],
+  [16, 'Pourquoi vous marchez tous au plafond ?', ['Se pencher', 'Aaah ! Voilà. Bonjour !', 'lueurs'], ['Se mettre à l\'envers', 'Vous avez la tête toute rouge. C\'est très joli !', 'calin']],
+  [16, 'Je suis un vampire. Je viens pour… le jus de tomate.', ['Un grand verre', 'Slurp. Délicieusement effrayant.', 'poussieres'], ['Avec une paille', 'Deux pailles ! Une par croc !', 'lueurs']],
+  [16, 'J\'ai crié dans la grotte. Elle m\'a répondu qu\'elle m\'aimait.', ['C\'est l\'écho', 'Alors c\'est moi qui m\'aime ? C\'est bien aussi.', 'calin'], ['Elle est gentille', 'Je lui ai dit « moi aussi ». Elle a dit « moi aussi ».', 'pluie']],
+  [17, 'Poussez-vous, j\'arrive à fond !', ['Se pousser', 'Merci ! Je passe ! Je passe… je passe encore…', 'lueurs'], ['Chronométrer', 'Trois centimètres en une minute ! Je plane !', 'poussieres']],
+  [17, 'J\'ai oublié quelque chose à la maison. Ah non. Je l\'ai sur le dos.', ['Visiter', 'Entrez ! Essuyez vos… non, vous ne rentrez pas.', 'calin'], ['Jolie coquille', 'Merci. Deux pièces, vue sur mes yeux.', 'poussieres']],
+  [17, 'J\'ai reçu une amende. Pour excès de lenteur.', ['C\'est injuste', 'Je la paierai quand je serai arrivé. En juin.', 'lueurs'], ['La manger', 'Miam. Affaire classée.', 'pluie']],
+  [0, 'J\'ai enterré mes noisettes. Puis j\'ai enterré la carte.', ['Creuser ensemble', 'On a trouvé ! C\'est une chaussette. Tant pis !', 'poussieres'], ['Planter la carte', 'Un arbre à cartes ! Vous êtes des génies.', 'pluie']],
+  [1, 'J\'ai poussé un verre de la table. Je voulais voir.', ['Et alors ?', 'Il est tombé. Comme les onze autres. Fascinant.', 'lueurs'], ['Donner un verre en bois', 'Il rebondit ? Voilà un vrai cadeau.', 'poussieres']],
+  [2, 'J\'ai un chat dans la gorge. Pas Ronron, hein.', ['Du miel', 'CROÂ ! Ah, pardon. C\'est revenu d\'un coup.', 'lueurs'], ['Vérifier pour Ronron', 'Il est là, sur le coussin. Ouf.', 'calin']],
+  [3, 'J\'ai gonflé un ballon. Puis j\'ai voulu le serrer fort.', ['Pauvre ballon', 'Il a fait « paf ». C\'était quand même de l\'amour.', 'calin'], ['Un ballon en laine', 'Il ne s\'envole pas, mais il reste. J\'adore.', 'poussieres']],
+  [4, 'J\'ai compté les moutons. Ils m\'ont compté aussi.', ['Qui a gagné ?', 'Eux. Ils se sont endormis les premiers.', 'lueurs'], ['Compter ensemble', 'Un… deux… zzz… pardon, j\'étais où ?', 'calin']],
+  [5, 'J\'ai lu dans les étoiles que vous alliez sourire.', ['Sourire', 'Voyez ! Je ne me trompe jamais.', 'pluie'], ['Faire la moue', 'Le loup a souri, lui. Ça compte !', 'lueurs']],
+];
+
+/** Nouveaux choix d'amis, par sorte de monde : les anciennes parties gardent les leurs (0 et 1 dans game.choix, 2 et 3 ici). */
+export const CHOIX_NEUFS = {
+  2: { q: ['pipoute', 'Quelqu\'un a frappé. Il y a une heure. On ouvre ?'], a: ['C\'est Mollo', ['pipoute', 'Il a levé la main pour dire bonjour. On attend la suite.'], 6], b: ['C\'est Turbo', ['pipoute', 'Il a dérapé dans l\'entrée. Très lentement.'], 17] },
+  3: { q: ['loup', 'Deux voyageurs ont froid. Qui prend la place près du feu ?'], a: ['Paprika', ['loup', 'Il s\'est enroulé dans sa queue. On ne voit plus que le nez.'], 8], b: ['Couac', ['loup', 'Il a gardé sa bouée. « On ne sait jamais », il dit.'], 14] },
+  4: { q: ['pipoute', 'Soleille cherche un coiffeur. On lui présente qui ?'], a: ['Crumble', ['pipoute', 'Avec une crinière pareille, c\'est du sérieux.'], 11], b: ['Carlos', ['pipoute', 'Il a soupiré, puis il a sorti les pompons.'], 15] },
+  5: { q: ['loup', 'Il manque une voix dans la chorale de Marine. On choisit qui ?'], a: ['Octave', ['loup', 'Une octave, huit bras : il chante et il dirige.'], 7], b: ['Pâquerette', ['loup', 'Elle ne connaît qu\'une note. Mais quelle note !'], 10] },
+  7: { q: ['loup', 'Qui a caché mes chaussettes ? Il y a deux suspects.'], a: ['Bandit', ['loup', 'Il les a lavées, pliées et rangées. Je le garde.'], 12], b: ['Biquette', ['loup', 'Elle en a mangé une. L\'autre lui va très bien.'], 9] },
+  9: { q: ['loup', 'On cherche un cavalier pour le bal de Corail.'], a: ['Octave', ['loup', 'Il danse avec tout le monde. En même temps.'], 7], b: ['Crumble', ['loup', 'Il a mis des rubans. Partout. Même à moi.'], 11] },
+  10: { q: ['pipoute', 'Cendre veut bien un voisin. Un seul. Et silencieux.'], a: ['Carlos', ['pipoute', 'Ils soupirent en même temps. C\'est une belle amitié.'], 15], b: ['Mollo', ['pipoute', 'Il n\'a encore rien dit. Il prépare sa phrase.'], 6] },
+  11: { q: ['loup', 'Aurore a besoin d\'un modèle pour son tableau.'], a: ['Paprika', ['loup', 'Il a pris la pose tout seul. Il s\'entraînait.'], 8], b: ['Pâquerette', ['loup', 'Elle a regardé le tableau. Elle a dit « meuh ». On a pleuré.'], 10] },
+  12: { q: ['pipoute', 'Quelqu\'un doit tenir la lanterne chez Éclipse.'], a: ['Mirette', ['pipoute', 'Elle la tient à l\'envers. Mais avec beaucoup de cœur.'], 13], b: ['Pirouette', ['pipoute', 'Elle la tient au plafond. Ça éclaire très bien !'], 16] },
+};
+
+/** Les mots doux que Pipou dit tout seul, de temps en temps. Courts : ils tiennent dans une bulle. */
+export const DOUCEURS = [
+  'Je t\'aime, ma Pipoute.', 'T\'es belle, tu sais ?', 'Je suis bien, là, avec toi.', 'Même quand ça pue, je t\'aime.',
+  'T\'es ma sorcière préférée.', 'Un bisou ? Juste un.', 'Encore un bisou ?', 'Tu me fais craquer.',
+  'Mon cœur fait boum boum.', 'Repose-toi, je veille.', 'Avec toi, je vais partout.', 'C\'est toi, ma lune.',
+  'J\'ai de la chance de t\'avoir.', 'Tu sens bon, toi.', 'Viens là, que je te serre.', 'Je pensais à toi.',
+  'T\'es toute douce.', 'Je suis fier de toi.', 'Tu me manquais déjà.', 'Tu brilles plus que tout.',
+  'On est bien, tous les deux.', 'Je te garde pour toujours.', 'Ton sourire, c\'est mon préféré.', 'Ma Pipoute à moi.',
+];

@@ -5,11 +5,12 @@ import { imageTete } from './decor-suite.js';
 import { ECO, ECO_NOEL, PIECES, PIECES_NOEL, PIECES_MER, TYPE_MER, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
 import { monde, NB_SOEURS } from './mondes.js';
 import { game, ici, merVue, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, nbTirees, nbCartesNoel, lunesEnTout, etagesArbre, noelVisible, tenueNoelOuverte, aCarte, tiragePret, voeuxRestants, tirerCarte,
-  lancerJeu, jeuSurprise, partirEnPromenade, veiller, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
+  lancerJeu, jeuSurprise, partirEnPromenade, veiller, sauver, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
 import { JEUX, ENERGIES, RECETTES } from './jeux.js';
 import { QUETES, PROMENADES } from './aventures.js';
 import { regleDe } from './regles.js';
 import { MOTS, MISE_A_JOUR, imageMiseAJour, imageDoree, imageEnveloppe, imageCoffre } from './motsdoux.js';
+import { PAGES_LIVRE, imagePage, imageCouverture, titreDe, texteDe, histoire } from './jeux-livre.js';
 import { exporter, lire, resume, quand, remplacer, partieIci, partieAvant } from './transfert.js';
 import meta from './game.json';
 import { PLACES, DECOS, ROBES, CAPES, habiller, imageDeco } from './maison.js';
@@ -227,7 +228,14 @@ const PAGES = {
       b.addEventListener('click', () => montrerMot(k, 'coffre'));
       g.append(b);
     });
-    corps.append(g);
+    corps.append(g, el('h3', 'carnet-titre', game.livres.length ? `Tes livres pour enfants : ${game.livres.length}` : 'Ton livre pour enfants'));
+    const b = el('div', 'mots livres');
+    game.livres.forEach((l, k) => { const q = el('button', 'mot'); q.append(imageCouverture(l).c, el('span', '', titreDe(l))); q.addEventListener('click', () => lireLivre(k)); b.append(q); });
+    const suite = el('button', 'mot suite'), p = game.livre.pages.length;
+    if (p) suite.append(imagePage(game.livre.pages[p - 1], 1).c);
+    suite.append(el('b', '', `Page ${p + 1} sur ${PAGES_LIVRE}`), el('span', '', game.livre.brouillon ? 'Ton dessin t\'attend' : 'Dessiner cette page'));
+    suite.addEventListener('click', () => { fermer(); lancerJeu('livre'); });
+    b.append(suite); corps.append(b);
     if (game.souvenirs.length) {
       corps.append(el('h3', 'carnet-titre', `Souvenirs du loup : ${game.souvenirs.length} sur ${PROMENADES.length}`));
       for (const k of game.souvenirs) { const l = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte'); t.append(el('b', '', PROMENADES[k][0]), el('span', '', PROMENADES[k][1])); l.append(t); corps.append(l); }
@@ -285,6 +293,30 @@ function montrer(id, titre = '') {
   im.className = 'grande retournee';
   lecture.append(im, t);
   scene.replaceChildren(lecture);
+  scene.classList.remove('cache');
+}
+/** Lire un livre fini. Le titre et les phrases se réécrivent en les touchant. */
+function lireLivre(k) {
+  game.menu = true;
+  const l = game.livres[k], n = l.pages.length;
+  let i = -1;
+  const b = el('div', 'liseuse'), vue = el('div', 'feuille'), rang = el('div', 'choix-mode'), avant = simple('Page d\'avant', () => { i--; montrer(); }, 'discret'), apres = simple('Tourner la page', () => { i++; montrer(); });
+  const champ = Object.assign(el('input'), { type: 'text', maxLength: 70, spellcheck: false, autocomplete: 'off' }), aide = el('em', '', 'Touche la phrase pour écrire la tienne.');
+  for (const t of ['keydown', 'keyup']) champ.addEventListener(t, (e) => { if (e.code !== 'Escape') e.stopPropagation(); if (e.code === 'Enter') champ.blur(); });
+  champ.addEventListener('change', () => {
+    const v = champ.value.trim();
+    if (i < 0) l.titre = v === histoire(l.recit).titre ? '' : v; else { while (l.textes.length < n) l.textes.push(''); l.textes[i] = v === histoire(l.recit).pages[i][1] ? '' : v; }
+    sauver(); if (i < 0) montrer(); else champ.value = texteDe(l, i);
+  });
+  const montrer = () => {
+    const im = i < 0 ? imageCouverture(l).c : imagePage(l.pages[i], 2).c;
+    im.setAttribute('role', 'img'); im.setAttribute('aria-label', i < 0 ? 'Couverture' : `Dessin de la page ${i + 1}`); im.className = i < 0 ? 'couverture' : '';
+    vue.replaceChildren(im); champ.value = i < 0 ? titreDe(l) : texteDe(l, i); champ.setAttribute('aria-label', i < 0 ? 'Titre du livre' : `Phrase de la page ${i + 1}`);
+    avant.disabled = i < 0; apres.disabled = i === n - 1; apres.textContent = i < 0 ? 'Ouvrir' : 'Tourner la page';
+  };
+  rang.append(avant, apres, simple('Refermer', quitter, 'discret'));
+  b.append(vue, champ, aide, rang); montrer();
+  scene.replaceChildren(b);
   scene.classList.remove('cache');
 }
 /** Un mot doux s'ouvre. de : 'etoile' | 'enveloppe' | 'coffre'. nouveau : il vient d'entrer dans le coffre. */

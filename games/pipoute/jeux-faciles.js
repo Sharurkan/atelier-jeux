@@ -167,6 +167,7 @@ const crepes = {
   avance: (s) => `${s.p.length} / ${s.but}`,
 };
 
+// Les trois chapeaux ont toujours la même couleur, sinon elle suffit à gagner. Elle change à chaque manche.
 const CHAPEAUX = [P.canard, '#8a5aa8', '#b04a5e'];
 const chapeaux = {
   nom: 'Les trois chapeaux', energie: 1, fond: ['#3c2c5c', '#8a6a98'], consigne: 'Suis le chapeau qui cache la petite lune.',
@@ -196,7 +197,7 @@ const chapeaux = {
     for (const i of [0, 1, 2].sort((a, b) => this.x(s, a)[1] - this.x(s, b)[1])) {
       const [x, dy] = this.x(s, i), h = leve(i), y = 440 + dy * 0.5;
       if (h && i === s.l) lune(c, x, y - 34, 30, t, 1);
-      c.save(); c.translate(x, y - h * 120); c.rotate(h * 0.16); ombrer(c, lisse([[-58, -10, 1], [-34, -86], [8, -150, 1], [24, -132], [34, -80], [58, -10, 1]]), CHAPEAUX[i], () => remplir(c, rond(48, -40, 26, 90), 'rgba(43,30,58,0.25)')); peindre(c, rond(0, -8, 98, 17), CHAPEAUX[i], P.encre, 5); ligne(c, [[-49, -30], [0, -24], [49, -30]], P.miel, 9); etoile(c, 0, -28, 14, P.creme, 0.1, 3); c.restore();
+      c.save(); c.translate(x, y - h * 120); c.rotate(h * 0.16); ombrer(c, lisse([[-58, -10, 1], [-34, -86], [8, -150, 1], [24, -132], [34, -80], [58, -10, 1]]), CHAPEAUX[(s.m - 1) % 3], () => remplir(c, rond(48, -40, 26, 90), 'rgba(43,30,58,0.25)')); peindre(c, rond(0, -8, 98, 17), CHAPEAUX[(s.m - 1) % 3], P.encre, 5); ligne(c, [[-49, -30], [0, -24], [49, -30]], P.miel, 9); etoile(c, 0, -28, 14, P.creme, 0.1, 3); c.restore();
       if (s.sur && i === s.l) etoile(c, x, y - 178, 15 + Math.sin(t * 8) * 4, P.lueur, t, 3);
     }
     ecrire(c, { montre: 'Elle est là !', melange: 'Suis-la des yeux…', choix: 'Où est-elle ?', bon: '', rate: '' }[s.etat], 480, 120, 26, P.creme);

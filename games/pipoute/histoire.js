@@ -63,4 +63,4 @@ export const EPILOGUE = [
 ];
 // Petits mots quand on fait un câlin au loup.
 export const CALINS = ['Câlin !', 'On est une bonne équipe', 'Tout là-haut, avec toi', 'Encore un peu plus haut ?', 'Tu me tiens la patte ?', 'Plus près de la lune', 'Avec toi, pas de vertige', 'Promis, on y arrive'];
-export const NOMS = { pipoute: 'Pipoute', loup: 'Le loup', lune: 'La lune', blanche: 'Blanche' };
+export const NOMS = { pipoute: 'Pipoute', loup: 'Le loup', lune: 'La lune', blanche: 'Blanche', viggo: 'Viggo', harry: 'Harry' };
