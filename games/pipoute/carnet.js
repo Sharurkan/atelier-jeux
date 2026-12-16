@@ -4,12 +4,18 @@ import * as D from './decor.js';
 import { imageTete } from './decor-suite.js';
 import { ECO, PIECES, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
 import { monde, NB_SOEURS } from './mondes.js';
-import { game, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, aCarte, tiragePret, voeuxRestants, tirerCarte } from './partie.js';
+import { game, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, aCarte, tiragePret, voeuxRestants, tirerCarte,
+  lancerJeu, partirEnPromenade, veiller, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
+import { JEUX, ENERGIES, RECETTES } from './jeux.js';
+import { QUETES, PROMENADES } from './aventures.js';
+import { regleDe } from './regles.js';
+import { PLACES, DECOS, ROBES, CAPES, habiller, imageDeco } from './maison.js';
+import { dessinerPipoute, dessinerLoup } from './personnages.js';
 import { CARTES, TIREES, parId, imageCarte, imageDos } from './oracle.js';
 
 const el = (balise, classe, texte) => { const e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
 const dessin = (im, taille) => { im.c.style.width = im.c.style.height = `${taille}px`; return im.c; };
-const ONGLETS = [['voeux', 'Vœux'], ['oracle', 'Oracle'], ['ciel', 'Constellations'], ['album', 'Album'], ['lunes', 'Lunes']];
+const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes']];
 
 const fond = el('div', 'carnet cache');
 const page = el('div', 'carnet-page');
@@ -25,7 +31,69 @@ const bouton = (texte, action, classe = '') => {
   return b;
 };
 
+const carton = (im, titre, sous, action, { actif = false, gris = false, bas = '' } = {}) => {
+  const b = el('button', `carton ${actif ? 'actif' : ''}`);
+  if (im) b.append(im);
+  b.append(el('b', '', titre));
+  if (sous) b.append(el('span', '', sous));
+  if (bas) b.append(el('em', '', bas));
+  b.disabled = gris;
+  b.addEventListener('click', () => { action(); b.blur(); if (game.menu) dessiner(); });
+  return b;
+};
+const prixTexte = (n) => (n ? `✦ ${n}` : '');
+/** La prochaine carte d'oracle à gagner avec ce jeu. */
+const queteDe = (id) => { const c = Object.keys(QUETES).find((k) => QUETES[k].jeu === id && !game.oracle.includes(k)); return c ? `Carte : ${progres(c)}` : ''; };
+const progres = (id) => { const q = QUETES[id], n = Math.min(q.but, Math.floor(game.faits[q.cle] ?? 0)); return q.temps ? `${n} s / ${q.but} s` : `${n} / ${q.but}`; };
+
 const PAGES = {
+  jeux() {
+    corps.append(el('p', 'carnet-note', 'Tout est facultatif, sans chrono. Tu peux sortir quand tu veux.'));
+    const mode = el('div', 'choix-mode');
+    for (const [v, nom] of [[false, 'Doux'], [true, 'Plus corsé (récompense double)']]) mode.append(bouton(nom, () => { game.corse = v; }, game.corse === v ? '' : 'discret'));
+    corps.append(mode);
+    ENERGIES.forEach((nom, e) => {
+      corps.append(el('h3', 'carnet-titre', nom));
+      const g = el('div', 'cartons');
+      if (!e) {
+        g.append(carton(null, 'Veillée', 'Ne rien faire du tout. L\'arbre continue.', () => { fermer(); veiller(); }, { bas: game.oracle.includes('bougie') ? '' : `Carte : ${progres('bougie')}` }));
+        const parti = game.promenade > 0;
+        g.append(carton(null, 'Promenade du loup', parti ? 'Il est en chemin. Il revient tout seul.' : 'Il rapporte un souvenir et une histoire.', () => { fermer(); partirEnPromenade(); }, { gris: parti, bas: game.oracle.includes('oeuf') ? '' : `Carte : ${progres('oeuf')}` }));
+      }
+      for (const id in JEUX) if (JEUX[id].energie === e) g.append(carton(null, JEUX[id].nom, game.faits[id] ? `Réussi ${game.faits[id]} fois` : 'À découvrir', () => { fermer(); lancerJeu(id); }, { bas: queteDe(id) }));
+      corps.append(g);
+    });
+    const n = Object.keys(game.recettes).length;
+    if (n) corps.append(el('h3', 'carnet-titre', `Grimoire de recettes : ${n} sur ${RECETTES.length}`), el('p', 'carnet-note', Object.keys(game.recettes).map((k) => RECETTES[k]).join(', ')));
+    if (game.souvenirs.length) {
+      corps.append(el('h3', 'carnet-titre', `Souvenirs du loup : ${game.souvenirs.length} sur ${PROMENADES.length}`));
+      for (const k of game.souvenirs) { const l = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte'); t.append(el('b', '', PROMENADES[k][0]), el('span', '', PROMENADES[k][1])); l.append(t); corps.append(l); }
+    }
+  },
+  maison() {
+    const i = Math.min(focus(), nbEtages() - 1);
+    const tete = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte');
+    t.append(el('b', '', `Étage ${i + 1} : décore-le à ton goût`), el('span', '', 'Une décoration achetée sert à tous les étages.'));
+    tete.append(t, bouton('Mettre partout', () => decorerPartout(i), 'discret'));
+    corps.append(tete);
+    for (const place in PLACES) {
+      corps.append(el('h3', 'carnet-titre', PLACES[place].nom));
+      const g = el('div', 'cartons petits'), ici = decoDe(i, place);
+      g.append(carton(null, 'Rien', '', () => decorer(i, place, -1), { actif: ici < 0 }));
+      DECOS[place].forEach((d, k) => {
+        const im = imageDeco(place, k, game.vitrail).c, prix = prixMaison(place, k), sans = d.vitrail && !game.vitrail;
+        im.className = 'apercu';
+        g.append(carton(im, d.nom, sans ? 'Peins-le dans Jeux' : prixTexte(prix), () => decorer(i, place, k), { actif: ici === k, gris: sans || prix > game.poussieres }));
+      });
+      corps.append(g);
+    }
+    for (const [cle, nom, liste, f] of [['robe', 'Tenue de Pipoute', ROBES, (c) => dessinerPipoute(c, 45, 92, 0.31, 1, 'repos')], ['cape', 'Cape du loup', CAPES, (c) => dessinerLoup(c, 45, 90, 0.52, 1, 'assis')]]) {
+      corps.append(el('h3', 'carnet-titre', nom));
+      const g = el('div', 'cartons petits');
+      liste.forEach((d, k) => { const im = D.image(90, 98, (c) => habiller(d, () => f(c))).c, prix = prixMaison(cle, k); im.className = 'apercu'; g.append(carton(im, d.nom, prixTexte(prix), () => changerTenue(cle, k), { actif: game.maison[cle] === k, gris: prix > game.poussieres })); });
+      corps.append(g);
+    }
+  },
   voeux() {
     corps.append(el('p', 'carnet-note', `Les habitants de la forêt ont toujours un vœu. Prends ton temps. ${game.exauces ? `Déjà exaucés : ${game.exauces}.` : ''}`));
     game.voeux.forEach((v, k) => {
@@ -44,7 +112,7 @@ const PAGES = {
     const tete = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte');
     t.append(el('b', '', `L'oracle de Pipoute : ${n} cartes sur ${CARTES.length}`), el('span', '', tiragePret() ? 'Une carte t\'attend !'
       : fini ? (n < CARTES.length ? 'Il ne manque que des cartes de lune.' : 'L\'oracle est complet. Il est à toi.')
-        : `Prochain tirage dans ${reste} vœu${reste > 1 ? 'x' : ''} exaucé${reste > 1 ? 's' : ''}. Chaque lune apporte aussi sa carte.`), el('em', '', `Chaque carte : toutes les récoltes +${Math.round(ECO.oracle * 100)} %`));
+        : `Prochain tirage dans ${reste} vœu${reste > 1 ? 'x' : ''} exaucé${reste > 1 ? 's' : ''}. Les cartes cachées ont aussi une petite quête.`), el('em', '', `Chaque carte : toutes les récoltes +${Math.round(ECO.oracle * 100)} %`));
     tete.append(t);
     if (tiragePret()) tete.append(bouton('Tirer une carte', () => tirage(), 'appel'));
     else if (n) tete.append(bouton('Poser une question', () => question(), 'discret'));
@@ -57,7 +125,9 @@ const PAGES = {
         const ok = aCarte(k.id), b = el('button', `carte ${ok ? '' : 'cachee'}`);
         b.append(vignette(ok ? k.id : null));
         b.setAttribute('aria-label', ok ? k.nom : 'Carte à découvrir');
-        if (ok) b.addEventListener('click', () => montrer(k.id)); else b.disabled = true;
+        const q = QUETES[k.id];
+        if (!ok && q) { const t = el('span', 'quete', q.texte); t.append(el('b', '', progres(k.id))); b.append(t); }
+        if (ok) b.addEventListener('click', () => montrer(k.id)); else if (q?.jeu) b.addEventListener('click', () => { fermer(); lancerJeu(q.jeu); }); else b.disabled = true;
         g.append(b);
       }
       corps.append(g);
@@ -102,6 +172,7 @@ const PAGES = {
       if (m <= n) c.append(dessin(D.image(90, 90, (x) => D.lune(x, 45, 45, 24, 1, 1, M)), 76));
       else c.append(el('b', 'mystere', '☾'));
       c.append(el('span', '', m <= n ? M.nom : '???'), el('em', '', ok ? (M.qualite ?? 'la grande sœur') : m === n ? `étage ${debutMonde(m + 1)}` : ''));
+      if (m && m <= n) c.append(el('em', 'magie', regleDe(m).nom));
       g.append(c);
     }
     corps.append(g);
@@ -127,7 +198,9 @@ function vignette(id) {
 }
 const scene = el('div', 'tirage cache');
 document.body.append(scene);
-const quitter = () => { scene.classList.add('cache'); scene.replaceChildren(); dessiner(); };
+const quitter = () => { scene.classList.add('cache'); scene.replaceChildren(); if (fond.classList.contains('cache')) game.menu = false; else dessiner(); };
+/** Une carte gagnée en jouant, montrée par-dessus l'arbre. */
+export function montrerCarte(id, titre) { game.menu = true; montrer(id, titre); }
 scene.addEventListener('pointerdown', (e) => e.stopPropagation());
 function montrer(id, titre = '') {
   const k = parId.get(id), b = el('button', 'carnet-btn', 'Garder ce message');

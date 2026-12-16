@@ -28,9 +28,25 @@ Glisser le doigt sur les objets de l'étage → lueurs → monter le niveau, ré
   - des trésors argentés, dorés et arc-en-ciel à cueillir au doigt : album de 64 cases, +3 % chacune
   - des constellations à améliorer pour toujours avec les poussières
 
+## Selon son énergie
+Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilettes), avec de quoi réfléchir un peu, et beaucoup de variété. **Tout ce qui demande un effort est facultatif** : sortie à tout moment, aucun chrono, aucune défaite, indice disponible.
+- **Rien à faire** : veillée (lumière douce, petites phrases), promenade du loup (90 s, 20 souvenirs avec leur histoire).
+- **Repos** : les bulles, brosser le loup, le vitrail (il s'accroche ensuite au mur).
+- **Facile** : pêche aux poissons-lunes, cache-cache avec Viggo et Harry, les paires, balade en balai.
+- **Réfléchir un peu** : potion à deviner (12 recettes), constellation perdue (10 dessins), démêler la laine, chemin de la luciole, chanson des clochettes.
+- Chaque jeu existe en « Doux » (par défaut) et « Plus corsé » (plus long, récompense double).
+
+## Surprises et choix
+- Toutes les 70 à 120 s : une porte mystère (ouvre un petit jeu peu joué) ou un visiteur (12 rencontres, deux réponses, jamais de mauvaise). Elles attendent sans limite.
+- Au milieu de chaque monde : un choix. L'ami choisi s'installe à cet étage et accueille la lune.
+- Magie des mondes : les 13 sœurs ont chacune une façon différente de cueillir (`regles.js`). Toujours un bonus ; les aides et le loup cueillent comme d'habitude.
+
+## Maison
+- 20 décorations par étage (tapis, guirlande, mur, objet), 6 tenues pour Pipoute, 5 capes pour le loup. Payées une fois en poussières.
+
 ## L'oracle de Pipoute
 - 44 cartes dessinées, chacune avec un message doux : 6 de famille (Pipoute, le Loup, Viggo, Harry, les Deux Frères, la Promesse), 24 de magie et de forêt, 14 de lune.
-- Une carte de lune arrive avec chaque lune décrochée. Les 30 autres se tirent : tous les quelques vœux exaucés (2, 5, 9, 14… 495 en tout), choix d'une carte parmi trois, face cachée.
+- Une carte de lune arrive avec chaque lune décrochée. Les 24 cartes de magie et de forêt ont chacune une petite quête (`QUETES` dans `aventures.js`). Sans faire de quête, on les obtient aussi par tirage. Les tirages : tous les quelques vœux exaucés (2, 5, 9, 14… 495 en tout), choix d'une carte parmi trois, face cachée.
 - La famille arrive tôt (tirages 1, 3, 5, 6, 14). La Promesse est la dernière carte tirée.
 - Chaque carte : +2 % sur toutes les récoltes. Jamais de doublon.
 - « Poser une question » : relire une carte trouvée au hasard, autant de fois qu'on veut.
@@ -41,6 +57,7 @@ Glisser le doigt sur les objets de l'étage → lueurs → monter le niveau, ré
 - Chaque étage a une aide enchantée qui récolte sans fin.
 - Les lunes décrochées améliorent seules leurs étages quand ça ne coûte presque rien (`ECO.gardienne`).
 - Récolte doublée aux niveaux 10, 25, 50, 100, 150, 200, puis tous les 50.
+- Veillée : le loup améliore les étages tout seul, récolte +25 %.
 - Récolte pendant l'absence : 8 h au plus, à 15 % de la vitesse (plus avec la constellation du Sommeil).
 
 ## Contrôles
@@ -61,8 +78,13 @@ Glisser le doigt sur les objets de l'étage → lueurs → monter le niveau, ré
 | `histoire.js` | dialogues |
 | `mondes.js` | les 14 sœurs : couleurs, caractère, dialogues ; bébés lunes |
 | `decor.js`, `decor-suite.js` | pièces, arbre, lunes, ciel, objets, aides, habitants |
+| `betes.js` | les habitants et les animaux de l'oracle, style album griffonné |
+| `jeux.js` | les 12 petits jeux et leur cadre commun |
+| `regles.js` | la magie de chaque monde |
+| `aventures.js` | quêtes, visiteurs, choix, promenades, phrases de veillée |
+| `maison.js` | décorations et tenues |
 | `oracle.js` | les 44 cartes : messages, dessins, ordre des tirages ; Viggo et Harry en sorciers |
-| `carnet.js` | vœux, oracle, constellations, album, lunes (page HTML) |
+| `carnet.js` | vœux, jeux, oracle, maison, étoiles (constellations), album, lunes (page HTML) |
 | `personnages.js` | Pipoute et le loup |
 | `sons.js` | gamme pentatonique, berceuse |
 | `main.js` | dessin de l'écran et lancement |
@@ -122,3 +144,7 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-16 | Pipoute (par Bryan) | Elle a adoré, mais fini en 27 min : trop court. Elle veut un jeu comme ça, presque infini, toujours quelque chose à faire, sans énergie | L'arbre ne repart plus de zéro, vœux, étoiles filantes, album, constellations. Anciennes parties reprises |
 | 2026-12-16 | Bryan | « 14 lunes à aller chercher, de plus en plus long pour chaque lune » | 14 sœurs, un étage de plus à chaque monde |
 | 2026-12-16 | Bryan | Une collection tout du long : elle adore les oracles de sorcières, avec des cartes Harry, Viggo (deux g), Pipoute | Oracle de 44 cartes |
+| 2026-12-16 | Pipoute (par Bryan) | « Un peu redondant », il faudrait du piment | Petits jeux, portes, visiteurs, magie par monde |
+| 2026-12-16 | Bryan | Rester très détente, jouable très fatiguée ; le plus compliqué totalement secondaire | Veillée, promenade, trois niveaux d'énergie, rien d'obligatoire |
+| 2026-12-16 | Bryan | Grosse variation, plein de petites quêtes secondaires avec une récompense, par exemple une carte d'oracle | 24 cartes ont leur quête |
+| 2026-12-16 | Bryan | Les personnages autres que Pipoute, le loup, Viggo et Harry dans le style de Chien Pourri | Habitants et animaux de l'oracle redessinés (inspiration, aucun personnage du livre repris) : poil au pinceau, gros yeux de travers, pattes maigres, mouches |

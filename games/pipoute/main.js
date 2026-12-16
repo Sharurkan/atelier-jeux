@@ -3,6 +3,7 @@
 // ?planche : toutes les poses des personnages.
 // Tests : ?test&etages=5&niveau=9&aides&lueurs=1e6&sanshistoire&absence=3600&poussieres=50
 //   &exauces=9&cartes=2 : oracle
+//   &jeu=potion &corse &surprise=0 : petits jeux, portes et visiteurs
 //   &lunes=3 : déjà 3 lunes, etages compte alors les étages du 4e monde
 import { startGame, createCanvas2D, createUI, input, juice, fx2d, isMuted, params, applyPalette, clamp, lerp } from '@kit/index.js';
 import '@kit/ui.css';
@@ -10,14 +11,18 @@ import './style.css';
 import meta from './game.json';
 import { P, dessinerPipoute, dessinerLoup, accessoires } from './personnages.js';
 import * as D from './decor.js';
-import { PIECES, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prochainPalier, recolteAide, parSeconde, nombre } from './economie.js';
+import { PIECES, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prochainPalier, recolteAide, parSeconde, nombre, HABITANTS } from './economie.js';
 import { NOMS } from './histoire.js';
+import { JEUX, dessinerJeu, dessinerBravo } from './jeux.js';
+import { autourObjet, dessusPiece } from './regles.js';
+import { PLACES, ROBES, CAPES, habiller, imageDeco } from './maison.js';
 import { monde, saison, NB_SOEURS } from './mondes.js';
-import { imageTete } from './decor-suite.js';
+import { imageTete, imageHabitant } from './decor-suite.js';
 import * as carnet from './carnet.js';
 import { imageDos, CARTES } from './oracle.js';
 import {
   TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, tiragePret,
+  RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, quitterJeu, lancerJeu, veiller,
   BOUTON, CIME, FLECHES, VOEUX, dans, update, commencer, continuer, charger, sauver, defiler,
 } from './partie.js';
 
@@ -77,10 +82,16 @@ function dessinerEtage(i) {
   const e = game.etages[i], info = etage(i), s = game.pieces[i].scale;
   ctx.drawImage(img(`piece${i}`, () => D.imagePiece(i)).c, 480 - 380 * s, y + 16 - ET * k * s, 760 * s, ET * k * s);
   if (k !== 1) return;
+  for (const place in PLACES) { // décorations choisies par la joueuse
+    const d = decoDe(i, place), q = PLACES[place];
+    if (d >= 0) coller(img(`deco${place}${d}${place === 'mur' && !d ? (game.vitrail ?? []).join('') : ''}`, () => imageDeco(place, d, game.vitrail)), 100 + q.x, y - 174 + q.y);
+  }
+  const ami = amiDe(i);
+  if (ami !== null) coller(img(`hab${ami}`, () => imageHabitant(ami)), 698, y - 83 + Math.sin(game.t * 2) * 1.5, 0.8);
   if (i > 0) coller(img(`branche${info.monde}`, () => D.imageBranche(saison(info.monde))), 26, y - 188);
   // Panneau de gauche : nom de l'étage et récolte (caché sous les flèches)
   if (y < 560) panneau(i, y);
-  if (game.mode !== 'jeu') return;
+  if (game.mode !== 'jeu' || game.veillee) return;
   // Boutons de droite
   const { x, w, h } = BOUTON, pn = prixNiveau(i, e.niveau), pal = prochainPalier(e.niveau);
   bouton(x, y + BOUTON.niveau, w, h, `Niveau ${e.niveau}`, `x2 au niveau ${pal}`, pn, game.lueurs >= pn);
@@ -98,9 +109,9 @@ function panneau(i, y) {
 function dessinerObjets(i) {
   const y = ecranY(i);
   if (y < -20 || y - ET > H + 20 || (game.pousse < 1 && i === nbEtages() - 1)) return;
-  const p = game.pieces[i], { type, objet } = etage(i);
+  const p = game.pieces[i], { type, objet } = etage(i), magie = regle(i);
   for (const o of p.objets) {
-    const s = juice.ease.outBack(Math.min(1, o.age / 0.4)) * (1 + Math.sin(o.age * 3 + o.f) * 0.05);
+    const s = juice.ease.outBack(Math.min(1, o.age / 0.4)) * (1 + Math.sin(o.age * 3 + o.f) * 0.05) * autourObjet(ctx, magie, o, o.x, y + o.y, game.t);
     if (o.rare) { // rayons qui tournent : on ne peut pas le rater
       ctx.save(); ctx.translate(o.x, y + o.y); ctx.rotate(o.age); ctx.globalAlpha = 0.55;
       coller(img('rayons', () => D.image(110, 110, (c) => { c.translate(55, 55); c.fillStyle = '#fff6d0'; for (let k = 0; k < 8; k++) { c.rotate(0.785); c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -52); c.lineTo(3, 0); c.fill(); } })), -55, -55);
@@ -109,6 +120,7 @@ function dessinerObjets(i) {
     const im = img(`objet${type}-${o.rare}`, () => D.imageObjet(objet, o.rare)), q = o.rare ? s * 1.2 : s;
     ctx.drawImage(im.c, o.x - 34 * q, y + o.y - 34 * q, 68 * q, 68 * q);
   }
+  dessusPiece(ctx, magie, p, y, game.t, doigtDans(i));
   if (!game.etages[i].aide) return;
   ctx.save();
   ctx.translate(p.aide.x, y + p.aide.y);
@@ -133,21 +145,46 @@ function dessinerLune() {
 // ---------- Duo ----------
 const COEUR = lisse([[0, 9, 1], [-10, -1], [-9, -9], [-3, -9], [0, -4, 1], [3, -9], [9, -9], [10, -1]]);
 function coeur(x, y, s) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); peindre(ctx, COEUR, P.rose); ctx.restore(); }
+const pipoute = (...a) => habiller(ROBES[game.maison.robe], () => dessinerPipoute(...a));
+const leLoup = (...a) => habiller(CAPES[game.maison.cape], () => dessinerLoup(...a));
+function dessinerSurprises() {
+  if (enVol() || pip.f >= nbEtages() || game.mode !== 'jeu' || game.veillee) return;
+  const { porte, visiteur, t } = game, y = ecranY(pip.f);
+  if (porte) {
+    const k = juice.ease.outBack(clamp((t - porte.t) / 0.5, 0, 1)), im = img('porte', imagePorte);
+    ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.25; remplir(ctx, rond(porte.x, y - 48, 62 + Math.sin(t * 4) * 5), 'rgba(255,231,160,0.4)'); ctx.globalAlpha = 1;
+    ctx.drawImage(im.c, porte.x - 45, y - 110 * k + 4, 90, 110 * k);
+  }
+  if (visiteur) {
+    const k = clamp((t - visiteur.t) / 1.2, 0, 1), x = lerp(760, visiteur.x, k);
+    coller(img(`hab${visiteur.qui}`, () => imageHabitant(visiteur.qui)), x - 58, y - 106 - Math.abs(Math.sin(t * (k < 1 ? 10 : 2))) * 4);
+    if (k === 1 && !game.dialogue) { const b = Math.sin(t * 3) * 3; cadre(x - 18, y - 140 + b, 36, 30, 12, P.creme, P.encre, 3); texte('?', x, y - 117 + b, 22, P.canard, 'center'); }
+  }
+}
+const imagePorte = () => D.image(90, 110, (c) => {
+  peindre(c, lisse([[12, 108, 1], [12, 46], [45, 8], [78, 46], [78, 108, 1]]), P.boisFonce);
+  const g = c.createRadialGradient(45, 66, 4, 45, 66, 50); g.addColorStop(0, '#fff6d0'); g.addColorStop(0.5, '#f7bb4f'); g.addColorStop(1, '#b592dc');
+  peindre(c, lisse([[21, 108, 1], [21, 50], [45, 20], [69, 50], [69, 108, 1]]), g);
+  etoile(c, 45, 58, 13, P.creme, 0.1, 2.4);
+  for (const [x, y] of [[32, 84], [58, 88], [45, 92]]) remplir(c, rond(x, y, 2.4), '#ffffff');
+}, 2.5);
 function dessinerDuo() {
   const { t } = game, ep = TUNING.echellePipoute;
   if (game.envol > 0) {
     const k = game.envol;
-    dessinerPipoute(ctx, lerp(300, 460, k), lerp(ecranY(nbEtages()), 330, k) - Math.sin(k * Math.PI) * 50, ep * lerp(1, 1.3, k), t, 'balai', { loupSurBalai: true });
+    pipoute(ctx, lerp(300, 460, k), lerp(ecranY(nbEtages()), 330, k) - Math.sin(k * Math.PI) * 50, ep * lerp(1, 1.3, k), t, 'balai', { loupSurBalai: true });
     return;
   }
   const y = ecranY(pip.f);
-  if (enVol()) { dessinerPipoute(ctx, pip.x, y, ep, t, 'balai', { loupSurBalai: true }); return; }
+  if (enVol()) { pipoute(ctx, pip.x, y, ep, t, 'balai', { loupSurBalai: !game.promenade }); return; }
+  if (game.veillee) { pipoute(ctx, 400, y, ep, t, 'dodo'); if (!game.promenade) leLoup(ctx, 500, y, TUNING.echelleLoup, t, 'dodo'); return; }
   const terrasse = pip.f >= nbEtages();
   const calin = game.calin > dureeCalin() - 2.5;
   const pp = pip.marche ? 'marche' : calin ? 'salut' : pip.geste > 0 ? pip.pose : 'repos';
-  dessinerPipoute(ctx, pip.x, y, ep, t, pp, { miroir: pip.marche && pip.vers < 0, regard: terrasse || loup.x > pip.x ? 1 : -1 });
+  pipoute(ctx, pip.x, y, ep, t, pp, { miroir: pip.marche && pip.vers < 0, regard: terrasse || loup.x > pip.x ? 1 : -1 });
+  if (game.promenade > 0) return;
   const pl = loup.marche ? (loup.cible ? 'aide' : 'marche') : calin || loup.saut > 0 ? 'joie' : 'assis';
-  dessinerLoup(ctx, loup.x, y - Math.sin((loup.saut / 0.45) * Math.PI) * 26, TUNING.echelleLoup, t, pl, { miroir: loup.marche && loup.vers < 0, regard: terrasse || pip.x > loup.x ? 1 : -1 });
+  leLoup(ctx, loup.x, y - Math.sin((loup.saut / 0.45) * Math.PI) * 26, TUNING.echelleLoup, t, pl, { miroir: loup.marche && loup.vers < 0, regard: terrasse || pip.x > loup.x ? 1 : -1 });
   if (!terrasse && game.calinPret <= 0 && game.mode === 'jeu') coeur(loup.x + 2, y - 108 + Math.sin(t * 3) * 3, 1 + Math.sin(t * 6) * 0.06);
 }
 
@@ -242,8 +279,9 @@ function dessinerHud() {
   cadre(912, 10, 40, 40, 14, VOILE, null);
   texte('♪', 932, 39, 25, isMuted() ? GRIS : P.creme, 'center');
   if (isMuted()) { ctx.beginPath(); ctx.moveTo(921, 40); ctx.lineTo(944, 20); ctx.lineWidth = 3; ctx.strokeStyle = P.rose; ctx.stroke(); }
-  // Flèches d'étage
+  // Flèches d'étage, petits jeux, veillée
   if (game.dialogue) return;
+  for (const b of RONDS) { remplir(ctx, rond(b.x, b.y + 3, 24), P.encre); peindre(ctx, rond(b.x, b.y, 24), b.type === 'jeux' ? P.miel : '#4a4a8c'); coller(img(`rond${b.type}`, () => D.image(40, 40, (c) => { c.translate(20, 20); ICONES_RONDS[b.type](c); })), b.x - 20, b.y - 20); }
   for (const f of FLECHES) {
     const haut = f.d > 0, y = f.y - (haut ? b : 0), s = haut ? 1 : -1;
     ctx.globalAlpha = (haut ? game.camCible < n : game.camCible > 0) ? 1 : 0.35;
@@ -253,6 +291,10 @@ function dessinerHud() {
     ctx.globalAlpha = 1;
   }
 }
+const ICONES_RONDS = {
+  jeux: (c) => { peindre(c, lisse([[-13, -2], [-8, -9], [8, -9], [13, -2], [14, 9], [8, 10], [4, 4], [-4, 4], [-8, 10], [-14, 9]]), P.creme, P.encre, 2.4); remplir(c, rond(7, -2, 2.6), P.rose); ligne(c, [[-10, -2], [-4, -2]], P.canard, 2.6); ligne(c, [[-7, -5], [-7, 1]], P.canard, 2.6); },
+  veillee: (c) => { peindre(c, lisse([[5, -13, 1], [-8, -8], [-10, 4], [-2, 12], [10, 9, 1], [1, 4], [-1, -5]]), P.creme, P.encre, 2.4); etoile(c, 9, -3, 4.5, P.miel, 0.2, 1.6); },
+};
 const imagePoussiere = () => img('poussiereHud', () => D.image(24, 24, (c) => peindre(c, lisse([[12, 1, 1], [15, 9], [23, 12, 1], [15, 15], [12, 23, 1], [9, 15], [1, 12, 1], [9, 9]]), P.lueur, P.encre, 2), 3));
 // Les trois vœux, toujours sous les yeux
 const ICONES = { serie: (c) => { for (const x of [-9, 0, 9]) peindre(c, rond(x, 0, 4.5), P.miel, P.encre, 2); }, filante: (c) => { ligne(c, [[-14, 9], [2, -1]], P.lueur, 4); etoile(c, 5, -3, 9, P.miel, 0.2, 2); }, niveau: (c) => peindre(c, lisse([[0, -12, 1], [11, 0, 1], [5, 0, 1], [5, 11, 1], [-5, 11, 1], [-5, 0, 1], [-11, 0, 1]]), P.miel, P.encre, 2.4), calin: (c) => peindre(c, COEUR, P.rose) };
@@ -295,9 +337,11 @@ function dessinerBandeau() {
   if (!b) return;
   const k = clamp(Math.min((b.max - b.t) / 0.35, b.t / 0.35), 0, 1), y = 446 + (1 - k) * 20;
   ctx.globalAlpha = k;
-  cadre(290, y, 380, 66, 20, P.creme, P.encre, 4);
+  ctx.font = police(22);
+  const lb = ctx.measureText(b.bas).width, t = lb > 520 ? (22 * 520) / lb : 22, l = Math.max(380, Math.min(520, lb) + 50);
+  cadre(480 - l / 2, y, l, 66, 20, P.creme, P.encre, 4);
   texte(b.haut, 480, y + 27, 17, P.canard, 'center');
-  texte(b.bas, 480, y + 52, 22, P.encre, 'center');
+  texte(b.bas, 480, y + 52, t, P.encre, 'center');
   ctx.globalAlpha = 1;
 }
 
@@ -318,23 +362,27 @@ function dessinerDialogue() {
   const d = game.dialogue;
   if (!d) return;
   const [qui, s] = d.lignes[d.i], { t } = game;
+  const hab = qui.startsWith('hab') ? +qui.slice(3) : -1;
   const gauche = qui === 'pipoute', x = 150, w = 660, y = 408, parle = d.lettres < s.length;
   ctx.fillStyle = 'rgba(31,43,69,0.3)';
   ctx.fillRect(0, 0, W, H);
   cadre(x, y + 5, w, 120, 24, P.encre, null);
   cadre(x, y, w, 120, 24, P.creme, P.encre, 4);
   const saut = parle ? Math.abs(Math.sin(t * 9)) * 4 : 0;
-  if (gauche) dessinerPipoute(ctx, 118, 600 - saut, 0.95, t, 'repos', { regard: 1 });
-  else if (qui === 'loup') dessinerLoup(ctx, 838, 548 - saut, 1.25, t, 'assis', { regard: -1 });
+  if (gauche) pipoute(ctx, 118, 600 - saut, 0.95, t, 'repos', { regard: 1 });
+  else if (qui === 'loup') leLoup(ctx, 838, 548 - saut, 1.25, t, 'assis', { regard: -1 });
+  else if (hab >= 0) coller(img(`hab${hab}`, () => imageHabitant(hab)), 722, 274 - saut, 2.3);
   else D.lune(ctx, 838, 440 - saut, 78, t, 1, monde(qui === 'blanche' ? 0 : game.lunes));
   const tx = gauche ? 232 : 180;
-  texte(qui === 'lune' && game.lunes ? monde(game.lunes).nom : NOMS[qui], tx, y + 30, 17, P.canard);
+  texte(qui === 'lune' && game.lunes ? monde(game.lunes).nom : hab >= 0 ? HABITANTS[hab] : NOMS[qui], tx, y + 30, 17, P.canard);
   const lignes = couper(s, 545);
   let reste = d.lettres | 0;
   ctx.font = police(21, 700);
   ctx.fillStyle = P.encre;
   lignes.forEach((l, i) => { if (reste > 0) ctx.fillText(l.slice(0, reste), tx, y + 58 + i * 25); reste -= l.length + 1; });
-  if (!parle) { const b = y + Math.sin(t * 6) * 3, fx = gauche ? 782 : 728; remplir(ctx, lisse([[fx - 9, b + 98, 1], [fx + 9, b + 98, 1], [fx, b + 108, 1]]), P.canard); }
+  if (choixVisible(d)) {
+    d.choix.forEach(([nom], k) => { const b = CHOIX_BOUTONS[k]; cadre(b.x, b.y + 4, b.w, b.h, 18, P.encre, null); cadre(b.x, b.y, b.w, b.h, 18, k ? P.lueur : P.miel, P.encre, 3.5); texte(nom, b.x + b.w / 2, b.y + 36, 20, P.encre, 'center'); });
+  } else if (!parle) { const b = y + Math.sin(t * 6) * 3, fx = gauche ? 782 : 728; remplir(ctx, lisse([[fx - 9, b + 98, 1], [fx + 9, b + 98, 1], [fx, b + 108, 1]]), P.canard); }
 }
 
 // ---------- Rendu ----------
@@ -358,6 +406,7 @@ function graine() {
 function altitude() { const m = Math.min(mondeDe(Math.floor(game.cam)), game.lunes); return m + Math.min(0.999, (game.cam - debutMonde(m)) / tailleMonde(m)); }
 function render() {
   view.begin(P.nuit);
+  if (game.epreuve) { dessinerJeu(ctx, game.epreuve, game.t); fx2d.draw(ctx); dessinerBravo(ctx, game.epreuve); ui.syncFlash(); return; }
   if (planche) { dessinerPlanche(); return; }
   const n = nbEtages(), sol = ecranY(0), o = juice.offset;
   D.ciel(ctx, W, H, altitude(), game.cam, game.t);
@@ -370,23 +419,35 @@ function render() {
   for (let i = bas; i < haut; i++) dessinerEtage(i);
   if (n && sol - 30 < H) coller(img('racines', D.imageRacines), 0, sol - 16);
   if (!n && game.dialogue && game.dialogue.i === game.dialogue.lignes.length - 1) graine();
-  if (!game.dialogue) boutonCime();
+  if (!game.dialogue && !game.veillee) boutonCime();
   for (let i = bas; i < haut; i++) dessinerObjets(i);
+  dessinerSurprises();
   dessinerDuo();
   if (game.adopte) dessinerLune();
   dessinerFilante();
   fx2d.draw(ctx);
   ctx.restore();
-  if (game.mode === 'jeu') dessinerHud();
+  if (game.veillee) dessinerVeillee(); else if (game.mode === 'jeu') dessinerHud();
   dessinerBandeau();
   dessinerDialogue();
   ui.syncFlash();
+}
+
+function dessinerVeillee() {
+  const v = game.veillee, a = clamp(v.t / 2, 0, 1), u = (v.t % 12) / 12;
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,14,44,0.5)'; ctx.fillRect(0, 0, W, H);
+  D.lune(ctx, 480, 120, 44 + Math.sin(v.t * 0.7) * 9, v.t, 1, monde(Math.max(0, game.lunes - 1)));
+  ctx.globalAlpha = a * Math.sin(u * Math.PI) ** 0.5; texte(motVeillee(v), 480, 226, 24, P.creme, 'center');
+  ctx.globalAlpha = a * 0.8; coller(imageEtoile(), 20, 18, 1.1); texte(nombre(game.lueurs), 54, 40, 20, P.miel);
+  cadre(REVEIL.x, REVEIL.y, REVEIL.w, REVEIL.h, 18, VOILE, null); texte('Se réveiller', REVEIL.x + 83, REVEIL.y + 32, 18, P.creme, 'center');
+  ctx.globalAlpha = 1;
 }
 
 // ---------- Lancement ----------
 liens.cacherEcran = () => ui.hide();
 liens.nouvelleSaison = () => cache.delete('cime');
 liens.carnet = carnet.ouvrir;
+liens.montrerCarte = (id) => carnet.montrerCarte(id, 'Quête accomplie !');
 liens.carteFin = () => {
   const h = Math.floor(game.duree / 3600), min = Math.max(1, Math.round((game.duree % 3600) / 60)), M = monde(game.lunes), k = game.lunes + 1;
   const duree = `${h ? `${h} h ` : ''}${min} min`;
@@ -429,8 +490,12 @@ const loop = startGame({
     loup: [Math.round(loup.x), Math.round(ecranY(pip.f))], pipoute: +pip.f.toFixed(2), prixCime: nbEtages() ? prixCime() : 0,
     force: game.force, poussieres: game.poussieres, voeux: game.voeux.map((v) => `${v.genre}${v.etage ?? ''} ${v.fait.toFixed(1)}/${v.but}`), filante: game.filante && [Math.round(game.filante.x), Math.round(game.filante.y)],
     rares: game.pieces.reduce((q, p) => q + p.objets.filter((o) => o.rare).length, 0), exauces: game.exauces ?? 0, oracle: game.oracle, cartes: nbCartes(), menu: game.menu,
+    tirages: game.tirages, faits: game.faits, choix: game.choix, souvenirs: game.souvenirs, promenade: game.promenade, maison: game.maison, bandeau: game.bandeau?.haut ?? null, repliques: game.dialogue?.lignes.length ?? 0,
+    porte: game.porte && [game.porte.x, Math.round(ecranY(pip.f)) - 45], visiteur: game.visiteur && [game.visiteur.x, Math.round(ecranY(pip.f)) - 50], choixPret: choixVisible(game.dialogue),
+    veillee: !!game.veillee, epreuve: game.epreuve && (params.test ? game.epreuve : game.epreuve.id),
   }),
   onPause(p) {
+    if (p && game.epreuve) { quitterJeu(); return; }
     if (game.mode !== 'jeu' || game.menu) return;
     loop.pause(p);
     if (p) { sauver(); ui.show({ title: 'Pause', button: 'Reprendre', onClick: () => { loop.pause(false); ui.hide(); } }); } else ui.hide();
@@ -444,5 +509,5 @@ if (!planche) {
     button: suite ? 'Continuer' : 'Commencer',
     onClick: commencer,
   });
-  if (params.test && params.get('screen') !== 'title') commencer();
+  if (params.test && params.get('screen') !== 'title') { commencer(); if (JEUX[params.get('jeu')]) lancerJeu(params.get('jeu')); if (params.get('veillee') !== null) veiller(); }
 }

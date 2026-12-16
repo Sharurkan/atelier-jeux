@@ -7,6 +7,7 @@ let serie = 0, serieT = 0; // les cueillettes rapprochées montent la gamme
 export const calmerSerie = (dt) => { serieT -= dt; };
 
 export const son = {
+  note(n) { const f = GAMME[Math.max(0, Math.min(GAMME.length - 1, n | 0))]; tone({ type: 'sine', freq: f, dur: 0.5, vol: 0.15, vary: 0 }); tone({ type: 'triangle', freq: f * 2, dur: 0.16, vol: 0.03, vary: 0 }); },
   cueille() {
     serie = serieT > 0 ? (serie + 1) % GAMME.length : 0;
     serieT = 0.7;
@@ -25,7 +26,7 @@ export const son = {
     tone({ type: 'sine', freq: 659, dur: 0.6, vol: 0.12, delay: 0.16 });
   },
   voix(qui) {
-    const f = { pipoute: 620, loup: 230, lune: 920, blanche: 780 }[qui];
+    const f = { pipoute: 620, loup: 230, lune: 920, blanche: 780 }[qui] ?? 700;
     tone({ type: qui === 'loup' ? 'triangle' : 'sine', freq: f, to: f * 1.12, dur: 0.07, vol: 0.08, vary: 0.12 });
   },
   filante: () => arpege([8, 7, 5, 7, 8], 0.07, { type: 'sine', dur: 0.4, vol: 0.07 }),

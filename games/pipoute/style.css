@@ -53,7 +53,10 @@
 .carnet .carte { background: none; padding: 0; border-radius: 10px; }
 .carnet .carte:disabled { background: none; }
 .carte canvas { display: block; width: 100%; aspect-ratio: 200 / 320; }
-.carte.cachee { opacity: 0.35; }
+.carte.cachee { position: relative; }
+.carte.cachee canvas { opacity: 0.3; }
+.quete { position: absolute; inset: 8px 5px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 700; line-height: 1.2; color: #2b1e3a; }
+.quete b { color: #07686a; font-size: 14px; }
 .tirage { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 3vh 4vw; background: radial-gradient(circle, rgba(62, 46, 110, 0.95), rgba(20, 16, 46, 0.97)); color: #fff3dc; }
 .tirage.cache { display: none; }
 .consigne { margin: 0; font-size: clamp(17px, 2.8vw, 26px); font-weight: 800; text-align: center; }
@@ -73,3 +76,16 @@
 .lecture-texte p { margin: 0 0 22px; font-size: clamp(17px, 2.6vw, 25px); line-height: 1.4; }
 .tirage .carnet-btn { font: inherit; font-weight: 800; font-size: 18px; border: 0; border-radius: 16px; min-height: 50px; padding: 8px 22px; background: #f7bb4f; color: #2b1e3a; cursor: pointer; }
 @media (max-aspect-ratio: 1/1) { .lecture { flex-direction: column; text-align: center; } .grande { height: min(50vh, 480px); } .dos canvas { height: 40vw; } }
+
+/* Petits jeux et maison */
+.choix-mode { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.cartons { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
+.cartons.petits { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.carnet .carton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 74px; padding: 8px; background: #fffaf0; border: 3px solid transparent; line-height: 1.15; text-align: center; }
+.carnet .carton span { font-size: 13px; font-weight: 600; }
+.carnet .carton em { font-size: 13px; font-style: normal; color: #07686a; }
+.carnet .carton.actif { border-color: #07686a; background: #d8f2e4; }
+.carnet .carton:disabled { background: #efe4d0; }
+.apercu { max-width: 100%; max-height: 62px; width: auto !important; height: auto !important; object-fit: contain; }
+.carton:disabled .apercu { opacity: 0.45; }
+.case .magie { opacity: 1; color: #a8f0d0; margin-top: 2px; }

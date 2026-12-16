@@ -1,6 +1,7 @@
 // Suite du décor : 8 pièces de plus, leurs objets, leurs aides, les habitants de la forêt.
 // Mêmes repères que decor.js (pièce : x réel - 100, y de 0 plafond à 174 sol ; objets et aides centrés).
 import { P, accessoires } from './personnages.js';
+import { dessinerBete, dessinerTete } from './betes.js';
 import { boite, pot, feuilles, etagere, halo, frimousse, image } from './decor.js';
 
 const { rond, lisse, peindre, remplir, ombrer, ligne, fiole, etoile } = accessoires;
@@ -97,15 +98,7 @@ export const AIDES_SUITE = [
   (c) => { halo(c, 34, 'rgba(255,243,220,0.7)'); peindre(c, lisse([[-26, -15, 1], [0, -12], [26, -15, 1], [23, 2], [26, 17, 1], [0, 14], [-26, 17, 1], [-23, 2]]), P.creme); for (const k of [-1, 1]) { ligne(c, [[k * 7 - 4, 0], [k * 7, 3], [k * 7 + 4, 0]], P.encre, 2.2); remplir(c, rond(k * 14, 5, 3, 2), P.rose); } ligne(c, [[-3, 6], [0, 8], [3, 6]], P.encre, 2); }, // oreiller
 ];
 
-// ---------- Habitants de la forêt (tête, rayon ~24) ----------
-const yeux = (c, y, e, r = 3.4) => { for (const k of [-1, 1]) { remplir(c, rond(k * e, y, r, r * 1.25), P.encre); remplir(c, rond(k * e - 1, y - 1.6, r * 0.38), '#ffffff'); c.globalAlpha = 0.7; remplir(c, rond(k * (e + 5), y + 7, 3.6, 2.2), P.rose); c.globalAlpha = 1; } };
-const nez = (c, y, k = P.encre) => { remplir(c, rond(0, y, 2.6, 1.9), k); ligne(c, [[-4, y + 4], [0, y + 6], [4, y + 4]], P.encre, 1.9); };
-const TETES = [
-  (c) => { for (const k of [-1, 1]) peindre(c, lisse([[k * 8, -14, 1], [k * 19, -28, 1], [k * 21, -8, 1]]), '#c9743c'); peindre(c, rond(0, 2, 22, 19), '#c9743c'); remplir(c, rond(0, 10, 12, 9), P.creme); yeux(c, 0, 9); nez(c, 8); }, // écureuil
-  (c) => { for (const k of [-1, 1]) { peindre(c, lisse([[k * 5, -15, 1], [k * 19, -27, 1], [k * 21, -6, 1]]), '#3c3650'); remplir(c, lisse([[k * 10, -15, 1], [k * 17, -22, 1], [k * 18, -9, 1]]), P.rose); } peindre(c, rond(0, 2, 22, 18), '#3c3650'); for (const k of [-1, 1]) { remplir(c, rond(k * 9, 0, 5.2, 6), P.miel); remplir(c, rond(k * 9, 0, 1.9, 4.8), P.encre); } remplir(c, rond(0, 8, 2.6, 1.9), P.rose); ligne(c, [[-4, 12], [0, 14], [4, 12]], P.creme, 1.7); for (const k of [-1, 1]) ligne(c, [[k * 14, 9], [k * 25, 7]], P.creme, 1.5); }, // chat noir
-  (c) => { for (const k of [-1, 1]) peindre(c, rond(k * 11, -14, 9), '#7cc07a'); peindre(c, rond(0, 3, 23, 17), '#7cc07a'); for (const k of [-1, 1]) { remplir(c, rond(k * 11, -14, 5.4), '#ffffff'); remplir(c, rond(k * 10, -14, 3, 3.8), P.encre); remplir(c, rond(k * 16, 7, 3.8, 2.3), P.rose); } ligne(c, [[-11, 7], [0, 13], [11, 7]], P.encre, 2.4); }, // grenouille
-  (c) => { const p = []; for (let i = 0; i <= 22; i++) { const a = Math.PI * (0.92 + (i / 22) * 1.16), r = i % 2 ? 22 : 29; p.push([Math.cos(a) * r, Math.sin(a) * r + 3, 1]); } peindre(c, lisse([...p, [17, 18], [-17, 18]]), P.boisFonce); peindre(c, lisse([[-17, -2], [0, -9], [17, -2], [16, 14], [0, 20], [-16, 14]]), '#e8c49a'); yeux(c, 3, 8); nez(c, 10); }, // hérisson
-  (c) => { for (const k of [-1, 1]) { peindre(c, rond(k * 9, -20, 6, 15, k * 0.16), '#fffaf0'); remplir(c, rond(k * 9, -19, 2.8, 10, k * 0.16), P.rose); } peindre(c, rond(0, 4, 21, 18), '#fffaf0'); yeux(c, 2, 9); nez(c, 10, P.rose); }, // lapin
-  (c) => { for (const k of [-1, 1]) peindre(c, lisse([[k * 6, -16, 1], [k * 19, -25, 1], [k * 20, -8, 1]]), '#9a7cb0'); peindre(c, rond(0, 2, 22, 20), '#9a7cb0'); for (const k of [-1, 1]) { peindre(c, rond(k * 8.5, 0, 9), P.creme, P.encre, 2.2); remplir(c, rond(k * 7.5, 0, 4, 4.8), P.encre); remplir(c, rond(k * 7.5 - 1.2, -1.8, 1.4), '#ffffff'); } peindre(c, lisse([[-4, 7, 1], [4, 7, 1], [0, 14, 1]]), P.miel, P.encre, 2); }, // chouette
-];
-export const imageTete = (i) => image(64, 64, (c) => { c.translate(32, 35); TETES[i](c); }, 2);
+// ---------- Habitants de la forêt (dessins dans betes.js) ----------
+export const imageTete = (i) => image(64, 64, (c) => { c.translate(34, 37); c.scale(0.92, 0.92); dessinerTete(c, i); }, 2.5);
+/** En entier. Pieds en (58, 106). */
+export const imageHabitant = (i) => image(116, 112, (c) => { c.translate(58, 106); dessinerBete(c, i); }, 3);
