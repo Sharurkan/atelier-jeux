@@ -1,5 +1,7 @@
 // Tout ce qui surprend : quêtes des cartes, visiteurs, choix de l'histoire, promenades du loup. Données et textes.
 // Habitants : 0 Noisette (écureuil), 1 Ronron (chat), 2 Ploc (grenouille), 3 Piquette (hérisson), 4 Coton (lapin), 5 Hulotte (chouette)
+import { sorte } from './economie.js';
+import { CHOIX_MER } from './mer.js';
 import { QUETES_NOEL } from './noel.js';
 
 /** Une carte d'oracle contre une petite quête. cle : compteur dans game.faits. jeu : petit jeu à ouvrir. */
@@ -35,7 +37,9 @@ export const QUETES = {
 // q : question. a et b : [libellé, réponse, habitant]
 /** Dit par l'ami installé quand la lune de son monde arrive à la maison. */
 export const ACCUEILS = ['J\'ai gardé des noisettes pour tout le monde !', 'Bienvenue. Le coussin est à moi.', 'On va s\'éclater ! Enfin, s\'éclabousser.', 'Je fais des câlins. Du bout des pattes.', 'J\'ai préparé le thé, pour une fois à l\'heure !', 'Je veillerai sur elle toute la nuit.'];
-export const CHOIX = [null,
+/** Le choix du monde m. */
+export const choixDe = (m) => { const s = sorte(m); return s === 'mer' ? CHOIX_MER : CHOIX[s]; };
+const CHOIX = [null,
   { q: ['loup', 'Il y a deux gourmands devant la cuisine. Qui est-ce qu\'on garde ?'], a: ['Noisette', ['loup', 'Elle a déjà fait des réserves pour trois hivers.'], 0], b: ['Coton', ['loup', 'Il promet de ne manger que les miettes. Les grosses miettes.'], 4] },
   { q: ['pipoute', 'Quelqu\'un de timide attend derrière la porte. On ouvre comment ?'], a: ['Tout doucement', ['pipoute', 'C\'est Piquette. Elle a apporté sa propre couverture.'], 3], b: ['En chantant', ['pipoute', 'C\'est Coton ! Il chantait déjà le refrain.'], 4] },
   { q: ['loup', 'Deux voyageurs ont froid. Qui prend la place près du feu ?'], a: ['Hulotte', ['loup', 'Elle racontera des histoires toute la nuit.'], 5], b: ['Ploc', ['loup', 'Une grenouille dans la neige ! Vite, une écharpe.'], 2] },

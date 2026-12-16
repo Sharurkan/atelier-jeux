@@ -122,6 +122,13 @@
   .invitation em { display: none; }
 }
 
+/* Le mot d'une mise à jour */
+.invitation .maj-mot { font-size: clamp(20px, 3.2vw, 28px); font-weight: 800; line-height: 1.25; color: #b8303c; text-wrap: balance; }
+.maj em { justify-self: end; font-size: 17px; font-weight: 700; color: #07686a; }
+@media (max-height: 460px) { .invitation .maj-mot { font-size: 18px; } }
+
+.carnet .surprise { background: #f28a9b; margin-right: 12px; }
+
 /* Mots doux et coffre à souvenirs */
 .motdoux { display: grid; justify-items: center; gap: 2vh; max-width: 620px; }
 .mot-image { height: min(30vh, 190px) !important; width: auto !important; position: relative; z-index: 1; margin-bottom: -5vh; animation: mot-arrive 0.8s cubic-bezier(0.3, 1.5, 0.5, 1); }

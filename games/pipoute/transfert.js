@@ -21,7 +21,7 @@ const etagesOk = (v) => Array.isArray(v) && v.length < 5000 && v.every((e) => ob
 const noelOk = (w) => w === null || (objet(w) && nombre(w.lueurs) && entier(w.lunes) && etagesOk(w.etages) && w.etages.length <= 24 && Array.isArray(w.voeux) && objet(w.choix) && nombre(w.duree) && objet(w.decos) && entier(w.annee) && typeof w.fini === 'boolean' && nombre(w.date));
 // Ce qu'une partie peut contenir. Le reste est ignoré.
 const FORME = {
-  v: entier, lueurs: nombre, lunes: entier, duree: nombre, poussieres: nombre, exauces: entier, tirages: entier, promenade: nombre, date: nombre,
+  mer: entier, v: entier, lueurs: nombre, lunes: entier, duree: nombre, poussieres: nombre, exauces: entier, tirages: entier, promenade: nombre, date: nombre,
   etages: etagesOk, noel: noelOk, la: (v) => typeof v === 'boolean', depart: nombre,
   ciel: objet, album: objet, faits: objet, recettes: objet, choix: objet, vus: objet, maison: (v) => objet(v) && objet(v.achats) && objet(v.pieces) && entier(v.robe) && entier(v.cape),
   voeux: Array.isArray, oracle: Array.isArray, souvenirs: Array.isArray, mots: (v) => Array.isArray(v) && v.every(entier), corse: (v) => typeof v === 'boolean', vitrail: (v) => v === null || Array.isArray(v),

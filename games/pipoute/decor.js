@@ -2,9 +2,10 @@
 // Pièces, sol, feuillage et objets sont peints une fois dans des images, puis copiés.
 import { createRng } from '@kit/index.js';
 import { P, accessoires } from './personnages.js';
-import { etage, tailleMonde, evenement } from './economie.js';
+import { etage, tailleMonde, evenement, voyage, TYPE_MER } from './economie.js';
 import { monde, mondeIci } from './mondes.js';
 import { MURS_SUITE, MEUBLES_SUITE, OBJETS_SUITE, AIDES_SUITE } from './decor-suite.js';
+import { OBJETS_MER, AIDES_MER, peindrePiece } from './mer-decor.js';
 import { MURS_NOEL, MEUBLES_NOEL, OBJETS_NOEL, AIDES_NOEL, habillerPiece, neigeCime, teinteNoel } from './noel-decor.js';
 
 const { rond, lisse, peindre, remplir, ombrer, ligne, champignon, fiole, etoile, panier } = accessoires;
@@ -36,6 +37,7 @@ const DECOS = {
   bonnet: (c) => { peindre(c, lisse([[-66, -72, 1], [-30, -128], [34, -146], [72, -112, 1], [50, -108], [66, -72, 1], [0, -92]]), P.canard, P.encre, 5); peindre(c, rond(74, -108, 14), P.creme, P.encre, 5); peindre(c, lisse([[-70, -66], [0, -90], [70, -66], [66, -54], [0, -76], [-66, -54]]), P.creme, P.encre, 5); },
   couronne: (c) => { peindre(c, lisse([[-38, -86, 1], [-46, -128, 1], [-20, -108, 1], [0, -138, 1], [20, -108, 1], [46, -128, 1], [38, -86, 1], [0, -94]]), P.miel, P.encre, 5); for (const x of [-22, 0, 22]) remplir(c, rond(x, -101, 5), P.rose); },
   etoile: (c) => { etoile(c, 56, -78, 24, P.miel, 0.3, 5); },
+  coquillage: (c) => { c.save(); c.translate(50, -80); c.rotate(0.4); ombrer(c, lisse([[0, 22, 1], [-30, 6], [-26, -18], [0, -30], [26, -18], [30, 6]]), P.lueur, () => { for (const a of [-18, -9, 0, 9, 18]) ligne(c, [[a * 0.3, 22], [a * 1.3, -30]], '#58b89c', 4); }); c.restore(); for (const [x, y, r] of [[-88, -70, 12], [-70, -100, 8], [-104, -44, 7]]) peindre(c, rond(x, y, r), 'rgba(230,252,255,0.6)', '#ffffff', 3.5); },
   halo: (c) => { c.lineWidth = 5; c.strokeStyle = '#d6b0f0'; c.stroke(rond(0, 0, 100)); },
 };
 /** style : le monde de la lune ({ lune: [couleur, cratères], deco }). */
@@ -81,7 +83,7 @@ const ASTRES = (() => { const r = createRng(11); return Array.from({ length: 110
 function etapes(pos) {
   const C = evenement.noel ? mondeIci(0).cieux : CIELS;
   if (pos < 1) { let i = 0; while (i < C.length - 2 && pos > C[i + 1][0]) i++; return [C[i], C[i + 1]]; }
-  const m = Math.floor(pos), avant = m === 1 ? CIELS.at(-1) : [m, ...monde(m - 1).ciel];
+  const m = Math.floor(pos), p = m - 1 === voyage.mer ? m - 2 : m - 1, avant = m === 1 ? CIELS.at(-1) : [m, ...monde(p).ciel]; // le ciel ne passe pas par la mer
   const ici = monde(m).ciel;
   return pos < m + 0.12 ? [[m, ...avant.slice(1)], [m + 0.12, ...ici]] : [[m + 0.12, ...ici], [m + 1, ...ici]];
 }
@@ -253,7 +255,9 @@ const MEUBLES = [
 const rvb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 /** i : numéro de l'étage, aussi haut qu'on veut. */
 export const imagePiece = (i) => image(760, ET, (c) => {
-  const { type, monde: m, rang } = etage(i), M = mondeIci(m), part = rang / tailleMonde(m);
+  const { type, monde: m, rang } = etage(i);
+  if (type >= TYPE_MER) { peindrePiece(c, type - TYPE_MER, rang); return; }
+  const M = mondeIci(m), part = rang / tailleMonde(m);
   // Au-delà du 2e monde, les pièces reviennent avec la lumière du monde où l'on est.
   const [a, b] = M.noel ? MURS[type].map((k) => mix(rvb(k), rvb(teinteNoel(rang)), rang < 8 ? 0 : 0.32)) : m < 2 ? MURS[type] : MURS[type].map((k, j) => mix(rvb(k), rvb(M.mur).map((v) => v * (j ? 0.72 : 1)), 0.5));
   const g = c.createLinearGradient(0, 0, 0, HAUT);
@@ -305,7 +309,7 @@ const OBJETS = {
   nuage: (c) => { halo(c, 30, 'rgba(255,255,255,0.8)'); const q = [[-11, 4, 9], [0, -4, 12], [11, 4, 9], [0, 6, 9]]; for (const [x, y, r] of q) peindre(c, rond(x, y, r), null, P.encre, 5); for (const [x, y, r] of q) remplir(c, rond(x, y, r), '#ffffff'); for (const k of [-1, 1]) { remplir(c, rond(k * 4, 1, 1.6, 2.2), P.encre); remplir(c, rond(k * 8, 5, 2.6, 1.6), P.rose); } },
   etoile: (c) => { halo(c, 32, 'rgba(255,225,120,0.95)'); etoile(c, 0, 0, 15, P.miel, 0.15); remplir(c, rond(-4, 0, 1.6, 2.2), P.encre); remplir(c, rond(4, 0, 1.6, 2.2), P.encre); },
   poussiere: (c) => { halo(c, 32, 'rgba(255,243,220,1)'); peindre(c, lisse([[0, -17, 1], [5, -5], [14, 0, 1], [5, 5], [0, 17, 1], [-5, 5], [-14, 0, 1], [-5, -5]]), '#fffaf0'); remplir(c, rond(0, 0, 4), P.canardPale); },
-  ...OBJETS_SUITE, ...OBJETS_NOEL,
+  ...OBJETS_SUITE, ...OBJETS_NOEL, ...OBJETS_MER,
 };
 /** rare : 0 normal, 1 argenté, 2 doré, 3 arc-en-ciel. */
 export const imageObjet = (nom, rare = 0) => image(68, 68, (c) => {
@@ -337,7 +341,7 @@ const AIDES = [
   (c) => { ligne(c, [[0, -4], [0, 22], [5, 25], [9, 21]], P.encre, 7); ligne(c, [[0, -4], [0, 22], [5, 25], [9, 21]], P.bois, 3); ombrer(c, lisse([[-24, 2, 1], [-18, -16], [0, -24], [18, -16], [24, 2, 1], [12, -2], [0, 2, 1], [-12, -2]]), P.rose, () => { remplir(c, rond(0, -8, 7, 20), P.creme); }); frimousse(c, 0, -10, 0.9); },
   (c) => { c.rotate(-0.4); boite(c, -20, -9, 26, 18, 4, P.canard); boite(c, 4, -12, 16, 24, 4, P.miel); boite(c, -27, -6, 8, 12, 3, P.mielFonce); frimousse(c, -7, -1, 0.85); },
   (c) => { halo(c, 30, 'rgba(255,255,255,0.6)'); c.rotate(0.5); ombrer(c, lisse([[0, 26, 1], [-11, 8], [-10, -12], [2, -28, 1], [11, -10], [10, 8]]), '#fffaf0', () => ligne(c, [[0, 26], [1, 0], [2, -24]], P.argentFonce, 2)); frimousse(c, 0, -2, 0.9); },
-  ...AIDES_SUITE, ...AIDES_NOEL,
+  ...AIDES_SUITE, ...AIDES_NOEL, ...AIDES_MER,
 ];
 /** type : sorte de pièce. */
 export const imageAide = (i) => image(76, 76, (c) => { c.translate(38, 38); AIDES[i](c); }, 2.5);

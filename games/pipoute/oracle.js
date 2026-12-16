@@ -1,9 +1,10 @@
-// L'oracle de Pipoute : 44 cartes à réunir tout au long du voyage. Textes et dessins.
-// 14 cartes de lune (une par sœur décrochée) + 30 cartes tirées grâce aux vœux exaucés.
+// L'oracle de Pipoute : 45 cartes à réunir tout au long du voyage. Textes et dessins.
+// 15 cartes de lune (une par sœur décrochée) + 30 cartes tirées grâce aux vœux exaucés.
 import { P, dessinerPipoute, dessinerLoup, accessoires } from './personnages.js';
 import { image, lune, halo } from './decor.js';
 import { CARTES_BETES, dessinerRenne } from './betes.js';
-import { monde, NB_SOEURS } from './mondes.js';
+import { soeur, NB_SOEURS } from './mondes.js';
+import { MESSAGE_MER } from './mer.js';
 import { TENUE_NOEL, habiller } from './maison.js';
 import { sapinDecore, bonhommeNeige, bonhommeEpice, chaussette, cadeau, canne, dessinerPereNoel, OBJETS_NOEL } from './noel-decor.js';
 
@@ -101,11 +102,12 @@ const CARTES_TIREES = [
 ];
 const MESSAGES_LUNES = ['Avance d\'un pas, la lumière suivra. Elle t\'a toujours suivie.', 'Accorde-toi une douceur. Le reste peut attendre le dessert.', 'Les mots tout bas comptent autant que les autres. Dis-les.', 'Demande un câlin. Personne ne devine qu\'on a froid.', 'Tu n\'as pas besoin de briller pour qu\'on t\'aime.', 'Chante, même faux. Quelqu\'un fredonne déjà avec toi.', 'Dormir, c\'est aussi avancer. Repose-toi sans t\'excuser.', 'Fais une petite bêtise aujourd\'hui. Une gentille.', 'Change la dernière phrase de l\'histoire que tu te racontes.', 'Entre dans la ronde. Tes pas n\'ont pas à être parfaits.', 'Tu as le droit de râler. Reste juste à portée de bras.', 'Ton brouillon est déjà beau. Montre-le.', 'C\'est dans ta nuit que les étoiles se voient le mieux.', 'Ce que tu cherches te cherche aussi.'];
 
+const ORDRE_LUNES = MESSAGES_LUNES.map((t, m) => [m, t]); ORDRE_LUNES.splice(4, 0, ['mer', MESSAGE_MER]);
 export const CARTES = [
   ...CARTES_TIREES.map(([id, nom, message, fond, dessin, famille]) => ({ id, nom, message, fond, dessin, groupe: famille ? 'La famille' : 'La magie et la forêt' })),
-  ...MESSAGES_LUNES.map((message, m) => ({ id: `lune${m}`, nom: m ? monde(m).nom : 'Blanche', message, monde: m, groupe: 'Les quatorze lunes', fond: null, dessin: (c) => { for (const [x, y, q] of [[-52, -70, 6], [50, -60, 5], [-56, 52, 5], [54, 62, 7], [-30, 80, 4], [26, -84, 4]]) etoile(c, x, y, q, P.miel, 0.2, 0); lune(c, 0, 6, 50, 1, 1, monde(m)); } })),
+  ...ORDRE_LUNES.map(([m, message]) => ({ id: `lune${m}`, nom: soeur(m).nom, message, monde: m, groupe: 'Les quinze lunes', fond: null, dessin: (c) => { for (const [x, y, q] of [[-52, -70, 6], [50, -60, 5], [-56, 52, 5], [54, 62, 7], [-30, 80, 4], [26, -84, 4]]) etoile(c, x, y, q, P.miel, 0.2, 0); lune(c, 0, 6, 50, 1, 1, soeur(m)); } })),
 ];
-// Les cartes de Noël : en plus, sans compter dans les 44. Une petite quête chacune (QUETES_NOEL).
+// Les cartes de Noël : en plus, sans compter dans les 45. Une petite quête chacune (QUETES_NOEL).
 const fete = (f) => (c) => habiller(TENUE_NOEL, () => f(c));
 const flocons = (c) => { for (const [x, y, q] of [[-56, -70, 3], [48, -84, 4], [-30, -92, 2.4], [62, -22, 3], [-62, 4, 2.6], [22, -60, 2.2], [58, 44, 2.4]]) remplir(c, rond(x, y, q), '#ffffff'); };
 const sol = (c) => remplir(c, rond(0, 108, 120, 40), '#eef5fa');
@@ -125,7 +127,7 @@ export const CARTES_NOEL = [
 ].map(([id, nom, message, fond, dessin]) => ({ id, nom, message, fond, dessin, groupe: 'Noël' }));
 export const parId = new Map([...CARTES, ...CARTES_NOEL].map((k) => [k.id, k]));
 export const TIREES = CARTES.filter((k) => k.monde === undefined).map((k) => k.id);
-if (MESSAGES_LUNES.length !== NB_SOEURS) throw new Error('Une carte par lune');
+if (ORDRE_LUNES.length !== NB_SOEURS) throw new Error('Une carte par lune');
 
 // Rendez-vous fixes : la famille apparaît à ces tirages-là, La Promesse ferme la marche.
 export const RENDEZ_VOUS = { 1: 'pipoute', 3: 'loup', 5: 'harry', 6: 'viggo', 14: 'freres', [TIREES.length]: 'promesse' };
@@ -144,7 +146,7 @@ export function carteSuivante(k, acquises, rng) {
 const ARCHE = () => { const p = new Path2D(); p.moveTo(22, 252); p.lineTo(22, 96); p.bezierCurveTo(22, 46, 62, 30, 100, 24); p.bezierCurveTo(138, 30, 178, 46, 178, 96); p.lineTo(178, 252); p.closePath(); return p; };
 function fondCarte(c, k) { const p = new Path2D(); p.roundRect(2, 2, 196, 316, 18); c.fillStyle = k; c.fill(p); c.lineWidth = 4; c.strokeStyle = P.encre; c.stroke(p); const q = new Path2D(); q.roundRect(9, 9, 182, 302, 12); c.lineWidth = 2.5; c.strokeStyle = OR; c.stroke(q); }
 export const imageCarte = (id) => image(200, 320, (c) => {
-  const k = parId.get(id), [haut, bas] = k.fond ?? [monde(k.monde).ciel[2], monde(k.monde).ciel[0]].map((v) => `rgb(${v})`), a = ARCHE();
+  const k = parId.get(id), [haut, bas] = k.fond ?? [soeur(k.monde).ciel[2], soeur(k.monde).ciel[0]].map((v) => `rgb(${v})`), a = ARCHE();
   fondCarte(c, P.canardFonce);
   for (const [x, y, q] of [[28, 30, 6], [172, 30, 6]]) etoile(c, x, y, q, OR, 0, 0);
   c.save(); c.clip(a);

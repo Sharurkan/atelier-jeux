@@ -2,14 +2,14 @@
 import { fxRng } from '@kit/index.js';
 import * as D from './decor.js';
 import { imageTete } from './decor-suite.js';
-import { ECO, ECO_NOEL, PIECES, PIECES_NOEL, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
+import { ECO, ECO_NOEL, PIECES, PIECES_NOEL, PIECES_MER, TYPE_MER, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
 import { monde, NB_SOEURS } from './mondes.js';
-import { game, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, nbTirees, nbCartesNoel, lunesEnTout, etagesArbre, noelVisible, tenueNoelOuverte, aCarte, tiragePret, voeuxRestants, tirerCarte,
-  lancerJeu, partirEnPromenade, veiller, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
+import { game, ici, merVue, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, nbTirees, nbCartesNoel, lunesEnTout, etagesArbre, noelVisible, tenueNoelOuverte, aCarte, tiragePret, voeuxRestants, tirerCarte,
+  lancerJeu, jeuSurprise, partirEnPromenade, veiller, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
 import { JEUX, ENERGIES, RECETTES } from './jeux.js';
 import { QUETES, PROMENADES } from './aventures.js';
 import { regleDe } from './regles.js';
-import { MOTS, imageDoree, imageEnveloppe, imageCoffre } from './motsdoux.js';
+import { MOTS, MISE_A_JOUR, imageMiseAJour, imageDoree, imageEnveloppe, imageCoffre } from './motsdoux.js';
 import { exporter, lire, resume, quand, remplacer, partieIci, partieAvant } from './transfert.js';
 import meta from './game.json';
 import { PLACES, DECOS, ROBES, CAPES, habiller, imageDeco } from './maison.js';
@@ -94,6 +94,7 @@ const PAGES = {
   jeux() {
     corps.append(el('p', 'carnet-note', 'Tout est facultatif, sans chrono. Tu peux sortir quand tu veux.'));
     const mode = el('div', 'choix-mode');
+    mode.append(simple('Surprends-moi', () => { fermer(); jeuSurprise(); }, 'surprise'));
     for (const [v, nom] of [[false, 'Doux'], [true, 'Plus corsé (récompense double)']]) mode.append(bouton(nom, () => { game.corse = v; }, game.corse === v ? '' : 'discret'));
     corps.append(mode);
     ENERGIES.forEach((nom, e) => {
@@ -111,7 +112,7 @@ const PAGES = {
     if (n) corps.append(el('h3', 'carnet-titre', `Grimoire de recettes : ${n} sur ${RECETTES.length}`), el('p', 'carnet-note', Object.keys(game.recettes).map((k) => RECETTES[k]).join(', ')));
   },
   maison() {
-    const i = Math.min(focus(), nbEtages() - 1);
+    const i = ici() < 0 ? nbEtages() - 1 : ici();
     const tete = el('div', 'carnet-ligne'), t = el('div', 'carnet-texte');
     t.append(el('b', '', `Étage ${i + 1} : décore-le à ton goût`), el('span', '', 'Une décoration achetée sert à tous les étages.'));
     tete.append(t, bouton('Mettre partout', () => decorerPartout(i), 'discret'));
@@ -158,7 +159,7 @@ const PAGES = {
     if (tiragePret()) tete.append(bouton('Tirer une carte', () => tirage(), 'appel'));
     else if (n) tete.append(bouton('Poser une question', () => question(), 'discret'));
     corps.append(tete);
-    const groupes = ['La famille', 'La magie et la forêt', 'Les quatorze lunes'];
+    const groupes = ['La famille', 'La magie et la forêt', 'Les quinze lunes'];
     if (noelVisible()) groupes.splice(game.noel ? 0 : 3, 0, 'Noël'); // ses cartes d'abord quand on y est
     for (const groupe of groupes) {
       corps.append(el('h3', 'carnet-titre', groupe === 'Noël' ? `Noël : ${nbCartesNoel()} cartes sur ${CARTES_NOEL.length}` : groupe));
@@ -194,10 +195,11 @@ const PAGES = {
   album() {
     const n = casesAlbum(), listes = [[PIECES, 0]];
     if (noelVisible()) listes.splice(game.noel ? 0 : 1, 0, [PIECES_NOEL, PIECES.length]);
+    if (merVue()) listes.push([PIECES_MER, TYPE_MER]);
     corps.append(el('p', 'carnet-note', `${n} trésor${n > 1 ? 's' : ''} sur ${listes.reduce((s, [l]) => s + l.length * 4, 0)}. Chaque trésor : ${game.noel ? 'les récoltes de l\'arbre de lune' : 'toutes les récoltes'} +${Math.round(ECO.album * 100)} %. Les rares brillent et t'attendent : cueille-les au doigt.`));
     for (const [liste, base] of listes) {
     const g = el('div', 'album');
-    if (listes.length > 1) corps.append(el('h3', 'carnet-titre', base ? 'Trésors de Noël' : 'Trésors de l\'arbre'));
+    if (listes.length > 1) corps.append(el('h3', 'carnet-titre', base === TYPE_MER ? 'Trésors de la mer' : base ? 'Trésors de Noël' : 'Trésors de l\'arbre'));
     liste.forEach((p, rang) => {
       const type = base + rang;
       for (let k = 0; k < 4; k++) {
@@ -242,7 +244,7 @@ const PAGES = {
       const M = monde(m), ok = m < n, c = el('div', `case ${ok ? '' : 'vide'}`);
       if (m <= n) c.append(dessin(D.image(90, 90, (x) => D.lune(x, 45, 45, 24, 1, 1, M)), 76));
       else c.append(el('b', 'mystere', '☾'));
-      c.append(el('span', '', m <= n ? M.nom : '???'), el('em', '', ok ? (M.qualite ?? 'la grande sœur') : m === n ? `étage ${debutMonde(m + 1)}` : ''));
+      c.append(el('span', '', m <= n ? M.nom : '???'), el('em', '', ok ? (M.qualite ?? 'la grande sœur') : m === n ? (M.mer ? 'au fond du lac' : `étage ${debutMonde(m + 1)}`) : ''));
       if (m && m <= n) c.append(el('em', 'magie', regleDe(m).nom));
       g.append(c);
     }
@@ -296,6 +298,14 @@ export function montrerMot(k, de, nouveau = false) {
   scene.classList.remove('cache');
 }
 /** La fenêtre qui s'ouvre une fois par Noël. im : une image, repondre(oui). */
+export function miseAJour(lu) {
+  game.menu = true;
+  const b = el('div', 'invitation maj'), im = imageMiseAJour().c;
+  im.setAttribute('role', 'img'); im.setAttribute('aria-label', 'Pipoute et Pipou, entourés de cœurs');
+  b.append(im, el('p', 'maj-mot', MISE_A_JOUR.texte), el('em', '', 'Ton loup'), simple('Découvrir', () => { quitter(); lu(); }, 'fete'));
+  scene.replaceChildren(b);
+  scene.classList.remove('cache');
+}
 export function inviter(im, repondre) {
   game.menu = true;
   const b = el('div', 'invitation'), rang = el('div', 'choix-mode');

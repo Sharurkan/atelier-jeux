@@ -3,17 +3,19 @@ import { input, juice, fx2d, rng, fxRng, params, store, clamp, damp, lerp, toggl
 import { P } from './personnages.js';
 import { ET, GAUCHE, DROITE } from './decor.js';
 import {
-  ECO, PIECES, piece as pieceDe, evenement, ECO_NOEL, HABITANTS, CONSTELLATIONS, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prixLune, prochainPalier, gainObjet, periodeAide, recolteAide, parSeconde,
+  ECO, PIECES, piece as pieceDe, evenement, ECO_NOEL, HABITANTS, CONSTELLATIONS, etage, voyage, rangDe, placerMer, TYPE_MER, debutMonde, tailleMonde, mondeDe, prixNiveau, prixNiveaux, niveauPossible, prixLune, prochainPalier, gainObjet, periodeAide, recolteAide, parSeconde,
   nouvelEtage, prixConstellation, creerVoeu, nombre,
 } from './economie.js';
 import { PROLOGUE, CHAPITRES, RENCONTRE, EPILOGUE, CALINS } from './histoire.js';
 import { monde, saison, retour, QUETE, RETOUR, FAMILLE, MERCIS, NB_SOEURS } from './mondes.js';
 import { TIREES, voeuxPourTirage, carteSuivante } from './oracle.js';
-import { QUETES, CHOIX, ACCUEILS, VISITEURS, PROMENADES, TITRES_BRAVO, VEILLEE } from './aventures.js';
+import { GLISSADE } from './mer.js';
+import { QUETES, choixDe, ACCUEILS, VISITEURS, PROMENADES, TITRES_BRAVO, VEILLEE } from './aventures.js';
 import { JEUX, SORTIE, INDICE, ENCORE, RETOUR as RETOUR_JEU } from './jeux.js';
 import { regleDe, memoire, naitre, prendre, majRegle } from './regles.js';
 import { DECOS, ROBES, CAPES } from './maison.js';
-import { MOTS } from './motsdoux.js';
+import { DUREE_PET } from './pets.js';
+import { MOTS, MISE_A_JOUR } from './motsdoux.js';
 import { saisonNoel, anneeNoel, REGLE_NOEL, PROLOGUE_NOEL, CHAPITRES_NOEL, RENCONTRE_NOEL, FIN_NOEL } from './noel.js';
 import { son, berceuse, calmerSerie } from './sons.js';
 
@@ -31,7 +33,11 @@ export const TUNING = {
   rayonFilante: 62,       // une étoile filante s'attrape de loin
   dureeFilante: 5.5,
   pluie: [8, 0.1, 18],    // pluie d'objets : durée, intervalle, nombre max
-  surprise: [70, 120],    // secondes entre deux surprises (porte mystère ou visiteur)
+  porte: [35, 60],        // secondes entre deux portes mystère
+  surprise: [90, 150],    // secondes entre deux visiteurs
+  memoirePortes: 12,      // une porte ne redonne pas les N derniers petits jeux
+  prout: [0.11, 0.4],     // en balai : un nuage et un bruit toutes les N secondes
+  plainte: [2.6, 25],     // « ça pue » : durée de la bulle, repos avant la suivante
   promenade: 90,          // durée d'une promenade du loup
   doree: [240, 420],      // secondes entre deux étoiles dorées tant qu'il reste un mot doux à trouver
   doreeApres: [600, 900], // ensuite : elles redonnent un mot déjà lu
@@ -71,12 +77,13 @@ export const game = {
   merci: null,            // { qui, texte, prix, t }
   menu: false,            // carnet ouvert
   epreuve: null,          // petit jeu en cours { id, s, gain, finT }
-  porte: null, visiteur: null, surprise: 45, // surprises : elles attendent, sans limite de temps
+  porte: null, visiteur: null, surprise: 70, prochainePorte: 25, // surprises : elles attendent, sans limite de temps
   cartes: [],             // cartes d'oracle gagnées, à montrer dès que c'est calme
   veillee: null,          // { t, mot, f }
   // Sauvegardé aussi :
   tirages: 0, faits: {}, recettes: {}, choix: {}, souvenirs: [], promenade: 0, corse: false, vitrail: null, vus: {},
   maison: { achats: {}, pieces: {}, robe: 0, cape: 0 },
+  pets: [], plainte: 0,   // petits prouts du balai, en étages ; bulle de Pipou, en secondes
   mots: [], doree: null, prochaineDoree: 120, enveloppe: false, // mots doux trouvés, étoile dorée { i, x, y, t }
   noel: false, fini: false, // dans le monde de Noël ? Père Noël rejoint ?
   portail: null,          // { t, fait } : passage d'un monde à l'autre
@@ -94,8 +101,47 @@ export const noelVisible = () => saisonEnCours || game.noel || game.oracle.some(
 export const pip = { x: 230, f: 0, but: 230, vers: 1, marche: false, geste: 0, pose: 'panier' };
 export const loup = { x: 335, vers: 1, marche: false, attente: 1, saut: 0, cible: null };
 export const nbEtages = () => game.etages.length;
-export const focus = () => clamp(Math.round(game.cam), 0, nbEtages());
-export const ecranY = (f) => SOL_ECRAN + (game.cam - f) * ET; // y écran du sol de l'étage f
+// ---------- Hauteurs : l'arbre monte, la mer descend ----------
+// Un étage a un numéro (l'ordre d'achat, celui des prix) et une hauteur (sa place). Les étages de la mer sont à -1, -2… sous les racines.
+// game.cam, game.camCible, pip.f et focus() sont des hauteurs. ici() donne le numéro de l'étage regardé, ou -1.
+const debMer = () => debutMonde(voyage.mer), nMer = () => tailleMonde(voyage.mer);
+/** En train de descendre vers la lune de mer ? */
+export const enMer = () => !game.noel && game.lunes === voyage.mer;
+export const merOuverte = () => !game.noel && game.lunes >= voyage.mer;
+export const merVue = () => lunesEnTout() >= voyage.mer;
+export function hauteur(i) {
+  if (game.noel || i < debMer()) return i;
+  return i < debMer() + nMer() ? debMer() - 1 - i : i - nMer();
+}
+/** Où pousse le prochain étage (ou bien où attend la lune). */
+export const hCime = () => (enMer() ? debMer() - 1 - nbEtages() : !game.noel && game.lunes > voyage.mer ? nbEtages() - nMer() : nbEtages());
+export const hHaut = () => (enMer() ? debMer() : hCime());
+export const hBas = () => (!merOuverte() ? 0 : enMer() ? hCime() : -nMer());
+export function etageA(h) {
+  if (h < 0 && !merOuverte()) return -1;
+  const i = h < 0 ? debMer() - 1 - h : game.noel || h < debMer() ? h : h + nMer();
+  return i < nbEtages() ? i : -1;
+}
+// Entre l'arbre et le lac, un peu d'air ; entre le dernier étage sous l'eau et le fond, de la place pour la lune.
+export function place(h) {
+  if (h >= 0) return h;
+  return h - 0.8 * Math.min(1, -h) - (enMer() ? 0.9 * clamp(debMer() - nbEtages() + 1 - Math.min(1, game.pousse) - h, 0, 1) : 0);
+}
+export const focus = () => clamp(Math.round(game.cam), hBas(), hHaut());
+export const ici = () => etageA(focus());
+/** y écran du sol, à la hauteur h. */
+export const ecranH = (h) => SOL_ECRAN + (place(game.cam) - place(h)) * ET;
+/** y écran du sol de l'étage numéro i (ou du prochain). */
+export const ecranY = (i) => ecranH(i >= nbEtages() ? hCime() : hauteur(i));
+/** Va-et-vient entre l'arbre et le lac. */
+export function plonger() {
+  if (game.mode !== 'jeu' || game.pousse < 1 || game.dialogue) return;
+  game.camCible = focus() < 0 ? (enMer() ? debMer() - 1 : hCime()) : enMer() ? (nbEtages() > debMer() ? hauteur(nbEtages() - 1) : hCime()) : -1;
+  son.portail();
+}
+const rondMer = () => merOuverte();
+export const rondVisible = (b) => (b.type === 'noel' ? boutonNoel() : b.type !== 'mer' || rondMer());
+export const rondX = (b) => (b.type === 'noel' && rondMer() ? 42 : b.type === 'mer' && !boutonNoel() ? 72 : b.x);
 export const enVol = () => Math.abs(pip.f - focus()) > 0.02;
 export const multiplicateur = () => (game.calin > 0 ? ECO.calin.gain : 1) * (game.veillee ? TUNING.veillee : 1);
 export const auPiedDeLaLune = () => nbEtages() === debutMonde(game.lunes + 1);
@@ -108,7 +154,7 @@ const compter = (noel) => { let n = 0; for (const id of game.oracle) if (id.star
 export const nbTirees = () => compter(false);
 export const nbCartesNoel = () => compter(true);
 export const nbCartes = () => nbTirees() + Math.min(NB_SOEURS, lunesEnTout());
-export const aCarte = (id) => (id.startsWith('lune') ? +id.slice(4) < lunesEnTout() : game.oracle.includes(id));
+export const aCarte = (id) => (id.startsWith('lune') ? rangDe(id === 'lunemer' ? 'mer' : +id.slice(4)) < lunesEnTout() : game.oracle.includes(id));
 export const tiragePret = () => nbTirees() < TIREES.length && (game.exauces ?? 0) >= voeuxPourTirage(game.tirages + 1);
 export const voeuxRestants = () => voeuxPourTirage(game.tirages + 1) - (game.exauces ?? 0);
 export function tirerCarte() {
@@ -141,7 +187,7 @@ function verifierQuetes() {
 export const dureeCalin = () => ECO.calin.duree + 3 * niveauCiel('coeur');
 
 // Branché par main.js : l'écran de fin et les images à repeindre.
-export const liens = { carteFin() {}, nouvelleSaison() {}, cacherEcran() {}, carnet() {}, montrerCarte() {}, inviter() {}, changerMonde() {}, montrerMot() {} };
+export const liens = { carteFin() {}, nouvelleSaison() {}, cacherEcran() {}, carnet() {}, montrerCarte() {}, inviter() {}, changerMonde() {}, montrerMot() {}, miseAJour() {} };
 
 const nouvellePiece = (i) => ({ i, objets: [], apparition: 0.2, aide: { x: 480, y: -120, t: 0, cible: null }, scale: 1, magie: memoire() });
 export const regle = (i) => (game.noel ? REGLE_NOEL : regleDe(etage(i).monde));
@@ -157,7 +203,7 @@ function creerObjet(piece) {
   const type = etage(piece.i).objet;
   const x = rng.range(206, 754);
   const o = { x, y: 0, bx: x, by: -rng.range(40, 135), but: x, f: rng.range(0, 6.28), age: 0, pris: false, rare: piece.objets.filter((q) => q.rare).length < 4 ? tirerRare() : 0 };
-  if (type === 'champignon' || type === 'cristal' || type === 'cadeau') o.by = -rng.range(16, 34);
+  if (type === 'champignon' || type === 'cristal' || type === 'cadeau' || type === 'coquillage' || type === 'phoque') o.by = -rng.range(16, 34);
   else if (type === 'chaussette') o.by = -rng.range(96, 142);
   else if (type === 'bulle') o.by = -rng.range(60, 140);
   else if (type === 'fleur') o.by = rng.chance(0.5) ? -rng.range(26, 42) : -rng.range(110, 138);
@@ -171,12 +217,13 @@ function placer(o, type, dt) {
   if (o.attire) return; // il suit le doigt (monde des timides)
   const t = o.age + o.f;
   switch (type) {
-    case 'champignon': case 'cristal': case 'cadeau': o.y = o.by; break;
+    case 'phoque': o.x = o.bx + Math.sin(t * 0.7) * 10; o.y = o.by - Math.abs(Math.sin(t * 2.1)) * 4; break;
+    case 'champignon': case 'cristal': case 'cadeau': case 'coquillage': o.y = o.by; break;
     case 'bulle': { const k = Math.min(1, o.age / 1.6); o.x = lerp(480, o.but, k * k) + Math.sin(t * 1.4) * 7; o.y = lerp(-76, o.by, Math.sin(k * 1.57)) + Math.sin(t * 2) * 5; break; }
     case 'fleur': case 'tasse': case 'biscuit': case 'chaussette': case 'chocolat': case 'epice': o.x = o.bx + Math.sin(t * 1.5) * 2; o.y = o.by; break;
-    case 'luciole': case 'note': case 'grelot': o.x = clamp(o.bx + Math.sin(t * 0.9) * 46, 200, 760); o.y = o.by + Math.sin(t * 1.7) * 18; break;
-    case 'page': case 'reve': o.x = o.bx + Math.sin(t * 0.8) * 22; o.y = o.by + Math.sin(t * 1.6) * 8; break;
-    case 'nuage': case 'poisson': o.x = 480 + Math.sin(t * 0.25 + o.f) * 270; o.y = o.by + Math.sin(t) * 5; break;
+    case 'luciole': case 'note': case 'grelot': case 'hippocampe': case 'pieuvre': o.x = clamp(o.bx + Math.sin(t * 0.9) * 46, 200, 760); o.y = o.by + Math.sin(t * 1.7) * 18; break;
+    case 'page': case 'reve': case 'meduse': case 'perle': o.x = o.bx + Math.sin(t * 0.8) * 22; o.y = o.by + Math.sin(t * 1.6) * 8; break;
+    case 'nuage': case 'poisson': case 'clown': case 'lanterne': o.x = 480 + Math.sin(t * 0.25 + o.f) * 270; o.y = o.by + Math.sin(t) * 5; break;
     case 'etoile': case 'pelote': case 'boule': case 'sucre': o.y = o.by + Math.sin(t * 1.5) * 4; break;
     default: o.x = o.bx + Math.sin(t) * 14; o.y = -148 + ((o.age * 11 + o.f * 18) % 124);
   }
@@ -268,7 +315,7 @@ export function autreVoeu(k) {
   game.voeux[k] = creerVoeu(rng, nbEtages(), lunesEnTout(), [...reste, v]);
 }
 export const texteVoeu = (v) => ({
-  objet: () => `Cueillir ${v.but} ${etage(v.etage).des}`, serie: () => `Cueillir ${v.but} objets d'affilée, sans pause`,
+  objet: () => `${etage(v.etage).type >= TYPE_MER ? 'Caresser' : 'Cueillir'} ${v.but} ${etage(v.etage).des}`, serie: () => `Cueillir ${v.but} objets d'affilée, sans pause`,
   filante: () => `Attraper ${v.but} étoiles filantes`, niveau: () => `Monter ${v.but} niveaux, où tu veux`, calin: () => 'Faire un câlin au loup',
 })[v.genre]();
 
@@ -323,16 +370,21 @@ function attraperFilante() {
 }
 
 // ---------- Achats ----------
-export function acheterNiveau(i) {
-  const e = game.etages[i], prix = prixNiveau(i, e.niveau);
+/** Autant de niveaux que la bourse le permet, sans dépasser le niveau 50. */
+export function acheterMax(i) {
+  const n = game.etages[i].niveau;
+  return acheterNiveau(i, Math.max(n + 1, niveauPossible(i, n, game.lueurs)));
+}
+export function acheterNiveau(i, but = game.etages[i].niveau + 1) {
+  const e = game.etages[i], prix = prixNiveaux(i, e.niveau, but);
   if (game.lueurs < prix) { son.refus(); return false; }
   const palier = prochainPalier(e.niveau);
   game.lueurs -= prix;
-  e.niveau++;
-  avancerVoeux('niveau', 1);
+  avancerVoeux('niveau', but - e.niveau);
+  e.niveau = but;
   juice.punch(game.pieces[i], 'scale', 0.012, 0.3);
   pip.geste = 0.7; pip.pose = 'magie';
-  if (e.niveau === palier) {
+  if (e.niveau >= palier) {
     son.palier();
     annoncer(`${etage(i).nom} : niveau ${e.niveau}`, 'Récolte doublée !');
     confettis(480, ecranY(i) - 80, 50, [80, 380], [P.miel, P.rose, P.lueur, P.creme], 160);
@@ -366,7 +418,7 @@ function pousser() {
   game.etages.push(nouvelEtage());
   game.pieces.push(nouvellePiece(i));
   game.pousse = 0;
-  game.camCible = i;
+  game.camCible = hauteur(i);
   son.pousse();
   juice.shake(0.5, 7);
   juice.tween(game, { pousse: 1 }, TUNING.dureePousse, juice.ease.outBack, () => {
@@ -377,7 +429,7 @@ function pousser() {
       verifierQuetes();
       annoncer(`Étage ${i + 1} sur ${ECO_NOEL.etages}`, e.nom, 2.6);
     } else if (!e.monde) annoncer(`Chapitre ${i + 1}`, e.nom, 2.6);
-    else if (!e.rang) annoncer(`En route vers ${m.nom}`, e.nom, 2.6);
+    else if (!e.rang) { if (m.mer) game.vus.mer = 1; annoncer(`En route vers ${m.nom}`, e.nom, 2.6); } else if (m.mer) annoncer(`Profondeur ${e.rang + 1}`, e.nom, 2);
     else annoncer(`Étage ${i + 1}`, e.nom, 2);
     const lignes = game.noel ? CHAPITRES_NOEL[i] : !e.monde ? CHAPITRES[i] : !e.rang ? m.arrivee : e.rang === tailleMonde(e.monde) >> 1 ? m.milieu : null;
     if (lignes) histoireEnVue = true;
@@ -389,8 +441,8 @@ function pousser() {
 }
 // X au clavier : l'achat le plus utile à l'étage regardé.
 function meilleurAchat() {
-  const i = focus();
-  if (i >= nbEtages()) return acheterCime();
+  const i = ici();
+  if (i < 0) return focus() === hCime() && acheterCime();
   return !game.etages[i].aide && game.lueurs >= etage(i).aide ? acheterAide(i) : acheterNiveau(i);
 }
 
@@ -424,10 +476,10 @@ function repondre(k) {
 
 // ---------- Choix de l'histoire : un ami s'installe au milieu de chaque monde ----------
 export const etageAmi = (m) => debutMonde(m) + (tailleMonde(m) >> 1);
-export const amiDe = (i) => { const m = etage(i).monde, k = game.choix[m]; return k === undefined || i !== etageAmi(m) ? null : CHOIX[m][k ? 'b' : 'a'][2]; };
+export const amiDe = (i) => { const m = etage(i).monde, k = game.choix[m]; return k === undefined || i !== etageAmi(m) ? null : choixDe(m)[k ? 'b' : 'a'][2]; };
 function choixOublie() { for (let m = 1; m < NB_SOEURS; m++) if (game.choix[m] === undefined && etageAmi(m) < nbEtages()) return m; return 0; }
 function proposerChoix(m) {
-  const c = CHOIX[m];
+  const c = choixDe(m);
   if (!c || game.choix[m] !== undefined) return;
   const suite = (k) => () => { game.choix[m] = k; const [, rep] = k ? c.b : c.a; dialogue([rep], () => { annoncer('Un ami s\'installe', HABITANTS[(k ? c.b : c.a)[2]], 3); fait('choix'); sauver(); }, null, true); };
   dialogue([c.q], null, [[c.a[0], suite(0)], [c.b[0], suite(1)]], true);
@@ -435,22 +487,29 @@ function proposerChoix(m) {
 
 // ---------- Surprises : une porte mystère ou un visiteur, toujours facultatifs ----------
 function majSurprises(dt) {
-  if (game.porte || game.visiteur || nbEtages() < 2 || (game.surprise -= dt) > 0) return;
+  if (nbEtages() < 2) return;
+  if (!game.porte && (game.prochainePorte -= dt) <= 0) {
+    game.prochainePorte = rng.range(...TUNING.porte);
+    game.porte = { x: rng.pick([290, 400, 600]), t: game.t }; // jamais sous un visiteur
+    son.filante();
+    if (!game.vus.porte) { game.vus.porte = 1; annoncer('Une porte mystère !', 'Touche-la, si tu veux', 4); }
+    return;
+  }
+  if (game.visiteur || (game.surprise -= dt) > 0) return;
   game.surprise = rng.range(...TUNING.surprise);
   const m = choixOublie();
-  if (m) { game.visiteur = { qui: CHOIX[m].a[2], choix: m, x: 690, t: game.t }; son.note(5); return; }
-  if (rng.chance(0.5)) game.porte = { x: rng.pick([300, 660]), t: game.t };
-  else { const k = rng.int(0, VISITEURS.length - 1); game.visiteur = { qui: VISITEURS[k][0], k, x: 690, t: game.t }; }
+  if (m) { game.visiteur = { qui: choixDe(m).a[2], choix: m, x: 690, t: game.t }; son.note(5); return; }
+  const k = rng.int(0, VISITEURS.length - 1);
+  game.visiteur = { qui: VISITEURS[k][0], k, x: 690, t: game.t };
   son.filante();
-  const cle = game.porte ? 'porte' : 'visiteur';
-  if (!game.vus[cle]) { game.vus[cle] = 1; annoncer(...(game.porte ? ['Une porte mystère !', 'Touche-la, si tu veux'] : ['De la visite !', 'Touche-le, si tu veux']), 4); }
+  if (!game.vus.visiteur) { game.vus.visiteur = 1; annoncer('De la visite !', 'Touche-le, si tu veux', 4); }
 }
 // ---------- Mots doux : une étoile dorée, ou l'enveloppe du loup ----------
 function majDoree(dt) {
   if (game.doree || nbEtages() < 2 || (game.prochaineDoree -= dt) > 0) return;
   game.prochaineDoree = rng.range(...(game.mots.length < MOTS.length ? TUNING.doree : TUNING.doreeApres));
   // Accrochée au mur d'une pièce, elle attend sans limite de temps.
-  game.doree = { i: Math.min(focus(), nbEtages() - 1), x: rng.pick([290, 385, 590, 680]), y: -132, t: game.t };
+  game.doree = { i: ici() < 0 ? nbEtages() - 1 : ici(), x: rng.pick([290, 385, 590, 680]), y: -132, t: game.t };
   son.motDoux();
   if (!game.vus.doree) { game.vus.doree = 1; annoncer('Une étoile dorée !', 'Touche-la : elle cache quelque chose', 4); }
 }
@@ -466,9 +525,13 @@ function ouvrirMot(de) {
 }
 function ouvrirPorte() {
   game.porte = null;
-  // Un jeu peu joué d'abord, pour que ça change à chaque fois.
-  const jeux = rng.shuffle(Object.keys(JEUX)), joue = (id) => game.faits[id] ?? 0;
   fait('porte');
+  jeuSurprise();
+}
+const derniersJeux = [];
+/** Un jeu peu joué d'abord, et jamais un des derniers ouverts : ça change à chaque fois. */
+export function jeuSurprise() {
+  const jeux = rng.shuffle(Object.keys(JEUX).filter((id) => !derniersJeux.includes(id))), joue = (id) => game.faits[id] ?? 0;
   lancerJeu(jeux.reduce((a, b) => (joue(b) < joue(a) ? b : a)));
 }
 function accueillir() {
@@ -498,6 +561,8 @@ export function lancerJeu(id) {
   if (!nbEtages()) return;
   game.filante = null;
   game.bandeau = null;
+  if (!derniersJeux.includes(id)) derniersJeux.push(id);
+  if (derniersJeux.length > TUNING.memoirePortes) derniersJeux.shift();
   game.epreuve = { id, s: JEUX[id].creer(game.corse), gain: null, finT: 0, titre: '' };
   son.filante();
 }
@@ -552,7 +617,7 @@ function rentrerDePromenade() {
 // ---------- Veillée : rien à faire ----------
 export function veiller() {
   if (!nbEtages() || game.pousse < 1) return;
-  game.camCible = Math.min(focus(), nbEtages() - 1);
+  game.camCible = ici() < 0 ? hauteur(nbEtages() - 1) : focus();
   game.veillee = { t: 0, f: game.camCible, achat: 0, gain: game.lueurs };
   game.filante = game.bandeau = null;
 }
@@ -616,7 +681,7 @@ function absence() {
 // La fin : ils s'envolent vers la lune, elle rapetisse et rentre avec eux.
 function envoler() {
   game.mode = 'envol';
-  game.camCible = nbEtages();
+  game.camCible = hCime();
   son.pousse();
   const { inOutCubic } = juice.ease;
   juice.tween(game, { envol: 1 }, 3, inOutCubic, () => {
@@ -631,7 +696,7 @@ function envoler() {
 function finDeLune() {
   if (game.noel) return FIN_NOEL;
   if (!game.lunes) return [...EPILOGUE, ...QUETE];
-  const k = game.choix[game.lunes], ami = k === undefined ? -1 : CHOIX[game.lunes][k ? 'b' : 'a'][2];
+  const k = game.choix[game.lunes], ami = k === undefined ? -1 : choixDe(game.lunes)[k ? 'b' : 'a'][2];
   const lignes = game.lunes === NB_SOEURS - 1 ? FAMILLE : retour(game.lunes);
   return ami < 0 ? lignes : [...lignes, [`hab${ami}`, ACCUEILS[ami]]];
 }
@@ -643,6 +708,8 @@ export function continuer() {
   Object.assign(game, { envol: 0, adopte: 0, rencontre: false, mode: 'jeu' });
   loup.cible = null;
   majForce();
+  if (enMer()) juice.after(0.8, () => { game.vus.mer = 1; game.camCible = hCime(); annoncer('Une voix monte du lac…', 'Cette fois, on descend !', 5); });
+  else if (game.lunes === voyage.mer + 1) juice.after(0.8, () => { game.camCible = hCime(); annoncer('Retour dans l\'arbre', 'Le lac reste ouvert, en bas', 5); });
   liens.nouvelleSaison();
   liens.cacherEcran();
   sauver();
@@ -671,8 +738,8 @@ function installer() {
   majForce();
   if (nbEtages()) completerVoeux();
   game.pieces = game.etages.map((_, i) => nouvellePiece(i));
-  game.cam = game.camCible = pip.f = Math.max(0, nbEtages() - 1);
-  Object.assign(game, { pousse: 1, calin: 0, pluie: 0, serie: 0, merci: null, filante: null, porte: null, visiteur: null, doree: null });
+  game.cam = game.camCible = pip.f = nbEtages() ? hauteur(nbEtages() - 1) : 0;
+  Object.assign(game, { pousse: 1, calin: 0, pluie: 0, serie: 0, pets: [], plainte: 0, merci: null, filante: null, porte: null, visiteur: null, doree: null });
   Object.assign(pip, { x: 230, but: 230, marche: false }); Object.assign(loup, { x: 335, marche: false, cible: null });
   garcons.forEach((g, k) => Object.assign(g, { x: 460 + k * 85, cible: null, marche: false }));
 }
@@ -701,12 +768,24 @@ function majPortail(dt) {
     liens.changerMonde();
     if (noel) son.noel(); else son.lune();
   }
+  if (!p.prout && p.t > 0.6) { p.prout = true; son.prout(); }
   if (p.t < fin) return;
   Object.assign(game, { portail: null, mode: 'jeu' });
   if (game.noel) fait('n_entree');
   sauver();
   if (nbEtages()) absence(); else dialogue(PROLOGUE_NOEL, pousser);
 }
+let glissade = false;  // des étages déjà montés sont maintenant sous l'eau : on le raconte une fois
+function raconterGlissade() {
+  glissade = false;
+  game.vus.mer = 1;
+  const m = voyage.mer;
+  if (nbEtages() === debMer()) { game.camCible = hCime(); annoncer('Une voix monte du lac…', 'Cette fois, on descend !', 5); return; } // rien de monté encore : on montre le chemin
+  game.camCible = -1;
+  dialogue([...GLISSADE, ...monde(m).arrivee], () => { game.camCible = hauteur(nbEtages() - 1); if (etageAmi(m) < nbEtages()) proposerChoix(m); sauver(); });
+}
+let nouveaute = false; // première ouverture d'une partie déjà commencée, après une mise à jour
+export function motLu() { game.vus.maj = MISE_A_JOUR.id; sauver(); }
 const invitation = () => !game.noel && saisonEnCours && nbEtages() > 1 && game.vus.noel !== anneeNoel();
 /** Réponse à l'invitation : le bouton reste ensuite à gauche. */
 export function repondreInvitation(oui) {
@@ -737,7 +816,7 @@ export function sauver() {
   const { poussieres, ciel, album, exauces, oracle, tirages, faits, recettes, souvenirs, mots, promenade, corse, vitrail, vus, maison } = game;
   // L'arbre de lune garde la même place qu'avant ; Noël est à côté. la : dans quel monde on s'est arrêté. depart : quand on a quitté l'arbre.
   store.set('partie', {
-    v: 2, lueurs, lunes, etages, duree, poussieres, ciel, album, voeux, exauces, oracle, tirages, faits, recettes, choix, souvenirs, mots, promenade, corse, vitrail, vus, maison: { ...maison, pieces: arbre.decos },
+    v: 2, mer: voyage.mer, lueurs, lunes, etages, duree, poussieres, ciel, album, voeux, exauces, oracle, tirages, faits, recettes, choix, souvenirs, mots, promenade, corse, vitrail, vus, maison: { ...maison, pieces: arbre.decos },
     noel: game.noel ? ici : ailleurs, la: game.noel, depart: arbre.date, date: Date.now(),
   });
 }
@@ -751,8 +830,10 @@ function v2(s) {
 export function charger() {
   if (params.test) {
     game.lunes = params.num('lunes', 0);
+    placerMer(params.num('mer', 4));
     game.lueurs = params.num('lueurs', 0);
     game.etages = Array.from({ length: debutMonde(game.lunes) + Math.min(params.num('etages', 0), tailleMonde(game.lunes)) }, () => ({ niveau: params.num('niveau', 1), aide: params.get('aides') !== null }));
+    nouveaute = params.get('maj') !== null;
     secondesAbsence = params.num('absence', 0);
     game.poussieres = params.num('poussieres', 0);
     game.exauces = params.num('exauces', 0);
@@ -760,6 +841,7 @@ export function charger() {
     game.tirages = game.oracle.length;
     game.corse = params.get('corse') !== null;
     game.surprise = params.num('surprise', 1e9);
+    game.prochainePorte = params.num('porte', 1e9);
     game.prochaineDoree = params.num('doree', 1e9);
     game.mots = MOTS.map((_, i) => i).slice(0, params.num('mots', 0));
     if (params.get('noel') === 'dedans') { // l'arbre de lune à côté, et ces étages-là dans le sapin
@@ -772,25 +854,30 @@ export function charger() {
   } else {
     const s = store.get('partie');
     if (s) {
-      const { date, v, noel, la, depart, ...reste } = v2(s);
+      const { date, v, noel, la, depart, mer, ...reste } = v2(s);
+      // Partie d'avant la lune de mer : elle devient la prochaine lune (la 5e au plus tôt). Étages et niveaux ne bougent pas.
+      placerMer(mer ?? Math.max(4, reste.lunes));
+      if (mer === undefined && reste.choix) delete reste.choix[voyage.mer];
+      glissade = reste.lunes === voyage.mer && !reste.vus?.mer;
       Object.assign(game, reste);
       if (reste.tirages === undefined) game.tirages = nbTirees(); // parties d'avant les quêtes
       ailleurs = noel?.annee === anneeNoel() ? noel : null; // un sapin neuf chaque année
       let vu = s.date;
       if (la && ailleurs && saisonEnCours) { const arbre = { ...ranger(), date: depart ?? date }; poser(ailleurs, true); ailleurs = arbre; } else if (la) vu = depart ?? date;
       secondesAbsence = Math.max(0, (Date.now() - vu) / 1000);
+      nouveaute = (game.vus.maj ?? 0) < MISE_A_JOUR.id;
       if (game.promenade > 0) game.promenade = Math.max(0.01, game.promenade - secondesAbsence);
-    }
+    } else game.vus.maj = MISE_A_JOUR.id; // une nouvelle partie n'a pas de mise à jour à fêter
   }
   installer();
 }
 
 // ---------- Doigt et souris ----------
-export const BOUTON = { x: 826, w: 126, h: 62, niveau: -152, aide: -80 };
+export const BOUTON = { x: 826, w: 126, niveau: -176, hNiveau: 58, max: -112, hMax: 46, aide: -60, hAide: 56 };
 export const CIME = { x: 520, y: -152, w: 232, h: 84 };
 export const VOEUX = { x: 8, y: 354, w: 132, h: 108 };
 export const FLECHES = [{ x: 42, y: 498, d: 1 }, { x: 102, y: 498, d: -1 }];
-export const RONDS = [{ x: 42, y: 182, type: 'jeux' }, { x: 102, y: 182, type: 'veillee' }, { x: 72, y: 236, type: 'noel' }];
+export const RONDS = [{ x: 42, y: 182, type: 'jeux' }, { x: 102, y: 182, type: 'veillee' }, { x: 72, y: 236, type: 'noel' }, { x: 102, y: 236, type: 'mer' }];
 export const dans = (p, x, y, w, h) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 function boutonSous(p) {
   if (dans(p, 906, 6, 50, 46)) return { type: 'son' };
@@ -800,10 +887,10 @@ function boutonSous(p) {
   if (dans(p, 638, 4, 110, 44)) return { type: 'carnet', onglet: game.noel ? 'oracle' : 'lunes' };
   if (dans(p, 330, 4, 300, 78)) return { type: 'sommet' };
   if (nbEtages() && dans(p, VOEUX.x, VOEUX.y, VOEUX.w, VOEUX.h)) return { type: 'carnet', onglet: 'voeux' };
-  if (nbEtages()) for (const b of RONDS) if ((b.type !== 'noel' || boutonNoel()) && Math.hypot(p.x - b.x, p.y - b.y) < 27) return { type: b.type };
+  if (nbEtages()) for (const b of RONDS) if (rondVisible(b) && Math.hypot(p.x - rondX(b), p.y - b.y) < 27) return { type: b.type };
   if (game.doree && Math.hypot(p.x - game.doree.x, p.y - ecranY(game.doree.i) - game.doree.y) < 42) return { type: 'doree' };
-  const sol = ecranY(pip.f);
-  if (!enVol() && pip.f < nbEtages()) {
+  const sol = ecranH(pip.f);
+  if (!enVol() && ici() >= 0) {
     if (game.porte && dans(p, game.porte.x - 36, sol - 104, 72, 108)) return { type: 'porte' };
     if (game.visiteur && dans(p, game.visiteur.x - 40, sol - 130, 80, 134)) return { type: 'visiteur' };
   }
@@ -812,26 +899,29 @@ function boutonSous(p) {
   if (n && game.pousse >= 1 && dans(p, CIME.x, ecranY(n) + CIME.y, CIME.w, CIME.h)) return { type: 'cime' };
   for (let i = 0; i < n; i++) {
     const y = ecranY(i);
-    if (dans(p, BOUTON.x, y + BOUTON.niveau, BOUTON.w, BOUTON.h)) return { type: 'niveau', i };
-    if (!game.etages[i].aide && dans(p, BOUTON.x, y + BOUTON.aide, BOUTON.w, BOUTON.h)) return { type: 'aide', i };
+    if (dans(p, BOUTON.x, y + BOUTON.niveau, BOUTON.w, BOUTON.hNiveau)) return { type: 'niveau', i };
+    if (game.etages[i].niveau < ECO.niveauMax && dans(p, BOUTON.x, y + BOUTON.max, BOUTON.w, BOUTON.hMax)) return { type: 'max', i };
+    if (!game.etages[i].aide && dans(p, BOUTON.x, y + BOUTON.aide, BOUTON.w, BOUTON.hAide)) return { type: 'aide', i };
   }
   return null;
 }
-export const defiler = (d) => { if (game.mode === 'jeu' && !game.dialogue) game.camCible = clamp(game.camCible + d, 0, nbEtages()); };
-const etageVoisin = (d) => { game.camCible = clamp(Math.round(game.camCible) + d, 0, nbEtages()); son.page(); };
+export const defiler = (d) => { if (game.mode === 'jeu' && !game.dialogue) game.camCible = clamp(game.camCible + d, hBas(), hHaut()); };
+const etageVoisin = (d) => { game.camCible = clamp(Math.round(game.camCible) + d, hBas(), hHaut()); son.page(); };
 function appuyer(b) {
   if (b.type === 'son') { toggleMute(); son.page(); }
   if (b.type === 'fleche') etageVoisin(b.d);
   if (b.type === 'carnet') liens.carnet(b.onglet);
-  if (b.type === 'sommet') { game.camCible = game.lueurs >= prixCime() ? nbEtages() : nbEtages() - 1; son.page(); }
+  if (b.type === 'sommet') { game.camCible = game.lueurs >= prixCime() ? hCime() : hauteur(nbEtages() - 1); son.page(); }
   if (b.type === 'jeux') liens.carnet('jeux');
   if (b.type === 'veillee') veiller();
   if (b.type === 'noel') prendrePortail();
+  if (b.type === 'mer') plonger();
   if (b.type === 'doree') ouvrirMot('etoile');
   if (b.type === 'porte') ouvrirPorte();
   if (b.type === 'visiteur') accueillir();
   if (b.type === 'cime') acheterCime();
   if (b.type === 'niveau') acheterNiveau(b.i);
+  if (b.type === 'max') acheterMax(b.i);
   if (b.type === 'aide') acheterAide(b.i);
 }
 const doigt = { bouton: null, t: 0, rep: 0, glisse: false, x: 0, y: 0, cam0: 0, y0: 0 };
@@ -843,8 +933,8 @@ function toucher(dt) {
     doigt.x = p.x; doigt.y = p.y;
     doigt.glisse = false;
     if (doigt.bouton) { appuyer(doigt.bouton); return; }
-    if (game.calinPret <= 0 && !game.promenade && !enVol() && pip.f < nbEtages() && Math.abs(p.x - loup.x) < 38 && Math.abs(p.y - (ecranY(pip.f) - 55)) < 58) faireCalin();
-    doigt.glisse = p.x < GAUCHE - 10 || p.x > DROITE + 10 || focus() === nbEtages();
+    if (game.calinPret <= 0 && !game.promenade && !enVol() && ici() >= 0 && Math.abs(p.x - loup.x) < 38 && Math.abs(p.y - (ecranH(pip.f) - 55)) < 58) faireCalin();
+    doigt.glisse = p.x < GAUCHE - 10 || p.x > DROITE + 10 || ici() < 0;
     doigt.cam0 = game.cam; doigt.y0 = p.y;
   }
   if (!p.down) return;
@@ -857,13 +947,14 @@ function toucher(dt) {
     if (b?.type === 'niveau' && b.i === doigt.bouton.i && game.lueurs >= prixNiveau(b.i, game.etages[b.i].niveau)) acheterNiveau(b.i);
     return;
   }
-  if (doigt.glisse) { game.cam = game.camCible = clamp(doigt.cam0 + (p.y - doigt.y0) / ET, 0, nbEtages()); return; }
+  if (doigt.glisse) { game.cam = game.camCible = clamp(doigt.cam0 + (p.y - doigt.y0) / ET, hBas(), hHaut()); return; }
   // Cueillette : tout ce qui est près du trajet du doigt
   const dx = p.x - doigt.x, dy = p.y - doigt.y, l2 = dx * dx + dy * dy;
   const rayon = TUNING.rayonCueillette * (1 + 0.12 * niveauCiel('filet')), f = game.filante;
   if (f && Math.hypot(p.x - f.x, p.y - f.y) < TUNING.rayonFilante) attraperFilante();
-  for (let i = Math.max(0, focus() - 2); i < Math.min(nbEtages(), focus() + 3); i++) {
-    const piece = game.pieces[i];
+  for (let h = focus() - 2; h < focus() + 3; h++) {
+    const piece = game.pieces[etageA(h)];
+    if (!piece) continue;
     const base = ecranY(piece.i);
     if (base < 0 || base > H + ET) continue;
     for (let k = piece.objets.length - 1; k >= 0; k--) {
@@ -879,9 +970,9 @@ function toucher(dt) {
 }
 function cueilletteClavier() {
   if (game.filante) { attraperFilante(); return; }
-  if (game.doree?.i === focus()) { ouvrirMot('etoile'); return; }
-  const p = game.pieces[focus()];
-  if (!p) { acheterCime(); return; }
+  if (game.doree?.i === ici()) { ouvrirMot('etoile'); return; }
+  const p = game.pieces[ici()];
+  if (!p) { if (focus() === hCime()) acheterCime(); return; }
   if (!p.objets.length) return;
   const o = p.objets.reduce((a, b) => (Math.abs(b.x - pip.x) < Math.abs(a.x - pip.x) ? b : a));
   pip.but = clamp(o.x - 40, 215, 700);
@@ -894,7 +985,7 @@ function faireCalin() {
   if (game.noel) fait('n_calin');
   loup.cible = null;
   son.calin();
-  const y = ecranY(pip.f);
+  const y = ecranH(pip.f);
   pip.but = clamp(loup.x - 62, 215, 700);
   fx2d.text(loup.x, y - 120, fxRng.pick(CALINS), { color: P.rose, size: 22, rise: 22, life: 2.2 });
   confettis(loup.x, y - 60, 24, [40, 200], [P.rose, P.creme], -40);
@@ -904,7 +995,7 @@ function faireCalin() {
 let sauveT = 0, gardeT = 0, enPromenade = false;
 // La première fois dans un monde : une phrase pour sa magie.
 function expliquerMagie() {
-  const i = focus(), g = i < nbEtages() ? regle(i) : null;
+  const i = ici(), g = i >= 0 ? regle(i) : null;
   const cle = g?.cle ?? g?.id;
   if (!g || game.vus[cle] || game.bandeau || enVol()) return;
   game.vus[cle] = 1;
@@ -949,13 +1040,16 @@ export function update(dt) {
   game.promenade = Math.max(0, game.promenade - dt);
   if (game.mode === 'jeu' && !game.dialogue && !game.menu && !game.epreuve && !game.veillee && nbEtages() && game.pousse === 1) {
     if (enPromenade && !game.promenade) { enPromenade = false; rentrerDePromenade(); }
+    else if (nouveaute) { nouveaute = false; son.motDoux(); liens.miseAJour(); }
+    else if (glissade && !game.noel) raconterGlissade();
     else if (game.cartes.length) liens.montrerCarte(game.cartes.shift());
     else if (invitation() && !histoireEnVue) liens.inviter();
     else { majFilante(dt); majSurprises(dt); majDoree(dt); expliquerMagie(); }
   }
   if (game.promenade > 0) enPromenade = true;
-  for (const p of game.pieces) if (Math.abs(p.i - game.cam) < 2.6) majPiece(p, dt); else recolteLointaine(p, dt);
+  for (const p of game.pieces) if (Math.abs(hauteur(p.i) - game.cam) < 2.6) majPiece(p, dt); else recolteLointaine(p, dt);
   if ((gardeT += dt) > 1) { gardeT = 0; gardiennes(); }
+  majPets(dt);
   majDuo(dt);
   if ((sauveT += dt) > TUNING.sauvegarde) { sauveT = 0; saisonEnCours = saisonNoel(); sauver(); }
 }
@@ -990,9 +1084,9 @@ function majPiece(p, dt) {
   if (game.pousse < 1 && p.i === nbEtages() - 1) return;
   const type = etage(p.i).objet, e = game.etages[p.i];
   p.apparition -= dt;
-  if (p.apparition <= 0) { const pluie = game.pluie > 0 && p.i === focus(); p.apparition = pluie ? TUNING.pluie[1] : ECO.pousseObjet; if (communs(p) < (pluie ? TUNING.pluie[2] : ECO.maxObjets)) p.objets.push(creerObjet(p)); }
+  if (p.apparition <= 0) { const pluie = game.pluie > 0 && p.i === ici(); p.apparition = pluie ? TUNING.pluie[1] : ECO.pousseObjet; if (communs(p) < (pluie ? TUNING.pluie[2] : ECO.maxObjets)) p.objets.push(creerObjet(p)); }
   for (const o of p.objets) placer(o, type, dt);
-  if (regle(p.i) && Math.abs(p.i - game.cam) < 1.6) majRegle(regle(p.i), p, dt, doigtDans(p.i), outils(p));
+  if (regle(p.i) && Math.abs(hauteur(p.i) - game.cam) < 1.6) majRegle(regle(p.i), p, dt, doigtDans(p.i), outils(p));
   if (!e.aide) return;
   // L'aide rejoint un objet, puis le cueille pile au bout de sa période : récolte régulière.
   const a = p.aide, T = periodeAide(e.niveau);
@@ -1023,12 +1117,29 @@ function majGarcons(dt, but, terrasse) {
     if (g.marche) { g.vers = Math.sign(d); g.x += g.vers * Math.min(Math.abs(d), 170 * dt); } else if (g.cible && g.attente <= 0) { cueillir(piece, g.cible, 'garcon'); g.cible = null; g.attente = rng.range(...TUNING.garcons); g.saut = 0.45; }
   });
 }
+const gaz = { nuage: 0, bruit: 0, repos: 0, k: 0 };
+/** Le balai avance aux petits prouts. x, y : l'arrière du balai, à l'écran. */
+function propulser(dt, x, y, parle) {
+  if ((gaz.nuage -= dt) <= 0) { gaz.nuage = TUNING.prout[0]; game.pets.push({ x: x + fxRng.range(-5, 5), f: place(game.cam) - (y + fxRng.range(-5, 5) - SOL_ECRAN) / ET, t: 0, k: gaz.k++ }); }
+  if ((gaz.bruit -= dt) <= 0) { gaz.bruit = TUNING.prout[1]; son.prout(); }
+  if (parle && gaz.repos <= 0 && !game.promenade && !game.dialogue) { game.plainte = TUNING.plainte[0]; gaz.repos = TUNING.plainte[1]; juice.after(0.35, () => son.voix('loup')); }
+}
+function majPets(dt) {
+  gaz.repos -= dt;
+  // Vers la lune aussi, et au retour (même trajet que dans dessinerDuo)
+  const e = game.envol;
+  if (e > 0.02 && e < 0.98) propulser(dt, lerp(300, 460, e) - lerp(74, 96, e), lerp(ecranY(nbEtages()), 330, e) - Math.sin(e * Math.PI) * 50 - 46, false);
+  game.plainte = Math.max(0, game.plainte - dt);
+  for (const q of game.pets) { q.t += dt; q.x -= (game.envol ? 34 : 6) * dt; }
+  while (game.pets.length && game.pets[0].t >= DUREE_PET) game.pets.shift();
+}
 function majDuo(dt) {
   const but = focus();
   const ecart = but - pip.f;
   pip.geste = Math.max(0, pip.geste - dt);
   if (Math.abs(ecart) > 0.02) { // en balai, avec le loup à l'arrière
     pip.f += Math.sign(ecart) * Math.min(Math.abs(ecart), TUNING.vitesseBalai * dt * Math.max(1, Math.abs(ecart)));
+    propulser(dt, pip.x - 60, ecranH(pip.f) - 30, true);
     pip.marche = loup.marche = false;
     loup.x = clamp(pip.x + 95, 230, 745);
     loup.cible = null;
@@ -1036,7 +1147,7 @@ function majDuo(dt) {
     return;
   }
   pip.f = but;
-  const terrasse = but >= nbEtages();
+  const terrasse = etageA(but) < 0;
   if (terrasse) { pip.but = nbEtages() ? 290 : 230; loup.cible = null; }
   else if (!pip.marche && Math.abs(loup.x - pip.x) < 60) pip.but = loup.x > 480 ? loup.x - 92 : loup.x + 92; // pas l'un sur l'autre
   const dx = pip.but - pip.x;
@@ -1048,7 +1159,7 @@ function majDuo(dt) {
   loup.saut = Math.max(0, loup.saut - dt);
   loup.attente -= dt;
   let lb = terrasse ? pip.but + 105 : loup.x;
-  const piece = terrasse ? null : game.pieces[but];
+  const piece = terrasse ? null : game.pieces[etageA(but)];
   if (piece && game.calin < dureeCalin() - 2.5 && !game.dialogue) {
     if (loup.cible && (loup.cible.pris || !piece.objets.includes(loup.cible))) loup.cible = null;
     if (!loup.cible && loup.attente < 0.9) loup.cible = piece.objets.find((o) => o.age > 0.8 && !o.rare && !o.bloque && !o.attire && o !== piece.aide.cible) ?? null;

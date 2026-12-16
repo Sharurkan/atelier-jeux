@@ -2,13 +2,14 @@
 import { createRng } from '../../kit/rng.js'; // (rythme.mjs le charge aussi, hors navigateur)
 
 export const ECO = {
-  lunes: 14,            // les sœurs à retrouver ; ensuite, des bébés lunes sans fin
+  lunes: 15,            // les sœurs à retrouver ; ensuite, des bébés lunes sans fin
   etagesMonde: [8, 21], // 8 étages pour la première lune, un de plus à chaque lune, 21 au plus
   pousseObjet: 0.85,    // un objet apparaît toutes les N secondes par étage
   maxObjets: 7,
   periodeAide: 2.6,     // une aide cueille un objet toutes les N secondes
   periodeLoup: 2.2,     // le loup, à l'étage où se trouvent les deux
   croissanceNiveau: 1.16,
+  niveauMax: 50,        // le bouton « max » s'arrête à ce niveau (niveau par niveau, on peut aller plus haut)
   paliers: [10, 25, 50, 100, 150, 200], // récolte doublée à chaque palier, puis tous les 50 niveaux
   parLune: 2,           // chaque lune décrochée double toutes les récoltes
   calin: { gain: 2, duree: 15, recharge: 45 },
@@ -60,7 +61,26 @@ export const PIECES_NOEL = [
   { id: 'sucres', nom: "Les sucres d'orge", objet: 'sucre', un: "sucre d'orge", des: "sucres d'orge", aideNom: 'Bocal' },
   { id: 'rennes', nom: "L'écurie des rennes", objet: 'grelot', un: 'grelot', des: 'grelots', aideNom: 'Seau' },
 ];
-export const piece = (type) => PIECES[type] ?? PIECES_NOEL[type - PIECES.length];
+// ---------- La lune de mer : un monde sous l'eau, où l'on descend ----------
+/** mer : numéro du monde sous l'eau dans ce voyage. 4 (la 5e lune), ou plus loin pour une partie qui avait déjà dépassé. */
+export const voyage = { mer: 4 };
+export const PIECES_MER = [
+  { id: 'lagon', nom: 'Le lagon', objet: 'coquillage', un: 'coquillage', des: 'coquillages', aideNom: 'Bernard' },
+  { id: 'corail', nom: 'Le jardin de corail', objet: 'clown', un: 'poisson-clown', des: 'poissons-clowns', aideNom: 'Étoile de mer' },
+  { id: 'manege', nom: 'Le manège marin', objet: 'hippocampe', un: 'hippocampe', des: 'hippocampes', aideNom: 'Algue' },
+  { id: 'creche', nom: 'La crèche des phoques', objet: 'phoque', un: 'bébé phoque', des: 'bébés phoques', aideNom: 'Maman phoque' },
+  { id: 'bal', nom: 'Le bal des méduses', objet: 'meduse', un: 'méduse', des: 'méduses', aideNom: 'Grosse bulle', f: true },
+  { id: 'poulpes', nom: 'Le salon des pieuvres', objet: 'pieuvre', un: 'bébé pieuvre', des: 'bébés pieuvres', aideNom: 'Tonton poulpe' },
+  { id: 'epave', nom: "L'épave aux perles", objet: 'perle', un: 'perle', des: 'perles', aideNom: 'Crabe', f: true },
+  { id: 'abysses', nom: 'Les abysses', objet: 'lanterne', un: 'poisson-lanterne', des: 'poissons-lanternes', aideNom: 'Baleineau' },
+];
+export const TYPE_MER = PIECES.length + PIECES_NOEL.length;
+const ORDRE_MER = [0, 1, 3, 2, 4, 5, 6, 3, 4, 2, 5, 7]; // de la surface au fond
+/** La sœur du monde m, dans l'ordre d'origine ; 'mer' pour le monde sous l'eau. Et l'inverse. */
+export const sorte = (m) => (m === voyage.mer ? 'mer' : m > voyage.mer ? m - 1 : m);
+export const rangDe = (s) => (s === 'mer' ? voyage.mer : s >= voyage.mer ? s + 1 : s);
+export function placerMer(m) { voyage.mer = m; fiches.length = 0; }
+export const piece = (type) => PIECES[type] ?? PIECES_NOEL[type - PIECES.length] ?? PIECES_MER[type - TYPE_MER];
 
 // Premier monde, réglé à la main. valeur : lueurs par objet au niveau 1. pousse : prix de l'étage.
 const DEBUT = [
@@ -105,7 +125,7 @@ export function etage(i) {
   if (evenement.noel) return etageNoel(i);
   if (fiches[i]) return fiches[i];
   const monde = mondeDe(i), k = i - debutMonde(monde);
-  const type = monde < 2 ? i % PIECES.length : ordre(monde)[k % PIECES.length];
+  const s = sorte(monde), type = s === 'mer' ? TYPE_MER + (k === tailleMonde(monde) - 1 ? 7 : ORDRE_MER[k % 11]) : monde < 2 ? i % PIECES.length : ordre(s)[k % PIECES.length];
   let nombres = DEBUT[i];
   if (!nombres) {
     // p : lunes décrochées, avec la fraction du monde en cours. force : récoltes attendues à ce moment.
@@ -114,7 +134,7 @@ export function etage(i) {
     const force = valeur * ECO.parLune ** (p - 1) * p ** ECO.forceAttendue;
     nombres = { valeur, niveau: RELAIS.niveau * force, aide: RELAIS.aide * force, pousse: RELAIS.pousse * force * (ECO.longueur[0] + ECO.longueur[1] * (p - 1)) };
   }
-  return (fiches[i] = { ...PIECES[type], type, monde, rang: k, ...nombres });
+  return (fiches[i] = { ...piece(type), type, monde, rang: k, ...nombres });
 }
 
 export const nouvelEtage = () => ({ niveau: 1, aide: false });
@@ -123,6 +143,13 @@ const DERNIER = ECO.paliers.at(-1);
 const paliersPasses = (n) => (n >= DERNIER ? ECO.paliers.length + Math.floor((n - DERNIER) / 50) : ECO.paliers.filter((p) => n >= p).length);
 export const prochainPalier = (n) => ECO.paliers.find((p) => p > n) ?? DERNIER + 50 * (Math.floor((n - DERNIER) / 50) + 1);
 export const prixNiveau = (i, n) => Math.ceil(etage(i).niveau * ECO.croissanceNiveau ** (n - 1));
+/** Prix pour passer du niveau a au niveau b. */
+export function prixNiveaux(i, a, b) { let s = 0; for (let n = a; n < b; n++) s += prixNiveau(i, n); return s; }
+/** Le niveau le plus haut qu'on peut se payer, sans dépasser ECO.niveauMax. */
+export function niveauPossible(i, n, bourse) {
+  while (n < ECO.niveauMax && (bourse -= prixNiveau(i, n)) >= 0) n++;
+  return n;
+}
 /** Lueurs par objet. mult : lunes, constellations et album réunis. */
 export const gainObjet = (i, n, mult = 1) => etage(i).valeur * n * 2 ** paliersPasses(n) * mult;
 export const periodeAide = (n) => ECO.periodeAide / (1 + 0.2 * Math.min(6, paliersPasses(n)));

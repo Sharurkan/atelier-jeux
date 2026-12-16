@@ -3,7 +3,7 @@
 // ?planche : toutes les poses des personnages.
 // Tests : ?test&etages=5&niveau=9&aides&lueurs=1e6&sanshistoire&absence=3600&poussieres=50
 //   &exauces=9&cartes=2 : oracle
-//   &jeu=potion &corse &surprise=0 : petits jeux, portes et visiteurs ; &doree=0 &mots=2 : étoile dorée, mots déjà lus
+//   &jeu=potion &corse &porte=0 &surprise=0 : petits jeux, portes et visiteurs ; &doree=0 &mots=2 : étoile dorée, mots déjà lus
 //   &noel : ouvre l'événement de Noël ; &noel=dedans&etages=12 : commence dans le sapin ; &fini
 //   &lunes=3 : déjà 3 lunes, etages compte alors les étages du 4e monde
 import { startGame, createCanvas2D, createUI, input, juice, fx2d, isMuted, params, applyPalette, clamp, lerp } from '@kit/index.js';
@@ -12,23 +12,25 @@ import './style.css';
 import meta from './game.json';
 import { P, dessinerPipoute, dessinerLoup, accessoires } from './personnages.js';
 import * as D from './decor.js';
-import { PIECES, etage, debutMonde, tailleMonde, mondeDe, prixNiveau, prochainPalier, recolteAide, parSeconde, nombre, HABITANTS } from './economie.js';
+import { PIECES, etage, debutMonde, tailleMonde, mondeDe, ECO, prixNiveau, prixNiveaux, niveauPossible, prochainPalier, voyage, recolteAide, parSeconde, nombre, HABITANTS } from './economie.js';
 import { NOMS } from './histoire.js';
 import { JEUX, dessinerJeu, dessinerBravo } from './jeux.js';
 import { autourObjet, dessusPiece } from './regles.js';
 import { PLACES, ROBES, CAPES, TENUE_NOEL, habiller, imageDeco } from './maison.js';
 import { monde, saison, NB_SOEURS } from './mondes.js';
+import { dessinerEau, imageBeteMer, imageTortue, imageFond, imageBulle, iconeMer } from './mer-decor.js';
 import { imageTete, imageHabitant } from './decor-suite.js';
 import * as carnet from './carnet.js';
+import { dessinerPet, dessinerPlainte } from './pets.js';
 import { imageDoree, imageEnveloppe } from './motsdoux.js';
 import { NOMS_NOEL } from './noel.js';
 import { imageChalet, dessinerPereNoel } from './noel-decor.js';
 import { imageGarcon, imageLuge, imageCouronne, dessinerPortail, dessinerNeige, dessinerAurore, imageInvitation, iconeNoel, iconeRetour } from './noel-scene.js';
 import { imageDos, CARTES, CARTES_NOEL, dessinerGarcon } from './oracle.js';
 import {
-  TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, nbCartesNoel, tiragePret,
+  TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ici, etageA, hauteur, hCime, hHaut, hBas, ecranH, place, enMer, merOuverte, rondVisible, rondX, SOL_ECRAN, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, nbCartesNoel, tiragePret,
   garcons, boutonNoel, repondreInvitation, lunesEnTout, RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, quitterJeu, lancerJeu, veiller,
-  BOUTON, CIME, FLECHES, VOEUX, dans, update, commencer, continuer, charger, sauver, defiler,
+  BOUTON, motLu, CIME, FLECHES, VOEUX, dans, update, commencer, continuer, charger, sauver, defiler,
 } from './partie.js';
 
 applyPalette({ bg: P.nuit, fg: P.creme, primary: P.miel, secondary: P.miel, accent: P.lueur, danger: P.rose, muted: P.canardFonce });
@@ -74,9 +76,9 @@ function bouton(x, y, w, h, titre, sous, v, ok) {
   const yy = y + (input.pointer.down && dans(input.pointer, x, y, w, h) ? 3 : 0);
   cadre(x, y + 4, w, h, 14, P.encre, null);
   cadre(x, yy, w, h, 14, ok ? P.miel : ETEINT);
-  texte(titre, x + w / 2, yy + 19, 14, ok ? P.encre : P.creme, 'center');
-  texte(sous, x + w / 2, yy + 34, 11, ok ? P.boisFonce : '#d5cfdf', 'center');
-  prix(v, x + w / 2, yy + h - 9, 17, ok);
+  texte(titre, x + w / 2, yy + 17, 14, ok ? P.encre : P.creme, 'center');
+  if (sous) texte(sous, x + w / 2, yy + 30, 11, ok ? P.boisFonce : '#d5cfdf', 'center');
+  prix(v, x + w / 2, yy + h - 8, 17, ok);
 }
 
 // ---------- Étages ----------
@@ -85,6 +87,8 @@ function dessinerEtage(i) {
   if (y < -20 || y - ET > H + 20) return;
   const k = i === nbEtages() - 1 ? Math.max(0.02, game.pousse) : 1;
   const e = game.etages[i], info = etage(i), s = game.pieces[i].scale;
+  const mer = merOuverte() && info.monde === voyage.mer;
+  if (mer && k !== 1) { ctx.globalAlpha = k; ctx.drawImage(img(`piece${i}`, () => D.imagePiece(i)).c, 100, y + 16 - ET, 760, ET); ctx.globalAlpha = 1; return; } // elle sort de la brume d'eau
   ctx.drawImage(img(`piece${i}`, () => D.imagePiece(i)).c, 480 - 380 * s, y + 16 - ET * k * s, 760 * s, ET * k * s);
   if (k !== 1) return;
   for (const place in PLACES) { // décorations choisies par la joueuse
@@ -93,19 +97,23 @@ function dessinerEtage(i) {
   }
   const ami = amiDe(i);
   if (ami !== null) coller(img(`hab${ami}`, () => imageHabitant(ami)), 698, y - 83 + Math.sin(game.t * 2) * 1.5, 0.8);
-  if (i > 0) coller(img(`branche${info.monde}`, () => D.imageBranche(saison(info.monde))), 26, y - 188);
+  if (i > 0 && !mer) coller(img(`branche${info.monde}`, () => D.imageBranche(saison(info.monde))), 26, y - 188);
   // Panneau de gauche : nom de l'étage et récolte (caché sous les flèches)
   if (y < 560) panneau(i, y);
   if (game.mode !== 'jeu' || game.veillee) return;
   // Boutons de droite
-  const { x, w, h } = BOUTON, pn = prixNiveau(i, e.niveau), pal = prochainPalier(e.niveau);
-  bouton(x, y + BOUTON.niveau, w, h, `Niveau ${e.niveau}`, `x2 au niveau ${pal}`, pn, game.lueurs >= pn);
-  if (!e.aide) bouton(x, y + BOUTON.aide, w, h, info.aideNom, 'cueille tout seul', info.aide, game.lueurs >= info.aide);
+  const { x, w } = BOUTON, pn = prixNiveau(i, e.niveau), pal = prochainPalier(e.niveau);
+  bouton(x, y + BOUTON.niveau, w, BOUTON.hNiveau, `Niveau ${e.niveau}`, `x2 au niveau ${pal}`, pn, game.lueurs >= pn);
+  if (e.niveau < ECO.niveauMax) {
+    const but = Math.max(e.niveau + 1, niveauPossible(i, e.niveau, game.lueurs));
+    bouton(x, y + BOUTON.max, w, BOUTON.hMax, `Max : niveau ${but}`, '', prixNiveaux(i, e.niveau, but), game.lueurs >= pn);
+  }
+  if (!e.aide) bouton(x, y + BOUTON.aide, w, BOUTON.hAide, info.aideNom, 'cueille tout seul', info.aide, game.lueurs >= info.aide);
 }
 function panneau(i, y) {
   const e = game.etages[i], info = etage(i);
   cadre(8, y - 118, 132, 66, 10, P.bois);
-  texte(`Étage ${i + 1}`, 74, y - 101, 12, P.creme, 'center');
+  texte(hauteur(i) < 0 ? `Profondeur ${-hauteur(i)}` : `Étage ${hauteur(i) + 1}`, 74, y - 101, 12, P.creme, 'center');
   const c = info.nom.length > 15 ? info.nom.lastIndexOf(' ') : -1;
   if (c > 0) { texte(info.nom.slice(0, c), 74, y - 85, 14, P.creme, 'center'); texte(info.nom.slice(c + 1), 74, y - 71, 14, P.creme, 'center'); }
   else texte(info.nom, 74, y - 80, 15, P.creme, 'center');
@@ -139,7 +147,8 @@ function dessinerObjets(i) {
 function dessinerLune() {
   if (game.noel) { dessinerBut(); return; }
   const n = nbEtages(), { envol, adopte, t, lunes } = game, part = n ? (n - debutMonde(lunes)) / tailleMonde(lunes) : 0;
-  const k = n ? clamp(game.cam - (n - 1), 0, 1) : 1;
+  const k = n ? clamp(1 - Math.abs(game.cam - hCime()), 0, 1) : 1;
+  if (enMer() && game.cam > -0.5 && !adopte) return; // la lune de mer ne se voit que sous l'eau
   let x = lerp(74, n ? 690 : 290, k), y = lerp(112, n ? 120 - part * 16 : 150, k), r = lerp(n ? 22 + part * 20 : 0, n ? 54 + part * 78 : 66, k);
   if (adopte > 0) {
     const ax = lerp(395, 590, envol), ay = lerp(ecranY(n) - 165, 215, envol);
@@ -180,8 +189,8 @@ function coeur(x, y, s) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); pein
 const pipoute = (...a) => habiller(game.noel ? TENUE_NOEL : ROBES[game.maison.robe], () => dessinerPipoute(...a));
 const leLoup = (...a) => habiller(game.noel ? TENUE_NOEL : CAPES[game.maison.cape], () => dessinerLoup(...a));
 function dessinerSurprises() {
-  if (enVol() || pip.f >= nbEtages() || game.mode !== 'jeu' || game.veillee) return;
-  const { porte, visiteur, t } = game, y = ecranY(pip.f);
+  if (enVol() || ici() < 0 || game.mode !== 'jeu' || game.veillee) return;
+  const { porte, visiteur, t } = game, y = ecranH(pip.f);
   if (porte) {
     const k = juice.ease.outBack(clamp((t - porte.t) / 0.5, 0, 1)), im = img('porte', imagePorte);
     ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.25; remplir(ctx, rond(porte.x, y - 48, 62 + Math.sin(t * 4) * 5), 'rgba(255,231,160,0.4)'); ctx.globalAlpha = 1;
@@ -227,11 +236,11 @@ function dessinerDuo() {
     pipoute(ctx, lerp(300, 460, k), lerp(ecranY(nbEtages()), 330, k) - Math.sin(k * Math.PI) * 50, ep * lerp(1, 1.3, k), t, 'balai', { loupSurBalai: true });
     return;
   }
-  const y = ecranY(pip.f);
+  const y = ecranH(pip.f);
   if (enVol()) { if (game.noel) { const s = pip.x < 400 ? 1 : -1; luge(pip.x + s * 155, y + 6, 0.9, s < 0 ? [pip.x - 50, y - 20] : null); } pipoute(ctx, pip.x, y, ep, t, 'balai', { loupSurBalai: !game.promenade }); return; }
   if (game.noel) dessinerGarcons(y);
   if (game.veillee) { pipoute(ctx, 400, y, ep, t, 'dodo'); if (!game.promenade) leLoup(ctx, 500, y, TUNING.echelleLoup, t, 'dodo'); return; }
-  const terrasse = pip.f >= nbEtages();
+  const terrasse = ici() < 0;
   const calin = game.calin > dureeCalin() - 2.5;
   const pp = pip.marche ? 'marche' : calin ? 'salut' : pip.geste > 0 ? pip.pose : 'repos';
   pipoute(ctx, pip.x, y, ep, t, pp, { miroir: pip.marche && pip.vers < 0, regard: terrasse || loup.x > pip.x ? 1 : -1 });
@@ -245,9 +254,9 @@ function dessinerDuo() {
 function dessinerCime() {
   const n = nbEtages();
   if (!n) return;
-  const y = ecranY(n - 1 + game.pousse);
+  const y = ecranH(enMer() ? hHaut() : hCime() - 1 + game.pousse);
   if (y - 300 > H || y < -60) return;
-  coller(img('cime', () => D.imageCime(saison(game.lunes))), 0, y - D.CIME_BAS);
+  coller(img('cime', () => D.imageCime(saison(enMer() ? game.lunes - 1 : game.lunes))), 0, y - D.CIME_BAS);
   const total = Math.min(14, game.lunes);
   for (let k = 0; k < total; k++) { // lunes déjà décrochées, en lanternes : les dernières arrivées d'abord
     const i = game.lunes - total + k, rangee = k < 7 ? 0 : 1, j = k % 7;
@@ -260,7 +269,7 @@ function dessinerCime() {
 function boutonCime() {
   const n = nbEtages();
   if (!n || game.pousse < 1 || game.mode !== 'jeu' || game.fini) return;
-  const y = ecranY(n) + CIME.y, v = prixCime(), ok = game.lueurs >= v, { w, h } = CIME;
+  const y = ecranH(hCime()) + CIME.y, mer = enMer(), v = prixCime(), ok = game.lueurs >= v, { w, h } = CIME;
   if (y > H || y < -100) return;
   const s = ok ? 1 + Math.sin(game.t * 4) * 0.02 : 1, k = clamp(game.lueurs / v, 0, 1);
   ctx.save();
@@ -269,7 +278,7 @@ function boutonCime() {
   ctx.translate(-w / 2, -h / 2);
   cadre(0, 5, w, h, 20, P.encre, null);
   cadre(0, 0, w, h, 20, ok ? P.miel : ETEINT, P.encre, 4);
-  texte(auPiedDeLaLune() ? game.noel ? 'Rejoindre le Père Noël' : (game.lunes ? `Décrocher ${monde(game.lunes).nom}` : 'Décrocher la lune') : game.noel ? 'Faire pousser le sapin' : "Faire pousser l'arbre", w / 2, 26, 18, ok ? P.encre : P.creme, 'center');
+  texte(auPiedDeLaLune() ? game.noel ? 'Rejoindre le Père Noël' : (game.lunes ? mer ? `Rejoindre ${monde(game.lunes).nom}` : `Décrocher ${monde(game.lunes).nom}` : 'Décrocher la lune') : game.noel ? 'Faire pousser le sapin' : mer ? 'Plonger plus profond' : "Faire pousser l'arbre", w / 2, 26, 18, ok ? P.encre : P.creme, 'center');
   prix(v, w / 2, 51, 21, ok);
   cadre(18, 60, w - 36, 13, 6, 'rgba(43,30,58,0.45)', null);
   if (k > 0.04) cadre(18, 60, (w - 36) * k, 13, 6, P.lueur, null);
@@ -292,14 +301,14 @@ function dessinerHud() {
   if (ps > 0) texte(`+${nombre(ps * multiplicateur())} / s`, 52, 55, 12);
   if (game.calin > 0) { coeur(192, 26, 0.8); texte('x2', 192, 52, 13, P.rose, 'center'); }
   // Chemin vers la lune
-  const pret = game.lueurs >= prixCime() && focus() < n && game.pousse >= 1;
+  const pret = game.lueurs >= prixCime() && focus() !== hCime() && game.pousse >= 1, vu = ici(), versCime = Math.sign(hCime() - focus());
   cadre(330, 10, 300, 34, 17, VOILE, null);
-  const m = Math.min(mondeDe(focus()), game.lunes), debut = debutMonde(m), T = tailleMonde(m), pas = 206 / (T - 1), petit = T > 12 ? 0.72 : 1;
+  const m = vu < 0 ? game.lunes : Math.min(mondeDe(vu), game.lunes), debut = debutMonde(m), T = tailleMonde(m), pas = 206 / (T - 1), petit = T > 12 ? 0.72 : 1;
   for (let j = 0; j < T; j++) {
-    const i = debut + j, x = 354 + j * pas, ici = i === focus(), coul = i < n ? P.miel : GRIS;
+    const i = debut + j, x = 354 + j * pas, la = i === (vu >= 0 ? vu : focus() === hCime() ? n : -1), coul = i < n ? P.miel : GRIS;
     if (j) { ctx.fillStyle = coul; ctx.fillRect(x - pas / 2 - pas * 0.2, 25.5, pas * 0.4, 3); }
-    ctx.beginPath(); ctx.arc(x, 27, (ici ? 8 : 5.5) * petit, 0, 7); ctx.fillStyle = coul; ctx.fill();
-    if (ici) { ctx.beginPath(); ctx.arc(x, 27, 4 * petit, 0, 7); ctx.fillStyle = P.encre; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x, 27, (la ? 8 : 5.5) * petit, 0, 7); ctx.fillStyle = coul; ctx.fill();
+    if (la) { ctx.beginPath(); ctx.arc(x, 27, 4 * petit, 0, 7); ctx.fillStyle = P.encre; ctx.fill(); }
   }
   if (game.noel) coller(img('chalet', imageChalet), 582, 9, 0.125); else D.lune(ctx, 602, 27, 12, t, 0, monde(m));
   // Poussières d'étoile, lunes réunies, carnet
@@ -324,9 +333,9 @@ function dessinerHud() {
   if (cielAchetable()) { const p = 1 + Math.sin(t * 5) * 0.12; remplir(ctx, rond(900, 14, 7 * p), P.encre); remplir(ctx, rond(900, 14, 5 * p), P.rose); }
   if (!game.dialogue) dessinerVoeux();
   const b = pret ? Math.sin(t * 5) * 3 : 0;
-  if (pret && focus() < n - 1) { // sinon le bouton de la cime est déjà à l'écran
+  if (pret && Math.abs(focus() - hCime()) > 1) { // sinon le bouton de la cime est déjà à l'écran
     cadre(360, 52 + b, 240, 28, 14, P.miel, P.encre, 2.5);
-    texte(auPiedDeLaLune() ? game.noel ? 'Le Père Noël est juste là-haut !' : 'Une lune vous attend, là-haut !' : game.noel ? 'Le sapin peut grandir, là-haut !' : "L'arbre peut grandir, là-haut !", 480, 71 + b, 14, P.encre, 'center');
+    texte(auPiedDeLaLune() ? game.noel ? 'Le Père Noël est juste là-haut !' : enMer() ? 'Nacre vous attend, tout au fond !' : 'Une lune vous attend, là-haut !' : game.noel ? 'Le sapin peut grandir, là-haut !' : enMer() ? 'On peut plonger, sous les racines !' : "L'arbre peut grandir, là-haut !", 480, 71 + b, 14, P.encre, 'center');
   }
   // Son
   cadre(912, 10, 40, 40, 14, VOILE, null);
@@ -335,16 +344,17 @@ function dessinerHud() {
   // Flèches d'étage, petits jeux, veillée
   if (game.dialogue) return;
   for (const b of RONDS) {
-    if (b.type === 'noel' && !boutonNoel()) continue;
-    if (b.type === 'noel' && !game.faits.n_entree) { ctx.globalAlpha = 0.35 + Math.sin(t * 3) * 0.2; remplir(ctx, rond(b.x, b.y, 34), '#ffe9a8'); ctx.globalAlpha = 1; } // tant qu'elle n'y est jamais allée
-    remplir(ctx, rond(b.x, b.y + 3, 24), P.encre); peindre(ctx, rond(b.x, b.y, 24), b.type === 'jeux' ? P.miel : b.type === 'noel' ? (game.noel ? '#ffe9a8' : '#c8323c') : '#4a4a8c');
-    coller(img(`rond${b.type}${b.type === 'noel' ? game.noel : ''}`, () => D.image(40, 40, (c) => { c.translate(20, 20); (b.type !== 'noel' ? ICONES_RONDS[b.type] : game.noel ? iconeRetour : iconeNoel)(c); })), b.x - 20, b.y - 20);
+    if (!rondVisible(b)) continue;
+    const bx = rondX(b);
+    if (b.type === 'noel' && !game.faits.n_entree) { ctx.globalAlpha = 0.35 + Math.sin(t * 3) * 0.2; remplir(ctx, rond(bx, b.y, 34), '#ffe9a8'); ctx.globalAlpha = 1; } // tant qu'elle n'y est jamais allée
+    remplir(ctx, rond(bx, b.y + 3, 24), P.encre); peindre(ctx, rond(bx, b.y, 24), b.type === 'jeux' ? P.miel : b.type === 'mer' ? (focus() < 0 ? '#6fa86a' : '#2c7ca4') : b.type === 'noel' ? (game.noel ? '#ffe9a8' : '#c8323c') : '#4a4a8c');
+    coller(img(`rond${b.type}${b.type === 'noel' ? game.noel : b.type === 'mer' ? focus() < 0 : ''}`, () => D.image(40, 40, (c) => { c.translate(20, 20); (b.type === 'mer' ? focus() < 0 ? iconeRetour : iconeMer : b.type !== 'noel' ? ICONES_RONDS[b.type] : game.noel ? iconeRetour : iconeNoel)(c); })), bx - 20, b.y - 20);
   }
   for (const f of FLECHES) {
-    const haut = f.d > 0, y = f.y - (haut ? b : 0), s = haut ? 1 : -1;
-    ctx.globalAlpha = (haut ? game.camCible < n : game.camCible > 0) ? 1 : 0.35;
+    const haut = f.d > 0, vise = f.d === versCime, y = f.y - (vise ? b * f.d : 0), s = haut ? 1 : -1;
+    ctx.globalAlpha = (haut ? game.camCible < hHaut() : game.camCible > hBas()) ? 1 : 0.35;
     remplir(ctx, rond(f.x, y + 3, 25), P.encre);
-    peindre(ctx, rond(f.x, y, 25), haut && pret ? P.mielFonce : P.canard);
+    peindre(ctx, rond(f.x, y, 25), vise && pret ? P.mielFonce : P.canard);
     remplir(ctx, lisse([[f.x, y - 11 * s, 1], [f.x - 12, y + 7 * s, 1], [f.x + 12, y + 7 * s, 1]]), P.creme);
     ctx.globalAlpha = 1;
   }
@@ -463,7 +473,30 @@ function graine() {
   coller(im, 480 - 30 * s, ecranY(0) - 18 - 30 * s, s);
 }
 // Position dans le voyage : numéro du monde + part déjà montée.
-function altitude() { const m = Math.min(mondeDe(Math.floor(game.cam)), game.lunes); return m + Math.min(0.999, (game.cam - debutMonde(m)) / tailleMonde(m)); }
+function altitude() {
+  if (!merOuverte()) { const m = Math.min(mondeDe(Math.floor(game.cam)), game.lunes); return m + Math.min(0.999, (game.cam - debutMonde(m)) / tailleMonde(m)); }
+  const c = Math.max(0, game.cam), deb = debutMonde(voyage.mer);
+  if (c < deb || enMer()) { const m = Math.min(mondeDe(Math.floor(c)), voyage.mer - 1); return m + Math.min(0.999, (c - debutMonde(m)) / tailleMonde(m)); }
+  const T = tailleMonde(voyage.mer), m = Math.min(mondeDe(Math.floor(c) + T), game.lunes); // au-dessus, on saute le numéro du monde sous l'eau
+  return m + Math.min(0.999, (c + T - debutMonde(m)) / tailleMonde(m));
+}
+// Le lac sous les racines, puis le grand large.
+const NAPPE = 98; // la surface, sous le sol de l'arbre
+const bete = (n) => img(`bete${n}`, () => imageBeteMer(n));
+function dessinerLac() {
+  const h = ecranH(0);
+  dessinerEau(ctx, W, H, h + NAPPE, clamp(-game.cam / (tailleMonde(voyage.mer) + 1), 0, 1), Math.max(0, SOL_ECRAN - h), game.t, bete);
+  if (!enMer()) { const y = ecranH(hBas()) + 2; if (y < H) coller(img('fond', imageFond), 0, y - 22); }
+}
+const sousEau = () => merOuverte() && pip.f < -0.35;
+function bulle(x, y, s) { const im = img('bulle', imageBulle), b = 1 + Math.sin(game.t * 2 + x * 0.01) * 0.02; ctx.drawImage(im.c, x - 75 * s * b, y - 90 * s / b, 150 * s * b, 180 * s / b); }
+function dessinerBulles() {
+  if (!sousEau()) return;
+  if (game.envol > 0) { const k = game.envol; bulle(lerp(300, 460, k), lerp(ecranH(hCime()), 330, k) - Math.sin(k * Math.PI) * 50 - 82 * lerp(1, 1.3, k), lerp(1.12, 1.45, k)); return; }
+  const y = ecranH(pip.f);
+  if (enVol()) { bulle(pip.x, y - 78, 1.12); return; }
+  bulle(game.veillee ? 400 : pip.x, y - 68, 0.92); if (!game.promenade) bulle(game.veillee ? 500 : loup.x, y - 44 - Math.sin((loup.saut / 0.45) * Math.PI) * 26, 0.66);
+}
 function render() {
   view.begin(P.nuit);
   if (game.epreuve) { dessinerJeu(ctx, game.epreuve, game.t); fx2d.draw(ctx); dessinerBravo(ctx, game.epreuve); ui.syncFlash(); return; }
@@ -471,21 +504,25 @@ function render() {
   const n = nbEtages(), sol = ecranY(0), o = juice.offset;
   D.ciel(ctx, W, H, altitude(), game.cam, game.t);
   if (game.noel) { dessinerAurore(ctx, game.t, clamp((game.cam / tailleMonde(0) - 0.3) * 2, 0, 1)); dessinerNeige(ctx, game.t, game.cam); }
-  if (!game.adopte || game.noel) dessinerLune();
+  if ((!game.adopte || game.noel) && !enMer()) dessinerLune();
   ctx.save();
   ctx.translate(o.x, o.y);
   if (sol - D.SOL_HAUT < H) coller(img('sol', D.imageSol), 0, sol - D.SOL_HAUT);
+  if (merOuverte()) { dessinerLac(); if (enMer() && !game.adopte) dessinerLune(); }
   dessinerCime();
-  const bas = Math.max(0, Math.floor(game.cam) - 2), haut = Math.min(n, Math.floor(game.cam) + 5);
-  for (let i = bas; i < haut; i++) dessinerEtage(i);
+  const bas = Math.max(hBas(), Math.floor(game.cam) - 2), haut = Math.min(hHaut(), Math.floor(game.cam) + 5);
+  for (let h = bas; h <= haut; h++) { const i = etageA(h); if (i >= 0) dessinerEtage(i); }
+  if (enMer() && n && ecranH(hCime()) < H + 90) coller(img('tortue', imageTortue), 138 + Math.sin(game.t * 0.7) * 3, ecranH(hCime()) - 14 + Math.sin(game.t * 1.3) * 3);
   if (n && sol - 30 < H) coller(img('racines', D.imageRacines), 0, sol - 16);
   if (!n && game.dialogue && game.dialogue.i === game.dialogue.lignes.length - 1) graine();
   if (!game.dialogue && !game.veillee) boutonCime();
-  for (let i = bas; i < haut; i++) dessinerObjets(i);
+  for (let h = bas; h <= haut; h++) { const i = etageA(h); if (i >= 0) dessinerObjets(i); }
   dessinerSurprises();
   dessinerDoree();
   if (game.noel) dessinerHote();
-  if (!game.portail) dessinerDuo();
+  for (const q of game.pets) dessinerPet(ctx, q.x, SOL_ECRAN + (place(game.cam) - q.f) * ET, q.t, q.k);
+  if (!game.portail) { dessinerDuo(); dessinerBulles(); }
+  if (game.plainte > 0 && !game.dialogue && game.mode === 'jeu') { const vole = enVol(); dessinerPlainte(ctx, vole ? pip.x - 18 : loup.x, Math.max(116, ecranH(pip.f) - (vole ? 152 : 112)), game.t); }
   if (game.adopte && !game.noel) dessinerLune();
   dessinerFilante();
   fx2d.draw(ctx);
@@ -507,8 +544,8 @@ function dessinerPassage() {
   dessinerPortail(ctx, 480, 250, Math.max(0, r), t, p.fait ? !game.noel : game.noel, img('couronne', imageCouronne));
   const k = t < milieu ? inOutCubic(clamp((t - 0.5) / 1.2, 0, 1)) : 1 - inOutCubic(clamp((t - milieu - 0.3) / 0.9, 0, 1)); // 0 : à l'étage, 1 : au cœur du portail
   if (k > 0.97) return;
-  const s = 1 - k, x = lerp(pip.x, 480, k), y = lerp(ecranY(pip.f), 270, k) - Math.sin(k * Math.PI) * 60;
-  luge(lerp(pip.x + 170, 480, k), lerp(ecranY(pip.f), 290, k) - Math.sin(k * Math.PI) * 30, s, null);
+  const s = 1 - k, x = lerp(pip.x, 480, k), y = lerp(ecranH(pip.f), 270, k) - Math.sin(k * Math.PI) * 60;
+  luge(lerp(pip.x + 170, 480, k), lerp(ecranH(pip.f), 290, k) - Math.sin(k * Math.PI) * 30, s, null);
   ctx.save(); ctx.translate(x, y); ctx.rotate(k * 1.4); pipoute(ctx, 0, 0, TUNING.echellePipoute * s, game.t, 'balai', { loupSurBalai: true }); ctx.restore();
 }
 
@@ -527,6 +564,7 @@ liens.cacherEcran = () => ui.hide();
 liens.nouvelleSaison = () => cache.delete('cime');
 liens.carnet = carnet.ouvrir;
 liens.montrerMot = carnet.montrerMot;
+liens.miseAJour = () => carnet.miseAJour(motLu);
 liens.inviter = () => carnet.inviter(imageInvitation().c, repondreInvitation);
 liens.changerMonde = () => { for (const cle of cache.keys()) if (/^(piece|cime|branche|sol|racines)/.test(cle)) { cache.get(cle).c.width = 0; cache.delete(cle); } };
 liens.montrerCarte = (id) => carnet.montrerCarte(id, 'Quête accomplie !');
@@ -539,9 +577,9 @@ liens.carteFin = () => {
   const h = Math.floor(game.duree / 3600), min = Math.max(1, Math.round((game.duree % 3600) / 60)), M = monde(game.lunes), k = game.lunes + 1;
   const duree = `${h ? `${h} h ` : ''}${min} min`;
   ui.show({
-    title: !game.lunes ? 'Vous avez décroché la lune' : k === NB_SOEURS ? 'Les 14 sœurs sont réunies' : `${M.nom} est à la maison`,
-    text: `${k < NB_SOEURS ? `${k} lune${k > 1 ? 's' : ''} sur ${NB_SOEURS}` : k === NB_SOEURS ? 'Toute la famille est là' : `${k} lunes`}, ensemble, en ${duree}.\nElle double toutes les récoltes et veille sur ses étages.\nL'arbre continue de grandir : plus haut, une autre lune attend.`,
-    button: 'Continuer plus haut',
+    title: !game.lunes ? 'Vous avez décroché la lune' : k === NB_SOEURS ? 'Les 15 sœurs sont réunies' : `${M.nom} est à la maison`,
+    text: `${k < NB_SOEURS ? `${k} lune${k > 1 ? 's' : ''} sur ${NB_SOEURS}` : k === NB_SOEURS ? 'Toute la famille est là' : `${k} lunes`}, ensemble, en ${duree}.\nElle double toutes les récoltes et veille sur ses étages.\n${k === voyage.mer ? 'Mais écoutez… la prochaine voix vient d\'en bas, du lac sous les racines.' : 'L\'arbre continue de grandir : plus haut, une autre lune attend.'}`,
+    button: k === voyage.mer ? 'Descendre voir' : M.mer ? 'Remonter à la maison' : 'Continuer plus haut',
     onClick: continuer,
   });
 };
@@ -551,11 +589,11 @@ charger();
 // Peint les pièces d'avance, une par une, pour que l'arbre pousse sans à-coup.
 if (!params.test) {
   // Les pièces loin de l'écran sont oubliées, pour ne pas remplir la mémoire.
-  const suivante = () => {
-    const ici = focus(), utile = (i) => i >= 0 && Math.abs(i - ici) < 5;
+  const n = nbEtages, suivante = () => {
+    const la = focus(), utile = (i) => i >= 0 && Math.abs(hauteur(i) - la) < 5;
     for (const cle of cache.keys()) if (cle.startsWith('piece') && !utile(+cle.slice(5))) { const im = cache.get(cle); im.c.width = 0; cache.delete(cle); }
     for (const d of [0, 1, -1, 2, -2, 3]) {
-      const i = ici + d, e = i >= 0 ? etage(i) : null;
+      const h = la + d, i = h === hCime() ? n() : etageA(h), e = i >= 0 ? etage(i) : null;
       if (!e) continue;
       if (!cache.has(`piece${i}`)) { img(`piece${i}`, () => D.imagePiece(i)); break; }
       if (!cache.has(`objet${e.type}-0`)) { img(`objet${e.type}-0`, () => D.imageObjet(e.objet)); break; }
@@ -573,12 +611,13 @@ const loop = startGame({
     mode: game.mode, lueurs: Math.floor(game.lueurs), parSeconde: +parSeconde(game.etages, game.force).toFixed(1),
     etages: game.etages.map((e) => `${e.niveau}${e.aide ? 'A' : ''}`), lunes: game.lunes, focus: focus(), cam: +game.cam.toFixed(2), pousse: game.pousse,
     objets: game.pieces.map((p) => p.objets.length), dialogue: game.dialogue ? game.dialogue.i : null, calin: +game.calin.toFixed(1),
-    cibles: game.pieces[focus()]?.objets.map((q) => [Math.round(q.x), Math.round(ecranY(focus()) + q.y)]) ?? [],
-    loup: [Math.round(loup.x), Math.round(ecranY(pip.f))], pipoute: +pip.f.toFixed(2), prixCime: nbEtages() ? prixCime() : 0,
+    cibles: game.pieces[ici()]?.objets.map((q) => [Math.round(q.x), Math.round(ecranH(focus()) + q.y)]) ?? [],
+    loup: [Math.round(loup.x), Math.round(ecranH(pip.f))], ici: ici(), cime: hCime(), enMer: enMer(), mer: voyage.mer, pipoute: +pip.f.toFixed(2), prixCime: nbEtages() ? prixCime() : 0,
     force: game.force, poussieres: game.poussieres, voeux: game.voeux.map((v) => `${v.genre}${v.etage ?? ''} ${v.fait.toFixed(1)}/${v.but}`), filante: game.filante && [Math.round(game.filante.x), Math.round(game.filante.y)],
     rares: game.pieces.reduce((q, p) => q + p.objets.filter((o) => o.rare).length, 0), exauces: game.exauces ?? 0, oracle: game.oracle, cartes: nbCartes(), menu: game.menu,
     tirages: game.tirages, faits: game.faits, choix: game.choix, souvenirs: game.souvenirs, mots: game.mots, doree: game.doree && [game.doree.x, Math.round(ecranY(game.doree.i) + game.doree.y)], enveloppe: game.enveloppe, promenade: game.promenade, maison: game.maison, bandeau: game.bandeau?.haut ?? null, repliques: game.dialogue?.lignes.length ?? 0,
-    porte: game.porte && [game.porte.x, Math.round(ecranY(pip.f)) - 45], visiteur: game.visiteur && [game.visiteur.x, Math.round(ecranY(pip.f)) - 50], choixPret: choixVisible(game.dialogue),
+    porte: game.porte && [game.porte.x, Math.round(ecranH(pip.f)) - 45], visiteur: game.visiteur && [game.visiteur.x, Math.round(ecranH(pip.f)) - 50], choixPret: choixVisible(game.dialogue),
+    pets: game.pets.length, plainte: game.plainte,
     noel: game.noel, fini: game.fini, portail: game.portail?.t ?? null, boutonNoel: boutonNoel(), garcons: garcons.map((g) => Math.round(g.x)), lunesEnTout: lunesEnTout(),
     veillee: !!game.veillee, epreuve: game.epreuve && (params.test ? game.epreuve : game.epreuve.id),
   }),

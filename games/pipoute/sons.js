@@ -29,6 +29,7 @@ export const son = {
     const f = { pipoute: 620, loup: 230, lune: 920, blanche: 780 }[qui] ?? 700;
     tone({ type: qui === 'loup' ? 'triangle' : 'sine', freq: f, to: f * 1.12, dur: 0.07, vol: 0.08, vary: 0.12 });
   },
+  prout() { const f = fxRng.range(95, 165), n = fxRng.int(3, 6); for (let i = 0; i < n; i++) tone({ type: 'sawtooth', freq: f * (1 - i * 0.05), to: f * (0.8 - i * 0.05), dur: 0.05, vol: 0.09, vary: 0.1, delay: i * 0.045 }); },
   motDoux: () => arpege([0, 4, 5, 7, 9], 0.14, { type: 'sine', dur: 0.8, vol: 0.09 }),
   filante: () => arpege([8, 7, 5, 7, 8], 0.07, { type: 'sine', dur: 0.4, vol: 0.07 }),
   page: () => tone({ type: 'sine', freq: 500, dur: 0.06, vol: 0.1 }),

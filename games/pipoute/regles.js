@@ -4,6 +4,8 @@ import { rng, clamp } from '@kit/index.js';
 import { P, accessoires } from './personnages.js';
 import { ET, image } from './decor.js';
 import { son } from './sons.js';
+import { sorte } from './economie.js';
+import { REGLE_MER } from './mer.js';
 
 const { rond, remplir, ligne, etoile, peindre } = accessoires;
 const G = 180, D = 780, TONS = ['#f0909c', '#5fb2c6', '#f7bb4f'];
@@ -24,7 +26,7 @@ export const REGLES = [null,
   { id: 'nuit', nom: 'La lanterne', mot: 'Ton doigt éclaire la nuit : tout vaut double' },
   { id: 'douze', nom: 'La petite pluie', mot: 'Douze cueillettes font pleuvoir des trésors' },
 ];
-export const regleDe = (m) => (m ? REGLES[1 + ((m - 1) % 13)] : null);
+export const regleDe = (monde) => { const m = sorte(monde); return m === 'mer' ? REGLE_MER : m ? REGLES[1 + ((m - 1) % 13)] : null; };
 export const battement = (t) => Math.max(0, Math.cos((t / 1.7) * Math.PI * 2)); // 0..1
 
 const CX = 12, CY = 4;
@@ -68,6 +70,7 @@ export function prendre(r, o, piece, e) {
       return 3;
     case 'couleur': if (o.coul === m.coul) { m.suite++; if (m.suite === 3) e.magie(); } else { m.coul = o.coul; m.suite = 1; } return 1 + (Math.min(m.suite, 7) - 1) * 0.6;
     case 'nuit': if (++m.n % 6 === 0) e.magie(); return 2;
+    case 'banc': if (piece.objets.length < 12 && rng.chance(0.22)) { e.semer(3); e.magie(); son.note(6); } return 1.5; // ses copains arrivent
     case 'douze': if (++m.n >= 12) { m.n = 0; e.magie(); e.pluie(6); } return 1;
     default: return 1;
   }

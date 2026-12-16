@@ -1,6 +1,7 @@
-// Les 14 lunes sœurs : couleurs de leur monde, caractère, histoire. Ensuite, des bébés lunes sans fin.
+// Les 15 lunes sœurs (14 ici, celle de la mer dans mer.js) : couleurs de leur monde, caractère, histoire. Ensuite, des bébés lunes sans fin.
 // ciel : haut, milieu, bas. feuille : base, ombre, clair. [qui, texte] : 'pipoute' | 'loup' | 'lune' (la lune du monde) | 'blanche'
-import { evenement } from './economie.js';
+import { evenement, sorte } from './economie.js';
+import { MER } from './mer.js';
 import { NOEL } from './noel.js';
 
 const MONDES = [
@@ -57,7 +58,7 @@ const MONDES = [
     nom: 'Corail', qualite: 'la danseuse', lune: ['#ff9f88', '#e8745f'], deco: 'fleur', feuille: ['#e8735c', '#a8404c', '#ffb898'], ciel: [[50, 18, 48], [134, 46, 72], [240, 124, 96]], mur: '#e88c78',
     arrivee: [['loup', 'Le plancher bouge, ou c\'est moi ?'], ['blanche', 'C\'est Corail. Quand elle danse, tout le ciel suit.'], ['pipoute', 'Tu me fais danser, mon loup ?']],
     milieu: [['pipoute', 'Aïe. Ma botte.'], ['loup', 'Pardon. J\'ai quatre pattes, c\'est beaucoup à compter.'], ['pipoute', 'On recommence. Doucement.']],
-    rencontre: [['lune', 'Un, deux, trois… Toujours un, deux, trois. Il manque quelqu\'un pour tourner avec moi.'], ['blanche', 'Il te manque treize sœurs. Enfin, presque.'], ['lune', 'Une ronde ! Il me fallait une ronde !'], ['loup', 'Je préviens, je marche sur les pieds.'], ['lune', 'Je n\'en ai pas. C\'est parfait !']],
+    rencontre: [['lune', 'Un, deux, trois… Toujours un, deux, trois. Il manque quelqu\'un pour tourner avec moi.'], ['blanche', 'Il te manque quatorze sœurs. Enfin, presque.'], ['lune', 'Une ronde ! Il me fallait une ronde !'], ['loup', 'Je préviens, je marche sur les pieds.'], ['lune', 'Je n\'en ai pas. C\'est parfait !']],
   },
   {
     nom: 'Cendre', qualite: 'la bougonne', lune: ['#a8a4b0', '#7f7a8c'], deco: null, feuille: ['#6c7684', '#424a5c', '#a4aebc'], ciel: [[20, 22, 32], [52, 54, 70], [112, 106, 122]], mur: '#8c8a9a',
@@ -73,7 +74,7 @@ const MONDES = [
   },
   {
     nom: 'Éclipse', qualite: 'celle qui se cachait', lune: ['#4a4468', '#342f50'], deco: 'halo', feuille: ['#3c3a64', '#23213f', '#8a78c0'], ciel: [[6, 6, 18], [18, 14, 40], [58, 34, 78]], mur: '#6c6490',
-    arrivee: [['loup', 'Je ne vois plus rien.'], ['blanche', 'Éclipse est ici. Elle croit qu\'elle n\'est pas belle, alors elle éteint tout.'], ['pipoute', 'On a des lucioles, des lanternes et douze lunes. On y va.']],
+    arrivee: [['loup', 'Je ne vois plus rien.'], ['blanche', 'Éclipse est ici. Elle croit qu\'elle n\'est pas belle, alors elle éteint tout.'], ['pipoute', 'On a des lucioles, des lanternes et treize lunes. On y va.']],
     milieu: [['loup', 'J\'ai un peu peur du noir.'], ['pipoute', 'Moi aussi. C\'est pour ça qu\'on est deux.'], ['loup', 'J\'ai déjà moins peur.']],
     rencontre: [['lune', 'Partez. Je suis la seule lune qui ne brille pas.'], ['pipoute', 'C\'est grâce à toi qu\'on voit si bien les étoiles.'], ['lune', 'Les étoiles…? C\'est grâce à moi ?'], ['loup', 'Les plus belles nuits, ce sont les tiennes.'], ['blanche', 'Rentre à la maison, petite sœur.'], ['lune', 'Laissez-moi une place. Près d\'une fenêtre.']],
   },
@@ -81,13 +82,13 @@ const MONDES = [
     nom: 'Opale', qualite: 'la toute petite', lune: ['#f4ecff', '#cfe4f4'], deco: 'couronne', feuille: ['#d8c4ec', '#9c88c4', '#ffffff'], ciel: [[24, 20, 62], [96, 80, 152], [236, 188, 214]], mur: '#d4c0e4',
     arrivee: [['blanche', 'Il n\'en manque plus qu\'une. Opale. La toute petite.'], ['loup', 'Elle est loin ?'], ['blanche', 'Au bout du ciel. Elle est partie nous chercher, toute seule.'], ['pipoute', 'Alors on va monter jusqu\'au bout du ciel.']],
     milieu: [['pipoute', 'Tu es fatigué, mon loup ?'], ['loup', 'Un peu. Et toi ?'], ['pipoute', 'Un peu. On continue ?'], ['loup', 'J\'ai fait une promesse.']],
-    rencontre: [['lune', 'Vous avez vu mes grandes sœurs ? Elles sont treize. Je les cherche depuis toujours.'], ['loup', 'Retourne-toi, petite lune.'], ['lune', 'Oh…'], ['blanche', 'C\'est nous qui te cherchions, Opale.'], ['lune', 'Alors on se cherchait en même temps ?'], ['pipoute', 'Comme quand deux personnes s\'aiment. Allez. Un, deux…'], ['loup', '… ensemble !']],
+    rencontre: [['lune', 'Vous avez vu mes grandes sœurs ? Elles sont quatorze. Je les cherche depuis toujours.'], ['loup', 'Retourne-toi, petite lune.'], ['lune', 'Oh…'], ['blanche', 'C\'est nous qui te cherchions, Opale.'], ['lune', 'Alors on se cherchait en même temps ?'], ['pipoute', 'Comme quand deux personnes s\'aiment. Allez. Un, deux…'], ['loup', '… ensemble !']],
   },
 ];
 
 /** Dit par Blanche juste après son arrivée : le but de toute la suite. */
 export const QUETE = [
-  ['blanche', 'J\'ai treize petites sœurs. Une nuit de grand vent, elles se sont perdues, chacune dans son coin de ciel.'],
+  ['blanche', 'J\'ai quatorze petites sœurs. Une nuit de grand vent, elles se sont perdues, chacune dans son coin de ciel.'],
   ['pipoute', 'Toutes seules ?'],
   ['blanche', 'Toutes seules. Et de plus en plus haut.'],
   ['loup', 'Alors je refais une promesse. On va toutes te les décrocher.'],
@@ -100,7 +101,7 @@ export const RETOUR = [
 ];
 export const FAMILLE = [
   ['lune', 'Blanche ! Ambre ! Tout le monde est là !'],
-  ['blanche', 'Quatorze. Je n\'avais plus compté jusqu\'à quatorze depuis si longtemps.'],
+  ['blanche', 'Quinze. Je n\'avais plus compté jusqu\'à quinze depuis si longtemps.'],
   ['pipoute', 'Tu avais promis une lune, mon loup.'],
   ['loup', 'J\'ai un peu exagéré.'],
   ['pipoute', 'Regarde-les. La maison n\'a jamais été aussi belle.'],
@@ -115,9 +116,12 @@ const RETOURS = [
 
 const A = ['Pé', 'Li', 'Na', 'Mi', 'Plu', 'Sa', 'Ro', 'Lu', 'Za', 'Bi', 'Cé', 'Ti'], B = ['mou', 'lune', 'rine', 'lie', 'pette', 'bulle', 'mine', 'nelle', 'line', 'doux', 'zie'];
 const bebes = new Map();
-export const NB_SOEURS = MONDES.length;
+export const NB_SOEURS = MONDES.length + 1;
 /** Le monde m, sans limite : les couleurs reviennent, les bébés lunes ont un nom à elles. */
-export function monde(m) {
+export const monde = (m) => soeur(sorte(m));
+/** Une sœur par son numéro d'origine, ou 'mer'. */
+export function soeur(m) {
+  if (m === 'mer') return MER;
   if (m < MONDES.length) return MONDES[m];
   if (!bebes.has(m)) {
     const n = m - MONDES.length, modele = MONDES[1 + ((n * 5) % 13)], robe = MONDES[1 + ((n * 7 + 3) % 13)];
@@ -125,12 +129,12 @@ export function monde(m) {
       ...modele, nom: A[(n * 5) % 12] + B[(n * 3 + (n / 11 | 0)) % 11], qualite: 'bébé lune', lune: robe.lune, deco: robe.deco, bebe: true,
       arrivee: [['blanche', 'Encore une petite voix, là-haut…'], ['pipoute', 'On y va, mon loup ?'], ['loup', 'Toujours.']],
       milieu: null,
-      rencontre: [['lune', 'Areu ?'], ['loup', 'Oh. Elle est minuscule.'], ['pipoute', 'Viens, bébé lune. Tu as quatorze tantes qui t\'attendent.']],
+      rencontre: [['lune', 'Areu ?'], ['loup', 'Oh. Elle est minuscule.'], ['pipoute', 'Viens, bébé lune. Tu as quinze tantes qui t\'attendent.']],
     });
   }
   return bebes.get(m);
 }
-export const retour = (m) => RETOURS[m % RETOURS.length];
+export const retour = (m) => monde(m).retour ?? RETOURS[m % RETOURS.length];
 /** Le monde de la scène : celui de Noël pendant l'événement. */
 export const mondeIci = (m) => (evenement.noel ? NOEL : monde(m));
 export const saison = (m) => { const M = mondeIci(m), [base, ombre, clair] = M.feuille; return { base, ombre, clair, noel: M.noel }; };

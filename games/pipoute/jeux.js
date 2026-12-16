@@ -1,23 +1,20 @@
-// Les petits jeux : douze façons de changer d'air. Tous facultatifs, sans chrono ni défaite.
+// Les petits jeux : trente-trois façons de changer d'air. Tous facultatifs, sans chrono ni défaite.
+// Ici les douze premiers et le cadre commun. La suite : jeux-doux.js, jeux-faciles.js, jeux-malins.js.
 // Chaque jeu : creer(corse) → état ; maj(s, dt, p) fait avancer ; dessin(c, s, t) ne change rien ; s.fini = gagné.
 // energie : 0 repos, 1 facile, 2 un peu de réflexion. corse : version plus longue, choisie par la joueuse.
 import { rng, clamp, lerp } from '@kit/index.js';
-import { P, dessinerPipoute, dessinerLoup, accessoires } from './personnages.js';
-import { image, imageObjet, lune } from './decor.js';
+import { P, dessinerPipoute, dessinerLoup } from './personnages.js';
+import { image, lune } from './decor.js';
 import { imageTete } from './decor-suite.js';
 import { dessinerGarcon } from './oracle.js';
 import { PIECES, HABITANTS } from './economie.js';
 import { son } from './sons.js';
+import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, fiole, W, H, TAU, dist, img, poser, objet, ecrire, carre } from './jeux-outils.js';
+import { dessinerPet, dessinerPlainte, DUREE_PET } from './pets.js';
+import { DOUX } from './jeux-doux.js';
+import { FACILES } from './jeux-faciles.js';
+import { MALINS } from './jeux-malins.js';
 
-const { rond, lisse, peindre, remplir, ombrer, ligne, etoile, fiole } = accessoires;
-const W = 960, H = 540, TAU = Math.PI * 2;
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const cache = new Map();
-const img = (cle, f) => { if (!cache.has(cle)) cache.set(cle, f()); return cache.get(cle); };
-const poser = (c, im, x, y, s = 1) => c.drawImage(im.c, x - (im.w * s) / 2, y - (im.h * s) / 2, im.w * s, im.h * s);
-const objet = (nom, rare = 0) => img(`${nom}${rare}`, () => imageObjet(nom, rare));
-const ecrire = (c, s, x, y, t, k = P.creme, a = 'center') => { c.font = `800 ${t}px ui-rounded, "Trebuchet MS", sans-serif`; c.textAlign = a; c.textBaseline = 'middle'; c.fillStyle = k; c.fillText(s, x, y); };
-const carre = (c, x, y, w, h, r, k, trait = P.encre, lw = 3) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = k; c.fill(); if (trait) { c.lineWidth = lw; c.strokeStyle = trait; c.stroke(); } };
 
 // ---------- 0. Repos ----------
 const bulles = {
@@ -214,11 +211,16 @@ const paires = {
 
 const vol = {
   nom: 'Balade en balai', energie: 1, fond: ['#1c1c48', '#7a5aa0'], consigne: 'Glisse le doigt, Pipoute te suit.',
-  creer: (corse) => ({ x: 220, y: 300, n: 0, but: corse ? 60 : 25, o: [], apparition: 0, d: 0, ralenti: 0, vague: 0 }),
+  creer: (corse) => ({ x: 220, y: 300, n: 0, but: corse ? 60 : 25, o: [], apparition: 0, d: 0, ralenti: 0, vague: 0, pets: [], gaz: 0, bruit: 0.3, k: 0, plainte: -1.2 }),
   maj(s, dt, p, o) {
     s.ralenti = Math.max(0, s.ralenti - dt);
     const v = s.ralenti ? 110 : 230;
     s.d += v * dt;
+    if ((s.gaz -= dt) <= 0) { s.gaz = 0.2; s.pets.push({ x: s.x - 92, y: s.y + 28, t: 0, k: s.k++ }); }
+    if ((s.bruit -= dt) <= 0) { s.bruit = rng.range(0.7, 1.5); son.prout(); }
+    for (const q of s.pets) { q.t += dt; q.x -= v * 0.5 * dt; }
+    if (s.pets[0]?.t >= DUREE_PET) s.pets.shift();
+    const muet = s.plainte < 0; s.plainte += dt; if (muet && s.plainte >= 0) son.voix('loup'); if (s.plainte > 2.6) s.plainte = -14; // Pipou se plaint, puis oublie
     if (p.down) { s.x = lerp(s.x, clamp(p.x - 30, 110, 640), 1 - Math.exp(-5 * dt)); s.y = lerp(s.y, clamp(p.y, 120, 490), 1 - Math.exp(-5 * dt)); }
     if ((s.apparition -= dt) <= 0) { s.apparition = 0.42; s.vague += 0.45; const nuage = rng.chance(0.14); s.o.push({ x: 1010, y: nuage ? rng.range(130, 480) : 300 + Math.sin(s.vague) * 150, nuage, r: !nuage && rng.chance(0.06) ? 2 : 0 }); }
     for (let i = s.o.length - 1; i >= 0; i--) {
@@ -234,7 +236,9 @@ const vol = {
     lune(c, 780, 150, 60, t, 1);
     for (let i = 0; i < 6; i++) { const x = (((i * 230 - s.d * 0.35) % 1380) + 1380) % 1380 - 200; remplir(c, rond(x, 560, 190, 70 + (i % 3) * 26), i % 2 ? '#4c4080' : '#3c3268'); }
     for (const q of s.o) poser(c, objet(q.nuage ? 'nuage' : 'etoile', q.r), q.x, q.y + Math.sin(t * 3 + q.x * 0.01) * 4, q.nuage ? 1.9 : 0.95);
+    for (const q of s.pets) dessinerPet(c, q.x, q.y, q.t, q.k);
     dessinerPipoute(c, s.x, s.y + 78, 0.52, t, 'balai', { loupSurBalai: true });
+    if (s.plainte >= 0) dessinerPlainte(c, s.x - 22, s.y - 92, t);
   },
   avance: (s) => `${Math.min(s.n, s.but)} / ${s.but}`,
 };
@@ -436,7 +440,7 @@ const melodie = {
   avance: (s) => `${s.air.length} notes`,
 };
 
-export const JEUX = { bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie };
+export const JEUX = { bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...FACILES, ...MALINS };
 export const ENERGIES = ['Pour se reposer', 'Facile', 'Pour réfléchir un peu'];
 
 // ---------- Cadre commun : fond, titre, indice, sortie ----------

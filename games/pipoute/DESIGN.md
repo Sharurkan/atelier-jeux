@@ -37,7 +37,8 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 - Chaque jeu existe en « Doux » (par défaut) et « Plus corsé » (plus long, récompense double).
 
 ## Surprises et choix
-- Toutes les 70 à 120 s : une porte mystère (ouvre un petit jeu peu joué) ou un visiteur (12 rencontres, deux réponses, jamais de mauvaise). Elles attendent sans limite.
+- Toutes les 35 à 60 s : une porte mystère. Elle ouvre un petit jeu peu joué, jamais un des 12 derniers.
+- Toutes les 90 à 150 s : un visiteur (12 rencontres, deux réponses, jamais de mauvaise). Porte et visiteur attendent sans limite, et peuvent être là ensemble.
 - Au milieu de chaque monde : un choix. L'ami choisi s'installe à cet étage et accueille la lune.
 - Magie des mondes : les 13 sœurs ont chacune une façon différente de cueillir (`regles.js`). Toujours un bonus ; les aides et le loup cueillent comme d'habitude.
 
@@ -45,7 +46,7 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 - 20 décorations par étage (tapis, guirlande, mur, objet), 6 tenues pour Pipoute, 5 capes pour le loup. Payées une fois en poussières.
 
 ## L'oracle de Pipoute
-- 44 cartes dessinées, chacune avec un message doux : 6 de famille (Pipoute, le Loup, Viggo, Harry, les Deux Frères, la Promesse), 24 de magie et de forêt, 14 de lune.
+- 45 cartes dessinées, chacune avec un message doux : 6 de famille (Pipoute, le Loup, Viggo, Harry, les Deux Frères, la Promesse), 24 de magie et de forêt, 15 de lune.
 - Une carte de lune arrive avec chaque lune décrochée. Les 24 cartes de magie et de forêt ont chacune une petite quête (`QUETES` dans `aventures.js`). Sans faire de quête, on les obtient aussi par tirage. Les tirages : tous les quelques vœux exaucés (2, 5, 9, 14… 495 en tout), choix d'une carte parmi trois, face cachée.
 - La famille arrive tôt (tirages 1, 3, 5, 6, 14). La Promesse est la dernière carte tirée.
 - Chaque carte : +2 % sur toutes les récoltes. Jamais de doublon.
@@ -93,15 +94,22 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `partie.js` | état, `TUNING`, récolte, achats, duo, sauvegarde |
 | `economie.js` | prix, gains, nombres. Rythme simulé : `node games/pipoute/outils/rythme.mjs [lunes]` |
 | `histoire.js` | dialogues |
-| `mondes.js` | les 14 sœurs : couleurs, caractère, dialogues ; bébés lunes |
+| `mondes.js` | les sœurs du ciel : couleurs, caractère, dialogues ; bébés lunes |
+| `mer.js` | Nacre, la lune de mer (5e lune) : histoire, choix, magie « Les copains » |
+| `mer-decor.js` | animaux marins, huit pièces sous l'eau, aides, grand large, tortue |
 | `decor.js`, `decor-suite.js` | pièces, arbre, lunes, ciel, objets, aides, habitants |
 | `betes.js` | les habitants et les animaux de l'oracle, style album griffonné |
+| `pets.js` | petits prouts du balai, bulle de Pipou |
 | `motsdoux.js` | mots doux, étoile dorée, enveloppe, coffre |
 | `noel.js` | Noël : dates, dialogues, quêtes |
 | `noel-decor.js` | Noël : pièces, objets, chalet, Père Noël |
 | `noel-scene.js` | Noël : portail, luge, neige, aurore, invitation |
 | `transfert.js` | exporter et importer la partie (code ou fichier) |
-| `jeux.js` | les 12 petits jeux et leur cadre commun |
+| `jeux.js` | les 12 premiers petits jeux et le cadre commun |
+| `jeux-doux.js` | 7 jeux de repos : nuages, jardin, lanternes, sable, harpe, gâteau, feu d'artifice |
+| `jeux-faciles.js` | 9 jeux faciles : guimauves, intrus, différences, nénuphars, crêpes, chapeaux, chaussettes, puzzle, familles |
+| `jeux-malins.js` | 5 jeux de réflexion : ruisseau, lampions, collier, armoire, balance |
+| `jeux-outils.js` | dessin partagé par les petits jeux |
 | `regles.js` | la magie de chaque monde |
 | `aventures.js` | quêtes, visiteurs, choix, promenades, phrases de veillée |
 | `maison.js` | décorations et tenues |
@@ -111,7 +119,7 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `sons.js` | gamme pentatonique, berceuse |
 | `main.js` | dessin de l'écran et lancement |
 
-Rythme simulé pour les 14 lunes, oracle compris : environ 16 h pour une joueuse très active, 33 h en jouant tranquillement (de 9 à 16 min pour la première lune, de 1 h 55 à 4 h 30 pour la dernière). Repère réel : Pipoute a fini la première version en 27 min.
+Rythme simulé pour les 15 lunes, oracle compris : environ 18 h pour une joueuse très active, 38 h en jouant tranquillement (de 9 à 16 min pour la première lune, de 1 h 55 à 4 h 30 pour la dernière). Repère réel : Pipoute a fini la première version en 27 min.
 
 ## Direction artistique
 - Style en 3 mots : doux, rond, nuit de conte
@@ -173,3 +181,15 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-16 | Bryan | Exporter et importer la partie (téléphone vers tablette), numéro de version discret | Onglet « Partie » et lien sur l'écran titre ; version dans `game.json`, à changer à chaque publication |
 | 2026-12-16 | Bryan | Événement de Noël : portail, Mère Noël, bonnets, toute la famille, arriver chez le Père Noël, cartes d'oracle, fenêtre à la première ouverture puis petit bouton | Fait, version 4.0 |
 | 2026-12-16 | Bryan | Mots doux cachés dans une étoile dorée ou une enveloppe du loup, gardés dans un coffre à souvenirs | Fait, version 4.0 |
+| 2026-12-16 | Pipoute (par Bryan) | Plus de portes, et une bien plus grande variété de petits jeux (au moins une trentaine) | Une porte toutes les 35 à 60 s, avec son propre rythme ; 33 petits jeux ; bouton « Surprends-moi » ; version 4.1 |
+| 2026-12-16 | Bryan | En balai, des petits prouts la font voler, et Pipou dit « Oh, mais ça pue ici » | Fait entre les étages, vers la lune et dans la balade en balai. La bulle revient au plus toutes les 25 s |
+| 2026-12-16 | Bryan | Un bouton qui achète le max de niveaux selon l'argent, jusqu'au niveau 50 | Bouton « Max : niveau N » sous « Niveau ». Il montre le niveau atteint et le prix, et disparaît au niveau 50. Au-delà, on monte niveau par niveau |
+| 2026-12-16 | Bryan | Une pop-up avec un mot d'amour à la première ouverture de la mise à jour | `MISE_A_JOUR` dans `motsdoux.js`. Une seule fois, avant l'invitation de Noël, jamais pour une partie neuve. Pour la prochaine version : nouveau texte, `id` plus grand |
+| 2026-12-16 | Bryan | Une 15e lune en 5e position : une lune de mer, où l'on descend (pieuvres, méduses, phoques, bébés phoques) | Nacre, au fond du lac sous les racines. 12 étages vers le bas, bouton vague / arbre pour passer de l'un à l'autre |
+
+## La mer : numéros et hauteurs
+
+- Un étage a un **numéro** (ordre d'achat, prix) et une **hauteur** (sa place). Les étages de la mer ont un numéro normal et une hauteur de -1 à -12. `game.cam`, `pip.f` et `focus()` sont des hauteurs ; `ici()`, `etageA(h)`, `hauteur(i)` font le passage.
+- `voyage.mer` : rang du monde sous l'eau, gardé dans la sauvegarde. 4 d'habitude. Une partie d'avant la 4.1 qui avait plus de 4 lunes le reçoit comme prochain monde.
+- `sorte(m)` donne la sœur d'origine du monde m : les cartes `lune4`, `lune5`… et les textes gardent leur ancien numéro.
+- Une partie qui avait déjà des étages après la 4e lune les retrouve sous l'eau, avec leurs niveaux, et le loup le raconte.

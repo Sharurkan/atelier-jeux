@@ -1,6 +1,6 @@
 // Les mots doux de Bryan pour Pipoute. Cachés dans une étoile dorée, ou dans une enveloppe rapportée par le loup.
 // Pour en ajouter : toujours à la fin de la liste (la sauvegarde retient leur numéro).
-import { P, accessoires } from './personnages.js';
+import { P, accessoires, dessinerPipoute, dessinerLoup } from './personnages.js';
 import { image, halo } from './decor.js';
 
 const { rond, lisse, peindre, remplir, ombrer, ligne, etoile } = accessoires;
@@ -10,6 +10,8 @@ export const MOTS = [
   'Continue comme ça ma puante',
   'Je veux un gros câlin',
 ];
+/** Le mot qui s'affiche une seule fois après une mise à jour. Pour une prochaine : changer le texte et augmenter id. */
+export const MISE_A_JOUR = { id: 41, texte: 'Une nouvelle mise à jour est arrivée pour ma Pipoute d\'amour chérie que j\'aime à la folie d\'amour' };
 const COEUR = [[0, 10, 1], [-11, -1], [-10, -10], [-3, -10], [0, -4, 1], [3, -10], [10, -10], [11, -1]];
 const coeur = (c, x, y, s, k = P.rose) => { c.save(); c.translate(x, y); c.scale(s, s); peindre(c, lisse(COEUR), k, P.encre, 3); c.restore(); };
 
@@ -20,6 +22,18 @@ export const imageDoree = () => image(120, 120, (c) => {
   etoile(c, -2, -3, 19, '#ffe795', 0.06, 0);
   coeur(c, 0, 3, 0.85);
 }, 3);
+/** L'image du mot de mise à jour : tous les deux sous une pluie de cœurs. */
+export const imageMiseAJour = () => image(460, 210, (c) => {
+  const g = c.createLinearGradient(0, 0, 0, 210); g.addColorStop(0, '#2a2458'); g.addColorStop(1, '#b56a94');
+  const cadre = new Path2D(); cadre.roundRect(2, 2, 456, 206, 18); c.save(); c.clip(cadre); c.fillStyle = g; c.fillRect(0, 0, 460, 210);
+  for (const [x, y, r] of [[40, 30, 2], [104, 62, 1.4], [150, 22, 2], [322, 26, 1.6], [372, 66, 2], [428, 34, 1.5], [78, 108, 1.6], [400, 118, 1.8]]) remplir(c, rond(x, y, r), P.creme);
+  c.save(); c.translate(230, 84); halo(c, 130, 'rgba(255,214,190,0.75)'); c.restore();
+  remplir(c, rond(230, 232, 330, 52), '#6b4a78');
+  for (const [x, y, s] of [[56, 70, 1.1], [112, 130, 0.8], [128, 44, 0.7], [336, 50, 0.8], [350, 132, 0.9], [408, 82, 1.2], [44, 158, 0.7], [420, 160, 0.7]]) coeur(c, x, y, s, s > 1 ? '#f28a9b' : '#ffc4cf');
+  coeur(c, 238, 48, 2.6, '#f2637c');
+  dessinerPipoute(c, 190, 202, 0.5, 1, 'salut', { regard: 1 }); dessinerLoup(c, 284, 202, 0.72, 1, 'joie', { regard: -1 });
+  c.restore(); c.lineWidth = 4; c.strokeStyle = P.encre; c.stroke(cadre);
+}, 2);
 /** Une enveloppe, 200 x 150. ouverte : la lettre dépasse. */
 export const imageEnveloppe = (ouverte = false) => image(200, 170, (c) => {
   const bord = lisse([[16, 62, 1], [184, 62, 1], [184, 160, 1], [16, 160, 1]]);
