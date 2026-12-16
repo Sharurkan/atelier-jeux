@@ -9,7 +9,7 @@ import { imageTete } from './decor-suite.js';
 import { dessinerGarcon } from './oracle.js';
 import { PIECES, HABITANTS } from './economie.js';
 import { dessinerMotBravo } from './bravos.js';
-import { dessinerSpectateurs } from './loulous.js';
+import { dessinerSpectateurs, A_DEUX } from './loulous.js';
 import { polochons } from './jeux-loulous.js';
 import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, fiole, W, H, TAU, dist, img, poser, objet, ecrire, carre } from './jeux-outils.js';
@@ -470,7 +470,7 @@ export function dessinerBravo(c, e) {
   const k = Math.min(1, e.finT / 0.35);
   c.globalAlpha = k; c.fillStyle = 'rgba(31,43,69,0.55)'; c.fillRect(0, 0, W, H);
   carre(c, 230, 150 + (1 - k) * 20, 500, 290, 30, P.creme, P.encre, 5);
-  if (e.mot) { dessinerMotBravo(c, e.mot, e.finT, e.motDe); c.globalAlpha = k; }
+  if (e.mot) { dessinerMotBravo(c, e.mot, e.finT, e.motDe, !A_DEUX.includes(e.id)); c.globalAlpha = k; }
   ecrire(c, e.titre, 480, 200, 34, P.canard);
   e.gain.forEach((l, i) => ecrire(c, l, 480, 248 + i * 30, 20, P.encre));
   for (const [b, s, f] of [[ENCORE, 'Encore', P.canardPale], [RETOUR, 'Retour à l\'arbre', P.miel]]) { carre(c, b.x, b.y, b.w, b.h, 18, f); ecrire(c, s, b.x + b.w / 2, b.y + 31, 20, P.encre); }

@@ -13,7 +13,7 @@ import { GLISSADE } from './mer.js';
 import { QUETES, choixDe, amiChoisi, PROMENADES, TITRES_BRAVO, VEILLEE } from './aventures.js';
 import { MERCIS, ACCUEILS, VISITEURS, DOUCEURS } from './paroles.js';
 import { BRAVOS, BRAVOS_DE } from './bravos.js';
-import { SCENES, BAVARDAGES, RIRES, TOURS, BRAVOS_LOULOUS } from './loulous.js';
+import { SCENES, BAVARDAGES, RIRES, TOURS, BRAVOS_LOULOUS, A_DEUX } from './loulous.js';
 import { JEUX, SORTIE, INDICE, ENCORE, RETOUR as RETOUR_JEU } from './jeux.js';
 import { regleDe, memoire, naitre, prendre, majRegle } from './regles.js';
 import { DECOS, ROBES, CAPES } from './maison.js';
@@ -633,7 +633,7 @@ function gagnerJeu(e) {
   if (e.id === 'potion') { game.recettes[e.s.recette] = true; game.faits.recettes = Object.keys(game.recettes).length; }
   const avant = game.cartes.length;
   fait(e.id);
-  e.motDe = (game.vus.gagnes = (game.vus.gagnes ?? 0) + 1) % 3 ? 'loup' : 'loulous';
+  e.motDe = A_DEUX.includes(e.id) ? 'loup' : (game.vus.gagnes = (game.vus.gagnes ?? 0) + 1) % 3 ? 'loup' : 'loulous';
   e.mot = e.motDe === 'loup' ? motBravo(e.id) : BRAVOS_LOULOUS[((game.vus.gagnes / 3) - 1) % BRAVOS_LOULOUS.length];
   juice.after(0.35, () => { if (game.epreuve === e) son.voix(e.motDe === 'loup' ? 'loup' : 'harry'); });
   if (game.cartes.length > avant) e.gain[2] = 'Et une carte pour ton oracle !';
@@ -1203,7 +1203,7 @@ function majLoulous(dt) {
     prochainsLoulous = rng.range(...TUNING.loulous);
     bavarde = 5;
     pouf(); son.filante();
-    if (!game.vus.loulous) { game.vus.loulous = 1; annoncer('Viggo et Harry sont là !', 'Touche-les, ils ont plein de choses à raconter', 4); } else dire(rng.pick(['viggo', 'harry']), rng.pick(['Coucou Pipoute !', 'On est là !', 'Surprise !', 'C\'est nous !']));
+    if (!game.vus.loulous) { game.vus.loulous = 1; annoncer('Viggo et Harry sont là !', 'Touche-les, ils ont plein de choses à raconter', 4); } else dire(rng.pick(['viggo', 'harry']), rng.pick(['Coucou Maman !', 'On est là !', 'Surprise !', 'C\'est nous !']));
     return;
   }
   L.t += dt;
@@ -1211,7 +1211,7 @@ function majLoulous(dt) {
   L.reste -= dt;
   if (L.tour) { majTour(L, dt); return; }
   if (L.part > 0) { if ((L.part -= dt) <= 0) { pouf(); son.filante(); game.loulous = null; game.parole = null; } return; }
-  if (L.reste <= 0) { L.part = 1.6; garcons.forEach((g) => { g.cible = null; g.saut = 0.45; }); dire('harry', rng.pick(['On revient vite !', 'À tout à l\'heure !', 'Gros bisou, Pipoute !']), 1.6); return; }
+  if (L.reste <= 0) { L.part = 1.6; garcons.forEach((g) => { g.cible = null; g.saut = 0.45; }); dire('harry', rng.pick(['On revient vite !', 'À tout à l\'heure !', 'Gros bisou, Maman !']), 1.6); return; }
   if ((L.tourA -= dt) <= 0 && !game.betise && !game.promenade && game.plainte <= 0 && !loup.marche) { faireTour(); return; }
   majBavardage(dt, calme);
 }

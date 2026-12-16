@@ -205,6 +205,9 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-17 | Bryan | « Elle achète pour arriver à 50, puis elle achète plus », alors que d'autres étages sont à 160 | Le bouton « Max » disparaissait à 50. Il continue maintenant de palier en palier : 100, 150, 200… |
 | 2026-12-17 | Bryan | Feu d'artifice : des cœurs de temps en temps, et un grand cœur qui dure pour finir | Une fusée sur quatre est un cœur ; le final reste environ 6 secondes dans le ciel |
 | 2026-12-17 | Bryan | Pipou dit trop souvent « ça pue » ; qu'il dise aussi des mots doux pour compenser | « Ça pue » toutes les 5 à 8 minutes au plus, une seule fois par balade en balai ; 24 mots doux (`DOUCEURS` dans `paroles.js`), un toutes les 1 à 2 minutes de calme |
+| 2026-12-17 | Bryan | Harry et Viggo disent « Maman », pas « Pipoute » | Toutes leurs phrases (arbre, scènes, mini-jeux, félicitations) |
+| 2026-12-17 | Bryan | Retirer Harry et Viggo de la partie « queue de Pipou » | Ils n'y sont plus du tout, ni pendant ni à la fin (`A_DEUX` dans `loulous.js`) |
+| 2026-12-17 | Bryan | Les bulles ne sortent pas du tuyau de la machine | La bulle gonfle collée au tuyau, puis vole vers le doigt ; tuyau évasé, manivelle qui tourne quand ça souffle |
 
 Écartés par Bryan : calendrier de l'Avent, karaoké d'animaux, château de cartes, pêche aux chaussettes, nuages à sculpter, boîte à musique.
 

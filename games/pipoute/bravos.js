@@ -24,8 +24,8 @@ export const BRAVOS_DE = {
 };
 const coeur = lisse([[0, 10, 1], [-11, -1], [-10, -10], [-3, -10], [0, -4, 1], [3, -10], [10, -10], [11, -1]]);
 
-/** Pipou et les loulous autour de la carte de fin. t : secondes depuis la victoire. de : 'loup' ou 'loulous', qui parle. */
-export function dessinerMotBravo(c, texte, t, de = 'loup') {
+/** Pipou et les loulous autour de la carte de fin. t : secondes depuis la victoire. de : 'loup' ou 'loulous', qui parle. loulous : sont-ils là ? */
+export function dessinerMotBravo(c, texte, t, de = 'loup', loulous = true) {
   const k = Math.min(1, Math.max(0, (t - 0.25) / 0.35)), r = 1 + Math.sin(k * Math.PI) * 0.06;
   if (!k) return;
   for (let i = 0; i < 7; i++) { // des cœurs qui montent doucement
@@ -34,7 +34,7 @@ export function dessinerMotBravo(c, texte, t, de = 'loup') {
   }
   c.globalAlpha = k;
   dessinerLoup(c, 116, 474 + (1 - k) * 30, 0.86, t, 'joie');
-  for (const [qui, x, d] of [['viggo', 792, 0], ['harry', 886, 1.3]]) loulou(c, qui, x, 478 + (1 - k) * 30 - Math.abs(Math.sin(t * 5 + d)) * 20, 0.6, true, qui === 'viggo' ? -1 : 1);
+  if (loulous) for (const [qui, x, d] of [['viggo', 792, 0], ['harry', 886, 1.3]]) loulou(c, qui, x, 478 + (1 - k) * 30 - Math.abs(Math.sin(t * 5 + d)) * 20, 0.6, true, qui === 'viggo' ? -1 : 1);
   const G = de === 'loulous';
   c.font = '800 25px ui-rounded, "Trebuchet MS", sans-serif';
   const l = Math.max(300, c.measureText(texte).width + 64), x = G ? 820 - l : 140;

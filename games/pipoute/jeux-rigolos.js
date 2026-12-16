@@ -12,20 +12,24 @@ const surTete = (c, x, y, s, t, f) => { c.save(); c.translate(x, y); c.scale(s, 
 
 // ---------- La machine à bulles ----------
 const HABITANTS = ['loup', 'meduse', 'pieuvre', 'clown', 'loup', 'biscuit', 'etoile', 'chaussette', 'phoque', 'tasse'];
+const TUYAU = { x: 766, y: 388, dx: -0.69, dy: -0.72 }; // la sortie du tuyau, à l'écran, et sa direction
+/** La bulle gonfle collée au tuyau. */
+const auTuyau = (b) => { b.x = TUYAU.x + TUYAU.dx * b.r * 0.94; b.y = TUYAU.y + TUYAU.dy * b.r * 0.94; };
 const savon = {
-  nom: 'La machine à bulles', energie: 0, fond: ['#5a70b4', '#f0b8c8'], consigne: 'Garde le doigt appuyé pour souffler une bulle. Puis éclate-la.',
-  creer: (corse) => ({ b: [], g: null, n: 0, but: corse ? 30 : 12, chute: [] }),
+  nom: 'La machine à bulles', energie: 0, fond: ['#5a70b4', '#f0b8c8'], consigne: 'Garde le doigt appuyé : la machine souffle. Lâche, la bulle vient vers ton doigt. Éclate-la !',
+  creer: (corse) => ({ b: [], g: null, n: 0, but: corse ? 30 : 12, chute: [], tour: 0 }),
   maj(s, dt, p, o) {
+    s.tour += dt * (s.g ? 11 : 2);
     if (p.pressed) {
       const b = s.b.findLast((q) => dist(q, p) < q.r + 8);
       if (b) { s.b.splice(s.b.indexOf(b), 1); s.n++; son.note(Math.round(clamp(9 - b.r / 11, 0, 8))); o.eclat(b.x, b.y, 10 + b.r / 4); if (b.q !== null) { s.chute.push({ x: b.x, y: b.y, vy: -120, q: b.q, s: b.r / 46, t: 0, sauts: 0 }); if (HABITANTS[b.q] === 'loup') son.voix('loup'); } }
-      else if (p.y > 90 && s.b.length < 14) s.g = { x: p.x, y: p.y, r: 10, q: rng.int(0, HABITANTS.length - 1), f: rng.range(0, 6) };
+      else if (p.y > 90 && s.b.length < 14) s.g = { x: 0, y: 0, tx: p.x, ty: p.y, vol: 0, r: 10, q: rng.int(0, HABITANTS.length - 1), f: rng.range(0, 6) };
     }
     if (s.g) {
-      s.g.r += dt * (s.g.r < 50 ? 46 : 26); s.g.x = p.down ? p.x : s.g.x; s.g.y = p.down ? Math.max(120, p.y) : s.g.y;
-      if (!p.down || s.g.r > 104) { const b = s.g; s.g = null; if (b.r < 34) b.q = null; s.b.push(b); son.note(clamp(Math.round(8 - b.r / 13), 0, 8)); }
+      s.g.r += dt * (s.g.r < 50 ? 46 : 26); auTuyau(s.g); if (p.down) { s.g.tx = p.x; s.g.ty = p.y; }
+      if (!p.down || s.g.r > 104) { const b = s.g; s.g = null; if (b.r < 34) b.q = null; b.tx = clamp(b.tx, b.r, 960 - b.r); b.ty = clamp(b.ty, 90 + b.r, 440); b.vol = 1.8; s.b.push(b); son.note(clamp(Math.round(8 - b.r / 13), 0, 8)); }
     }
-    for (const b of s.b) { b.f += dt; b.y += ((170 + hasard(b.q ?? 3) * 160) - b.y) * dt * 0.25; b.x = clamp(b.x + Math.sin(b.f * 0.7) * 14 * dt, b.r, 960 - b.r); }
+    for (const b of s.b) { b.f += dt; if ((b.vol -= dt) > 0) { const k = 1 - Math.exp(-2.4 * dt); b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; continue; } b.y += ((170 + hasard(b.q ?? 3) * 160) - b.y) * dt * 0.25; b.x = clamp(b.x + Math.sin(b.f * 0.7) * 14 * dt, b.r, 960 - b.r); }
     for (const q of s.chute) { q.t += dt; q.vy += 620 * dt; q.y += q.vy * dt; if (q.y > 486 && q.sauts < 2) { q.y = 486; q.vy *= -0.5; q.sauts++; son.note(q.sauts); if (q.sauts === 1 && HABITANTS[q.q] === 'loup') o.mot(q.x, 400, ['Oups !', 'Encore !', 'Même pas mal !'][s.n % 3]); } }
     s.chute = s.chute.filter((q) => q.y < 620);
     s.fini = s.n >= s.but && !s.chute.length;
@@ -37,7 +41,7 @@ const savon = {
   },
   dessin(c, s, t) {
     remplir(c, lisse([[-40, 480], [300, 462], [700, 478], [1000, 462], [1000, 600, 1], [-40, 600, 1]]), P.mousse);
-    c.save(); c.translate(840, 500); for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; c.globalAlpha = 1 - k; c.lineWidth = 2.5; c.strokeStyle = '#ffffff'; c.stroke(rond(-70 - k * 90 + Math.sin(i) * 9, -84 - k * 130, 5 + i * 2)); } c.globalAlpha = 1; peindre(c, lisse([[-30, -60, 1], [-70, -92, 1], [-56, -108, 1], [-10, -76, 1]]), P.argent, P.encre, 5); carre(c, -56, -74, 112, 74, 18, P.canard, P.encre, 5); peindre(c, rond(0, -38, 24), P.miel, P.encre, 4); c.rotate(0); ligne(c, [[0, -38], [Math.cos(t * 2) * 20, -38 + Math.sin(t * 2) * 20]], P.encre, 6); c.restore();
+    c.save(); c.translate(840, 500); if (s.g) c.translate(Math.sin(t * 40) * 1.5, 0); for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; c.globalAlpha = 1 - k; c.lineWidth = 2.5; c.strokeStyle = '#ffffff'; if (!s.g) c.stroke(rond(-78 - k * 80 + Math.sin(i + t) * 9 * k, -116 - k * 120, (3 + i * 2) * (0.4 + k * 0.6))); } c.globalAlpha = 1; peindre(c, lisse([[-40, -50, 1], [-60, -84, 1], [-90, -97, 1], [-58, -127, 1], [-44, -98, 1], [-12, -70, 1]]), P.argent, P.encre, 5); peindre(c, rond(-74, -112, 23, 10, -0.76), '#3a4a72', P.encre, 5); carre(c, -56, -74, 112, 74, 18, P.canard, P.encre, 5); peindre(c, rond(0, -38, 24), P.miel, P.encre, 4); ligne(c, [[0, -38], [Math.cos(s.tour) * 20, -38 + Math.sin(s.tour) * 20]], P.encre, 6); c.restore();
     for (const q of s.chute) { if (HABITANTS[q.q] === 'loup') { c.save(); c.translate(q.x, q.y - 20 * q.s); c.rotate(q.sauts ? 0 : q.t * 5); dessinerLoup(c, 0, 20 * q.s, 0.5 * q.s, t, 'joie', { sansOmbre: true }); c.restore(); } else poser(c, objet(HABITANTS[q.q]), q.x, q.y, q.s); }
     for (const b of s.b) this.bulle(c, b, t);
     if (s.g) this.bulle(c, s.g, t);
