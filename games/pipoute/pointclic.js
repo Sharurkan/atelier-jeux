@@ -51,7 +51,7 @@ export function pointClic(H) {
       if (r.ouvre) { if (H.avant?.[r.ouvre]) this.dire(s, H.avant[r.ouvre], r.ouvre); else { H.enigmes[r.ouvre].debut?.(s); this.ouvrir(s, r.ouvre); son.page(); } return; }
       if (r.fait) e.f[r.fait] = 1; if (r.prend) e.sac = e.sac.filter((q) => q !== r.prend); if (r.donne) e.sac.push(r.donne); if (r.indice && !e.indices.includes(r.indice)) { e.indices.push(r.indice); e.f[r.indice] = 1; }
       if (r.donne || r.indice) { this.gagner(s, r.donne ? `o:${r.donne}` : `i:${r.indice}`); o.eclat(clamp(z.x + z.w / 2, 60, 900), z.y + z.h / 2, 22); } else if (r.bravo) { son.palier(); o.eclat(clamp(z.x + z.w / 2, 60, 900), z.y + z.h / 2, 22); }
-      this.dire(s, r.dit ?? []);
+      this.dire(s, r.dit ?? [], r.suite ?? null);
     },
     indice(s) { if (s.file.length || s.ouvre || s.carnet || s.fondu || finie(s)) return; const [, quoi] = H.aides.find(([f]) => !f || !s.e.f[f]); this.dire(s, [['loup', quoi]]); s.idee++; },
     maj(s, dt, p, o) {
@@ -78,9 +78,10 @@ export function pointClic(H) {
         if (passage(e, z)) { const nom = z.nomPasse ?? z.nom, y = z.y + (z.etiquette ?? -8) + Math.sin(t * 3) * 4, l = nom.length * 8.2 + 18, gx = clamp(x, l / 2 + 6, 954 - l / 2); carre(c, gx - l / 2, y - 28, l, 26, 13, 'rgba(43,30,58,0.78)', null); ecrire(c, nom, gx, y - 14, 14, P.miel); } else if (!e.f[`vu_${z.id}`] && !z.noir && !z.cache) { const k = Math.max(0, Math.sin(t * 1.7 + z.x)); c.globalAlpha = k * 0.9; etoile(c, x + z.w * 0.28, z.y + 14, 5 + k * 5, '#fff6c8', t * 0.6, 0); c.globalAlpha = 1; }
       }
       const saut = (q) => (dit?.[0] === q ? Math.abs(Math.sin(t * 8)) * 5 : 0), joie = finie(s), ou = joie ? H.scene : { ...L.amis, pipoute: s.x };
-      for (const q of AMIS) { const x = ou[q], r = x > s.x ? -1 : 1; if (q === 'loup') D.loup(c, x, PIEDS - saut(q), TAILLE.loup, t, joie ? 'joie' : 'assis', r); else D.garcon(c, q, x, PIEDS - saut(q), TAILLE[q], dit?.[0] === q || joie, r); }
-      const couac = L.couac ?? [398, 344]; if (dit?.[0] === 'couac' && !L.couac) poser(c, imageCouac(), 398, 402, 1);
+      for (const q of AMIS) { const x = ou[q]; if (x === undefined) continue; const r = x > s.x ? -1 : 1; if (q === 'loup') D.loup(c, x, PIEDS - saut(q), TAILLE.loup, t, joie ? 'joie' : 'assis', r); else D.garcon(c, q, x, PIEDS - saut(q), TAILLE[q], dit?.[0] === q || joie, r); }
+      const V = joie && H.scene.voix ? H.scene.voix : { ...L.voix, ...(dit?.[0] === 'couac' && { couac: L.couac ?? [398, 344] }) }; if (dit?.[0] === 'couac' && !L.couac) poser(c, imageCouac(), 398, 402, 1);
       D.pipoute(c, ou.pipoute, PIEDS + 2 - saut('pipoute'), TAILLE.pipoute, t, joie ? 'salut' : s.cible !== null ? 'marche' : 'repos', s.regard);
+      D.devant?.(c, e.lieu, e.f, t);
       if (sombre(e)) D.noir(c, s.x);
       // Le sac
       carre(c, -10, 458, 980, 100, 0, '#4a3226', P.encre, 4); ligne(c, [[0, 463], [960, 463]], '#7c5840', 3);
@@ -91,7 +92,7 @@ export function pointClic(H) {
       if (s.gagneT < 2.6 && s.gagne) { const k = Math.min(1, s.gagneT * 4, (2.6 - s.gagneT) * 3), [genre, id] = s.gagne.split(':'), m = genre === 'o' ? H.objets[id] : H.motIndice(id, e); c.globalAlpha = k; const l = Math.max(230, m.length * 10 + 70); carre(c, 480 - l / 2, 88, l, 44, 22, P.miel, P.encre, 4); ecrire(c, m, 480 + (genre === 'o' ? 16 : 0), 111, 18, P.encre); if (genre === 'o') poser(c, D.sac(id), 480 - l / 2 + 28, 110, 0.6); c.globalAlpha = 1; }
       if (s.ouvre || s.carnet) { c.fillStyle = 'rgba(30,20,44,0.78)'; c.fillRect(0, 76, 960, 464); }
       if (s.ouvre) { const g = H.enigmes[s.ouvre]; g.dessin(c, s, t); if (!g.sansRetour) bouton(c, FERMER, 'Retour'); } if (s.carnet) H.dessinCarnet(c, s, t);
-      if (dit) { dessinerBulle(c, dit[0] === 'couac' ? couac[0] : ou[dit[0]], dit[0] === 'couac' ? couac[1] : PIEDS - HAUT[dit[0]] + 2, t, dit[1], 16); if (s.t > 1.4) { c.globalAlpha = 0.5 + Math.sin(t * 4) * 0.3; ecrire(c, 'Touche pour la suite', 865, 446, 14); c.globalAlpha = 1; } }
+      if (dit) { const [bx, by] = V[dit[0]] ?? [ou[dit[0]] ?? 480, PIEDS - (HAUT[dit[0]] ?? 130) + 2]; dessinerBulle(c, bx, by, t, dit[1], 16); if (s.t > 1.4) { c.globalAlpha = 0.5 + Math.sin(t * 4) * 0.3; ecrire(c, 'Touche pour la suite', 865, 446, 14); c.globalAlpha = 1; } }
       if (s.fondu) { c.globalAlpha = clamp(1 - Math.abs(s.fondu - 0.28) / 0.28, 0, 1); c.fillStyle = P.encre; c.fillRect(0, 0, 960, 540); c.globalAlpha = 1; }
     },
     avance: (s) => (finie(s) ? H.resolu : ''),

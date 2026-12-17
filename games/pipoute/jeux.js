@@ -17,6 +17,13 @@ import { NOUS } from './jeux-nous.js';
 import { BETISES } from './jeux-betises.js';
 import { enquete } from './enquete.js';
 import { chasse } from './chasse.js';
+import { enferme } from './enferme.js';
+import { train } from './train.js';
+import { RIRES_JEUX } from './jeux-rires.js';
+import { HIVER } from './jeux-hiver.js';
+import { COCONS } from './jeux-coussins.js';
+import { PODIUM } from './jeux-defile.js';
+import { GOURMANDS } from './jeux-chocolat.js';
 import { TENDRESSE } from './jeux-tendresse.js';
 import { COEUR_JEU, dessinerBoutonCalin } from './gros-calin.js';
 import { son } from './sons.js';
@@ -455,7 +462,7 @@ const melodie = {
   avance: (s) => `${s.air.length} notes`,
 };
 
-export const JEUX = { enquete, chasse, livre, polochons, ...TENDRES, ...MAISON, ...NOUS, ...BETISES, ...TENDRESSE, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
+export const JEUX = { enquete, chasse, train, enferme, ...RIRES_JEUX, ...HIVER, ...COCONS, ...PODIUM, ...GOURMANDS, livre, polochons, ...TENDRES, ...MAISON, ...NOUS, ...BETISES, ...TENDRESSE, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
 export const ENERGIES = ['Pour se reposer', 'Facile', 'Pour réfléchir un peu'];
 
 // ---------- Cadre commun : fond, titre, indice, sortie ----------

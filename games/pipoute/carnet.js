@@ -348,7 +348,7 @@ export function miseAJour(lu) {
   game.menu = true;
   const b = el('div', 'invitation maj'), im = imageMiseAJour().c;
   im.setAttribute('role', 'img'); im.setAttribute('aria-label', 'Pipoute et Pipou, entourés de cœurs');
-  b.append(im, el('p', 'maj-mot', MISE_A_JOUR.texte), el('em', '', 'Ton loup'), simple('Découvrir', () => { quitter(); lu(); }, 'fete'));
+  b.append(im, ...MISE_A_JOUR.textes.map((m) => el('p', `maj-mot${MISE_A_JOUR.textes.length > 1 ? ' long' : ''}`, m)), el('em', '', 'Ton loup'), simple('Découvrir', () => { quitter(); lu(); }, 'fete'));
   scene.replaceChildren(b);
   scene.classList.remove('cache');
 }

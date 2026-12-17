@@ -1,6 +1,7 @@
 // Toute la partie : état, récolte, achats, histoire, duo, sauvegarde. Aucun dessin ici.
 import { input, juice, fx2d, rng, fxRng, params, store, clamp, damp, lerp, toggleMute } from '@kit/index.js';
 import { P } from './personnages.js';
+import { coiffureDe } from './jeux-rires.js';
 import { ET, GAUCHE, DROITE } from './decor.js';
 import {
   ECO, PIECES, piece as pieceDe, evenement, ECO_NOEL, HABITANTS, CONSTELLATIONS, etage, voyage, rangDe, placerMer, TYPE_MER, debutMonde, tailleMonde, mondeDe, prixNiveau, prixNiveaux, niveauPossible, prixLune, prochainPalier, gainObjet, periodeAide, recolteAide, parSeconde,
@@ -802,6 +803,7 @@ function poser(w, noel) {
 }
 /** Prépare le monde affiché : pièces, vœux, place du duo. */
 function installer() {
+  P.coiffure = coiffureDe(game.vus); // la barbe faite au salon de coiffure
   majForce();
   if (nbEtages()) completerVoeux();
   game.pieces = game.etages.map((_, i) => nouvellePiece(i));

@@ -41,6 +41,6 @@ export const enquete = pointClic({
   enigmes: { horloge, coffre, accuse }, avant: { accuse: DEBUT_ACCUSE },
   suites: { suivant(s, o, jeu) { if (++s.accuse < ACCUSATIONS.length) jeu.ouvrir(s, 'accuse'); else { s.accuse = 0; jeu.dire(s, AVANT_DRAP, 'drap'); } }, drap: (s, o, jeu) => jeu.reveler(s, o, FIN) },
   scene: { pipoute: 250, loup: 350, viggo: 790, harry: 866 }, classer: 'Affaire classée !', resolu: 'Affaire résolue',
-  carnet: (e) => `Carnet  ${e.indices.length} / 8`, motIndice: (id) => `Indice : ${INDICES[id][0].toLowerCase()}`, dessinCarnet,
+  carnet: (e) => `Carnet  ${e.indices.length} / 8`, motIndice: (id) => `Indice : ${INDICES[id][0][0].toLowerCase()}${INDICES[id][0].slice(1)}`, dessinCarnet,
   dessins: { lieu: dessinerLieu, noir: dessinerNoir, pipoute: pipouteD, loup: loupD, garcon: garconD, sac: imageSac },
 });

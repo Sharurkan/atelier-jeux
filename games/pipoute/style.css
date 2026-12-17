@@ -126,6 +126,8 @@
 .invitation .maj-mot { font-size: clamp(20px, 3.2vw, 28px); font-weight: 800; line-height: 1.25; color: #b8303c; text-wrap: balance; }
 .maj em { justify-self: end; font-size: 17px; font-weight: 700; color: #07686a; }
 @media (max-height: 460px) { .invitation .maj-mot { font-size: 18px; } }
+.invitation .maj-mot.long { font-size: clamp(16px, 2.3vw, 21px); }
+@media (max-height: 460px) { .invitation .maj-mot.long { font-size: 14.5px; line-height: 1.2; } }
 
 .carnet .surprise { background: #f28a9b; margin-right: 12px; }
 
@@ -181,3 +183,10 @@
 @media (max-width: 520px) { .etoile-ligne { flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid #e0d2b8; } .etoile-ligne input[type=date] { order: 3; flex-basis: 100%; } }
 .etoile-code { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 10px; font: 700 16px ui-rounded, "Trebuchet MS", sans-serif; color: #2b1e3a; background: #fdeec4; border: 2px dashed #d9a441; border-radius: 12px; }
 .etoile-code::placeholder { color: #6e4a14; opacity: 1; }
+/* Un mot de mise à jour en plusieurs paragraphes : il tient toujours à l'écran */
+.maj { box-sizing: border-box; max-height: 98vh; overflow-y: auto; }
+@media (max-height: 700px) and (min-aspect-ratio: 1/1) {
+  .invitation.maj { width: min(780px, 94vw); max-width: none; gap: 6px; padding-block: 10px; }
+  .invitation.maj canvas { max-height: 30vh; width: auto; }
+  .invitation .maj-mot.long { font-size: clamp(14px, 3.3vh, 20px); line-height: 1.2; }
+}

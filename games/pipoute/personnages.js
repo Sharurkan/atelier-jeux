@@ -601,6 +601,34 @@ const L_QUEUE = lisse([[0, 2], [30, 8], [56, -8], [66, -36], [56, -68, 1], [40, 
 const L_QUEUE_BOUT = lisse([[80, -42], [60, -40, 1], [53, -31], [48, -40, 1], [39, -34], [34, -44, 1], [40, -80], [80, -80]]);
 const L_FLANC = lisse([[-40, -50], [-10, -56], [24, -56], [38, -40], [32, -22], [0, -16], [-34, -18], [-47, -32]]);
 
+// ---------- Le salon de coiffure : barbes et accessoires, gardés dans P.coiffure = { b, o: [[lequel, x, y]] } ----------
+export const BARBES = ['Nature', 'Couettes', 'Tresse', 'Bouclée', 'En pointe', 'Arc-en-ciel'];
+const noeud = (c, k = '#f0707c') => { for (const a of [-1, 1]) peindre(c, lisse([[0, 0, 1], [a * 13, -8], [a * 12, 7]]), k, P.encre, 2.2); peindre(c, rond(0, 0, 3.6), k, P.encre, 2); };
+function coeurP(c, r, k) { peindre(c, lisse([[0, r, 1], [-r, -r * 0.1], [-r * 0.85, -r * 0.9], [0, -r * 0.45, 1], [r * 0.85, -r * 0.9], [r, -r * 0.1]]), k, P.encre, 2.2); }
+export const ACCESSOIRES_BARBE = [
+  ['Un nœud', (c) => noeud(c)],
+  ['Une fleur', (c) => { for (let i = 0; i < 5; i++) { const a = i * 1.257; peindre(c, rond(Math.cos(a) * 7, Math.sin(a) * 7, 5), '#ffffff', P.encre, 1.8); } peindre(c, rond(0, 0, 4.5), P.miel, P.encre, 1.8); }],
+  ['Un cœur', (c) => coeurP(c, 9, '#e8486a')],
+  ['Une étoile', (c, t) => etoile(c, 0, 0, 10, P.miel, Math.sin(t * 2) * 0.2, 2.2)],
+  ['Un papillon', (c, t) => { const b = 0.55 + Math.abs(Math.sin(t * 5)) * 0.45; for (const a of [-1, 1]) { peindre(c, rond(a * 7 * b, -4, 7 * b, 7), '#8ac8f0', P.encre, 2); peindre(c, rond(a * 6 * b, 6, 5 * b, 5), '#b592dc', P.encre, 2); } ligne(c, [[0, -7], [0, 9]], P.encre, 3.5); }],
+  ['Un bigoudi', (c) => { peindre(c, lisse([[-12, -6, 1], [12, -6, 1], [12, 6, 1], [-12, 6, 1]]), '#f0909c', P.encre, 2.4); for (const x of [-6, 0, 6]) ligne(c, [[x, -5], [x, 5]], '#b8505c', 1.8); }],
+  ['Une barrette', (c) => { peindre(c, lisse([[-14, -4], [12, -5], [15, 0], [12, 5], [-14, 4]]), '#4fa864', P.encre, 2.2); for (const x of [-8, 0, 8]) remplir(c, rond(x, 0, 2.2), P.creme); }],
+  ['Des lunettes', (c) => { for (const a of [-1, 1]) { c.globalAlpha = 0.8; peindre(c, rond(a * 22, 0, 16, 14), '#2c2438', P.encre, 3); c.globalAlpha = 1; ligne(c, [[a * 22 - 8, -4], [a * 22 - 2, -9]], '#ffffff', 2.6); } ligne(c, [[-7, -2], [0, -5], [7, -2]], P.encre, 3.5); }, 0.55],
+  ['Une moustache', (c) => { for (const a of [-1, 1]) peindre(c, lisse([[0, -2, 1], [a * 11, -6], [a * 24, 0], [a * 29, -8, 1], [a * 24, 7], [a * 10, 6], [0, 3, 1]]), '#3a2430', P.encre, 2); }, 0.62],
+  ['Une couronne', (c) => { peindre(c, lisse([[-17, 8, 1], [-20, -10, 1], [-9, -2, 1], [0, -15, 1], [9, -2, 1], [20, -10, 1], [17, 8, 1]]), P.miel, P.encre, 2.4); for (const [x, k] of [[-9, '#e0444c'], [0, '#4f8ad0'], [9, '#4fa864']]) peindre(c, rond(x, 3, 2.6), k, P.encre, 1.4); }, 0.9],
+  ['Une plume', (c) => { c.rotate(0.35); peindre(c, lisse([[0, 14, 1], [-7, 2], [-3, -16], [4, -20, 1], [8, -8], [5, 6]]), '#07807e', P.encre, 2.2); ligne(c, [[0, 14], [2, -12]], P.creme, 1.8); }],
+  ['Des paillettes', (c, t) => { for (let i = 0; i < 7; i++) etoile(c, Math.cos(i * 2.4) * (4 + i * 1.6), Math.sin(i * 2.4) * (4 + i * 1.6), 2 + Math.abs(Math.sin(t * 3 + i)) * 3, ['#fff3c0', '#ffc4d4', '#c4ecff'][i % 3], i, 0); }],
+];
+function barbeCoiffee(c, b, t, pel) {
+  const v = Math.sin(t * 2.2) * 0.07;
+  if (b === 1) for (const a of [-1, 1]) { c.save(); c.translate(a * 34, 42); c.rotate(-a * 0.35 + v); ombrer(c, lisse([[-9, 0], [9, 0], [13, 18], [6, 36], [0, 42, 1], [-7, 34], [-13, 18]]), pel.barbe, () => { for (const x of [-4, 3]) ligne(c, [[x, 6], [x * 1.4, 32]], pel.barbeClair, 2.4); }, 3); noeud(c); c.restore(); }
+  if (b === 2) { c.save(); c.translate(0, 50); c.rotate(v); for (let i = 0; i < 4; i++) ombrer(c, rond(i % 2 ? 2 : -2, 6 + i * 10, 10 - i * 1.4, 8), pel.barbe, () => ligne(c, [[-8, 2 + i * 10], [4, 10 + i * 10]], pel.barbeClair, 2.2), 2.8); c.translate(0, 44); noeud(c, '#4f9a94'); c.restore(); }
+  if (b === 3) { const R = [[-46, 22, 10], [-40, 38, 11], [-26, 49, 11], [-9, 55, 11], [9, 55, 11], [26, 49, 11], [40, 38, 11], [46, 22, 10]]; masse(c, R, pel.barbe); R.forEach(([x, y, q], i) => spirale(c, x, y, q * 0.6, i % 2 ? 1 : -1, pel.barbeClair, 2.4)); }
+  if (b === 4) ombrer(c, lisse([[-36, 42, 1], [-18, 50], [0, 47], [18, 50], [36, 42, 1], [20, 70], [0, 100, 1], [-20, 70]]), pel.barbe, () => { for (const x of [-12, 0, 12]) ligne(c, [[x, 52], [x * 0.4, 84]], pel.barbeClair, 2.4); }, 3);
+  if (b === 5) { c.save(); c.clip(L_BARBE); c.globalAlpha = 0.62; ['#e0444c', '#f08a3c', '#f7c94f', '#4fa864', '#4f8ad0', '#9a74d0'].forEach((k, i) => { c.fillStyle = k; c.fillRect(-64 + i * 21.4, 18 + Math.abs(i - 2.5) * -5, 21.6, 60); }); c.restore(); }
+}
+/** hautCouvert : il porte un chapeau, on ne garde que le bas. */
+function coiffure(c, q, t, hautCouvert) { for (const [k, x, y] of q.o) { if (hautCouvert && y < -10) continue; c.save(); c.translate(x, y); ACCESSOIRES_BARBE[k][1](c, t); c.restore(); } }
 function teteLoup(c, pel, t, humeur, regard) {
   const tic = (t % 4.3) < 0.18 ? 0.12 : 0;
   for (const k of [-1, 1]) {
@@ -641,6 +669,7 @@ function teteLoup(c, pel, t, humeur, regard) {
     for (const k of [-1, 1]) ligne(c, [[k * 2, 23], [k * 13, 24], [k * 24, 29]], pel.barbeFonce, 2); // moustache
   }
   c.restore();
+  if (P.coiffure?.b) barbeCoiffee(c, P.coiffure.b, t, pel);
   for (const k of [-1, 1]) {
     ligne(c, [[k * 14, -15], [k * 22, -18], [k * 31, -13]], pel.barbe, 4.5); // sourcils
     if (humeur !== 'calme' || clignement(t, 1.7)) {
@@ -660,6 +689,7 @@ function teteLoup(c, pel, t, humeur, regard) {
   }
   remplir(c, lisse([[-7.5, 11], [0, 9.5], [7.5, 11], [4, 17.5], [0, 20], [-4, 17.5]]), P.encre);
   remplir(c, rond(-2.4, 12.6, 2.2, 1.3), P.creme);
+  if (P.coiffure?.o.length) coiffure(c, P.coiffure, t, P.bonnet || P.pirate || P.casquette);
   if (P.bonnet) { c.save(); c.translate(2, -17); c.rotate(0.1); c.scale(0.5, 0.52); bonnet(c, t); c.restore(); }
   if (P.pirate) { c.save(); c.translate(0, -13); c.scale(0.62, 0.5); foulard(c); c.restore(); ligne(c, [[-42, -14], [-22, -6], [40, 12]], P.encre, 3.5); peindre(c, lisse([[-33, -8, 1], [-11, -6, 1], [-12, 8], [-22, 14], [-32, 6]]), '#2c2438', P.encre, 2.5); }
   if (P.casquette) { c.save(); c.translate(0, -13); c.scale(0.62, 0.56); casquette(c); c.restore(); }
@@ -765,7 +795,7 @@ export function dessinerLoup(c, x, y, s, t, pose = 'assis', opts = {}) {
     teteLoup(c, pel, t, humeur, regard);
     c.restore();
   } else {
-    if (pose === 'joie') c.translate(0, -Math.abs(Math.sin(t * 5.5)) * 13);
+    if (pose === 'joie' && !opts.fige) c.translate(0, -Math.abs(Math.sin(t * 5.5)) * 13);
     if (!opts.sansQueue) queueLoup(c, pel, t, 24, -10, humeur === 'joie');
     for (const k of [-1, 1]) patte(c, k * 33, 1, pel, 12);
     ombrer(c, L_CORPS, pel.base, () => {
@@ -776,7 +806,7 @@ export function dessinerLoup(c, x, y, s, t, pose = 'assis', opts = {}) {
     tenue(c, t);
     c.save();
     c.translate(0, -98 + souffle * 1.2);
-    c.rotate(Math.sin(t * 1.1) * 0.035 + (opts.penche ?? 0));
+    c.rotate(opts.fige ? 0 : Math.sin(t * 1.1) * 0.035 + (opts.penche ?? 0));
     teteLoup(c, pel, t, humeur, regard);
     c.restore();
   }

@@ -14,8 +14,11 @@ export const MOTS = [
   'Je t\'aime mon petit cœur d\'amour',
   'Moooooh, t\'es toute mimi',
 ];
-/** Le mot qui s'affiche une seule fois après une mise à jour. Pour une prochaine : changer le texte et augmenter id. */
-export const MISE_A_JOUR = { id: 45, texte: 'La 4.4 pour ma Pipoute d\'amour est en ligne. Deux grandes aventures t\'attendent : une enquête à la Sherlock et une chasse au trésor de pirates !' };
+/** Le mot qui s'affiche une seule fois après une mise à jour. Pour une prochaine : changer les textes (un paragraphe chacun) et augmenter id. */
+export const MISE_A_JOUR = { id: 46, textes: [
+  'La 4.4 pour ma Pipoute d\'amour est en ligne. Deux grandes aventures t\'attendent : une enquête à la Sherlock et une chasse au trésor de pirates !',
+  'Et voilà aussi la 4.5, avec onze nouveaux jeux : Pipou coincé dans la salle de bain, le train de nuit, un cache-cache avec les loulous, un salon de coiffure, la photo de famille ratée, le petit-déjeuner au lit, un bonhomme de neige, une cabane en coussins, un défilé de mode, une boule à neige et un chocolat chaud !',
+] };
 const COEUR = [[0, 10, 1], [-11, -1], [-10, -10], [-3, -10], [0, -4, 1], [3, -10], [10, -10], [11, -1]];
 const coeur = (c, x, y, s, k = P.rose) => { c.save(); c.translate(x, y); c.scale(s, s); peindre(c, lisse(COEUR), k, P.encre, 3); c.restore(); };
 

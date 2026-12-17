@@ -31,11 +31,12 @@ function lanterne(c, feu) { if (feu) { c.globalAlpha = 0.6; remplir(c, rond(0, 3
 export const imageSac = (id) => img(`sac${id}`, () => image(60, 60, (c) => { c.translate(30, 30); SAC[id](c); }, 3));
 
 // ---------- Les lieux : une image fixe chacun, puis ce qui bouge ----------
-const SOL = 404, H = 458;
-const mur = (c, k, motif) => { remplir(c, lisse([[-10, 0, 1], [970, 0, 1], [970, SOL, 1], [-10, SOL, 1]]), k); motif?.(); }, sol = (c, k, raie) => { remplir(c, lisse([[-10, SOL, 1], [970, SOL, 1], [970, 560, 1], [-10, 560, 1]]), k); for (let i = 0; i < 16; i++) ligne(c, [[60 + i * 58, SOL], [i * 72 - 60, 560]], raie, 3); ligne(c, [[-10, SOL], [970, SOL]], P.encre, 5); };
-const porteD = (c, x, k = '#a8683c') => { carre(c, x, 190, 84, 216, 12, '#5c3624', P.encre, 5); carre(c, x + 9, 200, 66, 206, 8, k, P.encre, 3.5); for (const y of [214, 306]) carre(c, x + 19, y, 46, 78, 6, 'rgba(0,0,0,0.14)', null); peindre(c, rond(x + 64, 304, 5), P.miel, P.encre, 2.5); };
+export const SOL = 404, H = 458;
+export const mur = (c, k, motif) => { remplir(c, lisse([[-10, 0, 1], [970, 0, 1], [970, SOL, 1], [-10, SOL, 1]]), k); motif?.(); };
+export const sol = (c, k, raie) => { remplir(c, lisse([[-10, SOL, 1], [970, SOL, 1], [970, 560, 1], [-10, 560, 1]]), k); for (let i = 0; i < 16; i++) ligne(c, [[60 + i * 58, SOL], [i * 72 - 60, 560]], raie, 3); ligne(c, [[-10, SOL], [970, SOL]], P.encre, 5); };
+export const porteD = (c, x, k = '#a8683c') => { carre(c, x, 190, 84, 216, 12, '#5c3624', P.encre, 5); carre(c, x + 9, 200, 66, 206, 8, k, P.encre, 3.5); for (const y of [214, 306]) carre(c, x + 19, y, 46, 78, 6, 'rgba(0,0,0,0.14)', null); peindre(c, rond(x + 64, 304, 5), P.miel, P.encre, 2.5); };
 const livre = (c, x, y, l, h, k) => { carre(c, x, y - h, l, h, 2, k, P.encre, 2.5); ligne(c, [[x + 3, y - h + 8], [x + l - 3, y - h + 8]], 'rgba(255,255,255,0.5)', 2); };
-const K = ['#e0566e', '#f7bb4f', '#4f9a94', '#9a84d0', '#7fb8d8', '#c8784c'];
+export const K = ['#e0566e', '#f7bb4f', '#4f9a94', '#9a84d0', '#7fb8d8', '#c8784c'];
 const FIXES = {
   chambre(c) {
     mur(c, '#3c4c84', () => { for (let i = 0; i < 50; i++) etoile(c, (i * 149) % 960, 90 + (i * 83) % 300, 5, '#5a6ca8', i, 0); }); sol(c, '#a8744c', '#96643e');
