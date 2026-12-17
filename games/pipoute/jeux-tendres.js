@@ -7,6 +7,7 @@ import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, carre, ecrire, lueur, poser, objet, bouton, sur, img, TAU } from './jeux-outils.js';
 import { dessinerBulle } from './pets.js';
 import { loulou } from './loulous.js';
+import { TOURS_SUITE } from './jeux-tours.js';
 
 // ---------- Le spectacle des loulous ----------
 const SOL = 456, CALME = 31.65; // CALME : un instant où Pipou ferme les yeux
@@ -27,13 +28,21 @@ const TOURS = [
   { dit: [['viggo', 'Je le change en PRINCE !'], ['harry', 'C\'est un canard.'], 'Coin. Pardon : bonjour.'], y: 214, dessin(c, u, t) { poser(c, img('canardS', () => imageHabitant(14)), 480, SOL - 84 - Math.abs(Math.sin(t * 4)) * 10, 1.75); etoile(c, 496, SOL - 206 - Math.abs(Math.sin(t * 4)) * 10, 15, P.miel, 0, 3); } },
   { dit: [['harry', 'Il va TOURNER, tourner…'], ['viggo', 'On l\'arrête où ?'], 'Je vois trois Pipoute. Parfait.'], y: 190, dessin(c, u, t) { const w = Math.cos(u * Math.max(3, 15 - u * 2)); c.save(); c.translate(480, SOL); c.scale(1.5 * (Math.abs(w) < 0.08 ? 0.08 : w), 1.5); c.rotate(Math.sin(t * 9) * 0.06); dessinerLoup(c, 0, 0, 1, t, 'assis', { sansOmbre: true }); c.restore(); for (let i = 0; i < 4; i++) etoile(c, 480 + Math.cos(t * 5 + i * 1.57) * 110, 226 + Math.sin(t * 5 + i * 1.57) * 22, 8, P.miel, t, 2); } },
   { dit: [['viggo', 'Je le gonfle d\'un peu de MAGIE !'], ['harry', 'J\'ai la ficelle ! J\'ai la ficelle !'], 'Je me sens ballonné.'], y: 150, dessin(c, u, t) { const k = Math.min(1, u * 1.3), y = SOL - 46 * k + Math.sin(t * 1.8) * 10 * k; ligne(c, [[480, y - 4], [560, y + 50], [690, y + 10], [752, 388]], P.encre, 3); c.save(); c.translate(480, y); c.rotate(Math.sin(t * 1.4) * 0.09); c.scale(1.5 * (1 + 0.5 * k), 1.5 * (1 + 0.06 * k)); dessinerLoup(c, 0, 0, 1, t, 'assis', { sansOmbre: true }); c.restore(); } },
+  ...TOURS_SUITE,
 ];
 const rose = (c, x, y, a) => { c.save(); c.translate(x, y); c.rotate(a); ligne(c, [[0, 4], [3, 26]], '#3f8a5c', 4); peindre(c, rond(0, 0, 10), '#f0607e', P.encre, 2.5); ligne(c, [[-4, 0], [0, -4], [4, 1], [0, 4]], '#a82c4c', 2); c.restore(); };
 /** Qui parle : [annonce et lance le sort, constate]. Chez les loulous, c'est celui qui joue le magicien. */
 const magicien = (T, k) => (HEROS.joueur ? (k ? leFrere() : HEROS.joueur) : T.dit[k][0]);
+const NB_TOURS = 5;
 const spectacle = {
   nom: 'Le grand spectacle des loulous', energie: 0, fond: ['#3a1c30', '#5c2c3c'], consigne: 'Touche la scène pour lancer le sort. Puis jette des fleurs, si tu veux.',
-  creer: (corse) => ({ ordre: rng.shuffle(TOURS.map((_, k) => k)).slice(0, corse ? 10 : 5), i: 0, etat: 'annonce', t: 0, fleurs: [], joie: 0, fin: 0, but: corse ? 10 : 5 }),
+  /** Toujours NB_TOURS tours, jamais déjà vus (gardés dans vus.tours) ; quand on a tout vu, on recommence, sans ceux du dernier spectacle. */
+  creer(corse, livre, n, vus = {}) {
+    let avant = Array.isArray(vus.tours) ? vus.tours.filter((k) => TOURS[k]) : []; if (TOURS.length - avant.length < NB_TOURS) avant = avant.slice(-NB_TOURS);
+    const ordre = rng.shuffle(TOURS.map((_, k) => k).filter((k) => !avant.includes(k))).slice(0, NB_TOURS);
+    vus.tours = [...avant, ...ordre];
+    return { ordre, i: 0, etat: 'annonce', t: 0, fleurs: [], joie: 0, fin: 0, but: NB_TOURS };
+  },
   maj(s, dt, p, o) {
     s.t += dt; s.joie = Math.max(0, s.joie - dt);
     for (const f of s.fleurs) f.t += dt;

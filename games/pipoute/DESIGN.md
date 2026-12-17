@@ -240,6 +240,8 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-17 | Bryan | Choisis : boutique de Couac, procès du biscuit, fenêtre allumée, ciel à vous, cabane sous la pluie | Les achats se paient en bisous, jamais en lueurs. La petite maison se touche dans le ciel et clignote quand une scène est nouvelle. Les noms et dates du ciel restent dans la partie, jamais dans le code (dépôt public). 53 petits jeux |
 | 2026-12-17 | Bryan | Choisis : musée des bêtises, météo, jardin des loulous, danse du salon, bons à offrir | Jardin : compte les jours de visite, ordre de plantation mélangé, jamais de fleur perdue. Bons : seulement les trois qu'il a cités, un par 8 jeux finis, 3 en poche au plus pour qu'il puisse les tenir |
 | 2026-12-17 | Bryan | Des pistolets et des cibles, Viggo dit « Regarde comme il est beau mon Spitolet » | Stand de foire, jouets en plastique qui tirent des étoiles. Visée aidée, rien à rater. 59 petits jeux |
+| 2026-12-17 | Bryan | Spectacle : 5 tours au lieu de 10, différents à chaque fois, environ 30 tours | `NB_TOURS`, `vus.tours` ; 20 tours de plus dans `jeux-tours.js` |
+| 2026-12-17 | Bryan | Machine à bulles : la bulle part vers le bas | Elle monte toujours ; une fois éclatée, l'habitant s'envole sous un ballon |
 
 Écartés par Bryan : calendrier de l'Avent, karaoké d'animaux, château de cartes, pêche aux chaussettes, nuages à sculpter, boîte à musique.
 
