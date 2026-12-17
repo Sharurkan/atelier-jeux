@@ -474,7 +474,8 @@ export function dessinerJeu(c, e, t) {
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   j.dessin(c, e.s, t);
   dessinerSpectateurs(c, e, t);
-  dessinerBoutonCalin(c, COEUR_JEU, t);
+  // e.loulous : le jeu des loulous (games/jeux-loulous) reprend ces petits jeux, avec la tête de celui qui joue au lieu du gros câlin
+  if (e.loulous) e.badge?.(c, COEUR_JEU); else dessinerBoutonCalin(c, COEUR_JEU, t);
   ecrire(c, j.nom, 74, 30, 23, P.miel, 'left'); ecrire(c, j.consigne, 74, 58, 16, P.creme, 'left');
   const a = j.avance(e.s);
   if (a) ecrire(c, a, j.indice ? 765 : 875, 36, 19, P.creme, 'right');
@@ -489,7 +490,7 @@ export function dessinerBravo(c, e) {
   if (e.mot) { dessinerMotBravo(c, e.mot, e.finT, e.motDe, !A_DEUX.includes(e.id)); c.globalAlpha = k; }
   ecrire(c, e.titre, 480, 200, 34, P.canard);
   e.gain.forEach((l, i) => ecrire(c, l, 480, 248 + i * 30, 20, P.encre));
-  for (const [b, s, f] of [[ENCORE, 'Encore', P.canardPale], [RETOUR, 'Retour à l\'arbre', P.miel]]) { carre(c, b.x, b.y, b.w, b.h, 18, f); ecrire(c, s, b.x + b.w / 2, b.y + 31, 20, P.encre); }
+  for (const [b, s, f] of [[ENCORE, 'Encore', P.canardPale], [RETOUR, e.loulous ? 'Les autres jeux' : 'Retour à l\'arbre', P.miel]]) { carre(c, b.x, b.y, b.w, b.h, 18, f); ecrire(c, s, b.x + b.w / 2, b.y + 31, 20, P.encre); }
   c.globalAlpha = 1;
 }
 export const imageVitrail = (couleurs) => image(60, 60, (c) => dessinerVitrail(c, 30, 30, 0.145, couleurs), 3);

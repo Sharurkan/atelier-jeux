@@ -60,6 +60,7 @@ const MUETS = ['enquete', 'chasse', 'train', 'enferme', 'cachecache', 'barbier',
 export function dessinerSpectateurs(c, e, t) {
   const q = PLACES_JEU[e.id];
   if (!q || e.gain) return;
+  if (e.loulous) { e.spectateurs?.(c, q, t); return; }
   e.vuT ??= t;
   const u = t - e.vuT, k = Math.floor((u + 10) / 15), parle = (u + 10) % 15 < 2.4 && k > 0 && !MUETS.includes(e.id), qui = k % 2;
   q.forEach(([x, y, s], i) => { const actif = parle && qui === i; loulou(c, i ? 'harry' : 'viggo', x, y - (actif ? Math.abs(Math.sin(u * 9)) * 12 : Math.abs(Math.sin(t * 2 + i * 1.7)) * 3), s, actif || (u + i * 3) % 7 < 1.4, x < 480 ? 1 : -1); });
