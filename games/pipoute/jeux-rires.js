@@ -1,6 +1,6 @@
 // Quatre jeux pour rire : cache-cache, le salon de coiffure de Pipou, la photo de famille ratée, le petit-déjeuner au lit.
 import { rng, fxRng } from '@kit/index.js';
-import { P, dessinerPipoute, dessinerLoup, ACCESSOIRES_BARBE, BARBES } from './personnages.js';
+import { P, dessinerPipoute, dessinerLoup, ACCESSOIRES_BARBE, BARBES, HEROS } from './personnages.js';
 import { image } from './decor.js';
 import { imageHabitant } from './decor-suite.js';
 import { son } from './sons.js';
@@ -27,7 +27,7 @@ const TROUVES = { viggo: ['Pfff. C\'est parce que j\'ai éternué.', 'Tu as tric
 const NUL = ['J\'ai regardé sous mon nez. Rien.', 'Ils ont disparu. On mange ?', 'Je sens une piste. Ah non, c\'est moi.', 'J\'ai demandé au mur. Il nie tout.', 'Harry ? Tu es là ? … Il a dit non.', 'Ils ne sont pas dans ma barbe. J\'ai vérifié.', 'Je compte encore. Quatre, sept, douze…'];
 const FINI = { x: 372, y: 474, w: 216, h: 52 };
 const manche = (s) => { const n = PIECES[s.k][2].map((_, i) => i), a = rng.pick(n); s.ou = { viggo: a, harry: rng.pick(n.filter((i) => i !== a)) }; s.vu = {}; s.t = 0; s.dit = null; s.ditT = 0; s.vides = []; s.rire = 2.5; s.suite = 0; };
-const botte = (c, x, y, qui, t) => { c.save(); c.translate(x, y); c.rotate(Math.sin(t * 5) * 0.12); ombrer(c, lisse([[-10, -20, 1], [8, -20, 1], [8, -6], [20, 0], [18, 8, 1], [-10, 8, 1]]), '#9a6440', () => {}, 4); carre(c, -13, -26, 24, 9, 4, qui === 'viggo' ? '#f0803c' : '#4f8ad0', P.encre, 3.5); c.restore(); };
+const botte = (c, x, y, qui, t) => { c.save(); c.translate(x, y); c.rotate(Math.sin(t * 5) * 0.12); ombrer(c, lisse([[-10, -20, 1], [8, -20, 1], [8, -6], [20, 0], [18, 8, 1], [-10, 8, 1]]), '#9a6440', () => {}, 4); carre(c, -13, -26, 24, 9, 4, HEROS.qui === qui ? P.canard : qui === 'viggo' ? '#f0803c' : '#4f8ad0', P.encre, 3.5); c.restore(); };
 const cachecache = {
   nom: 'Cache-cache avec les loulous', energie: 0, fond: ['#2b1e3a', '#3a2a4c'], consigne: 'Une botte dépasse, quelqu\'un pouffe… Touche la cachette.',
   creer: () => { const s = { k: 0, nul: rng.int(0, 6), loup: 0 }; manche(s); return s; },
@@ -122,7 +122,7 @@ function dessinerPhoto(c, f, t) {
   if (f.x === 3) { c.save(); c.translate(108, 330); c.scale(-1, 1); poser(c, img('crumbleP', () => imageHabitant(11)), 0, 0, 2.5); c.restore(); }
   if (f.x === 4) { c.save(); c.translate(176, 190); c.rotate(0.8); c.scale(2, 2); ombrer(c, lisse([[-11, -22, 1], [11, -22, 1], [11, 12], [26, 22], [24, 36], [2, 36], [-10, 26]]), '#e8e0c8', () => { for (const q of [-14, -2, 10]) ligne(c, [[-14, q], [14, q]], '#e0566e', 5); }, 3); c.restore(); }
 }
-const tirage = (f) => img(`photo${f.d}${f.g.join('')}${f.x}${JSON.stringify(P.coiffure ?? 0)}`, () => image(960, 458, (g) => dessinerPhoto(g, f, 1.2), 0.75)); // une image par photo différente
+const tirage = (f) => img(`photo${HEROS.qui ?? ''}${f.d}${f.g.join('')}${f.x}${JSON.stringify(P.coiffure ?? 0)}`, () => image(960, 458, (g) => dessinerPhoto(g, f, 1.2), 0.75)); // une image par photo différente
 function polaroid(c, f, x, y, l, a, legende) { const h = l * 0.425; c.save(); c.translate(x, y); c.rotate(a); carre(c, -l / 2 - 12, -h / 2 - 12, l + 24, h + (legende ? 62 : 30), 5, '#fffdf6', P.encre, 3.5); const im = tirage(f); c.drawImage(im.c, 0, im.c.height * (78 / 458), im.c.width, im.c.height * (376 / 458), -l / 2, -h / 2, l, h); c.lineWidth = 2; c.strokeStyle = '#8a8494'; c.strokeRect(-l / 2, -h / 2, l, h); if (legende) ecrire(c, legende, 0, h / 2 + 25, Math.min(19, (l * 1.75) / Math.max(20, legende.length)), '#4a3450'); c.restore(); }
 const CLIC = { x: 372, y: 470, w: 216, h: 56 }, DECOR = { x: 30, y: 474, w: 200, h: 48 }, ALBUM = { x: 730, y: 474, w: 200, h: 48 }, SUITE = { x: 372, y: 474, w: 216, h: 52 }, VIGNETTE = (i) => ({ x: 52 + (i % 4) * 218, y: 96 + Math.floor(i / 4) * 124, w: 202, h: 114 }), FOIS = 4;
 const CRIS = [['viggo', 'Dites « Knack » !'], ['loup', 'Je suis prêt depuis hier.'], ['harry', 'J\'ai pas bougé ! Là, j\'ai bougé.'], ['viggo', 'Harry, regarde devant !'], ['loup', 'C\'est mon meilleur profil. Les deux.'], ['harry', 'Ouistiti ! Ouistiti ! Pipi !']];

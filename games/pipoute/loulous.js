@@ -1,4 +1,5 @@
 // Viggo et Harry, les loulous : leurs visites dans l'arbre, leurs bavardages, leurs tours de magie, leur place dans les petits jeux.
+import { HEROS } from './personnages.js';
 import { image } from './decor.js';
 import { dessinerGarcon } from './oracle.js';
 import { img } from './jeux-outils.js';
@@ -46,7 +47,7 @@ const ENCOURAGEMENTS = ['Allez Maman !', 'T\'es trop forte, Maman !', 'Oh, c\'es
 
 /** Viggo ou Harry en image : pieds en (120, 226), ~210 de haut. */
 const imageLoulou = (qui, joie, a) => image(240, 236, (c) => dessinerGarcon(c, 120, 226, 1, qui, { joie, baguetteA: a }), 1.5);
-export function loulou(c, qui, x, y, s, joie = false, a = 1) { const im = img(`loulou${qui}${joie}${a}`, () => imageLoulou(qui, joie, a)); c.drawImage(im.c, x - 120 * s, y - 226 * s, 240 * s, 236 * s); }
+export function loulou(c, qui, x, y, s, joie = false, a = 1) { if (HEROS.qui === qui) { HEROS.garcon(c, x, y, s, joie, a); return; } const im = img(`loulou${qui}${joie}${a}`, () => imageLoulou(qui, joie, a)); c.drawImage(im.c, x - 120 * s, y - 226 * s, 240 * s, 236 * s); }
 
 // Où ils regardent jouer : [x, y, taille] pour Viggo, puis pour Harry. Seulement là où ils ne cachent rien.
 export const PLACES_JEU = {

@@ -1,6 +1,6 @@
 // L'oracle de Pipoute : 45 cartes à réunir tout au long du voyage. Textes et dessins.
 // 15 cartes de lune (une par sœur décrochée) + 30 cartes tirées grâce aux vœux exaucés.
-import { P, dessinerPipoute, dessinerLoup, accessoires } from './personnages.js';
+import { P, dessinerPipoute, dessinerLoup, accessoires, HEROS } from './personnages.js';
 import { image, lune, halo } from './decor.js';
 import { CARTES_BETES, dessinerRenne } from './betes.js';
 import { soeur, NB_SOEURS } from './mondes.js';
@@ -21,6 +21,7 @@ const FRANGE_BOUCLEE = [[-40, -26, 13], [-24, -34, 14], [-6, -36, 14], [12, -36,
 const CAPES_NOEL = { viggo: { cape: '#c8323c', capeFonce: '#8f1f2c', col: '#ffffff' }, harry: { cape: '#3f8a5c', capeFonce: '#22583f', col: '#ffffff' } };
 /** Origine = les pieds, ~210 de haut. qui : 'viggo' | 'harry'. noel : bonnet et cape de fête. */
 export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false, noel = false, detective = false, pirate = false } = {}) {
+  if (HEROS.qui === qui) { HEROS.garcon(c, x, y, s, joie, baguetteA); return; }
   const k = pirate ? { ...GARCONS[qui], cape: qui === 'harry' ? '#3a6cac' : '#f0ead8', capeFonce: qui === 'harry' ? '#284c80' : '#cfc4a8', col: '#2c3350' } : detective ? { ...GARCONS[qui], cape: qui === 'harry' ? '#7c8a5c' : '#a8784c', capeFonce: qui === 'harry' ? '#5c6a42' : '#7c5434' } : noel ? { ...GARCONS[qui], ...CAPES_NOEL[qui] } : GARCONS[qui], boucle = qui === 'harry';
   const masse = (ronds, couleur) => { for (const [a, b, q] of ronds) peindre(c, rond(a, b, q), null, P.encre, 6); for (const [a, b, q] of ronds) remplir(c, rond(a, b, q), couleur); };
   c.save(); c.translate(x, y); c.scale(s, s);

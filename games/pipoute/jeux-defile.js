@@ -1,6 +1,6 @@
 // Le défilé de mode : elle habille toute la famille, chacun défile et prend une pose ridicule. Couac commente.
 import { rng } from '@kit/index.js';
-import { P, dessinerPipoute, dessinerLoup } from './personnages.js';
+import { P, dessinerPipoute, dessinerLoup, HEROS } from './personnages.js';
 import { imageHabitant } from './decor-suite.js';
 import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, carre, ecrire, lueur, poser, bouton, sur, img } from './jeux-outils.js';
@@ -37,6 +37,8 @@ const MODELES = [
   ['harry', 'Harry', [[0, -180, 0.95], [0, -130, 0.95], [0, -56, 0.78]], 1.4, ['harry', 'Moi je veux TOUT !'], ['harry', 'Encore un tour ! Encore un tour !']],
   ['pipoute', 'Pipoute', [[6, -252, 0.8], [0, -169, 0.9], [0, -78, 0.8]], 1.12, ['viggo', 'Au tour de Maman ! La star !'], ['loup', 'J\'ai oublié de respirer.']],
 ];
+/** Le modèle dont on prend les mesures : dans le jeu des loulous, le héros et Pipoute ont échangé leur place. */
+const corps = (n) => { const k = MODELES.findIndex(([id]) => id === HEROS.qui); return k < 0 ? n : n === k ? 3 : n === 3 ? k : n; };
 const POSES = [['La grue', 'La grue ! Elle ne tient pas. C\'est voulu.'], ['La crêpe', 'La crêpe ! Quelle souplesse !'], ['La toupie', 'La toupie ! J\'ai mal au cœur pour lui. Pour elle. Bref.'], ['Le poirier', 'Le poirier ! On voit les semelles. Magnifique.'], ['La fusée', 'La fusée ! Cinq, quatre, trois… ah, déjà partie.'], ['La statue', 'La statue ! Elle a bougé. Je l\'ai vue.'], ['Le poulet', 'Le poulet ! Je me sens un peu visé.']];
 const PIECE = (r, i) => ({ x: 514 + i * 108, y: 96 + r * 118, w: 100, h: 110 }), PISTE = { x: 606, y: 474, w: 244, h: 52 }, POSE = (i) => ({ x: 24 + i * 176, y: 472, w: 166, h: 56 }), APRES = { x: 706, y: 472, w: 170, h: 56 }, MILIEU = { x: 355, y: 474, w: 250, h: 52 };
 
@@ -45,7 +47,7 @@ function poseDe(c, k, t, h) { // déforme le modèle, pieds en (0, 0)
   if (k === 3) { c.translate(Math.sin(t * 4) * 6, -h); c.scale(1, -1); } if (k === 4) { c.translate(0, -Math.abs(Math.sin(t * 4)) * 60); c.scale(0.8, 1.16); } if (k === 5) c.translate(Math.sin(t * 46) * 1.6, 0); if (k === 6) { c.translate(Math.sin(t * 5) * 34, -Math.abs(Math.sin(t * 10)) * 16); c.rotate(Math.sin(t * 10) * 0.16); }
 }
 function modele(c, n, tenue, t, joie) { // pieds en (0, 0), échelle 1
-  const [id, , A] = MODELES[n]; if (id === 'loup') dessinerLoup(c, 0, 0, 1, t, joie ? 'joie' : 'assis', { fige: true, sansOmbre: true }); else if (id === 'pipoute') dessinerPipoute(c, 0, 0, 1, t, joie ? 'salut' : 'repos', { sansOmbre: true }); else loulou(c, id, 0, 0, 1, joie, 1);
+  const [id] = MODELES[n], A = MODELES[corps(n)][2]; if (id === 'loup') dessinerLoup(c, 0, 0, 1, t, joie ? 'joie' : 'assis', { fige: true, sansOmbre: true }); else if (id === 'pipoute') dessinerPipoute(c, 0, 0, 1, t, joie ? 'salut' : 'repos', { sansOmbre: true }); else loulou(c, id, 0, 0, 1, joie, 1);
   for (const r of [2, 1, 0]) if (tenue[r] >= 0) { const [x, y, e] = A[r]; c.save(); c.translate(x, y); c.scale(e, e); RAYONS[r][tenue[r]][2](c, t); c.restore(); }
 }
 const defile = {
@@ -57,7 +59,7 @@ const defile = {
     s.t += dt; s.ditT += dt; s.couacT = (s.couacT ?? 0) + dt; s.flash = Math.max(0, s.flash - dt * 3); const te = s.tenues[s.n];
     if (s.ph === 'loge') {
       if (!p.pressed) return; if (sur(p, PISTE)) { s.ph = 'marche'; s.t = 0; s.dit = null; s.pose = -1; s.fait = 0; const r = POSES.map((_, i) => i); s.poses = [0, 1, 2].map(() => r.splice(rng.int(0, r.length - 1), 1)[0]); s.file = te.map((i, k) => (i >= 0 ? RAYONS[k][i][1] : null)).filter(Boolean); if (!s.file.length) s.file = ['Tenue naturelle. Quelle audace !']; this.commente(s, `Et voici… ${MODELES[s.n][1]} !`); son.palier(); return; }
-      for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) if (sur(p, PIECE(r, i))) { te[r] = te[r] === i ? -1 : i; son.note(r * 3 + i); if (te[r] >= 0) o.eclat(240, 440 + MODELES[s.n][2][r][1] * MODELES[s.n][3], 12); return; } return;
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) if (sur(p, PIECE(r, i))) { te[r] = te[r] === i ? -1 : i; son.note(r * 3 + i); if (te[r] >= 0) o.eclat(240, 440 + MODELES[corps(s.n)][2][r][1] * MODELES[corps(s.n)][3], 12); return; } return;
     }
     if (s.ph === 'marche') { if (s.couacT > 1.9 && s.file.length) this.commente(s, s.file.shift()); if (s.t > 2.6) { s.ph = 'pose'; s.t = 0; } return; }
     if (s.ph === 'pose') {
@@ -71,7 +73,7 @@ const defile = {
   loge(c, s, t) {
     c.fillStyle = '#7c4468'; c.fillRect(0, 0, 960, 540); for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(i * 80, 78, 40, 380); } c.fillStyle = '#5c3048'; c.fillRect(0, 424, 960, 120);
     carre(c, 74, 92, 332, 348, 26, P.miel, E, 5); carre(c, 90, 108, 300, 318, 16, '#c8e4ee', E, 4); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(120, 426); c.lineTo(230, 108); c.lineTo(270, 108); c.lineTo(160, 426); c.fill(); for (let i = 0; i < 7; i++) for (const x of [82, 398]) { if (Math.sin(t * 3 + i + x) > -0.3) lueur(c, x, 122 + i * 48, 22, 0.9); peindre(c, rond(x, 122 + i * 48, 7), '#fff6c8', E, 2); }
-    peindre(c, rond(240, 446, 120, 20), '#e0566e', E, 4); c.save(); c.translate(240, 444); const z = MODELES[s.n][3] * (s.n === 3 ? 1 : 0.92); c.scale(z, z); modele(c, s.n, s.tenues[s.n], t, s.tenues[s.n].filter((i) => i >= 0).length > 1); c.restore();
+    peindre(c, rond(240, 446, 120, 20), '#e0566e', E, 4); c.save(); c.translate(240, 444); const z = MODELES[corps(s.n)][3] * (corps(s.n) === 3 ? 1 : 0.92); c.scale(z, z); modele(c, s.n, s.tenues[s.n], t, s.tenues[s.n].filter((i) => i >= 0).length > 1); c.restore();
     RAYONS.forEach((L, r) => { c.save(); c.translate(494, 151 + r * 118); c.rotate(-Math.PI / 2); ecrire(c, NOMS[r], 0, 0, 17, P.miel); c.restore(); L.forEach(([nom, , f], i) => { const b = PIECE(r, i), v = s.tenues[s.n][r] === i; carre(c, b.x, b.y, b.w, b.h, 16, v ? P.miel : P.creme, E, v ? 5 : 3); c.save(); c.translate(b.x + 50, b.y + [74, 38, 42][r]); const e = [0.82, 0.86, 0.66][r]; c.scale(e, e); f(c, t); c.restore(); ecrire(c, nom, b.x + 50, b.y + 98, nom.length > 14 ? 10 : 12, E); }); });
     bouton(c, PISTE, 'En piste !'); ecrire(c, MODELES[s.n][1], 240, 498, 24, P.creme); if (s.dit && s.ditT < 4) dessinerBulle(c, 240, 150, t, s.dit[1], 16);
   },
@@ -80,8 +82,8 @@ const defile = {
     peindre(c, lisse([[392, 268, 1], [568, 268, 1], [744, 470, 1], [216, 470, 1]]), '#f7e0ec', E, 5); for (let i = 0; i < 6; i++) for (const d of [-1, 1]) { const k = i / 5; remplir(c, rond(480 + d * (84 + k * 160), 280 + k * 172, 4 + k * 4), Math.sin(t * 6 - i) > 0 ? '#fff6c8' : '#e0a040'); }
     for (const d of [-1, 1]) ombrer(c, lisse([[480 + d * 88, 78, 1], [480 + d * 500, 78, 1], [480 + d * 500, 300, 1], [480 + d * 210, 296], [480 + d * 120, 210]]), '#c83c54', () => { for (let i = 0; i < 6; i++) ligne(c, [[480 + d * (130 + i * 62), 78], [480 + d * (170 + i * 58), 300]], '#98283e', 8); }, 5); ecrire(c, 'DÉFILÉ', 480, 112, 30, P.miel); for (const x of [396, 564]) etoile(c, x, 110, 12, P.miel, Math.sin(t) * 0.3, 3);
     [[74, 6, 1], [160, 9, 1], [806, 5, -1], [892, 11, -1]].forEach(([x, q, d], i) => { c.save(); c.translate(x, 412 - Math.abs(Math.sin(t * (s.flash ? 9 : 3) + i)) * 8); c.scale(-d, 1); poser(c, img(`def${q}`, () => imageHabitant(q)), 0, 0, 1.15); c.restore(); });
-    if (s.ph === 'final') [[2, 0.62, 672], [1, 0.62, 282], [0, 0.7, 546], [3, 0.7, 408]].forEach(([n, e, x], i) => { c.save(); c.translate(x, 446 - Math.abs(Math.sin(t * 4 + i)) * 8); const z = MODELES[n][3] * e; c.scale(z, z); modele(c, n, s.tenues[n], t, true); c.restore(); });
-    else { const k = s.ph === 'marche' ? Math.min(1, s.t / 2.5) : 1, z = MODELES[s.n][3] * 0.84 * (0.4 + k * 0.6); c.save(); c.translate(480 + (k < 1 ? Math.sin(t * 7) * 12 * k : 0), 276 + k * 170); remplir(c, rond(0, 2, 60 * z, 9 * z), 'rgba(60,28,56,0.3)'); c.scale(z, z); if (k < 1) { c.rotate(Math.sin(t * 7) * 0.09); c.translate(0, -Math.abs(Math.sin(t * 7)) * 12); } else poseDe(c, s.pose, t, [172, 196, 196, 284][s.n] + (s.tenues[s.n][0] >= 0 ? 38 : 0)); modele(c, s.n, s.tenues[s.n], t, s.pose >= 0 || k < 1); c.restore(); }
+    if (s.ph === 'final') [[2, 0.62, 672], [1, 0.62, 282], [0, 0.7, 546], [3, 0.7, 408]].forEach(([n, e, x], i) => { c.save(); c.translate(x, 446 - Math.abs(Math.sin(t * 4 + i)) * 8); const z = MODELES[corps(n)][3] * e; c.scale(z, z); modele(c, n, s.tenues[n], t, true); c.restore(); });
+    else { const k = s.ph === 'marche' ? Math.min(1, s.t / 2.5) : 1, z = MODELES[corps(s.n)][3] * 0.84 * (0.4 + k * 0.6); c.save(); c.translate(480 + (k < 1 ? Math.sin(t * 7) * 12 * k : 0), 276 + k * 170); remplir(c, rond(0, 2, 60 * z, 9 * z), 'rgba(60,28,56,0.3)'); c.scale(z, z); if (k < 1) { c.rotate(Math.sin(t * 7) * 0.09); c.translate(0, -Math.abs(Math.sin(t * 7)) * 12); } else poseDe(c, s.pose, t, [172, 196, 196, 284][corps(s.n)] + (s.tenues[s.n][0] >= 0 ? 38 : 0)); modele(c, s.n, s.tenues[s.n], t, s.pose >= 0 || k < 1); c.restore(); }
     for (let i = 0; i < (s.ph === 'final' ? 40 : s.fait * 6); i++) { c.save(); c.translate((i * 137) % 960, 80 + ((i * 61 + t * (50 + (i % 5) * 14)) % 376)); c.rotate(t * 3 + i); c.fillStyle = ['#f7c94f', '#8ac8f0', '#f0909c', '#8ad0a0'][i % 4]; c.fillRect(-5, -3, 10, 6); c.restore(); }
     if (s.ph === 'final') ['10', '11', 'Miam'].forEach((q, i) => { const x = [160, 806, 892][i], y = 330 + Math.sin(t * 3 + i) * 5; ligne(c, [[x, y + 20], [x, y + 50]], E, 6); carre(c, x - 34, y - 24, 68, 46, 8, P.creme, E, 4); ecrire(c, q, x, y, q.length > 2 ? 20 : 26, '#e0445c'); });
     carre(c, -10, 460, 980, 100, 0, '#4a1c38', E, 4); if (s.ph === 'pose') { s.poses.forEach((q, i) => { const b = POSE(i); carre(c, b.x, b.y, b.w, b.h, 18, s.pose === q ? '#fff0b0' : P.miel, E, s.pose === q ? 5 : 3); ecrire(c, POSES[q][0], b.x + b.w / 2, b.y + 29, 18, E); }); bouton(c, APRES, s.n < 3 ? 'Au suivant !' : 'Le final !', s.fait > 0); } else if (s.ph === 'final') bouton(c, MILIEU, 'Rideau !');

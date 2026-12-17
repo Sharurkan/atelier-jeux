@@ -186,8 +186,8 @@ function fiole(c, x, y, couleur, t, s = 1) {
   peindre(c, lisse([[-5, -28], [5, -28], [5, -21], [-5, -21]]), P.bois);
   c.restore();
 }
-/** Pour le jeu des loulous (games/jeux-loulous). dessin : qui joue à la place de Pipoute ; dire : changer une phrase. Vide ici. */
-export const HEROS = { dessin: null, dire: null };
+/** Pour le jeu des loulous (games/jeux-loulous). dessin : qui joue à la place de Pipoute ; qui : le loulou dont elle prend la place, dessinée par garcon ; dire : changer une phrase. Vide ici. */
+export const HEROS = { dessin: null, qui: null, garcon: null, dire: null };
 export function balai(c, x, y, rot, s = 1) {
   c.save();
   c.translate(x, y);

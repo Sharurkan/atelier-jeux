@@ -19,17 +19,14 @@ export const onglets = (JEUX) => ONGLETS.map(([n, k, ids]) => [n, k, ids.filter(
 /** Les jeux oubliés dans les deux listes : les tests vérifient qu'il n'y en a pas. */
 export const oublies = (JEUX) => Object.keys(JEUX).filter((id) => !HORS.includes(id) && !ONGLETS.some(([, , ids]) => ids.includes(id)));
 
-/** Les scènes de famille : Pipoute y reste. Ailleurs, Viggo ou Harry joue à sa place. */
-export const FAMILLE = ['cachecache', 'photo', 'petitdej', 'bonhomme', 'coussins', 'defile', 'chocolat', 'polochons', 'bouleneige', 'puzzle'];
-/** Phrases dites à Maman dans le jeu de Pipoute, et ce qu'on dit ici à celui qui joue. {nom} : Viggo ou Harry. */
+/** Taille du héros à la place de Pipoute, et d'elle à la sienne. Là où l'on pose des choses sur les visages, ils tombent au même endroit. */
+export const TAILLES = { chocolat: [1.3, 0.77], petitdej: [1.3, 0.77], photo: [1.3, 0.77], defile: [1, 1] };
+/** Phrases à changer ici. {nom} : celui qui joue, {frere} : l'autre. « Maman » et les prénoms s'échangent tout seuls (dire, dans main.js). */
 export const MOTS = {
-  'Glisse le doigt, Pipoute te suit.': 'Glisse le doigt, {nom} te suit.',
-  'Maman, tu as des yeux de chouette.': 'Tu as des yeux de chouette.', 'Chut, Maman. On dit rien.': 'Chut. On dit rien.', 'On rejoue ? C\'est Maman qui se cache !': 'On rejoue ? C\'est Pipou qui se cache !',
-  'La plus grosse d\'abord. Roule, Maman !': 'La plus grosse d\'abord. Roule !', 'Maman, ARRÊTE ! Non. Encore !': 'ARRÊTE ! Non. Encore !', 'Touche-le pour lui faire un bisou': 'Touche-le pour lui faire un câlin',
-  'Moi aussi je veux un bisou.': 'Moi aussi je veux un câlin.', 'Ici, il neige exprès pour toi.': 'Ici, il neige exprès pour nous.',
-  'Elle sent toi. Je dors ici.': 'Elle sent bon. Je dors ici.', 'Maman, tu nous racontes une histoire ?': 'On raconte une histoire ?', 'Toi, tu as toujours le droit d\'entrer.': 'Elle a toujours le droit d\'entrer.',
-  'La plus belle, c\'est toujours toi.': 'On est tous magnifiques. Surtout moi.', 'Maman, demain on te coupe en deux !': 'Demain, on le coupe en trois !',
-  'Maman, regarde comme il est beau, mon Spitolet !': 'Non mais regarde comme il est beau, mon Spitolet !',
+  'Les loulous ont tout préparé. Tout seuls. Aïe.': '{frere} et Pipoute ont tout préparé. Tout seuls. Aïe.', 'Elle dort encore. On est trop discrets.': 'Il dort encore. On est trop discrets.',
+  'Bonne nuit, mes trois loulous.': 'Bonne nuit, tout le monde.', 'Bonne nuit, mes loulous.': 'Bonne nuit, tout le monde.', 'C\'est moi le plus beau, même flou.': 'Même dans le flou, on voit que c\'est moi.',
+  'Le baiser': 'Le câlin', 'Beurk. Ils recommencent.': 'Oh non. Ils recommencent.', 'ENCORE un bisou !': 'ENCORE un câlin !', 'Ici, il neige exprès pour toi.': 'Ici, il neige exprès pour nous.',
+  'La plus belle, c\'est toujours toi.': 'On est tous magnifiques. Surtout moi.',
 };
 export const TITRES = ['Bravo {nom} !', '{nom} a gagné !', 'Trop fort, {nom} !', 'Super {nom} !', 'Magique, {nom} !'];
 /** Ce que dit Pipou à la fin. 40 signes au plus. */

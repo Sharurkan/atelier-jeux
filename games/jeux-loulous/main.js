@@ -10,11 +10,12 @@ import { coiffureDe } from '../pipoute/jeux-rires.js';
 import { loulou } from '../pipoute/loulous.js';
 import { son } from '../pipoute/sons.js';
 import { carre, ecrire, etoile, ligne, lueur, sur } from '../pipoute/jeux-outils.js';
-import { onglets, FAMILLE, MOTS, TITRES, BRAVOS, BRAVOS_LOULOUS } from './liste.js';
+import { onglets, TAILLES, MOTS, TITRES, BRAVOS, BRAVOS_LOULOUS } from './liste.js';
 
 const W = 960, H = 540;
 const TUNING = { parPage: 8, vignette: 1.5, ouverture: 0.35 };
 const ONGLETS = onglets(JEUX), TOUS = ONGLETS.flatMap(([, , ids]) => ids);
+JEUX.cachecache.nom = 'Cache-cache dans la maison'; JEUX.cachette.nom = 'Cache-cache dans les buissons'; JEUX.spitolet.nom = 'Le Spitolet'; JEUX.spectacle.nom = 'Le grand spectacle';
 JEUX.barbier.consigne = 'Choisis, puis touche Pipou. Il gardera sa coiffure !'; // ici, pas d'arbre
 
 applyPalette({ bg: P.nuit, fg: P.creme, primary: P.miel, secondary: P.miel, accent: P.lueur, danger: P.rose, muted: P.canardFonce });
@@ -79,25 +80,37 @@ function majChoix() {
   if (!qui) return;
   const id = game.choix; game.heros = qui; game.choix = null; sauver(); son.voix(qui === 'viggo' ? 'viggo' : 'harry'); lancer(id);
 }
-const dire = (s) => (typeof s === 'string' ? (MOTS[s] ?? s).replaceAll('{nom}', NOMS[game.heros]) : s);
+function dire(s) {
+  if (typeof s !== 'string') return s;
+  const nom = NOMS[game.heros]; let q = MOTS[s] ?? s;
+  // Un prénom seul est une étiquette (les lits de la chambre) : il ne change pas
+  if (game.epreuve && !(game.epreuve.id === 'cachecache' && NOMS[q.toLowerCase()])) q = q.replace(/MAMAN|Maman|Pipoute(?! ont)|Viggo|Harry/g, (m) => (m === 'MAMAN' ? nom.toUpperCase() : m === 'Maman' || m === 'Pipoute' ? nom : m === nom ? 'Pipoute' : m)).replace('Pipoute ? Tu es là ? … Il a', 'Pipoute ? Tu es là ? … Elle a').replace('Pipoute est parti ', 'Pipoute est partie ');
+  return q.replaceAll('{nom}', nom).replaceAll('{frere}', NOMS[frere()]);
+}
+const tailles = () => TAILLES[game.epreuve?.id] ?? [1.14, 0.82];
+/** Faire f avec les vrais personnages, sans échange. */
+function sansEchange(f) { const { dessin, qui } = HEROS; HEROS.dessin = HEROS.qui = null; f(); HEROS.dessin = dessin; HEROS.qui = qui; }
+/** Pipoute, là où le jeu dessine le loulou choisi. */
+HEROS.garcon = (c, x, y, s, joie, d) => sansEchange(() => dessinerPipoute(c, x, y, s * tailles()[1], game.t, joie ? 'salut' : 'repos', { regard: d }));
+const voix = son.voix;
+son.voix = (q) => voix.call(son, game.epreuve && q === game.heros ? 'pipoute' : game.epreuve && q === 'pipoute' ? game.heros : q);
 let herosVu = false; // dessiné dans cette image ?
 /** Le loulou choisi, à la place de Pipoute : mêmes pieds, même côté. */
-function dessinerHeros(c, x, y, s, t, pose, o = {}) {
-  herosVu = true;
+const dessinerHeros = (...a) => { herosVu = true; sansEchange(() => peindreHeros(...a)); };
+function peindreHeros(c, x, y, s, t, pose, o = {}) {
   const d = (o.regard ?? 0) < 0 || o.miroir ? -1 : 1, joie = pose !== 'repos' && pose !== 'marche';
-  if (pose !== 'balai') { loulou(c, game.heros, x, y - (pose === 'salut' ? Math.abs(Math.sin(t * 5)) * 8 * s : 0), s * 1.12, joie, d); return; }
+  if (pose !== 'balai') { loulou(c, game.heros, x, y - (pose === 'salut' ? Math.abs(Math.sin(t * 5)) * 8 * s : 0), s * tailles()[0], joie, d); return; }
   c.save(); c.translate(x, y); c.scale(s, s); c.translate(0, -34 + Math.sin(t * 2.4) * 6); c.rotate(-0.06 + Math.sin(t * 1.7) * 0.03);
   if (o.loupSurBalai) dessinerLoup(c, -58, -46, 0.62, t, 'joie', { sansOmbre: true });
   balai(c, 0, -52, -0.03); loulou(c, game.heros, 30, -44, 0.92, true, 1); c.restore();
 }
 /** Le frère regarde. À l'autre place : le héros s'il n'est pas déjà dans le jeu, sinon Pipoute. */
 function spectateurs(c, q, t) {
-  const d = HEROS.dessin, vu = herosVu; HEROS.dessin = null;
-  q.forEach(([x, y, s], i) => { const saut = Math.abs(Math.sin(t * 2 + i * 1.7)) * 3; if (i || !vu) loulou(c, i ? frere() : game.heros, x, y - saut, s, (t + 3) % 7 < 1.4, x < 480 ? 1 : -1); else dessinerPipoute(c, x, y - saut, s * 0.86, t, 'repos', { regard: x < 480 ? 1 : -1 }); });
-  HEROS.dessin = d;
+  const vu = herosVu;
+  sansEchange(() => q.forEach(([x, y, s], i) => { const saut = Math.abs(Math.sin(t * 2 + i * 1.7)) * 3; if (i || !vu) loulou(c, i ? frere() : game.heros, x, y - saut, s, (t + 3) % 7 < 1.4, x < 480 ? 1 : -1); else dessinerPipoute(c, x, y - saut, s * 0.86, t, 'repos', { regard: x < 480 ? 1 : -1 }); }));
 }
 function badge(c, { x, y, r }) {
-  c.save(); c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.fillStyle = JOUEURS.find(([q]) => q === game.heros)[2]; c.fill(); c.clip(); loulou(c, game.heros, x, y + 62, 0.46, false, 1); c.restore();
+  c.save(); c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.fillStyle = JOUEURS.find(([q]) => q === game.heros)[2]; c.fill(); c.clip(); sansEchange(() => loulou(c, game.heros, x, y + 62, 0.46, false, 1)); c.restore();
   c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.lineWidth = 4; c.strokeStyle = P.miel; c.stroke();
 }
 
@@ -192,12 +205,12 @@ function choix() {
   }
   carre(ctx, SORTIE.x, SORTIE.y, SORTIE.w, SORTIE.h, 16, 'rgba(43,30,58,0.7)', null); ligne(ctx, [[908, 27], [928, 47]], P.creme, 5); ligne(ctx, [[928, 27], [908, 47]], P.creme, 5);
 }
-/** Pendant un petit jeu seulement : les phrases changent, et le héros remplace Pipoute hors des scènes de famille. */
+/** Pendant un petit jeu seulement : les phrases changent, le héros prend la place de Pipoute, et elle la sienne. */
 function jeuDuHeros(e) {
-  HEROS.dire = dire; HEROS.dessin = FAMILLE.includes(e.id) ? null : dessinerHeros;
+  HEROS.dire = dire; HEROS.dessin = dessinerHeros; HEROS.qui = game.heros;
   herosVu = false;
   dessinerJeu(ctx, e, game.t);
-  HEROS.dire = HEROS.dessin = null;
+  HEROS.dire = HEROS.dessin = HEROS.qui = null;
 }
 function render() {
   view.begin(P.nuit);

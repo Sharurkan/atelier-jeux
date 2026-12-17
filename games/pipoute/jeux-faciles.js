@@ -1,6 +1,6 @@
 // Petits jeux faciles : un geste, un sourire. On ne peut jamais perdre. Même forme que dans jeux.js.
 import { rng, clamp, lerp } from '@kit/index.js';
-import { P, dessinerPipoute, dessinerLoup } from './personnages.js';
+import { P, dessinerPipoute, dessinerLoup, HEROS } from './personnages.js';
 import { image, lune } from './decor.js';
 import { imageHabitant } from './decor-suite.js';
 import { dessinerGarcon } from './oracle.js';
@@ -246,7 +246,7 @@ const SCENES = [
   (c) => { lune(c, 90, 90, 50, 1, 1); for (const [x, y] of [[300, 60], [420, 120], [240, 130]]) poser(c, objet('nuage'), x, y, 1.6); dessinerPipoute(c, 270, 310, 1.15, 1, 'balai', { loupSurBalai: true }); },
   (c) => { remplir(c, rond(240, 400, 380, 130), '#7fae72'); for (let i = 0; i < 6; i++) poser(c, habitant(i), 80 + (i % 3) * 160, 130 + (i > 2 ? 150 : 0), 1.15); },
 ];
-const imageScene = (i) => img(`scene${i}`, () => image(480, 360, (c) => { const g = c.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, ['#2c3a78', '#5a3c70', '#3c3070', '#78b0c0'][i]); g.addColorStop(1, ['#b08ab0', '#e0a088', '#e09a9c', '#f0e0a8'][i]); c.fillStyle = g; c.fillRect(0, 0, 480, 360); SCENES[i](c); }, 2));
+const imageScene = (i) => img(`scene${i}${HEROS.qui ?? ''}`, () => image(480, 360, (c) => { const g = c.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, ['#2c3a78', '#5a3c70', '#3c3070', '#78b0c0'][i]); g.addColorStop(1, ['#b08ab0', '#e0a088', '#e09a9c', '#f0e0a8'][i]); c.fillStyle = g; c.fillRect(0, 0, 480, 360); SCENES[i](c); }, 2));
 const puzzle = {
   nom: 'Le puzzle', energie: 1, fond: ['#4c4468', '#a88a94'], consigne: 'Fais glisser chaque morceau à sa place.',
   creer(corse) {
