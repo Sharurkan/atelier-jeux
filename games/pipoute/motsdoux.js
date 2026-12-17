@@ -15,7 +15,7 @@ export const MOTS = [
   'Moooooh, t\'es toute mimi',
 ];
 /** Le mot qui s'affiche une seule fois après une mise à jour. Pour une prochaine : changer le texte et augmenter id. */
-export const MISE_A_JOUR = { id: 43, texte: 'La 4.2 vient d\'arriver à bon port. Bon amusement, ma petite poule d\'amour que j\'aime !' };
+export const MISE_A_JOUR = { id: 44, texte: 'La 4.3 pour ma Pipoute d\'amour est en ligne. Amuse-toi bien, mon petit cœur d\'amour chéri !' };
 const COEUR = [[0, 10, 1], [-11, -1], [-10, -10], [-3, -10], [0, -4, 1], [3, -10], [10, -10], [11, -1]];
 const coeur = (c, x, y, s, k = P.rose) => { c.save(); c.translate(x, y); c.scale(s, s); peindre(c, lisse(COEUR), k, P.encre, 3); c.restore(); };
 
