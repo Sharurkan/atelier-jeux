@@ -121,6 +121,11 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `trouvailles.js` | les 18 objets inutiles de Couac, posables dans la cabane |
 | `jeux-nous.js` | fenêtre allumée (14 scènes), notre ciel (noms et dates) |
 | `jeux-betises.js` | musée des bêtises (12 tableaux, dévoilés en finissant des jeux), météo de Pipou (15 bulletins), Spitolet de Viggo (jouet qui tire des étoiles) |
+| `pointclic.js` | moteur des point and click : marche, sac, dialogues, énigmes, indices, partie gardée dans `vus[cle]`. Une nouvelle histoire = un objet passé à `pointClic()` |
+| `enquete.js` | « Sherlock Pipoute et la lune disparue » : énigmes et réglages de l'enquête |
+| `chasse.js`, `chasse-histoire.js`, `chasse-decors.js` | « La chasse au trésor des loulous » : carte pleine de fautes (exprès), cinq lieux, six pièces facultatives, les quatre en pirates (`P.pirate`, option `pirate`) |
+| `enquete-histoire.js` | lieux, zones et règles, objets, indices, aides de Pipou, accusations, fin |
+| `enquete-decors.js` | six décors, objets du sac, les quatre détectives (`P.casquette`, option `detective`) |
 | `jeux-tendresse.js` | jardin des loulous (30 jours, « MAMAN » et un cœur), danse du salon, bons à offrir |
 | `jours.js` | ce qui change une fois par jour de visite |
 | `gros-calin.js` | « J'ai besoin d'un câlin » : scène, phrases, bouton cœur |
@@ -204,6 +209,7 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-16 | Bryan | Un bouton qui achète le max de niveaux selon l'argent, jusqu'au niveau 50 | Bouton « Max : niveau N » sous « Niveau ». Il montre le niveau atteint et le prix, et s'arrêtait au niveau 50 (il continue depuis la 4.2) |
 | 2026-12-16 | Bryan | Une pop-up avec un mot d'amour à la première ouverture de la mise à jour | `MISE_A_JOUR` dans `motsdoux.js`. Une seule fois, avant l'invitation de Noël, jamais pour une partie neuve. Pour la prochaine version : nouveau texte, `id` plus grand |
 | 2026-12-16 | Bryan | Une 15e lune en 5e position : une lune de mer, où l'on descend (pieuvres, méduses, phoques, bébés phoques) | Nacre, au fond du lac sous les racines. 12 étages vers le bas, bouton vague / arbre pour passer de l'un à l'autre |
+| 2026-12-17 | Bryan | Une grosse enquête point and click en Sherlock, avec des clins d'œil (Scooby-Doo), puis une chasse au trésor | `pointclic.js`, `enquete*.js`, `chasse*.js` ; version 4.4 |
 | 2026-12-16 | Bryan | Du doux et du rigolo, sans chrono : dix mini-jeux choisis à l'oral, et Pipou qui fait des bêtises | `jeux-cocon.js`, `jeux-rigolos.js`, `betises.js` ; version 4.2 |
 | 2026-12-16 | Bryan | Un mini-jeu qui revient où elle dessine une page ; à la cinquième, « Voici ton premier livre pour enfants ». Écrire un livre est un de ses rêves | `jeux-livre.js` ; les livres se relisent dans le Coffre, titre et phrases à réécrire |
 | 2026-12-16 | Bryan | Caresser la queue de Pipou, quatre mots doux de plus | Jeu « La queue de Pipou » ; `motsdoux.js` |

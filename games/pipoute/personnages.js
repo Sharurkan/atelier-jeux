@@ -250,6 +250,30 @@ function bonnet(c, t = 0, houx = false) {
   for (const [x, y] of [[-37, -52], [-28, -50], [-33, -59]]) peindre(c, rond(x, y, 4.6), '#e0444c', P.encre, 2);
 }
 
+// Casquette de détective, à carreaux, sur la même tête que le bonnet. Les oreilles sont nouées sur le dessus.
+const DOME = lisse([[-55, -36, 1], [-54, -68], [-32, -94], [0, -101], [32, -94], [54, -68], [55, -36, 1], [0, -54]]);
+function casquette(c) {
+  ombrer(c, DOME, '#b98a58', () => { for (let i = -3; i < 4; i++) { ligne(c, [[i * 18, -110], [i * 20, -30]], '#9a6c40', 4); ligne(c, [[-64, -62 + i * 15], [64, -62 + i * 15]], '#d4a874', 2.5); } });
+  for (const k of [-1, 1]) ombrer(c, lisse([[k * 8, -100], [k * 34, -98], [k * 48, -70], [k * 34, -54], [k * 18, -70]]), '#a8784c', () => {});
+  for (const k of [-1, 1]) peindre(c, lisse([[0, -102, 1], [k * 17, -114], [k * 18, -96]]), '#b0583c', P.encre, 3);
+  peindre(c, rond(0, -103, 5), '#b0583c', P.encre, 3);
+  ombrer(c, lisse([[-62, -33], [-34, -50], [0, -55], [34, -50], [62, -33], [40, -27], [0, -36], [-40, -27]]), '#8f6641', () => ligne(c, [[-50, -36], [0, -48], [50, -36]], '#b98a58', 3));
+}
+
+// Pirates : tricorne de capitaine, et foulard noué (k : sa couleur).
+const ROUGE_P = '#c8323c';
+function tricorne(c) {
+  ombrer(c, lisse([[-88, -44, 1], [-70, -84], [-34, -82], [0, -116], [34, -82], [70, -84], [88, -44, 1], [44, -36], [0, -50], [-44, -36]]), '#2c3350', () => ligne(c, [[-84, -46], [-42, -42], [0, -56], [42, -42], [84, -46]], '#454f78', 6));
+  ligne(c, [[-88, -44], [-70, -84], [-34, -82], [0, -116], [34, -82], [70, -84], [88, -44]], P.miel, 4);
+  peindre(c, rond(0, -79, 12, 11), P.creme, P.encre, 2.5); peindre(c, lisse([[-6, -70, 1], [6, -70, 1], [5, -62, 1], [-5, -62, 1]]), P.creme, P.encre, 2);
+  for (const k of [-1, 1]) { c.save(); c.translate(k * 4.6, -79); c.scale(0.36, 0.36); remplir(c, lisse([[0, 10, 1], [-11, -1], [-9, -10], [0, -5, 1], [9, -10], [11, -1]]), ROUGE_P); c.restore(); }
+}
+function foulard(c, k = ROUGE_P) {
+  for (const a of [0.2, 0.9]) { c.save(); c.translate(54, -36); c.rotate(a); peindre(c, lisse([[0, -5, 1], [30, -10, 1], [26, 8, 1], [0, 5, 1]]), k, P.encre, 3); c.restore(); }
+  ombrer(c, lisse([[-58, -24, 1], [-54, -62], [0, -84], [54, -62], [58, -24, 1], [0, -44]]), k, () => { for (const [x, y] of [[-38, -52], [-14, -66], [12, -56], [36, -60], [-24, -42], [34, -40]]) remplir(c, rond(x, y, 5), P.creme); });
+  peindre(c, rond(55, -35, 7), k, P.encre, 3);
+}
+
 // ---------- Pipoute ----------
 const VISAGE = sym([[0, -56], [40, -44], [51, -10], [49, 15], [35, 38], [15, 48], [0, 50]]);
 const BOUCLES_DOS = [];
@@ -515,6 +539,8 @@ export function dessinerPipoute(c, x, y, s, t, pose = 'repos', opts = {}) {
     masse(c, FRANGE, ch.base, rond(0, -44, 50, 14));
     FRANGE.forEach(([x, y, q], i) => spirale(c, x, y + 1, q * 0.58, i % 2 ? 1 : -1, i % 2 ? ch.clair : ch.ombre, 3));
     // Chapeau
+    if (P.pirate) { c.save(); c.rotate(-0.05); tricorne(c); c.restore(); return; }
+    if (P.casquette) { c.save(); c.rotate(-0.05); casquette(c); c.restore(); return; }
     if (P.bonnet) { c.save(); c.rotate(-0.05); bonnet(c, t, true); c.restore(); return; }
     c.save();
     c.translate(0, 1);
@@ -635,6 +661,8 @@ function teteLoup(c, pel, t, humeur, regard) {
   remplir(c, lisse([[-7.5, 11], [0, 9.5], [7.5, 11], [4, 17.5], [0, 20], [-4, 17.5]]), P.encre);
   remplir(c, rond(-2.4, 12.6, 2.2, 1.3), P.creme);
   if (P.bonnet) { c.save(); c.translate(2, -17); c.rotate(0.1); c.scale(0.5, 0.52); bonnet(c, t); c.restore(); }
+  if (P.pirate) { c.save(); c.translate(0, -13); c.scale(0.62, 0.5); foulard(c); c.restore(); ligne(c, [[-42, -14], [-22, -6], [40, 12]], P.encre, 3.5); peindre(c, lisse([[-33, -8, 1], [-11, -6, 1], [-12, 8], [-22, 14], [-32, 6]]), '#2c2438', P.encre, 2.5); }
+  if (P.casquette) { c.save(); c.translate(0, -13); c.scale(0.62, 0.56); casquette(c); c.restore(); }
 }
 function tenue(c, t, x = 0) {
   // sangle en cuir et boucle
@@ -755,4 +783,4 @@ export function dessinerLoup(c, x, y, s, t, pose = 'assis', opts = {}) {
   c.restore();
 }
 
-export const accessoires = { bonnet, champignon, panier, fiole, etoile, rond, lisse, peindre, remplir, ombrer, ligne, oeil, balai, baguette, VISAGE };
+export const accessoires = { bonnet, casquette, foulard, champignon, panier, fiole, etoile, rond, lisse, peindre, remplir, ombrer, ligne, oeil, balai, baguette, VISAGE };

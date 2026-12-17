@@ -55,7 +55,7 @@ export const PLACES_JEU = {
   guimauve: [[62, 524, 0.6], [910, 524, 0.6]], intrus: [[150, 520, 0.9], [810, 520, 0.9]], crepes: [[232, 496, 0.6], [44, 496, 0.55]], panier: [[262, 500, 0.6], [44, 500, 0.55]], collier: [[90, 526, 0.75], [870, 526, 0.75]],
   savon: [[206, 506, 0.55], [300, 506, 0.55]], balance: [[206, 526, 0.5], [292, 526, 0.5]], chewing: [[800, 528, 0.66], [892, 528, 0.66]], ruisseau: [[58, 528, 0.55], [142, 528, 0.55]], lampions: [[218, 530, 0.5], [734, 530, 0.5]],
 };
-const MUETS = ['constellation', 'balance', 'ruisseau', 'lanternes', 'artifice', 'melodie', 'nuages', 'lampions']; // une bulle y cacherait quelque chose à toucher
+const MUETS = ['enquete', 'chasse', 'constellation', 'balance', 'ruisseau', 'lanternes', 'artifice', 'melodie', 'nuages', 'lampions']; // une bulle y cacherait quelque chose à toucher
 /** Les spectateurs d'un petit jeu, et leurs encouragements de temps en temps. t : temps du jeu. */
 export function dessinerSpectateurs(c, e, t) {
   const q = PLACES_JEU[e.id];

@@ -15,6 +15,8 @@ import { TENDRES } from './jeux-tendres.js';
 import { MAISON } from './jeux-maison.js';
 import { NOUS } from './jeux-nous.js';
 import { BETISES } from './jeux-betises.js';
+import { enquete } from './enquete.js';
+import { chasse } from './chasse.js';
 import { TENDRESSE } from './jeux-tendresse.js';
 import { COEUR_JEU, dessinerBoutonCalin } from './gros-calin.js';
 import { son } from './sons.js';
@@ -453,7 +455,7 @@ const melodie = {
   avance: (s) => `${s.air.length} notes`,
 };
 
-export const JEUX = { livre, polochons, ...TENDRES, ...MAISON, ...NOUS, ...BETISES, ...TENDRESSE, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
+export const JEUX = { enquete, chasse, livre, polochons, ...TENDRES, ...MAISON, ...NOUS, ...BETISES, ...TENDRESSE, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
 export const ENERGIES = ['Pour se reposer', 'Facile', 'Pour réfléchir un peu'];
 
 // ---------- Cadre commun : fond, titre, indice, sortie ----------

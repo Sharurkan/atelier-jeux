@@ -20,8 +20,8 @@ const BOUCLES = [[-50, -22, 17], [-56, 2, 16], [-55, 24, 14], [50, -22, 17], [56
 const FRANGE_BOUCLEE = [[-40, -26, 13], [-24, -34, 14], [-6, -36, 14], [12, -36, 14], [28, -32, 14], [42, -23, 12]];
 const CAPES_NOEL = { viggo: { cape: '#c8323c', capeFonce: '#8f1f2c', col: '#ffffff' }, harry: { cape: '#3f8a5c', capeFonce: '#22583f', col: '#ffffff' } };
 /** Origine = les pieds, ~210 de haut. qui : 'viggo' | 'harry'. noel : bonnet et cape de fête. */
-export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false, noel = false } = {}) {
-  const k = noel ? { ...GARCONS[qui], ...CAPES_NOEL[qui] } : GARCONS[qui], boucle = qui === 'harry';
+export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false, noel = false, detective = false, pirate = false } = {}) {
+  const k = pirate ? { ...GARCONS[qui], cape: qui === 'harry' ? '#3a6cac' : '#f0ead8', capeFonce: qui === 'harry' ? '#284c80' : '#cfc4a8', col: '#2c3350' } : detective ? { ...GARCONS[qui], cape: qui === 'harry' ? '#7c8a5c' : '#a8784c', capeFonce: qui === 'harry' ? '#5c6a42' : '#7c5434' } : noel ? { ...GARCONS[qui], ...CAPES_NOEL[qui] } : GARCONS[qui], boucle = qui === 'harry';
   const masse = (ronds, couleur) => { for (const [a, b, q] of ronds) peindre(c, rond(a, b, q), null, P.encre, 6); for (const [a, b, q] of ronds) remplir(c, rond(a, b, q), couleur); };
   c.save(); c.translate(x, y); c.scale(s, s);
   c.save(); c.translate(0, -138); // cheveux de derrière
@@ -33,7 +33,8 @@ export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false, n
   const main = [baguetteA * 52, -76];
   ligne(c, [[baguetteA * 24, -76], [baguetteA * 40, -66], main], P.encre, 18); ligne(c, [[baguetteA * 24, -76], [baguetteA * 40, -66], main], k.cape, 12.5);
   ligne(c, [[-baguetteA * 24, -76], [-baguetteA * 38, -58], [-baguetteA * 34, -44]], P.encre, 18); ligne(c, [[-baguetteA * 24, -76], [-baguetteA * 38, -58], [-baguetteA * 34, -44]], k.cape, 12.5);
-  baguette(c, main[0], main[1], baguetteA * 0.35, 1); peindre(c, rond(main[0], main[1], 7), P.peau); peindre(c, rond(-baguetteA * 33, -42, 7), P.peau);
+  if (pirate) { c.save(); c.translate(main[0], main[1]); c.rotate(baguetteA * 0.35); peindre(c, lisse([[-5, -10, 1], [5, -10, 1], [6, -44, 1], [0, -54, 1], [-6, -44, 1]]), '#e0b070', P.encre, 3); ligne(c, [[-12, -10], [12, -10]], P.encre, 9); ligne(c, [[-12, -10], [12, -10]], P.bois, 4.5); c.restore(); } else if (detective) { const [lx, ly] = [main[0] + baguetteA * 6, main[1] - 27]; ligne(c, [[main[0], main[1] + 6], [lx, ly]], P.encre, 9); ligne(c, [[main[0], main[1] + 6], [lx, ly]], P.bois, 4.5); peindre(c, rond(lx, ly - 8, 14), P.miel, P.encre, 3); peindre(c, rond(lx, ly - 8, 9.5), '#d4f0fa', P.encre, 2); ligne(c, [[lx - 5, ly - 10], [lx - 1, ly - 14]], '#ffffff', 2.5); } else baguette(c, main[0], main[1], baguetteA * 0.35, 1);
+  peindre(c, rond(main[0], main[1], 7), P.peau); peindre(c, rond(-baguetteA * 33, -42, 7), P.peau);
   peindre(c, lisse([[-26, -88], [0, -78], [26, -88], [20, -98], [-20, -98]]), k.col);
   c.translate(0, -138);
   for (const a of [-1, 1]) peindre(c, rond(a * 50, 10, 8, 10), P.peau);
@@ -54,6 +55,8 @@ export function dessinerGarcon(c, x, y, s, qui, { baguetteA = 1, joie = false, n
     ombrer(c, lisse([[-56, 16, 1], [-60, -22], [-40, -56], [0, -68], [42, -56], [60, -20], [56, 16, 1], [46, -14], [36, -24, 1], [24, -14, 1], [18, -28], [0, -16, 1], [-8, -30], [-26, -12, 1], [-34, -22], [-46, -10]]), k.base, () => { ligne(c, [[-10, -62], [-30, -46], [-40, -22]], k.clair, 4); ligne(c, [[6, -62], [2, -42], [-10, -26]], k.clair, 4); ligne(c, [[16, -60], [34, -42], [40, -24]], k.clair, 3.4); });
   }
   if (noel) { c.translate(0, -4); c.scale(1.06, 1); bonnet(c, 1); }
+  if (pirate) { c.translate(0, 2); c.scale(1.1, 1); accessoires.foulard(c, qui === 'harry' ? '#3f8a5c' : undefined); }
+  if (detective) { c.translate(0, -4); c.scale(1.12, 1); accessoires.casquette(c); }
   c.restore();
 }
 
