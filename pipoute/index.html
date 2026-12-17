@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Les jeux de Pipoute</title>
+    <meta name="robots" content="noindex" />
+    <link rel="manifest" href="../manifest-pipoute.webmanifest" />
+    <meta name="theme-color" content="#1a1c2c" />
+    <link rel="icon" href="../icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  </head>
+  <body>
+    <header>
+      <h1>Les jeux de Pipoute</h1>
+      <p>Rien que pour toi.</p>
+    </header>
+    <main class="grid" id="grid"></main>
+    <script type="module">
+      import { montrer } from '../galerie.js';
+      montrer('pipoute', '../');
+    </script>
+  </body>
+</html>

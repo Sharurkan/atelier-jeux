@@ -2,5 +2,6 @@
   "title": "Conducteur de train",
   "description": "Simulation de conduite d'un train régional électrique, en cabine : signalisation, limitations, horaire, arrêt au repère. Les voyageurs rapportent de quoi améliorer la rame.",
   "template": "3d",
+  "pour": ["pipoute"],
   "created": "2026-12-06"
 }

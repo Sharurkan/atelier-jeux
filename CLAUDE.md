@@ -59,6 +59,8 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 12. Assets (modèles, textures, sons) : licence CC0 ou CC-BY uniquement, ligne dans `games/<slug>/assets/CREDITS.txt`. Modèles chargés avec `createGLTFLoader()` et passés par `npm run optimiser`. Budget : `npm run poids`.
 13. Cible principale : tablette Android (Chrome), PWA. Budget chiffré dans `docs/performance.md`.
 
+15. Deux galeries en ligne : `/loulous/` et `/pipoute/` (`galerie.js`). Chaque jeu dit où il apparaît dans son `game.json` : `"pour": ["loulous"]`, `["pipoute"]` ou les deux. Sans `pour`, il n'apparaît que dans la galerie de dev.
+
 ## Kit (`@kit/index.js`)
 
 | Module | Rôle |

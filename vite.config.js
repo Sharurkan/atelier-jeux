@@ -20,6 +20,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html'),
+        'galerie-loulous': resolve(root, 'loulous/index.html'),
+        'galerie-pipoute': resolve(root, 'pipoute/index.html'),
         ...Object.fromEntries(games.map((g) => [g, resolve(root, 'games', g, 'index.html')])),
       },
     },

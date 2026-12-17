@@ -2,5 +2,6 @@
   "title": "Turbo Dino",
   "description": "Course de karts sur l'île aux dinos : ramasse des bonbons pour remplir le turbo et double tout le monde.",
   "template": "3d",
+  "pour": ["pipoute", "loulous"],
   "created": "2026-11-26"
 }

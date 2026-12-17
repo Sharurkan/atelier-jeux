@@ -2,5 +2,6 @@
   "title": "La Station Nérée",
   "description": "Retape une station sous-marine abandonnée, adopte des pieuvres et retrouve l'équipage disparu.",
   "template": "2d",
+  "pour": ["pipoute"],
   "created": "2026-12-14"
 }
