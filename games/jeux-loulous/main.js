@@ -10,7 +10,7 @@ import { coiffureDe } from '../pipoute/jeux-rires.js';
 import { loulou } from '../pipoute/loulous.js';
 import { son } from '../pipoute/sons.js';
 import { carre, ecrire, etoile, ligne, lueur, sur } from '../pipoute/jeux-outils.js';
-import { onglets, TAILLES, MOTS, TITRES, BRAVOS, BRAVOS_LOULOUS } from './liste.js';
+import { onglets, ACTEUR, COINS, TAILLES, MOTS, TITRES, BRAVOS, BRAVOS_LOULOUS } from './liste.js';
 
 const W = 960, H = 540;
 const TUNING = { parPage: 8, vignette: 1.5, ouverture: 0.35 };
@@ -80,11 +80,13 @@ function majChoix() {
   if (!qui) return;
   const id = game.choix; game.heros = qui; game.choix = null; sauver(); son.voix(qui === 'viggo' ? 'viggo' : 'harry'); lancer(id);
 }
+const acteur = () => ACTEUR.includes(game.epreuve?.id);
 function dire(s) {
   if (typeof s !== 'string') return s;
   const nom = NOMS[game.heros]; let q = MOTS[s] ?? s;
   // Un prénom seul est une étiquette (les lits de la chambre) : il ne change pas
-  if (game.epreuve && !(game.epreuve.id === 'cachecache' && NOMS[q.toLowerCase()])) q = q.replace(/MAMAN|Maman|Pipoute(?! ont)|Viggo|Harry/g, (m) => (m === 'MAMAN' ? nom.toUpperCase() : m === 'Maman' || m === 'Pipoute' ? nom : m === nom ? 'Pipoute' : m)).replace('Pipoute ? Tu es là ? … Il a', 'Pipoute ? Tu es là ? … Elle a').replace('Pipoute est parti ', 'Pipoute est partie ');
+  if (acteur()) q = q.replace('Maman', 'Pipoute');
+  else if (game.epreuve && !(game.epreuve.id === 'cachecache' && NOMS[q.toLowerCase()])) q = q.replace(/MAMAN|Maman|Pipoute(?! ont)|Viggo|Harry/g, (m) => (m === 'MAMAN' ? nom.toUpperCase() : m === 'Maman' || m === 'Pipoute' ? nom : m === nom ? 'Pipoute' : m)).replace('Pipoute ? Tu es là ? … Il a', 'Pipoute ? Tu es là ? … Elle a').replace('Pipoute est parti ', 'Pipoute est partie ');
   return q.replaceAll('{nom}', nom).replaceAll('{frere}', NOMS[frere()]);
 }
 const tailles = () => TAILLES[game.epreuve?.id] ?? [1.14, 0.82];
@@ -93,7 +95,7 @@ function sansEchange(f) { const { dessin, qui } = HEROS; HEROS.dessin = HEROS.qu
 /** Pipoute, là où le jeu dessine le loulou choisi. */
 HEROS.garcon = (c, x, y, s, joie, d) => sansEchange(() => dessinerPipoute(c, x, y, s * tailles()[1], game.t, joie ? 'salut' : 'repos', { regard: d }));
 const voix = son.voix;
-son.voix = (q) => voix.call(son, game.epreuve && q === game.heros ? 'pipoute' : game.epreuve && q === 'pipoute' ? game.heros : q);
+son.voix = (q) => voix.call(son, acteur() ? q : game.epreuve && q === game.heros ? 'pipoute' : game.epreuve && q === 'pipoute' ? game.heros : q);
 let herosVu = false; // dessiné dans cette image ?
 /** Le loulou choisi, à la place de Pipoute : mêmes pieds, même côté. */
 const dessinerHeros = (...a) => { herosVu = true; sansEchange(() => peindreHeros(...a)); };
@@ -120,11 +122,11 @@ const effets = {
   mot: (x, y, s) => fx2d.text(clamp(x, 150, 810), y, dire(s), { color: P.miel, size: 30, rise: 26, life: 1.8 }),
 };
 function lancer(id) {
-  game.dernierJeu = id;
+  game.dernierJeu = id; HEROS.joueur = game.heros;
   game.epreuve = { id, s: JEUX[id].creer(false, { pages: [], brouillon: '' }, 0, game.vus, game.faits), gain: null, finT: 0, titre: '', loulous: true, spectateurs, badge };
   son.filante();
 }
-function quitter() { game.epreuve = null; game.depuis = 0; son.page(); sauver(); }
+function quitter() { game.epreuve = HEROS.joueur = null; game.depuis = 0; son.page(); sauver(); }
 function gagner(e) {
   const n = (game.faits[e.id] = (game.faits[e.id] ?? 0) + 1), vus = TOUS.filter((id) => game.faits[id]).length, tous = Object.values(game.faits).reduce((a, b) => a + b, 0);
   e.titre = dire(fxRng.pick(TITRES));
@@ -207,10 +209,11 @@ function choix() {
 }
 /** Pendant un petit jeu seulement : les phrases changent, le héros prend la place de Pipoute, et elle la sienne. */
 function jeuDuHeros(e) {
-  HEROS.dire = dire; HEROS.dessin = dessinerHeros; HEROS.qui = game.heros;
+  HEROS.dire = dire; if (!acteur()) { HEROS.dessin = dessinerHeros; HEROS.qui = game.heros; }
   herosVu = false;
   dessinerJeu(ctx, e, game.t);
   HEROS.dire = HEROS.dessin = HEROS.qui = null;
+  const m = COINS[e.id]; if (m && !e.gain) loulou(ctx, game.heros, m[0], m[1] - Math.abs(Math.sin(game.t * 2)) * 3, m[2], (game.t + 2) % 6 < 1.6, 1);
 }
 function render() {
   view.begin(P.nuit);

@@ -187,7 +187,9 @@ function fiole(c, x, y, couleur, t, s = 1) {
   c.restore();
 }
 /** Pour le jeu des loulous (games/jeux-loulous). dessin : qui joue à la place de Pipoute ; qui : le loulou dont elle prend la place, dessinée par garcon ; dire : changer une phrase. Vide ici. */
-export const HEROS = { dessin: null, qui: null, garcon: null, dire: null };
+export const HEROS = { dessin: null, qui: null, garcon: null, dire: null, joueur: null };
+/** joueur : le loulou qui joue. Il fait l'action lui-même (polochons, spectacle, Spitolet). Son frère : */
+export const leFrere = () => (HEROS.joueur === 'viggo' ? 'harry' : 'viggo');
 export function balai(c, x, y, rot, s = 1) {
   c.save();
   c.translate(x, y);

@@ -1,6 +1,6 @@
 // Le musée des bêtises (chaque jeu terminé y accroche une gaffe de Pipou) et sa météo, fausse tous les jours.
 import { rng, clamp } from '@kit/index.js';
-import { P, dessinerPipoute, dessinerLoup } from './personnages.js';
+import { P, dessinerPipoute, dessinerLoup, HEROS, leFrere } from './personnages.js';
 import { imageHabitant } from './decor-suite.js';
 import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, carre, ecrire, lueur, poser, objet, bouton, sur, img } from './jeux-outils.js';
@@ -111,6 +111,8 @@ const jouet = (c, x, y, s, a, k, k2) => {
   carre(c, -18, -28, 56, 22, 9, k, P.encre, 3.5); carre(c, 34, -32, 14, 30, 6, k2, P.encre, 3.5); peindre(c, rond(2, -34, 12, 9), '#a8f0d0', P.encre, 3); etoile(c, 10, -17, 7, P.creme, 0.2, 0); c.restore();
 };
 const DIALOGUE = [['viggo', 'Regarde comme il est beau, mon Spitolet !'], ['harry', 'On dit pistolet.'], ['viggo', 'Non. Spitolet.'], ['harry', 'Pis-to-let !'], ['viggo', 'Le tien, peut-être. Le mien, c\'est un Spitolet.'], ['viggo', 'Maman, regarde comme il est beau, mon Spitolet !'], ['harry', 'Bon. Je peux essayer ton Spitolet ?'], ['viggo', 'Avec les yeux.'], ['harry', 'Il est beau, son Spitolet.'], ['viggo', 'Merci, Harry.']];
+/** Chez les loulous, le Spitolet est à celui qui joue : il est au milieu et c'est lui qui tire. */
+const parleur = (q) => (HEROS.joueur ? (q === 'viggo' ? HEROS.joueur : leFrere()) : q);
 const OUILLE = ['Eh ! Je ne suis pas une cible !', 'En plein dans la barbe.', 'Je passais juste.', 'Touché. Vengez-moi.', 'Ça chatouille. Encore ?'], RAILS = [164, 240, 316], PAS = 150, LARGE = PAS * 5, BUT = 15, CANON = { x: 480, y: 504 };
 const spitolet = {
   nom: 'Le Spitolet de Viggo', energie: 0, fond: ['#2c5c7c', '#7cb8c0'], consigne: 'Touche une cible. Ça tire des étoiles, et ça ne rate presque jamais.',
@@ -121,7 +123,7 @@ const spitolet = {
   maj(s, dt, p, o) {
     s.t += dt; s.recul = Math.max(0, s.recul - dt * 5); s.aie = Math.max(0, s.aie - dt); for (const q of s.cibles) q.bas = Math.max(0, q.bas - dt);
     if ((s.loup -= dt) < -4.2) { s.loup = rng.range(5, 9); s.lx = rng.range(240, 720); }
-    const k = Math.floor((s.t - 0.6) / 4.4); if (k !== s.k && s.t > 0.6) { s.k = k; son.voix(DIALOGUE[k % DIALOGUE.length][0]); }
+    const k = Math.floor((s.t - 0.6) / 4.4); if (k !== s.k && s.t > 0.6) { s.k = k; son.voix(parleur(DIALOGUE[k % DIALOGUE.length][0])); }
     for (const q of s.tirs) { q.k += dt * 4.2; if (q.k < 1) continue; q.mort = true; const x = q.cible ? this.ou(s, q.cible).x : q.x; o.eclat(x, q.y, q.cible || q.loup ? 20 : 6); if (q.cible) { q.cible.bas = 3.2; s.n++; son.note(s.n % 9); if (s.n >= BUT) s.fini = true; } else if (q.loup) { s.aie = 2.6; s.mot++; s.loup = Math.max(s.loup, -2); son.voix('loup'); } }
     s.tirs = s.tirs.filter((q) => !q.mort); if (!p.pressed || p.y < 84 || s.tirs.length > 3) return;
     const loup = this.tete(s) > 0.5 && Math.hypot(p.x - s.lx, p.y - 190) < 48; let cible = null, d = loup ? 0 : 62; for (const q of s.cibles) { if (q.bas || s.tirs.some((w) => w.cible === q)) continue; const m = this.ou(s, q), e = Math.hypot(m.x - p.x, m.y - p.y); if (e < d) { d = e; cible = q; } }
@@ -143,10 +145,14 @@ const spitolet = {
     for (let i = 0; i < 11; i++) peindre(c, lisse([[70 + i * 74.5, 72, 1], [144.5 + i * 74.5, 72, 1], [144.5 + i * 74.5, 98, 1], [107 + i * 74.5, 114], [70 + i * 74.5, 98, 1]]), i % 2 ? P.creme : '#e0566e', P.encre, 3);
     remplir(c, lisse([[-20, 356, 1], [980, 356, 1], [980, 560, 1], [-20, 560, 1]]), '#5c9c6c'); carre(c, 60, 328, 840, 38, 10, '#8a5230', P.encre, 5);
     const [qui, dit] = DIALOGUE[Math.max(0, s.k) % DIALOGUE.length], parle = s.t > 0.6 && (s.t - 0.6) % 4.4 < 3.4, beau = parle && /Spitolet/.test(dit) && qui === 'viggo';
-    for (const [q, x, d, k, k2] of [['viggo', 130, 1, '#f7843c', '#f7bb4f'], ['harry', 830, -1, '#4f8ad0', '#8ac8f0']]) { const h = parle && qui === q ? Math.abs(Math.sin(t * 8)) * 6 : 0; loulou(c, q, x, 532 - h, 0.7, parle && qui === q, d); const px = x + d * 54, py = 462 - h; if (q === 'viggo') lueur(c, px, py, beau ? 80 : 54, beau ? 0.95 : 0.5); jouet(c, px, py, q === 'viggo' ? 1.25 : 0.85, d > 0 ? -0.5 + (beau ? Math.sin(t * 6) * 0.15 : 0) : Math.PI + 0.4, k, k2); if (q === 'viggo') for (let i = 0; i < 3; i++) { const z = (t * 0.7 + i / 3) % 1; etoile(c, px + Math.cos(i * 2.3) * 48, py - 12 + Math.sin(i * 2.3) * 36, Math.sin(z * Math.PI) * 7, P.creme, 0, 0); } }
-    const r = s.recul * 12; jouet(c, CANON.x - Math.cos(s.vise) * r, CANON.y - Math.sin(s.vise) * r, 1.5, s.vise, '#e0607c', P.canardPale);
+    const J = HEROS.joueur, K = { viggo: ['#f7843c', '#f7bb4f'], harry: ['#4f8ad0', '#8ac8f0'] };
+    if (J) {
+      const f = leFrere(), saut = (q) => (parle && qui === q ? Math.abs(Math.sin(t * 8)) * 6 : 0); dessinerPipoute(c, 130, 532, 0.6, t, s.recul > 0 || s.aie ? 'salut' : 'repos', { regard: 1 });
+      loulou(c, f, 830, 532 - saut('harry'), 0.7, parle && qui === 'harry', -1); jouet(c, 776, 462 - saut('harry'), 0.85, Math.PI + 0.4, ...K[f]); loulou(c, J, 424, 540 - saut('viggo'), 0.84, s.recul > 0 || (parle && qui === 'viggo'), 1); lueur(c, CANON.x, CANON.y - 20, beau ? 110 : 70, beau ? 0.95 : 0.5);
+    } else for (const [q, x, d, k, k2] of [['viggo', 130, 1, '#f7843c', '#f7bb4f'], ['harry', 830, -1, '#4f8ad0', '#8ac8f0']]) { const h = parle && qui === q ? Math.abs(Math.sin(t * 8)) * 6 : 0; loulou(c, q, x, 532 - h, 0.7, parle && qui === q, d); const px = x + d * 54, py = 462 - h; if (q === 'viggo') lueur(c, px, py, beau ? 80 : 54, beau ? 0.95 : 0.5); jouet(c, px, py, q === 'viggo' ? 1.25 : 0.85, d > 0 ? -0.5 + (beau ? Math.sin(t * 6) * 0.15 : 0) : Math.PI + 0.4, k, k2); if (q === 'viggo') for (let i = 0; i < 3; i++) { const z = (t * 0.7 + i / 3) % 1; etoile(c, px + Math.cos(i * 2.3) * 48, py - 12 + Math.sin(i * 2.3) * 36, Math.sin(z * Math.PI) * 7, P.creme, 0, 0); } }
+    const r = s.recul * 12; jouet(c, CANON.x - Math.cos(s.vise) * r, CANON.y - Math.sin(s.vise) * r, 1.5, s.vise, ...(J ? K[J] : ['#e0607c', P.canardPale]));
     for (const q of s.tirs) { const m = q.cible ? this.ou(s, q.cible) : q, x0 = CANON.x + Math.cos(s.vise) * 66, y0 = CANON.y + Math.sin(s.vise) * 66, k = Math.min(1, q.k); lueur(c, x0 + (m.x - x0) * k, y0 + (m.y - y0) * k, 34, 0.8); etoile(c, x0 + (m.x - x0) * k, y0 + (m.y - y0) * k, 13, P.miel, t * 9, 2.5); }
-    if (s.aie) dessinerBulle(c, s.lx, 142, t, OUILLE[(s.mot - 1) % OUILLE.length], 90); if (parle) dessinerBulle(c, qui === 'viggo' ? 130 : 830, 388, t, dit, 20);
+    if (s.aie) dessinerBulle(c, s.lx, 142, t, OUILLE[(s.mot - 1) % OUILLE.length], 90); if (parle) dessinerBulle(c, qui === 'viggo' ? (J ? 424 : 130) : 830, J && qui === 'viggo' ? 374 : 388, t, dit, 20);
   },
   avance: (s) => `${s.n} / ${BUT}`,
 };

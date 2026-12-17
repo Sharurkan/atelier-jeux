@@ -19,12 +19,18 @@ export const onglets = (JEUX) => ONGLETS.map(([n, k, ids]) => [n, k, ids.filter(
 /** Les jeux oubliés dans les deux listes : les tests vérifient qu'il n'y en a pas. */
 export const oublies = (JEUX) => Object.keys(JEUX).filter((id) => !HORS.includes(id) && !ONGLETS.some(([, , ids]) => ids.includes(id)));
 
+/** Ici le héros fait l'action lui-même : chacun garde sa place, Pipoute aussi. Les jeux lisent HEROS.joueur. Ailleurs, il échange sa place avec Pipoute. */
+export const ACTEUR = ['polochons', 'spectacle', 'spitolet'];
+/** Jeux où on ne le verrait pas : on l'ajoute dans un coin libre [x, y des pieds, taille]. */
+export const COINS = { cachette: [46, 530, 0.5], chapeaux: [44, 530, 0.5], plage: [80, 528, 0.62], vitrail: [64, 532, 0.6], potion: [96, 528, 0.6], labyrinthe: [54, 528, 0.56], familles: [50, 530, 0.52], nenuphars: [64, 530, 0.6] };
 /** Taille du héros à la place de Pipoute, et d'elle à la sienne. Là où l'on pose des choses sur les visages, ils tombent au même endroit. */
 export const TAILLES = { chocolat: [1.3, 0.77], petitdej: [1.3, 0.77], photo: [1.3, 0.77], defile: [1, 1] };
 /** Phrases à changer ici. {nom} : celui qui joue, {frere} : l'autre. « Maman » et les prénoms s'échangent tout seuls (dire, dans main.js). */
 export const MOTS = {
+  'Touche Viggo, Harry ou Pipou : il lance son polochon.': 'Touche quelqu\'un : {nom} lui lance son polochon !', 'Merci, Harry.': 'Merci, {frere}.',
+  'Touche la scène pour lancer le sort. Puis jette des fleurs, si tu veux.': 'Touche la scène : {nom} lance le sort ! Puis Pipoute jette des fleurs.',
   'Les loulous ont tout préparé. Tout seuls. Aïe.': '{frere} et Pipoute ont tout préparé. Tout seuls. Aïe.', 'Elle dort encore. On est trop discrets.': 'Il dort encore. On est trop discrets.',
-  'Bonne nuit, mes trois loulous.': 'Bonne nuit, tout le monde.', 'Bonne nuit, mes loulous.': 'Bonne nuit, tout le monde.', 'C\'est moi le plus beau, même flou.': 'Même dans le flou, on voit que c\'est moi.',
+  'Bonne nuit, mes trois loulous.': 'Bonne nuit, tout le monde.', 'C\'est moi le plus beau, même flou.': 'Même dans le flou, on voit que c\'est moi.',
   'Le baiser': 'Le câlin', 'Beurk. Ils recommencent.': 'Oh non. Ils recommencent.', 'ENCORE un bisou !': 'ENCORE un câlin !', 'Ici, il neige exprès pour toi.': 'Ici, il neige exprès pour nous.',
   'La plus belle, c\'est toujours toi.': 'On est tous magnifiques. Surtout moi.',
 };

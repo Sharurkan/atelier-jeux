@@ -1,6 +1,6 @@
 // Le spectacle de Viggo et Harry (avec Pipou en assistant malgré lui), et respirer avec Pipou. Rien à rater.
 import { rng, clamp } from '@kit/index.js';
-import { P, dessinerLoup, dessinerPipoute } from './personnages.js';
+import { P, dessinerLoup, dessinerPipoute, HEROS, leFrere } from './personnages.js';
 import { image } from './decor.js';
 import { imageTete, imageHabitant } from './decor-suite.js';
 import { son } from './sons.js';
@@ -29,6 +29,8 @@ const TOURS = [
   { dit: [['viggo', 'Je le gonfle d\'un peu de MAGIE !'], ['harry', 'J\'ai la ficelle ! J\'ai la ficelle !'], 'Je me sens ballonné.'], y: 150, dessin(c, u, t) { const k = Math.min(1, u * 1.3), y = SOL - 46 * k + Math.sin(t * 1.8) * 10 * k; ligne(c, [[480, y - 4], [560, y + 50], [690, y + 10], [752, 388]], P.encre, 3); c.save(); c.translate(480, y); c.rotate(Math.sin(t * 1.4) * 0.09); c.scale(1.5 * (1 + 0.5 * k), 1.5 * (1 + 0.06 * k)); dessinerLoup(c, 0, 0, 1, t, 'assis', { sansOmbre: true }); c.restore(); } },
 ];
 const rose = (c, x, y, a) => { c.save(); c.translate(x, y); c.rotate(a); ligne(c, [[0, 4], [3, 26]], '#3f8a5c', 4); peindre(c, rond(0, 0, 10), '#f0607e', P.encre, 2.5); ligne(c, [[-4, 0], [0, -4], [4, 1], [0, 4]], '#a82c4c', 2); c.restore(); };
+/** Qui parle : [annonce et lance le sort, constate]. Chez les loulous, c'est celui qui joue le magicien. */
+const magicien = (T, k) => (HEROS.joueur ? (k ? leFrere() : HEROS.joueur) : T.dit[k][0]);
 const spectacle = {
   nom: 'Le grand spectacle des loulous', energie: 0, fond: ['#3a1c30', '#5c2c3c'], consigne: 'Touche la scène pour lancer le sort. Puis jette des fleurs, si tu veux.',
   creer: (corse) => ({ ordre: rng.shuffle(TOURS.map((_, k) => k)).slice(0, corse ? 10 : 5), i: 0, etat: 'annonce', t: 0, fleurs: [], joie: 0, fin: 0, but: corse ? 10 : 5 }),
@@ -38,9 +40,9 @@ const spectacle = {
     const touche = p.pressed && p.y > 84, T = TOURS[s.ordre[s.i]], avant = s.t - dt, passe = (x) => avant < x && s.t >= x;
     const fleur = () => { s.joie = 1.6; son.note(rng.int(2, 8)); s.fleurs.push({ x: clamp(p.x, 190, 770), y: rng.range(462, 490), a: rng.range(-1, 1), t: 0 }); if (s.fleurs.length > 40) s.fleurs.shift(); };
     if (s.fin) { s.fin += dt; if (touche) fleur(); if (s.fin > 9) s.fini = true; return; }
-    if (s.etat === 'annonce') { if (passe(0.1)) son.voix(T.dit[0][0]); if (touche && s.t > 0.5) { s.etat = 'sort'; s.t = 0; son.filante(); } return; }
+    if (s.etat === 'annonce') { if (passe(0.1)) son.voix(magicien(T, 0)); if (touche && s.t > 0.5) { s.etat = 'sort'; s.t = 0; son.filante(); } return; }
     if (s.etat === 'sort') { if (s.t > 0.9) { s.etat = 'rate'; s.t = 0; s.joie = 2; son.palier(); son.prout(); o.eclat(480, 340, 46); } return; }
-    if (passe(1.2)) son.voix('harry');
+    if (passe(1.2)) son.voix(HEROS.joueur ? leFrere() : 'harry');
     if (passe(3.4)) son.voix('loup');
     if (touche) fleur();
     if (s.t > 6.4) { o.eclat(480, 340, 30); son.cueille(); s.etat = 'annonce'; s.t = 0; if (++s.i >= s.ordre.length) { s.fin = 0.01; s.joie = 9; son.lune(); } }
@@ -60,12 +62,16 @@ const spectacle = {
     const saut = (k) => Math.abs(Math.sin(t * (s.joie > 0 ? 7 : 2) + k)) * (s.joie > 0 ? 12 : 3), lance = sort || (s.etat === 'annonce' && !s.fin);
     loulou(c, 'viggo', 226, 480 - saut(0) * (s.fin ? 1 : 0.5), 0.92, s.joie > 0, 1); loulou(c, 'harry', 734, 480 - saut(1.4) * (s.fin ? 1 : 0.5), 0.92, s.joie > 0, -1);
     for (const f of s.fleurs) { const k = Math.min(1, f.t / 0.6); rose(c, f.x, f.y - Math.sin(k * Math.PI) * 150 + (1 - k) * 60, f.a + k * 5); }
+    if (HEROS.joueur) { // le sort part de sa baguette ; Pipoute est au premier rang
+      const g = HEROS.joueur === 'viggo', bx = g ? 290 : 670; if (sort) for (let i = 0; i < 9; i++) { const k = (s.t * 2.2 + i / 9) % 1; etoile(c, bx + (480 - bx) * k, 400 - k * 70 - Math.sin(k * Math.PI) * 40, 6 + (i % 3) * 4, i % 2 ? P.miel : P.rose, t * 5 + i, 0); }
+      dessinerPipoute(c, 906, 538, 0.62, t, s.joie > 0 || s.fin ? 'salut' : 'repos', { regard: -1 });
+    }
     // Le public
     PUBLIC.forEach((k, i) => poser(c, tete(k), 120 + i * 120, 526 - (s.joie > 0 ? Math.abs(Math.sin(t * 8 + i)) * 12 : Math.sin(t * 1.5 + i) * 2), 0.95));
     // Ce qu'ils disent
     const dire = (qui, quoi, y = 190) => dessinerBulle(c, qui === 'viggo' ? 236 : qui === 'harry' ? 724 : 480, qui === 'loup' ? y : 284, t, quoi, 20);
-    if (s.fin) { if (s.fin < 3) dire('viggo', 'Merci, merci ! C\'était prévu !'); else if (s.fin < 5.6) dire('loup', 'Et moi, on m\'applaudit ?'); else dire('harry', 'Maman, demain on te coupe en deux !'); } else if (s.etat === 'annonce' && s.t > 0.1) dire(...T.dit[0]);
-    else if (rate && s.t > 1.2 && s.t < 3.4) dire(...T.dit[1]); else if (rate && s.t >= 3.4) dire('loup', T.dit[2], T.y);
+    if (s.fin) { if (s.fin < 3) dire(HEROS.joueur ?? 'viggo', 'Merci, merci ! C\'était prévu !'); else if (s.fin < 5.6) dire('loup', 'Et moi, on m\'applaudit ?'); else dire(HEROS.joueur ? leFrere() : 'harry', 'Maman, demain on te coupe en deux !'); } else if (s.etat === 'annonce' && s.t > 0.1) dire(magicien(T, 0), T.dit[0][1]);
+    else if (rate && s.t > 1.2 && s.t < 3.4) dire(magicien(T, 1), T.dit[1][1]); else if (rate && s.t >= 3.4) dire('loup', T.dit[2], T.y);
     if (lance && !sort && s.t > 1) { c.globalAlpha = 0.6 + Math.sin(t * 4) * 0.35; etoile(c, 480, 172, 20 + Math.sin(t * 4) * 3, P.miel, t * 0.6, 3); c.globalAlpha = 1; }
   },
   avance: (s) => `tour ${Math.min(s.i + 1, s.but)} / ${s.but}`,
