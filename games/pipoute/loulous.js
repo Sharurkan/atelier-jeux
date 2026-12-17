@@ -40,7 +40,7 @@ export const TOURS = {
   pile: { duree: 6.5, dit: [[1, 'harry', 'Je suis plus grand que Pipou !'], [3.6, 'viggo', 'Dépêche-toi, tu pèses lourd.']] },
 };
 /** À la fin des petits jeux, c'est parfois eux qui félicitent. */
-export const A_DEUX = ['queue']; // Pipoute et Pipou seuls : les loulous ne viennent pas, même à la fin
+export const A_DEUX = ['queue', 'respire', 'danse', 'bons']; // Pipoute et Pipou seuls : les loulous ne viennent pas, même à la fin
 export const BRAVOS_LOULOUS = ['Maman, t\'es la plus forte !', 'Ouaaaaais ! Encore !', 'On a crié très fort pour toi !', 'Même Pipou sait pas faire ça !', 'C\'est notre maman à nous !', 'Tu nous apprends, dis ?', 'On t\'aime gros comme l\'arbre !', 'La reine des jeux, c\'est toi !', 'On savait que tu gagnerais, Maman !', 'Trop forte ! Trop, trop forte !'];
 const ENCOURAGEMENTS = ['Allez Maman !', 'T\'es trop forte, Maman !', 'Oh, c\'est beau !', 'On peut jouer aussi ?', 'Prends ton temps !', 'Je t\'aide avec les yeux.', 'Moi je sais ! Moi je sais !', 'C\'est presque fini ?', 'Pipou, pousse-toi !', 'Waouh !'];
 

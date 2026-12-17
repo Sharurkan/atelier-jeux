@@ -5,13 +5,15 @@ import { imageTete } from './decor-suite.js';
 import { ECO, ECO_NOEL, PIECES, PIECES_NOEL, PIECES_MER, TYPE_MER, HABITANTS, CONSTELLATIONS, prixConstellation, debutMonde, nombre } from './economie.js';
 import { monde, NB_SOEURS } from './mondes.js';
 import { game, ici, merVue, texteVoeu, autreVoeu, niveauCiel, acheterConstellation, casesAlbum, cielAchetable, accorder, nbEtages, nbCartes, nbTirees, nbCartesNoel, lunesEnTout, etagesArbre, noelVisible, tenueNoelOuverte, aCarte, tiragePret, voeuxRestants, tirerCarte,
-  lancerJeu, jeuSurprise, partirEnPromenade, veiller, sauver, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue } from './partie.js';
+  lancerJeu, jeuSurprise, partirEnPromenade, veiller, sauver, focus, decoDe, prixMaison, decorer, decorerPartout, changerTenue, journal } from './partie.js';
 import { JEUX, ENERGIES, RECETTES } from './jeux.js';
 import { QUETES, PROMENADES } from './aventures.js';
 import { regleDe } from './regles.js';
 import { MOTS, MISE_A_JOUR, imageMiseAJour, imageDoree, imageEnveloppe, imageCoffre } from './motsdoux.js';
 import { PAGES_LIVRE, imagePage, imageCouverture, titreDe, texteDe, histoire } from './jeux-livre.js';
 import { exporter, lire, resume, quand, remplacer, partieIci, partieAvant } from './transfert.js';
+import { pageJournal } from './journal.js';
+import { cielDe, lireCiel, MAX_CIEL } from './jeux-nous.js';
 import meta from './game.json';
 import { PLACES, DECOS, ROBES, CAPES, habiller, imageDeco } from './maison.js';
 import { dessinerPipoute, dessinerLoup } from './personnages.js';
@@ -19,7 +21,7 @@ import { CARTES, CARTES_NOEL, TIREES, parId, imageCarte, imageDos } from './orac
 
 const el = (balise, classe, texte) => { const e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
 const dessin = (im, taille) => { im.c.style.width = im.c.style.height = `${taille}px`; return im.c; };
-const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes'], ['coffre', 'Coffre'], ['partie', 'Partie']];
+const ONGLETS = [['voeux', 'Vœux'], ['jeux', 'Jeux'], ['journal', 'Journal'], ['oracle', 'Oracle'], ['maison', 'Maison'], ['ciel', 'Étoiles'], ['album', 'Album'], ['lunes', 'Lunes'], ['coffre', 'Coffre'], ['partie', 'Partie']];
 
 const fond = el('div', 'carnet cache');
 const page = el('div', 'carnet-page');
@@ -27,7 +29,7 @@ const barre = el('div', 'carnet-barre'), corps = el('div', 'carnet-corps');
 page.append(barre, corps);
 fond.append(page);
 document.body.append(fond);
-let onglet = 'voeux', minuterie = 0;
+let onglet = 'voeux', minuterie = 0, feuille = 0;
 
 const bouton = (texte, action, classe = '') => {
   const b = el('button', `carnet-btn ${classe}`, texte);
@@ -111,6 +113,18 @@ const PAGES = {
     });
     const n = Object.keys(game.recettes).length;
     if (n) corps.append(el('h3', 'carnet-titre', `Grimoire de recettes : ${n} sur ${RECETTES.length}`), el('p', 'carnet-note', Object.keys(game.recettes).map((k) => RECETTES[k]).join(', ')));
+  },
+  journal() {
+    const j = journal();
+    feuille = Math.min(feuille, j.n - 1);
+    const [texte, quoi, note, qui] = pageJournal(feuille), p = el('div', 'journal'), rang = el('div', 'choix-mode'), im = D.imageObjet(quoi).c;
+    im.setAttribute('aria-hidden', 'true');
+    p.append(el('b', '', `Jour ${feuille + 1}`), im, el('p', '', texte), el('em', '', 'Pipou, loup et témoin'));
+    if (note) { const n = el('span', `note ${qui.toLowerCase()}`, `${note} `); n.append(el('i', '', qui)); p.append(n); }
+    const avant = bouton('Page d\'avant', () => { feuille--; }, 'discret'), apres = bouton('Page suivante', () => { feuille++; });
+    avant.disabled = !feuille; apres.disabled = feuille === j.n - 1;
+    rang.append(avant, apres);
+    corps.append(p, rang, el('p', 'carnet-note', feuille === j.n - 1 ? 'La suite un autre jour. Pipou taille son crayon.' : `Page ${feuille + 1} sur ${j.n}`));
   },
   maison() {
     const i = ici() < 0 ? nbEtages() - 1 : ici();
@@ -338,6 +352,36 @@ export function miseAJour(lu) {
   scene.replaceChildren(b);
   scene.classList.remove('cache');
 }
+/** Écrire les étoiles de « Notre ciel » : un nom, et une date si on veut. */
+export function editerCiel() {
+  game.menu = true;
+  const ciel = cielDe(game.vus), b = el('div', 'invitation etoiles'), liste = el('div', 'etoiles-liste'), rang = el('div', 'choix-mode'), plus = simple('Ajouter une étoile', () => { if (ciel.length < MAX_CIEL) { ciel.push({ n: '', d: '' }); lignes(); liste.lastChild.querySelector('input').focus(); } }, 'calme');
+  const champ = (type, e, cle, nom) => {
+    const i = Object.assign(el('input'), { type, value: e[cle], autocomplete: 'off', spellcheck: false }); i.setAttribute('aria-label', nom);
+    if (type === 'text') { i.maxLength = 16; i.placeholder = 'Un nom'; }
+    for (const t of ['keydown', 'keyup']) i.addEventListener(t, (x) => { if (x.code !== 'Escape') x.stopPropagation(); if (x.code === 'Enter') i.blur(); });
+    i.addEventListener('input', () => { e[cle] = i.value; });
+    return i;
+  };
+  const code = Object.assign(el('input', 'etoile-code'), { type: 'text', placeholder: 'Un code reçu ? Colle-le ici', autocomplete: 'off', spellcheck: false, autocapitalize: 'off' });
+  code.setAttribute('aria-label', 'Code reçu par message');
+  for (const t of ['keydown', 'keyup']) code.addEventListener(t, (x) => { if (x.code !== 'Escape') x.stopPropagation(); });
+  code.addEventListener('input', () => {
+    if (!code.value.trim()) return;
+    const n = lireCiel(ciel, code.value); code.value = '';
+    code.placeholder = n ? `${n} étoiles viennent de s'allumer !` : 'Ce code est incomplet. Recopie-le en entier.';
+    if (n) { sauver(); lignes(); }
+  });
+  const lignes = () => {
+    liste.replaceChildren(code, ...ciel.map((e, k) => { const l = el('div', 'etoile-ligne'), x = simple('Retirer', () => { ciel.splice(k, 1); lignes(); }, 'discret'); x.setAttribute('aria-label', `Retirer ${e.n || 'cette étoile'}`); l.append(champ('text', e, 'n', 'Nom'), champ('date', e, 'd', 'Date, si tu veux'), x); return l; }));
+    plus.disabled = ciel.length >= MAX_CIEL;
+  };
+  lignes();
+  rang.append(plus, simple('C\'est écrit', () => { for (let k = ciel.length - 1; k >= 0; k--) { ciel[k].n = ciel[k].n.trim(); if (!ciel[k].n) ciel.splice(k, 1); } sauver(); quitter(); }, 'fete'));
+  b.append(el('h2', '', 'Nos étoiles'), el('p', 'etoiles-note', 'Un prénom, un jour important. Le jour venu, l\'étoile brille en rose.'), liste, rang, el('em', '', 'Ça reste sur cet appareil.'));
+  scene.replaceChildren(b);
+  scene.classList.remove('cache');
+}
 export function inviter(im, repondre) {
   game.menu = true;
   const b = el('div', 'invitation'), rang = el('div', 'choix-mode');
@@ -374,9 +418,10 @@ const tirage = () => choisir('Ferme les yeux une seconde. Choisis la carte qui t
 const question = () => choisir('Pense à une question. Puis choisis une carte.', () => { const a = [...CARTES, ...CARTES_NOEL].filter((k) => aCarte(k.id)); montrer(fxRng.pick(a).id, 'L\'oracle te répond'); });
 
 function dessiner() {
+  if (onglet === 'journal' && journal().neuf) { const j = journal(); j.neuf = false; feuille = j.n - 1; sauver(); } // la page du jour s'ouvre en premier
   barre.replaceChildren(...ONGLETS.filter(([id]) => game.mode !== 'titre' || id === 'partie').map(([id, nom]) => {
     const b = el('button', `onglet ${id === onglet ? 'actif' : ''}`, nom);
-    if ((id === 'ciel' && cielAchetable()) || (id === 'oracle' && tiragePret())) b.append(el('i', 'point'));
+    if ((id === 'ciel' && cielAchetable()) || (id === 'oracle' && tiragePret()) || (id === 'journal' && journal().neuf)) b.append(el('i', 'point'));
     b.addEventListener('click', () => { onglet = id; corps.scrollTop = 0; dessiner(); });
     return b;
   }), el('span', 'poussiere', nombre(game.poussieres)), Object.assign(bouton('Fermer', fermer, 'fermer')));

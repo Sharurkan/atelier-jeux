@@ -21,6 +21,7 @@ import { monde, saison, NB_SOEURS } from './mondes.js';
 import { dessinerEau, imageBeteMer, imageTortue, imageFond, imageBulle, iconeMer } from './mer-decor.js';
 import { imageTete, imageHabitant } from './decor-suite.js';
 import * as carnet from './carnet.js';
+import { dessinerGrosCalin, dessinerBoutonCalin, COEUR_VEILLEE } from './gros-calin.js';
 import { dessinerPet, dessinerPlainte, dessinerBulle } from './pets.js';
 import { BETISES, dessinerBetise } from './betises.js';
 import { imageDoree, imageEnveloppe } from './motsdoux.js';
@@ -30,7 +31,7 @@ import { imageGarcon, imageLuge, imageCouronne, dessinerPortail, dessinerNeige, 
 import { imageDos, CARTES, CARTES_NOEL, dessinerGarcon } from './oracle.js';
 import {
   TUNING, W, H, game, pip, loup, liens, nbEtages, focus, ici, etageA, hauteur, hCime, hHaut, hBas, ecranH, place, enMer, merOuverte, rondVisible, rondX, SOL_ECRAN, ecranY, enVol, multiplicateur, prixCime, auPiedDeLaLune, dureeCalin, cielAchetable, nbCartes, nbCartesNoel, tiragePret,
-  garcons, boutonNoel, repondreInvitation, lunesEnTout, RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, loulousLa, taillePipou, quitterJeu, lancerJeu, veiller,
+  garcons, MAISONNETTE, maisonnetteVisible, scenePasVue, boutonNoel, repondreInvitation, lunesEnTout, RONDS, REVEIL, CHOIX_BOUTONS, choixVisible, motVeillee, regle, doigtDans, decoDe, amiDe, loulousLa, taillePipou, quitterJeu, lancerJeu, veiller,
   BOUTON, motLu, CIME, FLECHES, VOEUX, dans, update, commencer, continuer, charger, sauver, defiler,
 } from './partie.js';
 
@@ -354,6 +355,7 @@ function dessinerHud() {
   for (const b of RONDS) {
     if (!rondVisible(b)) continue;
     const bx = rondX(b);
+    if (b.type === 'doux') { dessinerBoutonCalin(ctx, { x: bx, y: b.y, r: 25 }, t); continue; }
     if (b.type === 'noel' && !game.faits.n_entree) { ctx.globalAlpha = 0.35 + Math.sin(t * 3) * 0.2; remplir(ctx, rond(bx, b.y, 34), '#ffe9a8'); ctx.globalAlpha = 1; } // tant qu'elle n'y est jamais allée
     remplir(ctx, rond(bx, b.y + 3, 24), P.encre); peindre(ctx, rond(bx, b.y, 24), b.type === 'jeux' ? P.miel : b.type === 'mer' ? (focus() < 0 ? '#6fa86a' : '#2c7ca4') : b.type === 'noel' ? (game.noel ? '#ffe9a8' : '#c8323c') : '#4a4a8c');
     coller(img(`rond${b.type}${b.type === 'noel' ? game.noel : b.type === 'mer' ? focus() < 0 : ''}`, () => D.image(40, 40, (c) => { c.translate(20, 20); (b.type === 'mer' ? focus() < 0 ? iconeRetour : iconeMer : b.type !== 'noel' ? ICONES_RONDS[b.type] : game.noel ? iconeRetour : iconeNoel)(c); })), bx - 20, b.y - 20);
@@ -506,6 +508,11 @@ function dessinerBulles() {
   bulle(game.veillee ? 400 : pip.x, y - 68, 0.92); if (!game.promenade) bulle(game.veillee ? 500 : loup.x, y - 44 - Math.sin((loup.saut / 0.45) * Math.PI) * 26, 0.66);
 }
 function render() {
+  const g = game.grosCalin;
+  if (!g || g.t < 0.8 || g.fin) dessinerJeuEntier(); else { view.begin(P.nuit); ui.syncFlash(); }
+  if (g) dessinerGrosCalin(ctx, g, game.t, pipoute, leLoup);
+}
+function dessinerJeuEntier() {
   view.begin(P.nuit);
   if (game.epreuve) { dessinerJeu(ctx, game.epreuve, game.t); fx2d.draw(ctx); dessinerBravo(ctx, game.epreuve); ui.syncFlash(); return; }
   if (planche) { dessinerPlanche(); return; }
@@ -513,6 +520,7 @@ function render() {
   D.ciel(ctx, W, H, altitude(), game.cam, game.t);
   if (game.noel) { dessinerAurore(ctx, game.t, clamp((game.cam / tailleMonde(0) - 0.3) * 2, 0, 1)); dessinerNeige(ctx, game.t, game.cam); }
   if ((!game.adopte || game.noel) && !enMer()) dessinerLune();
+  if (maisonnetteVisible()) dessinerMaisonnette();
   ctx.save();
   ctx.translate(o.x, o.y);
   if (sol - D.SOL_HAUT < H) coller(img('sol', D.imageSol), 0, sol - D.SOL_HAUT);
@@ -559,12 +567,25 @@ function dessinerPassage() {
   ctx.save(); ctx.translate(x, y); ctx.rotate(k * 1.4); pipoute(ctx, 0, 0, TUNING.echellePipoute * s, game.t, 'balai', { loupSurBalai: true }); ctx.restore();
 }
 
+/** Une petite maison sur son nuage, très loin. Sa fenêtre bat doucement quand une nouvelle scène attend. */
+const imageMaisonnette = () => D.image(90, 84, (c) => {
+  for (const [x, y, r] of [[22, 68, 13], [42, 70, 15], [64, 69, 13]]) remplir(c, rond(x, y, r, r * 0.7), '#8f94c8');
+  peindre(c, lisse([[26, 38, 1], [64, 38, 1], [64, 66, 1], [26, 66, 1]]), '#b87c5c', P.encre, 3); peindre(c, lisse([[60, 16, 1], [68, 16, 1], [68, 34, 1], [60, 34, 1]]), '#7c4a38', P.encre, 2.5);
+  peindre(c, lisse([[18, 40, 1], [45, 14, 1], [72, 40, 1]]), '#a8404c', P.encre, 3); peindre(c, lisse([[36, 44, 1], [54, 44, 1], [54, 58, 1], [36, 58, 1]]), '#ffd76a', P.encre, 2.5); ligne(c, [[45, 44], [45, 58]], P.encre, 1.8); ligne(c, [[36, 51], [54, 51]], P.encre, 1.8);
+}, 3);
+function dessinerMaisonnette() {
+  const { x, y } = MAISONNETTE, t = game.t, yy = y + Math.sin(t * 0.6) * 3, neuf = scenePasVue(), a = neuf ? 0.55 + Math.sin(t * 2.2) * 0.3 : 0.25, g = ctx.createRadialGradient(x, yy + 8, 2, x, yy + 8, 44);
+  g.addColorStop(0, `rgba(255,220,120,${a})`); g.addColorStop(1, 'rgba(255,220,120,0)'); ctx.fillStyle = g; ctx.fillRect(x - 44, yy - 36, 88, 88);
+  coller(img('maisonnette', imageMaisonnette), x - 45, yy - 42);
+  for (let i = 0; i < 3; i++) { const k = (t * 0.16 + i / 3) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.45; remplir(ctx, rond(x + 19 + Math.sin(k * 5 + i) * 4, yy - 28 - k * 24, 3 + k * 4), P.creme); } ctx.globalAlpha = 1;
+}
 function dessinerVeillee() {
   const v = game.veillee, a = clamp(v.t / 2, 0, 1), u = (v.t % 12) / 12;
   ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,14,44,0.5)'; ctx.fillRect(0, 0, W, H);
   D.lune(ctx, 480, 120, 44 + Math.sin(v.t * 0.7) * 9, v.t, 1, monde(Math.max(0, game.lunes - 1)));
   ctx.globalAlpha = a * Math.sin(u * Math.PI) ** 0.5; texte(motVeillee(v), 480, 226, 24, P.creme, 'center');
   ctx.globalAlpha = a * 0.8; coller(imageEtoile(), 20, 18, 1.1); texte(nombre(game.lueurs), 54, 40, 20, P.miel);
+  dessinerBoutonCalin(ctx, COEUR_VEILLEE, v.t);
   cadre(REVEIL.x, REVEIL.y, REVEIL.w, REVEIL.h, 18, VOILE, null); texte('Se réveiller', REVEIL.x + 83, REVEIL.y + 32, 18, P.creme, 'center');
   ctx.globalAlpha = 1;
 }
@@ -575,6 +596,7 @@ liens.nouvelleSaison = () => cache.delete('cime');
 liens.carnet = carnet.ouvrir;
 liens.montrerMot = carnet.montrerMot;
 liens.miseAJour = () => carnet.miseAJour(motLu);
+liens.editerCiel = carnet.editerCiel;
 liens.inviter = () => carnet.inviter(imageInvitation().c, repondreInvitation);
 liens.changerMonde = () => { for (const cle of cache.keys()) if (/^(piece|cime|branche|sol|racines)/.test(cle)) { cache.get(cle).c.width = 0; cache.delete(cle); } };
 liens.montrerCarte = (id) => carnet.montrerCarte(id, 'Quête accomplie !');
@@ -630,7 +652,7 @@ const loop = startGame({
     loulous: game.loulous && [game.loulous.scene, game.loulous.tour?.id ?? null, Math.round(game.loulous.reste)], parole: game.parole?.texte ?? null,
     betise: game.betise?.id ?? null, livre: [game.livre.pages.length, game.livre.brouillon.length, game.livres.length], pets: game.pets.length, plainte: game.plainte,
     noel: game.noel, fini: game.fini, portail: game.portail?.t ?? null, boutonNoel: boutonNoel(), garcons: garcons.map((g) => Math.round(g.x)), lunesEnTout: lunesEnTout(),
-    veillee: !!game.veillee, epreuve: game.epreuve && (params.test ? game.epreuve : game.epreuve.id),
+    veillee: !!game.veillee, grosCalin: game.grosCalin && +game.grosCalin.t.toFixed(1), journal: game.vus.journal ?? null, epreuve: game.epreuve && (params.test ? game.epreuve : game.epreuve.id),
   }),
   onPause(p) {
     if (p && game.epreuve) { quitterJeu(); return; }

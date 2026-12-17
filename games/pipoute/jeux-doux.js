@@ -202,7 +202,7 @@ const FUSEES = ['#ffd76a', '#f0909c', '#a8f0d0', '#b592dc', '#7fd0f0', '#ff9f88'
 /** Un point du contour d'un cœur, de rayon 1 environ. */
 const pointCoeur = (a) => [Math.sin(a) ** 3, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16];
 /** Le contour en n points bien espacés. */
-const contourCoeur = (n) => {
+export const contourCoeur = (n) => {
   const q = Array.from({ length: 721 }, (_, i) => pointCoeur((i / 720) * TAU)), d = [0];
   for (let i = 1; i < q.length; i++) d.push(d[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
   let j = 0; return Array.from({ length: n }, (_, i) => { while (d[j] < (i / n) * d[720]) j++; return q[j]; });

@@ -12,6 +12,10 @@ import { TIREES, voeuxPourTirage, carteSuivante } from './oracle.js';
 import { GLISSADE } from './mer.js';
 import { QUETES, choixDe, amiChoisi, PROMENADES, TITRES_BRAVO, VEILLEE } from './aventures.js';
 import { MERCIS, ACCUEILS, VISITEURS, DOUCEURS } from './paroles.js';
+import { ARRIVEES, CHUCHOTIS, RETOUR_CALIN, COEUR_JEU, COEUR_VEILLEE } from './gros-calin.js';
+import { ANNONCES } from './journal.js';
+import { parJour } from './jours.js';
+import { avancerBons } from './jeux-tendresse.js';
 import { BRAVOS, BRAVOS_DE } from './bravos.js';
 import { SCENES, BAVARDAGES, RIRES, TOURS, BRAVOS_LOULOUS, A_DEUX } from './loulous.js';
 import { JEUX, SORTIE, INDICE, ENCORE, RETOUR as RETOUR_JEU } from './jeux.js';
@@ -90,6 +94,7 @@ export const game = {
   porte: null, visiteur: null, surprise: 70, prochainePorte: 25, // surprises : elles attendent, sans limite de temps
   cartes: [],             // cartes d'oracle gagnées, à montrer dès que c'est calme
   veillee: null,          // { t, mot, f }
+  grosCalin: null,        // « j'ai besoin d'un câlin » : { t, serre, fin, scene, mots }. Tout le reste attend
   // Sauvegardé aussi :
   tirages: 0, faits: {}, recettes: {}, choix: {}, souvenirs: [], promenade: 0, corse: false, vitrail: null, vus: {},
   livre: { pages: [], brouillon: '' }, livres: [], // le livre pour enfants en cours, et ceux déjà finis { recit, titre, textes, pages }
@@ -599,7 +604,7 @@ export function lancerJeu(id) {
   game.bandeau = null;
   if (!derniersJeux.includes(id)) derniersJeux.push(id);
   if (derniersJeux.length > TUNING.memoirePortes) derniersJeux.shift();
-  game.epreuve = { id, s: JEUX[id].creer(game.corse, game.livre, game.livres.length), gain: null, finT: 0, titre: '' };
+  game.epreuve = { id, s: JEUX[id].creer(game.corse, game.livre, game.livres.length, game.vus, game.faits), gain: null, finT: 0, titre: '' };
   son.filante();
 }
 /** Une page finie entre tout de suite dans le livre, même si on ferme le jeu pendant la lecture. */
@@ -637,6 +642,7 @@ function gagnerJeu(e) {
   e.mot = e.motDe === 'loup' ? motBravo(e.id) : BRAVOS_LOULOUS[((game.vus.gagnes / 3) - 1) % BRAVOS_LOULOUS.length];
   juice.after(0.35, () => { if (game.epreuve === e) son.voix(e.motDe === 'loup' ? 'loup' : 'harry'); });
   if (game.cartes.length > avant) e.gain[2] = 'Et une carte pour ton oracle !';
+  if (e.id !== 'bons') { const bon = avancerBons(game.vus, !e.gain[2]); if (bon) e.gain[2] = `Un bon gagné : ${bon.toLowerCase()} !`; }
   sauver();
 }
 function majEpreuve(dt) {
@@ -647,8 +653,10 @@ function majEpreuve(dt) {
     return;
   }
   if (sur(SORTIE)) { quitterJeu(); return; }
+  if (input.pointer.pressed && Math.hypot(input.pointer.x - COEUR_JEU.x, input.pointer.y - COEUR_JEU.y) < COEUR_JEU.r + 6) { grosCalin(); return; }
   if (j.indice && sur(INDICE)) { j.indice(e.s); son.note(4); return; }
   j.maj(e.s, dt, p, effets);
+  if (e.s.editer) { e.s.editer = false; liens.editerCiel?.(); return; }
   if (e.id === 'livre' && e.s.rendu !== null && !e.range) rangerPage(e);
   if (e.s.fini) gagnerJeu(e);
 }
@@ -683,6 +691,7 @@ function majVeillee(dt) {
   const v = game.veillee, p = input.pointer;
   const avant = v.t | 0;
   v.t += dt;
+  if (p.pressed && Math.hypot(p.x - COEUR_VEILLEE.x, p.y - COEUR_VEILLEE.y) < COEUR_VEILLEE.r + 5) { grosCalin(); return; }
   if ((v.t | 0) !== avant) fait('veillee');
   game.camCible = v.f + Math.sin(v.t * 0.12) * 0.3;
   if ((p.pressed && v.t > 0.5 && dans(p, REVEIL.x, REVEIL.y, REVEIL.w, REVEIL.h)) || input.pressed('action')) { game.veillee = null; game.camCible = v.f; son.page(); sauver(); return; }
@@ -936,10 +945,11 @@ export const BOUTON = { x: 826, w: 126, niveau: -176, hNiveau: 58, max: -112, hM
 export const CIME = { x: 520, y: -152, w: 232, h: 84 };
 export const VOEUX = { x: 8, y: 354, w: 132, h: 108 };
 export const FLECHES = [{ x: 42, y: 498, d: 1 }, { x: 102, y: 498, d: -1 }];
-export const RONDS = [{ x: 42, y: 182, type: 'jeux' }, { x: 102, y: 182, type: 'veillee' }, { x: 72, y: 236, type: 'noel' }, { x: 102, y: 236, type: 'mer' }];
+export const RONDS = [{ x: 42, y: 182, type: 'jeux' }, { x: 102, y: 182, type: 'veillee' }, { x: 72, y: 236, type: 'noel' }, { x: 102, y: 236, type: 'mer' }, { x: 162, y: 182, type: 'doux' }];
 export const dans = (p, x, y, w, h) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
 function boutonSous(p) {
   if (dans(p, 906, 6, 50, 46)) return { type: 'son' };
+  if (maisonnetteVisible() && Math.hypot(p.x - MAISONNETTE.x, p.y - MAISONNETTE.y) < MAISONNETTE.r) return { type: 'fenetre' };
   if (dans(p, 856, 6, 50, 46)) return { type: 'carnet' };
   if (dans(p, 216, 4, 108, 44)) return { type: 'carnet', onglet: 'ciel' };
   if (dans(p, 750, 4, 104, 46)) return { type: 'carnet', onglet: 'oracle' };
@@ -975,6 +985,8 @@ function appuyer(b) {
   if (b.type === 'sommet') { game.camCible = game.lueurs >= prixCime() ? hCime() : hauteur(nbEtages() - 1); son.page(); }
   if (b.type === 'jeux') liens.carnet('jeux');
   if (b.type === 'veillee') veiller();
+  if (b.type === 'doux') grosCalin();
+  if (b.type === 'fenetre') lancerJeu('fenetre');
   if (b.type === 'noel') prendrePortail();
   if (b.type === 'mer') plonger();
   if (b.type === 'doree') ouvrirMot('etoile');
@@ -1041,6 +1053,25 @@ function cueilletteClavier() {
   pip.but = clamp(o.x - 40, 215, 700);
   toucherObjet(p, o);
 }
+/** Le bouton cœur. Tout s'arrête ; les récoltes continuent, rien n'est perdu. */
+export function grosCalin() {
+  if (game.grosCalin || game.mode !== 'jeu') return;
+  game.grosCalin = { t: 0, serre: 0, fin: 0, pouls: 0, scene: aTour('calins', ARRIVEES.length), mots: rng.shuffle(CHUCHOTIS.map((_, k) => k)) };
+  game.bandeau = null;
+  son.motDoux();
+}
+function majGrosCalin(dt) {
+  const g = game.grosCalin, p = input.pointer, avant = g.t;
+  g.t += dt;
+  game.duree += dt;
+  game.lueurs += parSeconde(game.etages, game.force) * dt;
+  if (g.fin) { if ((g.fin += dt) > 0.5) { game.grosCalin = null; sauver(); } return; }
+  for (const [quand, qui] of ARRIVEES[g.scene]) if (avant < quand && g.t >= quand) son.voix(qui);
+  if (avant < 6.5 && g.t >= 6.5) son.calin();
+  if ((p.pressed && g.t > 2 && dans(p, RETOUR_CALIN.x, RETOUR_CALIN.y, RETOUR_CALIN.w, RETOUR_CALIN.h)) || (g.t > 2 && input.pressed('action'))) { g.fin = 0.01; son.page(); return; }
+  g.serre = clamp(g.serre + (p.down && g.t > 1 ? dt * 1.6 : -dt * 0.9), 0, 1);
+  if ((g.pouls -= dt) <= 0 && g.t > 1) { g.pouls = 1.25; if (g.serre > 0.15) son.coeur(); }
+}
 function faireCalin() {
   game.betise = null;
   game.calin = dureeCalin();
@@ -1076,6 +1107,7 @@ export function update(dt) {
   if (game.mode === 'fin') { if ((game.finT += dt) > 1.5 && input.pressed('action')) continuer(); return; }
   if (game.mode === 'jeu') game.duree += dt;
 
+  if (game.grosCalin) { majGrosCalin(dt); return; }
   const d = game.dialogue;
   if (d) {
     const avant = d.lettres | 0;
@@ -1215,12 +1247,21 @@ function majLoulous(dt) {
   if ((L.tourA -= dt) <= 0 && !game.betise && !game.promenade && game.plainte <= 0 && !loup.marche) { faireTour(); return; }
   majBavardage(dt, calme);
 }
+// Le journal de Pipou : une page de plus chaque jour où elle vient. Un jour sauté ne fait rien perdre.
+let journalAnnonce = false;
+/** { n : pages écrites, jour : celui de la dernière, neuf : pas encore lue } */
+export const journal = () => parJour(game.vus, 'journal', 3);
+/** La petite maison, au loin dans le ciel : on peut la toucher pour voir la scène du jour. */
+export const MAISONNETTE = { x: 914, y: 124, r: 36 };
+export const maisonnetteVisible = () => game.mode === 'jeu' && nbEtages() > 0 && !enMer() && !game.veillee && !(game.envol > 0);
+export const scenePasVue = () => parJour(game.vus, 'fenetre').neuf;
 /** De temps en temps, Pipou dit un mot doux. */
 let prochaineDouceur = params.num('douceur', params.test ? 1e9 : 20);
 function majDouceur(dt, calme) {
   if (!calme || game.promenade > 0 || (prochaineDouceur -= dt) > 0) return;
   if (game.parole || suiteBavardage || game.betise || game.plainte > 0 || game.calin > 0 || game.loulous?.tour || game.loulous?.part || loup.marche) return;
   prochaineDouceur = rng.range(...TUNING.douceur);
+  if (journal().neuf && !journalAnnonce) { journalAnnonce = true; dire('loup', rng.pick(ANNONCES), 3.6); return; }
   dire('loup', DOUCEURS[aTour('douceurs', DOUCEURS.length)], 3.4);
   confettis(loup.x, ecranH(pip.f) - 70, 7, [20, 90], [P.rose, P.creme], -30);
 }

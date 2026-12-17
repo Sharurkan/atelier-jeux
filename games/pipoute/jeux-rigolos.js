@@ -16,7 +16,7 @@ const TUYAU = { x: 766, y: 388, dx: -0.69, dy: -0.72 }; // la sortie du tuyau, �
 /** La bulle gonfle collée au tuyau. */
 const auTuyau = (b) => { b.x = TUYAU.x + TUYAU.dx * b.r * 0.94; b.y = TUYAU.y + TUYAU.dy * b.r * 0.94; };
 const savon = {
-  nom: 'La machine à bulles', energie: 0, fond: ['#5a70b4', '#f0b8c8'], consigne: 'Garde le doigt appuyé : la machine souffle. Lâche, la bulle vient vers ton doigt. Éclate-la !',
+  nom: 'La machine à bulles', energie: 0, fond: ['#5a70b4', '#f0b8c8'], consigne: 'Garde le doigt appuyé pour souffler. Lâche : la bulle vient vers toi. Éclate-la !',
   creer: (corse) => ({ b: [], g: null, n: 0, but: corse ? 30 : 12, chute: [], tour: 0 }),
   maj(s, dt, p, o) {
     s.tour += dt * (s.g ? 11 : 2);

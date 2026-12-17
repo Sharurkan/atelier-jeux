@@ -17,7 +17,7 @@ export const BRAVOS = [
 ];
 /** Dit la première fois, puis de temps en temps, après ce jeu-là. */
 export const BRAVOS_DE = {
-  livre: 'Ma Pipoute écrit des livres. Des vrais !', queue: 'Personne ne me caresse comme toi.', chatouilles: 'Arrête ! Non, continue. Je t\'aime.', bain: 'Je sens bon. Viens me faire un câlin !',
+  livre: 'Ma Pipoute écrit des livres. Des vrais !', queue: 'Personne ne me caresse comme toi.', respire: 'Je respire mieux quand tu es là.', spectacle: 'J\'ai survécu. Pour toi.', musee: 'Mon plus beau chef-d\'œuvre, c\'est toi.', spitolet: 'D\'accord, Viggo. Il est très beau.', meteo: 'Demain, je t\'aime. C\'est sûr.', parterre: 'La plus jolie fleur, c\'est Maman.', danse: 'Mes pieds s\'excusent. Pas mon cœur.', bons: 'Je tiens toujours mes promesses.', proces: 'Je suis coupable. De t\'aimer.', cabane: 'Avec toi, qu\'il pleuve.', fenetre: 'Notre maison, c\'est toi.', notreciel: 'Tu es mon étoile préférée.', boutique: 'On n\'avait besoin de rien. Parfait.', chatouilles: 'Arrête ! Non, continue. Je t\'aime.', bain: 'Je sens bon. Viens me faire un câlin !',
   cookies: 'Tu m\'as croqué. Je suis à croquer ?', plage: 'Ton château a une reine : toi.', salon: 'Je suis beau ? C\'est grâce à toi.', chewing: 'Plus grosse bulle, plus grand amour.',
   brosse: 'Je suis tout doux. Vérifie avec un bisou.', vol: 'Je volerais partout avec toi.', cachette: 'Moi, je te trouverais toujours.', potion: 'Ta meilleure potion, c\'est ton rire.',
   constellation: 'J\'ai vu une étoile. C\'était toi.', laine: 'Avec toi, tous les nœuds se défont.', labyrinthe: 'Avec toi, je ne suis jamais perdu.', melodie: 'Ta voix est ma chanson préférée.', coloriage: 'Tu mets de la couleur dans ma vie.', relier: 'Entre nous aussi, il y a un fil d\'étoiles.',

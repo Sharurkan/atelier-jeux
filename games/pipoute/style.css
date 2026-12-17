@@ -156,3 +156,28 @@
 .liseuse em { font-size: 14px; color: #fff3dc; }
 .liseuse .choix-mode { margin: 0; justify-content: center; }
 @media (max-height: 420px) { .liseuse { gap: 5px; padding: 6px 14px; } .liseuse em { display: none; } .feuille, .feuille canvas { height: 54vh; } }
+
+/* Le journal de Pipou */
+.journal { position: relative; box-sizing: border-box; width: min(600px, 100%); margin: 4px auto 10px; padding: 18px 26px 16px 58px; background: #fffdf6 repeating-linear-gradient(#0000 0 33px, #cfe0ea 33px 35px); border: 3px solid #2b1e3a; border-left-width: 14px; border-radius: 6px 16px 16px 6px; color: #2b1e3a; }
+.journal::before { content: ''; position: absolute; top: 0; bottom: 0; left: 40px; width: 2px; background: #f0a0a8; }
+.journal b { display: block; font-size: 22px; color: #a84c1c; }
+.journal p { margin: 8px 84px 8px 0; font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: pretty; }
+.journal canvas { position: absolute; right: 16px; top: 14px; width: 76px !important; height: 76px !important; transform: rotate(8deg); }
+.journal em { display: block; font-size: 15px; color: #6b5a76; }
+.journal .note { display: inline-block; margin: 12px 0 0; padding: 6px 12px; font-size: 18px; font-weight: 800; transform: rotate(-1.5deg); border-radius: 8px; }
+.journal .note i { font-size: 14px; font-style: normal; opacity: 0.8; }
+.note.pipoute { background: #bfe6dc; color: #064f51; } .note.viggo { background: #ffd9b0; color: #7a3a08; } .note.harry { background: #c8ddff; color: #1c3c84; }
+@media (max-width: 560px) { .journal { padding: 14px 14px 12px 44px; } .journal::before { left: 30px; } .journal p { font-size: 19px; margin-right: 64px; } .journal canvas { width: 60px !important; height: 60px !important; } }
+@media (max-width: 900px) { .carnet-barre { gap: 1px; } .carnet .onglet { padding: 6px 4px; } }
+
+/* Notre ciel : écrire les étoiles */
+.etoiles { box-sizing: border-box; width: min(620px, 94vw); max-height: 94vh; }
+.etoiles .etoiles-note { font-size: 16px; }
+.etoiles-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 100%; max-height: 42vh; overflow-y: auto; }
+.etoile-ligne { display: flex; gap: 6px; align-items: center; }
+.etoile-ligne input { box-sizing: border-box; min-width: 0; flex: 1 1 0; min-height: 44px; padding: 6px 10px; font: 700 17px ui-rounded, "Trebuchet MS", sans-serif; color: #2b1e3a; background: #fffdf6; border: 2px solid #c9b99c; border-radius: 12px; }
+.tirage .etoiles .etoile-ligne .carnet-btn { min-width: 0; min-height: 44px; padding: 6px 12px; font-size: 15px; background: #e6d8c0; }
+@media (max-height: 460px) { .etoiles .etoiles-note { display: none; } .etoiles-liste { max-height: 48vh; } }
+@media (max-width: 520px) { .etoile-ligne { flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid #e0d2b8; } .etoile-ligne input[type=date] { order: 3; flex-basis: 100%; } }
+.etoile-code { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 10px; font: 700 16px ui-rounded, "Trebuchet MS", sans-serif; color: #2b1e3a; background: #fdeec4; border: 2px dashed #d9a441; border-radius: 12px; }
+.etoile-code::placeholder { color: #6e4a14; opacity: 1; }

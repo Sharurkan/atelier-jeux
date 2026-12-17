@@ -11,6 +11,12 @@ import { PIECES, HABITANTS } from './economie.js';
 import { dessinerMotBravo } from './bravos.js';
 import { dessinerSpectateurs, A_DEUX } from './loulous.js';
 import { polochons } from './jeux-loulous.js';
+import { TENDRES } from './jeux-tendres.js';
+import { MAISON } from './jeux-maison.js';
+import { NOUS } from './jeux-nous.js';
+import { BETISES } from './jeux-betises.js';
+import { TENDRESSE } from './jeux-tendresse.js';
+import { COEUR_JEU, dessinerBoutonCalin } from './gros-calin.js';
 import { son } from './sons.js';
 import { rond, lisse, peindre, remplir, ombrer, ligne, etoile, fiole, W, H, TAU, dist, img, poser, objet, ecrire, carre } from './jeux-outils.js';
 import { dessinerPet, dessinerBulle, REPLIQUE, DUREE_PET } from './pets.js';
@@ -447,7 +453,7 @@ const melodie = {
   avance: (s) => `${s.air.length} notes`,
 };
 
-export const JEUX = { livre, polochons, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
+export const JEUX = { livre, polochons, ...TENDRES, ...MAISON, ...NOUS, ...BETISES, ...TENDRESSE, bulles, brosse, vitrail, peche, cachette, paires, vol, potion, constellation, laine, labyrinthe, melodie, ...DOUX, ...COCON, ...RIGOLOS, ...FACILES, ...MALINS };
 export const ENERGIES = ['Pour se reposer', 'Facile', 'Pour réfléchir un peu'];
 
 // ---------- Cadre commun : fond, titre, indice, sortie ----------
@@ -459,7 +465,8 @@ export function dessinerJeu(c, e, t) {
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   j.dessin(c, e.s, t);
   dessinerSpectateurs(c, e, t);
-  ecrire(c, j.nom, 24, 30, 23, P.miel, 'left'); ecrire(c, j.consigne, 24, 58, 16, P.creme, 'left');
+  dessinerBoutonCalin(c, COEUR_JEU, t);
+  ecrire(c, j.nom, 74, 30, 23, P.miel, 'left'); ecrire(c, j.consigne, 74, 58, 16, P.creme, 'left');
   const a = j.avance(e.s);
   if (a) ecrire(c, a, j.indice ? 765 : 875, 36, 19, P.creme, 'right');
   if (j.indice && !e.gain) { carre(c, INDICE.x, INDICE.y, INDICE.w, INDICE.h, 16, 'rgba(43,30,58,0.7)', null); ecrire(c, 'Indice', INDICE.x + 50, 38, 17, P.lueur); }

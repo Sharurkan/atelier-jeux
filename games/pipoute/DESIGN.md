@@ -117,6 +117,15 @@ Demande de Bryan : rester très détente (jouable très fatiguée ou aux toilett
 | `paroles.js` | tout ce que disent les 18 bêtes : mercis, visites, accueils, nouveaux choix d'amis |
 | `bravos.js` | les mots d'amour et d'encouragement de Pipou à la fin des petits jeux |
 | `loulous.js` | Viggo et Harry : leurs visites, bavardages, tours de magie, places de spectateurs |
+| `jeux-maison.js` | boutique de Couac, procès de Pipou (4 affaires), cabane sous la pluie |
+| `trouvailles.js` | les 18 objets inutiles de Couac, posables dans la cabane |
+| `jeux-nous.js` | fenêtre allumée (14 scènes), notre ciel (noms et dates) |
+| `jeux-betises.js` | musée des bêtises (12 tableaux, dévoilés en finissant des jeux), météo de Pipou (15 bulletins), Spitolet de Viggo (jouet qui tire des étoiles) |
+| `jeux-tendresse.js` | jardin des loulous (30 jours, « MAMAN » et un cœur), danse du salon, bons à offrir |
+| `jours.js` | ce qui change une fois par jour de visite |
+| `gros-calin.js` | « J'ai besoin d'un câlin » : scène, phrases, bouton cœur |
+| `journal.js` | les 60 pages du journal de Pipou |
+| `jeux-tendres.js` | le spectacle des loulous (10 tours), respirer avec Pipou |
 | `jeux-loulous.js` | la bataille de polochons |
 | `jeux-outils.js` | dessin partagé par les petits jeux |
 | `regles.js` | la magie de chaque monde |
@@ -208,6 +217,10 @@ Aucun. Tout est dessiné et joué en code.
 | 2026-12-17 | Bryan | Harry et Viggo disent « Maman », pas « Pipoute » | Toutes leurs phrases (arbre, scènes, mini-jeux, félicitations) |
 | 2026-12-17 | Bryan | Retirer Harry et Viggo de la partie « queue de Pipou » | Ils n'y sont plus du tout, ni pendant ni à la fin (`A_DEUX` dans `loulous.js`) |
 | 2026-12-17 | Bryan | Les bulles ne sortent pas du tuyau de la machine | La bulle gonfle collée au tuyau, puis vole vers le doigt ; tuyau évasé, manivelle qui tourne quand ça souffle |
+| 2026-12-17 | Bryan | Pour elle, qui ne va pas très bien : du plaisir, de l'amour, du rire. Choisis : bouton câlin, journal de Pipou, spectacle des loulous, respirer avec Pipou | Câlin : cœur toujours visible (arbre, petits jeux, veillée), tout s'arrête, aucune durée. Aucune phrase ne lui demande d'aller mieux. Journal : une page par jour de visite, un jour sauté ne perd rien. Respirer : 4 s / 6 s, aucun souffle raté. 48 petits jeux |
+| 2026-12-17 | Bryan | Choisis : boutique de Couac, procès du biscuit, fenêtre allumée, ciel à vous, cabane sous la pluie | Les achats se paient en bisous, jamais en lueurs. La petite maison se touche dans le ciel et clignote quand une scène est nouvelle. Les noms et dates du ciel restent dans la partie, jamais dans le code (dépôt public). 53 petits jeux |
+| 2026-12-17 | Bryan | Choisis : musée des bêtises, météo, jardin des loulous, danse du salon, bons à offrir | Jardin : compte les jours de visite, ordre de plantation mélangé, jamais de fleur perdue. Bons : seulement les trois qu'il a cités, un par 8 jeux finis, 3 en poche au plus pour qu'il puisse les tenir |
+| 2026-12-17 | Bryan | Des pistolets et des cibles, Viggo dit « Regarde comme il est beau mon Spitolet » | Stand de foire, jouets en plastique qui tirent des étoiles. Visée aidée, rien à rater. 59 petits jeux |
 
 Écartés par Bryan : calendrier de l'Avent, karaoké d'animaux, château de cartes, pêche aux chaussettes, nuages à sculpter, boîte à musique.
 
