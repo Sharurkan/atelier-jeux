@@ -48,7 +48,7 @@ export function piloter(monde, b, t, cmd, vmax = 16) {
   }
   // viser le champignon s'il y a un trou derrière
   for (const o of monde.pads) if (o.t === 'saut' && o.s > b.s && o.s - b.s < 16 && piste.trous.some(([d]) => d - o.s > 0 && d - o.s < 4)) cible = o.u;
-  const derive = piste.courbure(b.s + 2) * b.vs * b.vs * 0.12;
+  const derive = piste.courbure(b.s + 2) * b.vs * b.vs * 0.03;
   cmd.x = Math.max(-1, Math.min(1, (cible - b.u) * 0.9 - b.vu * 0.16 + derive));
   let elan = false;
   for (const [d] of piste.trous) if (d - b.s > -2 && d - b.s < 22 && !monde.ponts.some((o) => Math.abs(o.s - o.hl - d) < 2)) elan = true;

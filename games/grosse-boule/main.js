@@ -6,6 +6,7 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { NIVEAUX } from './niveaux.js';
+import { chargerFaune, faunePrete } from './faune.js';
 import { LOOKS, THEMES } from './looks.js';
 import { creerMonde } from './monde.js';
 import { creerCiel, reglerOmbres } from './lumiere.js';
@@ -14,7 +15,7 @@ import { piloter } from './pilote.js';
 // ---------- Réglages ----------
 const TUNING = {
   rayon: 0.65,
-  vmax: 18, // m/s sans turbo
+  vmax: 18, vloop: 18, vcanon: 36, // m/s sans turbo (multipliés par `vite` du niveau)
   vboost: 26,
   accel: 12,
   frein: 26,
@@ -127,11 +128,17 @@ function charger(i, demo = false) {
   const N = NIVEAUX[i];
   monde = creerMonde(scene, habiller(cleLook(i)), N, demo || game.barrieres, ciel.uniforms);
   if (!qualite.ombres) monde.ombresLegeres();
+  if (monde.faune) monde.faune.evt.plouf = (d) => { if (!game.demo) son(() => tone({ noise: true, freq: 1500, to: 260, dur: 0.7, vol: 0.16 * (1 - d / 80) })); };
+  if (monde.faune) monde.faune.evt.rugir = () => { juice.shake(0.3); son(() => { tone({ type: 'sawtooth', freq: 95, to: 42, dur: 1.3, vol: 0.3 }); tone({ noise: true, freq: 700, to: 140, dur: 1.2, vol: 0.4 }); }); };
   ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon');
   Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0 });
   placer(10);
   monde.maj(0);
 }
+
+// Démo derrière le menu : passe les dinosaures tant qu'ils ne sont pas chargés
+const DANS = { verre: 'Sous la mer !', glace: 'La grotte de glace !', tuyau: 'Dans le tuyau !' };
+const suivantDemo = (i) => { const k = i % NIVEAUX.length; return faunePrete(NIVEAUX[k].theme) ? k : 0; };
 
 function placer(s) {
   Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0 });
@@ -141,6 +148,12 @@ function placer(s) {
 }
 
 function jouer(i) {
+  const { theme } = NIVEAUX[i];
+  if (!faunePrete(theme)) {
+    ecran(theme === 'dino' ? '<h1>Les dinosaures arrivent…</h1>' : '<h1>Les baleines arrivent…</h1>', {});
+    chargerFaune(theme).then(() => jouer(i), () => titre());
+    return;
+  }
   loop.timeScale = 1;
   charger(i);
   game.mode = 'play';
@@ -155,7 +168,7 @@ function jouer(i) {
 
 function titre() {
   loop.timeScale = 1;
-  charger((game.niveau + (game.demo ? 1 : 0)) % NIVEAUX.length, true);
+  charger(suivantDemo(game.niveau + (game.demo ? 1 : 0)), true);
   game.mode = 'title';
   menuTitre();
 }
@@ -231,7 +244,7 @@ btnPause.addEventListener('click', () => pause(true));
 
 // ---------- Logique ----------
 function lireCommandes() {
-  if (game.demo || params.get('pilote') !== null) { piloter(monde, b, game.t, cmd); return; }
+  if (game.demo || params.get('pilote') !== null) { piloter(monde, b, game.t, cmd, 16 * (NIVEAUX[game.niveau].vite || 1)); return; }
   cmd.x = input.axis('left', 'right');
   cmd.gaz = input.axis('down', 'up');
   const p = input.pointer;
@@ -252,7 +265,7 @@ function lireCommandes() {
 function solSous(s, u) {
   const P = monde.piste;
   if (P.estTrou(s)) {
-    for (const o of monde.ponts) if (Math.abs(s - o.s) <= o.hl + 0.4 && Math.abs(u - o.u) <= o.hw + 0.15) { b.pont = o; return P.y(s); }
+    for (const o of monde.ponts) if ((o.t !== 'planche' || o.bas) && Math.abs(s - o.s) <= o.hl + 0.4 && Math.abs(u - o.u) <= o.hw + 0.15) { b.pont = o; return P.y(s); }
     return -Infinity;
   }
   return Math.abs(u) <= P.largeur(s) / 2 + 0.12 ? P.y(s) : -Infinity;
@@ -285,6 +298,50 @@ function choc(ns, nu, pen, os, ou, rebond, centreU) {
   gerbe(10 + 14 * k, [monde.couleurs.danger, '#ffffff', monde.couleurs.piece]);
 }
 
+// Planches dressées : la boule les percute, elles basculent et font un pont. Même un tout petit choc suffit.
+function planches(dt) {
+  for (const o of monde.ponts) {
+    if (o.t !== 'planche') continue;
+    if (!o.bas && b.tombe <= 0 && b.s > o.s0 - R - 0.25 && b.s < o.s0 + 3) {
+      b.s = o.s0 - R - 0.25;
+      if (!o.touche) {
+        o.touche = true;
+        o.va = -0.9 - Math.min(1, b.vs * 0.05);
+        dire('Badaboum !', 1.1);
+        juice.shake(0.3);
+        son(() => { tone({ type: 'triangle', freq: 190, to: 80, dur: 0.16, vol: 0.5 }); tone({ type: 'sawtooth', freq: 140, to: 75, dur: 0.6, vol: 0.06, delay: 0.1 }); });
+        gerbe(14, ['#c08a52', '#ffffff'], [2, 5], 3);
+      }
+      b.vs = Math.min(b.vs, 1.5); // elle attend que le passage s'ouvre
+    }
+    if (!o.touche || (o.bas && o.angle === 0)) continue;
+    o.va -= 9 * Math.cos(o.angle) * dt;
+    o.angle += o.va * dt;
+    if (o.angle > 0) continue;
+    o.angle = 0;
+    if (!o.bas) {
+      o.bas = true;
+      juice.shake(0.55);
+      son(() => { tone({ type: 'sine', freq: 120, to: 45, dur: 0.25, vol: 0.6 }); tone({ noise: true, freq: 700, to: 120, dur: 0.2, vol: 0.35 }); });
+      monde.piste.pos(o.s0 + o.hl * 2, 0, 0.3, v2);
+      particles.burst({ position: v2, count: 26, colors: ['#d8c3a0', '#ffffff', '#b9986c'], speed: [2, 6], lift: 2 });
+    }
+    o.va = o.va < -0.5 ? -o.va * 0.22 : 0;
+  }
+}
+// Atterrissage sur une cible : bravo, et des pièces en plus
+function viser() {
+  for (const o of monde.cibles) {
+    const d = Math.hypot(o.s - b.s, o.u - b.u);
+    if (o.prise || d > o.r + 0.3) continue;
+    o.prise = true;
+    const mille = d < o.r * 0.5;
+    game.pieces = Math.min(monde.pieces.length, game.pieces + (mille ? 5 : 2));
+    dire(mille ? 'En plein dans le mille !' : 'Dans la cible !', 1.1);
+    son(() => sfx.powerup());
+    gerbe(mille ? 40 : 18, [monde.couleurs.piece, '#ffffff', monde.couleurs.danger], [3, 8], 5);
+  }
+}
 function collisions(P) {
   const haut = b.y - R - P.y(b.s); // hauteur sous la boule
   if (game.fantome > 0) return;
@@ -409,14 +466,14 @@ function update(dt) {
       if (!game.demo) game.mode = 'fin';
     }
     game.finT += dt;
-    if (game.finT > 4.4) { if (game.demo) charger((game.niveau + 1) % NIVEAUX.length, true); else bilan(); return; }
+    if (game.finT > 4.4) { if (game.demo) charger(suivantDemo(game.niveau + 1), true); else bilan(); return; }
   }
 
   // Avancer, freiner, pente, turbo
-  const vmax = b.boost > 0 ? TUNING.vboost : TUNING.vmax;
-  if (b.boost > 0) { b.boost -= dt; b.vs = damp(b.vs, TUNING.vboost, 4, dt); }
+  const vite = N.vite || 1, vmax = (b.boost > 0 ? TUNING.vboost : TUNING.vmax) * vite;
+  if (b.boost > 0) { b.boost -= dt; b.vs = damp(b.vs, vmax, 4, dt); }
   if (b.tombe <= 0) {
-    if (cmd.gaz > 0 && b.vs < vmax) b.vs += TUNING.accel * cmd.gaz * dt;
+    if (cmd.gaz > 0 && b.vs < vmax) b.vs += TUNING.accel * vite * cmd.gaz * dt;
     else if (cmd.gaz < 0) b.vs = Math.max(fini || aide ? 0 : TUNING.recul, b.vs - (b.vs > 0 ? TUNING.frein : 6) * dt);
     else b.vs -= b.vs * TUNING.roueLibre * dt;
     if (b.vs > vmax) b.vs = damp(b.vs, vmax, 1.6, dt);
@@ -432,16 +489,38 @@ function update(dt) {
   if (b.tombe <= 0) b.vu = damp(b.vu, vise, prise, dt);
   const kap = P.courbure(b.s);
   if (b.sol) b.vu -= kap * b.vs * b.vs * TUNING.derive * dt * (aide ? 0.6 : 1) * (N.grip < 3 ? 0.6 : 1);
+  // Looping : la boule y passe toute seule, toujours assez vite et bien au milieu
+  const boucle = P.boucleA(b.s);
+  if (boucle?.canon && b.tombe <= 0) {
+    // Canon : la boule se cale au fond, attend, et BOUM
+    b.u = damp(b.u, 0, 10, dt); b.vu = 0;
+    if (b.boucle !== boucle) { b.boucle = boucle; b.canonT = 0.7; b.sol = true; b.y = P.y(b.s) + R; son(() => tone({ type: 'square', freq: 120, to: 420, dur: 0.65, vol: 0.1 })); }
+    if (b.canonT > 0) {
+      b.vs = 0;
+      b.canonT -= dt;
+      juice.shake(0.05);
+      if (b.canonT <= 0) { dire('BOUM !', 1); juice.shake(0.8); juice.flash('#fff2c0', 0.35, 0.3); son(() => sfx.explode()); gerbe(60, ['#ffffff', '#ffcf5a', '#ff8a3c', '#8d8480'], [4, 13], 6); }
+    } else b.vs = TUNING.vcanon;
+  } else if (boucle && b.tombe <= 0) {
+    b.vs = damp(b.vs, TUNING.vloop * vite, 6, dt);
+    b.vu -= b.u * 14 * dt;
+    if (b.boucle !== boucle) {
+      b.boucle = boucle;
+      dire('Looping !', 1.4);
+      son(() => tone({ type: 'sawtooth', freq: 200, to: 900, dur: 0.9, vol: 0.12 }));
+    }
+  } else if (!boucle) b.boucle = null;
   b.pont = null;
   const ySol0 = solSous(b.s, b.u);
   if (b.sol && b.pont) b.u += b.pont.vu * dt; // la plateforme emporte la boule
   b.s += (b.vs / (1 - kap * b.u)) * dt;
   b.u += b.vu * dt;
+  planches(dt);
   if (b.s < 1) { b.s = 1; b.vs = Math.max(0, b.vs); }
   if (b.s > P.total - 2) { b.s = P.total - 2; b.vs = 0; }
 
   // Barrières
-  if (aide || fini) {
+  if (aide || fini || boucle || P.tunnelA(b.s)) {
     const lim = P.largeur(b.s) / 2 - R + 0.05;
     if (Math.abs(b.u) > lim) {
       const k = Math.sign(b.u);
@@ -473,6 +552,7 @@ function update(dt) {
         const impact = -b.vy;
         b.y = ySol + R;
         b.vyPrec = 0;
+        if (impact > 4) viser();
         if (impact > 7) b.vy = impact * 0.22;
         else { b.sol = true; b.vy = 0; }
         if (impact > 3.5) {
@@ -536,7 +616,7 @@ function update(dt) {
     v2.crossVectors(HAUT, v1).normalize();
     mBoule.quaternion.premultiply(rot.setFromAxisAngle(v2, (vit * dt) / R));
   }
-  P.pos(b.s, b.u, 0, posBoule).y = b.y;
+  P.pos(b.s, b.u, b.y - P.y(b.s), posBoule);
   b.bruit += vit * dt;
   if (b.bruit > 2) {
     b.bruit = 0;
@@ -548,6 +628,7 @@ function update(dt) {
   majCamera(dt);
 }
 
+const smoothstep = (x, a, c) => { const t = clamp((x - a) / (c - a), 0, 1); return t * t * (3 - 2 * t); };
 function majCamera(dt) {
   if (b.tombe <= 0) {
     cam.s = damp(cam.s, b.s, 12, dt);
@@ -583,22 +664,47 @@ let hudCle = '';
 function render() {
   adapter();
   const P = monde.piste, portrait = camera.aspect < 1, o = juice.offset;
-  P.pos(b.s, b.u, 0, socle.position).y = b.y;
+  P.pos(b.s, b.u, b.y - P.y(b.s), socle.position);
   const q = game.squash;
   socle.scale.set(1 + (1 - q) * 0.5, q, 1 + (1 - q) * 0.5);
   monde.dessine(game.t);
 
   const recul = TUNING.camRecul * (portrait ? 1.2 : 1);
-  P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position).y = cam.y + TUNING.camHaut * (portrait ? 1.15 : 1);
-  P.pos(cam.s + TUNING.camDevant, cam.u * 0.55, 0, v2);
-  v2.y = damp(cam.y, P.y(cam.s + TUNING.camDevant), 1, 0.6) + 0.3;
+  P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position, true).y = cam.y + P.arc(cam.s) * 0.9 + TUNING.camHaut * (portrait ? 1.15 : 1);
+  P.pos(cam.s + TUNING.camDevant, cam.u * 0.55, 0, v2, true);
+  v2.y = P.arc(cam.s) + damp(cam.y, P.y(cam.s + TUNING.camDevant), 1, 0.6) + 0.3;
+  // Looping : la caméra recule sur le côté et regarde la boule faire le tour
+  for (const l of P.boucles) {
+    if (l.canon) continue;
+    const k = smoothstep(cam.s, l.s0 - 16, l.s0 + 8) * (1 - smoothstep(cam.s, l.s1 - 10, l.s1 + 10));
+    if (k <= 0) continue;
+    const c = l.r * (portrait ? -2.6 : -2.05), a = l.r * (portrait ? 1.3 : 0.85);
+    v1.set(l.x + l.cos * c - l.sin * a, l.y + l.r * 0.8, l.z + l.sin * c + l.cos * a);
+    camera.position.lerp(v1, k);
+    v1.set(l.x + l.cos * l.ecart * 0.5, l.y + l.r, l.z + l.sin * l.ecart * 0.5).lerp(socle.position, portrait ? 0.7 : 0.35);
+    v2.lerp(v1, k);
+  }
   camera.position.x += o.x * 0.03;
   camera.position.y += o.y * 0.03;
   camera.lookAt(v2);
   const fov = cam.fov + (portrait ? 10 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  P.pos(cam.s + 22, 0, 0, v2);
+  P.pos(cam.s + 22, 0, 0, v2, true);
   monde.trier(camera);
+  if (monde.sVolcan) {
+    // Dans le volcan : sombre, éclairé d'en bas par la lave
+    const k = smoothstep(b.s, monde.sVolcan.s0 - 66, monde.sVolcan.s0 - 44) * (1 - smoothstep(b.s, monde.sVolcan.s1 + 66, monde.sVolcan.s1 + 92));
+    ciel.grotte(three, k);
+    if (k > 0.05 && !game.grotte) { game.grotte = true; dire('Dans le volcan !', 1.6); juice.shake(0.5); son(() => tone({ noise: true, freq: 190, to: 60, dur: 2.2, vol: 0.5 })); } else if (k === 0) game.grotte = false;
+  }
+  for (const t of P.tunnels) {
+    const sous = t.sous, k = sous ? +(camera.position.y < monde.ySol) : smoothstep(b.s, t.s0 - 4, t.s0 + 10) * (1 - smoothstep(b.s, t.s1 - 4, t.s1 + 10));
+    if (b.s < t.s0 - 20 || b.s > t.s1 + 30) continue;
+    ciel.grotte(three, k, monde.genreTunnel);
+    if (k > 0.4 && !game.grotte) { game.grotte = true; dire(DANS[monde.genreTunnel], 1.6); son(() => tone({ type: 'sine', freq: sous ? 520 : 240, to: sous ? 120 : 480, dur: 0.9, vol: 0.25 })); } else if (k === 0) game.grotte = false;
+  }
+  monde.fond?.dessine(game.t, b.s);
+  monde.faune?.dessine(game.t, camera, b.s);
   ciel.suivre(three, camera, v2, game.t);
   three.render();
 
@@ -621,6 +727,9 @@ function render() {
 }
 
 // ---------- Lancement ----------
+// Les animaux (6 Mo) se chargent en fond, un monde après l'autre ; les tests attendent les leurs
+if (params.test) await chargerFaune(NIVEAUX[clamp(params.num('niv', 1), 1, NIVEAUX.length) - 1].theme);
+else (async () => { for (const t of ['plage', 'banquise', 'dino']) await chargerFaune(t).catch(() => {}); })();
 charger(0, true);
 const loop = startGame({
   update,
@@ -630,15 +739,17 @@ const loop = startGame({
     mode: game.mode, look: cleLook(game.niveau), niveau: game.niveau + 1, barrieres: game.barrieres,
     s: +b.s.toFixed(1), u: +b.u.toFixed(2), h: +(b.y - R - monde.piste.y(b.s)).toFixed(2), v: +b.vs.toFixed(1),
     ligne: monde.piste.ligne, temps: +game.temps.toFixed(1), vies: game.vies, chutes: game.chutes, chocs: game.chocs,
+    planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
     pieces: `${game.pieces}/${monde.pieces.length}`, quilles: game.quilles, etoiles: game.etoiles,
   }),
   onPause: pause,
 });
 
 if (params.test && params.get('screen') !== 'title') {
-  // Tests : ?niv=1..5  &barrieres=0|1  &pilote (joue tout seul)
+  // Tests : ?niv=1..7  &barrieres=0|1  &pilote (joue tout seul)
   game.barrieres = params.num('barrieres', 0) === 1;
   jouer(clamp(params.num('niv', 1), 1, NIVEAUX.length) - 1);
+  if (params.get('s')) { game.cp = params.num('s', 10); placer(game.cp); } // &s=320 : commence à cet endroit
 } else {
   game.mode = 'title';
   menuTitre();

@@ -2,6 +2,7 @@
 // Repère local : -z = vers l'avant de la piste, +x = droite, y = haut.
 import { THREE } from '@kit/three.js';
 import * as FIN from './modeles.js';
+import * as DINO from './dinos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
@@ -97,11 +98,17 @@ const ROULES = {
 
 export function creerFormes(theme, c) {
   return {
-    bloc: (FIN.BLOCS_FINS[theme] || BLOCS[theme])(c),
+    bloc: theme !== 'dino' && (FIN.BLOCS_FINS[theme] || BLOCS[theme])(c),
     tuyau: fab(FIN.tuyauFin(c)),
-    mob: (FIN.BETES[theme] || MOBILES[theme])(c),
+    mob: theme !== 'dino' && (FIN.BETES[theme] || MOBILES[theme])(c),
     roule: (ROULES[theme] || ROULES.banquise)(c),
     ...FIN.piecesFines(theme, c),
+    // canon : la boule entre par l'arrière (z = 2), le tube pointe vers l'avant et le haut
+    canon: fab([
+      [new THREE.LatheGeometry([[1.25, -2.4], [1.55, -2.4], [1.75, -1.6], [1.6, 0], [1.45, 2.6], [1.42, 4], [1.72, 4.1], [1.72, 4.7], [1.2, 4.7], [1.2, 3.8], [1.2, -2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 30), '#3c4048', [0, 1.7, -0.8], [-0.95, 0, 0], 1, FIN.METAL],
+      ...[-1.1, 0.6, 2.2].map((y) => [new THREE.TorusGeometry(1.66 - y * 0.06, 0.13, 8, 28), c.piece, [0, 1.7 + y * 0.58, -0.8 - y * 0.813], [Math.PI / 2 - 0.95, 0, 0], 1, FIN.OR]),
+      ...[-1, 1].flatMap((k) => [[boite(0.45, 1.5, 4), c.tronc, [k * 2, 0.75, -0.3], [0.12, 0, 0], 1, FIN.BOIS], [new THREE.TorusGeometry(1.05, 0.2, 8, 24), c.tronc, [k * 2.4, 1.05, -0.6], [0, Math.PI / 2, 0], 1, FIN.BOIS], [cyl(0.28, 0.28, 0.5, 12), '#8b919c', [k * 2.4, 1.05, -0.6], [0, 0, Math.PI / 2], 1, FIN.METAL], ...[0, 0.785, 1.571, 2.356].map((a) => [boite(0.14, 2, 0.16), c.tronc, [k * 2.4, 1.05, -0.6], [a, 0, 0], 1, FIN.BOIS])]),
+    ]),
     saut: fab([[cyl(1.5, 1.6, 0.2, 22), c.bloc2, [0, 0.1, 0]], [cyl(1.25, 1.25, 0.24, 22), c.fleur, [0, 0.12, 0]], [cyl(0.7, 0.7, 0.27, 18), BLANC, [0, 0.13, 0]]]),
     boost: fab([0, 1, 2].flatMap((i) => [-1, 1].map((k) => [boite(1.25, 0.06, 0.42), i === 1 ? BLANC : c.piece, [k * 0.5, 0.04, 0.9 - i * 0.9], [0, k * -0.7, 0]]))),
     pont: fab([[boite(2, 0.5, 2), c.piste1, [0, -0.26, 0]], [boite(0.12, 0.54, 2), c.piece, [-0.94, -0.25, 0]], [boite(0.12, 0.54, 2), c.piece, [0.94, -0.25, 0]]]),
@@ -110,6 +117,7 @@ export function creerFormes(theme, c) {
       ...Array.from({ length: 24 }, (_, i) => [boite(0.94, 0.55, 0.3), (i + Math.floor(i / 12)) % 2 ? NOIR : BLANC, [-5.17 + (i % 12) * 0.94, 4.4 + Math.floor(i / 12) * 0.55, 0]]),
       ...Array.from({ length: 22 }, (_, i) => [boite(0.9, 0.04, 0.5), (i + Math.floor(i / 11)) % 2 ? NOIR : BLANC, [-4.5 + (i % 11) * 0.9, 0.02, Math.floor(i / 11) * 0.5]]),
     ]),
+    ...(theme === 'dino' && DINO.FORMES_DINO(c)),
   };
 }
 
@@ -117,36 +125,37 @@ export function creerFormes(theme, c) {
 export function creerDecor(theme, c) {
   const D = {
     jardin: () => [
-      [fab([[cyl(0.26, 0.5, 2.6, 9), c.tronc, [0, 1.3, 0]], [cyl(0.1, 0.18, 1.4, 6), c.tronc, [0.5, 2.3, 0], [0, 0, -0.8]], [feuilles(1.5), c.deco1, [0, 3.5, 0]], [feuilles(1.1), c.deco2, [0.9, 4, 0.4]], [feuilles(1), c.deco1, [-0.9, 3.7, -0.3]], [feuilles(0.95), c.deco2, [-0.1, 4.6, 0.1]]]), 60, 2, 1.6, 3],
-      [fab([[cyl(0.1, 0.1, 3, 6), c.deco1, [0, 1.5, 0]], ...[0, 1, 2, 3, 4, 5].map((i) => [boule(0.42, 8), c.fleur, [Math.cos(i * 1.047) * 0.62, 3 + Math.sin(i * 1.047) * 0.62, 0]]), [boule(0.42, 8), c.piece, [0, 3, 0.12]]]), 45, 1, 1.5, 2.6],
+      [fab([[cyl(0.26, 0.5, 2.6, 9), c.tronc, [0, 1.3, 0]], [cyl(0.1, 0.18, 1.4, 6), c.tronc, [0.5, 2.3, 0], [0, 0, -0.8]], [feuilles(1.5), c.deco1, [0, 3.5, 0]], [feuilles(1.1), c.deco2, [0.9, 4, 0.4]], [feuilles(1), c.deco1, [-0.9, 3.7, -0.3]], [feuilles(0.95), c.deco2, [-0.1, 4.6, 0.1]]]), 60, 2, 1.6, 3, null, 0, 0, 0, 'vent'],
+      [fab([[cyl(0.1, 0.1, 3, 6), c.deco1, [0, 1.5, 0]], ...[0, 1, 2, 3, 4, 5].map((i) => [boule(0.42, 8), c.fleur, [Math.cos(i * 1.047) * 0.62, 3 + Math.sin(i * 1.047) * 0.62, 0]]), [boule(0.42, 8), c.piece, [0, 3, 0.12]]]), 45, 1, 1.5, 2.6, null, 0, 0, 0, 'danse'],
       [fab([[feuilles(1.5), c.deco1, [0, 0.5, 0]], [feuilles(1.2), c.deco2, [1.5, 0.4, 0.5]], [feuilles(1.1), c.deco1, [-1.4, 0.3, 0.3]]]), 40, 3.4, 1, 2.2],
     ],
     plage: () => [
-      [FIN.palmier(c), 36, 4.6, 1.2, 2, null, 0, 1],
+      [FIN.palmier(c), 36, 4.6, 1.2, 2, null, 0, 1, 0, 'vent'],
       [FIN.parasol(c), 22, 4.2, 1.2, 2, null, 0, 1],
-      [FIN.voilier(c), 18, 3, 1.4, 2.2, null, 0, 1, 0.26],
+      [FIN.voilier(c), 18, 9, 1.2, 1.8, null, 0, 1, 0.26, 'navigue'],
     ],
     chantier: () => [
       [FIN.echafaudage(c), 26, 3.4, 1.2, 2, null, 0, 1],
-      [FIN.grue(c), 9, 9, 1.1, 1.6, null, 0, 1],
+      [FIN.grue(c), 11, 10, 1.1, 1.6, null, 0, 1, 0, 'grue'],
       [fab([[bosseler(cone(2.6, 2.2, 18), 0.2, true), c.sable, [0, 1, 0]], [bosseler(cone(1.5, 1.4, 16), 0.2, true), c.sable, [2, 0.6, 0.6]]]), 34, 3.2, 1, 2],
     ],
     banquise: () => [
       [fab([[roche(2.4, 2), c.deco1, [0, 1.2, 0], [0.3, 0.5, 0], [1, 1.5, 1]], [roche(1.6, 1), BLANC, [1.6, 0.6, 0.6], [0.8, 0, 0.3]], [cyl(3.8, 4.2, 0.5, 9), BLANC]]), 46, 4.2, 1, 2.4],
-      [fab([[cyl(3, 3.3, 0.5, 9), BLANC], [cyl(0.25, 0.3, 1.2, 6), c.tronc, [0, 0.7, 0]], ...[0, 1, 2, 3].flatMap((i) => [[bosseler(cone(1.5 - i * 0.3, 1.5, 11), 0.13), c.deco2, [0, 1.7 + i * 0.8, 0], [0, i, 0]], [bosseler(cone(1.2 - i * 0.25, 1.05, 11), 0.13), BLANC, [0, 2 + i * 0.8, 0], [0, i, 0]]])]), 40, 3.3, 1.3, 2.2],
+      [fab([[cyl(3, 3.3, 0.5, 9), BLANC], [cyl(0.25, 0.3, 1.2, 6), c.tronc, [0, 0.7, 0]], ...[0, 1, 2, 3].flatMap((i) => [[bosseler(cone(1.5 - i * 0.3, 1.5, 11), 0.13), c.deco2, [0, 1.7 + i * 0.8, 0], [0, i, 0]], [bosseler(cone(1.2 - i * 0.25, 1.05, 11), 0.13), BLANC, [0, 2 + i * 0.8, 0], [0, i, 0]]])]), 40, 3.3, 1.3, 2.2, null, 0, 0, 0, 'vent'],
       [FIN.igloo(), 14, 3.4, 1.2, 2, null, 0, 1],
     ],
+    dino: () => [], // tout vient de faune.js (modèles) et de decor.js
     tuyaux: () => [
-      [fab([[boule(3, 16), c.deco1, [0, 0, 0], [0, 0, 0], [1, 1.5, 1]], [boule(2, 14), c.deco2, [2.8, 0, 0.8], [0, 0, 0], [1, 1.3, 1]], ...[-0.55, 0.55].map((x) => [boule(0.28, 8), NOIR, [x, 2.4, 2.35], [0, 0, 0], [0.7, 1.6, 0.6]])]), 34, 4.8, 1, 2],
+      [fab([[boule(3, 16), c.deco1, [0, 0, 0], [0, 0, 0], [1, 1.5, 1]], [boule(2, 14), c.deco2, [2.8, 0, 0.8], [0, 0, 0], [1, 1.3, 1]], ...[-0.55, 0.55].map((x) => [boule(0.28, 8), NOIR, [x, 2.4, 2.35], [0, 0, 0], [0.7, 1.6, 0.6]])]), 34, 4.8, 1, 2, null, 0, 0, 0, 'rebond'],
       [fab(FIN.tuyauFin(c, 5)), 26, 1, 1.4, 2.4, null, 0, 1],
-      [FIN.champignon(c), 28, 1.8, 1.4, 2.6, null, 0, 1],
-      [fab([[boule(1.5), BLANC], [boule(1.1), BLANC, [1.6, -0.2, 0]], [boule(1.1), BLANC, [-1.6, -0.2, 0]]]), 26, 2.7, 1, 2, [8, 20], 1],
-      [fab([-2, -1, 0, 1, 2].map((i) => [boite(0.96, 0.96, 0.96), i % 2 ? c.piece : c.bloc, [i, 0, 0]])), 20, 2.5, 1.2, 1.8, [1, 9]],
+      [FIN.champignon(c), 28, 1.8, 1.4, 2.6, null, 0, 1, 0, 'rebond'],
+      [fab([[boule(1.5), BLANC], [boule(1.1), BLANC, [1.6, -0.2, 0]], [boule(1.1), BLANC, [-1.6, -0.2, 0]]]), 26, 2.7, 1, 2, [8, 20], 1, 0, 0, 'derive'],
+      [fab([-2, -1, 0, 1, 2].map((i) => [boite(0.96, 0.96, 0.96), i % 2 ? c.piece : c.bloc, [i, 0, 0]])), 20, 2.5, 1.2, 1.8, [1, 9], 0, 0, 0, 'bulle'],
     ],
     espace: () => [
-      [fab([[caillou(1.4, 0), c.deco1], [caillou(0.7, 0), c.deco2, [1.1, 0.4, 0]]]), 70, 2, 0.6, 2, [-14, 12]],
-      [fab([[boule(2.6, 22), c.fleur], [new THREE.TorusGeometry(4.2, 0.35, 4, 36), c.piece, [0, 0, 0], [1.2, 0.3, 0], [1, 1, 0.25]]]), 7, 9, 1.6, 3.4, [-16, 14]],
-      [fab([[boule(2.6, 20), c.deco2], ...[0, 1, 2, 3].map((i) => [boule(0.7, 8), c.deco1, [Math.cos(i * 1.7) * 2.1, Math.sin(i * 1.7) * 2.1, 0.5]])]), 7, 7, 1.2, 3, [-18, 12]],
+      [fab([[caillou(1.4, 0), c.deco1], [caillou(0.7, 0), c.deco2, [1.1, 0.4, 0]]]), 70, 2, 0.6, 2, [-14, 12], 0, 0, 0, 'culbute'],
+      [fab([[boule(2.6, 22), c.fleur], [new THREE.TorusGeometry(4.2, 0.35, 4, 36), c.piece, [0, 0, 0], [1.2, 0.3, 0], [1, 1, 0.25]]]), 7, 9, 1.6, 3.4, [-16, 14], 0, 0, 0, 'toupie'],
+      [fab([[boule(2.6, 20), c.deco2], ...[0, 1, 2, 3].map((i) => [boule(0.7, 8), c.deco1, [Math.cos(i * 1.7) * 2.1, Math.sin(i * 1.7) * 2.1, 0.5]])]), 7, 7, 1.2, 3, [-18, 12], 0, 0, 0, 'toupie'],
     ],
   };
   return D[theme]();

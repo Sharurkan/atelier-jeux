@@ -9,6 +9,7 @@ export const THEMES = {
   banquise: { ciel: '#5b9df0', horizon: '#e6f4ff', sol: '#2f7fc4', piste1: '#dff5ff', piste2: '#b4e1f7', bord: '#ffffff', cote: '#6fb7e0', bar1: '#ff8f3f', bar2: '#ffffff', bloc: '#6cc3ec', bloc2: '#4a8fcf', deco1: '#9fdcf7', deco2: '#3c8f7c', tronc: '#7b5236', fleur: '#ff7fb2', sable: '#ffffff' },
   espace: { ciel: '#120c3a', horizon: '#4b2a86', sol: null, piste1: '#7d5be0', piste2: '#a07cf5', bord: '#ff9df0', cote: '#4527a0', bar1: '#4ff0e0', bar2: '#ffffff', bloc: '#5a48b8', bloc2: '#8fe9ff', deco1: '#7a68b8', deco2: '#54c7c1', tronc: '#7b5236', fleur: '#ff8ad0', sable: '#ffffff' },
   tuyaux: { ciel: '#3f9bff', horizon: '#cfeaff', sol: '#6fd03f', piste1: '#ffdcb4', piste2: '#f5b27c', bord: '#fff3d6', cote: '#b5622d', bar1: '#2fb344', bar2: '#ffffff', bloc: '#c8643a', bloc2: '#2fb344', deco1: '#4cba3d', deco2: '#86dc55', tronc: '#f7e2bd', fleur: '#ff8a3c', sable: '#8a4bd0' },
+  dino: { ciel: '#6f9cc0', horizon: '#ffd9a0', sol: '#6b7a34', piste1: '#b98f5c', piste2: '#a67d4d', bord: '#7a6238', cote: '#6a5238', bar1: '#ece2c8', bar2: '#96603a', bloc: '#6d655a', bloc2: '#5a8a3c', deco1: '#3f6f2c', deco2: '#7a9a35', tronc: '#6b4f36', fleur: '#e8743f', sable: '#8a6c48' },
 };
 const COMMUN = { danger: '#ef3b4f', piece: '#ffc928' };
 
@@ -24,6 +25,7 @@ const NATUREL = {
   plage: { ciel: '#2f86d6', horizon: '#d5e8ef', sol: '#1b8fa8', deco1: '#4b8a3e', deco2: '#6ba34c', tronc: '#80603f', sable: '#e2cb98', piste1: '#cdb48c', piste2: '#bda37b', bord: '#8f7451', cote: '#86694a' },
   chantier: { ciel: '#7a86b8', horizon: '#ffcf9a', sol: '#b98a5a', deco1: '#a3532f', deco2: '#c9bba8', sable: '#a87a4c', tronc: '#6b4a30', piste1: '#b7b5b1', piste2: '#aaa8a5', cote: '#77767a' },
   banquise: { ciel: '#5a8fd0', horizon: '#f3dcd3', sol: '#2c6d9c', deco1: '#a9d3e6', deco2: '#38695a', tronc: '#5f4632', sable: '#f4f8fb', piste1: '#bfe0ef', piste2: '#b0d6ea', bord: '#eef7fb', cote: '#7fb4cf' },
+  dino: { ciel: '#5c86a8', horizon: '#f2cfa0', sol: '#66703a', deco1: '#3b662c', deco2: '#728f38', tronc: '#5e4631', sable: '#8a6c48' },
 };
 
 export const LOOKS = {

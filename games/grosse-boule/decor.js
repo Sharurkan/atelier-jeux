@@ -2,12 +2,13 @@
 import { THREE } from '@kit/three.js';
 import { fab, boite, cyl, cone, boule, caillou, bosseler } from './objets.js';
 import * as FIN from './modeles.js';
+import * as DINO from './dinos.js';
 import { temps } from './matieres.js';
 
 const BLANC = '#ffffff', NOIR = '#2b2438', TAU = Math.PI * 2;
 const rond = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
 const nuage = () => fab([[boule(1.5, 10), BLANC], [boule(1.1, 9), BLANC, [1.6, -0.25, 0]], [boule(1.1, 9), BLANC, [-1.6, -0.25, 0]], [boule(0.8, 8), BLANC, [0.6, 0.5, 0.8]]]);
-const nuages = (n = 26) => ({ geo: nuage(), n, r: 3, k: [1.4, 4], vol: [16, 42], clair: 1, zone: [20, 130] });
+const nuages = (n = 26) => ({ geo: nuage(), n, r: 3, k: [1.4, 4], vol: [16, 42], clair: 1, zone: [20, 130], vie: 'derive' });
 const pic = (r, h) => bosseler(new THREE.ConeGeometry(r, h, 16, 7), 0.16, true);
 const mont = (c, neige) => fab([[pic(16, 26), c, [0, 11, 0]], [pic(11, 17), c, [12, 7, 4]]], neige && ((y) => (y > 11 ? neige : c)));
 
@@ -26,63 +27,74 @@ function herbe(bas, haut) {
   g.computeVertexNormals();
   return g;
 }
+// Oiseau : corps fuselé vers +z, ailes le long de x (le mouvement est dans vivant.js)
+const mouette = (blanc, gris) => fab([[boule(0.2, 10), blanc, [0, 0, 0], [0, 0, 0], [0.85, 0.8, 2.6]], [boule(0.15, 8), blanc, [0, 0.07, 0.5]], [cone(0.05, 0.2, 6), '#e8a33a', [0, 0.05, 0.7], [Math.PI / 2, 0, 0]], [cone(0.16, 0.4, 5), blanc, [0, 0, -0.6], [Math.PI / 2, 0, 0], [1.2, 1, 0.25]],
+  ...[-1, 1].flatMap((k) => [[boule(0.5, 9), gris, [k * 0.5, 0.05, 0.05], [0, k * -0.12, 0], [1.1, 0.06, 0.36]], [boule(0.5, 9), gris, [k * 1.15, 0.05, -0.06], [0, k * 0.3, 0], [0.95, 0.05, 0.26]], [boule(0.2, 6), '#2a2c33', [k * 1.6, 0.05, -0.2], [0, k * 0.4, 0], [1, 0.1, 0.45]]])]);
+const papillon = (a, b) => fab([[boule(0.05, 6), '#2b2438', [0, 0, 0], [0, 0, 0], [0.8, 0.8, 4]], ...[-1, 1].flatMap((k) => [[boule(0.2, 7), a, [k * 0.2, 0, 0.1], [0, k * 0.5, 0], [1.1, 0.05, 0.85]], [boule(0.15, 7), b, [k * 0.16, 0, -0.14], [0, k * -0.4, 0], [1, 0.05, 0.9]]])]);
 const sapin = (c, neige) => fab([[cyl(0.18, 0.3, 1.6, 7), c.tronc, [0, 0.8, 0]], ...[0, 1, 2, 3, 4].flatMap((i) => [
   [bosseler(cone(1.5 - i * 0.26, 1.5, 11), 0.13), c.deco2, [0, 1.7 + i * 0.75, 0], [0, i, 0]],
   ...(neige ? [[bosseler(cone(1.2 - i * 0.22, 1.1, 11), 0.13), BLANC, [0, 1.98 + i * 0.75, 0], [0, i, 0]]] : [])])]);
 
 export const PLUS = {
   jardin: (c) => [
-    { geo: sapin(c), n: 46, r: 1.6, k: [1.8, 3.4], zone: [12, 75] },
+    { geo: sapin(c), vie: 'vent', n: 46, r: 1.6, k: [1.8, 3.4], zone: [12, 75] },
     { geo: fab([[bosseler(boule(20, 26), 0.09), c.deco2, [0, 0, 0], [0, 0, 0], [1.4, 0.55, 1]]]), n: 26, r: 24, k: [0.8, 1.7], zone: [95, 190] },
     { geo: herbe(c.deco1, c.deco2), n: 1700, r: 0.5, k: [0.8, 1.9], zone: [0, 42], marge: 0, herbe: 1 },
-    { geo: fab([[cyl(0.06, 0.06, 1.2, 5), c.deco1, [0, 0.6, 0]], [boule(0.42, 7), c.piece, [0, 1.3, 0], [0, 0, 0], [1, 0.7, 1]], [cyl(0.06, 0.06, 0.9, 5), c.deco1, [0.8, 0.45, 0.3]], [boule(0.36, 7), BLANC, [0.8, 1, 0.3], [0, 0, 0], [1, 0.7, 1]]]), n: 170, r: 1, k: [1, 1.9], zone: [0, 45], marge: 1 },
+    { geo: fab([[cyl(0.06, 0.06, 1.2, 5), c.deco1, [0, 0.6, 0]], [boule(0.42, 7), c.piece, [0, 1.3, 0], [0, 0, 0], [1, 0.7, 1]], [cyl(0.06, 0.06, 0.9, 5), c.deco1, [0.8, 0.45, 0.3]], [boule(0.36, 7), BLANC, [0.8, 1, 0.3], [0, 0, 0], [1, 0.7, 1]]]), vie: 'danse', n: 170, r: 1, k: [1, 1.9], zone: [0, 45], marge: 1 },
+    { geo: papillon(c.fleur, c.piece), vie: 'papillon', n: 90, r: 1.6, k: [0.8, 1.5], vol: [0.5, 3.5], clair: 1, zone: [2, 26], marge: 2.5 },
+    { geo: mouette('#5b6472', '#8c94a0'), vie: 'mouette', n: 22, r: 9, k: [0.7, 1.1], vol: [9, 20], fin: 1, zone: [5, 60], marge: 0 },
     { geo: FIN.maison(c), fin: 1, n: 14, r: 3.6, k: [1.4, 2.1], zone: [18, 60] },
-    { geo: FIN.ballon(c), fin: 1, n: 9, r: 3, k: [1.2, 2.2], vol: [8, 26], zone: [16, 70] },
+    { geo: FIN.ballon(c), fin: 1, vie: 'derive', n: 9, r: 3, k: [1.2, 2.2], vol: [8, 26], zone: [16, 70] },
   ],
   plage: (c) => [
     { geo: fab([[bosseler(caillou(9, 2), 0.26, true), c.sable, [0, -2, 0], [0, 0, 0], [1.8, 0.8, 1.2]], [bosseler(caillou(7, 2), 0.26, true), c.deco1, [0, 2, 0], [0, 0, 0], [1.5, 1.1, 1]], [bosseler(caillou(4, 2), 0.26, true), c.deco2, [6, 1.5, 2]]]), n: 18, r: 17, k: [1, 2], zone: [90, 180] },
     { geo: FIN.phare(c), fin: 1, n: 5, r: 5, k: [1.1, 1.6], zone: [18, 55] },
     { geo: fab([[bosseler(caillou(1.5, 2), 0.26, true), c.cote, [0, 0.3, 0]], [bosseler(caillou(1, 2), 0.26, true), c.sable, [1.4, 0.1, 0.5]], [bosseler(caillou(0.7, 2), 0.26, true), c.cote, [-1.2, 0.1, 0.7]]]), n: 80, r: 2, k: [0.7, 1.8], zone: [0, 60], marge: 1 },
-    { geo: FIN.bouee(c), fin: 1, eauY: 0.08, n: 46, r: 1, k: [0.9, 1.5], zone: [0, 50], marge: 1 },
-    { geo: FIN.baleine(), fin: 1, eauY: 0.8, n: 11, r: 5.5, k: [1.1, 1.9], zone: [12, 45] },
-    { geo: fab([-1, 1].map((k) => [boite(1.1, 0.1, 0.4), BLANC, [k * 0.5, 0.12, 0], [0, 0, k * 0.4]])), n: 40, r: 1, k: [0.7, 1.4], vol: [3, 14], clair: 1, zone: [5, 45], marge: 6 },
+    { geo: FIN.bouee(c), fin: 1, vie: 'flotte', eauY: 0.08, n: 46, r: 1, k: [0.9, 1.5], zone: [0, 50], marge: 1 },
+    { geo: mouette('#f6f7f8', '#aeb6c0'), vie: 'mouette', n: 46, r: 9, k: [0.8, 1.3], vol: [4, 15], fin: 1, zone: [2, 50], marge: 0 },
   ],
   chantier: (c) => [
     { geo: herbe(c.sable, c.tronc), n: 420, r: 0.5, k: [0.8, 1.6], zone: [0, 42], marge: 0, herbe: 1 },
     { geo: FIN.immeuble(c), fin: 1, n: 34, r: 13, k: [0.8, 1.8], zone: [85, 180] },
     { geo: FIN.plot(c), fin: 1, n: 150, r: 0.6, k: [1.2, 2.2], zone: [0, 45], marge: 0 },
     { geo: FIN.conteneurs(c), fin: 1, n: 34, r: 3, k: [0.9, 1.4], zone: [12, 55] },
-    { geo: FIN.camion(c), fin: 1, n: 20, r: 4, k: [1, 1.6], zone: [10, 50] },
+    { geo: FIN.camion(c), fin: 1, n: 8, r: 4, k: [1, 1.6], zone: [10, 50] },
+    { geo: FIN.camion(c), fin: 1, roule: 1, n: 11, r: 10, k: [1, 1.4], zone: [14, 45], marge: 3 },
     { geo: FIN.tuyauxBeton(), fin: 1, n: 30, r: 2.4, k: [0.9, 1.6], zone: [8, 50] },
   ],
   banquise: (c) => [
     { geo: fab([[cyl(3.6, 4, 0.5, 9), BLANC]]), n: 1, r: 4, k: [1, 1] },
     { geo: mont(c.deco1, BLANC), n: 26, r: 22, k: [0.9, 2], zone: [90, 180] },
-    { geo: fab([[cyl(2.6, 2.9, 0.4, 7), BLANC], [cyl(1, 1.2, 0.36, 6), c.bord, [3, -0.02, 1.4]]]), n: 130, r: 3, k: [0.5, 1.8], zone: [0, 65], marge: 0 },
-    { geo: FIN.colonie(), fin: 1, n: 26, r: 3.6, k: [1, 1.7], zone: [8, 45] },
-    { geo: FIN.bonhomme(c), fin: 1, n: 16, r: 3.4, k: [1.2, 1.9], zone: [8, 45] },
+    { geo: fab([[cyl(2.6, 2.9, 0.4, 7), BLANC], [cyl(1, 1.2, 0.36, 6), c.bord, [3, -0.02, 1.4]]]), vie: 'flotte', n: 130, r: 3, k: [0.5, 1.8], zone: [0, 65], marge: 0 },
+    { geo: FIN.colonie(), fin: 1, vie: 'manchots', n: 26, r: 3.6, k: [1, 1.7], zone: [8, 45] },
+    { geo: FIN.bonhomme(c), fin: 1, vie: 'salue', n: 16, r: 3.4, k: [1.2, 1.9], zone: [8, 45] },
   ],
   espace: (c) => [
-    { geo: fab([[boule(20, 26), c.fleur], [new THREE.TorusGeometry(31, 2, 4, 60), c.piece, [0, 0, 0], [1.3, 0.25, 0], [1, 1, 0.2]], [new THREE.TorusGeometry(26, 1.4, 4, 60), c.bord, [0, 0, 0], [1.3, 0.25, 0], [1, 1, 0.2]]]), n: 5, r: 34, k: [0.8, 1.6], vol: [-30, 34], zone: [110, 180] },
-    { geo: FIN.fusee(c), fin: 1, n: 9, r: 3, k: [1, 2], vol: [-6, 12], clair: 1, zone: [10, 45] },
-    { geo: FIN.satellite(), fin: 1, n: 14, r: 4, k: [0.8, 1.5], vol: [-8, 12], clair: 1, zone: [10, 50] },
-    { geo: fab([[caillou(0.7, 0), c.bar1, [0, 0, 0], [0, 0, 0], [0.6, 2.2, 0.6]], [caillou(0.5, 0), c.bord, [0.6, -0.4, 0.2], [0, 0, 0.5], [0.6, 1.8, 0.6]], [caillou(0.5, 0), c.bloc2, [-0.6, -0.4, 0], [0, 0, -0.5], [0.6, 1.6, 0.6]]]), n: 90, r: 1.4, k: [0.6, 1.8], vol: [-9, 7], clair: 1, zone: [6, 45], marge: 4 },
+    { geo: fab([[boule(20, 26), c.fleur], [new THREE.TorusGeometry(31, 2, 4, 60), c.piece, [0, 0, 0], [1.3, 0.25, 0], [1, 1, 0.2]], [new THREE.TorusGeometry(26, 1.4, 4, 60), c.bord, [0, 0, 0], [1.3, 0.25, 0], [1, 1, 0.2]]]), vie: 'toupie', n: 5, r: 34, k: [0.8, 1.6], vol: [-30, 34], zone: [110, 180] },
+    { geo: FIN.fusee(c), fin: 1, vie: 'fusee', n: 12, r: 10, k: [0.8, 1.4], vol: [-3, 12], zone: [18, 55] },
+    { geo: FIN.satellite(), fin: 1, vie: 'tourne', n: 14, r: 4, k: [0.8, 1.5], vol: [-8, 12], clair: 1, zone: [10, 50] },
+    { geo: fab([[caillou(0.7, 0), c.bar1, [0, 0, 0], [0, 0, 0], [0.6, 2.2, 0.6]], [caillou(0.5, 0), c.bord, [0.6, -0.4, 0.2], [0, 0, 0.5], [0.6, 1.8, 0.6]], [caillou(0.5, 0), c.bloc2, [-0.6, -0.4, 0], [0, 0, -0.5], [0.6, 1.6, 0.6]]]), vie: 'tourne', n: 90, r: 1.4, k: [0.6, 1.8], vol: [-9, 7], clair: 1, zone: [6, 45], marge: 4 },
+  ],
+  dino: (c) => [
+    { geo: fab([[bosseler(boule(20, 26), 0.12), '#4d5532', [0, 0, 0], [0, 0, 0], [1.4, 0.6, 1]]]), n: 22, r: 24, k: [0.8, 1.6], zone: [95, 190] },
+    { geo: herbe(c.deco1, c.deco2), n: 1500, r: 0.5, k: [0.9, 2.2], zone: [0, 42], marge: 0, herbe: 1 },
+    { geo: DINO.nidOeufs(), fin: 1, n: 16, r: 1.4, k: [1.2, 2], zone: [4, 35], marge: 2 },
   ],
   tuyaux: (c) => [
     { geo: herbe(c.deco1, c.deco2), n: 1100, r: 0.5, k: [0.8, 1.8], zone: [0, 42], marge: 0, herbe: 1 },
     nuages(14),
     { geo: fab([[boule(18, 16), c.deco1, [0, 0, 0], [0, 0, 0], [1, 1.2, 0.8]], [boule(12, 14), c.deco2, [16, 0, 4], [0, 0, 0], [1, 1.1, 0.8]]]), n: 24, r: 24, k: [0.8, 1.7], zone: [95, 185] },
     { geo: FIN.chateau(c), fin: 1, n: 5, r: 7, k: [1.2, 1.8], zone: [26, 70] },
-    { geo: fab([[cyl(3, 1.2, 2, 9), c.cote, [0, -1, 0]], [cyl(3.1, 3.1, 0.5, 9), c.deco2, [0, 0.2, 0]], [cyl(0.25, 0.3, 1.4, 6), c.cote, [0.6, 1, 0]], [boule(1.1, 9), c.deco1, [0.6, 2.4, 0]]]), n: 26, r: 3.2, k: [0.9, 1.9], vol: [-3, 12], zone: [9, 50] },
-    { geo: fab([[cyl(0.09, 0.09, 1.5, 5), c.deco1, [0, 0.75, 0]], ...rond(6, (a) => [boule(0.27, 6), BLANC, [Math.cos(a) * 0.4, 1.6 + Math.sin(a) * 0.4, 0]]), [boule(0.28, 7), c.fleur, [0, 1.6, 0.08]]]), n: 150, r: 0.9, k: [1, 2], zone: [0, 45], marge: 1 },
-    { geo: fab([[boule(1.1, 9), c.deco1, [0, 0.3, 0]], [boule(0.9, 9), c.deco2, [1.1, 0.2, 0.2]], [boule(0.8, 9), c.deco1, [-1.1, 0.2, 0.1]]]), n: 90, r: 1.8, k: [0.9, 1.7], zone: [0, 50], marge: 1 },
+    { geo: fab([[cyl(3, 1.2, 2, 9), c.cote, [0, -1, 0]], [cyl(3.1, 3.1, 0.5, 9), c.deco2, [0, 0.2, 0]], [cyl(0.25, 0.3, 1.4, 6), c.cote, [0.6, 1, 0]], [boule(1.1, 9), c.deco1, [0.6, 2.4, 0]]]), vie: 'bulle', n: 26, r: 3.2, k: [0.9, 1.9], vol: [-3, 12], zone: [9, 50] },
+    { geo: fab([[cyl(0.09, 0.09, 1.5, 5), c.deco1, [0, 0.75, 0]], ...rond(6, (a) => [boule(0.27, 6), BLANC, [Math.cos(a) * 0.4, 1.6 + Math.sin(a) * 0.4, 0]]), [boule(0.28, 7), c.fleur, [0, 1.6, 0.08]]]), vie: 'danse', n: 150, r: 0.9, k: [1, 2], zone: [0, 45], marge: 1 },
+    { geo: fab([[boule(1.1, 9), c.deco1, [0, 0.3, 0]], [boule(0.9, 9), c.deco2, [1.1, 0.2, 0.2]], [boule(0.8, 9), c.deco1, [-1.1, 0.2, 0.1]]]), vie: 'rebond', n: 90, r: 1.8, k: [0.9, 1.7], zone: [0, 50], marge: 1 },
   ],
 };
 
 // Pétales, neige, poussières... : un nuage de points qui entoure toujours la caméra (1 seul dessin)
 const AMBIANCE = {
   jardin: ['#ffb3d1', 0.2, [0.8, -0.7, 0.3]], plage: ['#ffffff', 0.12, [1.2, 0.2, 0]], chantier: ['#ffe9c4', 0.14, [1.5, 0.3, 0.5]],
-  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
+  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
 };
 export function creerAmbiance(theme, rng) {
   const [couleur, taille, d] = AMBIANCE[theme], n = 320, a = new Float32Array(n * 3);

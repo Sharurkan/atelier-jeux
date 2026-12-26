@@ -11,7 +11,9 @@
 .rmb .modes button { background: #ffffffb0; padding: 10px 18px; font-size: clamp(16px, 2.6vw, 21px); min-width: 210px; }
 .rmb .modes small { display: block; font-size: 14px; font-weight: normal; }
 .rmb .modes .on { background: var(--secondary); outline: 4px solid #fff; }
-.rmb .niveaux { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.rmb .niveaux { display: grid; grid-template-columns: repeat(8, 1fr); gap: 12px; }
+.rmb .niveaux button { grid-column: span 2; }
+.rmb .niveaux button:nth-child(5) { grid-column: 2 / span 2; } /* 4 puis 3, centrés */
 .rmb .niveaux button { padding: 12px 6px; color: #fff; text-shadow: 0 2px 3px #0009; font-size: clamp(15px, 2.2vw, 19px); }
 .rmb .niveaux b { display: block; font-size: 38px; line-height: 1.1; }
 .rmb .etoiles { display: block; color: #ffe25c; font-size: 22px; letter-spacing: 1px; }
@@ -21,6 +23,8 @@
 .rmb .suite .fort { background: var(--secondary); }
 @media (max-width: 640px) {
   .rmb .niveaux { grid-template-columns: 1fr 1fr; }
+  .rmb .niveaux button, .rmb .niveaux button:nth-child(5) { grid-column: auto; }
+  .rmb .niveaux button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .rmb .modes button { min-width: 0; flex: 1; padding: 10px 8px; }
 }
 .hud .jauge { position: relative; flex: 1; max-width: 340px; height: 16px; margin-top: 7px; border-radius: 9px; background: #0005; border: 2px solid #fff; }

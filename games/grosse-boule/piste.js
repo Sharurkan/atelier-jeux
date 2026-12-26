@@ -7,27 +7,49 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 export function creerPiste(niveau, barrieres) {
   const troncons = [...niveau.troncons, { len: 12, objs: [], fin: 1 }, { len: APRES, w: 11, objs: [['q', 17, 0, 4]] }];
-  const total = troncons.reduce((a, t) => a + t.len, 0);
+  const longueur = (t) => (t.loop ? Math.round((2 * Math.PI * t.loop) / DS) * DS : t.len);
+  const total = troncons.reduce((a, t) => a + longueur(t), 0);
   const n = Math.round(total / DS) + 1;
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
   const H = new Float32Array(n), K = new Float32Array(n), W0 = new Float32Array(n), W = new Float32Array(n);
   const trou = new Uint8Array(n);
-  const objets = [], cps = [], trous = [];
+  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], sous = new Uint8Array(n);
   let i = 0, s0 = 0, y0 = 0, x = 0, z = 0, h = 0, ligne = 0;
   for (const t of troncons) {
-    const m = Math.round(t.len / DS);
+    const len = longueur(t);
+    if (t.spirale) spirales.push({ s0, s1: s0 + len, centre: t.centre });
+    // tronçons voisins dans le même tunnel : un seul tunnel
+    if (t.tunnel) { const d = tunnels.at(-1); if (d && d.s1 === s0) d.s1 += len; else tunnels.push({ s0, s1: s0 + len, sous: !!t.sous }); }
+    const m = Math.round(len / DS);
     const turn = ((t.turn || 0) * Math.PI) / 180;
     const w = t.w || niveau.w;
     if (t.cp) cps.push(s0 + 1);
-    if (t.trou) trous.push([s0, s0 + t.len]);
+    if (t.trou) trous.push([s0, s0 + len]);
     for (const o of t.objs) objets.push([o[0], s0 + o[1], ...o.slice(2)]);
+    if (t.canon) {
+      // Vol en canon : pas de route ; la boule monte de `rise` en suivant une courbe (arc = hauteur en plus au milieu)
+      boucles.push({ canon: 1, s0, s1: s0 + len, arc: t.canon, x, y: y0, z, cos: Math.cos(h), sin: Math.sin(h) });
+    }
+    if (t.loop) {
+      // Looping : pour la physique c'est une ligne droite plate ; seule la mise en place dans le monde s'enroule
+      const o = { s0, s1: s0 + len, r: len / (2 * Math.PI), ecart: t.ecart || w + 2.5, x, y: y0, z, cos: Math.cos(h), sin: Math.sin(h) };
+      boucles.push(o);
+      for (let j = 0; j < m; j++, i++) {
+        const f = j / m, av = Math.sin(f * 2 * Math.PI) * o.r, dr = smooth(f) * o.ecart;
+        X[i] = x + o.sin * av + o.cos * dr; Z[i] = z - o.cos * av + o.sin * dr; Y[i] = y0; H[i] = h; W0[i] = w;
+      }
+      x += o.cos * o.ecart; z += o.sin * o.ecart; s0 += len;
+      continue;
+    }
     for (let j = 0; j < m; j++, i++) {
       const f = j / m;
       X[i] = x; Z[i] = z; H[i] = h;
-      K[i] = (turn * (1 - Math.cos(2 * Math.PI * f))) / t.len;
-      Y[i] = y0 + (t.rise || 0) * (t.trou ? f : t.rampe ? f * f : smooth(f));
+      // spirale : virage constant, avec entrée et sortie douces
+      K[i] = t.spirale ? (turn / t.len / 0.9) * smooth(Math.min(1, f / 0.1, (1 - f) / 0.1)) : (turn * (1 - Math.cos(2 * Math.PI * f))) / t.len;
+      Y[i] = y0 + (t.rise || 0) * (t.trou ? f : t.rampe ? f * f : t.spirale ? smooth(f) * 0.4 + f * 0.6 : smooth(f));
       W0[i] = w;
-      trou[i] = t.trou ? 1 : 0;
+      trou[i] = t.trou || 0;
+      sous[i] = t.sous ? 1 : 0;
       x += Math.sin(h) * DS;
       z -= Math.cos(h) * DS;
       h += K[i] * DS;
@@ -49,15 +71,28 @@ export function creerPiste(niveau, barrieres) {
     const k = idx(s), f = Math.max(0, Math.min(1, s / DS - k));
     return A[k] + (A[k + 1] - A[k]) * f;
   };
+  const boucleA = (s) => { for (const o of boucles) if (s >= o.s0 && s < o.s1) return o; return null; };
   const piste = {
-    total, ligne, objets, cps, trous, n, X, Y, Z,
+    total, ligne, objets, cps, trous, boucles, boucleA, n, X, Y, Z,
+    spirales, tunnels, sous,
+    tunnelA: (s) => { for (const o of tunnels) if (s >= o.s0 && s < o.s1) return o; return null; },
     y: (s) => lit(Y, s),
+    // hauteur en plus pendant un vol en canon
+    arc: (s) => { for (const o of boucles) if (o.canon && s > o.s0 && s < o.s1) { const f = (s - o.s0) / (o.s1 - o.s0); return 4 * o.arc * f * (1 - f); } return 0; },
     cap: (s) => lit(H, s),
     courbure: (s) => lit(K, s),
     largeur: (s) => lit(W, s),
-    estTrou: (s) => !barrieres && s >= 0 && trou[idx(s)] === 1,
+    estTrou: (s) => s >= 0 && trou[idx(s)] > (barrieres ? 1 : 0),
     // Repère piste -> monde. h = hauteur au-dessus de la piste. Prolongé tout droit aux deux bouts.
-    pos(s, u, h2, out) {
+    // plat = vrai : reste au sol dans un looping (caméra)
+    pos(s, u, h2, out, plat = false) {
+      const o = boucles.length ? boucleA(s) : null;
+      if (o?.canon) h2 += piste.arc(s);
+      else if (o) {
+        const f = (s - o.s0) / (o.s1 - o.s0), a = f * 2 * Math.PI, d = u + smooth(f) * o.ecart;
+        const av = plat ? 0 : (o.r - h2) * Math.sin(a), y = plat ? h2 : o.r - (o.r - h2) * Math.cos(a);
+        return out.set(o.x + o.sin * av + o.cos * d, o.y + y, o.z - o.cos * av + o.sin * d);
+      }
       const c = Math.max(0, Math.min(total, s)), cap = lit(H, c), e = s - c;
       return out.set(
         lit(X, c) + Math.cos(cap) * u + Math.sin(cap) * e,
@@ -96,13 +131,15 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
   const EP = 0.6;
   const couleur = (s, col, pont) => {
     const r = Math.floor(s / 2);
+    if (piste.boucleA(s)) return Math.floor(s / 1.5) % 2 ? couleurs.bar1 : couleurs.bar2;
     if (pont) return Math.floor(s) % 2 ? couleurs.bar2 : couleurs.piste1;
     if (motif === 'damier') return (r + Math.floor(col / 2)) % 2 ? couleurs.piste1 : couleurs.piste2;
     if (motif === 'planches') return Math.floor(s) % 2 ? couleurs.piste1 : couleurs.piste2;
     return s % 4 < 0.5 ? couleurs.piste2 : couleurs.piste1;
   };
   for (let s = 0; s < piste.total; s += DS) {
-    if (piste.estTrou(s)) continue;
+    const vol = piste.boucleA(s)?.canon;
+    if (vol || piste.estTrou(s)) continue;
     const s1 = s + DS, a = piste.largeur(s) / 2, b = piste.largeur(s1) / 2, e = 0.3;
     const pont = piste.trous.some(([d, f]) => s >= d && s < f);
     const ua = (k) => (k === 0 ? -a : k === 9 ? a : -a + e + ((2 * a - 2 * e) * (k - 1)) / 7.999);
@@ -118,7 +155,8 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
     sol.q(v(s, a - e, 0), v(s, a, 0), v(s1, b, 0), v(s1, b - e, 0), couleurs.bord, [s, a - e, s, a, s1, b, s1, b - e]);
     sol.q(v(s, a, 0), v(s, a, -EP), v(s1, b, -EP), v(s1, b, 0), couleurs.cote);
     sol.q(v(s1, -b, 0), v(s1, -b, -EP), v(s, -a, -EP), v(s, -a, 0), couleurs.cote);
-    if (s === 0 || piste.estTrou(s - DS)) sol.q(v(s, -a, 0), v(s, -a, -EP), v(s, a, -EP), v(s, a, 0), couleurs.cote);
+    sol.q(v(s, -a, -EP), v(s1, -b, -EP), v(s1, b, -EP), v(s, a, -EP), couleurs.cote, [s, 0, s1, 0, s1, 0, s, 0]);
+    if (s === 0 || piste.estTrou(s - DS) || piste.boucleA(s - DS)?.canon) sol.q(v(s, -a, 0), v(s, -a, -EP), v(s, a, -EP), v(s, a, 0), couleurs.cote);
     if (barrieres) {
       const hex = Math.floor(s / 2) % 2 ? couleurs.bar1 : couleurs.bar2, HB = 0.75, l = 0.3;
       for (const k of [-1, 1]) {

@@ -87,23 +87,6 @@ const ecume = (a, b, y, z = 0) => {
   return [g, '#e6f4f8', [0, y + 0.05, z], O, 1, [0.9, 0, 0.3]];
 };
 
-// Baleine : dos ardoise, ventre clair, nageoires, queue relevée, souffle
-export const baleine = () => {
-  const corps = tour([[0.02, -4.4], [0.28, -3.8], [0.62, -2.8], [1.15, -1.5], [1.55, 0], [1.62, 1.2], [1.4, 2.4], [0.95, 3.2], [0.4, 3.65], [0, 3.75]], 26);
-  corps.rotateX(PI / 2);
-  const p = corps.attributes.position;
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), t = Math.max(0, -z - 1.2); p.setY(i, p.getY(i) * 0.82 + t * t * 0.13); }
-  corps.computeVertexNormals();
-  const dos = (x, y, z) => (y < 0.05 + Math.max(0, -z - 1) * 0.35 && z > -2.6 ? (Math.abs(Math.sin(x * 9)) < 0.22 && z > 0.6 ? '#9fb0ba' : '#dfe7ea') : '#35526b');
-  return fab([
-    [corps, dos, [0, 0.35, 0], O, 1, MOUILLE], ecume(1.55, 3.3, 0.8, 0.4),
-    ...[-1, 1].flatMap((k) => [[boule(1, 14), '#35526b', [k * 0.95, 1.95, -4.75], [0.35, k * 0.5, k * 0.12], [1.15, 0.13, 0.5], MOUILLE], [boule(1, 12), '#2f4a61', [k * 1.95, -0.1, 0.9], [0, k * -0.5, k * -0.45], [1.2, 0.12, 0.42], MOUILLE],
-      [boule(0.13, 10), '#101418', [k * 1.36, 0.5, 2.15], O, 1, MOUILLE], [tore(0.16, 0.03, 5, 12), '#dfe7ea', [k * 1.38, 0.5, 2.15], [0, PI / 2, 0], 1, MOUILLE]]),
-    [boule(0.5, 10), '#35526b', [0, 1.55, -1.7], [0.5, 0, 0], [0.16, 0.6, 0.8], MOUILLE],
-    ...cercle(9, (a, i) => [boule(0.13, 6), '#f3fbff', [Math.cos(a) * (0.15 + (i % 3) * 0.22), 2.4 + (i % 4) * 0.42, 1.3 + Math.sin(a) * (0.15 + (i % 3) * 0.22)], O, [1, 1.5, 1], MOUILLE]),
-  ]);
-};
-
 // Voile gonflée : triangle bombé
 function voile(l, h, creux, k = 1) {
   const g = new THREE.PlaneGeometry(1, 1, 7, 9), p = g.attributes.position;

@@ -11,6 +11,7 @@ export const LUM = {
   chantier: { couleur: '#ffab61', soleil: 4.6, ciel: 0.75, reflets: 0.5, expo: 0.98, nuages: 0.55 },
   banquise: { couleur: '#ffcfae', soleil: 3.6, ciel: 1, reflets: 0.6, expo: 0.95, nuages: 0.5 },
   espace: { couleur: '#d9c4ff', soleil: 2, ciel: 0.8, reflets: 0.7, expo: 1.05, nuages: 0 },
+  dino: { couleur: '#ffc27d', soleil: 4.2, ciel: 0.85, reflets: 0.5, expo: 1, nuages: 0.55 },
   tuyaux: { couleur: '#ffe6b8', soleil: 3.8, ciel: 1, reflets: 0.45, expo: 1, nuages: 0 },
 };
 
@@ -88,6 +89,36 @@ export function creerCiel(scene, renderer) {
     env = pm.fromScene(sc, 0.02);
     scene.environment = env.texture;
     scene.environmentIntensity = L.reflets;
+    scene.fog.near = 60;
+    scene.fog.far = 250;
+    ciel.visible = true;
+    Object.assign(G, { soleil: L.soleil, brume: scene.fog.color.clone(), hemi: L.ciel, env: L.reflets, ciel: three.hemi.color.clone() });
+    G.sol.copy(three.hemi.groundColor);
+  }
+
+  // Lumière d'une grotte de lave, k de 0 (dehors) à 1 (dedans)
+  const G = { hemi: 0, sol: new THREE.Color(), env: 0 }, C3 = (h) => new THREE.Color(h);
+  // sol, ciel : couleurs de la lumière ; plus : force ; reflets, soleil : ce qu'il en reste ; brume : couleur et distances
+  const DEDANS = {
+    lave: { sol: C3('#ff6420'), ciel: C3('#d98a5a'), plus: 1.1, reflets: 0.15, soleil: 1 },
+    verre: { sol: C3('#3fa0a8'), ciel: C3('#9fe8f4'), plus: 0.7, reflets: 0.55, soleil: 0.5, brume: C3('#17748f'), de: 8, a: 88 },
+    glace: { sol: C3('#58b4e6'), ciel: C3('#cfeeff'), plus: 0.7, reflets: 0.5, soleil: 1 },
+    tuyau: { sol: C3('#4fc862'), ciel: C3('#d9ffc9'), plus: 0.6, reflets: 0.5, soleil: 1 },
+  };
+  function grotte(three, k, genre = 'lave') {
+    const D = DEDANS[genre];
+    three.hemi.intensity = G.hemi * (1 + D.plus * k);
+    three.hemi.groundColor.copy(G.sol).lerp(D.sol, k);
+    three.hemi.color.copy(G.ciel).lerp(D.ciel, k);
+    three.sun.intensity = G.soleil * (1 + (D.soleil - 1) * k);
+    scene.environmentIntensity = G.env * (1 + (D.reflets - 1) * k);
+    if (!D.brume) return;
+    // sous l'eau : la brume change d'un coup, quand la caméra passe la surface
+    scene.fog.color.copy(k > 0.5 ? D.brume : G.brume);
+    scene.fog.near = k > 0.5 ? D.de : 60;
+    scene.fog.far = k > 0.5 ? D.a : 250;
+    ciel.visible = k <= 0.5;
+    scene.background = k > 0.5 ? D.brume : null; // au-delà du fond marin : du bleu, pas du noir
   }
 
   // Ombres : la zone couverte est devant la boule, déplacée par crans pour éviter le scintillement
@@ -100,7 +131,7 @@ export function creerCiel(scene, renderer) {
     three.sun.target.position.copy(v);
     three.sun.position.copy(v).addScaledVector(SOLEIL, 110);
   }
-  return { regler, suivre, uniforms: u };
+  return { regler, suivre, grotte, uniforms: u };
 }
 
 export function reglerOmbres(sun) {

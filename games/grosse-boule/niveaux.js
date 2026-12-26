@@ -1,7 +1,14 @@
-// Les 6 niveaux : une suite de tronçons de piste, avec leurs objets.
+// Les 7 niveaux : une suite de tronçons de piste, avec leurs objets.
+// Une grande surprise par niveau, jamais la même partout :
+//   jardin = spirale de l'arbre géant ; plage = tube sous la mer et sauts d'île en île ;
+//   chantier = grande descente de l'immeuble et planches à renverser ;
+//   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan.
 //
 // T(longueur, options, objets)
 //   options : turn (degrés, + = droite), rise (dénivelé), w (largeur), cp (point de passage),
+//             spirale (virage constant, plusieurs tours possibles), loop (rayon d'un looping, à la place de la longueur),
+//             canon (hauteur du vol) : la boule est tirée jusqu'au tronçon suivant, `rise` plus haut
+//             centre (dans une spirale : arbre), tunnel (verre, glace ou tuyau selon le monde), sous (passe sous l'eau)
 //             trou (vide, couvert par un pont en mode barrières), rampe (tremplin)
 //   objets (s = distance depuis le début du tronçon, u = écart au centre, + = droite) :
 //     ['p', s, u, n, u2, h]          n pièces en ligne, de u à u2, à la hauteur h
@@ -15,6 +22,10 @@
 //     ['bumper', s, u]                                plot qui renvoie la boule
 //     ['pilon', s, u, demiLargeur, demiProfondeur, vitesse, phase]   bloc qui s'écrase
 //     ['poutre', s, demiLongueur, demiLargeur, u]   passage étroit sur un trou (w du trou = largeur du pont en mode barrières)
+//     ['planche', s, L, demiLargeur]   planche dressée au bord d'un trou (`trou: 2` = trou aussi avec barrières) : on la percute, elle fait un pont
+//     ['ile', s, demiLongueur, demiLargeur, u]   île où atterrir au milieu d'un trou   ['cible', s, u, rayon]   cible à viser
+//     ['centre', s, u, nom, plus]   grand décor à côté de la route (immeuble)
+//     ['geant', s] ['volcan', s]   décor au-dessus de la route (monde dinosaure) : pattes = pilons à s - 8 et s + 8
 //     ['pont', s, demiLongueur, demiLargeur, amplitude, vitesse, phase]   plateforme mobile sur un trou
 const T = (len, o = {}, objs = []) => ({ len, ...o, objs });
 
@@ -22,7 +33,10 @@ export const NIVEAUX = [
   {
     nom: 'Le jardin', theme: 'jardin', look: 'naturel', w: 9, gravite: 30, grip: 7,
     troncons: [
-      T(26, {}, [['p', 16, 0, 4]]),
+      // tout en haut de l'arbre géant
+      T(28, { w: 9.5 }, [['p', 16, 0, 4]]),
+      T(210, { turn: 720, spirale: 1, rise: -26, w: 9, centre: 'arbre' }, [['p', 14, 0, 8, 1.6], ['p', 44, 1.6, 8, -1.4], ['p', 76, -1.4, 8, 1.4], ['p', 110, 1.4, 8, -1.4], ['p', 146, -1.4, 10, 0]]),
+      T(18, { cp: 1 }),
       T(32, { turn: 35 }, [['p', 6, 0, 5, 2]]),
       T(30, { cp: 1 }, [['bloc', 9, -2.6, 1.7, 0.7], ['bloc', 20, 2.6, 1.7, 0.7], ['p', 7, 2, 3], ['p', 18, -2, 3]]),
       T(34, { turn: -55, rise: 2 }, [['p', 8, 0, 5, -2]]),
@@ -54,7 +68,17 @@ export const NIVEAUX = [
       T(7, { trou: 1, rise: -1.6 }, [['p', 1, 0, 3, 0, 1.8]]),
       T(28, {}, [['p', 14, 0, 4]]),
       T(34, { turn: 60 }, [['bloc', 12, 1.8, 1.2, 1.2], ['bloc', 23, -1.8, 1.2, 1.2], ['p', 11, -2, 2], ['p', 22, 2, 2]]),
+      // d'île en île : trois sauts, trois cibles
+      T(16, { cp: 1, w: 8 }, [['saut', 13.5, 0]]),
+      T(37, { trou: 1, w: 8 }, [['ile', 10.5, 6.5, 2.4, 1.2], ['cible', 9.8, 1.2, 1.9], ['saut', 15, 1.2], ['ile', 26.5, 6.5, 2.4, -1.2], ['cible', 26, -1.2, 1.9], ['saut', 31, -1.2]]),
+      T(26, { w: 8 }, [['cible', 6, 0, 2.6], ['p', 14, 0, 4]]),
       T(32, { cp: 1 }, [['mob', 8, 0, 2.7, 1.5, 0], ['mob', 16, 0, 2.7, 1.5, 1.6], ['mob', 24, 0, 2.7, 1.5, 3.2], ['p', 10, 0, 2], ['p', 18, 0, 2]]),
+      // le tube de verre sous la mer
+      T(14, { cp: 1, w: 7 }),
+      T(66, { tunnel: 1, sous: 1, rise: -18, w: 7 }, [['p', 10, 0, 18]]),
+      T(96, { tunnel: 1, sous: 1, turn: 75, w: 7 }, [['p', 6, -1, 12, 1.5], ['p', 48, 1.5, 14, -1]]),
+      T(66, { tunnel: 1, sous: 1, rise: 18, w: 7 }, [['p', 10, 0, 18]]),
+      T(18, { cp: 1 }),
       T(30, { turn: -35, w: 6 }, [['p', 6, 0, 6]]),
       T(14, { cp: 1, w: 8 }),
       T(24, { trou: 1, w: 3.4 }, [['poutre', 12, 12, 0.75, 0], ['p', 3, 0, 8]]),
@@ -70,7 +94,14 @@ export const NIVEAUX = [
   {
     nom: 'Le chantier', theme: 'chantier', look: 'naturel', w: 7.5, gravite: 30, grip: 7,
     troncons: [
-      T(28, {}, [['p', 16, 0, 4]]),
+      // du toit de l'immeuble : la grande descente en trois marches
+      T(28, { w: 9 }, [['p', 16, 0, 4], ['centre', 58, -15, 'immeuble', 11]]),
+      T(38, { w: 9, rise: -12 }, [['p', 8, 0, 10]]),
+      T(16, { w: 9 }, [['p', 3, -2, 5, 2]]),
+      T(38, { w: 9, rise: -12 }, [['p', 8, 2, 10, -2]]),
+      T(16, { w: 9 }, [['p', 3, -2, 5, 0]]),
+      T(38, { w: 9, rise: -11 }, [['p', 8, 0, 10]]),
+      T(20, { cp: 1 }),
       T(28, {}, [['pend', 10, 1.5, 0], ['pend', 21, 1.5, 1.6], ['p', 13, 0, 3]]),
       T(30, { turn: 45 }, [['p', 6, 1, 6]]),
       T(28, { cp: 1 }, [['barre', 14, 0, 2.9, 1.3, 0], ['p', 5, -2.6, 2], ['p', 20, 2.6, 2]]),
@@ -79,11 +110,18 @@ export const NIVEAUX = [
       T(38, {}, [['bloc', 8, -1.9, 1.7, 0.8], ['pend', 17, 1.7, 0], ['bloc', 26, 1.9, 1.7, 0.8], ['p', 6, 2, 3], ['p', 24, -2, 3]]),
       T(16, { cp: 1 }),
       T(12, { trou: 1 }, [['pont', 6, 6, 1.8, 2, 0.9, 0], ['p', 3, 0, 2]]),
-      T(28, {}, [['p', 8, 0, 4]]),
+      // la planche dressée : on la percute, elle devient un pont
+      T(24, { cp: 1, w: 5.5 }, [['p', 6, 0, 4]]),
+      T(11, { trou: 2, w: 5 }, [['planche', 0, 11, 2.3], ['p', 3, 0, 3]]),
+      T(20, { w: 7.5 }),
       T(40, { cp: 1 }, [['pilon', 11, -1.9, 1.7, 1, 1.9, 0], ['pilon', 11, 1.9, 1.7, 1, 1.9, Math.PI], ['pilon', 26, -1.9, 1.7, 1, 1.9, Math.PI], ['pilon', 26, 1.9, 1.7, 1, 1.9, 0], ['p', 15, 0, 4]]),
       T(14, { cp: 1 }),
       T(30, { trou: 1, w: 4 }, [['poutre', 5, 5, 0.65, 0], ['poutre', 15, 5, 0.65, 0.9], ['poutre', 25, 5, 0.65, 0], ['p', 2, 0, 3], ['p', 12, 0.9, 3], ['p', 22, 0, 3]]),
-      T(24, { w: 7.5 }),
+      T(24, { cp: 1, w: 5.5 }),
+      T(12, { trou: 2, w: 5 }, [['planche', 0, 12, 2.3], ['p', 3, 0, 3]]),
+      T(9, { w: 5 }),
+      T(12, { trou: 2, w: 5 }, [['planche', 0, 12, 2.3], ['p', 3, 0, 3]]),
+      T(16, { w: 7.5 }),
       T(32, { turn: 40 }, [['mob', 16, 0, 2.4, 1.6, 0], ['p', 21, 0, 3]]),
       T(40, { cp: 1 }, [['barre', 10, 0, 2.9, 1.6, 0], ['pend', 21, 1.9, 0], ['pend', 29, 1.9, 1.6], ['p', 14, 0, 2], ['p', 24, 0, 2]]),
     ],
@@ -99,6 +137,10 @@ export const NIVEAUX = [
       T(40, {}, [['bloc', 10, -2.7, 1.6, 0.9], ['bloc', 21, 2.2, 1.6, 0.9], ['bloc', 32, -2.2, 1.6, 0.9], ['p', 9, 2, 2], ['p', 20, -2.2, 2], ['p', 31, 2, 2]]),
       T(36, { rise: -5 }, [['boost', 5, 0], ['p', 12, 0, 6]]),
       T(30, { cp: 1 }, [['q', 18, 0, 4]]),
+      // la grotte de glace
+      T(16, { cp: 1, w: 8 }),
+      T(110, { tunnel: 1, turn: -70, w: 8 }, [['p', 8, 0, 14, -1.5], ['p', 50, -1.5, 18, 1.5]]),
+      T(18, { w: 9 }),
       T(14, { cp: 1 }),
       T(20, { trou: 1, w: 3.6 }, [['poutre', 10, 10, 1, 0], ['p', 3, 0, 6]]),
       T(36, { w: 9 }, [['bumper', 12, -2.6], ['bumper', 22, 2.6], ['p', 10, 1.5, 2], ['p', 20, -1.5, 2]]),
@@ -117,6 +159,12 @@ export const NIVEAUX = [
       T(28, {}, [['p', 16, 0, 4]]),
       T(32, { turn: -50, rise: 2 }, [['p', 6, -1, 6]]),
       T(28, { cp: 1 }, [['barre', 14, 0, 2.8, 1.7, 0], ['p', 5, 2.4, 2], ['p', 20, -2.4, 2]]),
+      // deux loopings à la suite
+      T(22, { cp: 1, w: 5.5 }, [['p', 6, 0, 4], ['boost', 18, 0]]),
+      T(0, { loop: 8, w: 5.5 }, [['p', 4, 0, 18]]),
+      T(16, { w: 5.5 }, [['p', 3, 0, 4]]),
+      T(0, { loop: 10, w: 5.5 }, [['p', 5, 0, 22]]),
+      T(20, { w: 5.5 }),
       T(14, { cp: 1 }),
       T(12, { trou: 1 }, [['pont', 6, 6, 1.7, 2, 0.9, 0], ['p', 3, 0, 2]]),
       T(12, {}, [['p', 4, 0, 2]]),
@@ -146,6 +194,10 @@ export const NIVEAUX = [
       T(16, { cp: 1 }, [['saut', 13.5, 0]]),
       T(5, { trou: 1 }, [['p', 0, 0, 3, 0, 2.2]]),
       T(28, {}, [['p', 14, 0, 4]]),
+      // le gros tuyau vert
+      T(14, { cp: 1, w: 7 }),
+      T(96, { tunnel: 1, turn: 80, rise: -5, w: 7 }, [['p', 6, 0, 12, 1.5], ['p', 42, 1.5, 16, -1.5]]),
+      T(18, { w: 8 }),
       T(34, { turn: -60 }, [['mob', 12, 0, 2.6, 1.2, 0], ['mob', 24, 0, 2.6, 1.3, 2], ['p', 15, 0, 3]]),
       T(16, { rise: 2 }), T(16, { rise: -2 }, [['p', 2, 0, 5]]),
       T(48, { cp: 1 }, [['roule', 4, 42, -2.2, 8, 0], ['roule', 4, 42, 2.2, 8, 0.5], ['p', 10, 0, 6]]),
@@ -165,6 +217,37 @@ export const NIVEAUX = [
       T(8, { rise: 1.6, rampe: 1 }),
       T(8, { trou: 1, rise: -1.6 }, [['p', 2, 0, 3, 0, 2]]),
       T(36, {}, [['p', 18, 0, 4]]),
+    ],
+  },
+  {
+    nom: 'Les dinosaures', theme: 'dino', look: 'naturel', vite: 1.3, w: 8.5, gravite: 30, grip: 7,
+    troncons: [
+      // on part tout en haut, face au volcan
+      T(36, { w: 10 }, [['p', 16, 0, 5]]),
+      T(56, { turn: 40, rise: -10, w: 10 }, [['p', 8, 0, 9, 2]]),
+      T(56, { turn: -60, rise: -10, w: 10 }, [['p', 6, 1, 9, -2]]),
+      T(40, { turn: 20, rise: -6 }, [['boost', 8, 0], ['p', 14, 0, 6]]),
+      T(34, { cp: 1 }, [['bloc', 10, -2.4, 1.7, 0.7], ['bloc', 22, 2.4, 1.7, 0.7], ['p', 8, 2, 3], ['p', 20, -2, 3]]),
+      T(34, { turn: 30 }, [['mob', 12, 0, 2.6, 1.2, 0], ['mob', 24, 0, 2.6, 1.3, 2], ['p', 15, 0, 3]]),
+      // sous le géant qui marche
+      T(48, { cp: 1, w: 11 }, [['geant', 27], ['pilon', 19, -3.5, 1.5, 1.6, 1.5, 0.25], ['pilon', 19, 3.5, 1.5, 1.6, 1.5, 0.75], ['pilon', 35, -3.5, 1.5, 1.6, 1.5, 0], ['pilon', 35, 3.5, 1.5, 1.6, 1.5, 0.5], ['p', 17, 0, 5], ['p', 38, 0, 3]]),
+      T(24, { cp: 1, w: 5.5 }, [['p', 8, 0, 4], ['boost', 21, 0]]),
+      T(0, { loop: 8.5, w: 5.5 }, [['p', 5, 0, 18]]),
+      T(18, { w: 5.5 }),
+      T(34, { turn: -30, cp: 1, w: 8.5 }, [['p', 6, -1, 7, -1]]),
+      T(50, {}, [['roule', 4, 42, -2.2, 7.5, 0], ['roule', 4, 42, 2.2, 7.5, 0.5], ['p', 10, 0, 7]]),
+      // le canon tire la boule jusqu'à l'entrée du volcan, puis descente en spirale dans la cheminée
+      T(16, { cp: 1, w: 7 }, [['p', 5, 0, 3]]),
+      T(84, { canon: 16, rise: 27, w: 7 }, [['p', 12, 0, 26]]),
+      T(38, { w: 9.5 }, [['p', 14, 0, 6]]),
+      T(48, { cp: 1 }, [['p', 6, 0, 8]]),
+      T(260, { turn: 720, spirale: 1, rise: -27, w: 9 }, [['volcan', 0], ['p', 12, 0, 9, 1.8], ['p', 46, 1.8, 9, -1.5], ['p', 84, -1.5, 9, 1.5], ['p', 126, 1.5, 9, -1.5], ['p', 166, -1.5, 9, 1.5], ['p', 208, 1.5, 12, 0]]),
+      T(112, { cp: 1 }, [['p', 6, 0, 22]]),
+      T(36, { cp: 1 }, [['pend', 11, 1.8, 0], ['pend', 23, 1.9, 1.6], ['p', 14, 0, 3]]),
+      T(34, { turn: -50 }, [['p', 6, -1, 7, -1]]),
+      T(8, { cp: 1 }),
+      T(28, { trou: 1, w: 4 }, [['poutre', 7, 7, 0.8, 0.3], ['poutre', 21, 7, 0.8, -0.4], ['p', 2, 0.3, 5], ['p', 16, -0.4, 5]]),
+      T(40, { cp: 1 }, [['barre', 11, 0, 3, 1.7, 0], ['mob', 22, 0, 2.6, 1.5, 0], ['bloc', 33, 0, 1.6, 0.7], ['p', 15, 0, 2], ['p', 26, 0, 2]]),
     ],
   },
 ];

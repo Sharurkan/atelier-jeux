@@ -10,7 +10,22 @@ const BOSSE = `
     vec3 dx = dFdx(P), dy = dFdy(P), r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
     vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * N - k * g); }`;
 
-function brancher(mat, cle, { sommet = '', couleur = '', relief = '', fin = '', pars = '', uniforms = {} }) {
+// Lave : photos de lave et de roche en fusion (chargées avec le monde dinosaure), entraînées par le courant.
+// p = position en mètres, d = courant en m/s, froid = part de croûte figée. Deux copies décalées se relaient pour couler sans fin.
+export const texLave = { tLave: { value: null }, tBraise: { value: null }, tRoche: { value: null } };
+export const LAVE_GLSL = `uniform sampler2D tLave, tBraise, tRoche;
+  vec3 laveVive(vec2 p, vec2 d, float froid){
+    vec2 w = vec2(bz(p * .22 + tps * .05), bz(p * .22 + 17. - tps * .04)) * 1.6;
+    float a = fract(tps * .11), b = fract(tps * .11 + .5), k = abs(a * 2. - 1.);
+    vec2 A = p + w - d * (a - .5) * 9., B = p + w + 3.7 - d * (b - .5) * 9.;
+    vec3 t = mix(texture2D(tLave, A * .08).rgb, texture2D(tLave, B * .08).rgb, k), br = mix(texture2D(tBraise, A * .13).rgb, texture2D(tBraise, B * .13).rgb, k);
+    float pl = mix(fb(A * .42), fb(B * .42), k) + (froid - .5) * .34, cr = smoothstep(.49, .56, pl);
+    vec3 chaud = t * vec3(1.75, 1.1, .3) + pow(t.r, 3.) * vec3(.75, .3, .01);
+    vec3 croute = texture2D(tRoche, A * .16).rgb * vec3(.5, .4, .37) + br * vec3(2.4, 1.7, .6);
+    return mix(chaud, croute, cr) + vec3(1.1, .32, .04) * smoothstep(.05, .0, abs(pl - .5)) * .7;
+  }`;
+
+function brancher(mat, cle, { sommet = '', couleur = '', relief = '', fin = '', pars = '', pars2 = '', uniforms = {} }) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tps: temps }, uniforms);
     sh.vertexShader = `varying vec3 vP; attribute vec2 su; varying vec2 vSu; uniform float tps;\n${sh.vertexShader}`
@@ -21,7 +36,7 @@ function brancher(mat, cle, { sommet = '', couleur = '', relief = '', fin = '', 
           mP = instanceMatrix * mP;
         #endif
         vP = (modelMatrix * mP).xyz;`);
-    sh.fragmentShader = `varying vec3 vP; varying vec2 vSu; uniform float tps; ${pars} ${BRUIT} ${BOSSE}\n${sh.fragmentShader}`
+    sh.fragmentShader = `varying vec3 vP; varying vec2 vSu; uniform float tps; ${pars} ${BRUIT} ${BOSSE} ${pars2}\n${sh.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>\n float loin = smoothstep(75., 12., length(vViewPosition)); float hB = 0.; ${couleur}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n ${relief}`)
       .replace('#include <opaque_fragment>', `${fin}\n#include <opaque_fragment>`);
@@ -41,7 +56,8 @@ export const matDecor = () => brancher(new THREE.MeshLambertMaterial({ vertexCol
 export const matFin = (lueur = 0) => {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = `attribute vec3 mt; varying vec3 vMt, vL;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vMt = mt; vL = position;');
+    sh.uniforms.tps = temps;
+    sh.vertexShader = `uniform float tps; attribute vec3 mt; varying vec3 vMt, vL;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vMt = mt; vL = position;');
     sh.fragmentShader = `varying vec3 vMt, vL; ${BRUIT} ${BOSSE}\n${sh.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         float loin = smoothstep(60., 10., length(vViewPosition));
@@ -81,20 +97,28 @@ const PISTE = {
     float neige = smoothstep(.5, .72, fb(vSu * .55 + 21.));
     diffuseColor.rgb = mix(diffuseColor.rgb * (.66 + .42 * gr), vec3(.96, .98, 1.), clamp(ray * .5 + ray2 * .35 + neige * .75, 0., 1.) * (.4 + .6 * loin));
     hB = neige * .5 - ray * .3;`,
+  terre: `float gr = fb(vSu * vec2(.9, 1.5)), fin = bz(vSu * 17.), bordM = smoothstep(1.4, 3.6, abs(vSu.y) + 1.5 * fb(vSu * .7 + 3.) - .4);
+    float cail = smoothstep(.72, .84, bz(vSu * 3.1 + 40.)), orn = smoothstep(.5, .1, abs(abs(vSu.y) - 1.1));
+    diffuseColor.rgb *= mix(1., .62 + .5 * gr + .16 * fin, .4 + .6 * loin) * (1. - .14 * orn);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .23) * (.7 + .5 * fin), cail * .75 * loin);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .2, .05) * (.7 + .8 * fin), bordM * .75);
+    hB = gr * .7 + fin * .12 + cail * .5 - orn * .2;`,
   lisse: '',
 };
-const RUGUEUX = { bois: 0.62, beton: 0.85, glace: 0.16, lisse: 0.4 };
+const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, lisse: 0.4 };
 export const matPiste = (matiere, lueur) => brancher(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: RUGUEUX[matiere] }), `piste-${matiere}-${lueur}`, {
   couleur: PISTE[matiere],
   relief: matiere === 'lisse' ? '' : `normal = bosse(normal, -vViewPosition, hB, ${matiere === 'glace' ? '.05' : '.09'} * loin);`,
   fin: lueur ? `outgoingLight += vColor.rgb * ${lueur.toFixed(2)};` : '',
 });
 
-export function matSol(couleur, type, ciel) {
+// percer : [[x1, z1, x2, z2, rayon]] = là où un tube traverse la surface de l'eau
+export function matSol(couleur, type, ciel, percer = []) {
   const mat = new THREE.MeshLambertMaterial({ color: couleur });
-  if (type === 'eau') return brancher(mat, 'eau', {
+  const trous = percer.map(([a, b, c, d, r]) => `{ vec2 A = vec2(${a.toFixed(2)}, ${b.toFixed(2)}), D = vec2(${c.toFixed(2)}, ${d.toFixed(2)}) - A, q = vP.xz - A; float h = clamp(dot(q, D) / dot(D, D), 0., 1.); if (length(q - D * h) < ${r.toFixed(2)}) discard; }`).join('\n');
+  if (type === 'eau') return brancher(mat, `eau${trous}`, {
     pars: 'uniform vec3 cHaut, cBas;', uniforms: { cHaut: ciel.haut, cBas: ciel.bas },
-    couleur: `diffuseColor.rgb *= .42 + .3 * fb(vP.xz * .02);
+    couleur: `${trous} diffuseColor.rgb *= .42 + .3 * fb(vP.xz * .02);
       float ecume = smoothstep(.03, 0., abs(fb(vP.xz * .16 + vec2(tps * .12, 0.)) - fb(vP.xz * .16 + vec2(5., tps * .1)))) * smoothstep(90., 20., vFogDepth);`,
     fin: `vec2 w = vP.xz; float pr = smoothstep(160., 15., vFogDepth), e = .22;
       #define VAGUE(p) (fb((p) * .32 + vec2(tps * .35, tps * .2)) + .45 * bz((p) * 1.5 - vec2(tps * .6, 0.)))
@@ -104,10 +128,21 @@ export function matSol(couleur, type, ciel) {
       vec3 refl = mix(cBas, cHaut, smoothstep(0., .5, R.y)) * .95;
       outgoingLight = mix(outgoingLight, refl, clamp(fr, 0., .82)) + vec3(1., .82, .55) * (pow(ds, 260.) * 2.2 + pow(ds, 28.) * .22) + ecume * .22;`,
   });
-  return brancher(mat, 'terre', {
+  const lave = type === 'lave';
+  return brancher(mat, type, {
+    pars2: lave ? LAVE_GLSL : '', uniforms: lave ? texLave : {},
     couleur: `float a = fb(vP.xz * .045), b = fb(vP.xz * .35 + 9.), f = bz(vP.xz * 3.5) * .6 + bz(vP.xz * 9.) * .4;
       diffuseColor.rgb *= mix(vec3(.72, .8, .7), vec3(1.1, 1.04, .88), smoothstep(.3, .68, a)) * (.76 + .4 * b) * mix(1., .72 + .52 * f, loin);
-      hB = b * 1.4 + f * .16;`,
+      hB = b * 1.4 + f * .16;${lave ? ` float lv = abs(${LAVE.replace(/X/g, 'vP.x').replace(/Z/g, 'vP.z')}) + (b - .5) * .07;
+      diffuseColor.rgb *= mix(.16, 1., smoothstep(.1, .3, lv));` : ''}`,
     relief: 'normal = bosse(normal, -vViewPosition, hB, .5 * loin);',
+    // lave : croûte sombre qui dérive, coeur jaune, halo sur les berges
+    fin: lave ? `float dans = smoothstep(.1, .085, lv), cu = cos(vP.x * .034 + 1.5 * sin(vP.z * .021)), cv = cos(vP.z * .05 + vP.x * .02);
+      vec2 cour = normalize(vec2(-(.0315 * cos(vP.z * .021) * cu + .0175 * cv), .034 * cu + .007 * cv) + 1e-5);
+      if (dans > 0.) outgoingLight = mix(outgoingLight, laveVive(vP.xz, cour * 1.3, smoothstep(.02, .1, lv) * .8), dans);
+      outgoingLight += vec3(.4, .085, .012) * smoothstep(.26, .09, lv) * (1. - dans);` : '',
   });
 }
+// Rivières de lave : même formule dans le shader et pour poser le décor (X, Z = position au sol)
+const LAVE = '(sin(X * .034 + 1.5 * sin(Z * .021)) + .35 * sin(Z * .05 + X * .02))';
+export const lave = new Function('X', 'Z', `const { sin } = Math; return Math.abs${LAVE};`);
