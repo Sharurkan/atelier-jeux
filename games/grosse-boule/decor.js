@@ -7,6 +7,7 @@ import { temps } from './matieres.js';
 import * as TUILE from './tuiles.js';
 import * as BRIQUE from './briques.js';
 import * as CUBE from './cubes.js';
+import * as HEROS from './heros.js';
 
 const BLANC = '#ffffff', NOIR = '#2b2438', TAU = Math.PI * 2;
 const rond = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
@@ -96,6 +97,14 @@ export const PLUS = {
     // au loin : très grands cubes de couleur
     { geo: fab([[boite(17, 17, 17), c.bloc, [0, 8.5, 0], [0, 0.3, 0], 1, FIN.PEINT], [boite(15, 15, 15), c.deco2, [15, 7.5, 5], [0, -0.2, 0], 1, FIN.PEINT], [boite(13, 13, 13), c.fleur, [5, 23.5, 2], [0, 0.6, 0], 1, FIN.PEINT]]), fin: 1, n: 16, r: 24, k: [0.9, 1.5], zone: [120, 200] },
   ],
+  heros: () => [
+    ...[['#1fa3ff', '#ffffff', '#ffb01f'], ['#ff8a1f', '#5a1fb8', '#e8264a'], ['#18b86a', '#ffe14a', '#7a35e0']].map(([a, b, d]) => ({ geo: HEROS.herosVolant(a, b, d), fin: 1, vie: 'vole', n: 9, r: 13, k: [1.6, 2.4], vol: [3, 14], zone: [16, 48], marge: 2 })),
+    ...[['#e8264a', '#ffffff'], ['#12c2a8', '#ffd21f']].map(([a, b]) => ({ geo: HEROS.herosPendu(a, b), fin: 1, vie: 'pendule', n: 10, r: 8, k: [1.5, 2], vol: [-6, 4], zone: [13, 38], marge: 2 })),
+    { geo: HEROS.toileGeante(), clair: 1, n: 18, r: 6, k: [0.8, 1.5], vol: [-8, 8], zone: [13, 45], marge: 2 },
+    { geo: HEROS.dirigeable(), fin: 1, vie: 'derive', n: 7, r: 9, k: [1, 1.5], vol: [16, 34], zone: [30, 90], marge: 4 },
+    { geo: HEROS.faisceau(), mat: HEROS.matFaisceau(), clair: 1, n: 14, r: 3, k: [1, 1.5], zone: [40, 130], marge: 12 },
+    ...['#ff5a4a', '#e9edf7'].map((x) => ({ geo: BRIQUE.auto(x), fin: 1, roule: 1, n: 5, r: 10, k: [1, 1.3], zone: [14, 45], marge: 3 })),
+  ],
   cubes: (c) => [
     { geo: CUBE.arbreCube(c.deco1, c.deco2), fin: 1, n: 46, r: 3.4, k: [1, 1.7], zone: [8, 65], marge: 2 },
     { geo: CUBE.bouleauCube(), fin: 1, n: 26, r: 2.6, k: [1, 1.5], zone: [8, 65], marge: 2 },
@@ -135,7 +144,7 @@ export const PLUS = {
 // Pétales, neige, poussières... : un nuage de points qui entoure toujours la caméra (1 seul dessin)
 const AMBIANCE = {
   jardin: ['#ffb3d1', 0.2, [0.8, -0.7, 0.3]], plage: ['#ffffff', 0.12, [1.2, 0.2, 0]], chantier: ['#ffe9c4', 0.14, [1.5, 0.3, 0.5]],
-  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], briques: ['#ffffff', 0.09, [0.4, 0.3, 0.2]], cubes: ['#fff6c8', 0.11, [0.4, 0.3, 0.2]], aimants: ['#ffffff', 0.1, [0.3, -0.2, 0.2]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
+  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], briques: ['#ffffff', 0.09, [0.4, 0.3, 0.2]], cubes: ['#fff6c8', 0.11, [0.4, 0.3, 0.2]], heros: ['#ffd9a0', 0.1, [0.4, 0.8, 0.2]], aimants: ['#ffffff', 0.1, [0.3, -0.2, 0.2]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
 };
 export function creerAmbiance(theme, rng) {
   const [couleur, taille, d] = AMBIANCE[theme], n = 320, a = new Float32Array(n * 3);
@@ -164,5 +173,6 @@ export const POUTRES = {
   aimants: (c) => fab([[boite(2, 0.3, 2), c.bloc, [0, -0.16, 0]], [boite(0.2, 0.34, 2), BLANC, [-0.9, -0.16, 0]], [boite(0.2, 0.34, 2), BLANC, [0.9, -0.16, 0]]]),
   briques: (c) => BRIQUE.poutreBrique(c),
   cubes: () => CUBE.poutreCube(),
+  heros: (c) => HEROS.poutreToit(c),
   tuyaux: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], ...Array.from({ length: 8 }, (_, i) => [boite(2.02, 0.72, 0.03), '#fff3d6', [0, -0.355, -0.875 + i * 0.25]])]),
 };

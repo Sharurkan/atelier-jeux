@@ -12,6 +12,7 @@ import { CENTRES, creerTunnel, creerFond, planche, cible } from './merveilles.js
 import { matTuile, matLumiere, tours, routeAimantee } from './tuiles.js';
 import { creerMurs, briqueSeule, plotSeul, COULEURS as BRIQUES } from './briques.js';
 import { matCube, creerMine, creerRails, wagonnet, routeFragile, BOIS } from './cubes.js';
+import { creerVille, creerFils, pontDeToile } from './heros.js';
 import { creerMer } from './mer.js';
 import { matDecor, matFin, matHerbe, matPiste, matSol, lave, temps } from './matieres.js';
 
@@ -20,7 +21,7 @@ const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quater
 const p = new THREE.Vector3(), e = new THREE.Vector3(), axe = new THREE.Vector3();
 const PIVOT = 6.1; // hauteur du pivot des marteaux
 
-const MATIERE = { jardin: 'bois', plage: 'bois', chantier: 'beton', banquise: 'glace', espace: 'lisse', tuyaux: 'beton', dino: 'terre', briques: 'briques', cubes: 'cubes' };
+const MATIERE = { jardin: 'bois', plage: 'bois', chantier: 'beton', banquise: 'glace', espace: 'lisse', tuyaux: 'beton', dino: 'terre', briques: 'briques', cubes: 'cubes', heros: 'beton' };
 
 export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const c = couleursDe(look, niveau.theme);
@@ -40,12 +41,12 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
     }
     return mat;
   };
-  const enCubes = niveau.theme === 'cubes';
-  const matObjet = enCubes ? matCube(0.04) : matFin(look.lueur), matOr = enCubes ? matCube(0.3, 8) : matFin(Math.max(0.28, look.lueur)), matDecorFin = enCubes ? matCube(0, 4) : matFin(0);
+  const enCubes = niveau.theme === 'cubes', enVille = niveau.theme === 'heros';
+  const matObjet = enCubes ? matCube(0.04) : matFin(look.lueur), matOr = enCubes ? matCube(0.3, 8) : matFin(Math.max(0.28, look.lueur)), matDecorFin = enCubes ? matCube(0, 4) : matFin(enVille ? 0.3 : 0);
   const matBrille = materiau(Math.max(0.35, look.lueur));
   const matFond = matDecor(), matBrins = matHerbe();
   const magnetique = niveau.theme === 'aimants', enBriques = niveau.theme === 'briques';
-  const matRoute = magnetique ? matTuile(true) : matPiste(look.lueur ? 'lisse' : MATIERE[niveau.theme], look.lueur * 0.5);
+  const matRoute = magnetique ? matTuile(true) : matPiste(look.lueur && !look.matiere ? 'lisse' : MATIERE[niveau.theme], look.lueur * 0.5);
 
   const maille = (geo, mat, ombre = true) => {
     const o = new THREE.Mesh(geo, mat);
@@ -156,7 +157,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const mPieces = instances(formes.piece, matOr, pieces.length, false);
   const mQuilles = instances(formes.quille, matObjet, quilles.length);
 
-  for (const o of piste.boucles) if (o.canon) pose(maille(formes.canon, matObjet), o.s0 + 0.5, 0);
+  for (const o of piste.boucles) if (o.canon && !o.fil) pose(maille(formes.canon, matObjet), o.s0 + 0.5, 0);
 
   // Points de passage et arrivée
   const cps = piste.cps.map((s) => ({ s, pris: false, k: 0, meshes: [-1, 1].map((k) => {
@@ -170,7 +171,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   // Décor : semé autour, jamais trop près de la piste
   let bas = Infinity;
   for (let i = 0; i < piste.n; i++) if (!piste.sous[i]) bas = Math.min(bas, piste.Y[i]);
-  const ySol = bas - 9;
+  const ySol = bas - (enVille ? 30 : 9);
   // Collines : plat près de la piste, de plus en plus de relief au loin
   const volcanique = niveau.theme === 'dino';
   const eau = ['plage', 'banquise'].includes(niveau.theme), XZ = [piste.X, piste.Z].map((t) => { let a = Infinity, b = -Infinity; for (let i = 0; i < piste.n; i++) { a = Math.min(a, t[i]); b = Math.max(b, t[i]); } return [(a + b) / 2, b - a]; });
@@ -178,7 +179,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const [[cx, dx], [cz, dz]] = XZ;
   const onde = (x, z) => Math.sin(x * 0.043 + 1.3) * Math.cos(z * 0.037) + 0.5 * Math.sin(x * 0.09 - z * 0.071) + 0.25 * Math.cos(x * 0.17 + z * 0.15);
   function relief(x, z) {
-    if (eau || magnetique || enBriques || enCubes || !c.sol) return 0;
+    if (eau || magnetique || enBriques || enCubes || enVille || !c.sol) return 0;
     let d = Infinity;
     for (let i = 0; i < piste.n; i += 14) d = Math.min(d, (piste.X[i] - x) ** 2 + (piste.Z[i] - z) ** 2);
     const k = Math.min(1, Math.max(0, (Math.sqrt(d) - 12) / 80));
@@ -269,8 +270,19 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   // Objet qui bouge : sa matière habituelle, plus un mouvement
   const vivante = (nom, geo, genre) => {
     geo.computeBoundingBox();
-    return animer(enCubes ? matCube(genre === 'clair' ? 0.35 : 0, 4) : genre === 'fin' ? matFin(0) : genre === 'clair' ? materiau(Math.max(0.35, look.lueur)) : matDecor(), nom, geo.boundingBox.max.y);
+    return animer(enCubes ? matCube(genre === 'clair' ? 0.35 : 0, 4) : genre === 'fin' ? matFin(enVille ? 0.3 : 0) : genre === 'clair' ? materiau(Math.max(0.35, look.lueur)) : matDecor(), nom, geo.boundingBox.max.y);
   };
+  // pas de pilier dans un trou, un looping, ni à travers une route qui passe dessous
+  const passe = (s) => {
+    piste.pos(s, 0, 0, p);
+    for (let i = 0; i < piste.n; i += 4) if (piste.Y[i] < p.y - 3 && Math.hypot(piste.X[i] - p.x, piste.Z[i] - p.z) < 8.5) return false;
+    return true;
+  };
+  const ville = enVille ? creerVille({ piste, ySol, rng: createRng(91), passe }) : null;
+  const fils = piste.boucles.some((o) => o.fil) ? creerFils({ piste, mat: matDecorFin }) : null;
+  if (ville) groupe.add(ville.mesh);
+  if (fils) groupe.add(fils.groupe);
+  for (const z of piste.toiles) maille(pontDeToile(piste, z), matBrille, false);
   const aVue = Math.atan2(piste.Z[piste.n - 1] - piste.Z[0], piste.X[piste.n - 1] - piste.X[0]);
   const matDecorTuile = magnetique && matTuile(), matLueur = magnetique && matLumiere(ySol);
   const teinte = new THREE.Color(), proches = [], camions = [];
@@ -288,6 +300,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
       for (const l of piste.boucles) for (const c of [-9, -18, -27]) if ((espace || (!vol && zone[1] < 80.5)) && Math.hypot(l.x + l.cos * c - l.sin * 6 - p.x, l.z + l.sin * c + l.cos * 6 - p.z) < rayon * ech + (espace ? 19 : 11)) libre = !espace && !plat && rayon * ech < 2 && c === -9 && libre;
       if ((!vol || centres.length) && !horsVolcan(p.x, p.z, rayon * ech)) libre = false;
       if (faune?.places && !vol && rayon * ech > 1.3) for (const [x, z, r] of faune.places) if (Math.hypot(x - p.x, z - p.z) < r + rayon * ech) libre = false;
+      if (ville?.occupe(p.x, p.z, roule ? 1 : rayon * ech, vol ? p.y - 6 : ySol)) libre = false;
       // rien de grand devant la caméra de la vue de loin
       if (niveau.vue && rayon * ech > 5 && (p.x - cx) * Math.cos(aVue) + (p.z - cz) * Math.sin(aVue) > dx * 0.42) libre = false;
       if (!libre || (volcanique && !vol && zone[1] < 80 && lave(p.x, p.z) < 0.17 + rayon * ech * 0.02)) continue;
@@ -316,13 +329,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   // Piliers sous la piste
   if (c.sol) {
     const L = [];
-    // pas de pilier dans un trou, un looping, ni à travers une route qui passe dessous
-    const passe = (s) => {
-      piste.pos(s, 0, 0, p);
-      for (let i = 0; i < piste.n; i += 4) if (piste.Y[i] < p.y - 3 && Math.hypot(piste.X[i] - p.x, piste.Z[i] - p.z) < 8.5) return false;
-      return true;
-    };
-    for (let s = 4; s < piste.total; s += 13) if (!piste.boucleA(s) && !piste.tunnelA(s) && !piste.aimantA(s) && !piste.wagonA(s) && !piste.fragileA(s) && !(sVolcan && s > sVolcan.s0 - 70 && s < sVolcan.s1 + 96) && !piste.trous.some(([a, b]) => s > a - 1 && s < b + 1) && passe(s)) L.push(s);
+    if (!enVille) for (let s = 4; s < piste.total; s += 13) if (!piste.boucleA(s) && !piste.tunnelA(s) && !piste.aimantA(s) && !piste.wagonA(s) && !piste.fragileA(s) && !(sVolcan && s > sVolcan.s0 - 70 && s < sVolcan.s1 + 96) && !piste.trous.some(([a, b]) => s > a - 1 && s < b + 1) && passe(s)) L.push(s);
     if (magnetique) {
       const geo = tours(piste, L, ySol);
       maille(geo, matDecorTuile, false).renderOrder = 3;
@@ -345,14 +352,14 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
     }));
   }
   if (c.sol) {
-    const geo = eau ? new THREE.CircleGeometry(Math.max(460, Math.hypot(dx, dz) / 2 + 250), 40) : new THREE.PlaneGeometry(dx + (magnetique ? 1500 : 500), dz + (magnetique ? 1500 : 500), ...(magnetique || enBriques || enCubes ? [1, 1] : [Math.round((dx + 500) / 6), Math.round((dz + 500) / 6)]));
+    const geo = eau ? new THREE.CircleGeometry(Math.max(460, Math.hypot(dx, dz) / 2 + 250), 40) : new THREE.PlaneGeometry(dx + (magnetique ? 1500 : 500), dz + (magnetique ? 1500 : 500), ...(magnetique || enBriques || enCubes || enVille ? [1, 1] : [Math.round((dx + 500) / 6), Math.round((dz + 500) / 6)]));
     geo.rotateX(-Math.PI / 2);
     if (!eau) {
       const P = geo.attributes.position;
       for (let i = 0; i < P.count; i++) P.setY(i, relief(P.getX(i) + cx, P.getZ(i) + cz));
       geo.computeVertexNormals();
     }
-    const sol = new THREE.Mesh(geo, matSol(c.sol, eau ? 'eau' : volcanique ? 'lave' : magnetique ? 'parquet' : enBriques ? 'plaque' : enCubes ? 'pixels' : 'terre', ciel, percer));
+    const sol = new THREE.Mesh(geo, matSol(c.sol, eau ? 'eau' : volcanique ? 'lave' : magnetique ? 'parquet' : enBriques ? 'plaque' : enCubes ? 'pixels' : enVille ? 'ville' : 'terre', ciel, percer));
     sol.position.set(cx, ySol, cz);
     sol.receiveShadow = true;
     groupe.add(sol);
@@ -451,10 +458,11 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
     for (const o of ponts) bouge(o, t);
   }
 
-  function dessine(t, joueur) {
+  function dessine(t, joueur, boulePos) {
     temps.value = t;
     if (enBriques) dessineBriques(joueur);
     fragile?.dessine(t);
+    fils?.dessine(t, joueur, boulePos);
     for (const { s0, s1, mesh } of wagons) {
       // il attend la boule, l'emporte, puis s'arrête au bout
       const s = Math.min(s1 - 3, Math.max(s0 + 5, joueur)), roule = s === joueur;

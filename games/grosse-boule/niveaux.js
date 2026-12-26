@@ -4,7 +4,8 @@
 //   chantier = grande descente de l'immeuble et planches à renverser ;
 //   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan ;
 //   aimants = construction vue de loin, route de tuiles qui s'assemble devant la boule ;
-//   briques = escaliers géants et murs à casser ; cubes = wagonnet dans la mine et routes qui s'effondrent.
+//   briques = escaliers géants et murs à casser ; cubes = wagonnet dans la mine et routes qui s'effondrent ;
+//   super-héros = balancier au bout d'un fil et ponts de toile.
 //
 // T(longueur, options, objets)
 //   options : turn (degrés, + = droite), rise (dénivelé), w (largeur), cp (point de passage),
@@ -12,6 +13,7 @@
 //             canon (hauteur du vol) : la boule est tirée jusqu'au tronçon suivant, `rise` plus haut
 //             centre (dans une spirale : arbre), tunnel (verre, glace ou tuyau selon le monde), sous (passe sous l'eau)
 //             aimant (les tuiles s'assemblent devant la boule)
+//             canon négatif + fil : balancier, la boule pendue à un fil descend puis remonte ; toile (pont où elle rebondit)
 //             wagon (la boule voyage en wagonnet, à mettre dans un tunnel), fragile (route qui tombe derrière la boule)
 //             marches (nombre de marches d'un escalier, monde des briques)
 //             trou (vide, couvert par un pont en mode barrières), rampe (tremplin)
@@ -337,6 +339,37 @@ export const NIVEAUX = [
       T(18, { cp: 1 }, [['boost', 10, 0]]),
       T(64, { fragile: 1, w: 7 }, [['p', 4, 0, 6], ['boost', 24, 0], ['p', 32, 0, 6, 1.5], ['boost', 50, 0]]),
       T(16, {}, [['p', 4, 0, 3]]),
+    ],
+  },
+  {
+    // Ville des super-héros, la nuit : de toit en toit au bout d'un fil de toile, et ponts de toile qui font rebondir
+    nom: 'Les super-héros', theme: 'heros', look: 'heros', w: 8, gravite: 30, grip: 7,
+    troncons: [
+      T(30, {}, [['p', 14, 0, 5]]),
+      T(36, { turn: 40 }, [['bloc', 14, -2.4, 1, 1], ['bloc', 26, 2.4, 1, 1], ['p', 10, 1, 3], ['p', 22, -1, 3]]),
+      T(18, { cp: 1 }, [['p', 4, 0, 4]]),
+      // premier balancier
+      T(46, { canon: -7, fil: 1, rise: -3 }, [['p', 3, 0, 17]]),
+      T(30, { cp: 1 }, [['mob', 18, 0, 2.4, 1.3, 0], ['p', 6, 0, 3]]),
+      T(40, { toile: 1, w: 9 }, [['p', 3, 0, 15, 0, 1]]),
+      T(38, { turn: -60, cp: 1 }, [['p', 8, -1, 9, -1]]),
+      T(48, { cp: 1 }, [['roule', 6, 40, -2, 7, 0], ['roule', 6, 40, 2, 7, 0.5], ['p', 12, 0, 8]]),
+      T(14, { cp: 1 }, [['saut', 11.5, 0]]),
+      T(11, { trou: 1, rise: -2 }, [['p', 1, 0, 4, 0, 2.6]]),
+      T(28, {}, [['bloc', 18, 0, 1.4, 1], ['p', 12, 2.6, 5, 2.6]]),
+      T(52, { canon: -9, fil: 1, rise: -5 }, [['p', 3, 0, 19]]),
+      T(24, { cp: 1 }),
+      T(56, { toile: 1, w: 9, turn: 60 }, [['p', 3, 0, 22, 0, 1]]),
+      T(44, { cp: 1 }, [['mob', 10, -1.6, 1.4, 1.6, 0], ['mob', 21, 1.6, 1.4, 1.6, 1], ['mob', 33, 0, 2.4, 1.4, 2], ['p', 14, 1, 3], ['p', 25, -1, 3]]),
+      T(36, { turn: -50, w: 5 }, [['p', 6, -0.5, 10, -0.5]]),
+      // le grand final : trois balanciers à la suite
+      T(18, { cp: 1 }, [['p', 4, 0, 4]]),
+      T(46, { canon: -7, fil: 1, rise: -3 }, [['p', 3, 0, 17]]),
+      T(15, { cp: 1 }),
+      T(50, { canon: -9, fil: 1, rise: -4 }, [['p', 3, 0, 18]]),
+      T(15, { cp: 1 }),
+      T(56, { canon: -11, fil: 1, rise: -5 }, [['p', 3, 0, 21]]),
+      T(24, { cp: 1 }, [['p', 8, 0, 4]]),
     ],
   },
 ];

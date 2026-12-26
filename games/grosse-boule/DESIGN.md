@@ -34,11 +34,12 @@ Une grande surprise par monde, jamais la même recette partout (demande de Bryan
 | 8 | Les aimants | tuile | vue de loin de toute la construction au départ ; route de tuiles magnétiques qui s'assemble devant la boule | tube transparent, cubes, aimants à yeux, plots, barre tournante |
 | 9 | Les briques | brique | escaliers géants et murs de briques à casser, un très grand mur à la fin | voitures en face, robots, pilons, poutres, tremplin |
 | 10 | Les cubes | cube | promenade en wagonnet dans une mine à cristaux, routes qui s'effondrent derrière la boule | gelées sauteuses, blocs de minerai, cubes de pierre qui roulent, poutres |
+| 11 | Les super-héros | heros | balancier au bout d'un fil de toile, d'un toit à l'autre ; ponts de toile qui font rebondir ; boule rouge et bleue | robots du vilain, climatisations, boules à yeux rouges, tremplin en toile |
 
 Le niveau 6 est un clin d'œil aux jeux de plateforme : formes à nous, aucun personnage, logo ni musique existants.
 
 ## Fichiers
-`main.js` (physique, règles, écrans), `niveaux.js` (parcours), `piste.js` (courbe et maillage), `objets.js` (formes), `monde.js` (assemblage), `looks.js` (palettes et styles), `lumiere.js` (soleil, ciel, brume, reflets, ombres), `matieres.js` (bois, béton, glace, herbe, eau, matières des objets), `modeles.js` (modèles détaillés), `decor.js` (décor autour), `merveilles.js` (arbre géant, immeuble, tunnels, fond marin, planche, cible), `cubes.js` (blocs en gros pixels, mine, wagonnet, route qui s'effondre), `briques.js` (briques à plots, bonshommes, murs à casser), `tuiles.js` (tuiles transparentes, lumière colorée au sol, tours, route qui s'assemble), `volcan.js`, `faune.js` (animaux animés, arbres du monde dino), `dinos.js` (décor dino), `mer.js` (baleines, orques, tortues qui sautent), `vivant.js` (mouvement des décors : vent, vagues, vols), `pilote.js` (pilote automatique : démo du menu et tests).
+`main.js` (physique, règles, écrans), `niveaux.js` (parcours), `piste.js` (courbe et maillage), `objets.js` (formes), `monde.js` (assemblage), `looks.js` (palettes et styles), `lumiere.js` (soleil, ciel, brume, reflets, ombres), `matieres.js` (bois, béton, glace, herbe, eau, matières des objets), `modeles.js` (modèles détaillés), `decor.js` (décor autour), `merveilles.js` (arbre géant, immeuble, tunnels, fond marin, planche, cible), `heros.js` (ville, toiles, héros, balancier, dessin de la boule), `cubes.js` (blocs en gros pixels, mine, wagonnet, route qui s'effondre), `briques.js` (briques à plots, bonshommes, murs à casser), `tuiles.js` (tuiles transparentes, lumière colorée au sol, tours, route qui s'assemble), `volcan.js`, `faune.js` (animaux animés, arbres du monde dino), `dinos.js` (décor dino), `mer.js` (baleines, orques, tortues qui sautent), `vivant.js` (mouvement des décors : vent, vagues, vols), `pilote.js` (pilote automatique : démo du menu et tests).
 Tests : `--query "niv=3&barrieres=1&pilote=1"`.
 
 ## Direction artistique
@@ -60,7 +61,6 @@ Tests : `--query "niv=3&barrieres=1&pilote=1"`.
 
 ## Prochains mondes (idées de Bryan, dans l'ordre)
 Chacun à part, avec sa propre surprise. Formes à nous : aucun logo, marque ni personnage existant.
-- 11 : ville des super-héros, la nuit (de toit en toit, toiles qui font rebondir, héros inventés qui volent et se balancent ; boule rouge et bleue avec des lignes en toile, dans ce monde seulement)
 - 12 : concert géant la nuit (route qui s'allume en rythme, néons, bâtons lumineux, chanteuses et petits démons inventés)
 
 ## Hors périmètre (v1)
@@ -96,3 +96,4 @@ Animaux, textures de lave et de roche, arbres : voir `assets/CREDITS.txt`. Charg
 | 26/12/2026 | Bryan | Un monde en tuiles magnétiques transparentes, avec la construction vue de loin au début | fait (niveau 8) |
 | 26/12/2026 | Bryan | Un monde en briques à plots | fait (niveau 9) |
 | 26/12/2026 | Bryan | Un monde tout en cubes | fait (niveau 10) |
+| 26/12/2026 | Bryan | Un monde super-héros, boule rouge et bleue avec des fils de toile | fait (niveau 11) |

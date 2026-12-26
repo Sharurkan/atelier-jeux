@@ -17,7 +17,7 @@ export function creerPiste(niveau, barrieres) {
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
   const H = new Float32Array(n), K = new Float32Array(n), W0 = new Float32Array(n), W = new Float32Array(n);
   const trou = new Uint8Array(n);
-  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], aimants = [], marches = [], wagons = [], fragiles = [], sous = new Uint8Array(n);
+  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], aimants = [], marches = [], wagons = [], fragiles = [], toiles = [], sous = new Uint8Array(n);
   let i = 0, s0 = 0, y0 = 0, x = 0, z = 0, h = 0, ligne = 0;
   for (const t of troncons) {
     const len = longueur(t);
@@ -26,6 +26,7 @@ export function creerPiste(niveau, barrieres) {
     if (t.tunnel) { const d = tunnels.at(-1); if (d && d.s1 === s0) d.s1 += len; else tunnels.push({ s0, s1: s0 + len, sous: !!t.sous }); }
     if (t.marches) marches.push([s0, s0 + len]);
     if (t.wagon) { const d = wagons.at(-1); if (d && d[1] === s0) d[1] += len; else wagons.push([s0, s0 + len]); }
+    if (t.toile) toiles.push([s0, s0 + len]);
     if (t.fragile) fragiles.push([s0, s0 + len]);
     if (t.aimant) aimants.push([s0, s0 + len]);
     const m = Math.round(len / DS);
@@ -36,7 +37,7 @@ export function creerPiste(niveau, barrieres) {
     for (const o of t.objs) objets.push([o[0], s0 + o[1], ...o.slice(2)]);
     if (t.canon) {
       // Vol en canon : pas de route ; la boule monte de `rise` en suivant une courbe (arc = hauteur en plus au milieu)
-      boucles.push({ canon: 1, s0, s1: s0 + len, arc: t.canon, x, y: y0, z, cos: Math.cos(h), sin: Math.sin(h) });
+      boucles.push({ canon: 1, s0, s1: s0 + len, arc: t.canon, fil: t.fil, x, y: y0, z, cos: Math.cos(h), sin: Math.sin(h) });
     }
     if (t.loop) {
       // Looping : pour la physique c'est une ligne droite plate ; seule la mise en place dans le monde s'enroule
@@ -82,7 +83,8 @@ export function creerPiste(niveau, barrieres) {
   const boucleA = (s) => { for (const o of boucles) if (s >= o.s0 && s < o.s1) return o; return null; };
   const piste = {
     total, ligne, objets, cps, trous, boucles, boucleA, n, X, Y, Z,
-    spirales, tunnels, aimants, wagons, fragiles, sous,
+    spirales, tunnels, aimants, wagons, fragiles, toiles, sous,
+    toileA: (s) => toiles.some(([a, b]) => s >= a && s < b),
     wagonA: (s) => { for (const o of wagons) if (s >= o[0] && s < o[1]) return o; return null; },
     fragileA: (s) => fragiles.some(([a, b]) => s >= a && s < b),
     marcheA: (s) => marches.some(([a, b]) => s >= a - DS && s < b),
@@ -176,7 +178,7 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
       for (const k of [-1, 1]) sol.q(v(s, k * a, 0.02), v(s, k * a, -0.3), v(s1, k * b, -0.3), v(s1, k * b, 0.02), TEINTES[(Math.floor(s / 2) + (k > 0 ? 9 : 0)) % 8], u0);
     }
     // 1 colonne si la couleur ne change pas en largeur, 4 pour le damier
-    if (!tuile && !piste.fragileA(s) && !(motif === 'briques' && piste.marcheA(s))) {
+    if (!tuile && !piste.fragileA(s) && !piste.toileA(s) && !(motif === 'briques' && piste.marcheA(s))) {
     const bornes = (motif === 'damier' || motif === 'cubes') && !pont ? [1, 3, 5, 7, 9] : [1, 9];
     const L = (k, f) => (k === 9 ? (f ? b - e : a - e) : f ? ub(k) : ua(k));
     for (let k = 0; k < bornes.length - 1; k++) {
@@ -188,7 +190,7 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
     sol.q(v(s, a, 0), v(s, a, -EP), v(s1, b, -EP), v(s1, b, 0), couleurs.cote);
     sol.q(v(s1, -b, 0), v(s1, -b, -EP), v(s, -a, -EP), v(s, -a, 0), couleurs.cote);
     sol.q(v(s, -a, -EP), v(s1, -b, -EP), v(s1, b, -EP), v(s, a, -EP), couleurs.cote, [s, 0, s1, 0, s1, 0, s, 0]);
-    if (s === 0 || piste.estTrou(s - DS) || piste.boucleA(s - DS)?.canon || piste.wagonA(s - DS) || piste.fragileA(s - DS)) sol.q(v(s, -a, 0), v(s, -a, -EP), v(s, a, -EP), v(s, a, 0), couleurs.cote);
+    if (s === 0 || piste.estTrou(s - DS) || piste.boucleA(s - DS)?.canon || piste.wagonA(s - DS) || piste.fragileA(s - DS) || piste.toileA(s - DS)) sol.q(v(s, -a, 0), v(s, -a, -EP), v(s, a, -EP), v(s, a, 0), couleurs.cote);
     }
     if (barrieres) {
       const hex = Math.floor(s / 2) % 2 ? couleurs.bar1 : couleurs.bar2, HB = 0.75, l = 0.3;

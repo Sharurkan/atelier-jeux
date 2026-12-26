@@ -1,5 +1,6 @@
 // Roule ma boule : une boule, une piste, des obstacles, dix quilles à l'arrivée.
 // La physique se fait dans le repère de la piste : s = distance, u = écart au centre, y = hauteur.
+import { dessinerToile } from './heros.js';
 import { rng, startGame, input, isTouch, juice, sfx, tone, params, applyPalette, store, damp, clamp, createUI } from '@kit/index.js';
 import { THREE, createThree, createParticles3D } from '@kit/three.js';
 import '@kit/ui.css';
@@ -48,8 +49,10 @@ reglerOmbres(three.sun);
 const ciel = creerCiel(scene, renderer);
 
 // La boule : rayures et étoiles, pour bien la voir rouler
-function textureBoule([a, b, c]) {
+function textureBoule([a, b, c], toile) {
   const cv = Object.assign(document.createElement('canvas'), { width: 512, height: 256 }), x = cv.getContext('2d');
+  if (toile) dessinerToile(x, 512, 256);
+  else {
   x.fillStyle = a; x.fillRect(0, 0, 512, 256);
   x.fillStyle = b; x.fillRect(0, 104, 512, 48);
   x.fillStyle = c; x.fillRect(0, 116, 512, 24);
@@ -58,6 +61,7 @@ function textureBoule([a, b, c]) {
     x.beginPath();
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 11 : 25, t = (i * Math.PI) / 5 - Math.PI / 2; x.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); }
     x.fill();
+  }
   }
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -71,7 +75,7 @@ const boules = {};
 function habiller(cle) {
   const L = LOOKS[cle];
   if (!boules[cle]) {
-    const map = textureBoule(L.boule);
+    const map = textureBoule(L.boule, L.toile);
     boules[cle] = {
       geo: L.plat ? new THREE.IcosahedronGeometry(R, 3) : new THREE.SphereGeometry(R, 32, 22),
       mat: new THREE.MeshStandardMaterial({ map, roughness: L.plat ? 0.9 : 0.22, flatShading: L.plat, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 + L.lueur * 0.4 }),
@@ -142,7 +146,7 @@ const DANS = { mine: 'Dans la mine !', bille: 'Dans le tube !', verre: 'Sous la 
 const suivantDemo = (i) => { const k = i % NIVEAUX.length; return faunePrete(NIVEAUX[k].theme) ? k : 0; };
 
 function placer(s) {
-  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0, wagon: 0 });
+  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0, wagon: 0, toile: 0 });
   Object.assign(cam, { s, u: 0, y: monde.piste.y(s) });
   manche.x0 = input.pointer.x;
   manche.y0 = input.pointer.y;
@@ -544,7 +548,13 @@ function update(dt) {
   if (b.sol) b.vu -= kap * b.vs * b.vs * TUNING.derive * dt * (aide ? 0.6 : 1) * (N.grip < 3 ? 0.6 : 1);
   // Looping : la boule y passe toute seule, toujours assez vite et bien au milieu
   const boucle = P.boucleA(b.s);
-  if (boucle?.canon && b.tombe <= 0) {
+  if (boucle?.fil && b.tombe <= 0) {
+    // Balancier : pendue au fil, la boule descend vite, remonte en ralentissant
+    const f = (b.s - boucle.s0) / (boucle.s1 - boucle.s0);
+    b.u = damp(b.u, 0, 8, dt); b.vu = 0; b.boost = 0;
+    if (b.boucle !== boucle) { b.boucle = boucle; b.sol = true; b.y = P.y(b.s) + R; dire('Accroche-toi !', 1.2); son(() => { tone({ noise: true, freq: 2600, to: 700, dur: 0.18, vol: 0.25 }); tone({ type: 'sine', freq: 260, to: 620, dur: 1, vol: 0.18, delay: 0.1 }); tone({ type: 'sine', freq: 620, to: 300, dur: 0.9, vol: 0.14, delay: 1.1 }); }); gerbe(14, ['#ffffff'], [2, 5], 3); }
+    b.vs = damp(b.vs, 14 + 13 * Math.sin(Math.PI * f), 6, dt);
+  } else if (boucle?.canon && b.tombe <= 0) {
     // Canon : la boule se cale au fond, attend, et BOUM
     b.u = damp(b.u, 0, 10, dt); b.vu = 0;
     if (b.boucle !== boucle) { b.boucle = boucle; b.canonT = 0.7; b.sol = true; b.y = P.y(b.s) + R; son(() => tone({ type: 'square', freq: 120, to: 420, dur: 0.65, vol: 0.1 })); }
@@ -609,6 +619,14 @@ function update(dt) {
 
   // Hauteur : coller au sol, décoller sur les tremplins, retomber
   const ySol = b.tombe > 0 ? -Infinity : solSous(b.s, b.u);
+  // Pont de toile : la boule y rebondit sans arrêt
+  if (b.sol && !boucle && P.toileA(b.s)) {
+    if (!b.toile) dire('Boing ! Boing !', 1.2);
+    b.toile = 1; b.sol = false; b.vy = 10;
+    juice.punch(game, 'squash', 0.4);
+    son(() => tone({ type: 'sine', freq: 190, to: 520, dur: 0.22, vol: 0.4 }));
+    gerbe(8, ['#ffffff', '#ff3148'], [2, 4], 2);
+  } else if (b.sol) b.toile = 0;
   if (assis) {
     b.sol = true; b.vy = b.vyPrec = 0;
     b.y = ySol + R + 1.05 * Math.min(1, b.wagon / 0.25) + 1.3 * Math.sin(Math.PI * Math.min(1, b.wagon / 0.4));
@@ -741,7 +759,7 @@ function render() {
   P.pos(b.s, b.u, b.y - P.y(b.s), socle.position);
   const q = game.squash;
   socle.scale.set(1 + (1 - q) * 0.5, q, 1 + (1 - q) * 0.5);
-  monde.dessine(game.t, b.s);
+  monde.dessine(game.t, b.s, socle.position);
 
   const recul = TUNING.camRecul * (portrait ? 1.2 : 1);
   P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position, true).y = cam.y + P.arc(cam.s) * 0.9 + TUNING.camHaut * (portrait ? 1.15 : 1);

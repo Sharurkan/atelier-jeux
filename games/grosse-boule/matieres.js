@@ -144,6 +144,18 @@ export function matSol(couleur, type, ciel, percer = []) {
       float net = smoothstep(170., 25., length(vViewPosition));
       diffuseColor.rgb *= (.8 + .26 * hz(id)) * mix(1., .74 + .4 * gr + .16 * fil, net) * mix(1., .5 + .5 * smoothstep(.0, .09, jt), net); hB = 0.;`,
   });
+  // rues de la ville : un pâté de maisons tous les 26 m, phares blancs et feux rouges qui circulent
+  if (type === 'ville') return brancher(new THREE.MeshLambertMaterial({ color: couleur }), 'ville', {
+    couleur: 'vec2 q = vP.xz / 26., r = (abs(fract(q + .5) - .5)) * 26.; float rue = 1. - smoothstep(3., 3.4, min(r.x, r.y)); diffuseColor.rgb *= mix(1.5, .8, rue);',
+    fin: `vec3 lu = vec3(0.);
+      for (int i = 0; i < 2; i++) {
+        float tr = (i == 0 ? vP.x : vP.z), lg = (i == 0 ? vP.z : vP.x), n = floor(tr / 26. + .5), d = tr - n * 26., k = step(0., d) * 2. - 1.;
+        float p = lg / 9. - tps * k * (.9 + .5 * hz(vec2(n, k + 5.))), f = fract(p) - .5, la = smoothstep(1.3, .3, abs(abs(d) - 1.6));
+        lu += la * step(.35, hz(vec2(floor(p), n * 3. + k))) * smoothstep(.22, .0, abs(f)) * (k > 0. ? vec3(1., .88, .62) : vec3(1., .12, .1)) * 1.3;
+        lu += vec3(.75, .5, .4) * .1 * smoothstep(5.5, 2.5, abs(d));
+      }
+      outgoingLight += lu;`,
+  });
   // herbe en gros pixels, plate, par blocs de 2 m
   if (type === 'pixels') return brancher(new THREE.MeshLambertMaterial({ color: couleur }), 'pixels', {
     couleur: `float net = smoothstep(130., 25., length(vViewPosition)); vec2 bl = floor(vP.xz / 2.), px = floor(vP.xz * 2.5);

@@ -24,6 +24,11 @@ const MOUVEMENTS = {
   culbute: 'mat3 r = rX(t * .23 + ph) * rY(t * .31 + ph); P = r * P; N = r * N; P.y += sin(t * .4 + ph) * .6;',
   // fusée : en rond, nez en avant
   fusee: 'float a = t * .45 + ph; mat3 r = rY(a + 1.5708) * rX(1.4) * rY(t * 1.5); P = r * P; N = r * N; P += vec3(sin(a) * 8., sin(a * 2.) * 1.4, cos(a) * 8.);',
+  // héros en vol : grand rond, couché en avant, cape au vent
+  vole: 'if (P.z < -.2) P.z += sin(t * 9. - P.y * 3. + ph) * .14 * (2. - P.y); float a = t * .55 + ph; mat3 r = rY(a + 1.5708) * rZ(-.3) * rX(1.25); P = r * P; N = r * N; P += vec3(sin(a) * 11., sin(a * 2. + ph) * 2.2, cos(a) * 11.);',
+  // héros pendu à son fil : balancier
+  pendule: 'mat3 r = rY(ph) * rX(.75 * sin(t * 1.25 + ph)); P.y -= H; P = r * P; N = r * N; P.y += H;',
+  phare: 'mat3 r = rZ(.42 * sin(t * .3 + ph)) * rX(.3 * cos(t * .23 + ph)); P = r * P;',
   // grue à tour : elle pivote sur son socle, la charge se balance au bout du câble
   grue: 'if (P.y < 11.7 && P.x > 6.) { P.x += sin(t * 1.5 + ph) * .1 * (11.7 - P.y); P.z += cos(t * 1.2 + ph) * .1 * (11.7 - P.y); } mat3 r = rY(1.6 * sin(t * .22 + ph)); P = r * P; N = r * N;',
   // trois manchots qui se dandinent et sautillent, chacun son tour

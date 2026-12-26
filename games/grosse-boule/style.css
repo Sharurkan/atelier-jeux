@@ -21,7 +21,9 @@
 .rmb .suite button { background: #fff; padding: 13px 28px; font-size: 21px; }
 .rmb .suite .fort { background: var(--secondary); }
 @media (max-width: 640px) {
-  .rmb .niveaux button { width: calc(50% - 6px); }
+  .rmb .niveaux { gap: 8px; }
+  .rmb .niveaux button { width: calc(33.33% - 6px); padding: 10px 2px; font-size: 13px; }
+  .rmb .niveaux b { font-size: 32px; }
   .rmb .modes button { min-width: 0; flex: 1; padding: 10px 8px; }
 }
 .hud .jauge { position: relative; flex: 1; max-width: 340px; height: 16px; margin-top: 7px; border-radius: 9px; background: #0005; border: 2px solid #fff; }
