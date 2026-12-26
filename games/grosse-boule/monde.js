@@ -2,20 +2,25 @@
 import { createRng } from '@kit/index.js';
 import { THREE } from '@kit/three.js';
 import { creerPiste, maillagePiste } from './piste.js';
-import { creerFormes, creerDecor } from './objets.js';
+import { creerFormes, creerDecor, fab, cyl } from './objets.js';
 import { couleursDe } from './looks.js';
+import { PLUS, POUTRES, creerAmbiance } from './decor.js';
+import { matDecor, matFin, matHerbe, matPiste, matSol, temps } from './matieres.js';
 
 const UP = new THREE.Vector3(0, 1, 0), AXE_Z = new THREE.Vector3(0, 0, 1);
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 const p = new THREE.Vector3(), e = new THREE.Vector3(), axe = new THREE.Vector3();
 const PIVOT = 6.1; // hauteur du pivot des marteaux
 
-export function creerMonde(scene, look, niveau, barrieres) {
+const MATIERE = { jardin: 'bois', plage: 'bois', chantier: 'beton', banquise: 'glace', espace: 'lisse', tuyaux: 'beton' };
+
+export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const c = couleursDe(look, niveau.theme);
   const piste = creerPiste(niveau, barrieres);
   const groupe = new THREE.Group();
   scene.add(groupe);
   const formes = creerFormes(niveau.theme, c);
+  formes.poutre = POUTRES[niveau.theme](c);
 
   const materiau = (lueur, rugosite = look.rugosite) => {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosite, flatShading: look.plat });
@@ -27,10 +32,10 @@ export function creerMonde(scene, look, niveau, barrieres) {
     }
     return mat;
   };
-  const matObjet = materiau(look.lueur);
+  const matObjet = matFin(look.lueur), matOr = matFin(Math.max(0.28, look.lueur)), matDecorFin = matFin(0);
   const matBrille = materiau(Math.max(0.35, look.lueur));
-  const matFond = materiau(0, 1);
-  const matPiste = materiau(look.lueur * 0.5, Math.max(0.5, look.rugosite));
+  const matFond = matDecor(), matBrins = matHerbe();
+  const matRoute = matPiste(look.lueur ? 'lisse' : MATIERE[niveau.theme], look.lueur * 0.5);
 
   const maille = (geo, mat, ombre = true) => {
     const o = new THREE.Mesh(geo, mat);
@@ -55,8 +60,8 @@ export function creerMonde(scene, look, niveau, barrieres) {
 
   // Piste et barrières
   const g = maillagePiste(piste, barrieres, c, look.motif);
-  maille(g.sol, matPiste, false);
-  if (g.barrieres) maille(g.barrieres, matObjet, false);
+  maille(g.sol, matRoute);
+  if (g.barrieres) maille(g.barrieres, matObjet);
 
   // Objets
   const obstacles = [], pieces = [], quilles = [], ponts = [], pads = [];
@@ -89,6 +94,19 @@ export function creerMonde(scene, look, niveau, barrieres) {
     } else if (t === 'roule') {
       const o = { t, s0: s, L: a[0], u: a[1], v: a[2], ph: a[3], r: 1.1, s, vs: -a[2], actif: true, mesh: maille(formes.roule, matObjet) };
       obstacles.push(o);
+    } else if (t === 'bumper') {
+      const o = { t, s, u: a[0], r: 0.9, k: 1, mesh: maille(formes.bumper, matObjet) };
+      pose(o.mesh, s, o.u);
+      obstacles.push(o);
+    } else if (t === 'pilon') {
+      const o = { t, s, u: a[0], hu: a[1], hs: a[2], w: a[3], ph: a[4], h: 0, mesh: maille(formes.pilon, matObjet) };
+      o.mesh.scale.set(o.hu, 1, o.hs);
+      obstacles.push(o);
+    } else if (t === 'poutre') {
+      if (barrieres) continue;
+      const o = { t, s, hl: a[0], hw: a[1], u0: a[2] || 0, A: 0, w: 0, ph: 0, u: a[2] || 0, vu: 0, mesh: maille(formes.poutre, matObjet) };
+      o.mesh.scale.set(o.hw, 1, o.hl);
+      ponts.push(o);
     } else if (t === 'pont') {
       if (barrieres) continue;
       const o = { t, s, hl: a[0] - 0.15, hw: a[1], A: a[2], w: a[3], ph: a[4], u: 0, vu: 0, mesh: maille(formes.pont, matObjet) };
@@ -112,7 +130,7 @@ export function creerMonde(scene, look, niveau, barrieres) {
     mBlocs.setMatrixAt(i, m.compose(piste.pos(o.s, o.u, 0, p), q, e.set(o.hu, 1, o.hs)));
     });
   }
-  const mPieces = instances(formes.piece, matBrille, pieces.length, false);
+  const mPieces = instances(formes.piece, matOr, pieces.length, false);
   const mQuilles = instances(formes.quille, matObjet, quilles.length);
 
   // Points de passage et arrivée
@@ -128,26 +146,71 @@ export function creerMonde(scene, look, niveau, barrieres) {
   let bas = Infinity;
   for (let i = 0; i < piste.n; i++) bas = Math.min(bas, piste.Y[i]);
   const ySol = bas - 9;
+  // Collines : plat près de la piste, de plus en plus de relief au loin
+  const eau = ['plage', 'banquise'].includes(niveau.theme), cx = piste.X[piste.n >> 1], cz = piste.Z[piste.n >> 1];
+  const onde = (x, z) => Math.sin(x * 0.043 + 1.3) * Math.cos(z * 0.037) + 0.5 * Math.sin(x * 0.09 - z * 0.071) + 0.25 * Math.cos(x * 0.17 + z * 0.15);
+  function relief(x, z) {
+    if (eau || !c.sol) return 0;
+    let d = Infinity;
+    for (let i = 0; i < piste.n; i += 14) d = Math.min(d, (piste.X[i] - x) ** 2 + (piste.Z[i] - z) ** 2);
+    const k = Math.min(1, Math.max(0, (Math.sqrt(d) - 12) / 80));
+    return onde(x, z) * (0.7 + 9 * k) + 5 * k;
+  }
+  // Ombre douce cuite dans les couleurs : plus sombre au pied des objets
+  function ombrer(geo) {
+    geo.computeBoundingBox();
+    const y0 = geo.boundingBox.min.y, h = geo.boundingBox.max.y - y0, a = geo.attributes.color, y = geo.attributes.position;
+    for (let i = 0; i < a.count; i++) { const f = 0.58 + 0.5 * Math.min(1, ((y.getY(i) - y0) / h) * 1.5); a.setXYZ(i, a.getX(i) * f, a.getY(i) * f, a.getZ(i) * f); }
+    return geo;
+  }
   const rng = createRng(niveau.theme.length * 977 + piste.n);
-  for (const [geo, n, rayon, kmin, kmax, vol, clair] of creerDecor(niveau.theme, c)) {
-    const im = instances(geo, clair ? matBrille : matFond, n, false);
+  const liste = [
+    ...creerDecor(niveau.theme, c).map(([geo, n, r, a, b, vol, clair, fin, eauY]) => ({ geo, n, r, k: [a, b], vol, clair, fin, eauY })),
+    ...PLUS[niveau.theme](c),
+  ];
+  const teinte = new THREE.Color(), proches = [];
+  for (const { geo, n, r: rayon, k: [kmin, kmax], vol, clair, fin, herbe, eauY = 0, zone = [9, 62], marge = 8 } of liste) {
+    const im = instances(clair || herbe || fin ? geo : ombrer(geo), fin ? matDecorFin : clair ? matBrille : herbe ? matBrins : matFond, n, !clair && !vol && marge > 1 && zone[1] < 80);
     let k = 0;
     for (let essai = 0; essai < n * 12 && k < n; essai++) {
       const s = rng.range(-10, piste.total + 50), ech = rng.range(kmin, kmax);
-      piste.pos(s, rng.sign() * rng.range(9, 62), 0, p);
-      const min = rayon * ech + 8;
+      piste.pos(s, rng.sign() * rng.range(zone[0], zone[1]), 0, p);
+      const min = rayon * ech + marge;
       let libre = true;
-      for (let i = 0; i < piste.n && libre; i += 6) libre = Math.hypot(piste.X[i] - p.x, piste.Z[i] - p.z) > min;
+      if (marge > 0) for (let i = 0; i < piste.n && libre; i += 6) libre = Math.hypot(piste.X[i] - p.x, piste.Z[i] - p.z) > min;
       if (!libre) continue;
-      p.y = vol ? p.y + rng.range(vol[0], vol[1]) : ySol;
+      p.y = vol ? p.y + rng.range(vol[0], vol[1]) : ySol + relief(p.x, p.z) - (eau ? eauY * ech : 0.15);
       q.setFromAxisAngle(UP, rng.range(0, Math.PI * 2));
+      im.setColorAt(k, teinte.setScalar(clair ? 1 : rng.range(0.82, 1.12)));
       im.setMatrixAt(k++, m.compose(p, q, e.setScalar(ech)));
     }
     im.count = k;
+    // le lointain reste toujours là ; le reste n'est dessiné que près de la caméra
+    if (zone[0] < 80 && k > 3) proches.push({ im, n: k, portee: rayon < 1.2 ? 85 : 200, mat: im.instanceMatrix.array.slice(0, k * 16), col: im.instanceColor.array.slice(0, k * 3) });
+  }
+  groupe.add(creerAmbiance(niveau.theme, rng));
+  // Piliers sous la piste
+  if (c.sol) {
+    const L = [];
+    for (let s = 4; s < piste.total; s += 13) if (!piste.trous.some(([a, b]) => s > a - 1 && s < b + 1)) L.push(s);
+    const geo = fab([[cyl(0.5, 0.5, 1, 10), c.cote, [0, -0.5, 0]]]);
+    const im = instances(geo, matFond, L.length * 2, false);
+    L.forEach((s, i) => [-1, 1].forEach((k, j) => {
+      piste.pos(s, k * piste.largeur(s) * 0.3, -0.55, p);
+      im.setMatrixAt(i * 2 + j, m.compose(p, q.identity(), e.set(1, p.y - ySol + 2.5, 1)));
+    }));
   }
   if (c.sol) {
-    const sol = new THREE.Mesh(new THREE.CircleGeometry(420, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: c.sol, roughness: 1 }));
-    sol.position.set(piste.X[piste.n >> 1], ySol, piste.Z[piste.n >> 1]);
+    const geo = eau ? new THREE.CircleGeometry(460, 40) : new THREE.PlaneGeometry(860, 860, 150, 150);
+    geo.rotateX(-Math.PI / 2);
+    if (!eau) {
+      const P = geo.attributes.position;
+      for (let i = 0; i < P.count; i++) P.setY(i, relief(P.getX(i) + cx, P.getZ(i) + cz));
+      geo.computeVertexNormals();
+    }
+    const sol = new THREE.Mesh(geo, matSol(c.sol, eau ? 'eau' : 'terre', ciel));
+    sol.position.set(cx, ySol, cz);
+    sol.receiveShadow = true;
     groupe.add(sol);
   } else {
     // étoiles
@@ -165,7 +228,7 @@ export function creerMonde(scene, look, niveau, barrieres) {
 
   // Où sera un obstacle au temps t ? (sert au jeu et au pilote automatique)
   function bouge(o, t) {
-    if (o.t === 'mob' || o.t === 'pont') {
+    if (o.t === 'mob' || o.t === 'pont' || o.t === 'poutre') {
       o.u = (o.u0 || 0) + o.A * Math.sin(o.w * t + o.ph);
       o.vu = o.A * o.w * Math.cos(o.w * t + o.ph);
     } else if (o.t === 'pend') {
@@ -173,7 +236,8 @@ export function creerMonde(scene, look, niveau, barrieres) {
       o.u = 5.1 * Math.sin(o.angle);
       o.h = PIVOT - 5.1 * Math.cos(o.angle);
       o.vu = 5.1 * Math.cos(o.angle) * o.w * Math.cos(o.w * t + o.ph);
-    } else if (o.t === 'barre') o.angle = o.w * t + o.ph;
+    } else if (o.t === 'pilon') o.h = Math.min(3.2, Math.max(0, 1.7 + 2.8 * Math.sin(o.w * t + o.ph)));
+    else if (o.t === 'barre') o.angle = o.w * t + o.ph;
     else if (o.t === 'roule') {
       const d = (o.v * t + o.ph * o.L) % o.L;
       o.s = o.s0 + o.L - d;
@@ -188,14 +252,17 @@ export function creerMonde(scene, look, niveau, barrieres) {
   }
 
   function dessine(t) {
+    temps.value = t;
     for (const o of obstacles) {
       if (o.t === 'mob') {
-        pose(o.mesh, o.s, o.u, Math.abs(Math.sin(t * 9 + o.ph)) * 0.12);
+        pose(o.mesh, o.s, o.u, Math.abs(Math.sin(t * 9 + o.ph)) * 0.05);
         o.mesh.rotation.z = Math.sin(t * 9 + o.ph) * 0.08;
       } else if (o.t === 'pend') {
         pose(o.mesh, o.s, 0, PIVOT);
         o.mesh.rotation.z = o.angle;
-      } else if (o.t === 'barre') {
+      } else if (o.t === 'pilon') pose(o.mesh, o.s, o.u, o.h);
+      else if (o.t === 'bumper') o.mesh.scale.set(o.k, 1, o.k);
+      else if (o.t === 'barre') {
         pose(o.mesh, o.s, o.u);
         o.mesh.rotation.y += o.angle;
       } else if (o.t === 'roule') {
@@ -226,6 +293,30 @@ export function creerMonde(scene, look, niveau, barrieres) {
     for (const o of cps) for (const d of o.meshes) d.rotation.y = -piste.cap(o.s) + (o.pris ? 0 : Math.PI / 2) + Math.sin(t * 4) * 0.12 + o.k * Math.PI * 4;
   }
 
+  // Trie le décor visible, seulement quand la caméra a avancé de 5 m
+  const vu = new THREE.Vector3(1e9, 0, 0), av = new THREE.Vector3();
+  function trier(camera) {
+    if (vu.distanceToSquared(camera.position) < 25) return;
+    vu.copy(camera.position);
+    camera.getWorldDirection(av);
+    for (const o of proches) {
+      const M = o.im.instanceMatrix.array, C = o.im.instanceColor.array;
+      let k = 0;
+      for (let i = 0; i < o.n; i++) {
+        const dx = o.mat[i * 16 + 12] - vu.x, dz = o.mat[i * 16 + 14] - vu.z;
+        if (dx * dx + dz * dz > o.portee * o.portee || dx * av.x + dz * av.z < -26) continue;
+        for (let j = 0; j < 16; j++) M[k * 16 + j] = o.mat[i * 16 + j];
+        for (let j = 0; j < 3; j++) C[k * 3 + j] = o.col[i * 3 + j];
+        k++;
+      }
+      o.im.count = k;
+      o.im.instanceMatrix.needsUpdate = o.im.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // Appareil lent : le décor ne projette plus d'ombre
+  const ombresLegeres = () => groupe.traverse((o) => { if (o.isInstancedMesh && (o.material === matFond || o.material === matDecorFin)) o.castShadow = false; });
+
   function jeter() {
     scene.remove(groupe);
     const geos = new Set(Object.values(formes)), mats = new Set();
@@ -238,5 +329,5 @@ export function creerMonde(scene, look, niveau, barrieres) {
     mats.forEach((x) => x.dispose());
   }
 
-  return { piste, couleurs: c, obstacles, pieces, quilles, ponts, pads, cps, ySol, bouge, maj, dessine, jeter };
+  return { piste, couleurs: c, obstacles, pieces, quilles, ponts, pads, cps, ySol, bouge, maj, dessine, trier, ombresLegeres, jeter };
 }

@@ -71,16 +71,18 @@ export function creerPiste(niveau, barrieres) {
 
 // Constructeur de quads avec couleur par face
 function quads() {
-  const p = [], c = [], col = new THREE.Color();
+  const p = [], c = [], su = [], col = new THREE.Color();
   return {
-    q(A, B, C, D, hex) {
+    q(A, B, C, D, hex, uv = [0, 9, 0, 9, 0, 9, 0, 9]) {
       col.set(hex);
       for (const v of [A, B, C, A, C, D]) { p.push(v.x, v.y, v.z); c.push(col.r, col.g, col.b); }
+      for (const i of [0, 1, 2, 0, 2, 3]) su.push(uv[i * 2], uv[i * 2 + 1]);
     },
     geo() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      g.setAttribute('su', new THREE.Float32BufferAttribute(su, 2));
       g.computeVertexNormals();
       return g;
     },
@@ -110,10 +112,10 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
     const L = (k, f) => (k === 9 ? (f ? b - e : a - e) : f ? ub(k) : ua(k));
     for (let k = 0; k < bornes.length - 1; k++) {
       const g = bornes[k], d = bornes[k + 1];
-      sol.q(v(s, L(g, 0), 0), v(s, L(d, 0), 0), v(s1, L(d, 1), 0), v(s1, L(g, 1), 0), couleur(s, g, pont));
+      sol.q(v(s, L(g, 0), 0), v(s, L(d, 0), 0), v(s1, L(d, 1), 0), v(s1, L(g, 1), 0), couleur(s, g, pont), [s, L(g, 0), s, L(d, 0), s1, L(d, 1), s1, L(g, 1)]);
     }
-    sol.q(v(s, -a, 0), v(s, -a + e, 0), v(s1, -b + e, 0), v(s1, -b, 0), couleurs.bord);
-    sol.q(v(s, a - e, 0), v(s, a, 0), v(s1, b, 0), v(s1, b - e, 0), couleurs.bord);
+    sol.q(v(s, -a, 0), v(s, -a + e, 0), v(s1, -b + e, 0), v(s1, -b, 0), couleurs.bord, [s, -a, s, -a + e, s1, -b + e, s1, -b]);
+    sol.q(v(s, a - e, 0), v(s, a, 0), v(s1, b, 0), v(s1, b - e, 0), couleurs.bord, [s, a - e, s, a, s1, b, s1, b - e]);
     sol.q(v(s, a, 0), v(s, a, -EP), v(s1, b, -EP), v(s1, b, 0), couleurs.cote);
     sol.q(v(s1, -b, 0), v(s1, -b, -EP), v(s, -a, -EP), v(s, -a, 0), couleurs.cote);
     if (s === 0 || piste.estTrou(s - DS)) sol.q(v(s, -a, 0), v(s, -a, -EP), v(s, a, -EP), v(s, a, 0), couleurs.cote);

@@ -2,7 +2,7 @@
 const COPIE = {};
 
 // Écrit la commande dans cmd { x: -1..1, gaz: -1..1 }
-export function piloter(monde, b, t, cmd, vmax = 12.5) {
+export function piloter(monde, b, t, cmd, vmax = 16) {
   const { piste } = monde;
   const w = piste.largeur(b.s) / 2 - 0.9, w2 = piste.largeur(b.s + 5) / 2 - 0.9, lim = Math.max(0.2, Math.min(w, w2));
   let cible = 0, mieux = Infinity;
@@ -23,6 +23,7 @@ export function piloter(monde, b, t, cmd, vmax = 12.5) {
       monde.bouge(COPIE, t + dt);
       const e = Math.abs(u - COPIE.u);
       if (o.t === 'bloc') cout += e < o.hu + 0.95 ? 80 - e * 4 : 0;
+      else if (o.t === 'pilon') cout += COPIE.h < 1.9 && e < o.hu + 0.95 ? 80 - e * 4 : 0;
       else if (o.t === 'barre') {
         // on passe du côté où la barre s'éloigne
         cout += e < 1.4 ? 60 : 0;
@@ -35,9 +36,11 @@ export function piloter(monde, b, t, cmd, vmax = 12.5) {
     }
     if (cout < mieux) { mieux = cout; cible = u; }
   }
+  let surPont = false;
   for (const o of monde.ponts) {
     const d = o.s - o.hl - b.s;
-    if (d < 14 && d > -o.hl * 2) {
+    if (!surPont && d < 14 && d > -o.hl * 2 + 1.5) {
+      surPont = true;
       Object.assign(COPIE, o);
       monde.bouge(COPIE, t + Math.max(0.15, d / Math.max(5, b.vs)));
       cible = COPIE.u;
@@ -49,6 +52,6 @@ export function piloter(monde, b, t, cmd, vmax = 12.5) {
   cmd.x = Math.max(-1, Math.min(1, (cible - b.u) * 0.9 - b.vu * 0.16 + derive));
   let elan = false;
   for (const [d] of piste.trous) if (d - b.s > -2 && d - b.s < 22 && !monde.ponts.some((o) => Math.abs(o.s - o.hl - d) < 2)) elan = true;
-  const v = elan ? 99 : piste.largeur(b.s + 4) < 5.5 ? 8.5 : vmax;
+  const v = elan ? 99 : surPont ? 9 : piste.largeur(b.s + 4) < 5.5 ? 11 : vmax;
   cmd.gaz = b.vs < v ? 1 : b.vs > v + 2 ? -0.6 : 0;
 }

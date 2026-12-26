@@ -8,23 +8,24 @@ import meta from './game.json';
 import { NIVEAUX } from './niveaux.js';
 import { LOOKS, THEMES } from './looks.js';
 import { creerMonde } from './monde.js';
+import { creerCiel, reglerOmbres } from './lumiere.js';
 import { piloter } from './pilote.js';
 
 // ---------- Réglages ----------
 const TUNING = {
   rayon: 0.65,
-  vmax: 14, // m/s sans turbo
-  vboost: 21,
-  accel: 9,
-  frein: 20,
+  vmax: 18, // m/s sans turbo
+  vboost: 26,
+  accel: 12,
+  frein: 26,
   roueLibre: 0.35, // ralentissement sans toucher
   recul: -3.5,
-  virage: 7.5, // vitesse de côté
-  derive: 0.5, // force qui pousse vers l'extérieur des virages
+  virage: 9, // vitesse de côté
+  derive: 0.4, // force qui pousse vers l'extérieur des virages
   pente: 0.35,
-  saut: 10.5,
+  saut: 11.5,
   vies: 5,
-  vAide: 5, // avec barrières, la boule avance au moins à cette vitesse
+  vAide: 6.5, // avec barrières, la boule avance au moins à cette vitesse
   bloqueApres: 3.5, // avec barrières, on traverse les obstacles si on reste coincé
   camRecul: 8, camHaut: 4.4, camDevant: 7, fov: 58,
 };
@@ -35,24 +36,14 @@ const cleLook = (i) => (LOOKS[params.look] ? params.look : NIVEAUX[i].look);
 applyPalette({ bg: '#1b2350', fg: '#ffffff', primary: '#1f6feb', secondary: '#ffc928', accent: '#ff7fb2', danger: '#ef3b4f', muted: '#46508a' });
 
 // ---------- Mise en place ----------
-const three = createThree({ background: '#4db8f0', fog: [45, 170], fov: TUNING.fov, far: 700 });
+const three = createThree({ background: '#4db8f0', fog: [60, 250], fov: TUNING.fov, far: 700 });
 const { scene, camera, renderer } = three;
 const ui = createUI();
 const particles = createParticles3D(scene, { max: 700, size: 0.32 });
 input.bindPointer(renderer.domElement);
 
-// Ciel en dégradé : une sphère qui suit la caméra
-const ciel = new THREE.Mesh(
-  new THREE.SphereGeometry(500, 24, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { haut: { value: new THREE.Color() }, bas: { value: new THREE.Color() } },
-    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'uniform vec3 haut; uniform vec3 bas; varying float h; void main(){ gl_FragColor = vec4(mix(bas, haut, smoothstep(0.0, 0.42, h)), 1.); \n#include <colorspace_fragment>\n }',
-  }),
-);
-ciel.renderOrder = -1;
-scene.add(ciel);
+reglerOmbres(three.sun);
+const ciel = creerCiel(scene, renderer);
 
 // La boule : rayures et étoiles, pour bien la voir rouler
 function textureBoule([a, b, c]) {
@@ -77,8 +68,6 @@ const mBoule = new THREE.Mesh();
 const boules = {};
 function habiller(cle) {
   const L = LOOKS[cle];
-  three.hemi.intensity = L.hemi;
-  three.sun.intensity = L.soleil;
   if (!boules[cle]) {
     const map = textureBoule(L.boule);
     boules[cle] = {
@@ -103,6 +92,7 @@ const point = doigt.appendChild(document.createElement('i'));
 const btnPause = document.body.appendChild(Object.assign(document.createElement('button'), { className: 'pausebtn', textContent: 'II', title: 'Pause' }));
 
 // ---------- État ----------
+const qualite = { ratio: renderer.getPixelRatio(), avant: 0, n: 0, somme: 0, ombres: true };
 const game = {
   mode: 'title', // title | play | fin | bilan | perdu
   barrieres: store.get('barrieres', true),
@@ -135,12 +125,9 @@ function charger(i, demo = false) {
   game.niveau = i;
   game.demo = demo;
   const N = NIVEAUX[i];
-  monde = creerMonde(scene, habiller(cleLook(i)), N, demo || game.barrieres);
-  const c = monde.couleurs;
-  ciel.material.uniforms.haut.value.set(c.ciel);
-  ciel.material.uniforms.bas.value.set(c.horizon);
-  scene.fog.color.set(c.horizon);
-  scene.background.set(c.horizon);
+  monde = creerMonde(scene, habiller(cleLook(i)), N, demo || game.barrieres, ciel.uniforms);
+  if (!qualite.ombres) monde.ombresLegeres();
+  ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon');
   Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0 });
   placer(10);
   monde.maj(0);
@@ -207,8 +194,8 @@ function bilan() {
   const n = monde.pieces.length, k = game.pieces / n;
   game.etoiles = game.barrieres ? 1 + (k >= 0.5) + (k >= 0.85) : 1 + (k >= 0.6) + (game.chutes === 0);
   const avant = store.get(cle(game.niveau), {}), temps = +game.temps.toFixed(1);
-  const record = !avant.temps || temps < avant.temps;
-  store.set(cle(game.niveau), { etoiles: Math.max(game.etoiles, avant.etoiles || 0), temps: record ? temps : avant.temps });
+  const record = !avant.temps2 || temps < avant.temps2;
+  store.set(cle(game.niveau), { etoiles: Math.max(game.etoiles, avant.etoiles || 0), temps2: record ? temps : avant.temps2 });
   sfx.powerup();
   const but = game.barrieres
     ? `Pièces : ${game.pieces} / ${n}   (★★ dès ${Math.ceil(n * 0.5)}, ★★★ dès ${Math.ceil(n * 0.85)})`
@@ -216,7 +203,7 @@ function bilan() {
   const dernier = game.niveau === NIVEAUX.length - 1;
   ecran(
     `<h1>${game.quilles === 10 ? 'Strike !' : 'Arrivée !'}</h1>${etoiles(game.etoiles, 'grand')}
-    <p>Quilles : ${game.quilles} / 10\n${but}\nTemps : ${temps} s${record ? '   Nouveau record !' : `   (record : ${avant.temps} s)`}</p>
+    <p>Quilles : ${game.quilles} / 10\n${but}\nTemps : ${temps} s${record ? '   Nouveau record !' : `   (record : ${avant.temps2} s)`}</p>
     <div class="suite"><button data-a="menu">Niveaux</button><button data-a="encore">Rejouer</button>${dernier ? '' : '<button class="fort" data-a="suivant">Suivant</button>'}</div>`,
     { menu: titre, encore: () => jouer(game.niveau), suivant: () => jouer(game.niveau + 1) },
   );
@@ -303,8 +290,8 @@ function collisions(P) {
   if (game.fantome > 0) return;
   for (const o of monde.obstacles) {
     if (Math.abs(o.s - b.s) > 5) continue;
-    if (o.t === 'bloc') {
-      if (haut > 1.2) continue;
+    if (o.t === 'bloc' || o.t === 'pilon') {
+      if (haut > 1.2 || o.h > 1.35) continue;
       const ds = b.s - clamp(b.s, o.s - o.hs, o.s + o.hs), du = b.u - clamp(b.u, o.u - o.hu, o.u + o.hu), d = Math.hypot(ds, du);
       if (d >= R) continue;
       if (d > 0.001) choc(ds / d, du / d, R - d, 0, 0, 0.45, o.u);
@@ -321,7 +308,8 @@ function collisions(P) {
       const ds = b.s - o.s, du = b.u - o.u, dh = o.t === 'pend' ? haut + R - o.h : Math.max(0, haut - 1.0);
       const min = R + o.r, d3 = Math.hypot(ds, du, dh), d = Math.hypot(ds, du) || 0.001;
       if (d3 >= min) continue;
-      choc(ds / d, du / d, min - d3, o.vs || 0, o.vu || 0, o.t === 'mob' ? 0.4 : 0.6, o.t === 'pend' ? 0 : o.u);
+      if (o.t === 'bumper') { juice.punch(o, 'k', 0.45, 0.45); son(() => tone({ type: 'square', freq: 330, to: 880, dur: 0.14, vol: 0.16 })); }
+      choc(ds / d, du / d, min - d3, o.vs || 0, o.vu || 0, o.t === 'mob' ? 0.4 : o.t === 'bumper' ? 1.1 : 0.6, o.t === 'pend' ? 0 : o.u);
     }
   }
 }
@@ -440,7 +428,7 @@ function update(dt) {
   let dir = cmd.x;
   if (b.esquiveT > 0) { b.esquiveT -= dt; if (dir === 0 || game.demo) dir = b.esquive; }
   const prise = b.sol ? N.grip : N.grip * 0.45;
-  const vise = dir * TUNING.virage * clamp(0.45 + Math.abs(b.vs) / 14, 0.45, 1);
+  const vise = dir * TUNING.virage * clamp(0.45 + Math.abs(b.vs) / 16, 0.45, 1);
   if (b.tombe <= 0) b.vu = damp(b.vu, vise, prise, dt);
   const kap = P.courbure(b.s);
   if (b.sol) b.vu -= kap * b.vs * b.vs * TUNING.derive * dt * (aide ? 0.6 : 1) * (N.grip < 3 ? 0.6 : 1);
@@ -514,7 +502,7 @@ function update(dt) {
     if (o.repos > 0 || h > R + 0.4 || Math.hypot(o.s - b.s, o.u - b.u) > 1.75) continue;
     o.repos = 0.8;
     if (o.t === 'saut') {
-      Object.assign(b, { vy: TUNING.saut, sol: false, vs: Math.max(b.vs, 9.5) });
+      Object.assign(b, { vy: TUNING.saut, sol: false, vs: Math.max(b.vs, 11) });
       juice.punch(o, 'k', 2.5, 0.7);
       juice.punch(game, 'squash', 0.35);
       son(sfx.jump);
@@ -566,12 +554,34 @@ function majCamera(dt) {
     cam.u = damp(cam.u, b.u, 6, dt);
     cam.y = damp(cam.y, Math.max(b.y - R, monde.piste.y(b.s) - 0.5), b.sol ? 9 : 3.5, dt);
   }
-  cam.fov = damp(cam.fov, TUNING.fov + clamp(b.vs - 9, 0, 12) * 1.3, 4, dt);
+  cam.fov = damp(cam.fov, TUNING.fov + clamp(b.vs - 9, 0, 17) * 1.2, 4, dt);
 }
 
 // ---------- Dessin ----------
+// Qualité adaptative : si l'appareil peine, on baisse la finesse de l'image, puis les ombres du décor
+function adapter() {
+  if (params.test) return;
+  const t = performance.now(), d = t - qualite.avant;
+  qualite.avant = t;
+  if (d > 200) return; // pause, onglet caché, chargement
+  qualite.somme += d;
+  if (++qualite.n < 90) return;
+  const moyenne = qualite.somme / qualite.n;
+  qualite.n = qualite.somme = 0;
+  if (moyenne < 21) return;
+  if (qualite.ratio > 0.8) {
+    qualite.ratio = Math.max(0.75, qualite.ratio * 0.85);
+    renderer.setPixelRatio(qualite.ratio);
+    three.resize();
+  } else if (qualite.ombres) {
+    qualite.ombres = false;
+    monde.ombresLegeres();
+  }
+}
+
 let hudCle = '';
 function render() {
+  adapter();
   const P = monde.piste, portrait = camera.aspect < 1, o = juice.offset;
   P.pos(b.s, b.u, 0, socle.position).y = b.y;
   const q = game.squash;
@@ -587,8 +597,9 @@ function render() {
   camera.lookAt(v2);
   const fov = cam.fov + (portrait ? 10 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  ciel.position.copy(camera.position);
-  three.followShadow(socle.position);
+  P.pos(cam.s + 22, 0, 0, v2);
+  monde.trier(camera);
+  ciel.suivre(three, camera, v2, game.t);
   three.render();
 
   ui.syncFlash();
@@ -614,7 +625,7 @@ charger(0, true);
 const loop = startGame({
   update,
   render,
-  debugInfo: three.info,
+  debugInfo: () => ({ ...three.info(), finesse: +renderer.getPixelRatio().toFixed(2) }),
   state: () => ({
     mode: game.mode, look: cleLook(game.niveau), niveau: game.niveau + 1, barrieres: game.barrieres,
     s: +b.s.toFixed(1), u: +b.u.toFixed(2), h: +(b.y - R - monde.piste.y(b.s)).toFixed(2), v: +b.vs.toFixed(1),

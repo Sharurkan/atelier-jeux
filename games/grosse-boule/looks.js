@@ -18,18 +18,27 @@ const vif = (hex) => { c.set(hex).getHSL(hsl); return `#${c.setHSL(hsl.h, hsl.s 
 const FOND = ['sol', 'deco1', 'deco2', 'tronc', 'sable'];
 const PISTE = ['piste1', 'piste2', 'cote'];
 
+const calme = (hex) => { c.set(hex).getHSL(hsl); return `#${c.setHSL(hsl.h, hsl.s * 0.72, hsl.l * 0.86).getHexString()}`; };
+const NATUREL = {
+  jardin: { ciel: '#3f8fd8', horizon: '#cfe3ee', sol: '#6f9a45', deco1: '#4c7a33', deco2: '#6d9a3f', tronc: '#6e4c33', piste1: '#c4935c', piste2: '#b5834e', bord: '#8a5c36', cote: '#7a5030', bloc: '#3f7a35', bloc2: '#5a9143' },
+  plage: { ciel: '#2f86d6', horizon: '#d5e8ef', sol: '#1b8fa8', deco1: '#4b8a3e', deco2: '#6ba34c', tronc: '#80603f', sable: '#e2cb98', piste1: '#cdb48c', piste2: '#bda37b', bord: '#8f7451', cote: '#86694a' },
+  chantier: { ciel: '#7a86b8', horizon: '#ffcf9a', sol: '#b98a5a', deco1: '#a3532f', deco2: '#c9bba8', sable: '#a87a4c', tronc: '#6b4a30', piste1: '#b7b5b1', piste2: '#aaa8a5', cote: '#77767a' },
+  banquise: { ciel: '#5a8fd0', horizon: '#f3dcd3', sol: '#2c6d9c', deco1: '#a9d3e6', deco2: '#38695a', tronc: '#5f4632', sable: '#f4f8fb', piste1: '#bfe0ef', piste2: '#b0d6ea', bord: '#eef7fb', cote: '#7fb4cf' },
+};
+
 export const LOOKS = {
   // Plastique brillant, couleurs franches, piste à damier
-  jouet: { motif: 'damier', rugosite: 0.35, plat: false, lueur: 0, hemi: 1.5, soleil: 2.6, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
-  // Pastel mat, facettes, piste en planches
-  papier: { motif: 'planches', rugosite: 1, plat: true, lueur: 0.06, hemi: 1.6, soleil: 2, boule: ['#5b7fd6', '#fff6e6', '#f2a65a'], peindre: (k, h) => mix(h, '#fff1dc', k === 'danger' || k === 'piece' ? 0.04 : 0.13) },
+  jouet: { motif: 'damier', rugosite: 0.35, plat: false, lueur: 0, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
+  // Matières naturelles : bois, béton, glace ; couleurs un peu calmées, c'est la lumière qui fait l'ambiance
+  naturel: { motif: 'planches', rugosite: 0.5, plat: false, lueur: 0, boule: ['#1f5fd0', '#ffffff', '#ffc928'],
+    peindre: (k, h, th) => NATUREL[th]?.[k] || (FOND.includes(k) ? calme(h) : h) },
   // Nuit : monde sombre, tout ce qui compte brille
-  neon: { motif: 'grille', rugosite: 0.6, plat: false, lueur: 0.8, hemi: 0.9, soleil: 1.1, boule: ['#00d9ff', '#ffffff', '#fff04d'],
+  neon: { motif: 'grille', rugosite: 0.6, plat: false, lueur: 0.8, boule: ['#00d9ff', '#ffffff', '#fff04d'],
     peindre: (k, h) => (k === 'ciel' ? mix(h, '#070418', 0.93) : k === 'horizon' ? mix(h, '#3a1590', 0.9) : FOND.includes(k) ? mix(h, '#1a0f55', 0.72) : PISTE.includes(k) ? k === 'piste2' ? vif(h) : mix(h, '#1c0f5c', 0.88) : vif(h)) },
 };
 
 export function couleursDe(look, theme) {
   const out = {};
-  for (const [k, h] of Object.entries({ ...THEMES[theme], ...COMMUN })) out[k] = h && look.peindre(k, h);
+  for (const [k, h] of Object.entries({ ...THEMES[theme], ...COMMUN })) out[k] = h && look.peindre(k, h, theme);
   return out;
 }

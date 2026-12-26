@@ -22,22 +22,27 @@ Accélérer, viser les pièces, contourner ou attendre un obstacle, sauter un tr
 ## Niveaux (`niveaux.js`)
 | # | Monde | Style | Obstacles |
 |---|---|---|---|
-| 1 | Le jardin | jouet | haies, coccinelles, champignons à rebond, quilles |
-| 2 | La plage | papier | crabes, vagues, châteaux de sable, tremplins au-dessus de l'eau |
-| 3 | Le chantier | jouet | marteaux, barre tournante, poutre étroite, nacelle mobile, engins |
-| 4 | La banquise | papier | sol glissant, pingouins, boules de neige, blocs de glace |
-| 5 | L'espace | néon | faible gravité, plateformes mobiles, météores, grand saut |
-| 6 | Les tuyaux | jouet | briques et blocs étoile, tuyaux, boulets, boules à piquants, sauts d'île en île |
+| 26/12/2026 | Bryan | « Vraiment pas mal » : plus rapide, décors plus fournis, plus d'obstacles, routes très fines, poutres | fait |
+| 26/12/2026 | Bryan | Décors plus réalistes, jouer avec la lumière, puis pareil pour camions, baleines, etc. | fait |
+| 1 | Le jardin | naturel | haies, coccinelles, champignons à rebond, quilles, troncs, plots |
+| 2 | La plage | naturel | crabes, vagues, châteaux de sable, tremplins, passerelle, route fine en virage |
+| 3 | Le chantier | naturel | marteaux, barre tournante, pilons, poutres en zigzag, nacelle mobile, engins |
+| 4 | La banquise | naturel | sol glissant, pingouins, boules de neige, pont de glace, plots |
+| 5 | L'espace | néon | faible gravité, plateformes mobiles, météores, poutres, pilons, grand saut |
+| 6 | Les tuyaux | jouet | briques, tuyaux, boulets, boules à piquants, îles, pilons, poutres de brique |
 
 Le niveau 6 est un clin d'œil aux jeux de plateforme : formes à nous, aucun personnage, logo ni musique existants.
 
 ## Fichiers
-`main.js` (physique, règles, écrans), `niveaux.js` (parcours), `piste.js` (courbe et maillage), `objets.js` (formes), `monde.js` (assemblage), `looks.js` (palettes et styles), `pilote.js` (pilote automatique : démo du menu et tests).
+`main.js` (physique, règles, écrans), `niveaux.js` (parcours), `piste.js` (courbe et maillage), `objets.js` (formes), `monde.js` (assemblage), `looks.js` (palettes et styles), `lumiere.js` (soleil, ciel, brume, reflets, ombres), `matieres.js` (bois, béton, glace, herbe, eau, matières des objets), `modeles.js` (modèles détaillés), `decor.js` (décor autour), `pilote.js` (pilote automatique : démo du menu et tests).
 Tests : `--query "niv=3&barrieres=1&pilote=1"`.
 
 ## Direction artistique
-- Style : un style par niveau (choix de Bryan) : jouet, papier ou néon. `?look=neon` force le même partout.
+- Style : un style par niveau (choix de Bryan) : naturel, jouet ou néon. `?look=neon` force le même partout.
 - Palette : une par monde dans `looks.js`. Partout : boule bleue ou cyan, danger rouge, bonus jaune.
+
+- Réalisme (demande de Bryan) : la lumière d'abord. Soleil bas, ombres longues, brume dorée vers le soleil, reflets du ciel. Aucune image : tout est calculé.
+- Tablette : si l'image tombe sous 48 par seconde, la finesse baisse toute seule, puis les ombres du décor. Seul le décor proche est dessiné.
 
 ## Moments de juice
 | Moment | Effet |
@@ -71,3 +76,5 @@ Aucun.
 ## Retours de test
 | Date | Testeur | Retour | Décision |
 |---|---|---|---|
+| 26/12/2026 | Bryan | « Vraiment pas mal » : plus rapide, décors plus fournis, plus d'obstacles, routes très fines, poutres | fait |
+| 26/12/2026 | Bryan | Décors plus réalistes, jouer avec la lumière, puis pareil pour camions, baleines, etc. | fait |

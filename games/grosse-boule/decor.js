@@ -1,0 +1,112 @@
+// Décor en plus autour de la piste : premier plan fourni, grandes silhouettes au loin, ciel, sol vivant, ambiance.
+import { THREE } from '@kit/three.js';
+import { fab, boite, cyl, cone, boule, caillou, bosseler } from './objets.js';
+import * as FIN from './modeles.js';
+import { temps } from './matieres.js';
+
+const BLANC = '#ffffff', NOIR = '#2b2438', TAU = Math.PI * 2;
+const rond = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
+const nuage = () => fab([[boule(1.5, 10), BLANC], [boule(1.1, 9), BLANC, [1.6, -0.25, 0]], [boule(1.1, 9), BLANC, [-1.6, -0.25, 0]], [boule(0.8, 8), BLANC, [0.6, 0.5, 0.8]]]);
+const nuages = (n = 26) => ({ geo: nuage(), n, r: 3, k: [1.4, 4], vol: [16, 42], clair: 1, zone: [20, 130] });
+const pic = (r, h) => bosseler(new THREE.ConeGeometry(r, h, 16, 7), 0.16, true);
+const mont = (c, neige) => fab([[pic(16, 26), c, [0, 11, 0]], [pic(11, 17), c, [12, 7, 4]]], neige && ((y) => (y > 11 ? neige : c)));
+
+// { geo, n, r: rayon, k: [échelle min, max], vol: hauteur autour de la piste, clair, zone: distance de côté, marge: écart mini à la piste }
+// Touffe d'herbe : 9 brins (1 triangle chacun), foncés en bas, clairs en haut
+function herbe(bas, haut) {
+  const p = [], c = [], A = new THREE.Color(bas).multiplyScalar(0.55), B = new THREE.Color(haut).multiplyScalar(1.15);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, r = 0.1 + (i % 3) * 0.16, x = Math.cos(a) * r, z = Math.sin(a) * r, dx = Math.sin(a) * 0.09, dz = -Math.cos(a) * 0.09, h = 0.6 + ((i * 7) % 5) * 0.13;
+    p.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + Math.cos(a) * 0.28, h, z + Math.sin(a) * 0.28);
+    c.push(A.r, A.g, A.b, A.r, A.g, A.b, B.r, B.g, B.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const sapin = (c, neige) => fab([[cyl(0.18, 0.3, 1.6, 7), c.tronc, [0, 0.8, 0]], ...[0, 1, 2, 3, 4].flatMap((i) => [
+  [bosseler(cone(1.5 - i * 0.26, 1.5, 11), 0.13), c.deco2, [0, 1.7 + i * 0.75, 0], [0, i, 0]],
+  ...(neige ? [[bosseler(cone(1.2 - i * 0.22, 1.1, 11), 0.13), BLANC, [0, 1.98 + i * 0.75, 0], [0, i, 0]]] : [])])]);
+
+export const PLUS = {
+  jardin: (c) => [
+    { geo: sapin(c), n: 46, r: 1.6, k: [1.8, 3.4], zone: [12, 75] },
+    { geo: fab([[bosseler(boule(20, 26), 0.09), c.deco2, [0, 0, 0], [0, 0, 0], [1.4, 0.55, 1]]]), n: 26, r: 24, k: [0.8, 1.7], zone: [95, 190] },
+    { geo: herbe(c.deco1, c.deco2), n: 1700, r: 0.5, k: [0.8, 1.9], zone: [0, 42], marge: 0, herbe: 1 },
+    { geo: fab([[cyl(0.06, 0.06, 1.2, 5), c.deco1, [0, 0.6, 0]], [boule(0.42, 7), c.piece, [0, 1.3, 0], [0, 0, 0], [1, 0.7, 1]], [cyl(0.06, 0.06, 0.9, 5), c.deco1, [0.8, 0.45, 0.3]], [boule(0.36, 7), BLANC, [0.8, 1, 0.3], [0, 0, 0], [1, 0.7, 1]]]), n: 170, r: 1, k: [1, 1.9], zone: [0, 45], marge: 1 },
+    { geo: FIN.maison(c), fin: 1, n: 14, r: 3.6, k: [1.4, 2.1], zone: [18, 60] },
+    { geo: FIN.ballon(c), fin: 1, n: 9, r: 3, k: [1.2, 2.2], vol: [8, 26], zone: [16, 70] },
+  ],
+  plage: (c) => [
+    { geo: fab([[bosseler(caillou(9, 2), 0.26, true), c.sable, [0, -2, 0], [0, 0, 0], [1.8, 0.8, 1.2]], [bosseler(caillou(7, 2), 0.26, true), c.deco1, [0, 2, 0], [0, 0, 0], [1.5, 1.1, 1]], [bosseler(caillou(4, 2), 0.26, true), c.deco2, [6, 1.5, 2]]]), n: 18, r: 17, k: [1, 2], zone: [90, 180] },
+    { geo: FIN.phare(c), fin: 1, n: 5, r: 5, k: [1.1, 1.6], zone: [18, 55] },
+    { geo: fab([[bosseler(caillou(1.5, 2), 0.26, true), c.cote, [0, 0.3, 0]], [bosseler(caillou(1, 2), 0.26, true), c.sable, [1.4, 0.1, 0.5]], [bosseler(caillou(0.7, 2), 0.26, true), c.cote, [-1.2, 0.1, 0.7]]]), n: 80, r: 2, k: [0.7, 1.8], zone: [0, 60], marge: 1 },
+    { geo: FIN.bouee(c), fin: 1, eauY: 0.08, n: 46, r: 1, k: [0.9, 1.5], zone: [0, 50], marge: 1 },
+    { geo: FIN.baleine(), fin: 1, eauY: 0.8, n: 11, r: 5.5, k: [1.1, 1.9], zone: [12, 45] },
+    { geo: fab([-1, 1].map((k) => [boite(1.1, 0.1, 0.4), BLANC, [k * 0.5, 0.12, 0], [0, 0, k * 0.4]])), n: 40, r: 1, k: [0.7, 1.4], vol: [3, 14], clair: 1, zone: [5, 45], marge: 6 },
+  ],
+  chantier: (c) => [
+    { geo: herbe(c.sable, c.tronc), n: 420, r: 0.5, k: [0.8, 1.6], zone: [0, 42], marge: 0, herbe: 1 },
+    { geo: FIN.immeuble(c), fin: 1, n: 34, r: 13, k: [0.8, 1.8], zone: [85, 180] },
+    { geo: FIN.plot(c), fin: 1, n: 150, r: 0.6, k: [1.2, 2.2], zone: [0, 45], marge: 0 },
+    { geo: FIN.conteneurs(c), fin: 1, n: 34, r: 3, k: [0.9, 1.4], zone: [12, 55] },
+    { geo: FIN.camion(c), fin: 1, n: 20, r: 4, k: [1, 1.6], zone: [10, 50] },
+    { geo: FIN.tuyauxBeton(), fin: 1, n: 30, r: 2.4, k: [0.9, 1.6], zone: [8, 50] },
+  ],
+  banquise: (c) => [
+    { geo: fab([[cyl(3.6, 4, 0.5, 9), BLANC]]), n: 1, r: 4, k: [1, 1] },
+    { geo: mont(c.deco1, BLANC), n: 26, r: 22, k: [0.9, 2], zone: [90, 180] },
+    { geo: fab([[cyl(2.6, 2.9, 0.4, 7), BLANC], [cyl(1, 1.2, 0.36, 6), c.bord, [3, -0.02, 1.4]]]), n: 130, r: 3, k: [0.5, 1.8], zone: [0, 65], marge: 0 },
+    { geo: FIN.colonie(), fin: 1, n: 26, r: 3.6, k: [1, 1.7], zone: [8, 45] },
+    { geo: FIN.bonhomme(c), fin: 1, n: 16, r: 3.4, k: [1.2, 1.9], zone: [8, 45] },
+  ],
+  espace: (c) => [
+    { geo: fab([[boule(20, 26), c.fleur], [new THREE.TorusGeometry(31, 2, 4, 60), c.piece, [0, 0, 0], [1.3, 0.25, 0], [1, 1, 0.2]], [new THREE.TorusGeometry(26, 1.4, 4, 60), c.bord, [0, 0, 0], [1.3, 0.25, 0], [1, 1, 0.2]]]), n: 5, r: 34, k: [0.8, 1.6], vol: [-30, 34], zone: [110, 180] },
+    { geo: FIN.fusee(c), fin: 1, n: 9, r: 3, k: [1, 2], vol: [-6, 12], clair: 1, zone: [10, 45] },
+    { geo: FIN.satellite(), fin: 1, n: 14, r: 4, k: [0.8, 1.5], vol: [-8, 12], clair: 1, zone: [10, 50] },
+    { geo: fab([[caillou(0.7, 0), c.bar1, [0, 0, 0], [0, 0, 0], [0.6, 2.2, 0.6]], [caillou(0.5, 0), c.bord, [0.6, -0.4, 0.2], [0, 0, 0.5], [0.6, 1.8, 0.6]], [caillou(0.5, 0), c.bloc2, [-0.6, -0.4, 0], [0, 0, -0.5], [0.6, 1.6, 0.6]]]), n: 90, r: 1.4, k: [0.6, 1.8], vol: [-9, 7], clair: 1, zone: [6, 45], marge: 4 },
+  ],
+  tuyaux: (c) => [
+    { geo: herbe(c.deco1, c.deco2), n: 1100, r: 0.5, k: [0.8, 1.8], zone: [0, 42], marge: 0, herbe: 1 },
+    nuages(14),
+    { geo: fab([[boule(18, 16), c.deco1, [0, 0, 0], [0, 0, 0], [1, 1.2, 0.8]], [boule(12, 14), c.deco2, [16, 0, 4], [0, 0, 0], [1, 1.1, 0.8]]]), n: 24, r: 24, k: [0.8, 1.7], zone: [95, 185] },
+    { geo: FIN.chateau(c), fin: 1, n: 5, r: 7, k: [1.2, 1.8], zone: [26, 70] },
+    { geo: fab([[cyl(3, 1.2, 2, 9), c.cote, [0, -1, 0]], [cyl(3.1, 3.1, 0.5, 9), c.deco2, [0, 0.2, 0]], [cyl(0.25, 0.3, 1.4, 6), c.cote, [0.6, 1, 0]], [boule(1.1, 9), c.deco1, [0.6, 2.4, 0]]]), n: 26, r: 3.2, k: [0.9, 1.9], vol: [-3, 12], zone: [9, 50] },
+    { geo: fab([[cyl(0.09, 0.09, 1.5, 5), c.deco1, [0, 0.75, 0]], ...rond(6, (a) => [boule(0.27, 6), BLANC, [Math.cos(a) * 0.4, 1.6 + Math.sin(a) * 0.4, 0]]), [boule(0.28, 7), c.fleur, [0, 1.6, 0.08]]]), n: 150, r: 0.9, k: [1, 2], zone: [0, 45], marge: 1 },
+    { geo: fab([[boule(1.1, 9), c.deco1, [0, 0.3, 0]], [boule(0.9, 9), c.deco2, [1.1, 0.2, 0.2]], [boule(0.8, 9), c.deco1, [-1.1, 0.2, 0.1]]]), n: 90, r: 1.8, k: [0.9, 1.7], zone: [0, 50], marge: 1 },
+  ],
+};
+
+// Pétales, neige, poussières... : un nuage de points qui entoure toujours la caméra (1 seul dessin)
+const AMBIANCE = {
+  jardin: ['#ffb3d1', 0.2, [0.8, -0.7, 0.3]], plage: ['#ffffff', 0.12, [1.2, 0.2, 0]], chantier: ['#ffe9c4', 0.14, [1.5, 0.3, 0.5]],
+  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
+};
+export function creerAmbiance(theme, rng) {
+  const [couleur, taille, d] = AMBIANCE[theme], n = 320, a = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) a[i] = rng.range(0, 60);
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3));
+  const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { tps: temps, d: { value: new THREE.Vector3(...d) }, c: { value: new THREE.Color(couleur) }, taille: { value: taille } },
+    vertexShader: `uniform float tps, taille; uniform vec3 d; varying float al;
+      void main(){ vec3 p = mod(position + d * tps + vec3(sin(tps + position.y), 0., cos(tps + position.x)) * .5 - cameraPosition, 60.) - 30.;
+        vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.); al = smoothstep(30., 20., length(p)) * smoothstep(7., 14., -mv.z);
+        gl_PointSize = taille * projectionMatrix[1][1] * 500. / max(1., -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: 'uniform vec3 c; varying float al; void main(){ if (length(gl_PointCoord - .5) > .5) discard; gl_FragColor = vec4(c, al * .85);\n#include <colorspace_fragment>\n}',
+  }));
+  pts.frustumCulled = false;
+  return pts;
+}
+
+// Poutres : boîte de 2 x 2 (mise à l'échelle), dessus à y = 0
+export const POUTRES = {
+  jardin: (c) => fab([[new THREE.CylinderGeometry(1, 1, 2, 12), c.tronc, [0, -0.5, 0], [Math.PI / 2, 0, 0], [1, 1, 0.5]], [new THREE.CylinderGeometry(0.8, 0.8, 2.01, 12), c.sable, [0, -0.5, 0], [Math.PI / 2, 0, 0], [1, 1, 0.4]]]),
+  plage: (c) => fab([...Array.from({ length: 10 }, (_, i) => [boite(2, 0.16, 0.17), i % 2 ? c.cote : c.bloc2, [0, -0.08, -0.9 + i * 0.2]]), [boite(0.2, 0.3, 2), c.tronc, [-0.7, -0.3, 0]], [boite(0.2, 0.3, 2), c.tronc, [0.7, -0.3, 0]]]),
+  chantier: (c) => fab([[boite(2, 0.14, 2), c.fleur, [0, -0.07, 0]], [boite(0.4, 0.6, 2), c.deco1, [0, -0.44, 0]], [boite(2, 0.14, 2), c.deco1, [0, -0.8, 0]]]),
+  banquise: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], [boite(1.7, 0.1, 2), BLANC, [0, -0.05, 0]]]),
+  espace: (c) => fab([[boite(2, 0.2, 2), c.piste1, [0, -0.11, 0]], [boite(0.25, 0.24, 2), c.bar1, [-0.88, -0.11, 0]], [boite(0.25, 0.24, 2), c.bar1, [0.88, -0.11, 0]]]),
+  tuyaux: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], ...Array.from({ length: 8 }, (_, i) => [boite(2.02, 0.72, 0.03), '#fff3d6', [0, -0.355, -0.875 + i * 0.25]])]),
+};
