@@ -3,6 +3,7 @@ import { THREE } from '@kit/three.js';
 import { BRUIT, SOLEIL } from './lumiere.js';
 
 export const temps = { value: 0 };
+export const BPS = 2; // battements par seconde de la musique du concert
 const S = `vec3(${SOLEIL.toArray().map((v) => v.toFixed(4)).join(', ')})`;
 // Relief : penche la normale selon la pente d'un motif h
 const BOSSE = `
@@ -103,6 +104,13 @@ const PISTE = {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .23) * (.7 + .5 * fin), cail * .75 * loin);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .2, .05) * (.7 + .8 * fin), bordM * .75);
     hB = gr * .7 + fin * .12 + cail * .5 - orn * .2;`,
+  // piste de danse : dalles de 2 m qui s'allument en rythme
+  danse: `vec2 da = floor(vSu / 2.), fd = fract(vSu / 2.); float jt = min(min(fd.x, 1. - fd.x), min(fd.y, 1. - fd.y)) * 2., bt = tps * ${BPS.toFixed(1)}, nb = floor(bt);
+    float cad = smoothstep(.04, .1, jt) * smoothstep(110., 30., length(vViewPosition));
+    float tir = hz(da + nb * 3.7), onde = exp(-1.4 * abs(mod(da.x - nb * 1., 12.) - 6.));
+    vec3 teD = hz(da * 1.3 + nb) < .34 ? vec3(1., .16, .55) : hz(da * 1.3 + nb) < .67 ? vec3(.12, .78, 1.) : vec3(.55, .25, 1.);
+    vec3 luD = teD * cad * (step(.62, tir) * .7 * exp(-2.2 * fract(bt)) + .6 * onde * exp(-1.6 * fract(bt)) + .09);
+    diffuseColor.rgb *= mix(1.7, 1., smoothstep(.0, .06, jt)); hB = 0.;`,
   // cubes : blocs de 2 m, gros pixels
   cubes: `vec2 px = floor(vSu * 4. + .01), f = fract(vSu / 2.); float jt = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) * 2.;
     diffuseColor.rgb *= (1. + loin * (.32 * floor(hz(px) * 4.) / 3. - .16)) * mix(1., .72 + .28 * smoothstep(.0, .05, jt), loin);
@@ -114,11 +122,11 @@ const PISTE = {
     hB = smoothstep(0., .06, jt) * .3 + rd * .6;`,
   lisse: '',
 };
-const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, briques: 0.3, cubes: 0.9, lisse: 0.4 };
+const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, briques: 0.3, cubes: 0.9, danse: 0.25, lisse: 0.4 };
 export const matPiste = (matiere, lueur) => brancher(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: RUGUEUX[matiere] }), `piste-${matiere}-${lueur}`, {
   couleur: PISTE[matiere],
   relief: matiere === 'lisse' ? '' : `normal = bosse(normal, -vViewPosition, hB, ${matiere === 'glace' ? '.05' : '.09'} * loin);`,
-  fin: lueur ? `outgoingLight += vColor.rgb * ${lueur.toFixed(2)};` : '',
+  fin: (lueur ? `outgoingLight += vColor.rgb * ${lueur.toFixed(2)};` : '') + (matiere === 'danse' ? 'outgoingLight += luD * step(abs(vColor.r - vColor.g), .2);' : ''),
 });
 
 // percer : [[x1, z1, x2, z2, rayon]] = là où un tube traverse la surface de l'eau

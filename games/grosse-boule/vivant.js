@@ -1,7 +1,7 @@
 // Tout ce qui bouge dans le décor, calculé par la carte graphique : aucun coût pour le processeur, même avec des centaines d'objets.
 // animer(matière, nom, hauteur) ajoute un mouvement à une matière utilisée par un InstancedMesh.
 import { THREE } from '@kit/three.js';
-import { temps } from './matieres.js';
+import { temps, BPS } from './matieres.js';
 
 const ROT = `
   mat3 rX(float a){ float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
@@ -28,6 +28,10 @@ const MOUVEMENTS = {
   vole: 'if (P.z < -.2) P.z += sin(t * 9. - P.y * 3. + ph) * .14 * (2. - P.y); float a = t * .55 + ph; mat3 r = rY(a + 1.5708) * rZ(-.3) * rX(1.25); P = r * P; N = r * N; P += vec3(sin(a) * 11., sin(a * 2. + ph) * 2.2, cos(a) * 11.);',
   // héros pendu à son fil : balancier
   pendule: 'mat3 r = rY(ph) * rX(.75 * sin(t * 1.25 + ph)); P.y -= H; P = r * P; N = r * N; P.y += H;',
+  // fans qui sautent en rythme, bâton qui se balance
+  fan: `float bt = t * ${(BPS * Math.PI).toFixed(4)}, s1 = abs(sin(bt + floor(ph * 3.) * .5)), hb = smoothstep(1.3, 2.4, P.y); P.y += .26 * s1; P.x += hb * .3 * sin(bt * .5 + ph * .2);`,
+  // chanteuses : hanches, demi-tours, petits sauts
+  choree: `float bt = t * ${(BPS * Math.PI).toFixed(4)}, v = P.y / H; P.x += sin(bt) * .22 * v * (1.2 - v) * H * .5; P.y += abs(sin(bt)) * .1 * H * .5; mat3 r = rY(.5 * sin(bt * .25)) * rZ(.08 * sin(bt * .5)); P = r * P; N = r * N;`,
   phare: 'mat3 r = rZ(.42 * sin(t * .3 + ph)) * rX(.3 * cos(t * .23 + ph)); P = r * P;',
   // grue à tour : elle pivote sur son socle, la charge se balance au bout du câble
   grue: 'if (P.y < 11.7 && P.x > 6.) { P.x += sin(t * 1.5 + ph) * .1 * (11.7 - P.y); P.z += cos(t * 1.2 + ph) * .1 * (11.7 - P.y); } mat3 r = rY(1.6 * sin(t * .22 + ph)); P = r * P; N = r * N;',

@@ -12,6 +12,7 @@ export const THEMES = {
   briques: { ciel: '#2f8fe8', horizon: '#d6efff', sol: '#46b04f', piste1: '#c9ced6', piste2: '#b4bbc6', bord: '#f4f1ea', cote: '#8d949f', bar1: '#e23b32', bar2: '#f4f1ea', bloc: '#2f7fd8', bloc2: '#e23b32', deco1: '#2f9640', deco2: '#5cc452', tronc: '#8a5a34', fleur: '#f28a2b', sable: '#f0d9a0' },
   cubes: { ciel: '#5aa2ee', horizon: '#d3e9fb', sol: '#5da23b', piste1: '#cdaa6e', piste2: '#c09b5f', bord: '#a67f4a', cote: '#8a5d3b', bar1: '#b98d55', bar2: '#7a5533', bloc: '#868a90', bloc2: '#48c6e0', deco1: '#4a9632', deco2: '#5fae3a', tronc: '#7a5533', fleur: '#e23b32', sable: '#e6d59a' },
   heros: { ciel: '#0e1238', horizon: '#4a2f78', sol: '#1a1c33', piste1: '#6d769c', piste2: '#626b91', bord: '#ff3148', cote: '#3c4266', bar1: '#ff3148', bar2: '#2f62ff', bloc: '#8d97b5', bloc2: '#2f62ff', deco1: '#39406b', deco2: '#53456a', tronc: '#4a4f6e', fleur: '#ff4f9a', sable: '#f3f5ff' },
+  concert: { ciel: '#0c0626', horizon: '#5c1c78', sol: '#4a2f86', piste1: '#2c2350', piste2: '#2c2350', bord: '#ff3fa4', cote: '#3b2a6b', bar1: '#ff3fa4', bar2: '#35e6ff', bloc: '#5a4c86', bloc2: '#9a5bff', deco1: '#ff3fa4', deco2: '#35e6ff', tronc: '#33285a', fleur: '#ff3fa4', sable: '#ffffff' },
   tuyaux: { ciel: '#3f9bff', horizon: '#cfeaff', sol: '#6fd03f', piste1: '#ffdcb4', piste2: '#f5b27c', bord: '#fff3d6', cote: '#b5622d', bar1: '#2fb344', bar2: '#ffffff', bloc: '#c8643a', bloc2: '#2fb344', deco1: '#4cba3d', deco2: '#86dc55', tronc: '#f7e2bd', fleur: '#ff8a3c', sable: '#8a4bd0' },
   dino: { ciel: '#6f9cc0', horizon: '#ffd9a0', sol: '#6b7a34', piste1: '#b98f5c', piste2: '#a67d4d', bord: '#7a6238', cote: '#6a5238', bar1: '#ece2c8', bar2: '#96603a', bloc: '#6d655a', bloc2: '#5a8a3c', deco1: '#3f6f2c', deco2: '#7a9a35', tronc: '#6b4f36', fleur: '#e8743f', sable: '#8a6c48' },
 };
@@ -46,6 +47,8 @@ export const LOOKS = {
   cube: { motif: 'cubes', rugosite: 0.85, plat: false, lueur: 0, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
   // Ville la nuit (voir heros.js) ; dans ce monde, la boule est rouge et bleue avec des fils de toile
   heros: { motif: 'planches', matiere: 'beton', rugosite: 0.5, plat: false, lueur: 0.22, toile: 1, boule: ['#e0182d', '#ffffff', '#1d3fc4'], peindre: (k, h) => h },
+  // Concert : piste de danse lumineuse (voir concert.js)
+  concert: { motif: 'planches', matiere: 'danse', rugosite: 0.4, plat: false, lueur: 0.3, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
   // Nuit : monde sombre, tout ce qui compte brille
   neon: { motif: 'grille', rugosite: 0.6, plat: false, lueur: 0.8, boule: ['#00d9ff', '#ffffff', '#fff04d'],
     peindre: (k, h) => (k === 'ciel' ? mix(h, '#070418', 0.93) : k === 'horizon' ? mix(h, '#3a1590', 0.9) : FOND.includes(k) ? mix(h, '#1a0f55', 0.72) : PISTE.includes(k) ? k === 'piste2' ? vif(h) : mix(h, '#1c0f5c', 0.88) : vif(h)) },

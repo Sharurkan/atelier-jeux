@@ -3,6 +3,7 @@
 import { robot, autoFace } from './briques.js';
 import { formesCubes } from './cubes.js';
 import { formesHeros } from './heros.js';
+import { formesConcert } from './concert.js';
 import { THREE } from '@kit/three.js';
 import * as FIN from './modeles.js';
 import * as DINO from './dinos.js';
@@ -114,9 +115,9 @@ const ROULES = {
 
 export function creerFormes(theme, c) {
   return {
-    bloc: !['dino', 'cubes', 'heros'].includes(theme) && (FIN.BLOCS_FINS[theme] || BLOCS[theme])(c),
+    bloc: !['dino', 'cubes', 'heros', 'concert'].includes(theme) && (FIN.BLOCS_FINS[theme] || BLOCS[theme])(c),
     tuyau: fab(FIN.tuyauFin(c)),
-    mob: !['dino', 'cubes', 'heros'].includes(theme) && (FIN.BETES[theme] || MOBILES[theme])(c),
+    mob: !['dino', 'cubes', 'heros', 'concert'].includes(theme) && (FIN.BETES[theme] || MOBILES[theme])(c),
     roule: (ROULES[theme] || ROULES.banquise)(c),
     ...FIN.piecesFines(theme, c),
     // canon : la boule entre par l'arrière (z = 2), le tube pointe vers l'avant et le haut
@@ -136,6 +137,7 @@ export function creerFormes(theme, c) {
     ...(theme === 'dino' && DINO.FORMES_DINO(c)),
     ...(theme === 'cubes' && formesCubes(c)),
     ...(theme === 'heros' && formesHeros(c)),
+    ...(theme === 'concert' && formesConcert()),
   };
 }
 
@@ -163,6 +165,7 @@ export function creerDecor(theme, c) {
       [FIN.igloo(), 14, 3.4, 1.2, 2, null, 0, 1],
     ],
     aimants: () => [], // tout vient de tuiles.js, par decor.js
+    concert: () => [], // tout vient de concert.js, par decor.js
     heros: () => [], // tout vient de heros.js, par decor.js
     cubes: () => [], // tout vient de cubes.js, par decor.js
     briques: () => [], // tout vient de briques.js, par decor.js

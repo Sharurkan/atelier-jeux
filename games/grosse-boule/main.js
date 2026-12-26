@@ -1,7 +1,9 @@
 // Roule ma boule : une boule, une piste, des obstacles, dix quilles à l'arrivée.
 // La physique se fait dans le repère de la piste : s = distance, u = écart au centre, y = hauteur.
 import { dessinerToile } from './heros.js';
-import { rng, startGame, input, isTouch, juice, sfx, tone, params, applyPalette, store, damp, clamp, createUI } from '@kit/index.js';
+import { jouerPas, jouerDalle, NEONS } from './concert.js';
+import { BPS } from './matieres.js';
+import { rng, fxRng, startGame, input, isTouch, juice, sfx, tone, params, applyPalette, store, damp, clamp, createUI } from '@kit/index.js';
 import { THREE, createThree, createParticles3D } from '@kit/three.js';
 import '@kit/ui.css';
 import './style.css';
@@ -103,7 +105,7 @@ const game = {
   mode: 'title', // title | play | fin | bilan | perdu
   barrieres: store.get('barrieres', true),
   niveau: 0, demo: false, t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0,
-  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0,
+  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0, notes: 0, feux: 0, pas: -1,
 };
 const b = { s: 0, u: 0, y: 0, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: true, boost: 0, tombe: 0, esquive: 0, esquiveT: 0, chocT: 0, bruit: 0 };
 const cam = { s: 0, u: 0, y: 0, fov: TUNING.fov };
@@ -136,7 +138,7 @@ function charger(i, demo = false) {
   if (monde.faune) monde.faune.evt.plouf = (d) => { if (!game.demo) son(() => tone({ noise: true, freq: 1500, to: 260, dur: 0.7, vol: 0.16 * (1 - d / 80) })); };
   if (monde.faune) monde.faune.evt.rugir = () => { juice.shake(0.3); son(() => { tone({ type: 'sawtooth', freq: 95, to: 42, dur: 1.3, vol: 0.3 }); tone({ noise: true, freq: 700, to: 140, dur: 1.2, vol: 0.4 }); }); };
   ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon');
-  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0 });
+  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0, notes: 0, feux: 0, pas: -1 });
   placer(10);
   monde.maj(0);
 }
@@ -497,6 +499,21 @@ function update(dt) {
   game.t += dt;
   monde.maj(game.t);
   if (monde.aimantee?.maj(b.s) && game.t - game.clicT > 0.07) { game.clicT = game.t; son(() => { tone({ type: 'square', freq: 1500, to: 900, dur: 0.03, vol: 0.05 }); tone({ type: 'triangle', freq: 520, dur: 0.05, vol: 0.16 }); }); }
+  if (monde.concert) {
+    // la musique avance avec le jeu : elle s'arrête en pause
+    const pas = Math.floor(game.t * BPS * 4);
+    if (pas !== game.pas) {
+      game.pas = pas;
+      son(() => jouerPas(pas));
+      // feux d'artifice : un par mesure, une salve pour un « Bravo » et à l'arrivée
+      if (b.s > monde.piste.ligne - 30) game.feux = 2;
+      if (pas % 32 === 0 || (game.feux > 0 && pas % 2 === 0)) {
+        if (game.feux > 0) game.feux--;
+        monde.piste.pos(b.s + fxRng.range(26, 42), fxRng.sign() * fxRng.range(5, 17), fxRng.range(9, 17), v2);
+        particles.burst({ position: v2, count: 34, colors: [NEONS[pas % 4], NEONS[(pas >> 1) % 4], '#ffffff'], speed: [5, 11], lift: 1 });
+      }
+    }
+  }
   if (monde.fragile?.maj(b.s, dt) && game.t - game.clicT > 0.09) { game.clicT = game.t; son(() => tone({ noise: true, freq: 420, to: 90, dur: 0.16, vol: 0.2 })); }
   if (game.intro > 0) {
     game.intro -= dt;
@@ -619,8 +636,14 @@ function update(dt) {
 
   // Hauteur : coller au sol, décoller sur les tremplins, retomber
   const ySol = b.tombe > 0 ? -Infinity : solSous(b.s, b.u);
-  // Pont de toile : la boule y rebondit sans arrêt
-  if (b.sol && !boucle && P.toileA(b.s)) {
+  // Pont de toile : la boule y rebondit sans arrêt. Foule : les fans la font sauter de main en main
+  const foule = P.fouleA(b.s);
+  if (b.sol && foule) {
+    if (!b.toile) { dire('La foule te porte !', 1.5); son(() => tone({ noise: true, freq: 1400, to: 2600, dur: 1.6, vol: 0.14, attack: 0.3 })); }
+    b.toile = 1; b.sol = false; b.vy = 5.5;
+    son(() => tone({ type: 'triangle', freq: 330, to: 440, dur: 0.09, vol: 0.16 }));
+    gerbe(5, NEONS, [2, 4], 2);
+  } else if (b.sol && !boucle && P.toileA(b.s)) {
     if (!b.toile) dire('Boing ! Boing !', 1.2);
     b.toile = 1; b.sol = false; b.vy = 10;
     juice.punch(game, 'squash', 0.4);
@@ -669,6 +692,16 @@ function update(dt) {
     game.pieces++;
     son(() => { const f = 780 * 2 ** ((game.pieces % 8) / 12); tone({ type: 'triangle', freq: f, dur: 0.07, vol: 0.22, vary: 0 }); tone({ type: 'triangle', freq: f * 1.5, dur: 0.16, vol: 0.2, vary: 0, delay: 0.06 }); });
     gerbe(9, [monde.couleurs.piece, '#ffffff'], [2, 5], 2);
+  }
+  // Dalles à musique : chacune joue la note suivante ; huit d'affilée = feu d'artifice
+  for (const o of monde.dalles) {
+    if (o.k > 0) o.k = Math.max(0, o.k - dt * 2);
+    if (o.jouee || h > R + 0.6 || Math.abs(o.s - b.s) > 1.3 || Math.abs(o.u - b.u) > 1.7) continue;
+    o.jouee = true; o.k = 1;
+    son(() => jouerDalle(game.notes));
+    game.notes++;
+    gerbe(12, NEONS, [2, 6], 4);
+    if (game.notes % 8 === 0) { dire('Bravo !', 1); game.feux = 5; son(() => sfx.powerup()); }
   }
   for (const o of monde.pads) {
     if (o.repos > 0 || h > R + 0.4 || Math.hypot(o.s - b.s, o.u - b.u) > 1.75) continue;
@@ -792,6 +825,8 @@ function render() {
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   P.pos(cam.s + 22, 0, 0, v2, true);
   monde.trier(camera);
+  // la caméra passe dans le portique d'arrivée : on le cache avant qu'il bouche la vue
+  monde.portique.visible = Math.abs(cam.s - recul - P.ligne) > 4;
   if (monde.sVolcan) {
     // Dans le volcan : sombre, éclairé d'en bas par la lave
     const k = smoothstep(b.s, monde.sVolcan.s0 - 66, monde.sVolcan.s0 - 44) * (1 - smoothstep(b.s, monde.sVolcan.s1 + 66, monde.sVolcan.s1 + 92));
@@ -840,7 +875,7 @@ const loop = startGame({
     mode: game.mode, look: cleLook(game.niveau), niveau: game.niveau + 1, barrieres: game.barrieres,
     s: +b.s.toFixed(1), u: +b.u.toFixed(2), h: +(b.y - R - monde.piste.y(b.s)).toFixed(2), v: +b.vs.toFixed(1),
     ligne: monde.piste.ligne, temps: +game.temps.toFixed(1), vies: game.vies, chutes: game.chutes, chocs: game.chocs,
-    murs: game.murs, planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
+    murs: game.murs, notes: `${game.notes}/${monde.dalles.length}`, planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
     pieces: `${game.pieces}/${monde.pieces.length}`, quilles: game.quilles, etoiles: game.etoiles,
   }),
   onPause: pause,

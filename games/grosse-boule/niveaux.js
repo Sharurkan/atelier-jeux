@@ -5,7 +5,8 @@
 //   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan ;
 //   aimants = construction vue de loin, route de tuiles qui s'assemble devant la boule ;
 //   briques = escaliers géants et murs à casser ; cubes = wagonnet dans la mine et routes qui s'effondrent ;
-//   super-héros = balancier au bout d'un fil et ponts de toile.
+//   super-héros = balancier au bout d'un fil et ponts de toile ;
+//   concert = la foule porte la boule, dalles qui jouent la mélodie.
 //
 // T(longueur, options, objets)
 //   options : turn (degrés, + = droite), rise (dénivelé), w (largeur), cp (point de passage),
@@ -14,6 +15,7 @@
 //             centre (dans une spirale : arbre), tunnel (verre, glace ou tuyau selon le monde), sous (passe sous l'eau)
 //             aimant (les tuiles s'assemblent devant la boule)
 //             canon négatif + fil : balancier, la boule pendue à un fil descend puis remonte ; toile (pont où elle rebondit)
+//             foule (les fans portent la boule à bout de bras)
 //             wagon (la boule voyage en wagonnet, à mettre dans un tunnel), fragile (route qui tombe derrière la boule)
 //             marches (nombre de marches d'un escalier, monde des briques)
 //             trou (vide, couvert par un pont en mode barrières), rampe (tremplin)
@@ -31,6 +33,7 @@
 //     ['poutre', s, demiLongueur, demiLargeur, u]   passage étroit sur un trou (w du trou = largeur du pont en mode barrières)
 //     ['planche', s, L, demiLargeur]   planche dressée au bord d'un trou (`trou: 2` = trou aussi avec barrières) : on la percute, elle fait un pont
 //     ['ile', s, demiLongueur, demiLargeur, u]   île où atterrir au milieu d'un trou   ['cible', s, u, rayon]   cible à viser
+//     ['note', s, u]   dalle à musique (concert)
 //     ['mur', s, rangées, 1]   mur de briques à casser (1 = gris, façon château)
 //     ['centre', s, u, nom, plus]   grand décor à côté de la route (immeuble)
 //     ['geant', s] ['volcan', s]   décor au-dessus de la route (monde dinosaure) : pattes = pilons à s - 8 et s + 8
@@ -370,6 +373,30 @@ export const NIVEAUX = [
       T(15, { cp: 1 }),
       T(56, { canon: -11, fil: 1, rise: -5 }, [['p', 3, 0, 21]]),
       T(24, { cp: 1 }, [['p', 8, 0, 4]]),
+    ],
+  },
+  {
+    // Concert géant : la foule porte la boule, des dalles jouent la mélodie, la route bat en rythme
+    nom: 'Le concert', theme: 'concert', look: 'concert', w: 8, gravite: 30, grip: 7,
+    troncons: [
+      T(30, {}, [['p', 14, 0, 5]]),
+      T(46, { cp: 1 }, [['note', 6, 0], ['note', 11, 1.5], ['note', 16, 2.5], ['note', 21, 1], ['note', 26, -1], ['note', 31, -2.5], ['note', 36, -1.5], ['note', 41, 0]]),
+      T(40, { turn: 45, cp: 1 }, [['mob', 14, -1.4, 1.5, 1.4, 0], ['mob', 28, 1.4, 1.5, 1.4, 1], ['p', 6, 1, 3], ['p', 18, -1, 3]]),
+      // la foule
+      T(46, { foule: 1, w: 9, cp: 1 }, [['p', 4, 0, 16, 0, 0.4]]),
+      T(36, { turn: -60, cp: 1, rise: 3 }, [['p', 8, -1, 8, -1]]),
+      T(48, { cp: 1 }, [['roule', 6, 40, -2, 7, 0], ['roule', 6, 40, 2, 7, 0.5], ['p', 12, 0, 8]]),
+      T(46, { cp: 1 }, [['note', 6, -2], ['note', 11, -2], ['bloc', 13.5, 1.6, 1, 1], ['note', 17, 0], ['note', 22, 2], ['note', 27, 2], ['bloc', 29, -1.6, 1, 1], ['note', 32, 0], ['note', 37, -1.5], ['note', 42, 0]]),
+      T(40, { turn: 50, rise: 5 }, [['barre', 20, 0, 2.8, 1.4, 0], ['p', 6, 1, 4, 1], ['p', 27, 0, 4]]),
+      T(40, { rise: -10, cp: 1 }, [['p', 4, 0, 14]]),
+      T(56, { foule: 1, w: 9, turn: -65, cp: 1 }, [['p', 4, 0, 20, 0, 0.4]]),
+      T(48, { cp: 1 }, [['mob', 10, 0, 2.6, 1.5, 0], ['mob', 22, -1.6, 1.4, 1.7, 1], ['mob', 22, 1.8, 1.2, 1.7, 1], ['mob', 36, 0, 2.6, 1.6, 2], ['p', 14, 0, 2], ['p', 27, 0, 3]]),
+      T(34, { turn: 40, w: 5, cp: 1 }, [['p', 6, 0.5, 9, 0.5]]),
+      // vers la grande scène : seize notes et les feux d'artifice
+      T(16, { cp: 1, w: 8 }, [['boost', 10, 0]]),
+      T(72, {}, [0, 1.5, 2.5, 1.5, 0, -1.5, -2.5, -1.5, 0, 1.5, 2.5, 1.5, 0, -1.5, -1, 0].map((u, i) => ['note', 3 + i * 4.4, u])),
+      T(30, { foule: 1, w: 9, cp: 1 }, [['p', 4, 0, 10, 0, 0.4]]),
+      T(14, { cp: 1 }),
     ],
   },
 ];
