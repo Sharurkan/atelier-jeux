@@ -87,7 +87,7 @@ async function run(slug, look, outDir) {
 
   try {
     await page.goto(`${base}games/${slug}/?${q.join('&')}`);
-    await page.waitForFunction(() => window.__game?.ready, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
     for (const item of opt.actions.split(',').map((s) => s.trim()).filter(Boolean)) {
       const [action, n = '1'] = item.split('*');
       if (action === 'wait') await page.evaluate((k) => window.__game.step(k), +n);
