@@ -10,6 +10,7 @@ export const THEMES = {
   espace: { ciel: '#120c3a', horizon: '#4b2a86', sol: null, piste1: '#7d5be0', piste2: '#a07cf5', bord: '#ff9df0', cote: '#4527a0', bar1: '#4ff0e0', bar2: '#ffffff', bloc: '#5a48b8', bloc2: '#8fe9ff', deco1: '#7a68b8', deco2: '#54c7c1', tronc: '#7b5236', fleur: '#ff8ad0', sable: '#ffffff' },
   aimants: { ciel: '#86bdf2', horizon: '#ffeedd', sol: '#dcab74', piste1: '#ffffff', piste2: '#ffffff', bord: '#ffffff', cote: '#ffffff', bar1: '#ff3b4e', bar2: '#ffffff', bloc: '#22b8e6', bloc2: '#9a45e8', deco1: '#2fc25b', deco2: '#ffd21f', tronc: '#d99a5a', fleur: '#ff5fb0', sable: '#f3d3a4' },
   briques: { ciel: '#2f8fe8', horizon: '#d6efff', sol: '#46b04f', piste1: '#c9ced6', piste2: '#b4bbc6', bord: '#f4f1ea', cote: '#8d949f', bar1: '#e23b32', bar2: '#f4f1ea', bloc: '#2f7fd8', bloc2: '#e23b32', deco1: '#2f9640', deco2: '#5cc452', tronc: '#8a5a34', fleur: '#f28a2b', sable: '#f0d9a0' },
+  cubes: { ciel: '#5aa2ee', horizon: '#d3e9fb', sol: '#5da23b', piste1: '#cdaa6e', piste2: '#c09b5f', bord: '#a67f4a', cote: '#8a5d3b', bar1: '#b98d55', bar2: '#7a5533', bloc: '#868a90', bloc2: '#48c6e0', deco1: '#4a9632', deco2: '#5fae3a', tronc: '#7a5533', fleur: '#e23b32', sable: '#e6d59a' },
   tuyaux: { ciel: '#3f9bff', horizon: '#cfeaff', sol: '#6fd03f', piste1: '#ffdcb4', piste2: '#f5b27c', bord: '#fff3d6', cote: '#b5622d', bar1: '#2fb344', bar2: '#ffffff', bloc: '#c8643a', bloc2: '#2fb344', deco1: '#4cba3d', deco2: '#86dc55', tronc: '#f7e2bd', fleur: '#ff8a3c', sable: '#8a4bd0' },
   dino: { ciel: '#6f9cc0', horizon: '#ffd9a0', sol: '#6b7a34', piste1: '#b98f5c', piste2: '#a67d4d', bord: '#7a6238', cote: '#6a5238', bar1: '#ece2c8', bar2: '#96603a', bloc: '#6d655a', bloc2: '#5a8a3c', deco1: '#3f6f2c', deco2: '#7a9a35', tronc: '#6b4f36', fleur: '#e8743f', sable: '#8a6c48' },
 };
@@ -40,6 +41,8 @@ export const LOOKS = {
   tuile: { motif: 'tuiles', rugosite: 0.2, plat: false, lueur: 0, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
   // Plastique brillant, briques à plots (voir briques.js)
   brique: { motif: 'briques', rugosite: 0.25, plat: false, lueur: 0, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
+  // Tout en blocs carrés, gros pixels (voir cubes.js)
+  cube: { motif: 'cubes', rugosite: 0.85, plat: false, lueur: 0, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
   // Nuit : monde sombre, tout ce qui compte brille
   neon: { motif: 'grille', rugosite: 0.6, plat: false, lueur: 0.8, boule: ['#00d9ff', '#ffffff', '#fff04d'],
     peindre: (k, h) => (k === 'ciel' ? mix(h, '#070418', 0.93) : k === 'horizon' ? mix(h, '#3a1590', 0.9) : FOND.includes(k) ? mix(h, '#1a0f55', 0.72) : PISTE.includes(k) ? k === 'piste2' ? vif(h) : mix(h, '#1c0f5c', 0.88) : vif(h)) },

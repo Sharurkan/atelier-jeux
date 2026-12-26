@@ -11,6 +11,7 @@ import { animer, ombreAnimee } from './vivant.js';
 import { CENTRES, creerTunnel, creerFond, planche, cible } from './merveilles.js';
 import { matTuile, matLumiere, tours, routeAimantee } from './tuiles.js';
 import { creerMurs, briqueSeule, plotSeul, COULEURS as BRIQUES } from './briques.js';
+import { matCube, creerMine, creerRails, wagonnet, routeFragile, BOIS } from './cubes.js';
 import { creerMer } from './mer.js';
 import { matDecor, matFin, matHerbe, matPiste, matSol, lave, temps } from './matieres.js';
 
@@ -19,7 +20,7 @@ const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quater
 const p = new THREE.Vector3(), e = new THREE.Vector3(), axe = new THREE.Vector3();
 const PIVOT = 6.1; // hauteur du pivot des marteaux
 
-const MATIERE = { jardin: 'bois', plage: 'bois', chantier: 'beton', banquise: 'glace', espace: 'lisse', tuyaux: 'beton', dino: 'terre', briques: 'briques' };
+const MATIERE = { jardin: 'bois', plage: 'bois', chantier: 'beton', banquise: 'glace', espace: 'lisse', tuyaux: 'beton', dino: 'terre', briques: 'briques', cubes: 'cubes' };
 
 export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const c = couleursDe(look, niveau.theme);
@@ -39,7 +40,8 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
     }
     return mat;
   };
-  const matObjet = matFin(look.lueur), matOr = matFin(Math.max(0.28, look.lueur)), matDecorFin = matFin(0);
+  const enCubes = niveau.theme === 'cubes';
+  const matObjet = enCubes ? matCube(0.04) : matFin(look.lueur), matOr = enCubes ? matCube(0.3, 8) : matFin(Math.max(0.28, look.lueur)), matDecorFin = enCubes ? matCube(0, 4) : matFin(0);
   const matBrille = materiau(Math.max(0.35, look.lueur));
   const matFond = matDecor(), matBrins = matHerbe();
   const magnetique = niveau.theme === 'aimants', enBriques = niveau.theme === 'briques';
@@ -176,7 +178,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const [[cx, dx], [cz, dz]] = XZ;
   const onde = (x, z) => Math.sin(x * 0.043 + 1.3) * Math.cos(z * 0.037) + 0.5 * Math.sin(x * 0.09 - z * 0.071) + 0.25 * Math.cos(x * 0.17 + z * 0.15);
   function relief(x, z) {
-    if (eau || magnetique || enBriques || !c.sol) return 0;
+    if (eau || magnetique || enBriques || enCubes || !c.sol) return 0;
     let d = Infinity;
     for (let i = 0; i < piste.n; i += 14) d = Math.min(d, (piste.X[i] - x) ** 2 + (piste.Z[i] - z) ** 2);
     const k = Math.min(1, Math.max(0, (Math.sqrt(d) - 12) / 80));
@@ -232,11 +234,11 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
     centres.push(o.position);
   }
   // Tunnels : tube de verre sous l'eau, grotte de glace, gros tuyau
-  const TUNNELS = { aimants: 'bille', plage: 'verre', banquise: 'glace' }, genreTunnel = TUNNELS[niveau.theme] || 'tuyau';
+  const TUNNELS = { cubes: 'mine', aimants: 'bille', plage: 'verre', banquise: 'glace' }, genreTunnel = TUNNELS[niveau.theme] || 'tuyau';
   const percer = [];
   let fond = null;
   for (const t of piste.tunnels) {
-    groupe.add(creerTunnel({ genre: genreTunnel, piste, t, c, ySol }));
+    groupe.add(enCubes ? creerMine({ piste, t, ySol, rng: createRng(55) }) : creerTunnel({ genre: genreTunnel, piste, t, c, ySol }));
     if (!t.sous) continue;
     fond = creerFond({ piste, t, c, ySol, rng: createRng(77), ciel });
     groupe.add(fond.groupe);
@@ -252,7 +254,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   const espace = niveau.theme === 'espace';
   const horsVolcan = (x, z, r) => {
     for (const o of centres) if (Math.hypot(x - o.x, z - o.z) < 11 + r) return false;
-    if (genreTunnel === 'glace') for (const t of piste.tunnels) for (let s = t.s0; s < t.s1; s += 6) { const i = Math.round(s * 2); if (Math.hypot(x - piste.X[i], z - piste.Z[i]) < 19 + r) return false; }
+    if (genreTunnel === 'glace' || enCubes) for (const t of piste.tunnels) for (let s = t.s0; s < t.s1; s += 6) { const i = Math.round(s * 2); if (Math.hypot(x - piste.X[i], z - piste.Z[i]) < (enCubes ? 24 : 19) + r) return false; }
     return Math.hypot(x - pv.x, z - pv.z) > VOLCAN.rayon - 8 + r;
   };
   // distance libre autour d'un point, bords de la route compris
@@ -267,7 +269,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   // Objet qui bouge : sa matière habituelle, plus un mouvement
   const vivante = (nom, geo, genre) => {
     geo.computeBoundingBox();
-    return animer(genre === 'fin' ? matFin(0) : genre === 'clair' ? materiau(Math.max(0.35, look.lueur)) : matDecor(), nom, geo.boundingBox.max.y);
+    return animer(enCubes ? matCube(genre === 'clair' ? 0.35 : 0, 4) : genre === 'fin' ? matFin(0) : genre === 'clair' ? materiau(Math.max(0.35, look.lueur)) : matDecor(), nom, geo.boundingBox.max.y);
   };
   const aVue = Math.atan2(piste.Z[piste.n - 1] - piste.Z[0], piste.X[piste.n - 1] - piste.X[0]);
   const matDecorTuile = magnetique && matTuile(), matLueur = magnetique && matLumiere(ySol);
@@ -320,7 +322,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
       for (let i = 0; i < piste.n; i += 4) if (piste.Y[i] < p.y - 3 && Math.hypot(piste.X[i] - p.x, piste.Z[i] - p.z) < 8.5) return false;
       return true;
     };
-    for (let s = 4; s < piste.total; s += 13) if (!piste.boucleA(s) && !piste.tunnelA(s) && !piste.aimantA(s) && !(sVolcan && s > sVolcan.s0 - 70 && s < sVolcan.s1 + 96) && !piste.trous.some(([a, b]) => s > a - 1 && s < b + 1) && passe(s)) L.push(s);
+    for (let s = 4; s < piste.total; s += 13) if (!piste.boucleA(s) && !piste.tunnelA(s) && !piste.aimantA(s) && !piste.wagonA(s) && !piste.fragileA(s) && !(sVolcan && s > sVolcan.s0 - 70 && s < sVolcan.s1 + 96) && !piste.trous.some(([a, b]) => s > a - 1 && s < b + 1) && passe(s)) L.push(s);
     if (magnetique) {
       const geo = tours(piste, L, ySol);
       maille(geo, matDecorTuile, false).renderOrder = 3;
@@ -335,22 +337,22 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
       P.forEach((o, i) => { im.setMatrixAt(i, m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(UP, o.a), e.set(1, o.h, 1))); im.setColorAt(i, teinte.set(o.c)); });
       L.length = 0;
     }
-    const geo = fab([[cyl(0.5, 0.5, 1, 10), c.cote, [0, -0.5, 0]]]);
-    const im = instances(geo, matFond, L.length * 2, false);
+    const geo = fab([[enCubes ? boite(1, 1, 1) : cyl(0.5, 0.5, 1, 10), enCubes ? BOIS : c.cote, [0, -0.5, 0]]]);
+    const im = instances(geo, enCubes ? matDecorFin : matFond, L.length * 2, false);
     L.forEach((s, i) => [-1, 1].forEach((k, j) => {
       piste.pos(s, k * piste.largeur(s) * 0.3, -0.55, p);
       im.setMatrixAt(i * 2 + j, m.compose(p, q.identity(), e.set(1, p.y - ySol + 2.5, 1)));
     }));
   }
   if (c.sol) {
-    const geo = eau ? new THREE.CircleGeometry(Math.max(460, Math.hypot(dx, dz) / 2 + 250), 40) : new THREE.PlaneGeometry(dx + (magnetique ? 1500 : 500), dz + (magnetique ? 1500 : 500), ...(magnetique || enBriques ? [1, 1] : [Math.round((dx + 500) / 6), Math.round((dz + 500) / 6)]));
+    const geo = eau ? new THREE.CircleGeometry(Math.max(460, Math.hypot(dx, dz) / 2 + 250), 40) : new THREE.PlaneGeometry(dx + (magnetique ? 1500 : 500), dz + (magnetique ? 1500 : 500), ...(magnetique || enBriques || enCubes ? [1, 1] : [Math.round((dx + 500) / 6), Math.round((dz + 500) / 6)]));
     geo.rotateX(-Math.PI / 2);
     if (!eau) {
       const P = geo.attributes.position;
       for (let i = 0; i < P.count; i++) P.setY(i, relief(P.getX(i) + cx, P.getZ(i) + cz));
       geo.computeVertexNormals();
     }
-    const sol = new THREE.Mesh(geo, matSol(c.sol, eau ? 'eau' : volcanique ? 'lave' : magnetique ? 'parquet' : enBriques ? 'plaque' : 'terre', ciel, percer));
+    const sol = new THREE.Mesh(geo, matSol(c.sol, eau ? 'eau' : volcanique ? 'lave' : magnetique ? 'parquet' : enBriques ? 'plaque' : enCubes ? 'pixels' : 'terre', ciel, percer));
     sol.position.set(cx, ySol, cz);
     sol.receiveShadow = true;
     groupe.add(sol);
@@ -371,6 +373,12 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   // Route qui s'assemble devant la boule
   const aimantee = piste.aimants.length ? routeAimantee({ piste, zones: piste.aimants, mat: matDecorTuile, matSol: matLueur, rng: createRng(31) }) : null;
   if (aimantee) groupe.add(...aimantee.meshes);
+
+  // Wagonnet sur ses rails, et route qui tombe derrière la boule
+  if (piste.wagons.length) groupe.add(creerRails({ piste, zones: piste.wagons }));
+  const wagons = piste.wagons.map(([s0, s1]) => { const mesh = maille(wagonnet(), matObjet); mesh.rotation.order = 'YXZ'; return { s0, s1, mesh }; });
+  const fragile = piste.fragiles.length ? routeFragile({ piste, zones: piste.fragiles, rng: createRng(41) }) : null;
+  if (fragile) groupe.add(fragile.mesh);
 
   // Murs de briques, et vrais plots en relief sur la route autour de la boule (plus loin, ils sont dessinés)
   const casse = murs.length ? creerMurs(murs, piste) : null;
@@ -446,6 +454,14 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   function dessine(t, joueur) {
     temps.value = t;
     if (enBriques) dessineBriques(joueur);
+    fragile?.dessine(t);
+    for (const { s0, s1, mesh } of wagons) {
+      // il attend la boule, l'emporte, puis s'arrête au bout
+      const s = Math.min(s1 - 3, Math.max(s0 + 5, joueur)), roule = s === joueur;
+      pose(mesh, s, 0, roule ? Math.abs(Math.sin(t * 31)) * 0.04 : 0);
+      mesh.rotation.x = Math.atan2(piste.y(s + 1) - piste.y(s - 1), 2);
+      mesh.rotation.z = roule ? piste.courbure(s) * 5 + Math.sin(t * 23) * 0.012 : 0;
+    }
     aimantee?.dessine(t);
     for (const o of obstacles) {
       if (o.t === 'mob') {
@@ -535,5 +551,5 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   let yM = 0;
   for (let i = 0; i < piste.n; i++) yM += piste.Y[i] / piste.n;
   const vue = { x: cx, y: yM, z: cz, r: Math.max(dx, dz) * 0.8 + 10, a: aVue };
-  return { vue, piste, couleurs: c, obstacles, pieces, quilles, ponts, pads, cibles, cps, ySol, bouge, maj, dessine, trier, faune, fond, aimantee, casse, genreTunnel, sVolcan, ombresLegeres, jeter };
+  return { vue, piste, couleurs: c, obstacles, pieces, quilles, ponts, pads, cibles, cps, ySol, bouge, maj, dessine, trier, faune, fond, aimantee, casse, fragile, genreTunnel, sVolcan, ombresLegeres, jeter };
 }

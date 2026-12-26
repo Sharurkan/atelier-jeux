@@ -4,7 +4,7 @@
 //   chantier = grande descente de l'immeuble et planches à renverser ;
 //   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan ;
 //   aimants = construction vue de loin, route de tuiles qui s'assemble devant la boule ;
-//   briques = escaliers géants et murs à casser.
+//   briques = escaliers géants et murs à casser ; cubes = wagonnet dans la mine et routes qui s'effondrent.
 //
 // T(longueur, options, objets)
 //   options : turn (degrés, + = droite), rise (dénivelé), w (largeur), cp (point de passage),
@@ -12,6 +12,7 @@
 //             canon (hauteur du vol) : la boule est tirée jusqu'au tronçon suivant, `rise` plus haut
 //             centre (dans une spirale : arbre), tunnel (verre, glace ou tuyau selon le monde), sous (passe sous l'eau)
 //             aimant (les tuiles s'assemblent devant la boule)
+//             wagon (la boule voyage en wagonnet, à mettre dans un tunnel), fragile (route qui tombe derrière la boule)
 //             marches (nombre de marches d'un escalier, monde des briques)
 //             trou (vide, couvert par un pont en mode barrières), rampe (tremplin)
 //   objets (s = distance depuis le début du tronçon, u = écart au centre, + = droite) :
@@ -309,6 +310,33 @@ export const NIVEAUX = [
       T(30, { marches: 6, rise: -6, cp: 1 }, [['p', 4, 0, 10]]),
       // le grand final
       T(52, { cp: 1 }, [['mur', 12, 4], ['mur', 26, 5], ['boost', 34, 0], ['mur', 45, 8, 1], ['p', 16, 0, 3]]),
+    ],
+  },
+  {
+    // Tout en cubes : promenade en wagonnet dans une mine à cristaux, et routes qui s'effondrent derrière la boule
+    nom: 'Les cubes', theme: 'cubes', look: 'cube', w: 8, gravite: 30, grip: 7,
+    troncons: [
+      T(30, {}, [['p', 14, 0, 5]]),
+      T(40, { turn: 45 }, [['mob', 20, 0, 2.4, 1.2, 0], ['p', 6, 1, 4, 1], ['p', 28, -1, 4, -1]]),
+      T(36, { cp: 1, fragile: 1, w: 6 }, [['p', 4, 0, 12]]),
+      T(36, { turn: -50, rise: 4 }, [['bloc', 12, -2.4, 1, 1], ['bloc', 24, 2.4, 1, 1], ['p', 8, 1, 3], ['p', 20, -1, 3]]),
+      T(46, { cp: 1 }, [['roule', 6, 38, -2, 7, 0], ['roule', 6, 38, 2, 7, 0.5], ['p', 12, 0, 8]]),
+      T(16, { cp: 1 }, [['p', 4, 0, 4]]),
+      // la mine
+      T(44, { wagon: 1, tunnel: 1, rise: -11, w: 7 }, [['p', 12, 0, 12, 0, 0.6]]),
+      T(48, { wagon: 1, tunnel: 1, turn: 75, rise: 3, w: 7 }, [['p', 6, 0, 14, 0, 0.6]]),
+      T(40, { wagon: 1, tunnel: 1, rise: -13, w: 7 }, [['p', 6, 0, 12, 0, 0.6]]),
+      T(56, { wagon: 1, tunnel: 1, turn: -100, rise: 5, w: 7 }, [['p', 6, 0, 16, 0, 0.6]]),
+      T(40, { wagon: 1, tunnel: 1, rise: -8, w: 7 }, [['p', 6, 0, 10, 0, 0.6]]),
+      T(28, { cp: 1 }, [['p', 12, 0, 4]]),
+      T(40, { turn: 60, w: 6, fragile: 1 }, [['p', 4, 0.8, 13, 0.8]]),
+      T(48, { cp: 1 }, [['mob', 12, -1.6, 1.4, 1.6, 0], ['mob', 24, 1.6, 1.4, 1.6, 1], ['mob', 36, 0, 2.4, 1.4, 2], ['p', 16, 1, 3], ['p', 28, -1, 3]]),
+      T(24, { trou: 1, w: 4, cp: 1 }, [['poutre', 6, 6, 1, 0], ['poutre', 18, 6, 1, 0], ['p', 3, 0, 8]]),
+      T(32, { turn: -45 }, [['bloc', 16, 0, 1.2, 1], ['p', 6, -1.5, 3, -2.2], ['p', 20, 2, 3, 1]]),
+      // tout s'écroule : foncer !
+      T(18, { cp: 1 }, [['boost', 10, 0]]),
+      T(64, { fragile: 1, w: 7 }, [['p', 4, 0, 6], ['boost', 24, 0], ['p', 32, 0, 6, 1.5], ['boost', 50, 0]]),
+      T(16, {}, [['p', 4, 0, 3]]),
     ],
   },
 ];

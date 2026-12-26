@@ -103,6 +103,10 @@ const PISTE = {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .23) * (.7 + .5 * fin), cail * .75 * loin);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .2, .05) * (.7 + .8 * fin), bordM * .75);
     hB = gr * .7 + fin * .12 + cail * .5 - orn * .2;`,
+  // cubes : blocs de 2 m, gros pixels
+  cubes: `vec2 px = floor(vSu * 4. + .01), f = fract(vSu / 2.); float jt = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) * 2.;
+    diffuseColor.rgb *= (1. + loin * (.32 * floor(hz(px) * 4.) / 3. - .16)) * mix(1., .72 + .28 * smoothstep(.0, .05, jt), loin);
+    hB = smoothstep(0., .06, jt) * .4;`,
   // briques à plots : joints tous les 4 m et tous les 2 m en travers, plots ronds tous les mètres
   briques: `vec2 q = vec2(vSu.x / 4., vSu.y / 2.), f = fract(q); float jt = min(min(f.x, 1. - f.x) * 4., min(f.y, 1. - f.y) * 2.);
     vec2 pl = fract(vSu) - .5; float r = length(pl), rd = smoothstep(.36, .3, r), tour = smoothstep(.1, .0, abs(r - .33));
@@ -110,7 +114,7 @@ const PISTE = {
     hB = smoothstep(0., .06, jt) * .3 + rd * .6;`,
   lisse: '',
 };
-const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, briques: 0.3, lisse: 0.4 };
+const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, briques: 0.3, cubes: 0.9, lisse: 0.4 };
 export const matPiste = (matiere, lueur) => brancher(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: RUGUEUX[matiere] }), `piste-${matiere}-${lueur}`, {
   couleur: PISTE[matiere],
   relief: matiere === 'lisse' ? '' : `normal = bosse(normal, -vViewPosition, hB, ${matiere === 'glace' ? '.05' : '.09'} * loin);`,
@@ -139,6 +143,11 @@ export function matSol(couleur, type, ciel, percer = []) {
       float gr = fb(vP.xz * vec2(.16, 1.7) + id * 9.), fil = bz(vP.xz * vec2(.7, 9.) + id * 5.), jt = min(min(f.x, 1. - f.x) * 16., min(f.y, 1. - f.y) * 3.4);
       float net = smoothstep(170., 25., length(vViewPosition));
       diffuseColor.rgb *= (.8 + .26 * hz(id)) * mix(1., .74 + .4 * gr + .16 * fil, net) * mix(1., .5 + .5 * smoothstep(.0, .09, jt), net); hB = 0.;`,
+  });
+  // herbe en gros pixels, plate, par blocs de 2 m
+  if (type === 'pixels') return brancher(new THREE.MeshLambertMaterial({ color: couleur }), 'pixels', {
+    couleur: `float net = smoothstep(130., 25., length(vViewPosition)); vec2 bl = floor(vP.xz / 2.), px = floor(vP.xz * 2.5);
+      diffuseColor.rgb *= .86 + .2 * bz(vP.xz * .05) + .1 * floor(hz(bl) * 3.) / 2. + net * (.26 * floor(hz(px) * 4.) / 3. - .13);`,
   });
   // plaque verte à plots, plate
   if (type === 'plaque') return brancher(new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.8 }), 'plaque', {

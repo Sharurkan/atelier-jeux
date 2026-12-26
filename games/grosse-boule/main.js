@@ -138,11 +138,11 @@ function charger(i, demo = false) {
 }
 
 // Démo derrière le menu : passe les dinosaures tant qu'ils ne sont pas chargés
-const DANS = { bille: 'Dans le tube !', verre: 'Sous la mer !', glace: 'La grotte de glace !', tuyau: 'Dans le tuyau !' };
+const DANS = { mine: 'Dans la mine !', bille: 'Dans le tube !', verre: 'Sous la mer !', glace: 'La grotte de glace !', tuyau: 'Dans le tuyau !' };
 const suivantDemo = (i) => { const k = i % NIVEAUX.length; return faunePrete(NIVEAUX[k].theme) ? k : 0; };
 
 function placer(s) {
-  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0 });
+  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0, wagon: 0 });
   Object.assign(cam, { s, u: 0, y: monde.piste.y(s) });
   manche.x0 = input.pointer.x;
   manche.y0 = input.pointer.y;
@@ -493,6 +493,7 @@ function update(dt) {
   game.t += dt;
   monde.maj(game.t);
   if (monde.aimantee?.maj(b.s) && game.t - game.clicT > 0.07) { game.clicT = game.t; son(() => { tone({ type: 'square', freq: 1500, to: 900, dur: 0.03, vol: 0.05 }); tone({ type: 'triangle', freq: 520, dur: 0.05, vol: 0.16 }); }); }
+  if (monde.fragile?.maj(b.s, dt) && game.t - game.clicT > 0.09) { game.clicT = game.t; son(() => tone({ noise: true, freq: 420, to: 90, dur: 0.16, vol: 0.2 })); }
   if (game.intro > 0) {
     game.intro -= dt;
     if (game.intro < TUNING.intro - 0.4 && game.intro > 0.9 && (input.pressed('action') || input.pressed('up') || input.pointer.pressed)) game.intro = 0.9;
@@ -562,6 +563,23 @@ function update(dt) {
       son(() => tone({ type: 'sawtooth', freq: 200, to: 900, dur: 0.9, vol: 0.12 }));
     }
   } else if (!boucle) b.boucle = null;
+  // Wagonnet : la boule saute dedans, il roule tout seul ; accélérer et freiner changent un peu l'allure
+  const rails = b.tombe <= 0 && P.wagonA(b.s), assis = rails && b.s < rails[1] - 3;
+  if (assis) {
+    if (!b.wagon) { b.wagon = 0.001; dire('En wagonnet !', 1.3); son(() => { sfx.jump(); tone({ type: 'square', freq: 240, to: 180, dur: 0.12, vol: 0.12, delay: 0.35 }); }); }
+    b.wagon += dt;
+    b.u = damp(b.u, 0, 12, dt); b.vu = 0;
+    b.vs = damp(b.vs, 21 + cmd.gaz * 4, 2.5, dt);
+    // tac-tac des rails, étincelles dans les virages
+    if (Math.floor(b.s / 4) !== Math.floor((b.s - b.vs * dt) / 4)) {
+      son(() => { tone({ type: 'square', freq: 170, to: 90, dur: 0.04, vol: 0.09 }); tone({ type: 'square', freq: 150, to: 80, dur: 0.04, vol: 0.07, delay: 0.07 }); });
+      if (Math.abs(P.courbure(b.s)) > 0.012) gerbe(6, ['#ffd23a', '#ff8a3c', '#ffffff'], [2, 5], 1);
+    }
+  } else if (b.wagon) {
+    // au bout, il freine d'un coup et la boule est éjectée devant
+    b.wagon = 0;
+    if (b.tombe <= 0 && rails) { b.sol = false; b.vy = 6; juice.shake(0.35); son(sfx.jump); }
+  }
   b.pont = null;
   const ySol0 = solSous(b.s, b.u);
   if (b.sol && b.pont) b.u += b.pont.vu * dt; // la plateforme emporte la boule
@@ -591,7 +609,10 @@ function update(dt) {
 
   // Hauteur : coller au sol, décoller sur les tremplins, retomber
   const ySol = b.tombe > 0 ? -Infinity : solSous(b.s, b.u);
-  if (b.sol) {
+  if (assis) {
+    b.sol = true; b.vy = b.vyPrec = 0;
+    b.y = ySol + R + 1.05 * Math.min(1, b.wagon / 0.25) + 1.3 * Math.sin(Math.PI * Math.min(1, b.wagon / 0.4));
+  } else if (b.sol) {
     const vySol = ySol === -Infinity || ySol0 === -Infinity ? -Infinity : (ySol - ySol0) / dt;
     if (ySol === -Infinity || vySol < b.vyPrec - N.gravite * dt - 2.2) { b.sol = false; b.vy = Math.max(0, b.vyPrec); }
     else { b.y = ySol + R; b.vyPrec = vySol; }
