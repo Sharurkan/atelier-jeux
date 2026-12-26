@@ -8,6 +8,7 @@ export const THEMES = {
   chantier: { ciel: '#ff9e5e', horizon: '#ffe3b8', sol: '#d9a066', piste1: '#cfd3dc', piste2: '#aeb4c2', bord: '#ffcf33', cote: '#6d7387', bar1: '#ffcf33', bar2: '#3a3a4a', bloc: '#8d93a6', bloc2: '#5f667d', deco1: '#c4633a', deco2: '#e7d6c3', tronc: '#7b5236', fleur: '#ff8f3f', sable: '#c98a55' },
   banquise: { ciel: '#5b9df0', horizon: '#e6f4ff', sol: '#2f7fc4', piste1: '#dff5ff', piste2: '#b4e1f7', bord: '#ffffff', cote: '#6fb7e0', bar1: '#ff8f3f', bar2: '#ffffff', bloc: '#6cc3ec', bloc2: '#4a8fcf', deco1: '#9fdcf7', deco2: '#3c8f7c', tronc: '#7b5236', fleur: '#ff7fb2', sable: '#ffffff' },
   espace: { ciel: '#120c3a', horizon: '#4b2a86', sol: null, piste1: '#7d5be0', piste2: '#a07cf5', bord: '#ff9df0', cote: '#4527a0', bar1: '#4ff0e0', bar2: '#ffffff', bloc: '#5a48b8', bloc2: '#8fe9ff', deco1: '#7a68b8', deco2: '#54c7c1', tronc: '#7b5236', fleur: '#ff8ad0', sable: '#ffffff' },
+  aimants: { ciel: '#86bdf2', horizon: '#ffeedd', sol: '#dcab74', piste1: '#ffffff', piste2: '#ffffff', bord: '#ffffff', cote: '#ffffff', bar1: '#ff3b4e', bar2: '#ffffff', bloc: '#22b8e6', bloc2: '#9a45e8', deco1: '#2fc25b', deco2: '#ffd21f', tronc: '#d99a5a', fleur: '#ff5fb0', sable: '#f3d3a4' },
   tuyaux: { ciel: '#3f9bff', horizon: '#cfeaff', sol: '#6fd03f', piste1: '#ffdcb4', piste2: '#f5b27c', bord: '#fff3d6', cote: '#b5622d', bar1: '#2fb344', bar2: '#ffffff', bloc: '#c8643a', bloc2: '#2fb344', deco1: '#4cba3d', deco2: '#86dc55', tronc: '#f7e2bd', fleur: '#ff8a3c', sable: '#8a4bd0' },
   dino: { ciel: '#6f9cc0', horizon: '#ffd9a0', sol: '#6b7a34', piste1: '#b98f5c', piste2: '#a67d4d', bord: '#7a6238', cote: '#6a5238', bar1: '#ece2c8', bar2: '#96603a', bloc: '#6d655a', bloc2: '#5a8a3c', deco1: '#3f6f2c', deco2: '#7a9a35', tronc: '#6b4f36', fleur: '#e8743f', sable: '#8a6c48' },
 };
@@ -34,6 +35,8 @@ export const LOOKS = {
   // Matières naturelles : bois, béton, glace ; couleurs un peu calmées, c'est la lumière qui fait l'ambiance
   naturel: { motif: 'planches', rugosite: 0.5, plat: false, lueur: 0, boule: ['#1f5fd0', '#ffffff', '#ffc928'],
     peindre: (k, h, th) => NATUREL[th]?.[k] || (FOND.includes(k) ? calme(h) : h) },
+  // Tuiles de plastique transparent (voir tuiles.js)
+  tuile: { motif: 'tuiles', rugosite: 0.2, plat: false, lueur: 0, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
   // Nuit : monde sombre, tout ce qui compte brille
   neon: { motif: 'grille', rugosite: 0.6, plat: false, lueur: 0.8, boule: ['#00d9ff', '#ffffff', '#fff04d'],
     peindre: (k, h) => (k === 'ciel' ? mix(h, '#070418', 0.93) : k === 'horizon' ? mix(h, '#3a1590', 0.9) : FOND.includes(k) ? mix(h, '#1a0f55', 0.72) : PISTE.includes(k) ? k === 'piste2' ? vif(h) : mix(h, '#1c0f5c', 0.88) : vif(h)) },

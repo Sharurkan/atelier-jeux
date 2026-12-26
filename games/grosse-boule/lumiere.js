@@ -12,6 +12,7 @@ export const LUM = {
   banquise: { couleur: '#ffcfae', soleil: 3.6, ciel: 1, reflets: 0.6, expo: 0.95, nuages: 0.5 },
   espace: { couleur: '#d9c4ff', soleil: 2, ciel: 0.8, reflets: 0.7, expo: 1.05, nuages: 0 },
   dino: { couleur: '#ffc27d', soleil: 4.2, ciel: 0.85, reflets: 0.5, expo: 1, nuages: 0.55 },
+  aimants: { couleur: '#fff0d6', soleil: 3.9, ciel: 1.1, reflets: 0.75, expo: 1, nuages: 0.4 },
   tuyaux: { couleur: '#ffe6b8', soleil: 3.8, ciel: 1, reflets: 0.45, expo: 1, nuages: 0 },
 };
 
@@ -102,6 +103,7 @@ export function creerCiel(scene, renderer) {
   const DEDANS = {
     lave: { sol: C3('#ff6420'), ciel: C3('#d98a5a'), plus: 1.1, reflets: 0.15, soleil: 1 },
     verre: { sol: C3('#3fa0a8'), ciel: C3('#9fe8f4'), plus: 0.7, reflets: 0.55, soleil: 0.5, brume: C3('#17748f'), de: 8, a: 88 },
+    bille: { sol: C3('#ffd9a8'), ciel: C3('#ffffff'), plus: 0.1, reflets: 1, soleil: 1 },
     glace: { sol: C3('#58b4e6'), ciel: C3('#cfeeff'), plus: 0.7, reflets: 0.5, soleil: 1 },
     tuyau: { sol: C3('#4fc862'), ciel: C3('#d9ffc9'), plus: 0.6, reflets: 0.5, soleil: 1 },
   };

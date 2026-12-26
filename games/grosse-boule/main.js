@@ -26,6 +26,7 @@ const TUNING = {
   pente: 0.35,
   saut: 11.5,
   vies: 5,
+  intro: 5.2, // secondes de vue de loin (toucher pour passer)
   vAide: 6.5, // avec barrières, la boule avance au moins à cette vitesse
   bloqueApres: 3.5, // avec barrières, on traverse les obstacles si on reste coincé
   camRecul: 8, camHaut: 4.4, camDevant: 7, fov: 58,
@@ -98,7 +99,7 @@ const game = {
   mode: 'title', // title | play | fin | bilan | perdu
   barrieres: store.get('barrieres', true),
   niveau: 0, demo: false, t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0,
-  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0,
+  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0,
 };
 const b = { s: 0, u: 0, y: 0, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: true, boost: 0, tombe: 0, esquive: 0, esquiveT: 0, chocT: 0, bruit: 0 };
 const cam = { s: 0, u: 0, y: 0, fov: TUNING.fov };
@@ -106,7 +107,7 @@ const cmd = { x: 0, gaz: 0 };
 const manche = { x0: 0, y0: 0 };
 let monde = null;
 
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), rot = new THREE.Quaternion();
+const v3 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), rot = new THREE.Quaternion();
 const posBoule = new THREE.Vector3();
 
 function dire(texte, duree = 1.4, petit = false) {
@@ -131,13 +132,13 @@ function charger(i, demo = false) {
   if (monde.faune) monde.faune.evt.plouf = (d) => { if (!game.demo) son(() => tone({ noise: true, freq: 1500, to: 260, dur: 0.7, vol: 0.16 * (1 - d / 80) })); };
   if (monde.faune) monde.faune.evt.rugir = () => { juice.shake(0.3); son(() => { tone({ type: 'sawtooth', freq: 95, to: 42, dur: 1.3, vol: 0.3 }); tone({ noise: true, freq: 700, to: 140, dur: 1.2, vol: 0.4 }); }); };
   ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon');
-  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0 });
+  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0 });
   placer(10);
   monde.maj(0);
 }
 
 // Démo derrière le menu : passe les dinosaures tant qu'ils ne sont pas chargés
-const DANS = { verre: 'Sous la mer !', glace: 'La grotte de glace !', tuyau: 'Dans le tuyau !' };
+const DANS = { bille: 'Dans le tube !', verre: 'Sous la mer !', glace: 'La grotte de glace !', tuyau: 'Dans le tuyau !' };
 const suivantDemo = (i) => { const k = i % NIVEAUX.length; return faunePrete(NIVEAUX[k].theme) ? k : 0; };
 
 function placer(s) {
@@ -160,8 +161,10 @@ function jouer(i) {
   menu.classList.add('cache');
   sfx.select();
   dire(NIVEAUX[i].nom, 1.6);
+  // Vue de loin : on découvre toute la construction, puis la caméra plonge vers la boule
+  if (NIVEAUX[i].vue && (!params.test || params.get('vue') !== null)) game.intro = TUNING.intro;
   if (!store.get('aide', false)) {
-    juice.after(1.7, () => dire(isTouch ? 'Pose le doigt : avancer\nGlisse de côté : tourner\nTire vers le bas : freiner' : 'Flèche haut : avancer, bas : freiner\nGauche et droite : tourner', 4.5, true));
+    juice.after(1.7 + game.intro, () => dire(isTouch ? 'Pose le doigt : avancer\nGlisse de côté : tourner\nTire vers le bas : freiner' : 'Flèche haut : avancer, bas : freiner\nGauche et droite : tourner', 4.5, true));
     store.set('aide', true);
   }
 }
@@ -447,6 +450,13 @@ function update(dt) {
   const P = monde.piste, N = NIVEAUX[game.niveau], aide = game.barrieres || game.demo;
   game.t += dt;
   monde.maj(game.t);
+  if (monde.aimantee?.maj(b.s) && game.t - game.clicT > 0.07) { game.clicT = game.t; son(() => { tone({ type: 'square', freq: 1500, to: 900, dur: 0.03, vol: 0.05 }); tone({ type: 'triangle', freq: 520, dur: 0.05, vol: 0.16 }); }); }
+  if (game.intro > 0) {
+    game.intro -= dt;
+    if (game.intro < TUNING.intro - 0.4 && game.intro > 0.9 && (input.pressed('action') || input.pressed('up') || input.pointer.pressed)) game.intro = 0.9;
+    if (game.intro > 0) return;
+    placer(10);
+  }
   if (game.mode === 'play') game.temps += dt;
   for (const o of monde.pads) { if (o.repos > 0) o.repos -= dt; }
   for (const o of monde.pieces) if (o.prise > 0 && o.prise < 1) o.prise = Math.min(1, o.prise + dt * 4);
@@ -683,6 +693,15 @@ function render() {
     camera.position.lerp(v1, k);
     v1.set(l.x + l.cos * l.ecart * 0.5, l.y + l.r, l.z + l.sin * l.ecart * 0.5).lerp(socle.position, portrait ? 0.7 : 0.35);
     v2.lerp(v1, k);
+  }
+  if (game.intro > 0) {
+    // De loin, en tournant lentement ; puis la caméra descend vers la boule
+    const t = TUNING.intro - game.intro, k = smoothstep(game.intro, 2.3, 0), V = monde.vue, a = V.a + (t - 2) * 0.1, r = V.r * (portrait ? 1.45 : 1);
+    v1.set(V.x + Math.cos(a) * r, V.y + r * 0.4, V.z + Math.sin(a) * r);
+    camera.position.lerpVectors(v1, v3.copy(camera.position), k);
+    v2.lerpVectors(v1.set(V.x, V.y - r * 0.04, V.z), v3.copy(v2), k);
+    scene.fog.near = 60 + 190 * (1 - k);
+    scene.fog.far = 250 + 380 * (1 - k);
   }
   camera.position.x += o.x * 0.03;
   camera.position.y += o.y * 0.03;

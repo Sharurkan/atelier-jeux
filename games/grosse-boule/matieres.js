@@ -128,6 +128,13 @@ export function matSol(couleur, type, ciel, percer = []) {
       vec3 refl = mix(cBas, cHaut, smoothstep(0., .5, R.y)) * .95;
       outgoingLight = mix(outgoingLight, refl, clamp(fr, 0., .82)) + vec3(1., .82, .55) * (pow(ds, 260.) * 2.2 + pow(ds, 28.) * .22) + ecume * .22;`,
   });
+  // parquet verni de la chambre : lames de 6 m, joints sombres, reflets du ciel
+  if (type === 'parquet') return brancher(new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.68 }), 'parquet', {
+    couleur: `vec2 q = vP.xz / vec2(16., 3.4); float rg = floor(q.y); q.x += hz(vec2(rg, 7.)) * 5.; vec2 id = vec2(floor(q.x), rg), f = fract(q);
+      float gr = fb(vP.xz * vec2(.16, 1.7) + id * 9.), fil = bz(vP.xz * vec2(.7, 9.) + id * 5.), jt = min(min(f.x, 1. - f.x) * 16., min(f.y, 1. - f.y) * 3.4);
+      float net = smoothstep(170., 25., length(vViewPosition));
+      diffuseColor.rgb *= (.8 + .26 * hz(id)) * mix(1., .74 + .4 * gr + .16 * fil, net) * mix(1., .5 + .5 * smoothstep(.0, .09, jt), net); hB = 0.;`,
+  });
   const lave = type === 'lave';
   return brancher(mat, type, {
     pars2: lave ? LAVE_GLSL : '', uniforms: lave ? texLave : {},

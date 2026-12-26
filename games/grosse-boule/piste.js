@@ -1,5 +1,6 @@
 // La piste : courbe échantillonnée tous les 0,5 m, repère (s, u) -> monde, sol, maillages.
 import { THREE } from '@kit/three.js';
+import { TEINTES } from './tuiles.js';
 
 const DS = 0.5;
 const APRES = 40; // piste d'arrivée (quilles) après la ligne
@@ -13,13 +14,14 @@ export function creerPiste(niveau, barrieres) {
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
   const H = new Float32Array(n), K = new Float32Array(n), W0 = new Float32Array(n), W = new Float32Array(n);
   const trou = new Uint8Array(n);
-  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], sous = new Uint8Array(n);
+  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], aimants = [], sous = new Uint8Array(n);
   let i = 0, s0 = 0, y0 = 0, x = 0, z = 0, h = 0, ligne = 0;
   for (const t of troncons) {
     const len = longueur(t);
     if (t.spirale) spirales.push({ s0, s1: s0 + len, centre: t.centre });
     // tronçons voisins dans le même tunnel : un seul tunnel
     if (t.tunnel) { const d = tunnels.at(-1); if (d && d.s1 === s0) d.s1 += len; else tunnels.push({ s0, s1: s0 + len, sous: !!t.sous }); }
+    if (t.aimant) aimants.push([s0, s0 + len]);
     const m = Math.round(len / DS);
     const turn = ((t.turn || 0) * Math.PI) / 180;
     const w = t.w || niveau.w;
@@ -74,7 +76,8 @@ export function creerPiste(niveau, barrieres) {
   const boucleA = (s) => { for (const o of boucles) if (s >= o.s0 && s < o.s1) return o; return null; };
   const piste = {
     total, ligne, objets, cps, trous, boucles, boucleA, n, X, Y, Z,
-    spirales, tunnels, sous,
+    spirales, tunnels, aimants, sous,
+    aimantA: (s) => aimants.some(([a, b]) => s >= a && s < b),
     tunnelA: (s) => { for (const o of tunnels) if (s >= o.s0 && s < o.s1) return o; return null; },
     y: (s) => lit(Y, s),
     // hauteur en plus pendant un vol en canon
@@ -140,11 +143,22 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
   for (let s = 0; s < piste.total; s += DS) {
     const vol = piste.boucleA(s)?.canon;
     if (vol || piste.estTrou(s)) continue;
+    const colle = piste.aimantA(s), tuile = motif === 'tuiles'; // route en tuiles : la barrière seule, les tuiles viennent de tuiles.js
     const s1 = s + DS, a = piste.largeur(s) / 2, b = piste.largeur(s1) / 2, e = 0.3;
     const pont = piste.trous.some(([d, f]) => s >= d && s < f);
     const ua = (k) => (k === 0 ? -a : k === 9 ? a : -a + e + ((2 * a - 2 * e) * (k - 1)) / 7.999);
     const ub = (k) => (k === 0 ? -b : k === 9 ? b : -b + e + ((2 * b - 2 * e) * (k - 1)) / 7.999);
+    if (tuile && !colle) {
+      // rangées de 2 m, 4 tuiles de large ; su compte en tuiles
+      for (let k = 0; k < 4; k++) {
+        const x = (w, f) => -w + (w * f) / 2;
+        sol.q(v(s, x(a, k), 0), v(s, x(a, k + 1), 0), v(s1, x(b, k + 1), 0), v(s1, x(b, k), 0), TEINTES[(Math.floor(s / 2) + k * 3) % 8], [s / 2, k, s / 2, k + 1, s1 / 2, k + 1, s1 / 2, k].map((z, i) => (i % 2 ? z * 0.9999 : z)));
+      }
+      const u0 = [0, 0, 0, 0, 0, 0, 0, 0];
+      for (const k of [-1, 1]) sol.q(v(s, k * a, 0.02), v(s, k * a, -0.3), v(s1, k * b, -0.3), v(s1, k * b, 0.02), TEINTES[(Math.floor(s / 2) + (k > 0 ? 9 : 0)) % 8], u0);
+    }
     // 1 colonne si la couleur ne change pas en largeur, 4 pour le damier
+    if (!tuile) {
     const bornes = motif === 'damier' && !pont ? [1, 3, 5, 7, 9] : [1, 9];
     const L = (k, f) => (k === 9 ? (f ? b - e : a - e) : f ? ub(k) : ua(k));
     for (let k = 0; k < bornes.length - 1; k++) {
@@ -157,6 +171,7 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
     sol.q(v(s1, -b, 0), v(s1, -b, -EP), v(s, -a, -EP), v(s, -a, 0), couleurs.cote);
     sol.q(v(s, -a, -EP), v(s1, -b, -EP), v(s1, b, -EP), v(s, a, -EP), couleurs.cote, [s, 0, s1, 0, s1, 0, s, 0]);
     if (s === 0 || piste.estTrou(s - DS) || piste.boucleA(s - DS)?.canon) sol.q(v(s, -a, 0), v(s, -a, -EP), v(s, a, -EP), v(s, a, 0), couleurs.cote);
+    }
     if (barrieres) {
       const hex = Math.floor(s / 2) % 2 ? couleurs.bar1 : couleurs.bar2, HB = 0.75, l = 0.3;
       for (const k of [-1, 1]) {

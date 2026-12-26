@@ -1,14 +1,16 @@
-// Les 7 niveaux : une suite de tronçons de piste, avec leurs objets.
+// Les niveaux : une suite de tronçons de piste, avec leurs objets.
 // Une grande surprise par niveau, jamais la même partout :
 //   jardin = spirale de l'arbre géant ; plage = tube sous la mer et sauts d'île en île ;
 //   chantier = grande descente de l'immeuble et planches à renverser ;
-//   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan.
+//   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan ;
+//   aimants = construction vue de loin, route de tuiles qui s'assemble devant la boule.
 //
 // T(longueur, options, objets)
 //   options : turn (degrés, + = droite), rise (dénivelé), w (largeur), cp (point de passage),
 //             spirale (virage constant, plusieurs tours possibles), loop (rayon d'un looping, à la place de la longueur),
 //             canon (hauteur du vol) : la boule est tirée jusqu'au tronçon suivant, `rise` plus haut
 //             centre (dans une spirale : arbre), tunnel (verre, glace ou tuyau selon le monde), sous (passe sous l'eau)
+//             aimant (les tuiles s'assemblent devant la boule)
 //             trou (vide, couvert par un pont en mode barrières), rampe (tremplin)
 //   objets (s = distance depuis le début du tronçon, u = écart au centre, + = droite) :
 //     ['p', s, u, n, u2, h]          n pièces en ligne, de u à u2, à la hauteur h
@@ -248,6 +250,33 @@ export const NIVEAUX = [
       T(8, { cp: 1 }),
       T(28, { trou: 1, w: 4 }, [['poutre', 7, 7, 0.8, 0.3], ['poutre', 21, 7, 0.8, -0.4], ['p', 2, 0.3, 5], ['p', 16, -0.4, 5]]),
       T(40, { cp: 1 }, [['barre', 11, 0, 3, 1.7, 0], ['mob', 22, 0, 2.6, 1.5, 0], ['bloc', 33, 0, 1.6, 0.7], ['p', 15, 0, 2], ['p', 26, 0, 2]]),
+    ],
+  },
+  {
+    // Tuiles magnétiques transparentes : une grande construction en zigzag, qu'on voit de loin au départ
+    nom: 'Les aimants', theme: 'aimants', look: 'tuile', vue: 1, w: 8, gravite: 30, grip: 7,
+    troncons: [
+      T(28, {}, [['p', 16, 0, 4]]),
+      T(38, { rise: -5 }, [['p', 6, 0, 11, 1.5]]),
+      T(52, { turn: 180, spirale: 1, rise: -3 }, [['p', 8, 1, 14, 1]]),
+      // les tuiles volent et se collent devant la boule
+      T(18, { cp: 1, w: 7 }, [['p', 6, 0, 3]]),
+      T(48, { aimant: 1, w: 7 }, [['p', 4, 0, 16]]),
+      T(14, {}),
+      T(52, { turn: -180, spirale: 1, rise: -4, cp: 1 }, [['p', 8, -1, 14, -1]]),
+      // le tube transparent du circuit à billes
+      T(10, { w: 7 }),
+      T(56, { tunnel: 1, rise: -9, w: 7 }, [['p', 6, 0, 18]]),
+      T(14, { cp: 1 }),
+      T(52, { turn: 180, spirale: 1, rise: -3 }, [['p', 8, 1, 14, 1]]),
+      T(76, { cp: 1 }, [['bloc', 10, -2, 1.3, 1.3], ['mob', 22, 0, 2.5, 1.2, 0], ['bloc', 34, 2, 1.3, 1.3], ['mob', 46, 0, 2.5, 1.4, 2], ['bloc', 58, -2.2, 1.3, 1.3], ['bloc', 58, 2.2, 1.3, 1.3], ['p', 9, 2, 2], ['p', 33, -2, 2], ['p', 56, 0, 4]]),
+      T(52, { turn: -180, spirale: 1, rise: -4, cp: 1 }, [['p', 8, -1, 14, -1]]),
+      // deuxième route aimantée, en pente et plus étroite
+      T(14, { w: 5.5, cp: 1 }, [['boost', 9, 0]]),
+      T(56, { aimant: 1, w: 5.5, rise: -5 }, [['p', 4, -1, 9, 1], ['p', 28, 1, 9, -1]]),
+      T(12, {}),
+      T(52, { turn: 180, spirale: 1, rise: -3, cp: 1 }, [['p', 8, 1, 14, 1]]),
+      T(48, {}, [['bumper', 10, -2], ['bumper', 10, 2], ['bumper', 19, 0], ['barre', 32, 0, 2.9, 1.5, 0], ['p', 13, 0, 2], ['p', 38, 0, 3]]),
     ],
   },
 ];

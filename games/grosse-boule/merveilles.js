@@ -91,7 +91,7 @@ export function creerTunnel({ genre, piste, t, c, ySol }) {
   const g = new THREE.Group(), R = piste.largeur((t.s0 + t.s1) / 2) / 2 + 1.7;
   const pose = (geo, mat, ombre = true) => { const o = new THREE.Mesh(geo, mat); o.castShadow = ombre; o.receiveShadow = true; g.add(o); return o; };
   const cercle = (r) => (f, a) => [Math.cos(a) * r, 1.6 + Math.sin(a) * r];
-  if (genre === 'verre') {
+  if (genre === 'verre' || genre === 'bille') {
     // tube transparent : à peine visible de face, brillant sur les bords
     const verre = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,

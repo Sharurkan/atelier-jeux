@@ -4,6 +4,7 @@ import { fab, boite, cyl, cone, boule, caillou, bosseler } from './objets.js';
 import * as FIN from './modeles.js';
 import * as DINO from './dinos.js';
 import { temps } from './matieres.js';
+import * as TUILE from './tuiles.js';
 
 const BLANC = '#ffffff', NOIR = '#2b2438', TAU = Math.PI * 2;
 const rond = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
@@ -80,6 +81,19 @@ export const PLUS = {
     { geo: herbe(c.deco1, c.deco2), n: 1500, r: 0.5, k: [0.9, 2.2], zone: [0, 42], marge: 0, herbe: 1 },
     { geo: DINO.nidOeufs(), fin: 1, n: 16, r: 1.4, k: [1.2, 2], zone: [4, 35], marge: 2 },
   ],
+  aimants: (c) => [
+    ...[0, 3, 5].map((k) => ({ geo: TUILE.maisonTuiles(k), tuile: 1, n: 14, r: 2.4, k: [1, 1.7], zone: [6, 70], marge: 2.5 })),
+    { geo: TUILE.chateauTuiles(), tuile: 1, n: 8, r: 8, k: [0.9, 1.3], zone: [16, 80], marge: 2 },
+    { geo: TUILE.fuseeTuiles(), tuile: 1, n: 9, r: 4.6, k: [0.9, 1.5], zone: [10, 75], marge: 2 },
+    { geo: TUILE.etoileTuiles(), tuile: 1, n: 26, r: 2.8, k: [0.8, 1.5], zone: [0, 70], marge: 0 },
+    ...[0, 2, 4, 6].map((k) => ({ geo: TUILE.tuileSeule(k), tuile: 1, n: 26, r: 1.4, k: [1, 1.5], zone: [0, 70], marge: 0 })),
+    // les autres jouets de la chambre : crayons, cubes en bois, billes
+    ...[['#ff3b4e', '#ffd21f'], ['#3b62f0', '#2fc25b']].map(([a, b]) => ({ geo: fab([a, b].flatMap((x, i) => [[cyl(0.7, 0.7, 13, 6), x, [0, 0.62, i * 2.2 - 1.1], [0, 0, Math.PI / 2 + i * 0.001], 1, FIN.PEINT], [cone(0.7, 1.9, 6), '#efcf9e', [i ? -7.4 : 7.4, 0.62, i * 2.2 - 1.1], [0, 0, i ? Math.PI / 2 : -Math.PI / 2], 1, FIN.BOIS], [cone(0.26, 0.7, 6), x, [i ? -8.05 : 8.05, 0.62, i * 2.2 - 1.1], [0, 0, i ? Math.PI / 2 : -Math.PI / 2], 1, FIN.PEINT]])), fin: 1, n: 9, r: 8, k: [0.9, 1.4], zone: [12, 80], marge: 1 })),
+    { geo: fab([[boite(3, 3, 3), '#e9b978', [0, 1.5, 0], [0, 0, 0], 1, FIN.BOIS], ...rond(4, (a, i) => [boite(2.3, 2.3, 0.08), [c.bar1, c.bloc, c.deco1, c.deco2][i], [Math.sin(a) * 1.5, 1.5, Math.cos(a) * 1.5], [0, a, 0], 1, FIN.PEINT]), [boite(2.3, 0.08, 2.3), c.bloc2, [0, 3, 0], [0, 0, 0], 1, FIN.PEINT]]), fin: 1, n: 24, r: 2.2, k: [0.9, 1.7], zone: [8, 80], marge: 1.5 },
+    ...['#22b8e6', '#ff5fb0', '#2fc25b'].map((x) => ({ geo: fab([[boule(1, 20), x, [0, 1, 0], [0, 0, 0], 1, FIN.VERRE], [boule(0.62, 12), BLANC, [0, 1, 0], [0.4, 0, 0.6], [1.7, 0.16, 0.5], FIN.PEINT]]), fin: 1, n: 16, r: 1, k: [0.6, 1.3], zone: [0, 70], marge: 1 })),
+    // au loin : très grands cubes de couleur
+    { geo: fab([[boite(17, 17, 17), c.bloc, [0, 8.5, 0], [0, 0.3, 0], 1, FIN.PEINT], [boite(15, 15, 15), c.deco2, [15, 7.5, 5], [0, -0.2, 0], 1, FIN.PEINT], [boite(13, 13, 13), c.fleur, [5, 23.5, 2], [0, 0.6, 0], 1, FIN.PEINT]]), fin: 1, n: 16, r: 24, k: [0.9, 1.5], zone: [120, 200] },
+  ],
   tuyaux: (c) => [
     { geo: herbe(c.deco1, c.deco2), n: 1100, r: 0.5, k: [0.8, 1.8], zone: [0, 42], marge: 0, herbe: 1 },
     nuages(14),
@@ -94,7 +108,7 @@ export const PLUS = {
 // Pétales, neige, poussières... : un nuage de points qui entoure toujours la caméra (1 seul dessin)
 const AMBIANCE = {
   jardin: ['#ffb3d1', 0.2, [0.8, -0.7, 0.3]], plage: ['#ffffff', 0.12, [1.2, 0.2, 0]], chantier: ['#ffe9c4', 0.14, [1.5, 0.3, 0.5]],
-  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
+  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], aimants: ['#ffffff', 0.1, [0.3, -0.2, 0.2]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
 };
 export function creerAmbiance(theme, rng) {
   const [couleur, taille, d] = AMBIANCE[theme], n = 320, a = new Float32Array(n * 3);
@@ -120,5 +134,6 @@ export const POUTRES = {
   chantier: (c) => fab([[boite(2, 0.14, 2), c.fleur, [0, -0.07, 0]], [boite(0.4, 0.6, 2), c.deco1, [0, -0.44, 0]], [boite(2, 0.14, 2), c.deco1, [0, -0.8, 0]]]),
   banquise: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], [boite(1.7, 0.1, 2), BLANC, [0, -0.05, 0]]]),
   espace: (c) => fab([[boite(2, 0.2, 2), c.piste1, [0, -0.11, 0]], [boite(0.25, 0.24, 2), c.bar1, [-0.88, -0.11, 0]], [boite(0.25, 0.24, 2), c.bar1, [0.88, -0.11, 0]]]),
+  aimants: (c) => fab([[boite(2, 0.3, 2), c.bloc, [0, -0.16, 0]], [boite(0.2, 0.34, 2), BLANC, [-0.9, -0.16, 0]], [boite(0.2, 0.34, 2), BLANC, [0.9, -0.16, 0]]]),
   tuyaux: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], ...Array.from({ length: 8 }, (_, i) => [boite(2.02, 0.72, 0.03), '#fff3d6', [0, -0.355, -0.875 + i * 0.25]])]),
 };

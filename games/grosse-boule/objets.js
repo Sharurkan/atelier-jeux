@@ -72,6 +72,11 @@ const BLOCS = {
       [cyl(0.32, 0.36, 1.2, 10), c.bloc2, [x * 0.68, 0.6, z * 0.68]], [cone(0.4, 0.5, 10), c.fleur, [x * 0.68, 1.45, z * 0.68]]]),
     [cyl(0.4, 0.45, 1.5, 10), c.bloc, [0, 0.9, 0]], [cyl(0.03, 0.03, 0.9, 5), BLANC, [0, 2, 0]], [boite(0.45, 0.28, 0.04), c.danger, [0.24, 2.3, 0]],
   ].map(([a, b, p, r = [0, 0, 0], s = 1]) => [a, b, p, r, s, [1, 0, 0.75]])),
+  aimants: (c) => fab([ // cube de tuiles : cadre blanc, faces de couleur
+    [boite(1.86, 1.3, 1.86), '#eef3f8', [0, 0.65, 0], [0, 0, 0], 1, FIN.PEINT],
+    ...[0, 1, 2, 3].flatMap((i) => { const a = i * Math.PI / 2; return [[boite(1.6, 1.04, 0.1), [c.bar1, c.bloc, c.deco2, c.deco1][i], [Math.sin(a) * 0.92, 0.65, Math.cos(a) * 0.92], [0, a, 0], 1, FIN.VERRE], [cone(0.62, 0.3, 4), [c.bar1, c.bloc, c.deco2, c.deco1][i], [Math.sin(a) * 1.02, 0.65, Math.cos(a) * 1.02], [Math.PI / 2, 0, a, 'YXZ'], [1, 0.5, 1], FIN.VERRE]]; }).map((x) => (x[3][3] ? [x[0], x[1], x[2], [Math.PI / 2, x[3][2], 0, 'YXZ'], x[4], x[5]] : x)),
+    [boite(1.6, 0.1, 1.6), c.bloc2, [0, 1.3, 0], [0, 0, 0], 1, FIN.VERRE],
+  ]),
   tuyaux: (c) => fab([ // mur de briques, bloc étoile au milieu
     [boite(1.96, 1.2, 1.96), '#fff3d6', [0, 0.6, 0]],
     ...[0, 1, 2].flatMap((r) => [-1, 0, 1].map((i) => [boite(i && r % 2 ? 0.36 : 0.62, 0.36, 2), c.bloc, [i * (r % 2 ? 0.55 : 0.67) + (r % 2 ? Math.sign(i) * 0.26 : 0), 0.2 + r * 0.4, 0]])),
@@ -83,6 +88,11 @@ const BLOCS = {
 
 // Bêtes et engins qui vont et viennent (rayon 0,85), tournés vers le joueur (+z)
 const MOBILES = {
+  aimants: (c) => fab([ // aimant en fer à cheval, debout, avec des yeux
+    [new THREE.TorusGeometry(0.62, 0.26, 14, 26, Math.PI), c.bar1, [0, 0.95, 0], [0, 0, Math.PI], 1, FIN.PEINT],
+    ...[-1, 1].flatMap((k) => [[cyl(0.26, 0.26, 0.34, 16), c.bar1, [k * 0.62, 1.1, 0], [0, 0, 0], 1, FIN.PEINT], [cyl(0.27, 0.27, 0.36, 16), '#dfe4ea', [k * 0.62, 1.44, 0], [0, 0, 0], 1, FIN.METAL]]),
+    ...yeux(0.62, 0.28, 0.2, 0.16),
+  ]),
   espace: (c) => fab([ // soucoupe
     [boule(0.95), c.danger, [0, 0.55, 0], [0, 0, 0], [1, 0.32, 1]], [boule(0.5), c.bloc2, [0, 0.8, 0]],
     ...[0, 1, 2, 3, 4, 5].map((i) => [boule(0.1, 6), c.piece, [Math.cos(i * 1.047) * 0.85, 0.5, Math.sin(i * 1.047) * 0.85]]),
@@ -144,6 +154,7 @@ export function creerDecor(theme, c) {
       [fab([[cyl(3, 3.3, 0.5, 9), BLANC], [cyl(0.25, 0.3, 1.2, 6), c.tronc, [0, 0.7, 0]], ...[0, 1, 2, 3].flatMap((i) => [[bosseler(cone(1.5 - i * 0.3, 1.5, 11), 0.13), c.deco2, [0, 1.7 + i * 0.8, 0], [0, i, 0]], [bosseler(cone(1.2 - i * 0.25, 1.05, 11), 0.13), BLANC, [0, 2 + i * 0.8, 0], [0, i, 0]]])]), 40, 3.3, 1.3, 2.2, null, 0, 0, 0, 'vent'],
       [FIN.igloo(), 14, 3.4, 1.2, 2, null, 0, 1],
     ],
+    aimants: () => [], // tout vient de tuiles.js, par decor.js
     dino: () => [], // tout vient de faune.js (modèles) et de decor.js
     tuyaux: () => [
       [fab([[boule(3, 16), c.deco1, [0, 0, 0], [0, 0, 0], [1, 1.5, 1]], [boule(2, 14), c.deco2, [2.8, 0, 0.8], [0, 0, 0], [1, 1.3, 1]], ...[-0.55, 0.55].map((x) => [boule(0.28, 8), NOIR, [x, 2.4, 2.35], [0, 0, 0], [0.7, 1.6, 0.6]])]), 34, 4.8, 1, 2, null, 0, 0, 0, 'rebond'],
