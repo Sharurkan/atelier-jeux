@@ -21,7 +21,7 @@ Pas d'idée ? → **`/idees <thème>`** : 6 propositions, tu choisis.
 ## 1. Créer le jeu : `/nouveau-jeu <idée>`
 
 Claude enchaîne seul :
-1. **La fiche** (`DESIGN.md`) : pitch, boucle de 30 s, contrôles, règles. Il pose au plus une question.
+1. **La fiche** (`DESIGN.md`) : pitch, boucle de 30 s, contrôles, règles, 2D ou 3D selon l'idée. Il pose au plus une question.
 2. **La boucle de jeu** avec des formes simples, vérifiée par captures.
 3. **La planche de 3 styles** : **c'est toi qui choisis**.
 4. **Juice et sons**, habillage (titre, fin, record), vérification mobile, vignette.
@@ -38,7 +38,7 @@ Joue toi-même 5 minutes, puis selon ce que tu ressens :
 | « Je n'aime pas le look » | `/style <jeu> [envie]` |
 | « Ça bugue », « c'est bizarre » | `/verifier <jeu>` |
 | « Ça rame », « c'est long à charger » | `/perf <jeu>` puis `npm run poids` |
-| « Il faudrait un vrai dino, un vrai camion… » | `/modele-3d <jeu> <besoin>` |
+| « Il faudrait un vrai dino, un vrai camion… » | `/modele-3d <jeu> <besoin>` (facultatif : en code d'abord, modèle externe si nécessaire) |
 | Une modif précise | la décrire simplement : « le saut est trop court » |
 
 Conseil : **une demande à la fois**, puis tester. Plus le retour est concret (« au virage du pont, je tombe toujours »), meilleur est le résultat.

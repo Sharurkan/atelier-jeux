@@ -42,7 +42,7 @@ Aucun.
 - [ ] 4. Juice + sons
 - [ ] 5. Habillage : titre, fin de partie, record, consignes
 - [ ] 6. Mobile / tablette vérifié (`--mobile`)
-- [ ] 7. Assets externes crédités et optimisés (`npm run poids`)
+- [ ] 7. Assets externes crédités et optimisés (`npm run poids`), à cocher aussi s'il n'y en a aucun
 - [ ] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
 - [ ] 10. Publié (`/publier`)

@@ -20,7 +20,7 @@ Pour jouer : `npm run dev` puis http://localhost:5173/ (galerie de tous les jeux
 | `/juice <jeu>` | ajoute effets, sons, sensations |
 | `/verifier <jeu>` | joue, regarde, corrige |
 | `/perf <jeu>` | mesure et optimise |
-| `/modele-3d <jeu> <besoin>` | trouve, crédite et optimise un modèle 3D |
+| `/modele-3d <jeu> <besoin>` | facultatif : ajoute un objet 3D, en code d'abord, modèle externe si nécessaire |
 | `/suite [jeu]` | fait le point et lance l'étape suivante |
 | `/retours <jeu> <retours>` | corrige d'après un test en famille |
 | `/publier <jeu>` | contrôles finaux et mise en ligne |

@@ -13,7 +13,11 @@ Transforme l'idée en fiche courte (elle ira dans `games/<slug>/DESIGN.md` à l'
 - Boucle de 30 secondes : ce que le joueur fait, encore et encore
 - Contrôles clavier ET tactile
 - Score, défaite, difficulté qui monte
-- 2D ou 3D (2D par défaut, 3D seulement si elle apporte vraiment quelque chose)
+- 2D ou 3D, avec la raison en une phrase. Pas de choix par défaut, c'est l'idée qui décide :
+  - **3D** si la profondeur, la caméra ou le volume font partie du plaisir : conduire, piloter, explorer un lieu, viser, empiler, faire rouler.
+  - **2D** si tout se joue sur un plan : puzzle, cartes, dessin, plateforme de côté, histoire à toucher.
+  - Si les deux conviennent : la version la plus simple à contrôler au doigt sur tablette.
+  - Si l'utilisateur a précisé 2D ou 3D, c'est lui qui décide.
 - Format d'écran (paysage 960x540, portrait 540x960...)
 - 3 à 5 moments de juice
 - Hors périmètre de la v1
@@ -26,6 +30,7 @@ Le gabarit contient un jeu démo : remplace sa logique, garde la structure (TUNI
 
 ## 3. Boucle de jeu
 Le cœur fun seulement, avec des formes simples. Pas encore de déco poussée.
+En 3D, tout est construit en code (formes three.js assemblées). Pas de modèle externe à cette étape.
 Expose dans `state()` tout ce qui permet de vérifier que ça marche (score, positions, vies...).
 
 ## 4. Vérifier
@@ -44,6 +49,7 @@ Selon la fiche et `docs/game-feel.md`. Chaque action du joueur = son + effet vis
 
 ## 7. Habillage
 Écran titre, fin de partie, record, consignes. Finitions visuelles du look choisi.
+En 3D, affine d'abord les objets en code. Modèle externe seulement si un objet important reste raté ou peu reconnaissable sur les captures : suis alors la partie B de `.claude/commands/modele-3d.md`. Un jeu sans aucun modèle externe est un jeu complet.
 
 ## 8. Mobile
 `npm run snap -- <slug> --mobile` (+ `--title`). Vérifie la lisibilité et les contrôles tactiles.

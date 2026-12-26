@@ -14,7 +14,7 @@ Les commandes `/…` ne sont pas toujours disponibles (ex : projets). Quand la d
 | plus d'effets, de sons, de sensations | `.claude/commands/juice.md` |
 | « teste », « vérifie », « ça bugue » | `.claude/commands/verifier.md` |
 | « ça rame », optimiser, alléger | `.claude/commands/perf.md` |
-| ajouter un modèle 3D, un animal, un véhicule… | `.claude/commands/modele-3d.md` |
+| ajouter un objet 3D, un animal, un véhicule… (en code d'abord, modèle externe si nécessaire) | `.claude/commands/modele-3d.md` |
 | « on en est où ? », reprendre un jeu | `.claude/commands/suite.md` |
 | retours d'un test (« les enfants trouvent que… ») | `.claude/commands/retours.md` |
 | mettre en ligne, sur la tablette, « c'est fini » | `.claude/commands/publier.md` |
