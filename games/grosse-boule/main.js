@@ -1,0 +1,634 @@
+// Roule ma boule : une boule, une piste, des obstacles, dix quilles à l'arrivée.
+// La physique se fait dans le repère de la piste : s = distance, u = écart au centre, y = hauteur.
+import { startGame, input, isTouch, juice, sfx, tone, params, applyPalette, store, damp, clamp, createUI } from '@kit/index.js';
+import { THREE, createThree, createParticles3D } from '@kit/three.js';
+import '@kit/ui.css';
+import './style.css';
+import meta from './game.json';
+import { NIVEAUX } from './niveaux.js';
+import { LOOKS, THEMES } from './looks.js';
+import { creerMonde } from './monde.js';
+import { piloter } from './pilote.js';
+
+// ---------- Réglages ----------
+const TUNING = {
+  rayon: 0.65,
+  vmax: 14, // m/s sans turbo
+  vboost: 21,
+  accel: 9,
+  frein: 20,
+  roueLibre: 0.35, // ralentissement sans toucher
+  recul: -3.5,
+  virage: 7.5, // vitesse de côté
+  derive: 0.5, // force qui pousse vers l'extérieur des virages
+  pente: 0.35,
+  saut: 10.5,
+  vies: 5,
+  vAide: 5, // avec barrières, la boule avance au moins à cette vitesse
+  bloqueApres: 3.5, // avec barrières, on traverse les obstacles si on reste coincé
+  camRecul: 8, camHaut: 4.4, camDevant: 7, fov: 58,
+};
+const R = TUNING.rayon;
+
+// Le style change avec le niveau (?look=xxx pour forcer)
+const cleLook = (i) => (LOOKS[params.look] ? params.look : NIVEAUX[i].look);
+applyPalette({ bg: '#1b2350', fg: '#ffffff', primary: '#1f6feb', secondary: '#ffc928', accent: '#ff7fb2', danger: '#ef3b4f', muted: '#46508a' });
+
+// ---------- Mise en place ----------
+const three = createThree({ background: '#4db8f0', fog: [45, 170], fov: TUNING.fov, far: 700 });
+const { scene, camera, renderer } = three;
+const ui = createUI();
+const particles = createParticles3D(scene, { max: 700, size: 0.32 });
+input.bindPointer(renderer.domElement);
+
+// Ciel en dégradé : une sphère qui suit la caméra
+const ciel = new THREE.Mesh(
+  new THREE.SphereGeometry(500, 24, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { haut: { value: new THREE.Color() }, bas: { value: new THREE.Color() } },
+    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'uniform vec3 haut; uniform vec3 bas; varying float h; void main(){ gl_FragColor = vec4(mix(bas, haut, smoothstep(0.0, 0.42, h)), 1.); \n#include <colorspace_fragment>\n }',
+  }),
+);
+ciel.renderOrder = -1;
+scene.add(ciel);
+
+// La boule : rayures et étoiles, pour bien la voir rouler
+function textureBoule([a, b, c]) {
+  const cv = Object.assign(document.createElement('canvas'), { width: 512, height: 256 }), x = cv.getContext('2d');
+  x.fillStyle = a; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = b; x.fillRect(0, 104, 512, 48);
+  x.fillStyle = c; x.fillRect(0, 116, 512, 24);
+  x.fillStyle = b;
+  for (const [cx, cy] of [[64, 60], [192, 60], [320, 60], [448, 60], [0, 196], [128, 196], [256, 196], [384, 196], [512, 196]]) {
+    x.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 11 : 25, t = (i * Math.PI) / 5 - Math.PI / 2; x.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); }
+    x.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const socle = new THREE.Group(); // écrasement (axes du monde)
+const mBoule = new THREE.Mesh();
+// Une boule par style, fabriquée une seule fois
+const boules = {};
+function habiller(cle) {
+  const L = LOOKS[cle];
+  three.hemi.intensity = L.hemi;
+  three.sun.intensity = L.soleil;
+  if (!boules[cle]) {
+    const map = textureBoule(L.boule);
+    boules[cle] = {
+      geo: L.plat ? new THREE.IcosahedronGeometry(R, 3) : new THREE.SphereGeometry(R, 32, 22),
+      mat: new THREE.MeshStandardMaterial({ map, roughness: L.plat ? 0.9 : 0.22, flatShading: L.plat, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 + L.lueur * 0.4 }),
+    };
+  }
+  mBoule.geometry = boules[cle].geo;
+  mBoule.material = boules[cle].mat;
+  return L;
+}
+mBoule.castShadow = true;
+socle.add(mBoule);
+scene.add(socle);
+
+// Éléments d'écran
+const div = (cls, parent = document.body) => parent.appendChild(Object.assign(document.createElement('div'), { className: cls }));
+const menu = div('rmb cache');
+const annonce = div('annonce');
+const doigt = div('doigt');
+const point = doigt.appendChild(document.createElement('i'));
+const btnPause = document.body.appendChild(Object.assign(document.createElement('button'), { className: 'pausebtn', textContent: 'II', title: 'Pause' }));
+
+// ---------- État ----------
+const game = {
+  mode: 'title', // title | play | fin | bilan | perdu
+  barrieres: store.get('barrieres', true),
+  niveau: 0, demo: false, t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0,
+  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0,
+};
+const b = { s: 0, u: 0, y: 0, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: true, boost: 0, tombe: 0, esquive: 0, esquiveT: 0, chocT: 0, bruit: 0 };
+const cam = { s: 0, u: 0, y: 0, fov: TUNING.fov };
+const cmd = { x: 0, gaz: 0 };
+const manche = { x0: 0, y0: 0 };
+let monde = null;
+
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), rot = new THREE.Quaternion();
+const posBoule = new THREE.Vector3();
+
+function dire(texte, duree = 1.4, petit = false) {
+  if (game.demo) return;
+  annonce.textContent = texte;
+  annonce.className = petit ? 'annonce petit' : 'annonce';
+  game.annonceT = duree;
+}
+// Rien ne sonne pendant la démo derrière le menu
+const son = (f) => { if (!game.demo) f(); };
+const gerbe = (count, colors, speed = [2, 6], lift = 3) => particles.burst({ position: posBoule, count, colors, speed, lift });
+
+// ---------- Niveaux ----------
+function charger(i, demo = false) {
+  monde?.jeter();
+  juice.clear();
+  game.niveau = i;
+  game.demo = demo;
+  const N = NIVEAUX[i];
+  monde = creerMonde(scene, habiller(cleLook(i)), N, demo || game.barrieres);
+  const c = monde.couleurs;
+  ciel.material.uniforms.haut.value.set(c.ciel);
+  ciel.material.uniforms.bas.value.set(c.horizon);
+  scene.fog.color.set(c.horizon);
+  scene.background.set(c.horizon);
+  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0 });
+  placer(10);
+  monde.maj(0);
+}
+
+function placer(s) {
+  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0 });
+  Object.assign(cam, { s, u: 0, y: monde.piste.y(s) });
+  manche.x0 = input.pointer.x;
+  manche.y0 = input.pointer.y;
+}
+
+function jouer(i) {
+  loop.timeScale = 1;
+  charger(i);
+  game.mode = 'play';
+  menu.classList.add('cache');
+  sfx.select();
+  dire(NIVEAUX[i].nom, 1.6);
+  if (!store.get('aide', false)) {
+    juice.after(1.7, () => dire(isTouch ? 'Pose le doigt : avancer\nGlisse de côté : tourner\nTire vers le bas : freiner' : 'Flèche haut : avancer, bas : freiner\nGauche et droite : tourner', 4.5, true));
+    store.set('aide', true);
+  }
+}
+
+function titre() {
+  loop.timeScale = 1;
+  charger((game.niveau + (game.demo ? 1 : 0)) % NIVEAUX.length, true);
+  game.mode = 'title';
+  menuTitre();
+}
+
+// ---------- Écrans ----------
+const cle = (i, bar = game.barrieres) => `n${i}-${bar ? 'avec' : 'sans'}`;
+const etoiles = (n, cls = '') => `<span class="etoiles ${cls}">${[0, 1, 2].map((k) => (k < n ? '★' : '<i>★</i>')).join('')}</span>`;
+
+function ecran(html, actions) {
+  menu.innerHTML = `<div class="carte">${html}</div>`;
+  menu.classList.remove('cache');
+  annonce.style.opacity = 0;
+  menu.querySelectorAll('button').forEach((e) => e.addEventListener('click', () => {
+    input.endStep();
+    actions[e.dataset.a](e.dataset.v);
+  }));
+}
+
+function menuTitre() {
+  ecran(
+    `<h1>${meta.title}</h1>
+    <div class="modes">
+      <button data-a="mode" data-v="1" class="${game.barrieres ? 'on' : ''}">Avec barrières<small>on gagne toujours</small></button>
+      <button data-a="mode" data-v="" class="${game.barrieres ? '' : 'on'}">Sans barrières<small>${TUNING.vies} boules, gare au vide</small></button>
+    </div>
+    <div class="niveaux">${NIVEAUX.map((n, i) => `<button data-a="niveau" data-v="${i}" style="background:linear-gradient(${THEMES[n.theme].ciel}, ${THEMES[n.theme].sol || THEMES[n.theme].horizon})"><b>${i + 1}</b>${n.nom}${etoiles(store.get(cle(i), {}).etoiles || 0)}</button>`).join('')}</div>`,
+    {
+      mode: (v) => { game.barrieres = !!v; store.set('barrieres', !!v); sfx.click(); menuTitre(); },
+      niveau: (v) => jouer(+v),
+    },
+  );
+}
+
+function bilan() {
+  game.mode = 'bilan';
+  const n = monde.pieces.length, k = game.pieces / n;
+  game.etoiles = game.barrieres ? 1 + (k >= 0.5) + (k >= 0.85) : 1 + (k >= 0.6) + (game.chutes === 0);
+  const avant = store.get(cle(game.niveau), {}), temps = +game.temps.toFixed(1);
+  const record = !avant.temps || temps < avant.temps;
+  store.set(cle(game.niveau), { etoiles: Math.max(game.etoiles, avant.etoiles || 0), temps: record ? temps : avant.temps });
+  sfx.powerup();
+  const but = game.barrieres
+    ? `Pièces : ${game.pieces} / ${n}   (★★ dès ${Math.ceil(n * 0.5)}, ★★★ dès ${Math.ceil(n * 0.85)})`
+    : `Pièces : ${game.pieces} / ${n}   (une ★ dès ${Math.ceil(n * 0.6)})\n${game.chutes ? `Chutes : ${game.chutes}   (une ★ sans tomber)` : 'Aucune chute !'}`;
+  const dernier = game.niveau === NIVEAUX.length - 1;
+  ecran(
+    `<h1>${game.quilles === 10 ? 'Strike !' : 'Arrivée !'}</h1>${etoiles(game.etoiles, 'grand')}
+    <p>Quilles : ${game.quilles} / 10\n${but}\nTemps : ${temps} s${record ? '   Nouveau record !' : `   (record : ${avant.temps} s)`}</p>
+    <div class="suite"><button data-a="menu">Niveaux</button><button data-a="encore">Rejouer</button>${dernier ? '' : '<button class="fort" data-a="suivant">Suivant</button>'}</div>`,
+    { menu: titre, encore: () => jouer(game.niveau), suivant: () => jouer(game.niveau + 1) },
+  );
+}
+
+function perdu() {
+  game.mode = 'perdu';
+  sfx.lose();
+  ecran(
+    `<h1>Plus de boules !</h1><p>Tu as fait ${Math.round((100 * game.sMax) / monde.piste.ligne)} % du chemin.</p>
+    <div class="suite"><button data-a="menu">Niveaux</button><button data-a="barrieres">Mettre les barrières</button><button class="fort" data-a="encore">Réessayer</button></div>`,
+    { menu: titre, encore: () => jouer(game.niveau), barrieres: () => { game.barrieres = true; store.set('barrieres', true); jouer(game.niveau); } },
+  );
+}
+
+function pause(oui) {
+  if (game.mode !== 'play') return;
+  loop.pause(oui);
+  if (!oui) { menu.classList.add('cache'); return; }
+  const reprendre = () => { loop.pause(false); menu.classList.add('cache'); };
+  ecran('<h1>Pause</h1><div class="suite"><button data-a="menu">Niveaux</button><button data-a="encore">Recommencer</button><button class="fort" data-a="reprendre">Reprendre</button></div>',
+    { reprendre, menu: () => { loop.pause(false); titre(); }, encore: () => { loop.pause(false); jouer(game.niveau); } });
+}
+btnPause.addEventListener('click', () => pause(true));
+
+// ---------- Logique ----------
+function lireCommandes() {
+  if (game.demo || params.get('pilote') !== null) { piloter(monde, b, game.t, cmd); return; }
+  cmd.x = input.axis('left', 'right');
+  cmd.gaz = input.axis('down', 'up');
+  const p = input.pointer;
+  if (p.pressed) { manche.x0 = p.x; manche.y0 = p.y; }
+  if (p.down) {
+    const dx = p.x - manche.x0, dy = p.y - manche.y0, max = 62;
+    // le centre suit le doigt : revenir en arrière répond tout de suite
+    if (Math.abs(dx) > max) manche.x0 = p.x - Math.sign(dx) * max;
+    if (dy < -20) manche.y0 = p.y + 20;
+    if (dy > max) manche.y0 = p.y - max;
+    const k = clamp(dx / max, -1, 1);
+    cmd.x = Math.sign(k) * Math.max(0, (Math.abs(k) - 0.08) / 0.92);
+    cmd.gaz = dy > 34 ? -1 : 1;
+  }
+}
+
+// Hauteur du sol sous la boule (-Infinity = vide)
+function solSous(s, u) {
+  const P = monde.piste;
+  if (P.estTrou(s)) {
+    for (const o of monde.ponts) if (Math.abs(s - o.s) <= o.hl + 0.4 && Math.abs(u - o.u) <= o.hw + 0.15) { b.pont = o; return P.y(s); }
+    return -Infinity;
+  }
+  return Math.abs(u) <= P.largeur(s) / 2 + 0.12 ? P.y(s) : -Infinity;
+}
+
+// Choc contre un obstacle : normale (ns, nu), enfoncement, vitesse de l'obstacle
+function choc(ns, nu, pen, os, ou, rebond, centreU) {
+  b.s += ns * pen;
+  b.u += nu * pen;
+  const vn = (b.vs - os) * ns + (b.vu - ou) * nu;
+  if (vn >= 0) return;
+  b.vs -= (1 + rebond) * vn * ns;
+  b.vu -= (1 + rebond) * vn * nu;
+  b.vs = clamp(b.vs, -9, TUNING.vboost);
+  b.vu = clamp(b.vu, -11, 11);
+  b.boost = 0;
+  if (game.barrieres || game.demo) {
+    // aide : la boule contourne toute seule, du côté où il y a de la place
+    b.esquive = Math.abs(centreU) > 0.6 ? -Math.sign(centreU) : b.u >= centreU ? 1 : -1;
+    b.esquiveT = 0.7;
+  }
+  if (b.chocT > 0 || vn > -1.5) return;
+  b.chocT = 0.25;
+  game.chocs++;
+  const k = clamp(-vn / 14, 0.2, 1);
+  juice.shake(0.35 + 0.35 * k);
+  if (!game.demo) juice.hitstop(0.03 + 0.04 * k);
+  juice.punch(game, 'squash', -0.3 * k);
+  son(() => { sfx.hit(); tone({ type: 'sine', freq: 190, to: 70, dur: 0.18, vol: 0.4 * k }); });
+  gerbe(10 + 14 * k, [monde.couleurs.danger, '#ffffff', monde.couleurs.piece]);
+}
+
+function collisions(P) {
+  const haut = b.y - R - P.y(b.s); // hauteur sous la boule
+  if (game.fantome > 0) return;
+  for (const o of monde.obstacles) {
+    if (Math.abs(o.s - b.s) > 5) continue;
+    if (o.t === 'bloc') {
+      if (haut > 1.2) continue;
+      const ds = b.s - clamp(b.s, o.s - o.hs, o.s + o.hs), du = b.u - clamp(b.u, o.u - o.hu, o.u + o.hu), d = Math.hypot(ds, du);
+      if (d >= R) continue;
+      if (d > 0.001) choc(ds / d, du / d, R - d, 0, 0, 0.45, o.u);
+      else choc(-1, 0, b.s - (o.s - o.hs) + R, 0, 0, 0.45, o.u);
+    } else if (o.t === 'barre') {
+      if (haut > 0.8) continue;
+      // direction de la barre dans (s, u) ; rotation.y = -cap + angle : +x tourne vers l'avant (-z)
+      const cu = Math.cos(o.angle), cs = Math.sin(o.angle), rs = b.s - o.s, ru = b.u - o.u;
+      const k = clamp(rs * cs + ru * cu, -o.L, o.L), ds = rs - cs * k, du = ru - cu * k, d = Math.hypot(ds, du), min = R + 0.25;
+      if (d >= min || d < 0.0001) continue;
+      choc(ds / d, du / d, min - d, cu * o.w * k, -cs * o.w * k, 0.7, 0);
+    } else {
+      if (o.t === 'roule' && !o.actif) continue;
+      const ds = b.s - o.s, du = b.u - o.u, dh = o.t === 'pend' ? haut + R - o.h : Math.max(0, haut - 1.0);
+      const min = R + o.r, d3 = Math.hypot(ds, du, dh), d = Math.hypot(ds, du) || 0.001;
+      if (d3 >= min) continue;
+      choc(ds / d, du / d, min - d3, o.vs || 0, o.vu || 0, o.t === 'mob' ? 0.4 : 0.6, o.t === 'pend' ? 0 : o.u);
+    }
+  }
+}
+
+function majQuilles(dt, P) {
+  const L = monde.quilles, haut = b.y - R - P.y(b.s);
+  for (const o of L) {
+    if (!o.tombe) {
+      if (haut > 1 || Math.abs(o.s - b.s) > 2) continue;
+      const ds = o.s - b.s, du = o.u - b.u, d = Math.hypot(ds, du) || 0.01;
+      if (d < R + 0.2) renverser(o, ds / d, du / d, Math.max(4, Math.hypot(b.vs, b.vu)) * 0.75, true);
+      continue;
+    }
+    if (o.fini) continue;
+    // la quille vole, tape ses voisines, puis se couche
+    o.vh -= 20 * dt;
+    o.s += o.vs * dt; o.u += o.vu * dt; o.h += o.vh * dt;
+    o.angle = Math.min(Math.PI / 2, o.angle + dt * 7);
+    const dehors = Math.abs(o.u) > P.largeur(o.s) / 2 + 0.2 || P.estTrou(o.s);
+    if (o.h <= 0 && !dehors) {
+      o.h = 0;
+      o.vh = o.vh < -2 ? -o.vh * 0.35 : 0;
+      const f = Math.exp(-3 * dt);
+      o.vs *= f; o.vu *= f;
+      if (Math.abs(o.vs) + Math.abs(o.vu) < 0.15 && o.angle > 1.5) o.fini = true;
+    }
+    if (o.h < -14) o.fini = true;
+    if (Math.abs(o.vs) + Math.abs(o.vu) > 1.5 && o.h > -0.5 && o.h < 1) for (const a of L) {
+      if (a.tombe) continue;
+      const ds = a.s - o.s, du = a.u - o.u, d = Math.hypot(ds, du);
+      if (d < 0.75 && d > 0.01) renverser(a, ds / d, du / d, Math.hypot(o.vs, o.vu) * 0.75, false);
+    }
+  }
+}
+
+function renverser(o, ds, du, force, boule) {
+  Object.assign(o, { tombe: true, ds, du, vs: ds * force, vu: du * force, vh: 1.5 + force * 0.22 });
+  if (o.finale) game.quilles++;
+  if (boule) { b.vs *= 0.985; juice.shake(0.12); }
+  son(() => tone({ type: 'triangle', freq: 900, to: 420, dur: 0.09, vol: 0.28, vary: 0.25 }));
+  if (o.finale && game.quilles === 10) {
+    dire('STRIKE !', 2);
+    juice.flash('#ffffff', 0.25, 0.5);
+    if (!game.demo) { loop.timeScale = 0.35; juice.after(0.45, () => { loop.timeScale = 1; }); }
+    son(() => { sfx.powerup(); sfx.explode(); });
+    gerbe(70, [monde.couleurs.piece, monde.couleurs.fleur, '#ffffff'], [4, 11], 6);
+  }
+}
+
+function tomber() {
+  b.tombe = 0.9;
+  son(() => tone({ type: 'sine', freq: 720, to: 110, dur: 0.8, vol: 0.28 }));
+}
+
+function apresChute() {
+  if (monde.couleurs.sol) {
+    son(() => tone({ noise: true, freq: 900, to: 120, dur: 0.4, vol: 0.4 }));
+    gerbe(26, ['#ffffff', monde.couleurs.sol], [3, 7], 6);
+  }
+  if (!game.barrieres && !game.demo && game.mode === 'play') {
+    game.vies--;
+    game.chutes++;
+    if (game.vies <= 0) return perdu();
+    dire(game.vies === 1 ? 'Dernière boule !' : `Encore ${game.vies} boules`, 1.3);
+  }
+  placer(game.cp);
+}
+
+function update(dt) {
+  if (game.annonceT > 0) game.annonceT -= dt;
+  if (game.mode === 'bilan' || game.mode === 'perdu') {
+    if (input.pressed('action')) menu.querySelector('.fort')?.click();
+    monde.maj((game.t += dt));
+    return;
+  }
+  if (game.mode === 'title' && input.pressed('action')) { jouer(0); return; }
+
+  const P = monde.piste, N = NIVEAUX[game.niveau], aide = game.barrieres || game.demo;
+  game.t += dt;
+  monde.maj(game.t);
+  if (game.mode === 'play') game.temps += dt;
+  for (const o of monde.pads) { if (o.repos > 0) o.repos -= dt; }
+  for (const o of monde.pieces) if (o.prise > 0 && o.prise < 1) o.prise = Math.min(1, o.prise + dt * 4);
+  if (b.chocT > 0) b.chocT -= dt;
+  if (game.fantome > 0) game.fantome -= dt;
+  lireCommandes();
+
+  const fini = b.s > P.ligne;
+  if (fini) {
+    // Après la ligne : la boule file droit sur les quilles, puis freine
+    cmd.gaz = b.s < P.ligne + 22 ? (b.vs < 12 ? 1 : 0) : -1;
+    if (b.s > P.ligne + 16) cmd.x = 0;
+    if (game.finT === 0) {
+      dire('Arrivée !', 1.2);
+      son(() => sfx.powerup());
+      gerbe(50, [monde.couleurs.piece, monde.couleurs.fleur, monde.couleurs.bar1, '#ffffff'], [4, 9], 5);
+      if (!game.demo) game.mode = 'fin';
+    }
+    game.finT += dt;
+    if (game.finT > 4.4) { if (game.demo) charger((game.niveau + 1) % NIVEAUX.length, true); else bilan(); return; }
+  }
+
+  // Avancer, freiner, pente, turbo
+  const vmax = b.boost > 0 ? TUNING.vboost : TUNING.vmax;
+  if (b.boost > 0) { b.boost -= dt; b.vs = damp(b.vs, TUNING.vboost, 4, dt); }
+  if (b.tombe <= 0) {
+    if (cmd.gaz > 0 && b.vs < vmax) b.vs += TUNING.accel * cmd.gaz * dt;
+    else if (cmd.gaz < 0) b.vs = Math.max(fini || aide ? 0 : TUNING.recul, b.vs - (b.vs > 0 ? TUNING.frein : 6) * dt);
+    else b.vs -= b.vs * TUNING.roueLibre * dt;
+    if (b.vs > vmax) b.vs = damp(b.vs, vmax, 1.6, dt);
+    if (aide && cmd.gaz >= 0 && b.vs < TUNING.vAide) b.vs += TUNING.accel * dt;
+    if (b.sol) b.vs -= N.gravite * TUNING.pente * (P.y(b.s + 0.5) - P.y(b.s - 0.5)) * dt;
+  }
+
+  // Tourner : la boule glisse vers la vitesse voulue, les virages poussent dehors
+  let dir = cmd.x;
+  if (b.esquiveT > 0) { b.esquiveT -= dt; if (dir === 0 || game.demo) dir = b.esquive; }
+  const prise = b.sol ? N.grip : N.grip * 0.45;
+  const vise = dir * TUNING.virage * clamp(0.45 + Math.abs(b.vs) / 14, 0.45, 1);
+  if (b.tombe <= 0) b.vu = damp(b.vu, vise, prise, dt);
+  const kap = P.courbure(b.s);
+  if (b.sol) b.vu -= kap * b.vs * b.vs * TUNING.derive * dt * (aide ? 0.6 : 1) * (N.grip < 3 ? 0.6 : 1);
+  b.pont = null;
+  const ySol0 = solSous(b.s, b.u);
+  if (b.sol && b.pont) b.u += b.pont.vu * dt; // la plateforme emporte la boule
+  b.s += (b.vs / (1 - kap * b.u)) * dt;
+  b.u += b.vu * dt;
+  if (b.s < 1) { b.s = 1; b.vs = Math.max(0, b.vs); }
+  if (b.s > P.total - 2) { b.s = P.total - 2; b.vs = 0; }
+
+  // Barrières
+  if (aide || fini) {
+    const lim = P.largeur(b.s) / 2 - R + 0.05;
+    if (Math.abs(b.u) > lim) {
+      const k = Math.sign(b.u);
+      b.u = k * lim;
+      if (b.vu * k > 2.5) {
+        son(() => tone({ type: 'triangle', freq: 260, to: 180, dur: 0.1, vol: 0.3 }));
+        gerbe(6, [monde.couleurs.bar1, '#ffffff'], [1, 4], 1);
+      }
+      if (b.vu * k > 0) b.vu *= -0.35;
+    }
+  }
+
+  if (b.tombe <= 0) collisions(P);
+  majQuilles(dt, P);
+
+  // Hauteur : coller au sol, décoller sur les tremplins, retomber
+  const ySol = b.tombe > 0 ? -Infinity : solSous(b.s, b.u);
+  if (b.sol) {
+    const vySol = ySol === -Infinity || ySol0 === -Infinity ? -Infinity : (ySol - ySol0) / dt;
+    if (ySol === -Infinity || vySol < b.vyPrec - N.gravite * dt - 2.2) { b.sol = false; b.vy = Math.max(0, b.vyPrec); }
+    else { b.y = ySol + R; b.vyPrec = vySol; }
+  }
+  if (!b.sol) {
+    b.vy -= N.gravite * dt;
+    b.y += b.vy * dt;
+    if (ySol !== -Infinity && b.y - R <= ySol) {
+      if (b.y - R < ySol - 0.75) { b.vs = Math.min(0, b.vs) - 1; tomber(); } // pris le bord en pleine face
+      else {
+        const impact = -b.vy;
+        b.y = ySol + R;
+        b.vyPrec = 0;
+        if (impact > 7) b.vy = impact * 0.22;
+        else { b.sol = true; b.vy = 0; }
+        if (impact > 3.5) {
+          juice.punch(game, 'squash', -Math.min(0.4, impact * 0.035));
+          juice.shake(Math.min(0.35, impact * 0.025));
+          son(() => tone({ type: 'sine', freq: 150, to: 60, dur: 0.14, vol: 0.45 }));
+          gerbe(8, ['#ffffff', monde.couleurs.piste2], [1.5, 4], 1);
+        }
+      }
+    } else if (b.tombe <= 0 && b.y - R < P.y(b.s) - 1) tomber();
+  }
+  if (b.tombe > 0) {
+    b.tombe -= dt;
+    if (b.y < monde.ySol + R || b.tombe <= 0) { apresChute(); return; }
+  }
+
+  // Pièces, champignons, turbos, points de passage
+  const h = b.y - P.y(b.s);
+  for (const o of monde.pieces) {
+    if (o.prise || Math.abs(o.s - b.s) > 1.3 || Math.abs(o.u - b.u) > 1.15 || Math.abs(o.h - h) > 1.35) continue;
+    o.prise = 0.01;
+    game.pieces++;
+    son(() => { const f = 780 * 2 ** ((game.pieces % 8) / 12); tone({ type: 'triangle', freq: f, dur: 0.07, vol: 0.22, vary: 0 }); tone({ type: 'triangle', freq: f * 1.5, dur: 0.16, vol: 0.2, vary: 0, delay: 0.06 }); });
+    gerbe(9, [monde.couleurs.piece, '#ffffff'], [2, 5], 2);
+  }
+  for (const o of monde.pads) {
+    if (o.repos > 0 || h > R + 0.4 || Math.hypot(o.s - b.s, o.u - b.u) > 1.75) continue;
+    o.repos = 0.8;
+    if (o.t === 'saut') {
+      Object.assign(b, { vy: TUNING.saut, sol: false, vs: Math.max(b.vs, 9.5) });
+      juice.punch(o, 'k', 2.5, 0.7);
+      juice.punch(game, 'squash', 0.35);
+      son(sfx.jump);
+      gerbe(16, [monde.couleurs.fleur, '#ffffff'], [2, 5], 2);
+    } else {
+      b.boost = 1.1;
+      juice.shake(0.2);
+      son(() => { tone({ type: 'sawtooth', freq: 180, to: 760, dur: 0.4, vol: 0.14 }); tone({ noise: true, freq: 700, to: 3500, dur: 0.45, vol: 0.2 }); });
+      gerbe(20, [monde.couleurs.piece, '#ffffff'], [3, 7], 1);
+    }
+  }
+  for (const o of monde.cps) {
+    if (o.pris || b.s < o.s || !b.sol) continue;
+    o.pris = true;
+    game.cp = o.s + 1;
+    o.k = 1;
+    juice.tween(o, { k: 0 }, 0.8);
+    if (!aide) dire('Point de passage', 0.9, true);
+    son(() => [523, 659, 784].forEach((f, i) => tone({ type: 'triangle', freq: f, dur: 0.12, vol: 0.2, vary: 0, delay: i * 0.07 })));
+  }
+
+  // Coincé avec barrières : on passe à travers, pour gagner à coup sûr
+  if (b.s > game.sMax + 1) { game.sMax = b.s; game.coince = 0; }
+  else if (aide && cmd.gaz >= 0 && !fini && (game.coince += dt) > TUNING.bloqueApres) { game.fantome = 1.6; game.coince = 0; }
+
+  // Rotation, bruit de roulement, traînée
+  const cap = P.cap(b.s);
+  v1.set(Math.sin(cap) * b.vs + Math.cos(cap) * b.vu, 0, -Math.cos(cap) * b.vs + Math.sin(cap) * b.vu);
+  const vit = v1.length();
+  if (vit > 0.01) {
+    v2.crossVectors(HAUT, v1).normalize();
+    mBoule.quaternion.premultiply(rot.setFromAxisAngle(v2, (vit * dt) / R));
+  }
+  P.pos(b.s, b.u, 0, posBoule).y = b.y;
+  b.bruit += vit * dt;
+  if (b.bruit > 2) {
+    b.bruit = 0;
+    if (b.sol) {
+      son(() => tone({ noise: true, freq: 160 + vit * 22, to: 90, dur: 0.16, vol: 0.05 + vit * 0.004 }));
+      if (vit > 15) { v2.copy(posBoule).y -= R * 0.8; particles.burst({ position: v2, count: 3, colors: [monde.couleurs.piece, '#ffffff'], speed: [0.5, 2], lift: 1 }); }
+    }
+  }
+  majCamera(dt);
+}
+
+function majCamera(dt) {
+  if (b.tombe <= 0) {
+    cam.s = damp(cam.s, b.s, 12, dt);
+    cam.u = damp(cam.u, b.u, 6, dt);
+    cam.y = damp(cam.y, Math.max(b.y - R, monde.piste.y(b.s) - 0.5), b.sol ? 9 : 3.5, dt);
+  }
+  cam.fov = damp(cam.fov, TUNING.fov + clamp(b.vs - 9, 0, 12) * 1.3, 4, dt);
+}
+
+// ---------- Dessin ----------
+let hudCle = '';
+function render() {
+  const P = monde.piste, portrait = camera.aspect < 1, o = juice.offset;
+  P.pos(b.s, b.u, 0, socle.position).y = b.y;
+  const q = game.squash;
+  socle.scale.set(1 + (1 - q) * 0.5, q, 1 + (1 - q) * 0.5);
+  monde.dessine(game.t);
+
+  const recul = TUNING.camRecul * (portrait ? 1.2 : 1);
+  P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position).y = cam.y + TUNING.camHaut * (portrait ? 1.15 : 1);
+  P.pos(cam.s + TUNING.camDevant, cam.u * 0.55, 0, v2);
+  v2.y = damp(cam.y, P.y(cam.s + TUNING.camDevant), 1, 0.6) + 0.3;
+  camera.position.x += o.x * 0.03;
+  camera.position.y += o.y * 0.03;
+  camera.lookAt(v2);
+  const fov = cam.fov + (portrait ? 10 : 0);
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  ciel.position.copy(camera.position);
+  three.followShadow(socle.position);
+  three.render();
+
+  ui.syncFlash();
+  annonce.style.opacity = menu.classList.contains('cache') ? clamp(game.annonceT * 4, 0, 1) : 0;
+  const jeu = game.mode === 'play' || game.mode === 'fin';
+  btnPause.style.display = game.mode === 'play' ? '' : 'none';
+  const av = Math.round(clamp(b.s / P.ligne, 0, 1) * 50) * 2;
+  const k = jeu ? `${game.pieces}|${game.vies}|${av}|${game.barrieres}` : '';
+  if (k !== hudCle) {
+    hudCle = k;
+    ui.setHud(jeu ? `<span>Pièces ${game.pieces}</span><span class="jauge"><i style="width:${av}%"></i></span><span class="vies">${game.barrieres ? 'Barrières' : `${'●'.repeat(game.vies)}<i>${'●'.repeat(TUNING.vies - game.vies)}</i>`}</span>` : '');
+  }
+  const p = input.pointer, montre = game.mode === 'play' && p.down;
+  doigt.style.display = montre ? 'block' : 'none';
+  if (montre) {
+    doigt.style.transform = `translate(${manche.x0}px, ${manche.y0}px)`;
+    point.style.transform = `translate(${clamp(p.x - manche.x0, -62, 62)}px, ${clamp(p.y - manche.y0, -62, 62)}px)`;
+  }
+}
+
+// ---------- Lancement ----------
+charger(0, true);
+const loop = startGame({
+  update,
+  render,
+  debugInfo: three.info,
+  state: () => ({
+    mode: game.mode, look: cleLook(game.niveau), niveau: game.niveau + 1, barrieres: game.barrieres,
+    s: +b.s.toFixed(1), u: +b.u.toFixed(2), h: +(b.y - R - monde.piste.y(b.s)).toFixed(2), v: +b.vs.toFixed(1),
+    ligne: monde.piste.ligne, temps: +game.temps.toFixed(1), vies: game.vies, chutes: game.chutes, chocs: game.chocs,
+    pieces: `${game.pieces}/${monde.pieces.length}`, quilles: game.quilles, etoiles: game.etoiles,
+  }),
+  onPause: pause,
+});
+
+if (params.test && params.get('screen') !== 'title') {
+  // Tests : ?niv=1..5  &barrieres=0|1  &pilote (joue tout seul)
+  game.barrieres = params.num('barrieres', 0) === 1;
+  jouer(clamp(params.num('niv', 1), 1, NIVEAUX.length) - 1);
+} else {
+  game.mode = 'title';
+  menuTitre();
+}

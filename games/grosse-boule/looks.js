@@ -1,0 +1,35 @@
+// Une palette par monde (couleurs de base), et 3 façons de la peindre.
+// Chaque niveau choisit la sienne (champ `look` dans niveaux.js) ; ?look=xxx force la même partout.
+import { THREE } from '@kit/three.js';
+
+export const THEMES = {
+  jardin: { ciel: '#4db8f0', horizon: '#c9efff', sol: '#7ccb5a', piste1: '#ffe2a8', piste2: '#f7c878', bord: '#ffffff', cote: '#c98a4b', bar1: '#ff8f3f', bar2: '#ffffff', bloc: '#3f9e4d', bloc2: '#5cbf5a', deco1: '#3f9e4d', deco2: '#5cbf5a', tronc: '#9a6239', fleur: '#ff7fb2', sable: '#f2d79b' },
+  plage: { ciel: '#2fa8ea', horizon: '#d8f6ff', sol: '#27b8c9', piste1: '#fff0c9', piste2: '#f6cf94', bord: '#ffffff', cote: '#c79257', bar1: '#ff8f3f', bar2: '#ffffff', bloc: '#e0ac62', bloc2: '#efc680', deco1: '#3fae5a', deco2: '#5cc77a', tronc: '#9a6239', fleur: '#ff7fb2', sable: '#f8e2a8' },
+  chantier: { ciel: '#ff9e5e', horizon: '#ffe3b8', sol: '#d9a066', piste1: '#cfd3dc', piste2: '#aeb4c2', bord: '#ffcf33', cote: '#6d7387', bar1: '#ffcf33', bar2: '#3a3a4a', bloc: '#8d93a6', bloc2: '#5f667d', deco1: '#c4633a', deco2: '#e7d6c3', tronc: '#7b5236', fleur: '#ff8f3f', sable: '#c98a55' },
+  banquise: { ciel: '#5b9df0', horizon: '#e6f4ff', sol: '#2f7fc4', piste1: '#dff5ff', piste2: '#b4e1f7', bord: '#ffffff', cote: '#6fb7e0', bar1: '#ff8f3f', bar2: '#ffffff', bloc: '#6cc3ec', bloc2: '#4a8fcf', deco1: '#9fdcf7', deco2: '#3c8f7c', tronc: '#7b5236', fleur: '#ff7fb2', sable: '#ffffff' },
+  espace: { ciel: '#120c3a', horizon: '#4b2a86', sol: null, piste1: '#7d5be0', piste2: '#a07cf5', bord: '#ff9df0', cote: '#4527a0', bar1: '#4ff0e0', bar2: '#ffffff', bloc: '#5a48b8', bloc2: '#8fe9ff', deco1: '#7a68b8', deco2: '#54c7c1', tronc: '#7b5236', fleur: '#ff8ad0', sable: '#ffffff' },
+  tuyaux: { ciel: '#3f9bff', horizon: '#cfeaff', sol: '#6fd03f', piste1: '#ffdcb4', piste2: '#f5b27c', bord: '#fff3d6', cote: '#b5622d', bar1: '#2fb344', bar2: '#ffffff', bloc: '#c8643a', bloc2: '#2fb344', deco1: '#4cba3d', deco2: '#86dc55', tronc: '#f7e2bd', fleur: '#ff8a3c', sable: '#8a4bd0' },
+};
+const COMMUN = { danger: '#ef3b4f', piece: '#ffc928' };
+
+const c = new THREE.Color(), d = new THREE.Color(), hsl = {};
+const mix = (hex, vers, k) => `#${c.set(hex).lerp(d.set(vers), k).getHexString()}`;
+const vif = (hex) => { c.set(hex).getHSL(hsl); return `#${c.setHSL(hsl.h, hsl.s < 0.1 ? hsl.s : 1, Math.max(0.55, hsl.l * 0.95)).getHexString()}`; };
+const FOND = ['sol', 'deco1', 'deco2', 'tronc', 'sable'];
+const PISTE = ['piste1', 'piste2', 'cote'];
+
+export const LOOKS = {
+  // Plastique brillant, couleurs franches, piste à damier
+  jouet: { motif: 'damier', rugosite: 0.35, plat: false, lueur: 0, hemi: 1.5, soleil: 2.6, boule: ['#1f6feb', '#ffffff', '#ffc928'], peindre: (k, h) => h },
+  // Pastel mat, facettes, piste en planches
+  papier: { motif: 'planches', rugosite: 1, plat: true, lueur: 0.06, hemi: 1.6, soleil: 2, boule: ['#5b7fd6', '#fff6e6', '#f2a65a'], peindre: (k, h) => mix(h, '#fff1dc', k === 'danger' || k === 'piece' ? 0.04 : 0.13) },
+  // Nuit : monde sombre, tout ce qui compte brille
+  neon: { motif: 'grille', rugosite: 0.6, plat: false, lueur: 0.8, hemi: 0.9, soleil: 1.1, boule: ['#00d9ff', '#ffffff', '#fff04d'],
+    peindre: (k, h) => (k === 'ciel' ? mix(h, '#070418', 0.93) : k === 'horizon' ? mix(h, '#3a1590', 0.9) : FOND.includes(k) ? mix(h, '#1a0f55', 0.72) : PISTE.includes(k) ? k === 'piste2' ? vif(h) : mix(h, '#1c0f5c', 0.88) : vif(h)) },
+};
+
+export function couleursDe(look, theme) {
+  const out = {};
+  for (const [k, h] of Object.entries({ ...THEMES[theme], ...COMMUN })) out[k] = h && look.peindre(k, h);
+  return out;
+}
