@@ -5,6 +5,7 @@ import * as FIN from './modeles.js';
 import * as DINO from './dinos.js';
 import { temps } from './matieres.js';
 import * as TUILE from './tuiles.js';
+import * as BRIQUE from './briques.js';
 
 const BLANC = '#ffffff', NOIR = '#2b2438', TAU = Math.PI * 2;
 const rond = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
@@ -94,6 +95,18 @@ export const PLUS = {
     // au loin : très grands cubes de couleur
     { geo: fab([[boite(17, 17, 17), c.bloc, [0, 8.5, 0], [0, 0.3, 0], 1, FIN.PEINT], [boite(15, 15, 15), c.deco2, [15, 7.5, 5], [0, -0.2, 0], 1, FIN.PEINT], [boite(13, 13, 13), c.fleur, [5, 23.5, 2], [0, 0.6, 0], 1, FIN.PEINT]]), fin: 1, n: 16, r: 24, k: [0.9, 1.5], zone: [120, 200] },
   ],
+  briques: (c) => [
+    ...[['#f7c325', '#e23b32'], ['#f4f1ea', '#2f7fd8'], ['#f28a2b', '#7a4b2c']].map(([a, b]) => ({ geo: BRIQUE.maisonBriques(a, b), fin: 1, n: 9, r: 5, k: [1.1, 1.7], zone: [12, 65], marge: 3 })),
+    { geo: BRIQUE.tourBriques(), fin: 1, n: 8, r: 3.6, k: [1, 1.5], zone: [14, 65], marge: 3 },
+    { geo: BRIQUE.arbreBriques(c.deco1, c.deco2), fin: 1, n: 26, r: 3, k: [1, 1.7], zone: [8, 65], marge: 2 },
+    { geo: BRIQUE.sapinBriques(c.deco1), fin: 1, n: 24, r: 3, k: [1, 1.8], zone: [8, 65], marge: 2 },
+    ...['#e23b32', '#ffffff'].map((x) => ({ geo: BRIQUE.fleurBrique(x), fin: 1, vie: 'danse', n: 50, r: 0.7, k: [1, 1.8], zone: [0, 45], marge: 1 })),
+    { geo: BRIQUE.bonhomme('#2f7fd8', 'casque'), fin: 1, vie: 'salue', n: 22, r: 1.6, k: [1.3, 2], zone: [3, 40], marge: 2 },
+    { geo: BRIQUE.bonhomme('#f28a2b', 'pointu'), fin: 1, vie: 'salue', n: 22, r: 1.6, k: [1.3, 2], zone: [3, 40], marge: 2 },
+    ...['#f7c325', '#2f7fd8'].map((x) => ({ geo: BRIQUE.auto(x), fin: 1, roule: 1, n: 7, r: 10, k: [1, 1.4], zone: [14, 45], marge: 3 })),
+    { geo: BRIQUE.nuageBriques(), clair: 1, n: 24, r: 4, k: [1.4, 3.2], vol: [14, 34], zone: [18, 110], vie: 'derive' },
+    { geo: BRIQUE.collineBriques(c.deco1, c.deco2), fin: 1, n: 20, r: 26, k: [0.8, 1.5], zone: [95, 185] },
+  ],
   tuyaux: (c) => [
     { geo: herbe(c.deco1, c.deco2), n: 1100, r: 0.5, k: [0.8, 1.8], zone: [0, 42], marge: 0, herbe: 1 },
     nuages(14),
@@ -108,7 +121,7 @@ export const PLUS = {
 // Pétales, neige, poussières... : un nuage de points qui entoure toujours la caméra (1 seul dessin)
 const AMBIANCE = {
   jardin: ['#ffb3d1', 0.2, [0.8, -0.7, 0.3]], plage: ['#ffffff', 0.12, [1.2, 0.2, 0]], chantier: ['#ffe9c4', 0.14, [1.5, 0.3, 0.5]],
-  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], aimants: ['#ffffff', 0.1, [0.3, -0.2, 0.2]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
+  banquise: ['#ffffff', 0.24, [0.9, -2.6, 0.4]], espace: ['#8ff6ff', 0.15, [0, 0.4, 0]], dino: ['#ffa042', 0.13, [0.7, 1.1, 0.3]], briques: ['#ffffff', 0.09, [0.4, 0.3, 0.2]], aimants: ['#ffffff', 0.1, [0.3, -0.2, 0.2]], tuyaux: ['#fff2a0', 0.17, [0.4, 0.7, 0]],
 };
 export function creerAmbiance(theme, rng) {
   const [couleur, taille, d] = AMBIANCE[theme], n = 320, a = new Float32Array(n * 3);
@@ -135,5 +148,6 @@ export const POUTRES = {
   banquise: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], [boite(1.7, 0.1, 2), BLANC, [0, -0.05, 0]]]),
   espace: (c) => fab([[boite(2, 0.2, 2), c.piste1, [0, -0.11, 0]], [boite(0.25, 0.24, 2), c.bar1, [-0.88, -0.11, 0]], [boite(0.25, 0.24, 2), c.bar1, [0.88, -0.11, 0]]]),
   aimants: (c) => fab([[boite(2, 0.3, 2), c.bloc, [0, -0.16, 0]], [boite(0.2, 0.34, 2), BLANC, [-0.9, -0.16, 0]], [boite(0.2, 0.34, 2), BLANC, [0.9, -0.16, 0]]]),
+  briques: (c) => BRIQUE.poutreBrique(c),
   tuyaux: (c) => fab([[boite(2, 0.7, 2), c.bloc, [0, -0.36, 0]], ...Array.from({ length: 8 }, (_, i) => [boite(2.02, 0.72, 0.03), '#fff3d6', [0, -0.355, -0.875 + i * 0.25]])]),
 };

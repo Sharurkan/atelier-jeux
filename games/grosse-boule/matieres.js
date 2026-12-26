@@ -103,9 +103,14 @@ const PISTE = {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .23) * (.7 + .5 * fin), cail * .75 * loin);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .2, .05) * (.7 + .8 * fin), bordM * .75);
     hB = gr * .7 + fin * .12 + cail * .5 - orn * .2;`,
+  // briques à plots : joints tous les 4 m et tous les 2 m en travers, plots ronds tous les mètres
+  briques: `vec2 q = vec2(vSu.x / 4., vSu.y / 2.), f = fract(q); float jt = min(min(f.x, 1. - f.x) * 4., min(f.y, 1. - f.y) * 2.);
+    vec2 pl = fract(vSu) - .5; float r = length(pl), rd = smoothstep(.36, .3, r), tour = smoothstep(.1, .0, abs(r - .33));
+    diffuseColor.rgb *= mix(1., .55 + .45 * smoothstep(0., .05, jt), loin) * (1. + .1 * rd * loin - .28 * tour * loin * smoothstep(-.2, .35, pl.x * -.7 + pl.y));
+    hB = smoothstep(0., .06, jt) * .3 + rd * .6;`,
   lisse: '',
 };
-const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, lisse: 0.4 };
+const RUGUEUX = { terre: 0.92, bois: 0.62, beton: 0.85, glace: 0.16, briques: 0.3, lisse: 0.4 };
 export const matPiste = (matiere, lueur) => brancher(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: RUGUEUX[matiere] }), `piste-${matiere}-${lueur}`, {
   couleur: PISTE[matiere],
   relief: matiere === 'lisse' ? '' : `normal = bosse(normal, -vViewPosition, hB, ${matiere === 'glace' ? '.05' : '.09'} * loin);`,
@@ -134,6 +139,13 @@ export function matSol(couleur, type, ciel, percer = []) {
       float gr = fb(vP.xz * vec2(.16, 1.7) + id * 9.), fil = bz(vP.xz * vec2(.7, 9.) + id * 5.), jt = min(min(f.x, 1. - f.x) * 16., min(f.y, 1. - f.y) * 3.4);
       float net = smoothstep(170., 25., length(vViewPosition));
       diffuseColor.rgb *= (.8 + .26 * hz(id)) * mix(1., .74 + .4 * gr + .16 * fil, net) * mix(1., .5 + .5 * smoothstep(.0, .09, jt), net); hB = 0.;`,
+  });
+  // plaque verte à plots, plate
+  if (type === 'plaque') return brancher(new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.8 }), 'plaque', {
+    couleur: `float net = smoothstep(120., 20., length(vViewPosition)); vec2 q = vP.xz / 2., f = fract(q) - .5; float r = length(f), g = max(abs(fract(vP.x / 32.) - .5), abs(fract(vP.z / 32.) - .5));
+      float rd = smoothstep(.36, .3, r), tour = smoothstep(.09, 0., abs(r - .33));
+      diffuseColor.rgb *= (.9 + .2 * step(.5, hz(floor(vP.xz / 32.)))) * (1. + net * (.12 * rd - .34 * tour * smoothstep(-.2, .35, f.y - f.x * .7))) * mix(1., .6, smoothstep(.4975, .4995, g)); hB = rd;`,
+    relief: 'normal = bosse(normal, -vViewPosition, hB, .3 * smoothstep(60., 10., length(vViewPosition)));',
   });
   const lave = type === 'lave';
   return brancher(mat, type, {

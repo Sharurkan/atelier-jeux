@@ -1,5 +1,6 @@
 // Formes du jeu, tout en code : une géométrie fusionnée par objet, couleurs par sommet.
 // Repère local : -z = vers l'avant de la piste, +x = droite, y = haut.
+import { robot, autoFace } from './briques.js';
 import { THREE } from '@kit/three.js';
 import * as FIN from './modeles.js';
 import * as DINO from './dinos.js';
@@ -77,6 +78,7 @@ const BLOCS = {
     ...[0, 1, 2, 3].flatMap((i) => { const a = i * Math.PI / 2; return [[boite(1.6, 1.04, 0.1), [c.bar1, c.bloc, c.deco2, c.deco1][i], [Math.sin(a) * 0.92, 0.65, Math.cos(a) * 0.92], [0, a, 0], 1, FIN.VERRE], [cone(0.62, 0.3, 4), [c.bar1, c.bloc, c.deco2, c.deco1][i], [Math.sin(a) * 1.02, 0.65, Math.cos(a) * 1.02], [Math.PI / 2, 0, a, 'YXZ'], [1, 0.5, 1], FIN.VERRE]]; }).map((x) => (x[3][3] ? [x[0], x[1], x[2], [Math.PI / 2, x[3][2], 0, 'YXZ'], x[4], x[5]] : x)),
     [boite(1.6, 0.1, 1.6), c.bloc2, [0, 1.3, 0], [0, 0, 0], 1, FIN.VERRE],
   ]),
+  briques: (c) => fab([[boite(1.98, 0.62, 1.98), c.bloc2, [0, 0.31, 0], [0, 0, 0], 1, FIN.PEINT], [boite(1.98, 0.62, 1.98), c.piece, [0, 0.96, 0], [0, 0, 0], 1, FIN.PEINT], ...[-0.5, 0.5].flatMap((x) => [-0.5, 0.5].map((z) => [cyl(0.3, 0.3, 0.16, 12), c.piece, [x, 1.34, z], [0, 0, 0], 1, FIN.PEINT]))]),
   tuyaux: (c) => fab([ // mur de briques, bloc étoile au milieu
     [boite(1.96, 1.2, 1.96), '#fff3d6', [0, 0.6, 0]],
     ...[0, 1, 2].flatMap((r) => [-1, 0, 1].map((i) => [boite(i && r % 2 ? 0.36 : 0.62, 0.36, 2), c.bloc, [i * (r % 2 ? 0.55 : 0.67) + (r % 2 ? Math.sign(i) * 0.26 : 0), 0.2 + r * 0.4, 0]])),
@@ -88,6 +90,7 @@ const BLOCS = {
 
 // Bêtes et engins qui vont et viennent (rayon 0,85), tournés vers le joueur (+z)
 const MOBILES = {
+  briques: (c) => robot(c),
   aimants: (c) => fab([ // aimant en fer à cheval, debout, avec des yeux
     [new THREE.TorusGeometry(0.62, 0.26, 14, 26, Math.PI), c.bar1, [0, 0.95, 0], [0, 0, Math.PI], 1, FIN.PEINT],
     ...[-1, 1].flatMap((k) => [[cyl(0.26, 0.26, 0.34, 16), c.bar1, [k * 0.62, 1.1, 0], [0, 0, 0], 1, FIN.PEINT], [cyl(0.27, 0.27, 0.36, 16), '#dfe4ea', [k * 0.62, 1.44, 0], [0, 0, 0], 1, FIN.METAL]]),
@@ -101,6 +104,7 @@ const MOBILES = {
 };
 
 const ROULES = {
+  briques: () => autoFace(),
   tuyaux: (c) => fab([[boule(1.1, 20), NOIR], [new THREE.TorusGeometry(1.06, 0.12, 6, 24), c.danger], ...[0, 1, 2, 3].map((i) => [boule(0.2, 7), c.piece, [Math.cos(i * 1.57) * 0.75, Math.sin(i * 1.57) * 0.75, 0.75]])]),
   banquise: (c) => fab([[caillou(1.1, 2), BLANC], ...[0, 1, 2, 3, 4].map((i) => [boule(0.3, 7), c.bloc, [Math.cos(i * 1.26) * 0.88, Math.sin(i * 1.26) * 0.88, (i % 2) * 0.3]])]),
   espace: (c) => fab([[caillou(1.1, 1), c.danger], ...[0, 1, 2, 3, 4].map((i) => [boule(0.28, 7), NOIR, [Math.cos(i * 1.26) * 0.85, Math.sin(i * 1.26) * 0.85, (i % 2) * 0.3]])]),
@@ -155,6 +159,7 @@ export function creerDecor(theme, c) {
       [FIN.igloo(), 14, 3.4, 1.2, 2, null, 0, 1],
     ],
     aimants: () => [], // tout vient de tuiles.js, par decor.js
+    briques: () => [], // tout vient de briques.js, par decor.js
     dino: () => [], // tout vient de faune.js (modèles) et de decor.js
     tuyaux: () => [
       [fab([[boule(3, 16), c.deco1, [0, 0, 0], [0, 0, 0], [1, 1.5, 1]], [boule(2, 14), c.deco2, [2.8, 0, 0.8], [0, 0, 0], [1, 1.3, 1]], ...[-0.55, 0.55].map((x) => [boule(0.28, 8), NOIR, [x, 2.4, 2.35], [0, 0, 0], [0.7, 1.6, 0.6]])]), 34, 4.8, 1, 2, null, 0, 0, 0, 'rebond'],

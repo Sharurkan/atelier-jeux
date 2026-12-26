@@ -13,6 +13,7 @@ export const LUM = {
   espace: { couleur: '#d9c4ff', soleil: 2, ciel: 0.8, reflets: 0.7, expo: 1.05, nuages: 0 },
   dino: { couleur: '#ffc27d', soleil: 4.2, ciel: 0.85, reflets: 0.5, expo: 1, nuages: 0.55 },
   aimants: { couleur: '#fff0d6', soleil: 3.9, ciel: 1.1, reflets: 0.75, expo: 1, nuages: 0.4 },
+  briques: { couleur: '#fff1d4', soleil: 4, ciel: 1, reflets: 0.6, expo: 1, nuages: 0 },
   tuyaux: { couleur: '#ffe6b8', soleil: 3.8, ciel: 1, reflets: 0.45, expo: 1, nuages: 0 },
 };
 

@@ -3,7 +3,8 @@
 //   jardin = spirale de l'arbre géant ; plage = tube sous la mer et sauts d'île en île ;
 //   chantier = grande descente de l'immeuble et planches à renverser ;
 //   banquise = grotte de glace ; espace = deux loopings ; tuyaux = gros tuyau ; dinosaures = canon et volcan ;
-//   aimants = construction vue de loin, route de tuiles qui s'assemble devant la boule.
+//   aimants = construction vue de loin, route de tuiles qui s'assemble devant la boule ;
+//   briques = escaliers géants et murs à casser.
 //
 // T(longueur, options, objets)
 //   options : turn (degrés, + = droite), rise (dénivelé), w (largeur), cp (point de passage),
@@ -11,6 +12,7 @@
 //             canon (hauteur du vol) : la boule est tirée jusqu'au tronçon suivant, `rise` plus haut
 //             centre (dans une spirale : arbre), tunnel (verre, glace ou tuyau selon le monde), sous (passe sous l'eau)
 //             aimant (les tuiles s'assemblent devant la boule)
+//             marches (nombre de marches d'un escalier, monde des briques)
 //             trou (vide, couvert par un pont en mode barrières), rampe (tremplin)
 //   objets (s = distance depuis le début du tronçon, u = écart au centre, + = droite) :
 //     ['p', s, u, n, u2, h]          n pièces en ligne, de u à u2, à la hauteur h
@@ -26,6 +28,7 @@
 //     ['poutre', s, demiLongueur, demiLargeur, u]   passage étroit sur un trou (w du trou = largeur du pont en mode barrières)
 //     ['planche', s, L, demiLargeur]   planche dressée au bord d'un trou (`trou: 2` = trou aussi avec barrières) : on la percute, elle fait un pont
 //     ['ile', s, demiLongueur, demiLargeur, u]   île où atterrir au milieu d'un trou   ['cible', s, u, rayon]   cible à viser
+//     ['mur', s, rangées, 1]   mur de briques à casser (1 = gris, façon château)
 //     ['centre', s, u, nom, plus]   grand décor à côté de la route (immeuble)
 //     ['geant', s] ['volcan', s]   décor au-dessus de la route (monde dinosaure) : pattes = pilons à s - 8 et s + 8
 //     ['pont', s, demiLongueur, demiLargeur, amplitude, vitesse, phase]   plateforme mobile sur un trou
@@ -277,6 +280,35 @@ export const NIVEAUX = [
       T(12, {}),
       T(52, { turn: 180, spirale: 1, rise: -3, cp: 1 }, [['p', 8, 1, 14, 1]]),
       T(48, {}, [['bumper', 10, -2], ['bumper', 10, 2], ['bumper', 19, 0], ['barre', 32, 0, 2.9, 1.5, 0], ['p', 13, 0, 2], ['p', 38, 0, 3]]),
+    ],
+  },
+  {
+    // Briques à plots : escaliers géants et murs à casser, avec un très grand mur pour finir
+    nom: 'Les briques', theme: 'briques', look: 'brique', w: 8, gravite: 30, grip: 7,
+    troncons: [
+      T(28, {}, [['p', 16, 0, 4]]),
+      T(45, { marches: 9, rise: -9 }, [['p', 4, 0, 16]]),
+      T(20, { cp: 1 }, [['p', 6, 0, 3]]),
+      T(34, { turn: 50 }, [['p', 8, 1, 7, 1]]),
+      T(40, { cp: 1 }, [['mur', 14, 4], ['mur', 31, 4], ['p', 4, 0, 3], ['p', 20, 0, 3]]),
+      T(32, { turn: -60 }, [['p', 8, -1, 6, -1]]),
+      T(56, { cp: 1 }, [['roule', 6, 48, -2, 8, 0], ['roule', 6, 48, 2, 8, 0.5], ['p', 10, 0, 6], ['p', 34, 0, 5]]),
+      T(16, { cp: 1 }),
+      T(40, { marches: 8, rise: -8, w: 7 }, [['p', 4, 0, 14]]),
+      T(20, {}, [['mur', 12, 5]]),
+      T(34, { turn: 65, cp: 1 }, [['p', 8, 1, 7, 1]]),
+      T(44, {}, [['mob', 10, 0, 2.6, 1.3, 0], ['pilon', 22, -2, 1.8, 1, 1.9, 0], ['pilon', 22, 2, 1.8, 1, 1.9, Math.PI], ['mob', 34, 0, 2.6, 1.5, 1.5], ['p', 26, 0, 2]]),
+      T(12, { cp: 1 }),
+      T(24, { trou: 1, w: 4 }, [['poutre', 6, 6, 0.9, 0.6], ['poutre', 18, 6, 0.9, -0.6], ['p', 2, 0.6, 4], ['p', 14, -0.6, 4]]),
+      T(28, { w: 8 }, [['mur', 16, 5]]),
+      T(34, { turn: -50, w: 5 }, [['p', 6, -0.5, 9, -0.5]]),
+      T(18, { cp: 1, w: 8 }, [['boost', 11, 0]]),
+      T(8, { rise: 1.8, rampe: 1 }),
+      T(9, { trou: 1, rise: -1.8 }, [['p', 2, 0, 3, 0, 2]]),
+      T(30, {}, [['p', 14, 0, 4]]),
+      T(30, { marches: 6, rise: -6, cp: 1 }, [['p', 4, 0, 10]]),
+      // le grand final
+      T(52, { cp: 1 }, [['mur', 12, 4], ['mur', 26, 5], ['boost', 34, 0], ['mur', 45, 8, 1], ['p', 16, 0, 3]]),
     ],
   },
 ];

@@ -1,6 +1,7 @@
 // La piste : courbe échantillonnée tous les 0,5 m, repère (s, u) -> monde, sol, maillages.
 import { THREE } from '@kit/three.js';
 import { TEINTES } from './tuiles.js';
+import { COULEURS } from './briques.js';
 
 const DS = 0.5;
 const APRES = 40; // piste d'arrivée (quilles) après la ligne
@@ -14,13 +15,14 @@ export function creerPiste(niveau, barrieres) {
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
   const H = new Float32Array(n), K = new Float32Array(n), W0 = new Float32Array(n), W = new Float32Array(n);
   const trou = new Uint8Array(n);
-  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], aimants = [], sous = new Uint8Array(n);
+  const objets = [], cps = [], trous = [], boucles = [], spirales = [], tunnels = [], aimants = [], marches = [], sous = new Uint8Array(n);
   let i = 0, s0 = 0, y0 = 0, x = 0, z = 0, h = 0, ligne = 0;
   for (const t of troncons) {
     const len = longueur(t);
     if (t.spirale) spirales.push({ s0, s1: s0 + len, centre: t.centre });
     // tronçons voisins dans le même tunnel : un seul tunnel
     if (t.tunnel) { const d = tunnels.at(-1); if (d && d.s1 === s0) d.s1 += len; else tunnels.push({ s0, s1: s0 + len, sous: !!t.sous }); }
+    if (t.marches) marches.push([s0, s0 + len]);
     if (t.aimant) aimants.push([s0, s0 + len]);
     const m = Math.round(len / DS);
     const turn = ((t.turn || 0) * Math.PI) / 180;
@@ -48,7 +50,7 @@ export function creerPiste(niveau, barrieres) {
       X[i] = x; Z[i] = z; H[i] = h;
       // spirale : virage constant, avec entrée et sortie douces
       K[i] = t.spirale ? (turn / t.len / 0.9) * smooth(Math.min(1, f / 0.1, (1 - f) / 0.1)) : (turn * (1 - Math.cos(2 * Math.PI * f))) / t.len;
-      Y[i] = y0 + (t.rise || 0) * (t.trou ? f : t.rampe ? f * f : t.spirale ? smooth(f) * 0.4 + f * 0.6 : smooth(f));
+      Y[i] = y0 + (t.rise || 0) * (t.marches ? Math.floor(f * t.marches + 0.001) / t.marches : t.trou ? f : t.rampe ? f * f : t.spirale ? smooth(f) * 0.4 + f * 0.6 : smooth(f));
       W0[i] = w;
       trou[i] = t.trou || 0;
       sous[i] = t.sous ? 1 : 0;
@@ -77,6 +79,7 @@ export function creerPiste(niveau, barrieres) {
   const piste = {
     total, ligne, objets, cps, trous, boucles, boucleA, n, X, Y, Z,
     spirales, tunnels, aimants, sous,
+    marcheA: (s) => marches.some(([a, b]) => s >= a - DS && s < b),
     aimantA: (s) => aimants.some(([a, b]) => s >= a && s < b),
     tunnelA: (s) => { for (const o of tunnels) if (s >= o.s0 && s < o.s1) return o; return null; },
     y: (s) => lit(Y, s),
@@ -137,6 +140,7 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
     if (piste.boucleA(s)) return Math.floor(s / 1.5) % 2 ? couleurs.bar1 : couleurs.bar2;
     if (pont) return Math.floor(s) % 2 ? couleurs.bar2 : couleurs.piste1;
     if (motif === 'damier') return (r + Math.floor(col / 2)) % 2 ? couleurs.piste1 : couleurs.piste2;
+    if (motif === 'briques') return COULEURS[[4, 1, 2, 4, 3, 0][Math.floor(s / 12) % 6]];
     if (motif === 'planches') return Math.floor(s) % 2 ? couleurs.piste1 : couleurs.piste2;
     return s % 4 < 0.5 ? couleurs.piste2 : couleurs.piste1;
   };
@@ -145,6 +149,13 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
     if (vol || piste.estTrou(s)) continue;
     const colle = piste.aimantA(s), tuile = motif === 'tuiles'; // route en tuiles : la barrière seule, les tuiles viennent de tuiles.js
     const s1 = s + DS, a = piste.largeur(s) / 2, b = piste.largeur(s1) / 2, e = 0.3;
+    if (piste.marcheA(s) && motif === 'briques') {
+      // escalier de briques : le dessus reste plat jusqu'au bord, puis une face droite
+      const d = piste.Y[Math.round(s / DS)] - piste.Y[Math.round(s1 / DS)], hex = COULEURS[Math.floor(s / 5) % 6];
+      sol.q(v(s, -a, 0), v(s, a, 0), v(s1, b, d), v(s1, -b, d), hex, [s, -a, s, a, s1, b, s1, -b]);
+      for (const k of [-1, 1]) sol.q(v(s, k * a, 0), v(s, k * a, -1.6), v(s1, k * b, d - 1.6), v(s1, k * b, d), hex, [s, 0.5, s, 0.5, s, 0.5, s, 0.5]);
+      if (d > 0.01) sol.q(v(s1, -b, d), v(s1, b, d), v(s1, b, -0.05), v(s1, -b, -0.05), hex, [2, -b, 2, b, 2, b, 2, -b]);
+    }
     const pont = piste.trous.some(([d, f]) => s >= d && s < f);
     const ua = (k) => (k === 0 ? -a : k === 9 ? a : -a + e + ((2 * a - 2 * e) * (k - 1)) / 7.999);
     const ub = (k) => (k === 0 ? -b : k === 9 ? b : -b + e + ((2 * b - 2 * e) * (k - 1)) / 7.999);
@@ -158,7 +169,7 @@ export function maillagePiste(piste, barrieres, couleurs, motif) {
       for (const k of [-1, 1]) sol.q(v(s, k * a, 0.02), v(s, k * a, -0.3), v(s1, k * b, -0.3), v(s1, k * b, 0.02), TEINTES[(Math.floor(s / 2) + (k > 0 ? 9 : 0)) % 8], u0);
     }
     // 1 colonne si la couleur ne change pas en largeur, 4 pour le damier
-    if (!tuile) {
+    if (!tuile && !(motif === 'briques' && piste.marcheA(s))) {
     const bornes = motif === 'damier' && !pont ? [1, 3, 5, 7, 9] : [1, 9];
     const L = (k, f) => (k === 9 ? (f ? b - e : a - e) : f ? ub(k) : ua(k));
     for (let k = 0; k < bornes.length - 1; k++) {

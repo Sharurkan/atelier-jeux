@@ -1,6 +1,6 @@
 // Roule ma boule : une boule, une piste, des obstacles, dix quilles à l'arrivée.
 // La physique se fait dans le repère de la piste : s = distance, u = écart au centre, y = hauteur.
-import { startGame, input, isTouch, juice, sfx, tone, params, applyPalette, store, damp, clamp, createUI } from '@kit/index.js';
+import { rng, startGame, input, isTouch, juice, sfx, tone, params, applyPalette, store, damp, clamp, createUI } from '@kit/index.js';
 import { THREE, createThree, createParticles3D } from '@kit/three.js';
 import '@kit/ui.css';
 import './style.css';
@@ -99,7 +99,7 @@ const game = {
   mode: 'title', // title | play | fin | bilan | perdu
   barrieres: store.get('barrieres', true),
   niveau: 0, demo: false, t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0,
-  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0,
+  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0,
 };
 const b = { s: 0, u: 0, y: 0, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: true, boost: 0, tombe: 0, esquive: 0, esquiveT: 0, chocT: 0, bruit: 0 };
 const cam = { s: 0, u: 0, y: 0, fov: TUNING.fov };
@@ -132,7 +132,7 @@ function charger(i, demo = false) {
   if (monde.faune) monde.faune.evt.plouf = (d) => { if (!game.demo) son(() => tone({ noise: true, freq: 1500, to: 260, dur: 0.7, vol: 0.16 * (1 - d / 80) })); };
   if (monde.faune) monde.faune.evt.rugir = () => { juice.shake(0.3); son(() => { tone({ type: 'sawtooth', freq: 95, to: 42, dur: 1.3, vol: 0.3 }); tone({ noise: true, freq: 700, to: 140, dur: 1.2, vol: 0.4 }); }); };
   ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon');
-  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0 });
+  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0 });
   placer(10);
   monde.maj(0);
 }
@@ -330,6 +330,48 @@ function planches(dt) {
       particles.burst({ position: v2, count: 26, colors: ['#d8c3a0', '#ffffff', '#b9986c'], speed: [2, 6], lift: 2 });
     }
     o.va = o.va < -0.5 ? -o.va * 0.22 : 0;
+  }
+}
+// Murs de briques : la boule passe au travers, les briques volent partout
+function majMurs(dt, P) {
+  const { liste, briques } = monde.casse;
+  for (const w of liste) {
+    if (w.casse || b.s < w.s - R - 0.5 || b.s > w.s + 3 || b.tombe > 0) continue;
+    w.casse = true;
+    const v = Math.max(9, b.vs), h = b.y - P.y(b.s);
+    for (const o of briques) {
+      if (o.mur !== w) continue;
+      const du = o.u - b.u, dh = o.h - h, d = Math.hypot(du, dh), f = 1 / (1 + d * 0.28);
+      o.vs = v * (0.55 + 0.75 * f) * rng.range(0.75, 1.2);
+      o.vu = (du / (d + 0.4)) * v * 0.5 * f + rng.range(-1.5, 1.5);
+      o.vh = 3 + 6 * f + dh * 0.7 + rng.range(-1, 2);
+      o.x = rng.range(-1, 1); o.y = rng.range(-1, 1); o.z = rng.range(-1, 1);
+      const n = Math.hypot(o.x, o.y, o.z) || 1;
+      o.x /= n; o.y /= n; o.z /= n;
+      o.va = rng.range(4, 11);
+    }
+    b.vs *= 0.9;
+    game.murs++;
+    dire(w.n > 25 ? 'PATATRAS !' : 'Crac !', 1);
+    juice.shake(w.n > 25 ? 0.9 : 0.55);
+    juice.hitstop(w.n > 25 ? 0.09 : 0.05);
+    gerbe(w.n > 25 ? 60 : 30, ['#e23b32', '#f7c325', '#2f7fd8', '#ffffff'], [4, 11], 6);
+    son(() => { sfx.explode(); for (let i = 0; i < 9; i++) tone({ type: 'square', freq: 500 + 90 * ((i * 5) % 7), to: 240, dur: 0.05, vol: 0.07, delay: 0.06 + i * 0.055 }); });
+  }
+  for (const o of briques) {
+    if (!o.mur.casse || o.fini) continue;
+    o.vh -= 24 * dt;
+    o.s += o.vs * dt; o.u += o.vu * dt; o.h += o.vh * dt; o.a += o.va * dt;
+    const dedans = Math.abs(o.u) < P.largeur(o.s) / 2 + 0.3 && !P.estTrou(o.s);
+    if (o.h < 0.5 && dedans && o.h > -0.8) {
+      o.h = 0.5;
+      o.vh = o.vh < -3 ? -o.vh * 0.4 : 0;
+      o.vs *= 0.72; o.vu *= 0.8; o.va *= 0.6;
+      // la boule pousse les briques couchées sur le côté : jamais de blocage
+      if (Math.abs(o.s - b.s) < 1.4 && Math.abs(o.u - b.u) < 1.6) { o.vu += (o.u >= b.u ? 1 : -1) * 7; o.vh = 4; o.va = 6; }
+    }
+    if (o.s < b.s - 14) o.k = Math.max(0, o.k - dt * 2);
+    if (o.h < -16 || o.k <= 0) { o.fini = true; o.k = 0; }
   }
 }
 // Atterrissage sur une cible : bravo, et des pièces en plus
@@ -545,6 +587,7 @@ function update(dt) {
 
   if (b.tombe <= 0) collisions(P);
   majQuilles(dt, P);
+  if (monde.casse) majMurs(dt, P);
 
   // Hauteur : coller au sol, décoller sur les tremplins, retomber
   const ySol = b.tombe > 0 ? -Infinity : solSous(b.s, b.u);
@@ -677,7 +720,7 @@ function render() {
   P.pos(b.s, b.u, b.y - P.y(b.s), socle.position);
   const q = game.squash;
   socle.scale.set(1 + (1 - q) * 0.5, q, 1 + (1 - q) * 0.5);
-  monde.dessine(game.t);
+  monde.dessine(game.t, b.s);
 
   const recul = TUNING.camRecul * (portrait ? 1.2 : 1);
   P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position, true).y = cam.y + P.arc(cam.s) * 0.9 + TUNING.camHaut * (portrait ? 1.15 : 1);
@@ -758,7 +801,7 @@ const loop = startGame({
     mode: game.mode, look: cleLook(game.niveau), niveau: game.niveau + 1, barrieres: game.barrieres,
     s: +b.s.toFixed(1), u: +b.u.toFixed(2), h: +(b.y - R - monde.piste.y(b.s)).toFixed(2), v: +b.vs.toFixed(1),
     ligne: monde.piste.ligne, temps: +game.temps.toFixed(1), vies: game.vies, chutes: game.chutes, chocs: game.chocs,
-    planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
+    murs: game.murs, planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
     pieces: `${game.pieces}/${monde.pieces.length}`, quilles: game.quilles, etoiles: game.etoiles,
   }),
   onPause: pause,
