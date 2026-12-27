@@ -56,7 +56,7 @@ Pour une modif d'un jeu existant : lire son `DESIGN.md` et son `main.js` d'abord
 9. Perf : pas d'allocation dans la boucle, pools, géométries/matériaux partagés, InstancedMesh pour les objets répétés. Voir `docs/performance.md`.
 10. Chaque action du joueur a un retour : son + effet visuel. Voir `docs/game-feel.md`.
 11. Une palette par jeu, rien en dehors. Voir `docs/direction-artistique.md`.
-12. Assets (modèles, textures, sons) : licence CC0 ou CC-BY uniquement, ligne dans `games/<slug>/assets/CREDITS.txt`. Modèles chargés avec `createGLTFLoader()` et passés par `npm run optimiser`. Budget : `npm run poids`.
+12. Assets (modèles, textures, sons) : licence CC0 ou CC-BY uniquement, ligne dans `games/<slug>/assets/CREDITS.txt`. Exception : images générées par une IA dont le modèle est sous licence libre (ex : Apache 2.0), avec le modèle et la page utilisée notés dans `CREDITS.txt`. Modèles chargés avec `createGLTFLoader()` et passés par `npm run optimiser`. Budget : `npm run poids`.
 13. Cible principale : tablette Android (Chrome), PWA. Budget chiffré dans `docs/performance.md`.
 
 15. Deux galeries en ligne : `/loulous/` et `/pipoute/` (`galerie.js`). Chaque jeu dit où il apparaît dans son `game.json` : `"pour": ["loulous"]`, `["pipoute"]` ou les deux. Sans `pour`, il n'apparaît que dans la galerie de dev.

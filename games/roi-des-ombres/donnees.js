@@ -1,0 +1,69 @@
+// Contenu du jeu : rangs, armes, tenues, monstres, mondes. Aucune logique ici.
+export const RANGS = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', '✦'];
+export const COUL_RANG = ['#9aa4b8', '#6fd08c', '#4fb7ff', '#6a7dff', '#b46bff', '#ff4f7b', '#ffb03a', '#fff3c4'];
+
+// forme : dague, katana, epee, lance, faux, double. c1 lame, c2 tranchant, c3 garde, lueur : aura de la lame.
+export const ARMES = [
+  { id: 'rouille', nom: 'Couteau rouillé', rang: 0, forme: 'dague', c1: '#8d8078', c2: '#b9aca0', c3: '#5a4236', lueur: null },
+  { id: 'service', nom: 'Dague de service', rang: 0, forme: 'dague', c1: '#8fa0b5', c2: '#e2ebf5', c3: '#2f3a4d', lueur: null },
+  { id: 'croc', nom: 'Croc du loup', rang: 1, forme: 'dague', c1: '#cfd9c4', c2: '#ffffff', c3: '#3f6b4c', lueur: '#6fd08c' },
+  { id: 'jumelles', nom: 'Les Jumelles', rang: 1, forme: 'double', c1: '#7fa593', c2: '#dcffec', c3: '#26443a', lueur: '#6fd08c' },
+  { id: 'brume', nom: 'Katana de brume', rang: 2, forme: 'katana', c1: '#7fb2d6', c2: '#e6f8ff', c3: '#1d3550', lueur: '#4fb7ff' },
+  { id: 'soie', nom: 'Lance de soie', rang: 2, forme: 'lance', c1: '#8a8fe0', c2: '#e9e6ff', c3: '#7a68b8', lueur: '#4fb7ff' },
+  { id: 'givre', nom: 'Fendeur de givre', rang: 3, forme: 'epee', c1: '#6f93ff', c2: '#eaf2ff', c3: '#24306b', lueur: '#7fa4ff' },
+  { id: 'orage', nom: 'Crocs de l’orage', rang: 3, forme: 'double', c1: '#5a6cff', c2: '#f2f0ff', c3: '#1e2250', lueur: '#7d8bff' },
+  { id: 'serment', nom: 'Serment brisé', rang: 4, forme: 'epee', c1: '#7a4bc4', c2: '#f0ddff', c3: '#2c1650', lueur: '#b46bff' },
+  { id: 'veuve', nom: 'Faux de la veuve', rang: 4, forme: 'faux', c1: '#8a4fd8', c2: '#f4e4ff', c3: '#281446', lueur: '#b46bff' },
+  { id: 'braise', nom: 'Katana de braise', rang: 5, forme: 'katana', c1: '#ff4b52', c2: '#ffe3c9', c3: '#3a0d1a', lueur: '#ff4f5e' },
+  { id: 'tyran', nom: 'Croc du tyran', rang: 5, forme: 'epee', c1: '#d12a4e', c2: '#ffd4dc', c3: '#2a0813', lueur: '#ff4f7b' },
+  { id: 'eclipse', nom: 'Éclipse', rang: 6, forme: 'faux', c1: '#2a1840', c2: '#ffc768', c3: '#140a22', lueur: '#ffb03a' },
+  { id: 'nuits', nom: 'Les Mille nuits', rang: 6, forme: 'double', c1: '#33205c', c2: '#ffd68a', c3: '#120a22', lueur: '#c58bff' },
+  { id: 'aube', nom: 'Lance de l’aube', rang: 7, forme: 'lance', c1: '#ffe9a8', c2: '#ffffff', c3: '#b98a34', lueur: '#fff0b0' },
+  { id: 'dernier', nom: 'Dernier soleil', rang: 7, forme: 'epee', c1: '#ffdf8a', c2: '#ffffff', c3: '#8a5a1c', lueur: '#ffe39a' },
+];
+
+// Une tenue par rang d'arme. Elle se débloque avec la première arme de ce rang.
+// tissu : o clair, s ombre, l liseré. coiffe : court, long, pique, queue.
+export const TENUES = [
+  { nom: 'Sans-grade', coiffe: 'court', cheveux: ['#2a2733', '#17151f', '#4b465c'], yeux: '#8a6b52', peau: ['#f3cdb0', '#d9a486'], haut: ['#77808f', '#555d6c', '#9aa3b2'], bas: ['#39465f', '#28324a'], bottes: '#d8dbe2', style: 'sweat', bonus: 'Un début à tout' },
+  { nom: 'Éclaireur', coiffe: 'court', cheveux: ['#23273a', '#141726', '#4a567a'], yeux: '#5fc48a', peau: ['#f3cdb0', '#d9a486'], haut: ['#3f6b57', '#29483b', '#7fd1a4'], bas: ['#2b3040', '#1d212e'], bottes: '#4a3b34', style: 'veste', echarpe: ['#c9d8c2', '#93a58f'], bonus: 'Or +10 %' },
+  { nom: 'Lame de brume', coiffe: 'queue', cheveux: ['#1d2740', '#101728', '#4f7fc0'], yeux: '#4fc3ff', peau: ['#f4d2b8', '#d8a68c'], haut: ['#22385c', '#15243f', '#58b8ff'], bas: ['#1b2338', '#111727'], bottes: '#10172a', style: 'manteau', long: 0.62, doublure: '#2f6fae', bonus: 'Critique +5 %' },
+  { nom: 'Loup de givre', coiffe: 'pique', cheveux: ['#cdd9f2', '#8f9fcb', '#ffffff'], yeux: '#6f9bff', peau: ['#f6dccb', '#d5aaa0'], haut: ['#2a3170', '#1a1f4b', '#9fb8ff'], bas: ['#1b1f42', '#11142d'], bottes: '#d7e2ff', style: 'manteau', long: 0.8, doublure: '#7a92f0', fourrure: ['#eef3ff', '#b4c2ea'], bonus: 'Vie +20 %' },
+  { nom: 'Chasseur nocturne', coiffe: 'pique', cheveux: ['#2b2340', '#171226', '#8d63e0'], yeux: '#b46bff', peau: ['#f2d0bb', '#cfa08f'], haut: ['#332a4d', '#1c162c', '#a263ff'], bas: ['#282239', '#171322'], bottes: '#1f192e', style: 'manteau', long: 1, doublure: '#6a2fd0', epaule: ['#4a3a70', '#8d5af0'], aura: '#8b4dff', bonus: 'Attaque +20 %' },
+  { nom: 'Duelliste écarlate', coiffe: 'long', cheveux: ['#e8e6ee', '#aaa5bd', '#ffffff'], yeux: '#ff3f5f', peau: ['#f7dccd', '#d6a79c'], haut: ['#a31432', '#650a20', '#ffb0a0'], bas: ['#33222c', '#20151b'], bottes: '#2c1a22', style: 'manteau', long: 1.05, doublure: '#2a0b16', epaule: ['#3a1420', '#ffb25e'], echarpe: ['#1f1319', '#120a0e'], aura: '#ff3f5f', bonus: 'Attaque +35 %' },
+  { nom: 'Roi des ombres', coiffe: 'long', cheveux: ['#2e2150', '#1a1230', '#a070ff'], yeux: '#c78bff', peau: ['#f0d2c4', '#c99c96'], haut: ['#2f2358', '#191232', '#ffbf55'], bas: ['#251c42', '#151028'], bottes: '#1d1638', style: 'armure', long: 1.1, doublure: '#4d1fb0', epaule: ['#3d2d74', '#ffbf55'], couronne: '#ffbf55', cape: ['#2c1266', '#150830', '#9a5cff'], aura: '#9a5cff', bonus: 'Ombres +60 %' },
+  { nom: 'Souverain de l’aube', coiffe: 'long', cheveux: ['#fff2cf', '#dcb878', '#ffffff'], yeux: '#ffc23d', peau: ['#fbe3d3', '#dcb0a0'], haut: ['#f3efe6', '#b9b3c4', '#ffc85a'], bas: ['#e4deea', '#a9a2bd'], bottes: '#ffd57a', style: 'armure', long: 1.1, doublure: '#e2a63c', epaule: ['#ffffff', '#ffc85a'], couronne: '#ffd977', cape: ['#ffffff', '#c9bfe0', '#ffd977'], ailes: '#ffe9ad', aura: '#ffdf8a', bonus: 'Tout +50 %' },
+];
+
+// corps : dessin utilisé. p : [clair, base, ombre, détail]. don : bonus donné par l'ombre.
+export const ESPECES = [
+  { id: 'gobelin', nom: 'Gobelin du tunnel', corps: 'gobelin', p: ['#9fcf7a', '#6c9c52', '#3f6338', '#7a4c34'], oeil: '#ffe14d', don: ['or', 0.1] },
+  { id: 'loup', nom: 'Loup de fer', corps: 'loup', p: ['#a9b6cc', '#6d7b95', '#434e66', '#cfd8e6'], oeil: '#ff5a4d', don: ['vitesse', 0.05] },
+  { id: 'croc', nom: 'Vieux Croc', corps: 'loup', boss: 1, p: ['#d5dcec', '#8b96b5', '#4a5273', '#ff6d5a'], oeil: '#ff3d3d', don: ['vitesse', 0.12] },
+  { id: 'tisseuse', nom: 'Tisseuse', corps: 'araignee', p: ['#b886d8', '#7b4aa3', '#472765', '#ff9ad0'], oeil: '#ff6bd0', don: ['crit', 0.03] },
+  { id: 'pilleur', nom: 'Pilleur des bois', corps: 'gobelin', p: ['#d59ac0', '#a35f8d', '#653459', '#3f5b46'], oeil: '#baff6b', don: ['or', 0.15] },
+  { id: 'reine', nom: 'Reine des fils', corps: 'araignee', boss: 1, p: ['#ff9ac7', '#b0386f', '#5c1540', '#ffe0a0'], oeil: '#ffd84d', don: ['crit', 0.08] },
+  { id: 'blanc', nom: 'Loup des neiges', corps: 'loup', p: ['#ffffff', '#cfe0f5', '#8aa6cf', '#7fd0ff'], oeil: '#3fb4ff', don: ['vitesse', 0.07] },
+  { id: 'plainte', nom: 'Plainte gelée', corps: 'spectre', p: ['#d8f4ff', '#7fbfe0', '#3b6c9c', '#ffffff'], oeil: '#ffffff', don: ['crit', 0.04] },
+  { id: 'colosse', nom: 'Colosse de givre', corps: 'golem', boss: 1, p: ['#d9f1ff', '#7fb1dd', '#3f6699', '#6ff0ff'], oeil: '#6ff0ff', don: ['vie', 0.35] },
+  { id: 'garde', nom: 'Garde creux', corps: 'chevalier', p: ['#a7a9bd', '#686a85', '#3b3c55', '#a63a4a'], oeil: '#ff5d6c', don: ['vie', 0.12] },
+  { id: 'veilleur', nom: 'Veilleur blême', corps: 'spectre', p: ['#e9d8ff', '#9d7fd0', '#56408a', '#ffd98a'], oeil: '#ffd98a', don: ['ombre', 0.1] },
+  { id: 'rouge', nom: 'Le Chevalier rouge', corps: 'chevalier', boss: 1, p: ['#ff8a78', '#c22a3c', '#6a0f26', '#ffcf6b'], oeil: '#ffe07a', don: ['attaque', 0.25] },
+  { id: 'scorie', nom: 'Golem de scorie', corps: 'golem', p: ['#8d7a78', '#574848', '#2f2529', '#ff8a2b'], oeil: '#ffb52b', don: ['vie', 0.15] },
+  { id: 'cendre', nom: 'Démon de cendre', corps: 'demon', p: ['#e8785a', '#a83a34', '#5a1a26', '#ffcf5a'], oeil: '#ffe14d', don: ['attaque', 0.1] },
+  { id: 'seigneur', nom: 'Seigneur du brasier', corps: 'demon', boss: 1, p: ['#ff9a4d', '#c8301f', '#5f0d1c', '#ffe27a'], oeil: '#fff2a0', don: ['attaque', 0.3] },
+  { id: 'vide', nom: 'Rôdeur du vide', corps: 'demon', p: ['#8f8cff', '#4b43b8', '#241d66', '#6ffff0'], oeil: '#6ffff0', don: ['ombre', 0.15] },
+  { id: 'ver', nom: 'Jeune dragon', corps: 'dragon', p: ['#8fe0e8', '#3a8fae', '#1c4a6e', '#ffd36b'], oeil: '#ffe14d', don: ['attaque', 0.12] },
+  { id: 'neant', nom: 'Dragon du néant', corps: 'dragon', boss: 1, p: ['#d58cff', '#6a2fb8', '#2c1060', '#ff7ae0'], oeil: '#ff9af0', don: ['ombre', 0.5] },
+];
+export const ESP = Object.fromEntries(ESPECES.map((e) => [e.id, e]));
+
+// Un monde = 5 portails. ciel : haut, bas. plans : du plus loin au plus près. sol : dessus, face.
+export const MONDES = [
+  { nom: 'Le métro englouti', decor: 'ville', ciel: ['#141b3f', '#4a6fb0'], astre: '#cfe6ff', plans: ['#33508a', '#22386a', '#152347'], sol: ['#3a4c78', '#10182f'], lueur: '#7fd4ff', monstres: ['gobelin', 'loup'], boss: 'croc' },
+  { nom: 'La forêt pourpre', decor: 'foret', ciel: ['#2a1048', '#c0538f'], astre: '#ffd0e6', plans: ['#7a3380', '#4f1f63', '#2b0f3e'], sol: ['#6b2f70', '#1d0a2b'], lueur: '#ff9ad8', monstres: ['pilleur', 'tisseuse'], boss: 'reine' },
+  { nom: 'Le col blanc', decor: 'monts', ciel: ['#1b3a78', '#a9dcf5'], astre: '#ffffff', plans: ['#7fb0dc', '#4f80b8', '#2c5088'], sol: ['#e3f3ff', '#4a74a8'], lueur: '#ffffff', monstres: ['blanc', 'plainte'], boss: 'colosse' },
+  { nom: 'Le château vide', decor: 'chateau', ciel: ['#160f33', '#7a4a9a'], astre: '#ff8f8f', plans: ['#4b3274', '#301f52', '#1a1033'], sol: ['#54407e', '#150c2a'], lueur: '#ffc98a', monstres: ['garde', 'veilleur'], boss: 'rouge' },
+  { nom: 'La gorge de braise', decor: 'monts', ciel: ['#2a0c1e', '#f0602f'], astre: '#ffe08a', plans: ['#8f2c34', '#5a1a2a', '#2e0d1b'], sol: ['#6a2430', '#1c0710'], lueur: '#ffb04a', monstres: ['scorie', 'cendre'], boss: 'seigneur' },
+  { nom: 'La faille', decor: 'faille', ciel: ['#0a0628', '#5a2fc0'], astre: '#e6b0ff', plans: ['#3f2590', '#28156a', '#130a3a'], sol: ['#4a2fa0', '#0d0626'], lueur: '#8ffff0', monstres: ['vide', 'ver'], boss: 'neant' },
+];

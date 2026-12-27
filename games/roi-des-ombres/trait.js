@@ -1,0 +1,137 @@
+// Outils de dessin partagés : formes, membres, lueurs. Points = [x, y, x, y, ...].
+export const TAU = Math.PI * 2;
+export const STYLE = { contour: '#0b0814', epais: 1.7 };
+
+export function dur(c, p) {
+  c.beginPath();
+  c.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+  c.closePath();
+}
+// Forme fermée et douce (passe par le milieu de chaque côté).
+export function doux(c, p) {
+  const n = p.length;
+  c.beginPath();
+  c.moveTo((p[n - 2] + p[0]) / 2, (p[n - 1] + p[1]) / 2);
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n;
+    c.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[j]) / 2, (p[i + 1] + p[j + 1]) / 2);
+  }
+  c.closePath();
+}
+export function plein(c, coul, e = STYLE.epais) {
+  if (e) {
+    c.lineWidth = e * 2;
+    c.lineJoin = 'round';
+    c.strokeStyle = STYLE.contour;
+    c.stroke();
+  }
+  c.fillStyle = coul;
+  c.fill();
+}
+export function rond(c, x, y, rx, ry = rx, a = 0) {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, a, 0, TAU);
+}
+export function ligne(c, coul, w, ...p) {
+  c.beginPath();
+  c.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+  c.lineWidth = w;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.strokeStyle = coul;
+  c.stroke();
+}
+// Segment qui s'affine, avec une bande d'ombre d'un côté.
+export function segment(c, x1, y1, x2, y2, w1, w2, clair, ombre, cote = 1) {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  const nx = -Math.sin(a);
+  const ny = Math.cos(a);
+  c.beginPath();
+  c.arc(x1, y1, w1, a + Math.PI / 2, a - Math.PI / 2);
+  c.arc(x2, y2, w2, a - Math.PI / 2, a + Math.PI / 2);
+  c.closePath();
+  plein(c, clair);
+  c.beginPath();
+  c.moveTo(x1 + nx * w1 * cote, y1 + ny * w1 * cote);
+  c.lineTo(x2 + nx * w2 * cote, y2 + ny * w2 * cote);
+  c.lineTo(x2 + nx * w2 * 0.1 * cote, y2 + ny * w2 * 0.1 * cote);
+  c.lineTo(x1 + nx * w1 * 0.1 * cote, y1 + ny * w1 * 0.1 * cote);
+  c.fillStyle = ombre;
+  c.fill();
+}
+// Membre en deux segments, avec un seul contour (pas de rond au coude).
+export function membre(c, x1, y1, x2, y2, x3, y3, w1, w2, w3, clair, ombre, cote = 1) {
+  const e = STYLE.epais;
+  STYLE.epais = 0;
+  ligne(c, STYLE.contour, (w2 + e) * 2, x2, y2, x2, y2);
+  const k = STYLE.contour;
+  segment(c, x1, y1, x2, y2, w1 + e, w2 + e, k, k, cote);
+  segment(c, x2, y2, x3, y3, w2 + e, w3 + e, k, k, cote);
+  segment(c, x1, y1, x2, y2, w1, w2, clair, ombre, cote);
+  segment(c, x2, y2, x3, y3, w2, w3, clair, ombre, cote);
+  STYLE.epais = e;
+}
+// Coude ou genou : renvoie dans J pour ne rien allouer.
+export const J = { x: 0, y: 0 };
+export function pli(ax, ay, bx, by, l1, l2, sens) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.min(Math.hypot(dx, dy) || 1, l1 + l2 - 0.5);
+  const k = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - k * k)) * sens;
+  const a = Math.atan2(dy, dx);
+  J.x = ax + Math.cos(a) * k - Math.sin(a) * h;
+  J.y = ay + Math.sin(a) * k + Math.cos(a) * h;
+  return J;
+}
+
+// Halo doux pré-dessiné par couleur : bien moins cher que shadowBlur.
+const halos = new Map();
+export function halo(c, x, y, r, coul, alpha = 1, ry = r) {
+  let s = halos.get(coul);
+  if (!s) {
+    s = document.createElement('canvas');
+    s.width = s.height = 128;
+    const g = s.getContext('2d');
+    const d = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    d.addColorStop(0, coul);
+    d.addColorStop(0.25, coul + '99');
+    d.addColorStop(0.6, coul + '2e');
+    d.addColorStop(1, coul + '00');
+    g.fillStyle = d;
+    g.fillRect(0, 0, 128, 128);
+    halos.set(coul, s);
+  }
+  const a = c.globalAlpha;
+  const o = c.globalCompositeOperation;
+  c.globalAlpha = a * alpha;
+  c.globalCompositeOperation = 'lighter';
+  c.drawImage(s, x - r, y - ry, r * 2, ry * 2);
+  c.globalAlpha = a;
+  c.globalCompositeOperation = o;
+}
+// Flamme d'aura : langues qui montent.
+export function flammes(c, t, w, h, coul, alpha, n = 7) {
+  n *= 2;
+  const o = c.globalCompositeOperation;
+  const a = c.globalAlpha;
+  c.globalCompositeOperation = 'lighter';
+  c.fillStyle = coul;
+  for (let i = 0; i < n; i++) {
+    const k = (t * (0.7 + (i % 3) * 0.16) + i * 0.377) % 1;
+    const x = Math.sin(i * 2.4) * w * (1 - k * 0.35) + Math.sin(t * 3 + i) * 5;
+    const y = -k * h;
+    const s = Math.sin(k * Math.PI);
+    c.globalAlpha = a * alpha * s;
+    c.beginPath();
+    c.moveTo(x - 9 * s, y);
+    c.quadraticCurveTo(x - 7 * s, y - 16 * s, x + Math.sin(t * 5 + i) * 6, y - 42 * s);
+    c.quadraticCurveTo(x + 8 * s, y - 20 * s, x + 9 * s, y);
+    c.quadraticCurveTo(x, y + 9 * s, x - 9 * s, y);
+    c.fill();
+  }
+  c.globalAlpha = a;
+  c.globalCompositeOperation = o;
+}
