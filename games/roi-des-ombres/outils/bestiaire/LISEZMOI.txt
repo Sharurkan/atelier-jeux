@@ -1,0 +1,7 @@
+Les monstres sont sculptés en volumes calculés puis dessinés en style anime, sans image ni modèle externe.
+  betes.mjs     couleurs, taille et prise de vue de chaque monstre
+  *.glsl        un corps par fichier (vr = variante : gardien, etc.), lib.glsl outils, style.glsl dessin
+Les décors ont leur propre atelier, sur le même principe : ../decors/ (mondes.mjs = composition, rendre.mjs = rendu).
+Refaire (depuis ce dossier) :
+  node rendre.mjs tous 1100 <dossier temporaire>     ou une liste : node rendre.mjs reine,rouge 1100 <dossier>
+  node exporter.mjs <dossier temporaire>

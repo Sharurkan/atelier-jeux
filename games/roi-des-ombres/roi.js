@@ -1,6 +1,7 @@
 // Le roi : illustration en deux calques (corps, épée) animée par le code.
 // Même repère que l'ancien dessin : origine aux pieds, regard vers la droite, yeux à y = -205.
 import { halo, flammes } from './trait.js';
+import { accorde } from './lumiere.js';
 import { fxRng } from '@kit/index.js';
 import urlCorps from './assets/roi-corps.webp';
 import urlEpee from './assets/roi-epee.webp';
@@ -39,7 +40,9 @@ function angle(combo, k) {
 /** o : { tenue (0..7), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage) } */
 export function dessineRoi(c, o) {
   const { t, k, course = 0, aura = null } = o;
-  const { corps, epee, feu, f, lame } = ROIS[o.tenue ?? 7];
+  const { feu, f, lame, ...im } = ROIS[o.tenue ?? 7];
+  const corps = o.scene ? accorde(im.corps, true) : im.corps; // en combat, il prend la lumière du lieu
+  const epee = o.scene ? accorde(im.epee, true, 0.5) : im.epee;
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
   const saut = course * Math.abs(Math.sin(t * 9));
   if (aura) {

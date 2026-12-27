@@ -112,25 +112,49 @@ export function halo(c, x, y, r, coul, alpha = 1, ry = r) {
   c.globalAlpha = a;
   c.globalCompositeOperation = o;
 }
+// Langue de feu vaporeuse, peinte une fois par couleur : large et douce en bas, effilée et ondulée en haut.
+const langues = new Map();
+function langue(coul) {
+  let s = langues.get(coul);
+  if (s) return s;
+  s = document.createElement('canvas');
+  s.width = 64; s.height = 160;
+  const g = s.getContext('2d');
+  g.globalCompositeOperation = 'lighter';
+  for (const [f, al] of [[1, 0.075], [0.5, 0.11]]) for (let i = 0; i < 60; i++) {
+    const k = i / 59;
+    const r = (3 + 23 * (1 - k) ** 1.3 * Math.min(1, k * 7 + 0.35)) * f;
+    const x = 32 + Math.sin(k * 6.5) * 9 * k;
+    const y = 134 - k * 126;
+    const d = g.createRadialGradient(x, y, 0, x, y, r);
+    d.addColorStop(0, coul);
+    d.addColorStop(1, `${coul}00`);
+    g.globalAlpha = al * (1.15 - k * 0.6);
+    g.fillStyle = d;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  langues.set(coul, s);
+  return s;
+}
 // Flamme d'aura : langues qui montent.
 export function flammes(c, t, w, h, coul, alpha, n = 7) {
-  n *= 2;
+  n = Math.round(n * 1.5);
   const o = c.globalCompositeOperation;
   const a = c.globalAlpha;
+  const s = langue(coul);
   c.globalCompositeOperation = 'lighter';
-  c.fillStyle = coul;
   for (let i = 0; i < n; i++) {
-    const k = (t * (0.7 + (i % 3) * 0.16) + i * 0.377) % 1;
-    const x = Math.sin(i * 2.4) * w * (1 - k * 0.35) + Math.sin(t * 3 + i) * 5;
-    const y = -k * h;
-    const s = Math.sin(k * Math.PI);
-    c.globalAlpha = a * alpha * s;
-    c.beginPath();
-    c.moveTo(x - 9 * s, y);
-    c.quadraticCurveTo(x - 7 * s, y - 16 * s, x + Math.sin(t * 5 + i) * 6, y - 42 * s);
-    c.quadraticCurveTo(x + 8 * s, y - 20 * s, x + 9 * s, y);
-    c.quadraticCurveTo(x, y + 9 * s, x - 9 * s, y);
-    c.fill();
+    const k = (t * (0.55 + (i % 3) * 0.13) + i * 0.377) % 1;
+    const x = Math.sin(i * 2.4) * w * (1 - k * 0.3) + Math.sin(t * 3 + i) * 5;
+    const v = Math.sin(k * Math.PI);
+    const l = (20 + (i % 4) * 7) * (0.6 + 0.4 * v) * (i % 2 ? 1 : -1); // une sur deux est retournée
+    const q = (62 + (i % 3) * 26) * (0.55 + 0.45 * v);
+    c.globalAlpha = a * Math.min(1, alpha * 1.7) * v;
+    c.save();
+    c.translate(x, -k * h * 0.8);
+    c.scale(l / 32, 1);
+    c.drawImage(s, -32, -q * 0.84, 64, q);
+    c.restore();
   }
   c.globalAlpha = a;
   c.globalCompositeOperation = o;

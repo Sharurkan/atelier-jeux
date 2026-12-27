@@ -512,7 +512,8 @@ export function dessineMonstre(c, e, o) {
   c.save();
   c.scale(k, k);
   if (o.ombre) {
-    if (e.boss) {
+    if (o.leger) halo(c, 0, e.boss ? -86 : -60, e.boss ? 150 : 100, F.aura, 0.42); // armée entière : pas de flammes
+    else if (e.boss) {
       halo(c, 0, -86, 150, F.aura, 0.42 + 0.06 * Math.sin(o.t * 2), 170);
       flammes(c, o.t, 74, 190, F.aura, 0.4, 9);
       fumee(c, o.t, 96, 0.95);

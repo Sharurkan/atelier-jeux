@@ -55,8 +55,45 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - [x] 7. Assets externes crédités et optimisés (`npm run poids`)
 - [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
-- [x] 10. Publié (`/publier`), galerie Pipoute, première version de test
+- [x] 10. Publié (`/publier`), galerie Pipoute : siège, duels, météo, monstres et décors sculptés (27 décembre 2026)
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
 |---|---|---|---|
+
+## Monstres en images (décembre 2026)
+- Style retenu : anime sombre (noir, contours, contre-jour coloré). Tous les monstres sont sculptés en code : `outils/bestiaire` (16) et `outils/dragon` (Dragon du néant). Vieux Croc garde son illustration.
+- Chaque gardien a sa propre silhouette, jamais un monstre ordinaire agrandi ou recoloré.
+- Deux poses par monstre (repos, attaque). Les ombres sont recolorées à la demande.
+
+## Mise en scène des combats (`combat.js`)
+- Sol en profondeur : z = 0 ligne de combat, 1 fond, négatif devant le héros. Tout le monde a les pieds au sol et une ombre portée.
+- Une attaque par corps : loup et gobelin bondissent, chevalier charge, démon lance du feu, dragon souffle, araignée tire ses fils, golem soulève la terre, spectre se téléporte. Même chose pour l'ennemi.
+- L'élan se cale sur le temps restant avant le coup (`R.coupsOmbres`, `R.attE`) : les dégâts tombent à l'impact, l'équilibre ne change pas.
+- Caméra reculée (`TUNING.camera`) : le monde du combat est plus large que l'écran. `enX` / `enY` convertissent vers l'écran.
+- Tailles par espèce dans `tailles.js` (en parts du héros) : dragon 1,8, colosse 1,6, seigneur 1,5, araignée 0,38… Même taille en ennemi et en ombre.
+- Formations dans `places.js`, calculées par `outils/formation/calculer.mjs` pour que chaque ombre reste visible. À relancer si on change une taille, la caméra ou la place du héros ou de l'ennemi (`… mesure` affiche ce qu'on voit).
+- Le tableau des dégâts est dans la tranche du sol, sous la scène : rien ne cache les combattants.
+- Dans `places.js`, `020` et `111` sont posées à la main : à remettre après un calcul complet.
+
+## Le siège
+- Tous les 10 portails (`siege.js` : règles et `SIEGE` pour l'équilibre, `bataille.js` : dessin et écrans). Toutes les ombres possédées se battent, 3 vagues puis le gardien géant d'un monde différent à chaque fois, avec un piège propre à chaque chef.
+- Pendant un siège (`R.siege`), l'aventure est figée. Perdre ne coûte rien. Gains : or, XP pour toutes, une bannière. `S.sieges` est gardé à l'Éveil.
+- Test : `?test&portail=31&siege=5` (`&vague=3` droit au chef, `&charge=1`, `&montre=siege` pour l'écran).
+- Ensuite, choisi : le palais des ombres (une salle à décorer où vivent les ombres au repos).
+
+## Les duels (mode actif)
+- `duel.js` : règles et `DUEL` ; `arene.js` : dessin, gestes, écrans. Un gardien déjà vaincu, en gros plan. Toucher quand l'anneau se ferme pare, glisser esquive les zones rouges ; jauge jaune pleine ou parade parfaite : il s'ouvre, on frappe. Seule l'adresse compte (ni force, ni arme).
+- 6 styles (rafales, côtés fermés, coups lourds, feintes, séries, souffle), 3 rangs. Gain : 1 éclat d'Éveil par rang neuf, un titre au rang 1. Perdre ne coûte rien, l'aventure est figée. `S.duels` est gardé à l'Éveil.
+- Test : `?test&portail=31&duel=neant&rang=2`, `&montre=duel` pour la liste. Équilibre : `.snaps/duel-eq.mjs` (débutant 50 à 75 % au rang 1).
+
+## La météo
+- `METEOS` dans `donnees.js`, réglages `T.meteo` dans `logique.js`, dessin dans `meteo.js`. Dès le portail 4, environ un portail sur deux, jamais deux fois la même de suite, pas en siège, en duel ni dans la Tour.
+- Elle ne fait que renforcer des ombres (+25 % pour un élément), jamais affaiblir : pas besoin de changer d'équipe.
+- Test : `?test&portail=12&meteo=orage` (eclipse, cendres, aurore, brouillard).
+
+## Décors sculptés
+- `outils/decors/` : `mondes.mjs` compose chaque lieu (formes, couleurs), `volume.glsl` contient les formes (roche, immeuble, rame, arbre, champignon, sapin, tour, rempart, île, cristal, colonne, paroi) et les sols (dalles brisées, losanges, neige, racines, eau). `node rendre.mjs braise,col` ou `tous` écrit `assets/decors/`.
+- Plans et sol font 1080 de large et se raccordent : on peint 40 px de trop de chaque côté, puis on coupe.
+- Un monde l'utilise s'il a `fond` dans `donnees.js` et une entrée dans `FONDS` (`decor.js`). L'ancien dessin ne sert que pendant le chargement. La Tour utilise `fond` « tour ».
+- `lumiere.js` accorde héros, ombres et monstres au lieu : teinte, reflet du sol, liseré côté astre. Une seule fois par image et par monde.

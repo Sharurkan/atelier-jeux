@@ -66,12 +66,12 @@ export const ESP = Object.fromEntries(ESPECES.map((e) => [e.id, e]));
 
 // Un monde = 5 portails. ciel : haut, bas. plans : du plus loin au plus près. sol : dessus, face.
 export const MONDES = [
-  { nom: 'Le métro englouti', decor: 'ville', ciel: ['#141b3f', '#4a6fb0'], astre: '#cfe6ff', plans: ['#33508a', '#22386a', '#152347'], sol: ['#3a4c78', '#10182f'], lueur: '#7fd4ff', monstres: ['gobelin', 'loup'], boss: 'croc' },
-  { nom: 'La forêt pourpre', decor: 'foret', ciel: ['#2a1048', '#c0538f'], astre: '#ffd0e6', plans: ['#7a3380', '#4f1f63', '#2b0f3e'], sol: ['#6b2f70', '#1d0a2b'], lueur: '#ff9ad8', monstres: ['pilleur', 'tisseuse'], boss: 'reine' },
-  { nom: 'Le col blanc', decor: 'monts', ciel: ['#1b3a78', '#a9dcf5'], astre: '#ffffff', plans: ['#7fb0dc', '#4f80b8', '#2c5088'], sol: ['#e3f3ff', '#4a74a8'], lueur: '#ffffff', monstres: ['blanc', 'plainte'], boss: 'colosse' },
-  { nom: 'Le château vide', decor: 'chateau', ciel: ['#160f33', '#7a4a9a'], astre: '#ff8f8f', plans: ['#4b3274', '#301f52', '#1a1033'], sol: ['#54407e', '#150c2a'], lueur: '#ffc98a', monstres: ['garde', 'veilleur'], boss: 'rouge' },
-  { nom: 'La gorge de braise', decor: 'monts', ciel: ['#2a0c1e', '#f0602f'], astre: '#ffe08a', plans: ['#8f2c34', '#5a1a2a', '#2e0d1b'], sol: ['#6a2430', '#1c0710'], lueur: '#ffb04a', monstres: ['scorie', 'cendre'], boss: 'seigneur' },
-  { nom: 'La faille', decor: 'faille', ciel: ['#0a0628', '#5a2fc0'], astre: '#e6b0ff', plans: ['#3f2590', '#28156a', '#130a3a'], sol: ['#4a2fa0', '#0d0626'], lueur: '#8ffff0', monstres: ['vide', 'ver'], boss: 'neant' },
+  { nom: 'Le métro englouti', decor: 'ville', fond: 'metro', ciel: ['#141b3f', '#4a6fb0'], astre: '#cfe6ff', plans: ['#33508a', '#22386a', '#152347'], sol: ['#3a4c78', '#10182f'], lueur: '#7fd4ff', monstres: ['gobelin', 'loup'], boss: 'croc' },
+  { nom: 'La forêt pourpre', decor: 'foret', fond: 'foret', ciel: ['#2a1048', '#c0538f'], astre: '#ffd0e6', plans: ['#7a3380', '#4f1f63', '#2b0f3e'], sol: ['#6b2f70', '#1d0a2b'], lueur: '#ff9ad8', monstres: ['pilleur', 'tisseuse'], boss: 'reine' },
+  { nom: 'Le col blanc', decor: 'monts', fond: 'col', ciel: ['#1b3a78', '#a9dcf5'], astre: '#ffffff', plans: ['#7fb0dc', '#4f80b8', '#2c5088'], sol: ['#e3f3ff', '#4a74a8'], lueur: '#ffffff', monstres: ['blanc', 'plainte'], boss: 'colosse' },
+  { nom: 'Le château vide', decor: 'chateau', fond: 'chateau', ciel: ['#160f33', '#7a4a9a'], astre: '#ff8f8f', plans: ['#4b3274', '#301f52', '#1a1033'], sol: ['#54407e', '#150c2a'], lueur: '#ffc98a', monstres: ['garde', 'veilleur'], boss: 'rouge' },
+  { nom: 'La gorge de braise', decor: 'monts', fond: 'braise', ciel: ['#2a0c1e', '#f0602f'], astre: '#ffe08a', plans: ['#8f2c34', '#5a1a2a', '#2e0d1b'], sol: ['#6a2430', '#1c0710'], lueur: '#ffb04a', monstres: ['scorie', 'cendre'], boss: 'seigneur' },
+  { nom: 'La faille', decor: 'faille', fond: 'faille', ciel: ['#0a0628', '#5a2fc0'], astre: '#e6b0ff', plans: ['#3f2590', '#28156a', '#130a3a'], sol: ['#4a2fa0', '#0d0626'], lueur: '#8ffff0', monstres: ['vide', 'ver'], boss: 'neant' },
 ];
 
 // Talents de l'Éveil : gardés pour toujours. Chaque talent demande un rang dans celui du dessus.
@@ -151,6 +151,15 @@ export const MALEDICTIONS = [
   { k: 'sang', nom: 'Lune de sang', aide: 'Les monstres se soignent', coul: '#ff6a7e' },
   { k: 'tempete', nom: 'Tempête noire', aide: 'La foudre endort tes ombres', coul: '#8fd8ff' },
   { k: 'ronces', nom: 'Ronces', aide: 'Tes critiques te blessent', coul: '#8dffb0' },
+];
+
+// Météo : elle dure un portail. els : ces ombres frappent plus fort. Rien n'affaiblit une équipe, donc jamais besoin d'en changer.
+export const METEOS = [
+  { k: 'orage', nom: 'Orage', aide: 'La foudre frappe les monstres', coul: '#8fd8ff', els: ['acier'] },
+  { k: 'eclipse', nom: 'Éclipse', aide: 'Tes ombres et les monstres enragent', coul: '#ffc27a', els: ['vide'] },
+  { k: 'cendres', nom: 'Pluie de cendres', aide: 'Les monstres brûlent', coul: '#ff9a5e', els: ['feu'] },
+  { k: 'aurore', nom: 'Aurore', aide: 'XP des ombres ×2', coul: '#7dffce', els: ['givre'] },
+  { k: 'brouillard', nom: 'Brouillard', aide: 'Monstres coriaces, or ×2', coul: '#d5deef', els: ['bete', 'toile'] },
 ];
 
 // La Tour : une règle par étage. vie : compense la règle pour garder un défi du même ordre.

@@ -6,3 +6,8 @@ croc.webp
   Même modèle et même page, le 27/12/2026. Détourée, gueule et patte arrière retouchées. Issue d'une capture d'écran.
 tenues/0 à 6 (corps et épée)
   Dérivées de l'illustration du roi ci-dessus par outils/tenues.mjs : pièces retirées, matières recolorées.
+neant.webp, neant-attaque.webp
+  Sculptées et dessinées en code pour ce jeu (outils/dragon), sans image ni modèle externe.
+monstres/*.webp
+  Sculptés et dessinés en code pour ce jeu (outils/bestiaire), sans image ni modèle externe.
+decors/*.webp : créés pour ce jeu, sculptés et peints en code (outils/decors/). Aucun modèle ni image externe.

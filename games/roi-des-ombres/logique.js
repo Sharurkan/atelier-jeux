@@ -1,5 +1,7 @@
 // Règles du jeu, sans écran : jouable aussi depuis node pour régler l'équilibre (outils/equilibre.mjs).
-import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, REGLES_TOUR, RELIQUES } from './donnees.js';
+import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES } from './donnees.js';
+import { creerSiege } from './siege.js';
+import { creerDuel } from './duel.js';
 
 export const TUNING = {
   vagues: 8, // monstres avant le boss d'un portail
@@ -29,6 +31,7 @@ export const TUNING = {
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
   piege: { meute: 0.35, glace: 0.25, duel: 1.5, explosion: 0.3, vol: 0.03 }, // dégâts reçus par le gardien, force du héros en duel, parts de vie perdues
   surprise: { portail: 4, chance: 0.35, max: 3, attente: 20, rouge: { vie: 1.8, att: 1.4, or: 2.5, xp: 2, essence: 3 }, coffre: 40, piege: 0.35, mimique: 25, rival: { vie: 11, att: 0.1 }, prix: { ame: 30, etoile: 25, essence: 20 } },
+  meteo: { portail: 4, chance: 0.4, max: 3, el: 1.25, foudre: 4.5, eclair: [0.12, 0.04], ombre: 1.3, rage: 1.2, braise: [0.03, 0.01], xp: 2, vie: 1.35, or: 2 }, // [monstre, chef]
   mal: { lumiere: 4, rate: 0.35, second: 0.6, sang: 0.04, foudre: 7, sommeil: 3, ronces: 0.012 }, // cauchemars
   corrompu: { elite: 0.35, boss: 0.5, vie: 1.3, force: 1.5, don: 1.25 }, // âmes corrompues : chance, vie du monstre, bonus de l'ombre
   tour: { portail: 8, etages: 100, base: 9, pas: 0.6, vie: 7, vieBoss: 15, temps: 45, tape: 5, critique: 0.15, soin: 0.015, or: 6 },
@@ -47,7 +50,7 @@ export const neuf = () => ({
   armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0,
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
-  equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0,
+  equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, meteo: null, sansMeteo: 0,
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -58,10 +61,11 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   S.v = 2;
   S.meilleur = Math.max(S.meilleur, S.record);
   S.talents = { ...S.talents };
+  S.duels = { ...S.duels };
   const R = {
     phase: 'marche', t: 0.8, vague: 0, ennemi: null, vie: 0, attH: 0, impact: -1, attE: 0, combo: 0,
     charge: 0, tapeT: 0, bossOk: true, retour: 0, choix: null, coupsOmbres: [0.4, 0.7, 1, 0.55, 0.85, 1.15], souffle: false,
-    piege: null, evt: null, rencontre: null, rouge: false, lumiere: 0, foudre: { i: -1, t: 0 },
+    piege: null, evt: null, rencontre: null, rouge: false, lumiere: 0, ciel: 2, foudre: { i: -1, t: 0 }, siege: null, duel: null,
   };
   const tal = (id) => (S.talents[id] ?? 0) * TALENTS[id].pas; // force d'un talent (0 si pas appris)
 
@@ -77,6 +81,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     mes.cases.fill(0, mes.i * SRC, (mes.i + 1) * SRC);
   }
 
+  const mto = () => M.meteo()?.k; // météo en cours
   const rel = (k) => { let v = 0; for (let i = 0; i < Math.floor(S.tour / 10); i++) v += RELIQUES[i].don[k] ?? 0; return v; };
   const enTour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
   const duo = (d) => S.equipe.includes(d.ids[0]) && S.equipe.includes(d.ids[1]);
@@ -90,8 +95,10 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   };
   const multNiv = () => 1 + 0.02 * (S.niv - 1);
   const M = {
-    monde: (p) => (p === undefined && enTour() ? MONDES[R.ennemi.monde] : MONDES[Math.floor(((p ?? S.portail) - 1) / 5) % MONDES.length]),
-    malediction: () => (M.cycle() && !enTour() ? MALEDICTIONS[(M.cycle() - 1) % MALEDICTIONS.length] : null),
+    monde: (p) => (p === undefined && R.duel ? MONDES[R.duel.monde] : p === undefined && R.siege ? MONDES[R.siege.monde] : p === undefined && enTour() ? MONDES[R.ennemi.monde] : MONDES[Math.floor(((p ?? S.portail) - 1) / 5) % MONDES.length]),
+    malediction: () => (M.cycle() && !enTour() && !R.siege && !R.duel ? MALEDICTIONS[(M.cycle() - 1) % MALEDICTIONS.length] : null),
+    meteo: () => (S.meteo?.p === S.portail && !enTour() && !R.siege && !R.duel ? METEOS.find((x) => x.k === S.meteo.k) ?? null : null),
+    porte: (id) => !!M.meteo()?.els.includes(ESP[id].el), // ombre portée par la météo
     reliques: () => Math.floor(S.tour / 10),
     cycle: (p = S.portail) => Math.floor((p - 1) / 30),
     vraiBoss: (p = S.portail) => p % 5 === 0,
@@ -110,7 +117,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     multOmbre: () => (1 + don('ombre')) * tenue.ombre() * (1 + tal('serment')) * (1 + rel('ombre')),
     forme: (id, n = S.ombres[id]?.niv ?? 1) => T.evolutions.filter((x) => n >= x).length,
     donOmbre: (id, n = S.ombres[id]?.niv ?? 1) => ESP[id].don[1] * (1 + T.ombreDon * (n - 1)) * T.evolDon ** M.forme(id, n) * (S.ombres[id]?.corrompue ? T.corrompu.don : 1),
-    degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * M.multOmbre() * (M.affin(id) ? T.affinite : 1) * (S.ombres[id]?.corrompue ? T.corrompu.force : 1),
+    degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * M.multOmbre() * (M.affin(id) ? T.affinite : 1) * (M.porte(id) ? T.meteo.el : 1) * (mto() === 'eclipse' ? T.meteo.ombre : 1) * (S.ombres[id]?.corrompue ? T.corrompu.force : 1),
     dpsOmbre: (id) => M.degatOmbre(id) * ESP[id].vit * (1 + ESP[id].crit * (M.critDegats() - 1)),
     dpsHeros: () => M.attaque() * M.cadence() * (1 + M.crit() * (M.critDegats() - 1)),
     // D'où vient chaque stat du héros : [nom, valeur, genre] ; genre x : multiplie, p : pourcentage ajouté.
@@ -169,7 +176,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
       };
     },
     reste: (l) => (S.missions[l] ? Math.max(0, S.missions[l].fin - horloge()) * accelere / 1000 : 0), // en secondes de mission
-    occupe: () => !!(R.choix || R.rencontre),
+    occupe: () => !!(R.choix || R.rencontre || R.siege || R.duel),
     eclats: () => (S.portail < T.eveil.portail ? 0 : Math.floor(((S.portail - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance)),
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
@@ -187,7 +194,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     const monde = M.monde();
     const id = vrai ? monde.boss : finale ? monde.monstres[p % 2] : rng.pick(monde.monstres);
     const rg = R.rouge ? T.surprise.rouge : null;
-    const vie = T.monstreVie * T.monstreVieX ** (p - 1) * (vrai ? T.bossVie : finale ? T.eliteVie : rng.range(0.85, 1.15)) * (rg ? rg.vie : 1);
+    const vie = T.monstreVie * T.monstreVieX ** (p - 1) * (vrai ? T.bossVie : finale ? T.eliteVie : rng.range(0.85, 1.15)) * (rg ? rg.vie : 1) * (mto() === 'brouillard' ? T.meteo.vie : 1);
     const co = finale && M.cycle() > 0 && rng.chance(vrai ? T.corrompu.boss : T.corrompu.elite);
     const vie1 = vie * (co ? T.corrompu.vie : 1);
     R.ennemi = { id, corrompu: co, elite: finale && !vrai, boss: vrai, vie: vie1, max: vie1, att: T.monstreAtt * T.monstreAttX ** (p - 1) * (vrai ? T.bossAtt : finale ? T.eliteAtt : 1) * (rg ? rg.att : 1), seuil: 0, pt: 0 };
@@ -242,7 +249,20 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   }
 
   // ---------- Portails surprises ----------
+  function prevoitMeteo() {
+    const Q = T.meteo;
+    const avant = S.meteo?.k;
+    S.meteo = null;
+    if (S.portail < Q.portail) return;
+    if (!rng.chance(Q.chance) && S.sansMeteo++ < Q.max) return;
+    S.sansMeteo = 0;
+    const tempete = M.malediction()?.k === 'tempete';
+    S.derMeteo = rng.pick(METEOS.filter((x) => x.k !== (avant ?? S.derMeteo) && !(tempete && x.k === 'orage'))).k;
+    S.meteo = { k: S.derMeteo, p: S.portail };
+    R.ciel = T.meteo.foudre;
+  }
   function prevoit() {
+    prevoitMeteo();
     const Q = T.surprise;
     R.evt = null;
     if (S.portail < Q.portail || M.vraiBoss()) return;
@@ -289,12 +309,13 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     }
   }
 
-  function xpOmbre(id, n) {
+  function xpOmbre(id, n, muet = false) { // muet : plusieurs à la fois, on annonce au total
     const o = S.ombres[id];
     const avant = M.forme(id);
     const niv = o.niv;
     o.xp += n * (1 + tal('memoire') + rel('xp'));
     while (o.xp >= M.xpOmbreMax(o.niv)) { o.xp -= M.xpOmbreMax(o.niv); o.niv++; }
+    if (muet) return;
     if (M.forme(id) > avant) emet('evolue', { id, forme: M.forme(id) });
     else if (o.niv > niv) emet('ombreNiveau', { id, niv: o.niv });
   }
@@ -361,11 +382,11 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     }
     const rg = R.rouge ? T.surprise.rouge : null;
     const chef = e.boss || e.elite;
-    const or = M.orMonstre() * M.multOr() * (chef ? T.primeBoss : 1) * (rg ? rg.or : 1);
+    const or = M.orMonstre() * M.multOr() * (chef ? T.primeBoss : 1) * (rg ? rg.or : 1) * (mto() === 'brouillard' ? T.meteo.or : 1);
     S.or += or;
     S.tues++;
     emet('mort', { e, or });
-    for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e) * (rg ? rg.xp : 1));
+    for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e) * (rg ? rg.xp : 1) * (mto() === 'aurore' ? T.meteo.xp : 1));
     gagneXp(chef ? 5 : 1);
     R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * 0.15);
     R.ennemi = null;
@@ -407,7 +428,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     if (g && info.tape && g.besoin && --g.tapes <= 0) finPiege(true);
     if (R.piege) n *= R.piege.k === 'meute' ? T.piege.meute : R.piege.k === 'glace' ? T.piege.glace : 1;
     e.vie -= n;
-    mes.cases[mes.i * SRC + (info.ombre === undefined ? 0 : RANG_ESP[S.equipe[info.ombre]])] += n;
+    if (!info.ciel) mes.cases[mes.i * SRC + (info.ombre === undefined ? 0 : RANG_ESP[S.equipe[info.ombre]])] += n;
     emet('degats', { n, ...info });
     if (e.vie <= 0) meurt();
   }
@@ -616,7 +637,17 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     },
   };
 
+  const siege = creerSiege({ S, R, M, T, rng, emet, xpOmbre });
+  Object.assign(M, { siege: siege.info, siegeOuvert: siege.ouvert, dpsArmee: siege.dpsArmee, vieArmee: siege.vieArmee });
+  Object.assign(A, { siege: siege.commence, siegeTape: siege.tape, assaut: siege.assaut, siegeQuitte: siege.quitte });
+
+  const duel = creerDuel({ S, R, M, rng, emet });
+  Object.assign(M, { duelOuvert: duel.ouvert, gardiens: duel.gardiens, gardienVaincu: duel.vaincu, duelRang: duel.rangMax });
+  Object.assign(A, { duel: duel.commence, duelTouche: duel.touche, duelEsquive: duel.esquive, duelQuitte: duel.quitte });
+
   function maj(dt) {
+    if (R.duel) return duel.maj(dt);
+    if (R.siege) return siege.maj(dt); // l'aventure attend
     R.tapeT -= dt;
     if (R.choix) {
       if (R.choix.pause > 0) R.choix.pause -= dt;
@@ -657,6 +688,14 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     const e0 = R.ennemi;
     if (e0.temps !== undefined && (e0.temps -= dt) <= 0) { e0.temps = 0; repli(); return; }
     if (e0.regle === 'soin') e0.vie = Math.min(e0.max, e0.vie + e0.max * T.tour.soin * dt);
+    const ciel = mto();
+    if ((ciel === 'orage' || ciel === 'cendres') && (R.ciel -= dt) <= 0) {
+      const chef = e0.boss || e0.elite ? 1 : 0;
+      R.ciel = ciel === 'orage' ? T.meteo.foudre : 1;
+      emet('ciel', ciel);
+      blesse(e0.max * T.meteo[ciel === 'orage' ? 'eclair' : 'braise'][chef], { ciel });
+      if (R.phase !== 'combat') return;
+    }
     const mal = M.malediction()?.k;
     R.lumiere -= dt;
     const f = R.foudre;
@@ -708,7 +747,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     R.attE -= dt;
     if (R.attE <= 0) {
       R.attE += R.ennemi.boss ? 1.5 : 1.8;
-      const n = R.ennemi.att * rng.range(0.85, 1.15);
+      const n = R.ennemi.att * rng.range(0.85, 1.15) * (ciel === 'eclipse' ? T.meteo.rage : 1);
       if (mal === 'sang') R.ennemi.vie = Math.min(R.ennemi.max, R.ennemi.vie + R.ennemi.max * T.mal.sang);
       prendCoup(n);
     }

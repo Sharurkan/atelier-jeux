@@ -2,9 +2,36 @@
 import { createRng } from '@kit/index.js';
 import { dur, halo, TAU } from './trait.js';
 
+const URLS = import.meta.glob('./assets/decors/*.webp', { eager: true, query: '?url', import: 'default' });
+// Décors sculptés (outils/decors) : place de chaque plan [haut, hauteur], et lumière donnée aux personnages.
+const FONDS = {
+  braise: { plans: [[72, 300], [56, 330], [208, 190]], lumiere: { teinte: '#ff9a78', bas: '#c8452a', contre: '#ffc27a', sol: '#5a2630', brume: '#c8603c', voile: ['#1c0a1c', 0.3] } },
+  metro: { plans: [[72, 300], [56, 330], [208, 190]], lumiere: { teinte: '#8fb4ff', bas: '#2c5a94', contre: '#cfe8ff', sol: '#24365e', brume: '#6c9cd0', voile: ['#0a1430', 0.28] } },
+  foret: { plans: [[72, 300], [56, 330], [208, 190]], lumiere: { teinte: '#ffa0e0', bas: '#8a3a84', contre: '#ffd0ec', sol: '#3a1c48', brume: '#b868a8', voile: ['#1c0a2c', 0.3] } },
+  col: { plans: [[72, 300], [56, 330], [208, 190]], lumiere: { teinte: '#b4d4ff', bas: '#5c8cc4', contre: '#ffffff', sol: '#6c94c0', brume: '#cfe6fa', voile: ['#16305c', 0.28] } },
+  chateau: { plans: [[72, 300], [56, 330], [208, 190]], lumiere: { teinte: '#d0a4f0', bas: '#5c3a80', contre: '#ffb4a8', sol: '#3a2856', brume: '#8c5c9c', voile: ['#120a22', 0.25] } },
+  faille: { plans: [[72, 300], [56, 330], [208, 190]], lumiere: { teinte: '#c4b8ff', bas: '#1f7f9c', contre: '#9ffff0', sol: '#2c1c62', brume: '#5a7cd0', voile: ['#0a0628', 0.42] } },
+  tour: { plans: [[0, 372], [0, 386], [208, 190]], lumiere: { teinte: '#b8b4f0', bas: '#40427c', contre: '#ffc890', sol: '#322e54', brume: '#5c60a0', voile: ['#0a0a20', 0.28] } },
+};
+const PIECES = ['ciel', '0', '1', '2', 'sol', 'avant'];
+const charges = new Map();
+/** Charge un décor sculpté. Rend null tant qu'il n'est pas prêt : l'ancien dessin sert en attendant. */
+export function precharge(nom) {
+  if (!FONDS[nom]) return null;
+  let f = charges.get(nom);
+  if (!f) {
+    f = { pret: false, ...FONDS[nom] };
+    charges.set(nom, f);
+    if (charges.size > 3) charges.delete(charges.keys().next().value); // trois mondes en mémoire au plus
+    f.fini = Promise.all(PIECES.map(async (p) => { const i = new Image(); i.src = URLS[`./assets/decors/${nom}-${p}.webp`]; await i.decode(); f[p] = i; })).then(() => { f.pret = true; }, () => {});
+  }
+  return f.pret ? f : null;
+}
+
 export const LARG = 540;
 export const HAUT = 560;
 export const SOL = 470;
+const FOND = 118; // hauteur du sol visible derrière la ligne de combat
 const ECH = 1.5;
 
 export function melange(a, b, k) {
@@ -111,7 +138,12 @@ function plan(g, genre, n, coul, clair, lueur, r) {
 }
 
 const cache = new Map();
+/** Attend le décor d'un monde, pour ne jamais commencer sur l'ancien dessin. */
+export const decorPret = (nom) => { precharge(nom); return charges.get(nom)?.fini; };
+
 export function decor(monde, look) {
+  const fond = monde.fond && precharge(monde.fond);
+  if (fond) return fond;
   if (cache.has(monde.nom)) return cache.get(monde.nom);
   const r = createRng(monde.nom.length * 97 + 5);
   const k = look.teinte;
@@ -151,17 +183,37 @@ export function decor(monde, look) {
     return t;
   });
   // Sol
-  const [sol, s] = toile(LARG, HAUT - SOL + 30);
-  const y0 = 16;
+  // Un plan en profondeur, du fond brumeux (y = 0) au bord (y = FOND + 44), puis la tranche.
+  const [sol, s] = toile(LARG, HAUT - SOL + FOND + 14);
+  const bord = FOND + 44;
   s.fillStyle = f(monde.sol[1], 0.7);
-  s.fillRect(0, y0, LARG, 200);
-  s.fillStyle = f(monde.sol[0], 0.7);
-  s.fillRect(0, y0, LARG, 26);
-  s.fillStyle = f(melange(monde.sol[0], monde.lueur, 0.35), 0.5);
-  s.fillRect(0, y0, LARG, 4);
-  s.fillStyle = f(melange(monde.sol[0], monde.sol[1], 0.5), 0.7);
-  for (let i = 0; i < 12; i++) { const x = i * 45 + r.range(4, 30); dur(s, [x, y0 + 26, x + 14, y0 + 40 + r.range(0, 16), x + 30, y0 + 26]); s.fill(); }
-  for (let i = 0; i < 16; i++) s.fillRect(r.range(0, LARG - 30), y0 + r.range(8, 22), r.range(8, 28), 2.5);
+  s.fillRect(0, bord, LARG, 200);
+  const p = s.createLinearGradient(0, 0, 0, bord);
+  const pres = f(melange(monde.sol[0], monde.sol[1], 0.18), 0.7);
+  p.addColorStop(0, f(melange(monde.sol[0], monde.ciel[1], 0.55), 0.7));
+  p.addColorStop(0.4, f(monde.sol[0], 0.7));
+  p.addColorStop(1, pres);
+  s.fillStyle = p;
+  s.fillRect(0, 3, LARG, bord - 3);
+  for (let i = 0; i < 9; i++) { const x = i * 60; dur(s, [x, 4, x + 12, r.range(0, 2), x + 34, r.range(0, 2), x + 60, 4]); s.fill(); }
+  // dalles et cailloux : de plus en plus grands et espacés en approchant
+  const creux = f(melange(monde.sol[0], monde.sol[1], 0.55), 0.7);
+  const clair = f(melange(monde.sol[0], monde.lueur, 0.3), 0.5);
+  for (let i = 0; i < 60; i++) {
+    const z = r.next() ** 0.75;
+    const y = 7 + z * (bord - 14);
+    const l = 7 + 34 * z * r.range(0.5, 1);
+    const x = r.range(2, LARG - l - 2);
+    s.fillStyle = creux;
+    s.globalAlpha = 0.35 + 0.4 * z;
+    dur(s, [x, y, x + l * 0.3, y - 1 - 2 * z, x + l, y - 0.5, x + l * 0.72, y + 1 + 3 * z]); s.fill();
+    if (i % 3 === 0) { s.fillStyle = clair; s.globalAlpha = 0.5; s.fillRect(x + l * 0.2, y + 2 + 3 * z, l * 0.5, 1 + z); }
+  }
+  s.globalAlpha = 1;
+  s.fillStyle = clair;
+  s.fillRect(0, bord - 3, LARG, 3);
+  s.fillStyle = pres;
+  for (let i = 0; i < 12; i++) { const x = i * 45 + r.range(2, 12); dur(s, [x, bord, x + 14, bord + 9 + r.range(0, 14), x + 30, bord]); s.fill(); }
   const res = { ciel, plans, sol };
   cache.set(monde.nom, res);
   return res;
@@ -169,11 +221,37 @@ export function decor(monde, look) {
 
 export function dessineDecor(c, d, x) {
   c.drawImage(d.ciel, 0, 0, LARG, HAUT);
+  if (d.pret) {
+    for (let i = 0; i < 3; i++) bande(c, d[i], x * (0.12 + i * 0.2), d.plans[i][0], d.plans[i][1], 1080);
+    // le lointain s'efface derrière les combattants
+    c.globalAlpha = d.lumiere.voile[1];
+    c.fillStyle = d.lumiere.voile[0];
+    c.fillRect(-20, -20, LARG + 40, HAUT + 40);
+    c.globalAlpha = 1;
+    bande(c, d.sol, x, SOL - FOND, 208, 1080);
+    return;
+  }
   for (let i = 0; i < 3; i++) bande(c, d.plans[i], x * (0.15 + i * 0.22), 0, HAUT);
-  bande(c, d.sol, x, SOL - 16, HAUT - SOL + 30);
+  bande(c, d.sol, x, SOL - FOND, HAUT - SOL + FOND + 14);
 }
-function bande(c, img, x, y, h) {
-  const o = -(((x % LARG) + LARG) % LARG);
-  c.drawImage(img, o, y, LARG + 0.5, h);
-  c.drawImage(img, o + LARG, y, LARG + 0.5, h);
+/** Devant les combattants : une nappe de brume aux pieds et des roches floues tout près de la caméra. */
+let nappe;
+export function dessineAvant(c, d, x, t) {
+  if (!d.pret) return;
+  if (nappe?.nom !== d.lumiere.brume) {
+    const [n, g] = toile(LARG, 90);
+    const r = createRng(8);
+    for (let i = 0; i < 26; i++) { const px = r.range(0, LARG); const py = r.range(34, 62); const l = r.range(50, 120); for (const o of [-LARG, 0, LARG]) { g.save(); g.translate(px + o, py); g.scale(1, 0.2); halo(g, 0, 0, l, d.lumiere.brume, 0.5); g.restore(); } }
+    nappe = n;
+    nappe.nom = d.lumiere.brume;
+  }
+  c.globalAlpha = 0.3;
+  bande(c, nappe, x + t * 9, SOL - 34, 90, LARG);
+  c.globalAlpha = 1;
+  bande(c, d.avant, x * 1.4, 484, 90, 1080);
+}
+function bande(c, img, x, y, h, l = LARG) {
+  const o = -(((x % l) + l) % l);
+  c.drawImage(img, o, y, l + 0.5, h);
+  if (o + l < LARG + 20) c.drawImage(img, o + l, y, l + 0.5, h);
 }

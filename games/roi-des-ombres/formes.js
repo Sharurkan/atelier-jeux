@@ -1,5 +1,6 @@
 // Skins des ombres : 0 Ombre, 1 Élite (cristaux bleus), 2 Général (or, couronne, cape de fumée).
 import { halo, dur, ligne } from './trait.js';
+import { FICHES_MONSTRES } from './fiches.js';
 
 // p : [clair, base, ombre, détail], comme dans monstres.js. rampe : même chose pour les illustrations (creux → lumières).
 export const FORMES_OMBRE = [
@@ -20,10 +21,11 @@ const REPERES = {
   spectre: { t: [0, 153, 24, 0], d: [22, 104], e: [[30, 108, 0.7, 28], [-30, 108, -0.7, 24], [36, 92, 1.1, 20]], v: [4, 62, 22] },
   golem: { t: [-4, 154, 19, 0], d: [30, 112], e: [[46, 112, 0.35, 34], [62, 104, 0.7, 26], [-46, 112, -0.35, 28]], v: [0, 86, 34] },
   chevalier: { t: [0, 166, 17, 0], d: [28, 128], e: [[36, 134, 0.4, 32], [44, 124, 0.8, 24], [-26, 130, -0.6, 20]], v: [4, 96, 22] },
+  neant: { t: [-54, 153, 14, 0.2], d: [40, 120], e: [], v: [-14, 92, 20] },
   demon: { t: [-6, 150, 16, 0], d: [24, 110], e: [[30, 112, 0.6, 28], [-26, 114, -0.6, 24], [36, 100, 1, 20]], v: [0, 84, 20] },
   dragon: { t: [-32, 146, 17, -0.05], d: [22, 118], e: [[4, 116, -0.2, 30], [22, 108, 0.2, 32], [40, 98, 0.6, 26]], v: [6, 72, 28] },
 };
-const rep = (e) => REPERES[e.id === 'croc' ? 'croc' : e.corps];
+export const rep = (e) => FICHES_MONSTRES[e.id]?.rep ?? REPERES[REPERES[e.id] ? e.id : e.corps];
 
 let fum;
 /** Fumée noire au sol. */

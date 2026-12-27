@@ -1,17 +1,29 @@
-// Boss en illustrations, animés par le code. L'ombre d'un boss est la même image, recolorée une fois au chargement.
-// Un boss absent d'ici garde son dessin de monstres.js.
+// Monstres en images, animés par le code. L'ombre est la même image, recolorée la première fois qu'on la voit.
+// Un monstre absent d'ici garde son dessin de monstres.js.
 import { halo } from './trait.js';
+import { accorde } from './lumiere.js';
 import { FORMES_OMBRE } from './formes.js';
 import urlCroc from './assets/croc.webp';
+import urlNeant from './assets/neant.webp';
+import urlNeantAttaque from './assets/neant-attaque.webp';
+import { FICHES_MONSTRES } from './fiches.js';
+import { TAILLES, HEROS } from './tailles.js';
+
+export { HEROS };
+
+const URLS = import.meta.glob('./assets/monstres/*.webp', { eager: true, query: '?url', import: 'default' });
 
 // k : échelle ; pied : point posé au sol sous l'origine ; yeux ; souple : [début, fin] de la partie qui ondule ;
-// bond : pixels parcourus vers le héros quand il attaque.
+// bond : pixels parcourus vers le héros quand il attaque ; attaque : seconde pose (même cadre) ; clair : éclaircit l'image avant d'en faire une ombre.
 const FICHES = {
   croc: { url: urlCroc, k: 0.33, pied: [232, 386], yeux: [[88, 135, 16]], souple: [545, 720], onde: 16, bond: 60 },
+  neant: { url: urlNeant, attaque: urlNeantAttaque, k: 0.37, pied: [288, 672], yeux: [[116, 273, 9]], souple: [430, 760], onde: 9, bond: 70, clair: 1.9 },
 };
 
+for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, clair: 1.7, url: URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
+
 const SEUILS = [0, 0.35, 0.7, 1];
-function enOmbre(img, rampe) {
+function enOmbre(img, rampe, clair = 1) {
   const s = document.createElement('canvas');
   s.width = img.width; s.height = img.height;
   const g = s.getContext('2d', { willReadFrequently: true });
@@ -20,7 +32,7 @@ function enOmbre(img, rampe) {
   const p = d.data;
   for (let i = 0; i < p.length; i += 4) {
     if (!p[i + 3]) continue;
-    const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
+    const l = Math.min(1, (clair * (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2])) / 255);
     let n = 1;
     while (n < 3 && l > SEUILS[n]) n++;
     const A = rampe[n - 1];
@@ -33,25 +45,57 @@ function enOmbre(img, rampe) {
 }
 
 export const bossPrets = Promise.all(Object.values(FICHES).map(async (f) => {
-  f.img = new Image();
-  f.img.src = f.url;
-  await f.img.decode();
-  const faites = new Map(); // les trois formes corrompues partagent la même image
-  f.ombres = FORMES_OMBRE.map(({ rampe }) => { if (!faites.has(rampe)) faites.set(rampe, enOmbre(f.img, rampe)); return faites.get(rampe); });
+  const charge = async (url) => { const img = new Image(); img.src = url; await img.decode(); return img; };
+  f.img = await charge(f.url);
+  if (f.attaque) f.imgA = await charge(f.attaque);
+  // hauteur réelle du dessin, du sommet au sol, sans la marge transparente
+  const m = document.createElement('canvas');
+  m.width = 48; m.height = 96;
+  const g = m.getContext('2d', { willReadFrequently: true });
+  g.drawImage(f.img, 0, 0, 48, 96);
+  const p = g.getImageData(0, 0, 48, 96).data;
+  let n = 3;
+  while (n < p.length && p[n] < 60) n += 4;
+  f.haut = (f.pied[1] - (Math.floor(n / 4 / 48) / 96) * f.img.height) * f.k;
+  f.ombres = new Map();
 }));
+
+/** Image recolorée d'une ombre, faite à la demande : on ne garde en mémoire que les formes vues. */
+function ombre(f, forme, mord) {
+  const { rampe } = FORMES_OMBRE[forme];
+  const cle = (mord ? 'a' : 'r') + rampe[2]; // les trois formes corrompues partagent la même image
+  let img = f.ombres.get(cle);
+  if (!img) f.ombres.set(cle, img = enOmbre(mord ? f.imgA : f.img, rampe, f.clair));
+  return img;
+}
 
 export const enImage = (id) => !!FICHES[id];
 /** Décalage du milieu de l'image par rapport au point posé au sol (0 pour un dessin). */
-export const milieu = (id) => { const f = FICHES[id]; return f ? (f.img.width / 2 - f.pied[0]) * f.k : 0; };
+export const milieu = (id) => { const f = FICHES[id]; return f ? f.milieu ?? (f.img.width / 2 - f.pied[0]) * f.k : 0; };
+
+export const taille = (id) => TAILLES[id] ?? 0.8;
+/** Échelle à donner à l'image pour que le monstre ait sa taille (null pour un dessin). */
+export const echelleVraie = (id) => { const f = FICHES[id]; return f ? (TAILLES[id] * HEROS) / f.haut : null; };
+export const largeur = (id) => { const f = FICHES[id]; return f ? f.img.width * f.k : 150; };
+
+/** Gueule du monstre, depuis le point posé au sol : [x (négatif = devant), hauteur]. */
+const GUEULE = [-20, 90];
+export const gueule = (id) => { const f = FICHES[id]; return f ? f.gueule ??= [(f.yeux[0][0] - f.pied[0]) * f.k - f.haut * 0.05, (f.pied[1] - f.yeux[0][1]) * f.k - f.haut * 0.05] : GUEULE; };
+
+/** Demi-largeur au sol, pour l'ombre portée. */
+export const assise = (id) => { const f = FICHES[id]; return f ? Math.min(96, f.img.width * f.k * 0.3) : 52; };
 
 /** Même repère que dessineMonstre : origine au sol, regard vers la gauche. o : { t, a, ombre } */
 export function dessineBoss(c, id, o) {
   const f = FICHES[id];
-  const img = o.ombre ? f.ombres[o.forme ?? 0] : f.img;
+  const enScene = o.pose !== undefined; // en combat, combat.js déplace le monstre : ici on ne change que la pose
+  const mord = f.imgA && (enScene ? o.pose > 0 : (o.a ?? 0) > 0.12 && o.a < 0.85);
+  let img = o.ombre ? ombre(f, o.forme ?? 0, mord) : mord ? f.imgA : f.img;
+  if (enScene) img = accorde(img, !!o.ombre, o.ombre ? 0.6 : 1); // les ombres du joueur sont retournées à l'écran
   const { t } = o;
   const w = img.width;
   const h = img.height;
-  const a = Math.sin((o.a ?? 0) * Math.PI); // élan 0..1..0
+  const a = enScene ? 0 : Math.sin((o.a ?? 0) * Math.PI); // élan 0..1..0
   const [s0, s1] = f.souple;
   c.save();
   c.scale(f.k, f.k);
@@ -59,15 +103,24 @@ export function dessineBoss(c, id, o) {
   c.rotate(-a * 0.05);
   c.scale(1 + a * 0.05, 1 + Math.sin(t * 2.1) * 0.012 - a * 0.04);
   c.translate(-f.pied[0], -f.pied[1]);
-  c.drawImage(img, 0, 0, s0, h, 0, 0, s0, h);
+  if (o.leger) c.drawImage(img, 0, 0); // sans ondulation : une seule image
+  else c.drawImage(img, 0, 0, s0, h, 0, 0, s0, h);
   const pas = o.ombre ? 6 : 3;
-  for (let x = s0; x < w; x += pas) {
+  for (let x = o.leger ? w : s0; x < w; x += pas) {
     const e = Math.min(1, (x - s0) / (s1 - s0));
     const l = Math.min(pas + 1, w - x);
     c.drawImage(img, x, 0, l, h, x, Math.sin(t * 2.8 - x * 0.018) * f.onde * e * e, l, h);
   }
-  const v = 0.75 + 0.2 * Math.sin(t * 2.4) + a * 0.5;
-  const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : '#ff2a2a';
-  for (const [x, y, r] of f.yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); halo(c, x, y, r * 0.7, '#ffd0c0', v); }
+  if (o.flash > 0.12) { // touché : l'image s'éclaire
+    const g = c.globalAlpha;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = g * Math.min(0.75, o.flash);
+    c.drawImage(img, 0, 0);
+    c.globalAlpha = g;
+    c.globalCompositeOperation = 'source-over';
+  }
+  const v = 0.75 + 0.2 * Math.sin(t * 2.4) + (a + (o.pose ?? 0)) * 0.5;
+  const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : f.oeil ?? '#ff2a2a';
+  for (const [x, y, r] of (mord && f.yeuxA) || f.yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }
   c.restore();
 }
