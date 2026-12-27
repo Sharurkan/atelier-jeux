@@ -4,18 +4,24 @@ import { halo, flammes } from './trait.js';
 import { fxRng } from '@kit/index.js';
 import urlCorps from './assets/roi-corps.webp';
 import urlEpee from './assets/roi-epee.webp';
+const urls = import.meta.glob('./assets/tenues/*.webp', { eager: true, import: 'default', query: '?url' });
 
 const charge = (u) => { const i = new Image(); i.src = u; return i; };
-const corps = charge(urlCorps);
-const epee = charge(urlEpee);
-export const roiPret = Promise.all([corps.decode(), epee.decode()]);
+// Une tenue par rang, du sans-grade (0) au roi (7). feu : couleur des lueurs, f : leur force, lame : taille de l'épée.
+const FEUX = [['#000000', 0, 0.62], ['#4fae72', 0.15, 0.72], ['#3fb0ff', 0.45, 0.8], ['#8fc4ff', 0.6, 0.86], ['#a44dff', 0.75, 0.92], ['#ff3f5f', 0.9, 0.96], ['#9a4dff', 1, 1], ['#ff3226', 1, 1]];
+const ROIS = FEUX.map(([feu, f, lame], i) => ({
+  feu, f, lame,
+  corps: charge(i < 7 ? urls[`./assets/tenues/${i}-corps.webp`] : urlCorps),
+  epee: charge(i < 7 ? urls[`./assets/tenues/${i}-epee.webp`] : urlEpee),
+}));
+export const roiPret = Promise.all(ROIS.flatMap((r) => [r.corps.decode(), r.epee.decode()]));
 
 const K = 0.24; // pixels de l'image → unités du jeu
 const PX = 420; // milieu des pieds dans l'image
 const PY = 992;
 const MAIN = [486, 538]; // la main tient l'épée ici
 const SOUPLE = 262; // à gauche de cette colonne : cape et cheveux, qui flottent
-const PAS = 2;
+
 
 const braises = Array.from({ length: 12 }, () => ({ x: fxRng.range(-70, 90), v: fxRng.range(0.25, 0.6), d: fxRng.range(0, 1), r: fxRng.range(2, 5) }));
 
@@ -30,27 +36,29 @@ function angle(combo, k) {
   return b * (1 - doux((k - 0.5) / 0.5));
 }
 
-/** o : { t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur } */
+/** o : { tenue (0..7), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage) } */
 export function dessineRoi(c, o) {
   const { t, k, course = 0, aura = null } = o;
+  const { corps, epee, feu, f, lame } = ROIS[o.tenue ?? 7];
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
-  const pas = course * Math.abs(Math.sin(t * 9));
+  const saut = course * Math.abs(Math.sin(t * 9));
   if (aura) {
     halo(c, 0, -120, 125, aura, 0.4 + 0.06 * Math.sin(t * 2.2), 160);
     c.save(); c.translate(-4, 6); flammes(c, t, 62, 190, aura, 0.3, 9); c.restore();
   }
   c.save();
-  c.translate(0, -pas * 7);
+  c.translate(0, -saut * 7);
   c.rotate(frappe * 0.09 + course * 0.07);
   c.scale(-K, K * (1 + Math.sin(t * 2.4) * 0.006 - frappe * 0.02)); // l'image regarde à gauche
   c.translate(-PX, -PY);
 
   // cape et cheveux par colonnes : l'onde grandit vers l'extérieur
   const vent = 1 + course * 1.1 + frappe * 1.2;
-  for (let x = 0; x < SOUPLE; x += PAS) {
+  const pas = o.fin ? 2 : 4; // colonnes : plus fines sur les grands écrans du héros
+  for (let x = 0; x < SOUPLE; x += pas) {
     const e = 1 - x / SOUPLE;
     const dy = Math.sin(t * 2.7 + x * 0.021) * 26 * e * e * vent - course * 40 * e * e;
-    const l = Math.min(PAS + 1, SOUPLE - x);
+    const l = Math.min(pas + 1, SOUPLE - x);
     c.drawImage(corps, x, 0, l, 700, x, dy, l, 700);
   }
   c.drawImage(corps, 0, 700, SOUPLE, corps.height - 700, 0, 700, SOUPLE, corps.height - 700);
@@ -60,21 +68,21 @@ export function dessineRoi(c, o) {
   c.save();
   c.translate(MAIN[0], MAIN[1]);
   c.rotate(-angle(o.combo ?? 0, k) + Math.sin(t * 2.4) * 0.008);
+  c.scale(lame, lame);
   c.translate(-MAIN[0], -MAIN[1]);
   c.drawImage(epee, 0, 0);
-  halo(c, 433, 587, 75, '#ff3226', 0.55 + 0.25 * Math.sin(t * 3.1));
-  halo(c, 110, 925, 120, '#ff4a1e', 0.35 + 0.2 * Math.sin(t * 2.3 + 1) + frappe * 0.4);
+  if (f) halo(c, 433, 587, 75, feu, f * (0.55 + 0.25 * Math.sin(t * 3.1)));
+  if (f) halo(c, 110, 925, 120, feu, f * (0.35 + 0.2 * Math.sin(t * 2.3 + 1) + frappe * 0.4));
   c.restore();
   c.drawImage(corps, 446, 478, 74, 108, 446, 478, 74, 108);
 
   // regard
-  const y = 0.6 + 0.2 * Math.sin(t * 1.9) + frappe * 0.5 + (o.lueur ?? 0);
-  halo(c, 369, 133, 26, '#ff2a2a', y, 14);
-  halo(c, 339, 143, 20, '#ff2a2a', y * 0.8, 11);
+  const y = f * (0.6 + 0.2 * Math.sin(t * 1.9) + frappe * 0.5 + (o.lueur ?? 0));
+  if (f > 0.3) { halo(c, 369, 133, 26, feu, y, 14); halo(c, 339, 143, 20, feu, y * 0.8, 11); }
   c.restore();
 
-  for (const b of braises) {
+  if (f > 0.5) for (const b of braises) {
     const q = (t * b.v + b.d) % 1;
-    halo(c, b.x + Math.sin(t * 2 + b.d * 9) * 8, -q * 230, b.r, '#ff7a3a', Math.sin(q * Math.PI) * 0.9);
+    halo(c, b.x + Math.sin(t * 2 + b.d * 9) * 8, -q * 230, b.r, feu, f * Math.sin(q * Math.PI) * 0.9);
   }
 }

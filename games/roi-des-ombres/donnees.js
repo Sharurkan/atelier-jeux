@@ -31,31 +31,37 @@ export const TENUES = [
   { nom: 'Loup de givre', coiffe: 'pique', cheveux: ['#cdd9f2', '#8f9fcb', '#ffffff'], yeux: '#6f9bff', peau: ['#f6dccb', '#d5aaa0'], haut: ['#2a3170', '#1a1f4b', '#9fb8ff'], bas: ['#1b1f42', '#11142d'], bottes: '#d7e2ff', style: 'manteau', long: 0.8, doublure: '#7a92f0', fourrure: ['#eef3ff', '#b4c2ea'], bonus: 'Vie +20 %' },
   { nom: 'Chasseur nocturne', coiffe: 'pique', cheveux: ['#2b2340', '#171226', '#8d63e0'], yeux: '#b46bff', peau: ['#f2d0bb', '#cfa08f'], haut: ['#332a4d', '#1c162c', '#a263ff'], bas: ['#282239', '#171322'], bottes: '#1f192e', style: 'manteau', long: 1, doublure: '#6a2fd0', epaule: ['#4a3a70', '#8d5af0'], aura: '#8b4dff', bonus: 'Attaque +20 %' },
   { nom: 'Duelliste écarlate', coiffe: 'long', cheveux: ['#e8e6ee', '#aaa5bd', '#ffffff'], yeux: '#ff3f5f', peau: ['#f7dccd', '#d6a79c'], haut: ['#a31432', '#650a20', '#ffb0a0'], bas: ['#33222c', '#20151b'], bottes: '#2c1a22', style: 'manteau', long: 1.05, doublure: '#2a0b16', epaule: ['#3a1420', '#ffb25e'], echarpe: ['#1f1319', '#120a0e'], aura: '#ff3f5f', bonus: 'Attaque +35 %' },
-  { nom: 'Roi des ombres', coiffe: 'long', cheveux: ['#2e2150', '#1a1230', '#a070ff'], yeux: '#c78bff', peau: ['#f0d2c4', '#c99c96'], haut: ['#2f2358', '#191232', '#ffbf55'], bas: ['#251c42', '#151028'], bottes: '#1d1638', style: 'armure', long: 1.1, doublure: '#4d1fb0', epaule: ['#3d2d74', '#ffbf55'], couronne: '#ffbf55', cape: ['#2c1266', '#150830', '#9a5cff'], aura: '#9a5cff', bonus: 'Ombres +60 %' },
-  { nom: 'Souverain de l’aube', coiffe: 'long', cheveux: ['#fff2cf', '#dcb878', '#ffffff'], yeux: '#ffc23d', peau: ['#fbe3d3', '#dcb0a0'], haut: ['#f3efe6', '#b9b3c4', '#ffc85a'], bas: ['#e4deea', '#a9a2bd'], bottes: '#ffd57a', style: 'armure', long: 1.1, doublure: '#e2a63c', epaule: ['#ffffff', '#ffc85a'], couronne: '#ffd977', cape: ['#ffffff', '#c9bfe0', '#ffd977'], ailes: '#ffe9ad', aura: '#ffdf8a', bonus: 'Tout +50 %' },
+  { nom: 'Général des ombres', coiffe: 'long', cheveux: ['#2e2150', '#1a1230', '#a070ff'], yeux: '#c78bff', peau: ['#f0d2c4', '#c99c96'], haut: ['#2f2358', '#191232', '#ffbf55'], bas: ['#251c42', '#151028'], bottes: '#1d1638', style: 'armure', long: 1.1, doublure: '#4d1fb0', epaule: ['#3d2d74', '#ffbf55'], couronne: '#ffbf55', cape: ['#2c1266', '#150830', '#9a5cff'], aura: '#9a5cff', bonus: 'Ombres +60 %' },
+  { nom: 'Roi des ombres', coiffe: 'long', cheveux: ['#fff2cf', '#dcb878', '#ffffff'], yeux: '#ffc23d', peau: ['#fbe3d3', '#dcb0a0'], haut: ['#f3efe6', '#b9b3c4', '#ffc85a'], bas: ['#e4deea', '#a9a2bd'], bottes: '#ffd57a', style: 'armure', long: 1.1, doublure: '#e2a63c', epaule: ['#ffffff', '#ffc85a'], couronne: '#ffd977', cape: ['#ffffff', '#c9bfe0', '#ffd977'], ailes: '#ffe9ad', aura: '#ffdf8a', bonus: 'Presque tout +50 %' },
 ];
 
+// Raretés : 6 rares (mondes 1 à 3), 6 épiques (mondes 4 à 6), 6 légendaires (les gardiens).
+export const RARETES = [{ nom: 'Rare', coul: '#4f9dff' }, { nom: 'Épique', coul: '#b45cff' }, { nom: 'Légendaire', coul: '#ff5a1c' }];
+
 // corps : dessin utilisé. p : [clair, base, ombre, détail]. don : bonus donné par l'ombre.
+// Stats de l'ombre : att (part de l'attaque du héros), vit (coups par seconde), crit (chance).
 export const ESPECES = [
-  { id: 'gobelin', nom: 'Gobelin du tunnel', corps: 'gobelin', p: ['#9fcf7a', '#6c9c52', '#3f6338', '#7a4c34'], oeil: '#ffe14d', don: ['or', 0.1] },
-  { id: 'loup', nom: 'Loup de fer', corps: 'loup', p: ['#a9b6cc', '#6d7b95', '#434e66', '#cfd8e6'], oeil: '#ff5a4d', don: ['vitesse', 0.05] },
-  { id: 'croc', nom: 'Vieux Croc', corps: 'loup', boss: 1, p: ['#d5dcec', '#8b96b5', '#4a5273', '#ff6d5a'], oeil: '#ff3d3d', don: ['vitesse', 0.12] },
-  { id: 'tisseuse', nom: 'Tisseuse', corps: 'araignee', p: ['#b886d8', '#7b4aa3', '#472765', '#ff9ad0'], oeil: '#ff6bd0', don: ['crit', 0.03] },
-  { id: 'pilleur', nom: 'Pilleur des bois', corps: 'gobelin', p: ['#d59ac0', '#a35f8d', '#653459', '#3f5b46'], oeil: '#baff6b', don: ['or', 0.15] },
-  { id: 'reine', nom: 'Reine des fils', corps: 'araignee', boss: 1, p: ['#ff9ac7', '#b0386f', '#5c1540', '#ffe0a0'], oeil: '#ffd84d', don: ['crit', 0.08] },
-  { id: 'blanc', nom: 'Loup des neiges', corps: 'loup', p: ['#ffffff', '#cfe0f5', '#8aa6cf', '#7fd0ff'], oeil: '#3fb4ff', don: ['vitesse', 0.07] },
-  { id: 'plainte', nom: 'Plainte gelée', corps: 'spectre', p: ['#d8f4ff', '#7fbfe0', '#3b6c9c', '#ffffff'], oeil: '#ffffff', don: ['crit', 0.04] },
-  { id: 'colosse', nom: 'Colosse de givre', corps: 'golem', boss: 1, p: ['#d9f1ff', '#7fb1dd', '#3f6699', '#6ff0ff'], oeil: '#6ff0ff', don: ['vie', 0.35] },
-  { id: 'garde', nom: 'Garde creux', corps: 'chevalier', p: ['#a7a9bd', '#686a85', '#3b3c55', '#a63a4a'], oeil: '#ff5d6c', don: ['vie', 0.12] },
-  { id: 'veilleur', nom: 'Veilleur blême', corps: 'spectre', p: ['#e9d8ff', '#9d7fd0', '#56408a', '#ffd98a'], oeil: '#ffd98a', don: ['ombre', 0.1] },
-  { id: 'rouge', nom: 'Le Chevalier rouge', corps: 'chevalier', boss: 1, p: ['#ff8a78', '#c22a3c', '#6a0f26', '#ffcf6b'], oeil: '#ffe07a', don: ['attaque', 0.25] },
-  { id: 'scorie', nom: 'Golem de scorie', corps: 'golem', p: ['#8d7a78', '#574848', '#2f2529', '#ff8a2b'], oeil: '#ffb52b', don: ['vie', 0.15] },
-  { id: 'cendre', nom: 'Démon de cendre', corps: 'demon', p: ['#e8785a', '#a83a34', '#5a1a26', '#ffcf5a'], oeil: '#ffe14d', don: ['attaque', 0.1] },
-  { id: 'seigneur', nom: 'Seigneur du brasier', corps: 'demon', boss: 1, p: ['#ff9a4d', '#c8301f', '#5f0d1c', '#ffe27a'], oeil: '#fff2a0', don: ['attaque', 0.3] },
-  { id: 'vide', nom: 'Rôdeur du vide', corps: 'demon', p: ['#8f8cff', '#4b43b8', '#241d66', '#6ffff0'], oeil: '#6ffff0', don: ['ombre', 0.15] },
-  { id: 'ver', nom: 'Jeune dragon', corps: 'dragon', p: ['#8fe0e8', '#3a8fae', '#1c4a6e', '#ffd36b'], oeil: '#ffe14d', don: ['attaque', 0.12] },
-  { id: 'neant', nom: 'Dragon du néant', corps: 'dragon', boss: 1, p: ['#d58cff', '#6a2fb8', '#2c1060', '#ff7ae0'], oeil: '#ff9af0', don: ['ombre', 0.5] },
+  { id: 'gobelin', nom: 'Gobelin du tunnel', corps: 'gobelin', p: ['#9fcf7a', '#6c9c52', '#3f6338', '#7a4c34'], oeil: '#ffe14d', don: ['or', 0.1], att: 0.07, vit: 1.4, crit: 0.05 },
+  { id: 'loup', nom: 'Loup de fer', corps: 'loup', p: ['#a9b6cc', '#6d7b95', '#434e66', '#cfd8e6'], oeil: '#ff5a4d', don: ['vitesse', 0.05], att: 0.06, vit: 1.8, crit: 0.1 },
+  { id: 'croc', nom: 'Vieux Croc', corps: 'loup', boss: 1, p: ['#d5dcec', '#8b96b5', '#4a5273', '#ff6d5a'], oeil: '#ff3d3d', don: ['vitesse', 0.12], att: 0.12, vit: 1.7, crit: 0.15 },
+  { id: 'tisseuse', nom: 'Tisseuse', corps: 'araignee', p: ['#b886d8', '#7b4aa3', '#472765', '#ff9ad0'], oeil: '#ff6bd0', don: ['crit', 0.03], att: 0.08, vit: 1.1, crit: 0.25 },
+  { id: 'pilleur', nom: 'Pilleur des bois', corps: 'gobelin', p: ['#d59ac0', '#a35f8d', '#653459', '#3f5b46'], oeil: '#baff6b', don: ['or', 0.15], att: 0.08, vit: 1.3, crit: 0.08 },
+  { id: 'reine', nom: 'Reine des fils', corps: 'araignee', boss: 1, p: ['#ff9ac7', '#b0386f', '#5c1540', '#ffe0a0'], oeil: '#ffd84d', don: ['crit', 0.08], att: 0.17, vit: 1.1, crit: 0.3 },
+  { id: 'blanc', nom: 'Loup des neiges', corps: 'loup', p: ['#ffffff', '#cfe0f5', '#8aa6cf', '#7fd0ff'], oeil: '#3fb4ff', don: ['vitesse', 0.07], att: 0.07, vit: 1.8, crit: 0.12 },
+  { id: 'plainte', nom: 'Plainte gelée', corps: 'spectre', p: ['#d8f4ff', '#7fbfe0', '#3b6c9c', '#ffffff'], oeil: '#ffffff', don: ['crit', 0.04], att: 0.12, vit: 0.8, crit: 0.15 },
+  { id: 'colosse', nom: 'Colosse de givre', corps: 'golem', boss: 1, p: ['#d9f1ff', '#7fb1dd', '#3f6699', '#6ff0ff'], oeil: '#6ff0ff', don: ['vie', 0.35], att: 0.42, vit: 0.5, crit: 0.05 },
+  { id: 'garde', nom: 'Garde creux', corps: 'chevalier', p: ['#a7a9bd', '#686a85', '#3b3c55', '#a63a4a'], oeil: '#ff5d6c', don: ['vie', 0.12], att: 0.12, vit: 0.9, crit: 0.05 },
+  { id: 'veilleur', nom: 'Veilleur blême', corps: 'spectre', p: ['#e9d8ff', '#9d7fd0', '#56408a', '#ffd98a'], oeil: '#ffd98a', don: ['ombre', 0.1], att: 0.11, vit: 0.9, crit: 0.18 },
+  { id: 'rouge', nom: 'Le Chevalier rouge', corps: 'chevalier', boss: 1, p: ['#ff8a78', '#c22a3c', '#6a0f26', '#ffcf6b'], oeil: '#ffe07a', don: ['attaque', 0.25], att: 0.24, vit: 0.95, crit: 0.12 },
+  { id: 'scorie', nom: 'Golem de scorie', corps: 'golem', p: ['#8d7a78', '#574848', '#2f2529', '#ff8a2b'], oeil: '#ffb52b', don: ['vie', 0.15], att: 0.24, vit: 0.5, crit: 0.03 },
+  { id: 'cendre', nom: 'Démon de cendre', corps: 'demon', p: ['#e8785a', '#a83a34', '#5a1a26', '#ffcf5a'], oeil: '#ffe14d', don: ['attaque', 0.1], att: 0.13, vit: 1.0, crit: 0.1 },
+  { id: 'seigneur', nom: 'Seigneur du brasier', corps: 'demon', boss: 1, p: ['#ff9a4d', '#c8301f', '#5f0d1c', '#ffe27a'], oeil: '#fff2a0', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12 },
+  { id: 'vide', nom: 'Rôdeur du vide', corps: 'demon', p: ['#8f8cff', '#4b43b8', '#241d66', '#6ffff0'], oeil: '#6ffff0', don: ['ombre', 0.15], att: 0.11, vit: 1.3, crit: 0.15 },
+  { id: 'ver', nom: 'Jeune dragon', corps: 'dragon', p: ['#8fe0e8', '#3a8fae', '#1c4a6e', '#ffd36b'], oeil: '#ffe14d', don: ['attaque', 0.12], att: 0.22, vit: 0.7, crit: 0.08 },
+  { id: 'neant', nom: 'Dragon du néant', corps: 'dragon', boss: 1, p: ['#d58cff', '#6a2fb8', '#2c1060', '#ff7ae0'], oeil: '#ff9af0', don: ['ombre', 0.5], att: 0.45, vit: 0.65, crit: 0.15 },
 ];
+const EPIQUES = ['garde', 'veilleur', 'scorie', 'cendre', 'vide', 'ver'];
+for (const e of ESPECES) e.rar = e.boss ? 2 : EPIQUES.includes(e.id) ? 1 : 0;
 export const ESP = Object.fromEntries(ESPECES.map((e) => [e.id, e]));
 
 // Un monde = 5 portails. ciel : haut, bas. plans : du plus loin au plus près. sol : dessus, face.

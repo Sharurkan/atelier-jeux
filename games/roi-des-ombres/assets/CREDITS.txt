@@ -4,3 +4,5 @@ roi-corps.webp, roi-epee.webp
   Détourée et découpée en deux calques. Issue d'une capture d'écran (706 x 1022), pas du fichier d'origine.
 croc.webp
   Même modèle et même page, le 27/12/2026. Détourée, gueule et patte arrière retouchées. Issue d'une capture d'écran.
+tenues/0 à 6 (corps et épée)
+  Dérivées de l'illustration du roi ci-dessus par outils/tenues.mjs : pièces retirées, matières recolorées.

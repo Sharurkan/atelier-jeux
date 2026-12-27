@@ -1,10 +1,9 @@
 // Les monstres et leurs ombres. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
 // p : [clair, base, ombre, détail]. a : élan de l'attaque 0..1.
 import { enImage, dessineBoss } from './boss.js';
+import { FORMES_OMBRE, derriere, devant, fumee } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
 
-export const PAL_OMBRE = ['#5b3fa8', '#2a1c5c', '#150c34', '#a36bff'];
-export const OEIL_OMBRE = '#d9a8ff';
 
 function oeil(c, x, y, l, coul, h = l * 0.5) {
   dur(c, [x - l, y - h * 0.6, x + l * 0.9, y + h * 0.1, x + l * 0.5, y + h, x - l * 0.6, y + h * 0.7]);
@@ -487,18 +486,28 @@ const CORPS = {
   },
 };
 
-/** o : { t, a (attaque 0..1), ombre, echelle, blanc } */
+/** o : { t, a (attaque 0..1), ombre, forme (0..2, ombres), echelle } */
 export function dessineMonstre(c, e, o) {
   const k = (e.boss ? 1.5 : 1) * (o.echelle ?? 1);
+  const forme = o.ombre ? o.forme ?? 0 : 0;
+  const F = FORMES_OMBRE[forme];
   c.save();
   c.scale(k, k);
   if (o.ombre) {
-    halo(c, 0, -60, 100, '#7a3dff', 0.45);
-    flammes(c, o.t, 46, 120, '#7a4dff', 0.45, 6);
+    if (e.boss) {
+      halo(c, 0, -86, 150, F.aura, 0.42 + 0.06 * Math.sin(o.t * 2), 170);
+      flammes(c, o.t, 74, 190, F.aura, 0.4, 9);
+      fumee(c, o.t, 96, 0.95);
+    } else {
+      halo(c, 0, -60, 100, F.aura, 0.42);
+      flammes(c, o.t, 46, 120, F.aura, 0.4, 5);
+    }
+    derriere(c, e, o.t, forme);
   } else if (e.boss) halo(c, 0, -80, 150, e.oeil, 0.22);
   c.save();
   if (enImage(e.id)) dessineBoss(c, e.id, o);
-  else CORPS[e.corps](c, o.t, o.ombre ? PAL_OMBRE : e.p, o.ombre ? OEIL_OMBRE : e.oeil, o.a ?? 0);
+  else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
+  if (o.ombre) devant(c, e, o.t, forme);
   c.restore();
 }

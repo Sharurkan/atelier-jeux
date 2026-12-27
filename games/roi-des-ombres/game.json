@@ -1,6 +1,9 @@
 {
   "title": "Le Roi des ombres",
-  "description": "",
+  "description": "Ton héros se bat tout seul : rends-le plus fort, change de tenue et transforme les gardiens en ombres alliées.",
   "template": "2d",
-  "created": "2026-12-27"
+  "created": "2026-12-27",
+  "pour": [
+    "pipoute"
+  ]
 }

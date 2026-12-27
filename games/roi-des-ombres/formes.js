@@ -1,0 +1,115 @@
+// Skins des ombres : 0 Ombre, 1 Élite (cristaux bleus), 2 Général (or, couronne, cape de fumée).
+import { halo, dur, ligne } from './trait.js';
+
+// p : [clair, base, ombre, détail], comme dans monstres.js. rampe : même chose pour les illustrations (creux → lumières).
+export const FORMES_OMBRE = [
+  { aura: '#7a3dff', oeil: '#d9a8ff', p: ['#5b3fa8', '#2a1c5c', '#150c34', '#a36bff'], rampe: [[7, 4, 18], [30, 18, 66], [92, 58, 190], [214, 176, 255]] },
+  { aura: '#2f9dff', oeil: '#a8f0ff', p: ['#2c5fae', '#122250', '#080f2b', '#4fc8ff'], rampe: [[4, 6, 20], [14, 30, 78], [40, 118, 214], [178, 238, 255]] },
+  { aura: '#ffd21f', oeil: '#fffbe0', p: ['#7a6a2c', '#1b1630', '#0b0816', '#ffe14a'], rampe: [[8, 5, 14], [34, 26, 46], [196, 158, 30], [255, 246, 170]] },
+];
+
+// Repères par corps : t sommet de la tête [x, y, demi-largeur, inclinaison], d dos (cape), e pointes [x, y, angle, taille], v centre du torse.
+const REPERES = {
+  gobelin: { t: [-6, 122, 21, 0], d: [16, 78], e: [[24, 76, 0.7, 24], [30, 62, 1.1, 18], [-26, 78, -0.7, 16]], v: [0, 60, 20] },
+  loup: { t: [-46, 94, 15, -0.12], d: [6, 88], e: [[-8, 90, -0.1, 32], [14, 88, 0.2, 30], [36, 82, 0.5, 26]], v: [4, 60, 30] },
+  croc: { t: [-28, 104, 13, 0.1], d: [26, 100], e: [[8, 112, 0, 26], [26, 104, 0.3, 30], [48, 92, 0.6, 24]], v: [12, 66, 26] },
+  araignee: { t: [-18, 80, 17, 0], d: [40, 100], e: [[34, 98, -0.2, 28], [52, 100, 0.15, 32], [70, 92, 0.5, 26]], v: [52, 68, 24] },
+  spectre: { t: [0, 153, 24, 0], d: [22, 104], e: [[30, 108, 0.7, 28], [-30, 108, -0.7, 24], [36, 92, 1.1, 20]], v: [4, 62, 22] },
+  golem: { t: [-4, 154, 19, 0], d: [30, 112], e: [[46, 112, 0.35, 34], [62, 104, 0.7, 26], [-46, 112, -0.35, 28]], v: [0, 86, 34] },
+  chevalier: { t: [0, 166, 17, 0], d: [28, 128], e: [[36, 134, 0.4, 32], [44, 124, 0.8, 24], [-26, 130, -0.6, 20]], v: [4, 96, 22] },
+  demon: { t: [-6, 150, 16, 0], d: [24, 110], e: [[30, 112, 0.6, 28], [-26, 114, -0.6, 24], [36, 100, 1, 20]], v: [0, 84, 20] },
+  dragon: { t: [-32, 146, 17, -0.05], d: [22, 118], e: [[4, 116, -0.2, 30], [22, 108, 0.2, 32], [40, 98, 0.6, 26]], v: [6, 72, 28] },
+};
+const rep = (e) => REPERES[e.id === 'croc' ? 'croc' : e.corps];
+
+let fum;
+/** Fumée noire au sol. */
+export function fumee(c, t, l, alpha) {
+  if (!fum) {
+    fum = document.createElement('canvas');
+    fum.width = fum.height = 96;
+    const g = fum.getContext('2d');
+    const d = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+    d.addColorStop(0, '#07030fee');
+    d.addColorStop(0.5, '#0d0620a0');
+    d.addColorStop(1, '#0d062000');
+    g.fillStyle = d;
+    g.fillRect(0, 0, 96, 96);
+  }
+  const a = c.globalAlpha;
+  c.globalAlpha = a * alpha;
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * l * 0.4 + Math.sin(t * 0.9 + i * 2) * l * 0.12;
+    const r = l * (0.42 + 0.06 * Math.sin(t * 1.3 + i));
+    c.drawImage(fum, x - r, -r * 0.42, r * 2, r * 0.8);
+  }
+  c.globalAlpha = a;
+}
+
+function pointe(c, x, y, a, h, clair, sombre) {
+  c.save();
+  c.translate(x, -y);
+  c.rotate(a);
+  dur(c, [-h * 0.26, h * 0.2, 0, -h, h * 0.26, h * 0.2]);
+  c.fillStyle = sombre; c.fill();
+  c.lineWidth = 2; c.strokeStyle = '#05030c'; c.stroke();
+  dur(c, [-h * 0.13, h * 0.1, 0, -h * 0.86, h * 0.03, h * 0.12]);
+  c.fillStyle = clair; c.fill();
+  c.restore();
+}
+
+/** Derrière le corps : cape de fumée (Général), pointes. */
+export function derriere(c, e, t, forme) {
+  if (!forme) return;
+  const r = rep(e);
+  const [, , , det] = FORMES_OMBRE[forme].p;
+  if (forme === 2) {
+    const [x, y] = r.d;
+    const w = (k) => Math.sin(t * 2.3 + k) * 7;
+    const bas = Math.max(8, y * 0.12);
+    c.beginPath();
+    c.moveTo(x - 16, -y - 4);
+    c.quadraticCurveTo(x + 34, -y - 2 + w(0), x + 62 + w(1), -y * 0.62);
+    c.quadraticCurveTo(x + 74 + w(2), -y * 0.36, x + 92 + w(3), -bas);
+    c.lineTo(x + 70 + w(2), -bas - 16);
+    c.lineTo(x + 58 + w(4), -bas + 6);
+    c.lineTo(x + 40 + w(3), -bas - 14);
+    c.lineTo(x + 22 + w(5), -bas + 6);
+    c.lineTo(x - 6, -bas - 10);
+    c.closePath();
+    c.fillStyle = '#0b0612e6'; c.fill();
+    c.lineWidth = 2.4; c.strokeStyle = '#ffe14ab0'; c.stroke();
+  }
+  for (const [x, y, a, h] of r.e) pointe(c, x, y - 2, a, h * (forme === 2 ? 1.12 : 1), det, FORMES_OMBRE[forme].p[1]);
+}
+
+/** Devant le corps : veines lumineuses, couronne. */
+export function devant(c, e, t, forme) {
+  if (!forme) return;
+  const r = rep(e);
+  const F = FORMES_OMBRE[forme];
+  const [vx, vy, vr] = r.v;
+  const a = c.globalAlpha;
+  c.globalAlpha = a * (0.65 + 0.3 * Math.sin(t * 3.2));
+  for (let i = 0; i < 3; i++) {
+    const s = i - 1;
+    ligne(c, F.p[3], 2.4, vx + s * vr * 0.2, -vy + vr * 0.1, vx + s * vr * 0.65, -vy - vr * (0.35 - i * 0.1), vx + s * vr * 0.5 + 5, -vy - vr * 0.7, vx + s * vr, -vy - vr * 0.95);
+  }
+  c.globalAlpha = a;
+  halo(c, vx, -vy, vr * 1.3, F.aura, 0.5 + 0.2 * Math.sin(t * 3.2));
+  if (forme < 2) return;
+  const [x, y, l, inc] = r.t;
+  c.save();
+  c.translate(x, -y);
+  c.rotate(inc);
+  const h = l * 1.25;
+  dur(c, [-l, 4, -l * 1.15, -h * 0.75, -l * 0.55, -h * 0.35, 0, -h * 1.15, l * 0.55, -h * 0.35, l * 1.15, -h * 0.75, l, 4]);
+  c.fillStyle = '#ffe14a'; c.fill();
+  c.lineWidth = 2.4; c.strokeStyle = '#2a1405'; c.stroke();
+  dur(c, [-l * 0.95, 4, -l * 0.98, -h * 0.16, l * 0.98, -h * 0.16, l * 0.95, 4]);
+  c.fillStyle = '#b58a12'; c.fill();
+  dur(c, [0, -h * 0.72, l * 0.2, -h * 0.4, 0, -h * 0.1, -l * 0.2, -h * 0.4]);
+  c.fillStyle = '#ff3b4e'; c.fill();
+  halo(c, 0, -h * 0.4, l * 1.1, '#ffe88a', 0.5);
+  c.restore();
+}

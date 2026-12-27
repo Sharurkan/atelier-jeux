@@ -3,18 +3,19 @@ import { startGame, createCanvas2D, createUI, input, juice, fx2d, sfx, tone, rng
 import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
-import { creerPartie, court, ARME, TUNING as REGLES } from './logique.js';
-import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES } from './donnees.js';
+import { creerPartie, court, ARME, FORMES, TUNING as REGLES } from './logique.js';
+import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES } from './donnees.js';
 import { dessineArme } from './heros.js';
 import { dessineRoi, roiPret } from './roi.js';
 import { dessineMonstre } from './monstres.js';
-import { bossPrets } from './boss.js';
+import { FORMES_OMBRE } from './formes.js';
+import { bossPrets, milieu } from './boss.js';
 import { decor, dessineDecor, SOL, HAUT, melange } from './decor.js';
 import { halo, rond, ligne, dur, TAU } from './trait.js';
 
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 const TUNING = {
-  herosX: 168, herosEchelle: 1.2, ennemiX: 408, courseVitesse: 330,
+  herosX: 212, herosEchelle: 1.2, ennemiX: 432, courseVitesse: 330,
   cine: 0.8, // plan sur les yeux avant la technique
   tenue: 5, // durée de l'écran « nouvelle tenue »
   arme: 3.2, sauvegarde: 5,
@@ -42,16 +43,19 @@ input.bindPointer(view.canvas, view.toLocal);
 
 // ---------- Partie ----------
 const anim = {
-  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1], ennemi: -1, touche: 0, entree: 0,
+  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0,
   or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0,
 };
-const game = { mode: 'title', onglet: 0, arme: 'rouille', curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null };
+const game = { mode: 'title', onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, compteur: store.get('compteur') ?? true };
 const tranches = []; // coups de lame visibles
-const partie = creerPartie({ rng, emet, sauve: params.test ? null : store.get('partie') });
+// ?or=infini (serveur de dev seulement) : or sans limite, dans une copie de la partie. La vraie n'est jamais modifiée.
+const OR_INFINI = import.meta.env.DEV && params.get('or') === 'infini';
+const CLE = OR_INFINI ? 'partie-test' : 'partie';
+const partie = creerPartie({ rng, emet, sauve: params.test ? null : store.get(CLE) ?? store.get('partie') });
 const { S, R, M, A } = partie;
 game.arme = S.arme;
 
-const sauver = () => { if (!params.test && game.mode === 'play') { S.heure = Date.now(); store.set('partie', S); } };
+const sauver = () => { if (!params.test && game.mode === 'play') { S.heure = Date.now(); store.set(CLE, S); } };
 addEventListener('visibilitychange', () => {
   if (document.hidden) sauver();
   else if (game.mode === 'play' && S.heure) retour();
@@ -96,8 +100,8 @@ const EMET = {
       return;
     }
     if (ombre !== undefined) {
-      tranche(x, y, '#b98aff', fxRng.range(-0.6, 0.6), 0.6);
-      fx2d.text(x, y - 14, court(n), { color: '#d3b4ff', size: 18 });
+      tranche(x, y, '#b98aff', fxRng.range(-0.6, 0.6), crit ? 0.9 : 0.6);
+      fx2d.text(x, y - 14, crit ? `${court(n)} !` : court(n), { color: crit ? '#ff9af0' : '#d3b4ff', size: crit ? 23 : 17 });
       return;
     }
     if (tape) {
@@ -148,12 +152,39 @@ const EMET = {
   etoile(id) { fx2d.text(270, 420, `${ARME[id].nom} : +1 étoile`, { color: COUL_RANG[ARME[id].rang], size: 22, life: 1.6, rise: 30 }); sfx.coin(); },
   tenue(i) { game.tenue = { i, t: 0 }; },
   choix() { tone({ type: 'sine', freq: 140, to: 210, dur: 0.9, vol: 0.25 }); },
-  leve({ id, et }) {
+  ombreNiveau({ id, niv }) {
+    const i = S.equipe.indexOf(id);
+    if (i < 0) return;
+    const { x, y } = places[i];
+    fx2d.text(x, SOL + y - (ESP[id].boss ? 190 : 100), `Niv. ${niv}`, { color: '#c59aff', size: 17, life: 1.1, rise: 26 });
+    fx2d.burst({ x, y: SOL + y - 30, count: 10, colors: ['#c59aff', '#ffffff'], speed: [40, 160], life: [0.3, 0.7] });
+  },
+  evolue({ id, forme }) {
+    const c = AURA[forme];
+    annonce(ESP[id].nom, `ÉVOLUTION : ${FORMES[forme].toUpperCase()}`, c, 2.4);
+    juice.shake(0.7);
+    juice.flash(c, 0.35, 0.5);
+    const i = S.equipe.indexOf(id);
+    const x = i < 0 ? TUNING.herosX : places[i].x;
+    const y = i < 0 ? -60 : places[i].y - (ESP[id].boss ? 70 : 20);
+    fx2d.burst({ x, y: SOL + y - 30, count: 70, colors: [c, '#ffffff', '#7a3dff'], speed: [60, 420], life: [0.5, 1.3], size: [2, 7] });
+    sfx.powerup();
+    tone({ type: 'sawtooth', freq: 80, to: 320, dur: 0.9, vol: 0.2 });
+  },
+  nourrit({ id, n }) {
+    anim.mort = null;
+    fx2d.text(270, 330, `${ESP[id].nom} : +${court(n)} XP`, { color: '#c59aff', size: 26, life: 1.6, rise: 34 });
+    fx2d.burst({ x: ex(), y: SOL - 50, count: 50, colors: ['#7a3dff', '#c59aff', '#ffffff'], speed: [60, 340], life: [0.5, 1.1] });
+    juice.flash('#7a3dff', 0.25, 0.35);
+    sfx.powerup();
+  },
+  leve({ id }) {
     anim.leve = { id, t: 0 };
     anim.mort = null;
+    game.ombre = id;
     juice.shake(0.8);
     juice.flash('#7a3dff', 0.4, 0.6);
-    annonce(et > 1 ? `${ESP[id].nom} ${'★'.repeat(Math.min(et, 5))}` : ESP[id].nom, et > 1 ? 'OMBRE RENFORCÉE' : 'NOUVELLE OMBRE', '#c59aff', 2.2);
+    annonce(ESP[id].nom, 'NOUVELLE OMBRE', '#c59aff', 2.2);
     fx2d.burst({ x: ex(), y: SOL - 30, count: 80, colors: ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.4], size: [2, 7] });
     sfx.powerup();
     tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.22 });
@@ -187,21 +218,46 @@ function emet(k, d) { EMET[k]?.(d); }
 const ONGLETS = ['Héros', 'Armes', 'Ombres', 'Tenues'];
 const LIGNES = [['force', 'Force', 'Attaque'], ['vita', 'Vitalité', 'Vie'], ['agi', 'Agilité', 'Coups par seconde'], ['crit', 'Instinct', 'Coup critique']];
 let boutons = [];
+function ouvreStats(v) { game.stats = v; document.body.classList.toggle('fiche', v); } // la fiche couvre l'icône maison
+// Ombres rangées par rareté : une ligne chacune, les légendaires en premier et en plus grand.
+const RANGEES = [2, 1, 0].map((n, i) => ({ y: [648, 700, 741][i], h: [50, 39, 39][i], liste: ESPECES.filter((e) => e.rar === n) }));
+// Compteur de dégâts : relu 4 fois par seconde pour rester lisible.
+const compteur = { t: 0, total: 0, max: 1, n: 1, lignes: Array.from({ length: 7 }, () => ({ id: null, v: 0 })) };
+function majCompteur(dt) {
+  compteur.t -= dt;
+  if (compteur.t > 0) return;
+  compteur.t = 0.25;
+  const l = compteur.lignes;
+  compteur.n = 1 + S.equipe.length;
+  l[0].id = null;
+  l[0].v = M.mesure();
+  for (let i = 1; i < l.length; i++) { l[i].id = S.equipe[i - 1] ?? null; l[i].v = l[i].id ? M.mesure(l[i].id) : -1; }
+  l.sort((a, z) => z.v - a.v);
+  compteur.max = Math.max(1, l[0].v);
+  compteur.total = 0;
+  for (let i = 0; i < compteur.n; i++) compteur.total += l[i].v;
+}
 function b(id, x, y, w, h, agir, plus) { boutons.push({ id, x, y, w, h, agir, ...plus }); }
 
 const lanceTech = () => { if (R.charge >= 1 && R.phase === 'combat' && !anim.cine) { anim.cine = TUNING.cine; tone({ type: 'sawtooth', freq: 200, to: 900, dur: 0.6, vol: 0.16 }); sfx.powerup(); } else emet('refus'); };
+
+// Ombre montrée dans la fiche : la dernière touchée, sinon la première de l'équipe.
+const ombreVue = () => (game.ombre && S.ombres[game.ombre] ? game.ombre : S.equipe[0] ?? Object.keys(S.ombres)[0]);
 
 function listeBoutons() {
   boutons = [];
   if (game.absent) return b('ok', 150, 600, 240, 64, () => { game.absent = null; sfx.coin(); }, { genre: 'plein', texte: 'Continuer' });
   if (game.tenue) return b('ok', 0, 0, W, H, () => { if (game.tenue.t > 0.8) game.tenue = null; }, { genre: 'rien' });
+  if (game.stats) return b('ok', 0, 0, W, H, () => { ouvreStats(false); sfx.click(); }, { genre: 'rien' });
   if (R.choix) {
     const a = R.choix;
-    b('leve', 24, 676, 240, 176, A.leve, { genre: 'leve', a });
+    b('leve', 24, 676, 240, 176, S.ombres[a.id] ? A.nourrit : A.leve, { genre: 'leve', a });
     b('absorbe', 276, 676, 240, 176, A.absorbe, { genre: 'absorbe', a });
     b('range', 150, 872, 240, 50, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
     return;
   }
+  b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
+  b('compteur', 372, 136, 160, 34, () => { game.compteur = !game.compteur; store.set('compteur', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });
   if (!R.bossOk) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
   for (let i = 0; i < 4; i++) b(`o${i}`, 8 + i * 131, 894, 131, 58, () => { game.onglet = i; sfx.click(); }, { genre: 'onglet', i });
@@ -212,8 +268,10 @@ function listeBoutons() {
     b('forge', 372, 824, 152, 52, () => A.forge(game.arme), { genre: 'cout', cout: M.coutArme(game.arme), repete: true });
     if (S.arme !== game.arme) b('equipe', 212, 824, 152, 52, () => A.equipe(game.arme), { genre: 'plein', texte: 'Équiper' });
   } else if (game.onglet === 2) {
-    ESPECES.forEach((e, i) => b(e.id, 14 + (i % 6) * 86, 652 + Math.floor(i / 6) * 78, 82, 74, () => (S.ombres[e.id] ? A.ombre(e.id) : emet('refus')), { genre: 'ombre', e }));
-    if (S.ames.length) b('ames', 330, 616, 194, 32, () => A.sort(0), { genre: 'plein', texte: `Âmes à lever : ${S.ames.length}`, taille: 16 });
+    for (const l of RANGEES) l.liste.forEach((e, i) => b(e.id, 14 + i * 85.8, l.y, 83, l.h, () => { if (!S.ombres[e.id]) return emet('refus'); game.ombre = e.id; sfx.click(); }, { genre: 'ombre', e }));
+    const id = ombreVue();
+    if (id) b('sort', 388, 832, 126, 44, () => A.ombre(id), { genre: 'plein', texte: S.equipe.includes(id) ? 'Ranger' : 'Sortir', coul: S.equipe.includes(id) ? PAL.muted : PAL.primary });
+    if (S.ames.length) b('ames', 330, 616, 194, 32, () => A.sort(0), { genre: 'plein', texte: `Âmes en attente : ${S.ames.length}`, taille: 16 });
   } else TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => A.habille(i), { genre: 'tenue', i }));
 }
 
@@ -255,7 +313,7 @@ function commandes(dt) {
     sfx.click();
   }
   if (input.pressed('action')) {
-    if (game.absent || game.tenue) boutons[0].agir();
+    if (game.absent || game.tenue || game.stats) boutons[0].agir();
     else if (c && game.clavier) c.agir();
     else if (R.choix) { game.clavier = true; game.curseur = 'leve'; } else A.tape();
   }
@@ -286,14 +344,16 @@ function update(dt) {
     return;
   }
   partie.maj(dt);
+  majCompteur(dt);
   if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
-  for (let i = 0; i < 3; i++) if (anim.ombres[i] >= 0) { anim.ombres[i] += dt / 0.45; if (anim.ombres[i] >= 1) anim.ombres[i] = -1; }
+  for (let i = 0; i < anim.ombres.length; i++) if (anim.ombres[i] >= 0) { anim.ombres[i] += dt / 0.45; if (anim.ombres[i] >= 1) anim.ombres[i] = -1; }
   if (anim.ennemi >= 0) { anim.ennemi += dt / 0.4; if (anim.ennemi >= 1) anim.ennemi = -1; }
   if (R.phase === 'marche') anim.defile += dt * TUNING.courseVitesse;
   anim.touche = damp(anim.touche, 0, 14, dt);
   anim.blesse = damp(anim.blesse, 0, 8, dt);
   anim.entree = damp(anim.entree, 0, 9, dt);
   anim.repli = damp(anim.repli, R.phase === 'repli' ? 1 : 0, 5, dt);
+  if (OR_INFINI) S.or = 1e300;
   anim.or = damp(anim.or, S.or, 10, dt);
   if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
   if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > 0.4) anim.mort = null; }
@@ -371,18 +431,18 @@ const vueArme = (a, ok, w = 60, h = 62) => vue(`a${a.id}${ok}${w}`, w, h, (g) =>
   g.setTransform(2, 0, 0, 2, 0, 0);
   if (!ok) silhouette(g, w, h, melange(PAL.muted, PAL.fg, 0.14));
 });
-const vueOmbre = (e, etat) => vue(`o${e.id}${etat}`, 82, 74, (g) => {
-  g.translate(38, 66);
+const vueOmbre = (e, etat, forme = 0) => vue(`o${e.id}${etat}${forme}`, 82, 74, (g) => {
+  g.translate(41, 68);
   const k = { dragon: 0.38, araignee: 0.42, loup: 0.42 }[e.corps] ?? 0.4;
   g.scale(-k, k);
-  dessineMonstre(g, e, { t: 1, ombre: etat, echelle: 1 / (e.boss ? 1.5 : 1) });
+  dessineMonstre(g, e, { t: 1, ombre: etat, forme, echelle: 1 / (e.boss ? 1.5 : 1) });
   g.setTransform(2, 0, 0, 2, 0, 0);
   if (!etat) silhouette(g, 82, 74, melange(PAL.muted, PAL.fg, 0.14));
 });
 const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {
   g.translate(60, 178);
   g.scale(0.72, 0.72);
-  dessineRoi(g, { t: 1.2, k: -1, aura: COUL_RANG[i] });
+  dessineRoi(g, { tenue: i, t: 1.2, k: -1, aura: i > 1 ? COUL_RANG[i] : null });
   g.setTransform(2, 0, 0, 2, 0, 0);
   if (!ok) silhouette(g, 125, 104, melange(PAL.muted, PAL.fg, 0.14));
 });
@@ -413,7 +473,41 @@ function dessineTranche(s) {
   ctx.restore();
 }
 
-const PLACES = [[142, -34, 0.56], [38, -8, 0.6], [92, 48, 0.6]];
+// Places des ombres [x, y] : les boss derrière le héros, les petites devant eux.
+const PLACES_BOSS = [[74, -8], [150, -92], [40, -116], [318, -104], [112, -186], [306, -178]];
+const PLACES_PETITES = [[[142, 18], [42, 6], [116, -84], [30, -98], [120, -176], [38, -192]], [[122, 18], [34, 16], [300, 18], [90, -44], [16, -52], [326, -60]]];
+const RETRAIT = [1, 1, 0.94, 0.86, 0.8, 0.74]; // plusieurs boss : un peu plus petits pour tous les voir
+// Échelle pour une petite ombre et pour un boss : un boss en impose, environ deux fois plus grand.
+const TAILLE = { gobelin: [0.78, 1.6], loup: [0.74, 1.3], araignee: [0.68, 1.22], spectre: [0.66, 1.35], golem: [0.62, 1.28], chevalier: [0.58, 1.16], demon: [0.58, 1.16], dragon: [0.5, 0.98] };
+const AURA = FORMES_OMBRE.map((f) => f.aura);
+const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1 }));
+function placer() {
+  let nb = 0;
+  for (const id of S.equipe) if (ESP[id].boss) nb++;
+  let b = 0;
+  let p = 0;
+  for (let i = 0; i < S.equipe.length; i++) {
+    const e = ESP[S.equipe[i]];
+    const q = e.boss ? PLACES_BOSS[b++] : PLACES_PETITES[nb ? 1 : 0][p++];
+    places[i].x = q[0];
+    places[i].y = q[1];
+    places[i].k = TAILLE[e.corps][e.boss ? 1 : 0] * (e.boss ? RETRAIT[nb - 1] : 1) * (1 + M.forme(e.id) * 0.07);
+  }
+}
+function dessineOmbre(i) {
+  const e = ESP[S.equipe[i]];
+  const { x, y, k } = places[i];
+  const at = anim.ombres[i];
+  const el = at >= 0 ? Math.sin(at * Math.PI) : 0;
+  const marche = R.phase === 'marche' ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * -8 : y < -20 ? Math.sin(anim.t * 1.7 + i) * 4 : 0;
+  const cible = ex() - (e.boss ? 150 : 80); // un boss frappe de loin, il a de l'allonge
+  ctx.save();
+  ctx.translate(x + el * (cible - x) * (x > cible ? 0.3 : 1), SOL + y * (1 - el * 0.6) + marche - el * 24);
+  ctx.scale(-k, k);
+  ctx.translate(-milieu(e.id), 0);
+  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: at >= 0 ? at : 0, ombre: true, forme: M.forme(e.id), echelle: 1 / (e.boss ? 1.5 : 1) });
+  ctx.restore();
+}
 function scene() {
   const o = juice.offset;
   ctx.save();
@@ -433,18 +527,9 @@ function scene() {
   }
   const mort = anim.mort;
   // Ombres du joueur
-  for (let i = 0; i < S.equipe.length; i++) {
-    const e = ESP[S.equipe[i]];
-    const [x, y, k] = PLACES[i];
-    const at = anim.ombres[i];
-    const el = at >= 0 ? Math.sin(at * Math.PI) : 0;
-    const marche = R.phase === 'marche' ? Math.abs(Math.sin(anim.t * 11 + i)) * -8 : 0;
-    ctx.save();
-    ctx.translate(x + el * 170, SOL + y * 0.6 - 4 + marche - el * 24);
-    ctx.scale(-k, k);
-    dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: at >= 0 ? at : 0, ombre: true, echelle: (e.boss ? 0.8 : 1) * (e.corps === 'dragon' ? 0.8 : 1) });
-    ctx.restore();
-  }
+  placer();
+  for (let i = S.equipe.length - 1; i >= 0; i--) if (ESP[S.equipe[i]].boss) dessineOmbre(i);
+  for (let i = S.equipe.length - 1; i >= 0; i--) if (!ESP[S.equipe[i]].boss) dessineOmbre(i);
   // Ennemi, dépouille ou ombre qui se lève
   if (R.ennemi && R.phase !== 'marche') {
     const e = R.ennemi;
@@ -493,7 +578,7 @@ function scene() {
   const coup = anim.coup;
   if (coup > 0) ctx.translate(Math.sin(Math.min(1, coup * 1.5) * Math.PI) * 46, 0);
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
-  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: COUL_RANG[S.tenue] });
+  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue });
   ctx.restore();
   for (const s of tranches) dessineTranche(s);
   fx2d.draw(ctx);
@@ -520,8 +605,9 @@ function haut() {
   ctx.save();
   ctx.translate(W - 16, 28);
   ctx.scale(anim.orPop.s, anim.orPop.s);
-  txt(court(anim.or), 0, 0, 26, '#ffd36b', 'right', 900);
-  const l = ctx.measureText(court(anim.or)).width;
+  const montant = OR_INFINI ? 'Infini' : court(anim.or);
+  txt(montant, 0, 0, 26, '#ffd36b', 'right', 900);
+  const l = ctx.measureText(montant).width;
   rond(ctx, -l - 15, -1, 9); ctx.fillStyle = '#ffc03a'; ctx.fill();
   rond(ctx, -l - 15, -1, 5.5); ctx.fillStyle = '#fff0b8'; ctx.fill();
   ctx.restore();
@@ -575,8 +661,10 @@ function annonces() {
 }
 
 // ---------- Dessin : panneau du bas ----------
+const NOM_COURT = { gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Démon', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
 const pct = (x) => `${Math.round(x * 100)} %`;
 const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Ombres' };
+const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); return n ? `Évolue au niveau ${n}` : 'Forme ultime'; };
 function valeur(k) {
   return k === 'force' ? court(M.attaque()) : k === 'vita' ? court(M.vieMax()) : k === 'agi' ? M.cadence().toFixed(2).replace('.', ',') : pct(M.crit());
 }
@@ -587,6 +675,25 @@ function bouton(q) {
     const c = q.coul ?? PAL.primary;
     cadre(x, y, w, h, q.genre === 'plein' ? c : null, q.genre === 'fin' ? DOUX : null, 10);
     txt(q.texte, x + w / 2, y + h / 2 + 1, q.taille ?? 20, q.genre === 'fin' ? PAL.fg : '#ffffff', 'center', 800);
+  } else if (q.genre === 'contour') {
+    cadre(x, y, w, h, '#0b0814c0', '#ffffff70', 8);
+    txt(q.texte, x + w / 2, y + h / 2 + 1, 17, '#ffffff', 'center', 800);
+  } else if (q.genre === 'compteur') {
+    const n = game.compteur ? compteur.n : 0;
+    cadre(x, y, w, h + n * 19 + (n ? 5 : 0), '#0b0814a8', '#ffffff40', 8, 1.2);
+    txt('Dégâts/s', x + 10, y + h / 2 + 1, 14, '#ffffffc0', 'left', 700);
+    txt(court(compteur.total), x + w - 24, y + h / 2 + 1, 21, '#ffd84d', 'right', 900);
+    const f = game.compteur ? -4 : 4;
+    dur(ctx, [x + w - 18, y + 17 - f / 2, x + w - 8, y + 17 - f / 2, x + w - 13, y + 17 + f]);
+    ctx.fillStyle = '#ffffffa0'; ctx.fill();
+    for (let i = 0; i < n; i++) {
+      const l = compteur.lignes[i];
+      const yy = y + h + i * 19;
+      ctx.fillStyle = l.id ? `${RARETES[ESP[l.id].rar].coul}90` : '#e8455aa0';
+      ctx.fillRect(x + 5, yy, Math.max(2, (w - 10) * (l.v / compteur.max)), 17);
+      txt(court(l.v), x + w - 9, yy + 9, 14, '#ffffff', 'right', 800);
+      txt(l.id ? NOM_COURT[l.id] : 'Toi', x + 10, yy + 9, 14, '#ffffff', 'left', l.id ? 600 : 900);
+    }
   } else if (q.genre === 'cout') {
     const ok = S.or >= q.cout && !q.max;
     cadre(x, y, w, h, ok ? PAL.secondary : CARTE, ok ? null : PAL.muted, 10);
@@ -620,11 +727,32 @@ function bouton(q) {
     ctx.drawImage(vueArme(a, !!w0), x, y, w, h);
     if (S.arme === a.id) { rond(ctx, x + w - 9, y + 9, 5); ctx.fillStyle = PAL.accent; ctx.fill(); }
   } else if (q.genre === 'ombre') {
-    const o = S.ombres[q.e.id];
-    const on = S.equipe.includes(q.e.id);
-    cadre(x, y, w, h, CARTE, on ? PAL.accent : o ? PAL.primary : PAL.muted, 8, on ? 2.8 : 1.4);
-    ctx.drawImage(vueOmbre(q.e, !!o), x, y, w, h);
-    if (o) txt(`★${o.et}`, x + w - 6, y + 12, 15, PAL.secondary, 'right', 900);
+    const e = q.e;
+    const o = S.ombres[e.id];
+    const c = RARETES[e.rar].coul;
+    const leg = e.rar === 2;
+    const f = o ? M.forme(e.id) : 0;
+    if (leg && o) halo(ctx, x + w / 2, y + h / 2, 62, c, 0.28 + 0.1 * Math.sin(anim.t * 2.4 + x), 34);
+    cadre(x, y, w, h, o ? (f === 2 ? '#39407c' : leg ? '#241d4a' : melange(c, '#0b0814', 0.8)) : CARTE, o ? c : melange(c, PAL.bg, 0.68), 8, leg ? 3 : 1.8);
+    ctx.save();
+    cadre(x, y, w, h, null, null, 8);
+    ctx.clip();
+    const k = leg ? 0.78 : 0.62;
+    ctx.drawImage(vueOmbre(e, !!o, f), x + (o ? 26 : 41) - 41 * k, y - 1, 82 * k, 74 * k);
+    ctx.restore();
+    if (leg && o) { // coins pleins
+      dur(ctx, [x + w - 15, y - 1.5, x + w + 1.5, y - 1.5, x + w + 1.5, y + 15]); ctx.fillStyle = c; ctx.fill();
+      dur(ctx, [x - 1.5, y + h - 15, x - 1.5, y + h + 1.5, x + 15, y + h + 1.5]); ctx.fill();
+    }
+    if (o) {
+      txt(String(o.niv), x + w - (leg ? 14 : 8), y + h / 2 - 2, leg ? 21 : 18, '#ffffff', 'right', 900);
+      jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[f]);
+      if (S.equipe.includes(e.id)) { // sortie : pastille cochée
+        rond(ctx, x + 10, y + 10, 8); ctx.fillStyle = PAL.accent; ctx.fill();
+        ligne(ctx, '#06222b', 2.4, x + 6.5, y + 10, x + 9.2, y + 13, x + 14, y + 7);
+      }
+    }
+    if (ombreVue() === e.id) cadre(x - 2, y - 2, w + 4, h + 4, null, '#ffffff', 9, 2.4);
   } else if (q.genre === 'tenue') {
     const ok = S.tenues.includes(q.i);
     const on = S.tenue === q.i;
@@ -636,13 +764,25 @@ function bouton(q) {
     txt(ok ? TENUES[q.i].bonus : 'à trouver', x + w / 2, y + 117, 13, ok ? melange(COUL_RANG[q.i], PAL.fg, 0.1) : DOUX, 'center', 600);
   } else if (q.genre === 'leve' || q.genre === 'absorbe') {
     const l = q.genre === 'leve';
-    const c = l ? '#7a3dff' : melange(PAL.accent, '#0b2a40', 0.35);
+    const c = l ? (S.ombres[q.a.id] ? '#c9781a' : '#7a3dff') : melange(PAL.accent, '#0b2a40', 0.35); // or : nourrir, violet : capturer
     halo(ctx, x + w / 2, y + h / 2, 170, c, 0.4);
     cadre(x, y, w, h, melange(c, '#0b0814', 0.35), melange(c, '#ffffff', 0.45), 16, 2.4);
     if (l) {
+      const o = S.ombres[q.a.id];
+      if (o) {
+        const gain = M.xpRepas(q.a);
+        const apres = M.niveauApres(q.a.id, gain);
+        txt('Nourrir la tienne', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
+        txt(`+${court(gain)} XP, sans risque`, x + w / 2, y + 60, 18, '#ffe2ad', 'center', 800);
+        txt(apres > o.niv ? `Niv. ${o.niv} → ${apres}` : `Niv. ${o.niv}`, x + w / 2, y + 94, 26, '#ffffff', 'center', 900);
+        jauge(x + 30, y + 116, w - 60, 8, apres > o.niv ? 1 : (o.xp + gain) / M.xpOmbreMax(o.niv), '#ffe2ad', '#ffffff30');
+        jauge(x + 30, y + 116, w - 60, 8, o.xp / M.xpOmbreMax(o.niv), PAL.secondary, '#00000000');
+        txt(M.forme(q.a.id, apres) > M.forme(q.a.id) ? `Évolue en ${FORMES[M.forme(q.a.id, apres)]} !` : evolution(apres), x + w / 2, y + 146, 16, '#ffffffd0', 'center', 600);
+        return;
+      }
       txt('En faire une ombre', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
       txt(`${pct(M.chance(q.a))} de chance`, x + w / 2, y + 62, 20, '#d9c2ff', 'center', 800);
-      txt(S.ombres[q.a.id] ? `Déjà à toi : +1 étoile` : 'Elle combat avec toi', x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
+      txt('Elle combat avec toi', x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
       const [k, v] = ESP[q.a.id].don;
       txt(`${DONS[k]} +${pct(v)} dans l’équipe`, x + w / 2, y + 112, 16, '#ffffffd0', 'center', 600);
       for (let i = 0; i < REGLES.essais; i++) { const cx = x + w / 2 - 28 + i * 28; dur(ctx, [cx, y + 136, cx + 9, y + 147, cx, y + 158, cx - 9, y + 147]); ctx.fillStyle = i < q.a.essais ? '#d9a8ff' : '#ffffff30'; ctx.fill(); }
@@ -661,9 +801,10 @@ function panneau() {
   ctx.fillStyle = PAL.primary;
   ctx.fillRect(0, HAUT - 11, W, 2.5);
   if (R.choix) {
-    txt('Une âme reste sur le champ de bataille', W / 2, 584, 17, DOUX, 'center', 600);
+    const deja = !!S.ombres[R.choix.id];
+    txt(deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, deja ? PAL.secondary : '#c59aff', 'center', 800);
     txt(ESP[R.choix.id].nom, W / 2, 616, 34, PAL.fg, 'center', 900);
-    txt('Que fais-tu de son pouvoir ?', W / 2, 648, 18, DOUX, 'center', 600);
+    txt(deja ? 'Que fais-tu de cette âme en plus ?' : 'Que fais-tu de son pouvoir ?', W / 2, 648, 18, DOUX, 'center', 600);
   } else {
     jauge(16, 572, 352, 14, R.vie / M.vieMax(), R.vie / M.vieMax() < 0.3 ? PAL.danger : '#46d08a', PAL.muted);
     txt(`${court(R.vie)} / ${court(M.vieMax())}`, 22, 600, 16, DOUX, 'left', 700);
@@ -681,7 +822,24 @@ function panneau() {
       txt(`Forge ${w.niv}`, 30, 860, 17, DOUX, 'left', 600);
     } else if (game.onglet === 2) {
       txt(`Équipe ${S.equipe.length} / ${M.places()}`, 16, 634, 20, PAL.fg, 'left', 900);
-      if (M.places() < 3 && !S.ames.length) txt(`Place suivante : portail ${REGLES.places[M.places()]}`, W - 16, 634, 16, DOUX, 'right', 600);
+      if (M.places() < REGLES.places.length && !S.ames.length) txt(`Place suivante : niveau ${REGLES.places[M.places()]} du héros`, W - 16, 634, 16, DOUX, 'right', 600);
+      const id = ombreVue();
+      cadre(14, 780, 512, 104, CARTE, id ? RARETES[ESP[id].rar].coul : PAL.muted, 12, 2.2);
+      if (!id) txt('Bats un gardien pour lever ta première ombre', W / 2, 832, 18, DOUX, 'center', 600);
+      else {
+        const e = ESP[id];
+        const o = S.ombres[id];
+        const f = M.forme(id);
+        txt(e.nom, 28, 800, 22, PAL.fg, 'left', 900);
+        txt(`${FORMES[f]} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[f], PAL.fg, 0.35), 'right', 800);
+        txt(RARETES[e.rar].nom, 28, 819, 15, melange(RARETES[e.rar].coul, '#ffffff', 0.2), 'left', 800);
+        jauge(112, 815, 260, 6, o.xp / M.xpOmbreMax(o.niv), AURA[f], PAL.muted);
+        txt(evolution(o.niv), 512, 818, 14, DOUX, 'right', 600);
+        [['Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
+          txt(n, 28 + i * 90, 841, 14, i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
+          txt(v, 28 + i * 90, 864, 20, i === 3 ? PAL.secondary : PAL.fg, 'left', 900);
+        });
+      }
     }
   }
   for (const q of boutons) {
@@ -736,7 +894,7 @@ function planYeux() {
   ctx.translate(W / 2 - 60 + k * 36, y + 4);
   ctx.scale(5, 5);
   ctx.translate(-14, 205);
-  dessineRoi(ctx, { t: 1.1, k: -1, lueur: 0.3 });
+  dessineRoi(ctx, { tenue: S.tenue, t: 1.1, k: -1, fin: true, lueur: 0.3 });
   ctx.restore();
   ligne(ctx, '#ffffff', 5, 0, y - h + 26, W, y - h - 26);
   ligne(ctx, '#ffffff', 5, 0, y + h + 26, W, y + h - 26);
@@ -759,7 +917,7 @@ function ecranTenue() {
   rond(ctx, 0, 0, 90, 12);
   ctx.fillStyle = '#00000060';
   ctx.fill();
-  dessineRoi(ctx, { t: anim.t + t, k: -1, aura: c });
+  dessineRoi(ctx, { tenue: i, t: anim.t + t, k: -1, fin: true, aura: c });
   ctx.restore();
   if (t < 0.35) { ctx.fillStyle = `rgba(255,255,255,${1 - t / 0.35})`; ctx.fillRect(0, 0, W, H); }
   txt(`NOUVELLE TENUE · RANG ${RANGS[i]}`, W / 2, 84, 20, c, 'center', 800);
@@ -767,6 +925,42 @@ function ecranTenue() {
   cadre(120, 780, 300, 56, '#0b0814c0', c, 12, 2);
   txt(T.bonus, W / 2, 809, 25, '#ffffff', 'center', 900);
   if (t > 0.8) txt('Touche pour continuer', W / 2, 888, 18, `rgba(255,255,255,${0.55 + 0.35 * Math.sin(t * 4)})`, 'center', 600);
+}
+
+// Fiche complète du héros : le total de chaque stat, et d'où il vient.
+const detail = (k) => M.sources(k).filter(([, v, g]) => (g === 'x' ? v > 1 : v > 0.0005)).map(([n, v, g]) => (g === 'x' ? `${n} ×${v < 100 ? v.toFixed(1).replace('.', ',') : court(v)}` : `${n} +${pct(v)}`)).join('   ') || 'Aucun bonus pour l’instant';
+function ecranStats() {
+  ctx.fillStyle = '#0b0814e0';
+  ctx.fillRect(0, 0, W, H);
+  const c = COUL_RANG[S.tenue];
+  cadre(20, 60, 500, 840, PAL.bg, c, 18, 2.6);
+  txt('Mes stats', 44, 98, 34, PAL.fg, 'left', 900);
+  txt(`Niveau ${S.niv}`, 496, 98, 24, PAL.accent, 'right', 900);
+  txt(`Tenue : ${TENUES[S.tenue].nom}`, 44, 134, 18, c, 'left', 800);
+  txt(TENUES[S.tenue].bonus, 496, 134, 18, c, 'right', 800);
+  const ombres = S.equipe.reduce((s, id) => s + M.dpsOmbre(id), 0);
+  [
+    ['Attaque', court(M.attaque()), detail('attaque')],
+    ['Vie', court(M.vieMax()), detail('vie')],
+    ['Coups par seconde', M.cadence().toFixed(2).replace('.', ','), detail('vitesse')],
+    ['Chance de critique', pct(M.crit()), detail('crit')],
+    ['Dégâts d’un critique', `×${String(REGLES.critDegats).replace('.', ',')}`, `soit ${court(M.attaque() * REGLES.critDegats)} par coup critique`],
+    ['Technique', court(M.attaque() * REGLES.technique), `${REGLES.technique} fois ton attaque, en un seul coup`],
+    ['Dégâts des ombres', `×${M.multOmbre().toFixed(2).replace('.', ',')}`, detail('ombre')],
+    ['Or gagné', `×${M.multOr().toFixed(2).replace('.', ',')}`, detail('or')],
+    ['Dégâts/s en moyenne', court(M.dpsHeros() + ombres), `Toi ${court(M.dpsHeros())}   Ombres ${court(ombres)}`],
+  ].forEach(([n, v, d], i) => {
+    const y = 158 + i * 75;
+    const fin = i === 8;
+    cadre(36, y, 468, 69, CARTE, fin ? PAL.secondary : null, 10);
+    txt(n, 52, y + 24, 21, PAL.fg, 'left', 800);
+    txt(v, 488, y + 25, 27, i === 3 || fin ? PAL.secondary : PAL.fg, 'right', 900);
+    ctx.font = `600 15px ${FONTE}`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = DOUX;
+    ctx.fillText(d, 52, y + 51, 436);
+  });
+  txt('Touche pour fermer', W / 2, 866, 18, DOUX, 'center', 600);
 }
 
 function ecranAbsence() {
@@ -797,7 +991,7 @@ function ecranTitre() {
   ctx.save();
   ctx.translate(W / 2 - 6, 640);
   ctx.scale(1.55, 1.55);
-  dessineRoi(ctx, { t: anim.t, k: -1, aura: '#ff4f5e' });
+  dessineRoi(ctx, { t: anim.t, k: -1, fin: true, aura: '#ff4f5e' });
   ctx.restore();
   const g = vue('titre', W, 330, (q) => { const d = q.createLinearGradient(0, 0, 0, 330); d.addColorStop(0, `${PAL.bg}00`); d.addColorStop(0.35, PAL.bg); q.fillStyle = d; q.fillRect(0, 0, W, 330); });
   ctx.drawImage(g, 0, 570, W, 390);
@@ -814,6 +1008,7 @@ function render() {
   panneau();
   if (game.tenue) ecranTenue();
   else if (game.absent) ecranAbsence();
+  else if (game.stats) ecranStats();
 }
 
 // ---------- Lancement ----------
@@ -824,7 +1019,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), onglet: game.onglet, curseur: game.curseur, force: S.force,
+    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -857,12 +1052,12 @@ if (params.test) {
     S.tenue = params.num('tenue', r);
     S.arme = game.arme = params.get('arme') ?? ARMES.filter((a) => a.rang <= r).pop().id;
     const nb = Math.min(18, Math.floor(p * 0.6));
-    ESPECES.slice(0, nb).forEach((e, i) => { S.ombres[e.id] = { et: 1 + (i % 3) }; });
+    ESPECES.slice(0, nb).forEach((e, i) => { S.ombres[e.id] = { niv: [3, 12, 27][i % 3], xp: 3 }; });
+    S.niv = params.num('niv', p);
     S.equipe = ESPECES.slice(0, nb).reverse().sort((a, x) => (x.boss ?? 0) - (a.boss ?? 0)).slice(0, M.places()).map((e) => e.id);
     S.force = S.vita = Math.floor(p * 3.6);
     S.agi = p;
     S.crit = p;
-    S.niv = p;
     S.essence = p;
     S.or = M.cout('force') * 3;
     R.vie = M.vieMax();
@@ -872,7 +1067,10 @@ if (params.test) {
   const m = params.get('montre');
   if (m === 'tenue') game.tenue = { i: S.tenue, t: 0 };
   if (m === 'choix') { R.phase = 'choix'; R.choix = { id: params.get('id') ?? M.monde().boss, essais: 3, t: 20 }; }
+  // ?equipe=croc:27,loup:12 : équipe et niveaux imposés
+  if (params.get('equipe')) { S.equipe = params.get('equipe').split(',').map((q) => { const [id, n] = q.split(':'); S.ombres[id] = { niv: +n || 1, xp: 3 }; return id; }); }
   if (m === 'yeux') { R.charge = 1; anim.cine = TUNING.cine; }
+  if (m === 'stats') ouvreStats(true);
   if (m === 'boss') R.vague = REGLES.vagues;
   if (m === 'absence') game.absent = { s: 7260, n: 1240, or: 54200, t: 0 };
 }

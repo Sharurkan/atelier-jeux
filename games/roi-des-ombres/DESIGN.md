@@ -1,51 +1,53 @@
 # Le Roi des ombres
 
-> Fiche de jeu. À remplir avant de coder, à tenir à jour ensuite.
+> Fiche de jeu, à tenir à jour.
 
 ## Pitch
-Une phrase.
+Un chasseur sans grade se bat tout seul, devient roi, et transforme les gardiens vaincus en ombres qui combattent pour lui.
 
 ## Boucle de 30 secondes
-Ce que le joueur fait, encore et encore.
+Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on équipe l'arme trouvée, on choisit quoi faire de l'âme du gardien (en faire une ombre, la nourrir, ou l'absorber), et on passe au portail suivant.
 
 ## Contrôles
-- Clavier :
-- Tactile :
+- Clavier : flèches pour choisir, Espace pour valider, X pour la technique.
+- Tactile : boutons du bas, taper le combat pour frapper, tenir « Améliorer » pour enchaîner.
 
 ## Règles
-- Score :
-- Défaite :
-- Difficulté qui monte :
+- Progression : portails sans fin, 6 mondes de 5 portails, puis cauchemar.
+- Défaite : repli sans perte, on se renforce et on défie le boss à nouveau.
+- Difficulté : vie et attaque des monstres multipliées à chaque portail.
+- Ombres : XP seulement quand elles sont sorties, Élite au niveau 10, Général au 25. 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
+- Raretés (classement seulement) : 6 rares, 6 épiques, 6 légendaires (les gardiens).
+- Absence : or et XP des ombres, 8 h au plus.
 
 ## Direction artistique
-- Style en 3 mots :
-- Look retenu (LOOKS dans main.js) :
-- Palette :
+- Style en 3 mots : anime, sombre, lumineux.
+- Look retenu : nocturne.
+- Référence : l'illustration du roi (noir et or, yeux rouges, épée de lave).
 
-## Moments de juice
-| Moment | Effet |
-|---|---|
-| | |
-
-## Hors périmètre (v1)
--
+## Tests
+- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence`
+- `?or=infini` (serveur de dev seulement) : or sans limite, sur une copie de la partie.
+- `node games/roi-des-ombres/outils/equilibre.mjs 3` : simulation du rythme.
 
 ## Assets externes
-Aucun.
+Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 dérivées du roi par `outils/tenues.mjs`, provisoires.
+
+## Reste à faire
+- Vraies illustrations : tenues, 5 gardiens, petits monstres, décors.
+- Raisons de changer d'équipe d'ombres.
 
 ## Avancement
-> Coché au fur et à mesure. `/suite` (ou « on en est où ? ») lit cette liste et propose l'étape suivante.
-
-- [ ] 1. Fiche remplie (pitch, boucle, contrôles, règles)
-- [ ] 2. Boucle de jeu jouable (formes simples), vérifiée par captures
-- [ ] 3. Style choisi sur la planche
-- [ ] 4. Juice + sons
-- [ ] 5. Habillage : titre, fin de partie, record, consignes
-- [ ] 6. Mobile / tablette vérifié (`--mobile`)
-- [ ] 7. Assets externes crédités et optimisés (`npm run poids`), à cocher aussi s'il n'y en a aucun
-- [ ] 8. Vignette + description (`game.json`)
+- [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)
+- [x] 2. Boucle de jeu jouable, vérifiée par captures
+- [x] 3. Style choisi
+- [x] 4. Juice + sons
+- [x] 5. Habillage : titre, consignes, reprise
+- [ ] 6. Mobile / tablette vérifié (captures faites, vraie tablette à tester)
+- [x] 7. Assets externes crédités et optimisés (`npm run poids`)
+- [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
-- [ ] 10. Publié (`/publier`)
+- [x] 10. Publié (`/publier`), galerie Pipoute, première version de test
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
