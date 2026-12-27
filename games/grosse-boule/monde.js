@@ -15,6 +15,7 @@ import { matCube, creerMine, creerRails, wagonnet, routeFragile, BOIS } from './
 import { creerVille, creerFils, pontDeToile } from './heros.js';
 import { creerConcert } from './concert.js';
 import { creerMer } from './mer.js';
+import { TROUVAILLES, creerTrouvailles } from './trouvailles.js';
 import { matDecor, matFin, matHerbe, matPiste, matSol, lave, temps } from './matieres.js';
 
 const UP = new THREE.Vector3(0, 1, 0), AXE_Z = new THREE.Vector3(0, 0, 1);
@@ -25,7 +26,7 @@ const PIVOT = 6.1; // hauteur du pivot des marteaux
 const MATIERE = { jardin: 'bois', plage: 'bois', chantier: 'beton', banquise: 'glace', espace: 'lisse', tuyaux: 'beton', dino: 'terre', briques: 'briques', cubes: 'cubes', heros: 'beton', concert: 'danse' };
 
 export function creerMonde(scene, look, niveau, barrieres, ciel) {
-  const c = couleursDe(look, niveau.theme);
+  const c = Object.assign(couleursDe(look, niveau.theme), niveau.tons);
   const piste = creerPiste(niveau, barrieres);
   const groupe = new THREE.Group();
   scene.add(groupe);
@@ -78,7 +79,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
 
   // Objets
   const obstacles = [], pieces = [], quilles = [], ponts = [], pads = [], cibles = [], murs = [], dalles = [];
-  const blocs = [], geants = [];
+  const blocs = [], geants = [], speciales = [];
   let sVolcan = 0;
   for (const [t, s, ...a] of piste.objets) {
     if (t === 'p') {
@@ -116,7 +117,8 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
       const o = { t, s, u: a[0], hu: a[1], hs: a[2], w: a[3], ph: a[4], h: 0, mesh: maille(formes.pilon, matObjet) };
       o.mesh.scale.set(o.hu, 1, o.hs);
       obstacles.push(o);
-    } else if (t === 'geant') geants.push(s);
+    } else if (TROUVAILLES[t]) speciales.push([t, s, ...a]);
+    else if (t === 'geant') geants.push(s);
     else if (t === 'volcan') sVolcan = s;
     else if (t === 'note') dalles.push({ s, u: a[0], k: 0, jouee: false });
     else if (t === 'mur') murs.push([s, ...a]);
@@ -175,6 +177,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   let bas = Infinity;
   for (let i = 0; i < piste.n; i++) if (!piste.sous[i]) bas = Math.min(bas, piste.Y[i]);
   const ySol = bas - (enVille ? 30 : enConcert ? 7 : 9);
+  const trouvailles = creerTrouvailles(speciales, { formes, piste, c, barrieres, ySol, maille, instances, pose, mat: matObjet, brille: matBrille, ponts });
   // Collines : plat près de la piste, de plus en plus de relief au loin
   const volcanique = niveau.theme === 'dino';
   const eau = ['plage', 'banquise'].includes(niveau.theme), XZ = [piste.X, piste.Z].map((t) => { let a = Infinity, b = -Infinity; for (let i = 0; i < piste.n; i++) { a = Math.min(a, t[i]); b = Math.max(b, t[i]); } return [(a + b) / 2, b - a]; });
@@ -481,6 +484,7 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
       mesh.rotation.z = roule ? piste.courbure(s) * 5 + Math.sin(t * 23) * 0.012 : 0;
     }
     aimantee?.dessine(t);
+    trouvailles.dessine(t, joueur, boulePos);
     for (const o of obstacles) {
       if (o.t === 'mob') {
         pose(o.mesh, o.s, o.u, Math.abs(Math.sin(t * 9 + o.ph)) * 0.05);
@@ -569,5 +573,5 @@ export function creerMonde(scene, look, niveau, barrieres, ciel) {
   let yM = 0;
   for (let i = 0; i < piste.n; i++) yM += piste.Y[i] / piste.n;
   const vue = { x: cx, y: yM, z: cz, r: Math.max(dx, dz) * 0.8 + 10, a: aVue };
-  return { vue, piste, couleurs: c, obstacles, pieces, quilles, ponts, pads, cibles, cps, ySol, bouge, maj, dessine, trier, faune, fond, aimantee, casse, fragile, dalles, concert, portique, genreTunnel, sVolcan, ombresLegeres, jeter };
+  return { vue, piste, couleurs: c, obstacles, pieces, quilles, ponts, pads, cibles, cps, ySol, bouge, maj, dessine, trier, faune, fond, aimantee, trouvailles, casse, fragile, dalles, concert, portique, genreTunnel, sVolcan, ombresLegeres, jeter };
 }

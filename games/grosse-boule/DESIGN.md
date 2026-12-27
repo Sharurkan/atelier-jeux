@@ -17,34 +17,37 @@ Accélérer, viser les pièces, contourner ou attendre un obstacle, sauter un tr
   Étoiles : arrivée, 50 % des pièces, 85 % des pièces.
 - **Sans barrières** : 5 boules, retour au dernier point de passage. Plus de boules = perdu.
   Étoiles : arrivée, 60 % des pièces, aucune chute.
-- Record de temps et étoiles gardés par niveau et par mode. Tous les niveaux sont ouverts.
+- Record de temps et étoiles gardés par niveau et par mode. Les 12 mondes sont ouverts ; dans un monde, finir un niveau ouvre le suivant.
 
-## Niveaux (`niveaux.js`)
-Une grande surprise par monde, jamais la même recette partout (demande de Bryan).
+## Niveaux
+12 mondes de 5 niveaux = 60. Niveaux 1 à 4 : parcours de 25 à 45 s, une idée chacun (`parcours-a/b/c.js`). Niveau 5 : le grand final, avec la grande surprise du monde (`niveaux.js`).
 
-| # | Monde | Style | Grande surprise | Obstacles |
-|---|---|---|---|---|
-| 1 | Le jardin | naturel | départ en haut d'un arbre géant, spirale autour du tronc | haies, coccinelles, champignons à rebond, quilles, troncs, plots |
-| 2 | La plage | naturel | tube de verre sous la mer ; trois sauts d'île en île sur des cibles | crabes, châteaux de sable, tremplins, passerelle, route fine en virage |
-| 3 | Le chantier | naturel | grande descente le long de l'immeuble ; planches dressées à renverser pour faire un pont | marteaux, barre tournante, pilons, poutres en zigzag, nacelle mobile |
-| 4 | La banquise | naturel | grotte de glace | sol glissant, pingouins, boules de neige, pont de glace, plots |
-| 5 | L'espace | néon | deux loopings à la suite | faible gravité, plateformes mobiles, météores, poutres, pilons, grand saut |
-| 6 | Les tuyaux | jouet | passage dans le gros tuyau vert | briques, tuyaux, boulets, boules à piquants, îles, pilons, poutres de brique |
-| 7 | Les dinosaures | naturel | canon qui tire la boule dans le volcan, spirale à l'intérieur, sortie juste avant la lave (30 % plus rapide : `vite`) | troncs, raptors, pattes du géant, looping, œufs, balanciers, os |
-| 8 | Les aimants | tuile | vue de loin de toute la construction au départ ; route de tuiles magnétiques qui s'assemble devant la boule | tube transparent, cubes, aimants à yeux, plots, barre tournante |
-| 9 | Les briques | brique | escaliers géants et murs de briques à casser, un très grand mur à la fin | voitures en face, robots, pilons, poutres, tremplin |
-| 10 | Les cubes | cube | promenade en wagonnet dans une mine à cristaux, routes qui s'effondrent derrière la boule | gelées sauteuses, blocs de minerai, cubes de pierre qui roulent, poutres |
-| 11 | Les super-héros | heros | balancier au bout d'un fil de toile, d'un toit à l'autre ; ponts de toile qui font rebondir ; boule rouge et bleue | robots du vilain, climatisations, boules à yeux rouges, tremplin en toile |
-| 12 | Le concert | concert | la foule porte la boule à bout de bras ; dalles qui jouent la mélodie (8 = feu d'artifice) ; route et décor en rythme ; grande scène à l'arrivée | petits démons, boules à facettes, enceintes, bâton lumineux qui tourne |
+Deux règles (demandes de Bryan) : **un obstacle n'existe que dans un seul monde**, et jamais la même recette d'un niveau à l'autre. Seuls les blocs, turbos, tremplins, tunnels, trous et pièces servent dans plusieurs mondes.
 
-Le niveau 6 est un clin d'œil aux jeux de plateforme : formes à nous, aucun personnage, logo ni musique existants.
+| # | Monde | Style | Niveaux 1 à 4 | Grand final | Obstacles à lui seul |
+|---|---|---|---|---|---|
+| 1 | Le jardin | naturel | promenade, grand bowling, champ des taupes, arrosage | spirale de l'arbre géant | taupes, jets d'eau, quilles sur la route |
+| 2 | La plage | naturel | dunes, crabes, saut des méduses, pieuvre géante | tube sous la mer | vagues, tentacules, méduses à rebond, crabes |
+| 3 | Le chantier | naturel | tapis roulants, aimant de la grue, marteaux, tout en haut | descente de l'immeuble | tapis roulants, grue, monte-charge, marteaux, planches, poutres |
+| 4 | La banquise | naturel | file des pingouins, tempête, boule de neige géante, saut à ski | grotte de glace | pingouins, blizzard, avalanche |
+| 5 | L'espace | néon | on flotte, portails, trous noirs, satellites | double looping | zones sans gravité, portails, trous noirs, barres, plateformes mobiles |
+| 6 | Les tuyaux | jouet | champignons, plantes affamées, ponts secrets, flipper | gros tuyau vert | plantes, boutons et ponts, champignons, plots |
+| 7 | Les dinosaures | naturel | bébés dinos, geysers, marais, sous les géants | canon et volcan | œufs (le bébé suit la boule), geysers, boue, queues, pattes de géant |
+| 8 | Les aimants | tuile | change de couleur, toboggan transparent, route magique, tour des couleurs | grande construction vue de loin | anneaux et portes de couleur, route qui s'assemble |
+| 9 | Les briques | brique | escalier géant, casse tout, dominos, pont en kit | mur du château | dominos, catapulte, briques à ramasser pour le pont, murs, voitures en face |
+| 10 | Les cubes | cube | pistons, ça va exploser, tout s'écroule, train de la mine | mine aux cristaux | pistons, explosifs, route fragile, wagonnet |
+| 11 | Les super-héros | heros | sur les toits, boing boing, drones espions, métro volant | grand balancier | drones, métro, ponts de toile, balancier |
+| 12 | Le concert | concert | répétition, lasers, platines du DJ, confettis | grande scène | lasers, platines, démons à chasser, canons à confettis, dalles à musique, foule |
+
+Le monde 6 est un clin d'œil aux jeux de plateforme : formes à nous, aucun personnage, logo ni musique existants.
 
 ## Fichiers
-`main.js` (physique, règles, écrans), `niveaux.js` (parcours), `piste.js` (courbe et maillage), `objets.js` (formes), `monde.js` (assemblage), `looks.js` (palettes et styles), `lumiere.js` (soleil, ciel, brume, reflets, ombres), `matieres.js` (bois, béton, glace, herbe, eau, matières des objets), `modeles.js` (modèles détaillés), `decor.js` (décor autour), `merveilles.js` (arbre géant, immeuble, tunnels, fond marin, planche, cible), `concert.js` (musique, foule, chanteuses, démons, scène), `heros.js` (ville, toiles, héros, balancier, dessin de la boule), `cubes.js` (blocs en gros pixels, mine, wagonnet, route qui s'effondre), `briques.js` (briques à plots, bonshommes, murs à casser), `tuiles.js` (tuiles transparentes, lumière colorée au sol, tours, route qui s'assemble), `volcan.js`, `faune.js` (animaux animés, arbres du monde dino), `dinos.js` (décor dino), `mer.js` (baleines, orques, tortues qui sautent), `vivant.js` (mouvement des décors : vent, vagues, vols), `pilote.js` (pilote automatique : démo du menu et tests).
-Tests : `--query "niv=3&barrieres=1&pilote=1"`.
+`main.js` (physique, règles, écrans), `niveaux.js` (mondes et grands finals), `parcours-a/b/c.js` (niveaux 1 à 4), `troncon.js` (T et lumières), `trouvailles.js` + `trouvailles-a/b/c.js` + `chocs.js` (obstacles propres à chaque monde), `piste.js` (courbe et maillage), `objets.js` (formes), `monde.js` (assemblage), `looks.js` (palettes et styles), `lumiere.js` (soleil, ciel, brume, reflets, ombres), `matieres.js` (bois, béton, glace, herbe, eau, matières des objets), `modeles.js` (modèles détaillés), `decor.js` (décor autour), `merveilles.js` (arbre géant, immeuble, tunnels, fond marin, planche, cible), `concert.js` (musique, foule, chanteuses, démons, scène), `heros.js` (ville, toiles, héros, balancier, dessin de la boule), `cubes.js` (blocs en gros pixels, mine, wagonnet, route qui s'effondre), `briques.js` (briques à plots, bonshommes, murs à casser), `tuiles.js` (tuiles transparentes, lumière colorée au sol, tours, route qui s'assemble), `volcan.js`, `faune.js` (animaux animés, arbres du monde dino), `dinos.js` (décor dino), `mer.js` (baleines, orques, tortues qui sautent), `vivant.js` (mouvement des décors : vent, vagues, vols), `pilote.js` (pilote automatique : démo du menu et tests).
+Tests : `--query "monde=4&niv=3&barrieres=1&pilote=1"` (`&s=320` pour partir de 320 m).
 
 ## Direction artistique
 - Style : un style par niveau (choix de Bryan) : naturel, jouet ou néon. `?look=neon` force le même partout.
+- Lumière : chaque niveau a son heure (matin, soir, nuit, brume), via `air` dans les parcours.
 - Palette : une par monde dans `looks.js`. Partout : boule bleue ou cyan, danger rouge, bonus jaune.
 
 - Réalisme (demande de Bryan) : la lumière d'abord. Soleil bas, ombres longues, brume dorée vers le soleil, reflets du ciel. Tout est calculé, sauf la lave et la roche du volcan, les arbres du monde dino et les animaux (`assets/`).
@@ -95,3 +98,5 @@ Animaux, textures de lave et de roche, arbres : voir `assets/CREDITS.txt`. Charg
 | 26/12/2026 | Bryan | Un monde super-héros, boule rouge et bleue avec des fils de toile | fait (niveau 11) |
 | 26/12/2026 | Bryan | Un monde concert K-pop avec des démons | fait (niveau 12, personnages et musique inventés) |
 | 26/12/2026 | Bryan | Les 3 chanteuses doivent faire penser à Huntrix, ajouter le chat | fait : clin d'œil par les coiffures (cheveux roses, tresse violette, chignons noirs) et gros chat-tigre bleu, sans logo ni copie |
+| 27/12/2026 | Bryan | Plus de niveaux : 5 par monde | fait : 60 niveaux |
+| 27/12/2026 | Bryan | Obstacles trop semblables d'un monde à l'autre | fait : 33 nouveaux obstacles, chacun dans un seul monde |

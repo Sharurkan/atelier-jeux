@@ -76,8 +76,8 @@ export function creerCiel(scene, renderer) {
   sc.add(dome, plancher);
   let env = null;
 
-  function regler(three, theme, c, neon) {
-    const L = LUM[theme];
+  function regler(three, theme, c, neon, lum) {
+    const L = { ...LUM[theme], ...lum };
     u.haut.value.set(c.ciel);
     u.bas.value.set(c.horizon);
     u.nuages.value = neon ? 0 : L.nuages;

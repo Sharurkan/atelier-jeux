@@ -20,7 +20,13 @@
 .rmb .etoiles.grand { font-size: 74px; text-shadow: 0 4px 0 #0007; }
 .rmb .suite button { background: #fff; padding: 13px 28px; font-size: 21px; }
 .rmb .suite .fort { background: var(--secondary); }
+.rmb h1.petit { font-size: clamp(32px, 6vw, 58px); }
+.rmb .etapes button { width: calc(20% - 10px); min-height: 150px; }
+.rmb .etapes .final { outline: 4px solid var(--secondary); }
+.rmb button:disabled { filter: grayscale(0.7) brightness(0.62); cursor: default; }
 @media (max-width: 640px) {
+  .rmb .niveaux.etapes button { width: calc(50% - 6px); min-height: 96px; font-size: 15px; }
+  .rmb .niveaux.etapes .final { width: 100%; }
   .rmb .niveaux { gap: 8px; }
   .rmb .niveaux button { width: calc(33.33% - 6px); padding: 10px 2px; font-size: 13px; }
   .rmb .niveaux b { font-size: 32px; }

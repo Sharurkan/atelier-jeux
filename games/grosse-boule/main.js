@@ -15,6 +15,8 @@ import { creerMonde } from './monde.js';
 import { creerCiel, reglerOmbres } from './lumiere.js';
 import { piloter } from './pilote.js';
 
+const PAR_MONDE = 5;
+
 // ---------- Réglages ----------
 const TUNING = {
   rayon: 0.65,
@@ -32,7 +34,8 @@ const TUNING = {
   intro: 5.2, // secondes de vue de loin (toucher pour passer)
   vAide: 6.5, // avec barrières, la boule avance au moins à cette vitesse
   bloqueApres: 3.5, // avec barrières, on traverse les obstacles si on reste coincé
-  camRecul: 8, camHaut: 4.4, camDevant: 7, fov: 58,
+  camRecul: 8, camHaut: 4.4, camFuite: [11, 8], // recul et hauteur en plus quand on est poursuivi
+   camDevant: 7, fov: 58,
 };
 const R = TUNING.rayon;
 
@@ -105,10 +108,10 @@ const game = {
   mode: 'title', // title | play | fin | bilan | perdu
   barrieres: store.get('barrieres', true),
   niveau: 0, demo: false, t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0,
-  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0, notes: 0, feux: 0, pas: -1,
+  pieces: 0, quilles: 0, etoiles: 0, cp: 0, finT: 0, annonceT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0, notes: 0, feux: 0, pas: -1, bebes: 0, demons: 0, couleur: null,
 };
 const b = { s: 0, u: 0, y: 0, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: true, boost: 0, tombe: 0, esquive: 0, esquiveT: 0, chocT: 0, bruit: 0 };
-const cam = { s: 0, u: 0, y: 0, fov: TUNING.fov };
+const cam = { s: 0, u: 0, y: 0, fuite: 0, fov: TUNING.fov };
 const cmd = { x: 0, gaz: 0 };
 const manche = { x0: 0, y0: 0 };
 let monde = null;
@@ -137,8 +140,9 @@ function charger(i, demo = false) {
   if (!qualite.ombres) monde.ombresLegeres();
   if (monde.faune) monde.faune.evt.plouf = (d) => { if (!game.demo) son(() => tone({ noise: true, freq: 1500, to: 260, dur: 0.7, vol: 0.16 * (1 - d / 80) })); };
   if (monde.faune) monde.faune.evt.rugir = () => { juice.shake(0.3); son(() => { tone({ type: 'sawtooth', freq: 95, to: 42, dur: 1.3, vol: 0.3 }); tone({ noise: true, freq: 700, to: 140, dur: 1.2, vol: 0.4 }); }); };
-  ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon');
-  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0, notes: 0, feux: 0, pas: -1 });
+  ciel.regler(three, N.theme, monde.couleurs, cleLook(i) === 'neon', N.lum);
+  Object.assign(game, { t: 0, temps: 0, vies: TUNING.vies, chutes: 0, chocs: 0, pieces: 0, quilles: 0, etoiles: 0, cp: 10, finT: 0, squash: 1, coince: 0, sMax: 0, fantome: 0, intro: 0, clicT: 0, murs: 0, notes: 0, feux: 0, pas: -1, bebes: 0, demons: 0, couleur: null });
+  teinter(null);
   placer(10);
   monde.maj(0);
 }
@@ -148,7 +152,8 @@ const DANS = { mine: 'Dans la mine !', bille: 'Dans le tube !', verre: 'Sous la 
 const suivantDemo = (i) => { const k = i % NIVEAUX.length; return faunePrete(NIVEAUX[k].theme) ? k : 0; };
 
 function placer(s) {
-  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0, wagon: 0, toile: 0 });
+  Object.assign(b, { s, u: 0, y: monde.piste.y(s) + R + 2.5, vs: 0, vu: 0, vy: 0, vyPrec: 0, sol: false, boost: 0, tombe: 0, esquiveT: 0, wagon: 0, toile: 0, vol: null, flotte: 0, metro: 0, mouille: 0, k: 1 });
+  monde.trouvailles.remise();
   Object.assign(cam, { s, u: 0, y: monde.piste.y(s) });
   manche.x0 = input.pointer.x;
   manche.y0 = input.pointer.y;
@@ -166,7 +171,7 @@ function jouer(i) {
   game.mode = 'play';
   menu.classList.add('cache');
   sfx.select();
-  dire(NIVEAUX[i].nom, 1.6);
+  dire(NIVEAUX[i].nom, 1.8);
   // Vue de loin : on découvre toute la construction, puis la caméra plonge vers la boule
   if (NIVEAUX[i].vue && (!params.test || params.get('vue') !== null)) game.intro = TUNING.intro;
   if (!store.get('aide', false)) {
@@ -175,15 +180,22 @@ function jouer(i) {
   }
 }
 
-function titre() {
+// m : numéro d'un monde, pour revenir à ses niveaux
+function titre(m = null) {
   loop.timeScale = 1;
-  charger(suivantDemo(game.niveau + (game.demo ? 1 : 0)), true);
+  charger(suivantDemo(game.niveau + (game.demo ? 7 : 0)), true);
   game.mode = 'title';
-  menuTitre();
+  if (m === null) menuTitre(); else menuMonde(m);
 }
 
 // ---------- Écrans ----------
-const cle = (i, bar = game.barrieres) => `n${i}-${bar ? 'avec' : 'sans'}`;
+// Les parcours d'origine (dernier niveau de chaque monde) gardent leur ancienne clé : les étoiles déjà gagnées restent
+const cle = (i, bar = game.barrieres) => { const m = Math.floor(i / PAR_MONDE), k = i % PAR_MONDE; return `${k === PAR_MONDE - 1 ? `n${m}` : `m${m}-${k}`}-${bar ? 'avec' : 'sans'}`; };
+const reussi = (i) => [true, false].some((bar) => store.get(cle(i, bar), {}).etoiles > 0);
+// Tous les mondes sont ouverts ; dans un monde, finir un niveau ouvre le suivant
+const ouvert = (i) => i % PAR_MONDE === 0 || reussi(i) || reussi(i - 1);
+const gagnees = (i) => store.get(cle(i), {}).etoiles || 0;
+const fondDe = (n) => `background:linear-gradient(${n.tons?.ciel || THEMES[n.theme].ciel}, ${THEMES[n.theme].sol || THEMES[n.theme].horizon})`;
 const etoiles = (n, cls = '') => `<span class="etoiles ${cls}">${[0, 1, 2].map((k) => (k < n ? '★' : '<i>★</i>')).join('')}</span>`;
 
 function ecran(html, actions) {
@@ -196,21 +208,39 @@ function ecran(html, actions) {
   }));
 }
 
-function menuTitre() {
-  ecran(
-    `<h1>${meta.title}</h1>
-    <div class="modes">
+const boutonsMode = () => `<div class="modes">
       <button data-a="mode" data-v="1" class="${game.barrieres ? 'on' : ''}">Avec barrières<small>on gagne toujours</small></button>
       <button data-a="mode" data-v="" class="${game.barrieres ? '' : 'on'}">Sans barrières<small>${TUNING.vies} boules, gare au vide</small></button>
-    </div>
-    <div class="niveaux">${NIVEAUX.map((n, i) => `<button data-a="niveau" data-v="${i}" style="background:linear-gradient(${THEMES[n.theme].ciel}, ${THEMES[n.theme].sol || THEMES[n.theme].horizon})"><b>${i + 1}</b>${n.nom}${etoiles(store.get(cle(i), {}).etoiles || 0)}</button>`).join('')}</div>`,
-    {
-      mode: (v) => { game.barrieres = !!v; store.set('barrieres', !!v); sfx.click(); menuTitre(); },
-      niveau: (v) => jouer(+v),
-    },
+    </div>`;
+const choisirMode = (v, encore) => { game.barrieres = !!v; store.set('barrieres', !!v); sfx.click(); encore(); };
+
+// D'abord les mondes, puis les niveaux du monde choisi
+function menuTitre() {
+  ecran(
+    `<h1>${meta.title}</h1>${boutonsMode()}
+    <div class="niveaux">${NIVEAUX.filter((n) => n.etape === 0).map((n) => {
+    let e = 0;
+    for (let k = 0; k < PAR_MONDE; k++) e += gagnees(n.monde * PAR_MONDE + k);
+    return `<button data-a="monde" data-v="${n.monde}" style="${fondDe(n)}"><b>${n.monde + 1}</b>${n.nomMonde}<span class="etoiles">★ ${e} / ${PAR_MONDE * 3}</span></button>`;
+  }).join('')}</div>`,
+    { mode: (v) => choisirMode(v, menuTitre), monde: (v) => { sfx.click(); menuMonde(+v); } },
   );
 }
 
+function menuMonde(m) {
+  const L = NIVEAUX.map((n, i) => [n, i]).filter(([n]) => n.monde === m);
+  ecran(
+    `<h1 class="petit">${L[0][0].nomMonde}</h1>${boutonsMode()}
+    <div class="niveaux etapes">${L.map(([n, i]) => {
+    const o = ouvert(i);
+    return `<button data-a="niveau" data-v="${i}" ${o ? '' : 'disabled'} class="${n.final ? 'final' : ''}" style="${fondDe(n)}"><b>${o ? n.etape + 1 : '🔒'}</b>${n.nom}${etoiles(gagnees(i))}</button>`;
+  }).join('')}</div>
+    <div class="suite"><button data-a="retour">Tous les mondes</button></div>`,
+    { mode: (v) => choisirMode(v, () => menuMonde(m)), niveau: (v) => jouer(+v), retour: () => { sfx.click(); menuTitre(); } },
+  );
+}
+
+const monMonde = () => NIVEAUX[game.niveau].monde;
 function bilan() {
   game.mode = 'bilan';
   const n = monde.pieces.length, k = game.pieces / n;
@@ -226,8 +256,8 @@ function bilan() {
   ecran(
     `<h1>${game.quilles === 10 ? 'Strike !' : 'Arrivée !'}</h1>${etoiles(game.etoiles, 'grand')}
     <p>Quilles : ${game.quilles} / 10\n${but}\nTemps : ${temps} s${record ? '   Nouveau record !' : `   (record : ${avant.temps2} s)`}</p>
-    <div class="suite"><button data-a="menu">Niveaux</button><button data-a="encore">Rejouer</button>${dernier ? '' : '<button class="fort" data-a="suivant">Suivant</button>'}</div>`,
-    { menu: titre, encore: () => jouer(game.niveau), suivant: () => jouer(game.niveau + 1) },
+    <div class="suite"><button data-a="menu">Niveaux</button><button data-a="encore">Rejouer</button>${dernier ? '' : `<button class="fort" data-a="suivant">${NIVEAUX[game.niveau].final ? 'Monde suivant' : 'Suivant'}</button>`}</div>`,
+    { menu: () => titre(monMonde()), encore: () => jouer(game.niveau), suivant: () => jouer(game.niveau + 1) },
   );
 }
 
@@ -237,7 +267,7 @@ function perdu() {
   ecran(
     `<h1>Plus de boules !</h1><p>Tu as fait ${Math.round((100 * game.sMax) / monde.piste.ligne)} % du chemin.</p>
     <div class="suite"><button data-a="menu">Niveaux</button><button data-a="barrieres">Mettre les barrières</button><button class="fort" data-a="encore">Réessayer</button></div>`,
-    { menu: titre, encore: () => jouer(game.niveau), barrieres: () => { game.barrieres = true; store.set('barrieres', true); jouer(game.niveau); } },
+    { menu: () => titre(monMonde()), encore: () => jouer(game.niveau), barrieres: () => { game.barrieres = true; store.set('barrieres', true); jouer(game.niveau); } },
   );
 }
 
@@ -247,13 +277,13 @@ function pause(oui) {
   if (!oui) { menu.classList.add('cache'); return; }
   const reprendre = () => { loop.pause(false); menu.classList.add('cache'); };
   ecran('<h1>Pause</h1><div class="suite"><button data-a="menu">Niveaux</button><button data-a="encore">Recommencer</button><button class="fort" data-a="reprendre">Reprendre</button></div>',
-    { reprendre, menu: () => { loop.pause(false); titre(); }, encore: () => { loop.pause(false); jouer(game.niveau); } });
+    { reprendre, menu: () => { loop.pause(false); titre(monMonde()); }, encore: () => { loop.pause(false); jouer(game.niveau); } });
 }
 btnPause.addEventListener('click', () => pause(true));
 
 // ---------- Logique ----------
 function lireCommandes() {
-  if (game.demo || params.get('pilote') !== null) { piloter(monde, b, game.t, cmd, 16 * (NIVEAUX[game.niveau].vite || 1)); return; }
+  if (game.demo || params.get('pilote') !== null) { piloter(monde, b, game.t, cmd, 16 * (NIVEAUX[game.niveau].vite || 1), game); return; }
   cmd.x = input.axis('left', 'right');
   cmd.gaz = input.axis('down', 'up');
   const p = input.pointer;
@@ -274,7 +304,7 @@ function lireCommandes() {
 function solSous(s, u) {
   const P = monde.piste;
   if (P.estTrou(s)) {
-    for (const o of monde.ponts) if ((o.t !== 'planche' || o.bas) && Math.abs(s - o.s) <= o.hl + 0.4 && Math.abs(u - o.u) <= o.hw + 0.15) { b.pont = o; return P.y(s); }
+    for (const o of monde.ponts) if (o.bas !== false && Math.abs(s - o.s) <= o.hl + 0.4 && Math.abs(u - o.u) <= o.hw + 0.15) { b.pont = o; return P.y(s); }
     return -Infinity;
   }
   return Math.abs(u) <= P.largeur(s) / 2 + 0.12 ? P.y(s) : -Infinity;
@@ -393,6 +423,35 @@ function viser() {
     gerbe(mille ? 40 : 18, [monde.couleurs.piece, '#ffffff', monde.couleurs.danger], [3, 8], 5);
   }
 }
+// ---------- Trouvailles : ce que chaque obstacle spécial peut faire à la boule ----------
+const COUL = new THREE.Color();
+function teinter(hex) {
+  mBoule.material.color.set(hex ? COUL.set(hex) : '#ffffff');
+  mBoule.material.emissive.set(hex ? COUL.set(hex) : '#ffffff');
+}
+const J = {
+  b, game, juice, sfx, tone, son, dire, gerbe, choc, tomber, teinte: teinter, P: null, haut: 0, libre: true, aide: true, gravite: 30,
+  gerbeEn(s, u, h, count, colors, speed = [2, 6], lift = 3) { J.P.pos(s, u, h, v2); particles.burst({ position: v2, count, colors, speed, lift }); },
+  // Transport : la boule suit un chemin tout tracé pendant T secondes. pos(f, o) remplit o.s, o.u, o.y (o.k = taille)
+  porter(o) { b.vol = { ...o, t: 0, o: { s: b.s, u: b.u, y: b.y, k: 1 } }; b.sol = false; b.boost = 0; b.vu = 0; },
+  sauter(s, u) { b.s = s; b.u = u; b.vu = 0; b.y = J.P.y(s) + R + 0.6; b.sol = false; b.vy = b.vyPrec = 0; cam.s = s; cam.u = u; cam.y = J.P.y(s); },
+  bonus(n) { game.pieces = Math.min(monde.pieces.length, game.pieces + n); },
+};
+function majVol(dt, P) {
+  const V = b.vol, s = b.s, u = b.u;
+  V.t += dt;
+  const f = Math.min(1, V.t / V.T);
+  V.pos(f, V.o);
+  b.vs = clamp((V.o.s - s) / dt, -30, 45); b.vu = (V.o.u - u) / dt;
+  b.s = V.o.s; b.u = V.o.u; b.y = V.o.y; b.k = V.o.k;
+  game.coince = 0; b.pont = null;
+  if (f < 1) return;
+  Object.assign(b, { vol: null, k: 1, vs: V.vs ?? 12, vu: 0, vy: 0, vyPrec: 0, sol: false });
+  b.y = Math.max(b.y, P.y(b.s) + R);
+  juice.shake(0.2);
+  V.fin?.();
+}
+
 function collisions(P) {
   const haut = b.y - R - P.y(b.s); // hauteur sous la boule
   if (game.fantome > 0) return;
@@ -540,7 +599,15 @@ function update(dt) {
       if (!game.demo) game.mode = 'fin';
     }
     game.finT += dt;
-    if (game.finT > 4.4) { if (game.demo) charger(suivantDemo(game.niveau + 1), true); else bilan(); return; }
+    if (game.finT > 4.4) { if (game.demo) charger(suivantDemo(game.niveau + 7), true); else bilan(); return; }
+  }
+
+  J.P = P; J.aide = aide; J.gravite = N.gravite;
+  if (b.vol) {
+    majVol(dt, P);
+    ramasser(b.y - P.y(b.s));
+    rouler(dt, P);
+    return;
   }
 
   // Avancer, freiner, pente, turbo
@@ -631,6 +698,10 @@ function update(dt) {
   }
 
   if (b.tombe <= 0) collisions(P);
+  J.haut = b.y - R - P.y(b.s);
+  J.libre = game.fantome <= 0 && b.tombe <= 0;
+  monde.trouvailles.maj(J, dt, game.t);
+  if (b.vol) { rouler(dt, P); return; }
   majQuilles(dt, P);
   if (monde.casse) majMurs(dt, P);
 
@@ -659,7 +730,7 @@ function update(dt) {
     else { b.y = ySol + R; b.vyPrec = vySol; }
   }
   if (!b.sol) {
-    b.vy -= N.gravite * dt;
+    b.vy -= N.gravite * (b.flotte ? 0.2 : 1) * dt;
     b.y += b.vy * dt;
     if (ySol !== -Infinity && b.y - R <= ySol) {
       if (b.y - R < ySol - 0.75) { b.vs = Math.min(0, b.vs) - 1; tomber(); } // pris le bord en pleine face
@@ -686,13 +757,7 @@ function update(dt) {
 
   // Pièces, champignons, turbos, points de passage
   const h = b.y - P.y(b.s);
-  for (const o of monde.pieces) {
-    if (o.prise || Math.abs(o.s - b.s) > 1.3 || Math.abs(o.u - b.u) > 1.15 || Math.abs(o.h - h) > 1.35) continue;
-    o.prise = 0.01;
-    game.pieces++;
-    son(() => { const f = 780 * 2 ** ((game.pieces % 8) / 12); tone({ type: 'triangle', freq: f, dur: 0.07, vol: 0.22, vary: 0 }); tone({ type: 'triangle', freq: f * 1.5, dur: 0.16, vol: 0.2, vary: 0, delay: 0.06 }); });
-    gerbe(9, [monde.couleurs.piece, '#ffffff'], [2, 5], 2);
-  }
+  ramasser(h);
   // Dalles à musique : chacune joue la note suivante ; huit d'affilée = feu d'artifice
   for (const o of monde.dalles) {
     if (o.k > 0) o.k = Math.max(0, o.k - dt * 2);
@@ -733,6 +798,20 @@ function update(dt) {
   if (b.s > game.sMax + 1) { game.sMax = b.s; game.coince = 0; }
   else if (aide && cmd.gaz >= 0 && !fini && (game.coince += dt) > TUNING.bloqueApres) { game.fantome = 1.6; game.coince = 0; }
 
+  rouler(dt, P);
+}
+
+function ramasser(h) {
+  for (const o of monde.pieces) {
+    if (o.prise || Math.abs(o.s - b.s) > 1.3 || Math.abs(o.u - b.u) > 1.15 || Math.abs(o.h - h) > 1.35) continue;
+    o.prise = 0.01;
+    game.pieces = Math.min(monde.pieces.length, game.pieces + 1);
+    son(() => { const f = 780 * 2 ** ((game.pieces % 8) / 12); tone({ type: 'triangle', freq: f, dur: 0.07, vol: 0.22, vary: 0 }); tone({ type: 'triangle', freq: f * 1.5, dur: 0.16, vol: 0.2, vary: 0, delay: 0.06 }); });
+    gerbe(9, [monde.couleurs.piece, '#ffffff'], [2, 5], 2);
+  }
+}
+
+function rouler(dt, P) {
   // Rotation, bruit de roulement, traînée
   const cap = P.cap(b.s);
   v1.set(Math.sin(cap) * b.vs + Math.cos(cap) * b.vu, 0, -Math.cos(cap) * b.vs + Math.sin(cap) * b.vu);
@@ -760,6 +839,9 @@ function majCamera(dt) {
     cam.u = damp(cam.u, b.u, 6, dt);
     cam.y = damp(cam.y, Math.max(b.y - R, monde.piste.y(b.s) - 0.5), b.sol ? 9 : 3.5, dt);
   }
+  let fuite = 0;
+  for (const g of monde.trouvailles.liste) if (g.poursuit?.()) fuite = 1;
+  cam.fuite = damp(cam.fuite, fuite, 2.5, dt);
   cam.fov = damp(cam.fov, TUNING.fov + clamp(b.vs - 9, 0, 17) * 1.2, 4, dt);
 }
 
@@ -791,11 +873,11 @@ function render() {
   const P = monde.piste, portrait = camera.aspect < 1, o = juice.offset;
   P.pos(b.s, b.u, b.y - P.y(b.s), socle.position);
   const q = game.squash;
-  socle.scale.set(1 + (1 - q) * 0.5, q, 1 + (1 - q) * 0.5);
+  socle.scale.set(1 + (1 - q) * 0.5, q, 1 + (1 - q) * 0.5).multiplyScalar(b.k ?? 1);
   monde.dessine(game.t, b.s, socle.position);
 
-  const recul = TUNING.camRecul * (portrait ? 1.2 : 1);
-  P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position, true).y = cam.y + P.arc(cam.s) * 0.9 + TUNING.camHaut * (portrait ? 1.15 : 1);
+  const recul = TUNING.camRecul * (portrait ? 1.2 : 1) + cam.fuite * TUNING.camFuite[0];
+  P.pos(cam.s - recul, cam.u * 0.75, 0, camera.position, true).y = cam.y + P.arc(cam.s) * 0.9 + TUNING.camHaut * (portrait ? 1.15 : 1) + cam.fuite * TUNING.camFuite[1];
   P.pos(cam.s + TUNING.camDevant, cam.u * 0.55, 0, v2, true);
   v2.y = P.arc(cam.s) + damp(cam.y, P.y(cam.s + TUNING.camDevant), 1, 0.6) + 0.3;
   // Looping : la caméra recule sur le côté et regarde la boule faire le tour
@@ -864,7 +946,9 @@ function render() {
 
 // ---------- Lancement ----------
 // Les animaux (6 Mo) se chargent en fond, un monde après l'autre ; les tests attendent les leurs
-if (params.test) await chargerFaune(NIVEAUX[clamp(params.num('niv', 1), 1, NIVEAUX.length) - 1].theme);
+// Tests : ?monde=1..12&niv=1..5  &barrieres=0|1  &pilote (joue tout seul)
+const demande = (clamp(params.num('monde', 1), 1, NIVEAUX.length / PAR_MONDE) - 1) * PAR_MONDE + clamp(params.num('niv', 1), 1, PAR_MONDE) - 1;
+if (params.test) await chargerFaune(NIVEAUX[demande].theme);
 else (async () => { for (const t of ['plage', 'banquise', 'dino']) await chargerFaune(t).catch(() => {}); })();
 charger(0, true);
 const loop = startGame({
@@ -872,19 +956,18 @@ const loop = startGame({
   render,
   debugInfo: () => ({ ...three.info(), finesse: +renderer.getPixelRatio().toFixed(2) }),
   state: () => ({
-    mode: game.mode, look: cleLook(game.niveau), niveau: game.niveau + 1, barrieres: game.barrieres,
+    mode: game.mode, look: cleLook(game.niveau), niveau: `${monMonde() + 1}-${NIVEAUX[game.niveau].etape + 1}`, barrieres: game.barrieres,
     s: +b.s.toFixed(1), u: +b.u.toFixed(2), h: +(b.y - R - monde.piste.y(b.s)).toFixed(2), v: +b.vs.toFixed(1),
     ligne: monde.piste.ligne, temps: +game.temps.toFixed(1), vies: game.vies, chutes: game.chutes, chocs: game.chocs,
-    murs: game.murs, notes: `${game.notes}/${monde.dalles.length}`, planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
+    murs: game.murs, bebes: game.bebes, demons: game.demons, couleur: game.couleur, vol: !!b.vol, notes: `${game.notes}/${monde.dalles.length}`, planches: monde.ponts.filter((o) => o.bas).length, cibles: monde.cibles.filter((o) => o.prise).length,
     pieces: `${game.pieces}/${monde.pieces.length}`, quilles: game.quilles, etoiles: game.etoiles,
   }),
   onPause: pause,
 });
 
 if (params.test && params.get('screen') !== 'title') {
-  // Tests : ?niv=1..7  &barrieres=0|1  &pilote (joue tout seul)
   game.barrieres = params.num('barrieres', 0) === 1;
-  jouer(clamp(params.num('niv', 1), 1, NIVEAUX.length) - 1);
+  jouer(demande);
   if (params.get('s')) { game.cp = params.num('s', 10); placer(game.cp); } // &s=320 : commence à cet endroit
 } else {
   game.mode = 'title';
