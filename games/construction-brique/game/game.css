@@ -1,0 +1,276 @@
+/* Assemblage du jeu : canvas, écran de démarrage, crédits, panneau debug. */
+
+#app canvas { display: block; width: 100%; height: 100%; }
+
+/* ---------- Écran de démarrage (sans texte) ---------- */
+.cb-start {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 120%, #b9f08a 0 22%, transparent 22.5%),
+    linear-gradient(180deg, #4fb2ff 0%, #7ec8ff 55%, #b8e2ff 100%);
+  touch-action: none;
+  transition: opacity 300ms ease-out;
+}
+.cb-start.is-leaving { opacity: 0; pointer-events: none; }
+.cb-start-play {
+  width: min(34vmin, 220px);
+  height: min(34vmin, 220px);
+  min-width: 120px;
+  min-height: 120px;
+  border-radius: 50%;
+  border: 8px solid #fff;
+  background: #2fc65a linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%);
+  color: #fff;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.22), 0 18px 40px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0 0 0 6%;
+  touch-action: none;
+  animation: cb-breathe 1.6s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb-start-play svg { width: 55%; height: 55%; display: block; pointer-events: none; }
+.cb-start-play:active { transform: translateY(6px) scale(0.94); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22); animation: none; }
+.cb-start-col { display: flex; flex-direction: column; align-items: center; gap: min(5vmin, 36px); }
+/* Choix du mode : deux gros boutons à icône (>= 64 px), le mode choisi est cerclé de jaune. */
+.cb-modes { display: flex; gap: min(6vmin, 40px); }
+.cb-mode {
+  width: min(20vmin, 120px);
+  height: min(20vmin, 120px);
+  min-width: 72px;
+  min-height: 72px;
+  padding: 6px;
+  border-radius: 28px;
+  border: 6px solid rgba(255, 255, 255, 0.9);
+  background: #2fc65a linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 20px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0.72;
+  transform: scale(0.9);
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb-mode-calm { background-color: #ffd84a; }
+.cb-mode-monsters { background-color: #9b5cff; }
+.cb-mode[aria-checked='true'] {
+  opacity: 1;
+  transform: scale(1);
+  border-color: #fff;
+  box-shadow: 0 0 0 6px #ffc61a, 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 20px rgba(0, 0, 0, 0.18);
+}
+.cb-mode:active { transform: translateY(4px) scale(0.92); }
+.cb-mode svg, .cb-mode img { width: 92%; height: 92%; display: block; pointer-events: none; -webkit-user-drag: none; }
+.cb-mode:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+/* Bouton « tenue » sous les modes : rond, plus petit, toujours plein (ouvre le panneau de tenue). */
+.cb-wear {
+  box-sizing: border-box;
+  width: min(16vmin, 96px);
+  height: min(16vmin, 96px);
+  min-width: 72px;
+  min-height: 72px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.9);
+  background: #ff9a1f linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 20px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 120ms ease-out;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb-wear:active { transform: translateY(4px) scale(0.92); }
+.cb-wear svg { width: 78%; height: 78%; display: block; pointer-events: none; }
+.cb-wear img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+.cb-wear:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.cb-credits-home { border-color: #2fa04f; background: #eafbef; color: #1d6b34; }
+/* Retour à la galerie de l'atelier (écran de démarrage seulement). */
+.cb-galerie {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1d2433;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb-galerie svg { width: 60%; height: 60%; pointer-events: none; }
+.cb-galerie:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+@keyframes cb-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+/* ---------- Crédits (seul écran avec du texte : pour les parents) ---------- */
+.cb-credits {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 40, 70, 0.55);
+  touch-action: none;
+}
+.cb-credits[hidden] { display: none; }
+.cb-credits-box {
+  /* Réserve la place du bouton fermer (88 px + marge 16 px) des DEUX côtés pour rester centré. */
+  width: min(760px, calc(100vw - 2 * (88px + 16px)));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-user-select: text;
+  user-select: text;
+  background: #fffdf6;
+  color: #1d2433;
+  border-radius: 20px;
+  border: 5px solid #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  padding: 20px 28px;
+  font: 17px/1.45 'Andika', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  box-sizing: border-box;
+}
+.cb-credits-box h2 { font-size: 1.4em; margin: 0.3em 0 0.5em; }
+.cb-credits-box h3 { font-size: 1.1em; margin: 1em 0 0.3em; }
+.cb-credits-box p { margin: 0.4em 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cb-credits-close {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: 5px solid #fff;
+  background: #ff4f5a linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 55%);
+  color: #fff;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.cb-credits-close svg { width: 50%; height: 50%; pointer-events: none; }
+.cb-credits-close:active { transform: translateY(4px) scale(0.92); }
+
+/* ---------- Debug (?debug) ---------- */
+.cb-debug {
+  position: fixed;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: 12px/1.35 ui-monospace, Consolas, monospace;
+  white-space: pre;
+}
+
+/* Bouton parents : restaurer le monde d'avant « nouveau monde » (échange, donc annulable). */
+.cb-credits-restore {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  min-height: 56px;
+  padding: 6px 16px 6px 10px;
+  border-radius: 14px;
+  border: 3px solid #2f7fd8;
+  background: #eaf4ff;
+  color: #1d4f8c;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.cb-credits-restore[hidden] { display: none; }
+.cb-credits-restore:disabled { opacity: 0.5; }
+.cb-credits-restore svg { width: 36px; height: 36px; flex: none; pointer-events: none; }
+.cb-credits-restore:active { transform: translateY(2px); }
+
+/* ---------- Repli sans WebGL (sans texte) ---------- */
+.cb-nowebgl {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #4fb2ff 0%, #7ec8ff 55%, #b8e2ff 100%);
+}
+.cb-nowebgl svg { width: min(40vmin, 240px); height: min(40vmin, 240px); }
+
+/* ---------- Carte (petite carte en haut à gauche, grande carte au toucher) ---------- */
+.cb-map-mini {
+  position: fixed;
+  z-index: 11;
+  top: calc(var(--cb-margin, 16px) + env(safe-area-inset-top, 0px) + var(--cb-small, 64px) + 14px);
+  left: calc(var(--cb-margin, 16px) + env(safe-area-inset-left, 0px));
+  width: 128px;
+  height: 128px;
+  padding: 0;
+  border: 4px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #9fd6ff;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+  touch-action: none;
+  cursor: pointer;
+}
+.cb-map-mini[hidden] { display: none; }
+.cb-map-mini canvas { display: block; width: 100%; height: 100%; }
+@media (max-height: 520px) { .cb-map-mini { width: 96px; height: 96px; border-radius: 14px; } }
+.cb-map-big {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  background: rgba(29, 36, 51, 0.72);
+  touch-action: none;
+}
+.cb-map-big canvas { width: min(84vh, 78vw); height: min(84vh, 78vw); border-radius: 16px; }
+.cb-map-buttons { display: flex; flex-direction: column; gap: 18px; }
+.cb-map-buttons .cb-btn { position: relative; width: 80px; height: 80px; }
+.cb-map-buttons svg { width: 56%; height: 56%; }
+.cb-map-home { --c: var(--cb-orange, #ff9a1f); }
+.cb-map-close { --c: var(--cb-red, #ff4f5a); }
+
+/* ---------- À cheval : bouton « Descendre » (en haut, au milieu) ---------- */
+.cb-dismount {
+  position: fixed;
+  z-index: 11;
+  top: calc(var(--cb-margin, 16px) + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: var(--cb-small, 64px);
+  padding: 0 22px;
+  border: 4px solid rgba(255, 255, 255, 0.9);
+  border-radius: 20px;
+  background: #8a5a36;
+  color: #fff;
+  font: 700 22px/1 system-ui, sans-serif;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.cb-dismount[hidden] { display: none; }
+.cb-dismount:active { transform: translateX(-50%) translateY(2px); }

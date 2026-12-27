@@ -1,0 +1,5 @@
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #7ec8ff;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#app { position: fixed; inset: 0; }

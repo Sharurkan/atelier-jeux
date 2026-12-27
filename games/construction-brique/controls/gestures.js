@@ -1,0 +1,95 @@
+/**
+ * Logique pure des gestes (sans DOM) : maths du joystick,
+ * conversion glissement -> rotation, clavier -> déplacement. Testée dans gestures.test.ts.
+ */
+/**
+ * Convertit le décalage du doigt (px, repère écran : y vers le bas) en sortie de joystick.
+ * - bridé au rayon (norme <= 1) ;
+ * - zone morte radiale `deadZone` (fraction du rayon) puis remise à l'échelle pour
+ *   que la sortie reparte de 0 juste après la zone morte.
+ */
+export function computeJoystick(dx, dy, radius, deadZone = 0.15) {
+  const dist = Math.hypot(dx, dy);
+  if (radius <= 0 || dist === 0) return { x: 0, z: 0, magnitude: 0, knobX: 0, knobY: 0 };
+  const clamped = Math.min(dist, radius);
+  const knobX = (dx / dist) * clamped;
+  const knobY = (dy / dist) * clamped;
+  const raw = clamped / radius;
+  if (raw <= deadZone) return { x: 0, z: 0, magnitude: 0, knobX, knobY };
+  const magnitude = Math.min(1, (raw - deadZone) / (1 - deadZone));
+  const x = (dx / dist) * magnitude;
+  const z = (-dy / dist) * magnitude;
+  return { x: clean(x), z: clean(z), magnitude, knobX, knobY };
+}
+function clean(v) {
+  // Évite -0 et les résidus flottants minuscules.
+  return Math.abs(v) < 1e-9 ? 0 : v;
+}
+/**
+ * Glissement écran (px) -> rotation (radians), signée pour le repère du jeu :
+ * glisser vers la droite tourne à droite (yaw diminue), glisser vers le bas regarde vers le bas (pitch diminue).
+ */
+export function dragToLook(dx, dy, radPerPx) {
+  return { yaw: -dx * radPerPx || 0, pitch: -dy * radPerPx || 0 };
+}
+export const MAX_PITCH = (89 * Math.PI) / 180;
+export function clampPitch(pitch) {
+  return Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
+}
+/**
+ * Associe une touche à une direction. On regarde `code` (position physique : WASD sur QWERTY
+ * = ZQSD sur AZERTY) ET `key` (caractère : z/q/s/d, w/a/s/d), plus les flèches.
+ */
+export function keyToMoveDir(code, key) {
+  switch (code) {
+    case 'KeyW':
+    case 'ArrowUp':
+      return 'forward';
+    case 'KeyS':
+    case 'ArrowDown':
+      return 'back';
+    case 'KeyA':
+    case 'ArrowLeft':
+      return 'left';
+    case 'KeyD':
+    case 'ArrowRight':
+      return 'right';
+  }
+  switch (key.toLowerCase()) {
+    case 'z':
+    case 'w':
+      return 'forward';
+    case 's':
+      return 'back';
+    case 'q':
+    case 'a':
+      return 'left';
+    case 'd':
+      return 'right';
+  }
+  return null;
+}
+/** Index de bloc (0..8) pour les touches 1–9 (rangée du haut, même en AZERTY, ou pavé numérique). */
+export function keyToSlot(code) {
+  const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+  return m ? Number(m[1]) - 1 : null;
+}
+/** Combine les directions enfoncées en vecteur normalisé (diagonale = norme 1). */
+export function keysToMove(dirs) {
+  let x = 0;
+  let z = 0;
+  const seen = new Set(dirs);
+  if (seen.has('forward')) z += 1;
+  if (seen.has('back')) z -= 1;
+  if (seen.has('right')) x += 1;
+  if (seen.has('left')) x -= 1;
+  const n = Math.hypot(x, z);
+  return n > 0 ? { x: x / n, z: z / n } : { x: 0, z: 0 };
+}
+/** Additionne joystick + clavier, en bridant la norme à 1. */
+export function mergeMove(a, b) {
+  const x = a.x + b.x;
+  const z = a.z + b.z;
+  const n = Math.hypot(x, z);
+  return n > 1 ? { x: x / n, z: z / n } : { x, z };
+}
