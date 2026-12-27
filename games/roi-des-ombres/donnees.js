@@ -73,3 +73,28 @@ export const MONDES = [
   { nom: 'La gorge de braise', decor: 'monts', ciel: ['#2a0c1e', '#f0602f'], astre: '#ffe08a', plans: ['#8f2c34', '#5a1a2a', '#2e0d1b'], sol: ['#6a2430', '#1c0710'], lueur: '#ffb04a', monstres: ['scorie', 'cendre'], boss: 'seigneur' },
   { nom: 'La faille', decor: 'faille', ciel: ['#0a0628', '#5a2fc0'], astre: '#e6b0ff', plans: ['#3f2590', '#28156a', '#130a3a'], sol: ['#4a2fa0', '#0d0626'], lueur: '#8ffff0', monstres: ['vide', 'ver'], boss: 'neant' },
 ];
+
+// Talents de l'Éveil : gardés pour toujours. Chaque talent demande un rang dans celui du dessus.
+// cout(rang déjà acquis) en éclats. effet(rang) : texte de ce que donne ce rang.
+const p = (x) => `${Math.round(x * 100)}\u00a0%`; // espace insécable
+export const VOIES = [
+  { nom: 'Voie de la lame', coul: '#ff4f6d', talents: [
+    { id: 'lame', nom: 'Tranchant', max: 10, pas: 0.2, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Attaque +${p(r * t.pas)}` },
+    { id: 'precision', nom: 'Précision', max: 5, pas: 0.2, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Coups critiques ×${(2.4 + r * t.pas).toFixed(1).replace('.', ',')}, pour toi et tes ombres` },
+    { id: 'charge', nom: 'Concentration', max: 3, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `La Technique charge ${p(r * t.pas)} plus vite` },
+    { id: 'souffle', nom: 'Second souffle', max: 1, pas: 0.5, cout: () => 6, effet: (r, t) => (r ? `Une fois par portail, tu te relèves avec ${p(t.pas)} de ta vie` : 'Tomber, c’est se replier') },
+  ] },
+  { nom: 'Voie des ombres', coul: '#a56bff', talents: [
+    { id: 'serment', nom: 'Serment', max: 10, pas: 0.25, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Dégâts des ombres +${p(r * t.pas)}` },
+    { id: 'memoire', nom: 'Mémoire', max: 5, pas: 0.3, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `XP des ombres +${p(r * t.pas)}` },
+    { id: 'cour', nom: 'La cour', max: 2, pas: 1, cout: (r) => 4 + r * 3, effet: (r) => (r ? `${r} place${r > 1 ? 's' : ''} d’ombre en plus, dès le départ (6\u00a0au\u00a0plus)` : 'Une place d’ombre au départ') },
+    { id: 'jumelle', nom: 'Ombre jumelle', max: 1, pas: 1, cout: () => 8, effet: (r) => (r ? 'La première ombre de l’équipe frappe deux fois' : 'Chaque ombre frappe une fois') },
+  ] },
+  { nom: 'Voie du butin', coul: '#ffc65c', talents: [
+    { id: 'butin', nom: 'Pillage', max: 10, pas: 0.3, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Or gagné +${p(r * t.pas)}` },
+    { id: 'rabais', nom: 'Marchandage', max: 5, pas: 0.06, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Améliorations et forge : prix −${p(r * t.pas)}` },
+    { id: 'traque', nom: 'Traque', max: 3, pas: 1, cout: (r) => 3 + r, effet: (r) => `${8 - r} monstres avant le boss d’un portail` },
+    { id: 'heritage', nom: 'Héritage', max: 1, pas: 1, cout: () => 7, effet: (r) => (r ? 'Tu gardes ton arme équipée à chaque Éveil' : 'Tu repars avec le couteau rouillé') },
+  ] },
+];
+export const TALENTS = Object.fromEntries(VOIES.flatMap((v) => v.talents.map((t, i) => [t.id, Object.assign(t, { avant: v.talents[i - 1]?.id ?? null, coul: v.coul })])));

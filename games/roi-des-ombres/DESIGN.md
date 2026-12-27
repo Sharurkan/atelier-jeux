@@ -18,6 +18,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Difficulté : vie et attaque des monstres multipliées à chaque portail.
 - Ombres : XP seulement quand elles sont sorties, Élite au niveau 10, Général au 25. 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
 - Raretés (classement seulement) : 6 rares, 6 épiques, 6 légendaires (les gardiens).
+- Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (3 au portail 20, 9 au 30, 17 au 40). Restent les ombres, les tenues et les 12 talents (3 voies dans `donnees.js`).
 - Absence : or et XP des ombres, 8 h au plus.
 
 ## Direction artistique
@@ -26,16 +27,16 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Référence : l'illustration du roi (noir et or, yeux rouges, épée de lave).
 
 ## Tests
-- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence`
+- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence|eveil|confirme|reveil&eclats=9&talents=lame:4,serment:2&talent=cour`
 - `?or=infini` (serveur de dev seulement) : or sans limite, sur une copie de la partie.
-- `node games/roi-des-ombres/outils/equilibre.mjs 3` : simulation du rythme.
+- `node games/roi-des-ombres/outils/equilibre.mjs 3` : simulation du rythme ; `6 25,30,35` ajoute des Éveils à ces portails.
 
 ## Assets externes
 Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 dérivées du roi par `outils/tenues.mjs`, provisoires.
 
 ## Reste à faire
 - Vraies illustrations : tenues, 5 gardiens, petits monstres, décors.
-- Raisons de changer d'équipe d'ombres.
+- Idées en attente : un piège par gardien, affinités et duos d'ombres, pouvoirs d'armes, expéditions.
 
 ## Avancement
 - [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)
