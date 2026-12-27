@@ -17,6 +17,7 @@ import { decor, dessineDecor, dessineAvant, precharge, decorPret, SOL, HAUT, mel
 import { halo, rond, ligne, dur, flammes, TAU } from './trait.js';
 import { creerBataille } from './bataille.js';
 import { creerArene } from './arene.js';
+import { creerSalle } from './salle.js';
 import { meteoFond, meteoDevant, eclair } from './meteo.js';
 
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
@@ -111,6 +112,7 @@ function impactOmbre(type, x, y, coul, crit) {
 }
 
 let arene = null; // le duel à l'écran
+let salle_ = null; // le palais des ombres
 let bataille = null; // le siège à l'écran, créé avant le lancement
 const EMET = {
   duelFin(res) { game.duelRes = res; ouvreEcran('duel'); sauver(); },
@@ -368,7 +370,7 @@ const EMET = {
     sauver();
   },
 };
-function emet(k, d) { (EMET[k] ?? bataille?.EMET[k] ?? arene?.EMET[k])?.(d); }
+function emet(k, d) { (EMET[k] ?? bataille?.EMET[k] ?? arene?.EMET[k] ?? salle_?.EMET[k])?.(d); }
 
 // ---------- Boutons : une liste refaite à chaque pas, lue par le doigt, le clavier et le dessin ----------
 const ONGLETS = ['Héros', 'Armes', 'Ombres', 'Tenues'];
@@ -384,6 +386,7 @@ function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   game.butin = null;
   if (v !== 'tour') game.tourRes = null;
   if (v !== 'siege') game.siegeRes = null;
+  if (v === 'palais') salle_.ouvre();
   if (v !== 'duel') game.duelRes = null;
   else if (!game.duelRes) arene.ouvre();
   if (v === 'expe') { game.plan = LIEUX.map(() => ({ h: 1, ids: [null, null, null] })); LIEUX.forEach((_, l) => propose(l)); }
@@ -406,6 +409,7 @@ const eveilVisible = () => S.eveils > 0 || S.meilleur >= 15;
 // À dépenser ou à faire : pastille sur le bouton.
 const eveilUtile = () => (!S.eveils && M.eclats() > 0) || Object.keys(TALENTS).some((id) => M.ouvert(id) && M.prixTalent(id) !== null && M.prixTalent(id) <= S.eclats);
 let utile = false;
+let cadeauPret = false;
 // Ombres rangées par rareté : une ligne chacune, les légendaires en premier et en plus grand.
 const RANGEES = [2, 1, 0].map((n, i) => ({ y: [648, 700, 741][i], h: [50, 39, 39][i], liste: ESPECES.filter((e) => e.rar === n) }));
 // Compteur de dégâts : relu 4 fois par seconde pour rester lisible.
@@ -415,6 +419,7 @@ function majCompteur(dt) {
   if (compteur.t > 0) return;
   compteur.t = 0.25;
   utile = eveilVisible() && eveilUtile();
+  cadeauPret = M.palais.ouvert() && salle_.cadeaux() > 0;
   const l = compteur.lignes;
   compteur.n = 1 + S.equipe.length;
   l[0].id = null;
@@ -452,6 +457,7 @@ function listeBoutons() {
     return;
   }
   if (game.ecran) {
+    if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); return; }
     b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
     if (game.ecran === 'tour') {
       for (let i = 0; i < 4; i++) b(`e${i}`, 206 + i * 79, 588, 73, 42, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
@@ -508,9 +514,14 @@ function listeBoutons() {
   if (!tour()) b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
   if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
-  else if (S.meilleur >= REGLES.tour.portail && !R.piege) b('tour', 12, 112, 92, 38, () => { ouvreEcran('tour'); sfx.click(); }, { genre: 'contour', texte: 'La Tour', point: !S.tour });
-  if (!tour() && !R.piege && !R.ennemi?.special && M.siegeOuvert()) b('siege', 12, 158, 92, 38, () => { ouvreEcran('siege'); sfx.click(); }, { genre: 'contour', texte: 'Siège !', point: true });
-  if (!tour() && !R.piege && M.duelOuvert()) b('duel', 12, M.siegeOuvert() ? 204 : S.meilleur >= REGLES.tour.portail ? 158 : 112, 92, 38, () => { ouvreEcran('duel'); sfx.click(); }, { genre: 'contour', texte: 'Duels', point: !Object.keys(S.duels).length });
+  else if (!R.piege) { // les lieux s'empilent sous « Mes stats »
+    let y = 112;
+    const lieu = (id, texte, point) => { b(id, 12, y, 92, 38, () => { ouvreEcran(id); sfx.click(); }, { genre: 'contour', texte, point }); y += 46; };
+    if (S.meilleur >= REGLES.tour.portail) lieu('tour', 'La Tour', !S.tour);
+    if (M.duelOuvert()) lieu('duel', 'Duels', !Object.keys(S.duels).length);
+    if (M.palais.ouvert()) lieu('palais', 'Palais', cadeauPret);
+    if (!R.ennemi?.special && M.siegeOuvert()) lieu('siege', 'Siège !', true);
+  }
   b('compteur', 8, 511, 524, 44, () => { game.compteur = !game.compteur; store.set('compteur', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });
   if (!R.bossOk) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
@@ -550,7 +561,7 @@ function commandes(dt) {
   if (p.pressed) {
     game.clavier = false;
     const x = boutons.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h);
-    if (x) { x.agir(); tenuId = x.repete ? x.id : null; tenu = 0.4; } else if (p.y < HAUT && R.siege) A.siegeTape(); else if (p.y < HAUT && !M.occupe()) A.tape();
+    if (x) { x.agir(); tenuId = x.repete ? x.id : null; tenu = 0.4; } else if (game.ecran === 'palais') salle_.debut(p); else if (p.y < HAUT && R.siege) A.siegeTape(); else if (p.y < HAUT && !M.occupe()) A.tape();
   }
   // Tenir un bouton d'amélioration l'enfonce en continu.
   if (p.down && tenuId) {
@@ -583,6 +594,7 @@ function commandes(dt) {
   if (input.pressed('action')) {
     if (game.absent || game.tenue || game.reveil || game.stats) boutons[0].agir();
     else if (c && game.clavier) c.agir();
+    else if (game.ecran === 'palais') salle_.caresse();
     else if (R.siege) A.siegeTape();
     else if (R.choix) { game.clavier = true; game.curseur = 'leve'; } else if (R.rencontre) { game.clavier = true; game.curseur = 'rnon'; } else A.tape();
   }
@@ -634,6 +646,8 @@ function update(dt) {
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
   if (game.note && (game.note.t += dt) > 1.8) game.note = null;
   if (game.tourFin && (game.tourFin.t += dt) > (game.tourFin.gagne ? 1.1 : 1.7) && !M.occupe()) { game.tourRes = game.tourFin; game.tourFin = null; ouvreEcran('tour'); }
+  if (OR_INFINI) S.or = 1e300;
+  if (game.ecran === 'palais') salle_.maj(dt);
   if (game.eveil || game.ecran) return; // ces écrans mettent le combat en pause
   if (anim.cine > 0) {
     anim.cine -= dt;
@@ -652,7 +666,6 @@ function update(dt) {
   anim.entree = damp(anim.entree, 0, 9, dt);
   if (anim.eclair > 0) anim.eclair -= dt * 3.2;
   anim.repli = damp(anim.repli, R.phase === 'repli' ? 1 : 0, 5, dt);
-  if (OR_INFINI) S.or = 1e300;
   anim.or = damp(anim.or, S.or, 10, dt);
   if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
   if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > MORT) anim.mort = null; }
@@ -1155,6 +1168,7 @@ function valeur(k) {
 function bouton(q) {
   const { x, y, w, h } = q;
   if (q.genre === 'assaut') return bataille.boutonAssaut(q);
+  if (q.genre === 'style') return salle_.carte(q);
   if (q.genre === 'plein' || q.genre === 'fin') {
     const c = q.coul ?? PAL.primary;
     cadre(x, y, w, h, q.genre === 'plein' ? c : null, q.genre === 'fin' ? DOUX : null, 10);
@@ -1807,6 +1821,14 @@ function render() {
     boutonsDessus();
     return;
   }
+  if (game.ecran === 'palais') {
+    salle_.dessine();
+    boutonsDessus();
+    salle_.exploits();
+    annonces();
+    if (juice.flashAlpha > 0) { ctx.globalAlpha = juice.flashAlpha; ctx.fillStyle = juice.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    return;
+  }
   scene();
   haut();
   if (anim.cine > 0) planYeux();
@@ -1828,15 +1850,17 @@ function render() {
 
 // ---------- Lancement ----------
 bataille = creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avance, txt, txtBord, cadre, jauge, vueOmbre, court, annonce, coulArme, LOOK, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
+salle_ = creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre, vue, court, annonce, sauver, orInfini: OR_INFINI, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
 arene = creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, jauge, vue, annonce, coulArme, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
 await Promise.all([roiPret, bossPrets, decorPret(M.monde(params.num('portail', S.portail)).fond), decorPret(tour() || params.num('monte', 0) ? 'tour' : params.get('duel') ? MONDES[M.gardiens.indexOf(params.get('duel'))].fond : params.num('siege', 0) ? MONDES[M.siege(params.num('siege', 1)).monde].fond : MONDES[3].fond)]); // les vignettes sont mises en cache : il faut les images avant
+if (params.test && params.get('palais')) await salle_.precharge(true); // tout le palais, pour les captures
 const loop = startGame({
   update,
   render,
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -1908,6 +1932,15 @@ if (params.test) {
     const rg = params.num('rang', 1);
     if (rg > 1) S.duels[id] = rg - 1;
     if (m === 'duel') ouvreEcran('duel'); else { A.duel(id, rg); couvre(); }
+  }
+  if (params.get('palais')) { // ?palais=7&style=1 : sept meubles déjà posés (style 3 : mélangés). &cam=600 &decore=1
+    S.meilleur = Math.max(S.meilleur, 31);
+    const st = params.num('style', 3);
+    ['tapis', 'coussin', 'trone', 'cheminee', 'tentures', 'statues', 'lustre', 'vitrail', 'table', 'bibliotheque', 'armes', 'fontaine'].slice(0, params.num('palais', 0)).forEach((id, i) => { const x = st > 2 ? i % 3 : st; S.palais.meubles[id] = x; S.palais.eus[id] = [x]; });
+    if (params.get('trophees')) { S.sieges = 6; S.tour = 40; M.gardiens.forEach((id, i) => { S.duels[id] = 1 + (i % 3); }); }
+    ouvreEcran('palais');
+    salle_.B.cam = params.num('cam', 450);
+    if (params.get('decore')) salle_.B.decore = true;
   }
   if (params.get('meteo')) S.meteo = { k: params.get('meteo'), p: S.portail }; // ?meteo=orage|eclipse|cendres|aurore|brouillard
   if (params.get('evt')) { S.sansSurprise = 9; R.evt = { type: params.get('evt'), vague: 0 }; }

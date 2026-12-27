@@ -11,3 +11,5 @@ neant.webp, neant-attaque.webp
 monstres/*.webp
   Sculptés et dessinés en code pour ce jeu (outils/bestiaire), sans image ni modèle externe.
 decors/*.webp : créés pour ce jeu, sculptés et peints en code (outils/decors/). Aucun modèle ni image externe.
+
+palais/*.webp : créés pour ce jeu, sculptés et dessinés en code (outils/palais/). Aucun modèle ni image externe.

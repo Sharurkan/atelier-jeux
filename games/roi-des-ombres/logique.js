@@ -2,6 +2,7 @@
 import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES } from './donnees.js';
 import { creerSiege } from './siege.js';
 import { creerDuel } from './duel.js';
+import { creerPalais } from './palais.js';
 
 export const TUNING = {
   vagues: 8, // monstres avant le boss d'un portail
@@ -50,7 +51,7 @@ export const neuf = () => ({
   armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0,
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
-  equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, meteo: null, sansMeteo: 0,
+  equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -62,6 +63,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   S.meilleur = Math.max(S.meilleur, S.record);
   S.talents = { ...S.talents };
   S.duels = { ...S.duels };
+  S.palais = { ...S.palais, meubles: { ...S.palais.meubles }, eus: Object.fromEntries(Object.entries(S.palais.eus).map(([k, v]) => [k, [...v]])), cadeaux: { ...S.palais.cadeaux } };
   const R = {
     phase: 'marche', t: 0.8, vague: 0, ennemi: null, vie: 0, attH: 0, impact: -1, attE: 0, combo: 0,
     charge: 0, tapeT: 0, bossOk: true, retour: 0, choix: null, coupsOmbres: [0.4, 0.7, 1, 0.55, 0.85, 1.15], souffle: false,
@@ -354,6 +356,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
       if (e.etage % 5 === 0) S.essence += e.boss ? 3 : 1;
       if (e.boss) S.eclats++;
       for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e));
+      palais.repos(M.xpMonstre(e));
       Object.assign(R, { ennemi: null, impact: -1, vie: M.vieMax(), phase: 'marche', t: 1 });
       emet('tourGagne', { n: e.etage, or, essence: e.etage % 5 ? 0 : e.boss ? 3 : 1, relique: e.boss ? RELIQUES[e.etage / 10 - 1] : null });
       return;
@@ -374,6 +377,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
       if (e.special === 'rival') { S.rivaux++; S.eclats++; }
       emet('mort', { e, or });
       for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e));
+      palais.repos(M.xpMonstre(e));
       gagneXp(5);
       gagneArme(false);
       emet('surprise', { type: e.special, or });
@@ -387,6 +391,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     S.tues++;
     emet('mort', { e, or });
     for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e) * (rg ? rg.xp : 1) * (mto() === 'aurore' ? T.meteo.xp : 1));
+    palais.repos(M.xpMonstre(e));
     gagneXp(chef ? 5 : 1);
     R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * 0.15);
     R.ennemi = null;
@@ -641,6 +646,9 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   Object.assign(M, { siege: siege.info, siegeOuvert: siege.ouvert, dpsArmee: siege.dpsArmee, vieArmee: siege.vieArmee });
   Object.assign(A, { siege: siege.commence, siegeTape: siege.tape, assaut: siege.assaut, siegeQuitte: siege.quitte });
 
+  const palais = creerPalais({ S, M, rng, emet, xpOmbre, horloge });
+  M.palais = palais;
+  Object.assign(A, { pose: palais.pose, caresse: palais.caresse });
   const duel = creerDuel({ S, R, M, rng, emet });
   Object.assign(M, { duelOuvert: duel.ouvert, gardiens: duel.gardiens, gardienVaincu: duel.vaincu, duelRang: duel.rangMax });
   Object.assign(A, { duel: duel.commence, duelTouche: duel.touche, duelEsquive: duel.esquive, duelQuitte: duel.quitte });
@@ -762,6 +770,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     const or = n * M.orMonstre() * M.multOr();
     S.or += or;
     for (const id of S.equipe) xpOmbre(id, n * M.xpMonstre(null));
+    palais.repos(n * M.xpMonstre(null));
     return { s, n, or };
   }
 

@@ -55,7 +55,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - [x] 7. Assets externes crédités et optimisés (`npm run poids`)
 - [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
-- [x] 10. Publié (`/publier`), galerie Pipoute : siège, duels, météo, monstres et décors sculptés (27 décembre 2026)
+- [x] 10. Publié (`/publier`), galerie Pipoute : siège, duels, météo, monstres et décors sculptés, palais des ombres (28 décembre 2026)
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
@@ -80,12 +80,21 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Tous les 10 portails (`siege.js` : règles et `SIEGE` pour l'équilibre, `bataille.js` : dessin et écrans). Toutes les ombres possédées se battent, 3 vagues puis le gardien géant d'un monde différent à chaque fois, avec un piège propre à chaque chef.
 - Pendant un siège (`R.siege`), l'aventure est figée. Perdre ne coûte rien. Gains : or, XP pour toutes, une bannière. `S.sieges` est gardé à l'Éveil.
 - Test : `?test&portail=31&siege=5` (`&vague=3` droit au chef, `&charge=1`, `&montre=siege` pour l'écran).
-- Ensuite, choisi : le palais des ombres (une salle à décorer où vivent les ombres au repos).
 
 ## Les duels (mode actif)
 - `duel.js` : règles et `DUEL` ; `arene.js` : dessin, gestes, écrans. Un gardien déjà vaincu, en gros plan. Toucher quand l'anneau se ferme pare, glisser esquive les zones rouges ; jauge jaune pleine ou parade parfaite : il s'ouvre, on frappe. Seule l'adresse compte (ni force, ni arme).
 - 6 styles (rafales, côtés fermés, coups lourds, feintes, séries, souffle), 3 rangs. Gain : 1 éclat d'Éveil par rang neuf, un titre au rang 1. Perdre ne coûte rien, l'aventure est figée. `S.duels` est gardé à l'Éveil.
 - Test : `?test&portail=31&duel=neant&rang=2`, `&montre=duel` pour la liste. Équilibre : `.snaps/duel-eq.mjs` (débutant 50 à 75 % au rang 1).
+
+## Le palais des ombres (`palais.js`, `salle.js`)
+
+- S'ouvre après le portail 8. Salle de 1440 points de large, visitée au doigt. Les ombres hors équipe et hors expédition y vivent, chacune à sa place (`VIE`). Le héros s'assoit dès que le trône est posé.
+- 12 meubles × 3 styles. Nuit et Royal s'achètent (prix en monstres vaincus), Cristal s'obtient par les sièges, duels, étages de Tour ou ombres. Un style acquis se remet gratuitement.
+- Étapes : 0, 3, 6, 12 meubles (Ruine, Vieille salle, Grand hall, Palais). Tout posé : +3 éclats, une fois.
+- Un cadeau par ombre au repos et par jour (or, parfois une essence). XP au repos : 15 % de celle de l'équipe. Rien ne se perd, l'Éveil garde tout.
+- Bannières des 6 sièges et médailles des 6 gardiens (points = rang de duel).
+- Images : `outils/palais/` (`node rendre.mjs tout|nom,nom`, `planche.mjs`). Jambes assises sculptées par tenue.
+- Test : `?test&portail=31&niv=36&palais=7&style=0..3&cam=600&decore=1&trophees=1`.
 
 ## La météo
 - `METEOS` dans `donnees.js`, réglages `T.meteo` dans `logique.js`, dessin dans `meteo.js`. Dès le portail 4, environ un portail sur deux, jamais deux fois la même de suite, pas en siège, en duel ni dans la Tour.

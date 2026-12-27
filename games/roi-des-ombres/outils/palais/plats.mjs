@@ -1,0 +1,21 @@
+// Vitraux et tapis : dessinés en SVG, avec un grain pour s'accorder aux meubles sculptés.
+const T = [['#7a3dff', '#b78cff', '#4a2fd0', '#ff7ad8', '#e8dcff', '#241c4a'], ['#d8324a', '#ffb24a', '#a81f38', '#ffe2a0', '#ff7a3a', '#4a221c'], ['#1fa8c8', '#8ff5ff', '#2a6ad8', '#c8fff0', '#ffffff', '#12304a']];
+let g = 3; const r = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+const OG = 'M12,328 L12,150 Q12,48 115,4 Q218,48 218,150 L218,328 Z';
+export function vitrail(s) {
+  g = 40 + s * 7; const c = T[s]; let v = '';
+  const pt = (a, d) => [115 + Math.cos(a) * d, 128 + Math.sin(a) * d * 1.02]; const po = (l, f, o = 0.95) => { v += `<path d="M${l.map((x) => x.map((n) => n.toFixed(1)).join(',')).join('L')}Z" fill="${f}" fill-opacity="${o}"/>`; };
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 6; x++) { const X = 12 + x * 41.2 - (y % 2) * 20; const Y = y * 41; po([[X + 20, Y - 21], [X + 41, Y + 20], [X + 20, Y + 61], [X, Y + 20]], c[[0, 2, 5, 2, 0, 1][Math.floor(r() * 6)]], 0.6 + r() * 0.35); }
+  const N = 12; for (let i = 0; i < N; i++) { const a = (i / N) * 6.283, b = ((i + 1) / N) * 6.283, m = (a + b) / 2; po([pt(a, 44), pt(m, 82), pt(b, 44)], c[i % 2 ? 1 : 3]); po([pt(a, 0), pt(a, 44), pt(b, 44)], c[i % 2 ? 0 : 4]); }
+  const mot = ['M115,205 L150,262 L132,262 L140,312 L115,282 L90,312 L98,262 L80,262 Z', 'M75,300 L68,232 L95,262 L115,218 L135,262 L162,232 L155,300 Z', 'M115,200 L142,250 L115,318 L88,250 Z M88,250 L142,250 M115,200 L115,318'][s];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 330"><defs><clipPath id="o"><path d="${OG}"/></clipPath><radialGradient id="l" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#06030f" stop-opacity=".55"/></radialGradient></defs><g clip-path="url(#o)" stroke="#0b0814" stroke-width="4" stroke-linejoin="round"><rect width="230" height="330" fill="${c[2]}"/>${v}<circle cx="115" cy="128" r="84" fill="none" stroke-width="6"/><circle cx="115" cy="128" r="19" fill="${c[4]}"/><path d="${mot}" fill="${c[3]}" stroke-width="5"/><rect width="230" height="330" fill="url(#l)" stroke="none"/></g><path d="${OG}" fill="none" stroke="#0b0814" stroke-width="7"/></svg>`;
+}
+export function tapis(s) { // vu de biais : plus large devant
+  g = 9 + s; const c = [['#3b1d86', '#b78cff', '#1c1244'], ['#8f1a30', '#ffc25a', '#4a0f1e'], ['#176a88', '#aef8ff', '#0c3348']][s];
+  const X = (u, v) => 310 + (u - 0.5) * (400 + 190 * v), Y = (v) => 8 + 172 * v; const q = (u, v) => `${X(u, v).toFixed(1)},${Y(v).toFixed(1)}`; const cad = (a, b, f, t = 'none', w = 0) => `<path d="M${q(a, b)}L${q(1 - a, b)}L${q(1 - a, 1 - b)}L${q(a, 1 - b)}Z" fill="${f}" stroke="${t}" stroke-width="${w}"/>`;
+  let m = ''; for (let i = 0; i < 9; i++) { const u = 0.14 + i * 0.09; for (const v of [0.13, 0.87]) m += `<path d="M${q(u - 0.028, v)}L${q(u, v - 0.05)}L${q(u + 0.028, v)}L${q(u, v + 0.05)}Z" fill="${c[1]}"/>`; }
+  const los = (a, b, f) => `<path d="M${q(0.5 - a, 0.5)}L${q(0.5, 0.5 - b)}L${q(0.5 + a, 0.5)}L${q(0.5, 0.5 + b)}Z" fill="${f}" stroke="${c[1]}" stroke-width="3"/>`;
+  for (const u of [0.24, 0.76]) m += `<path d="M${q(u - 0.07, 0.5)}L${q(u, 0.3)}L${q(u + 0.07, 0.5)}L${q(u, 0.7)}Z" fill="${c[2]}" stroke="${c[1]}" stroke-width="2.5"/>`;
+  let fr = ''; for (let i = 0; i <= 26; i++) for (const v of [0, 1]) { const u = i / 26; for (const cote of [0, 1]) if (v) fr += `<path d="M${q(cote, u)}l${cote ? 11 : -11},2" stroke="${c[1]}" stroke-width="2.4"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 190"><defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0620" stop-opacity=".45"/><stop offset="1" stop-color="#0a0620" stop-opacity="0"/></linearGradient><filter id="n"><feTurbulence baseFrequency=".9 .5" numOctaves="2" seed="${s}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 -.12"/><feComposite in2="SourceGraphic" operator="in"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge></filter></defs>${fr}<g filter="url(#n)">${cad(0, 0, c[2], '#0b0814', 4)}${cad(0.025, 0.05, c[1])}${cad(0.036, 0.075, c[0])}${cad(0.075, 0.2, 'none', c[1], 3)}${m}${los(0.2, 0.36, c[2])}${los(0.13, 0.24, c[0])}${los(0.05, 0.1, c[1])}</g>${cad(0, 0, 'url(#o)')}</svg>`;
+}
