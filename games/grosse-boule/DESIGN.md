@@ -80,7 +80,7 @@ Animaux, textures de lave et de roche, arbres : voir `assets/CREDITS.txt`. Charg
 - [x] 7. Assets externes crédités et optimisés (`npm run poids`), à cocher aussi s'il n'y en a aucun
 - [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
-- [x] 10. Publié (`/publier`), galerie Pipoute seulement
+- [x] 10. Publié (`/publier`), galeries Loulous et Pipoute
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
