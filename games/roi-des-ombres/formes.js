@@ -7,6 +7,9 @@ export const FORMES_OMBRE = [
   { aura: '#2f9dff', oeil: '#a8f0ff', p: ['#2c5fae', '#122250', '#080f2b', '#4fc8ff'], rampe: [[4, 6, 20], [14, 30, 78], [40, 118, 214], [178, 238, 255]] },
   { aura: '#ffd21f', oeil: '#fffbe0', p: ['#7a6a2c', '#1b1630', '#0b0816', '#ffe14a'], rampe: [[8, 5, 14], [34, 26, 46], [196, 158, 30], [255, 246, 170]] },
 ];
+// 3 à 5 : les mêmes formes, corrompues (rouge sang).
+const SANG = [[10, 2, 6], [62, 8, 24], [206, 24, 58], [255, 176, 166]];
+for (const p of [['#8a1f3a', '#2e0a1a', '#150409', '#ff4a66'], ['#a3203f', '#2a0816', '#120308', '#ff5f6e'], ['#8c2436', '#210712', '#0d0206', '#ff6a4a']]) FORMES_OMBRE.push({ aura: '#ff1f45', oeil: '#ffd0c0', p, rampe: SANG });
 
 // Repères par corps : t sommet de la tête [x, y, demi-largeur, inclinaison], d dos (cape), e pointes [x, y, angle, taille], v centre du torse.
 const REPERES = {
@@ -63,7 +66,8 @@ export function derriere(c, e, t, forme) {
   if (!forme) return;
   const r = rep(e);
   const [, , , det] = FORMES_OMBRE[forme].p;
-  if (forme === 2) {
+  const general = forme % 3 === 2;
+  if (general) {
     const [x, y] = r.d;
     const w = (k) => Math.sin(t * 2.3 + k) * 7;
     const bas = Math.max(8, y * 0.12);
@@ -78,9 +82,9 @@ export function derriere(c, e, t, forme) {
     c.lineTo(x - 6, -bas - 10);
     c.closePath();
     c.fillStyle = '#0b0612e6'; c.fill();
-    c.lineWidth = 2.4; c.strokeStyle = '#ffe14ab0'; c.stroke();
+    c.lineWidth = 2.4; c.strokeStyle = forme > 2 ? '#ff4a66b0' : '#ffe14ab0'; c.stroke();
   }
-  for (const [x, y, a, h] of r.e) pointe(c, x, y - 2, a, h * (forme === 2 ? 1.12 : 1), det, FORMES_OMBRE[forme].p[1]);
+  for (const [x, y, a, h] of r.e) pointe(c, x, y - 2, a, h * (general ? 1.12 : 1), det, FORMES_OMBRE[forme].p[1]);
 }
 
 /** Devant le corps : veines lumineuses, couronne. */
@@ -97,7 +101,7 @@ export function devant(c, e, t, forme) {
   }
   c.globalAlpha = a;
   halo(c, vx, -vy, vr * 1.3, F.aura, 0.5 + 0.2 * Math.sin(t * 3.2));
-  if (forme < 2) return;
+  if (forme % 3 < 2) return;
   const [x, y, l, inc] = r.t;
   c.save();
   c.translate(x, -y);

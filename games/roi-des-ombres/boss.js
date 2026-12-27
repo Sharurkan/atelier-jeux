@@ -36,7 +36,8 @@ export const bossPrets = Promise.all(Object.values(FICHES).map(async (f) => {
   f.img = new Image();
   f.img.src = f.url;
   await f.img.decode();
-  f.ombres = FORMES_OMBRE.map((F) => enOmbre(f.img, F.rampe));
+  const faites = new Map(); // les trois formes corrompues partagent la même image
+  f.ombres = FORMES_OMBRE.map(({ rampe }) => { if (!faites.has(rampe)) faites.set(rampe, enOmbre(f.img, rampe)); return faites.get(rampe); });
 }));
 
 export const enImage = (id) => !!FICHES[id];

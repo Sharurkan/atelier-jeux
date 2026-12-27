@@ -4,14 +4,14 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { creerPartie, court, ARME, FORMES, TUNING as REGLES } from './logique.js';
-import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES } from './donnees.js';
+import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES, REGLES_TOUR, RELIQUES } from './donnees.js';
 import { dessineArme } from './heros.js';
 import { dessineRoi, roiPret } from './roi.js';
 import { dessineMonstre } from './monstres.js';
 import { FORMES_OMBRE } from './formes.js';
 import { bossPrets, milieu } from './boss.js';
 import { decor, dessineDecor, SOL, HAUT, melange } from './decor.js';
-import { halo, rond, ligne, dur, TAU } from './trait.js';
+import { halo, rond, ligne, dur, flammes, TAU } from './trait.js';
 
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 const TUNING = {
@@ -129,7 +129,7 @@ const EMET = {
     anim.vieE = 1;
     anim.mort = null;
     if (e.boss || e.elite) {
-      annonce(ESP[e.id].nom, e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', PAL.danger, 1.7);
+      annonce(ESP[e.id].nom, e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
       juice.shake(0.5);
       tone({ type: 'sawtooth', freq: 90, to: 45, dur: 0.8, vol: 0.28 });
     }
@@ -148,7 +148,11 @@ const EMET = {
     sfx.powerup();
     fx2d.burst({ x: TUNING.herosX, y: SOL - 60, count: 34, colors: [PAL.accent, '#ffffff'], speed: [80, 330], angle: -Math.PI / 2, spread: 1.4, life: [0.5, 1.1] });
   },
-  portail(p) { annonce(`Portail ${p}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8); sauver(); },
+  portail(p) {
+    const m = M.malediction();
+    if (m && p % 30 === 1) { annonce(m.nom, `CAUCHEMAR ${M.cycle()}`, m.coul, 3); juice.flash('#ff1f45', 0.4, 0.8); juice.shake(0.7); tone({ type: 'sawtooth', freq: 120, to: 36, dur: 1.4, vol: 0.26 }); } else annonce(`Portail ${p}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8);
+    sauver();
+  },
   arme({ id, mieux }) { game.arme = id; game.bandeau = { id, mieux, t: 0 }; sfx.powerup(); },
   etoile(id) { fx2d.text(270, 420, `${ARME[id].nom} : +1 étoile`, { color: COUL_RANG[ARME[id].rang], size: 22, life: 1.6, rise: 30 }); sfx.coin(); },
   tenue(i) { game.tenue = { i, t: 0 }; },
@@ -179,13 +183,13 @@ const EMET = {
     juice.flash('#7a3dff', 0.25, 0.35);
     sfx.powerup();
   },
-  leve({ id }) {
+  leve({ id, corrompu }) {
     anim.leve = { id, t: 0 };
     anim.mort = null;
     game.ombre = id;
     juice.shake(0.8);
     juice.flash('#7a3dff', 0.4, 0.6);
-    annonce(ESP[id].nom, 'NOUVELLE OMBRE', '#c59aff', 2.2);
+    annonce(ESP[id].nom, corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', corrompu ? '#ff5a6e' : '#c59aff', 2.2);
     fx2d.burst({ x: ex(), y: SOL - 30, count: 80, colors: ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.4], size: [2, 7] });
     sfx.powerup();
     tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.22 });
@@ -247,7 +251,27 @@ const EMET = {
     sfx.powerup();
     sauver();
   },
-  repli(d) { if (d?.special) { annonce(d.special === 'rival' ? 'Il s’en va' : 'Elle s’échappe', 'TU NE PERDS RIEN', PAL.danger, 1.7); sfx.lose(); return; } annonce('Repli !', 'DEVIENS PLUS FORT ET REVIENS', PAL.danger, 1.7); sfx.lose(); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
+  tourGagne(g) { game.tourFin = { ...g, gagne: true, t: 0 }; sfx.powerup(); juice.shake(0.6); sauver(); },
+  corrompt(id) {
+    anim.leve = { id, t: 0 };
+    anim.mort = null;
+    game.ombre = id;
+    annonce(ESP[id].nom, 'OMBRE CORROMPUE : DÉGÂTS ×1,5', '#ff5a6e', 2.4);
+    juice.shake(0.8);
+    juice.flash('#ff1f45', 0.4, 0.6);
+    fx2d.burst({ x: ex(), y: SOL - 40, count: 80, colors: ['#ff1f45', '#ffb0a6', '#4a0a18'], speed: [60, 460], life: [0.5, 1.4], size: [2, 7] });
+    sfx.powerup();
+    tone({ type: 'sawtooth', freq: 70, to: 210, dur: 1, vol: 0.22 });
+  },
+  rateCoup() { fx2d.text(ex() - 20, ey() - 30, 'Raté', { color: '#9aa0c8', size: 22, life: 0.7 }); tone({ noise: true, freq: 900, to: 300, dur: 0.07, vol: 0.06 }); },
+  foudre(i) {
+    juice.flash('#bfe6ff', 0.35, 0.25);
+    const { x, y } = places[i];
+    fx2d.burst({ x, y: SOL + y - 50, count: 30, colors: ['#8fd8ff', '#ffffff'], speed: [60, 340], life: [0.3, 0.8] });
+    fx2d.text(x, SOL + y - 130, 'Foudroyée', { color: '#bfe6ff', size: 19, life: 1.1 });
+    tone({ noise: true, freq: 2600, to: 120, dur: 0.4, vol: 0.16 });
+  },
+  repli(d) { if (d?.special === 'tour') { game.tourFin = { n: tour().etage, gagne: false, temps: tour().temps <= 0, t: 0 }; annonce('Étage perdu', 'TU NE PERDS RIEN', PAL.danger, 1.5); sfx.lose(); return; } if (d?.special) { annonce(d.special === 'rival' ? 'Il s’en va' : 'Elle s’échappe', 'TU NE PERDS RIEN', PAL.danger, 1.7); sfx.lose(); return; } annonce('Repli !', 'DEVIENS PLUS FORT ET REVIENS', PAL.danger, 1.7); sfx.lose(); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
   ameliore() {
     sfx.select();
     fx2d.burst({ x: TUNING.herosX, y: SOL - 20, count: 14, colors: [PAL.secondary, '#ffffff'], speed: [80, 260], angle: -Math.PI / 2, spread: 0.9 });
@@ -291,10 +315,11 @@ let boutons = [];
 const couvre = () => document.body.classList.toggle('fiche', !!(game.stats || game.eveil || game.reveil || game.ecran));
 function ouvreStats(v) { game.stats = v; couvre(); }
 function ouvreEveil(v) { game.eveil = v; game.curseur = null; couvre(); } // null, 'arbre' ou 'confirme'
-function ouvreEcran(v) { // null, 'equipes' ou 'expe'
+function ouvreEcran(v) { // null, 'equipes', 'expe' ou 'tour'
   game.ecran = v;
   game.curseur = null;
   game.butin = null;
+  if (v !== 'tour') game.tourRes = null;
   if (v === 'expe') { game.plan = LIEUX.map(() => ({ h: 1, ids: [null, null, null] })); LIEUX.forEach((_, l) => propose(l)); }
   couvre();
 }
@@ -362,7 +387,10 @@ function listeBoutons() {
   }
   if (game.ecran) {
     b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
-    if (game.ecran === 'equipes') {
+    if (game.ecran === 'tour') {
+      for (let i = 0; i < 4; i++) b(`e${i}`, 206 + i * 79, 588, 73, 42, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
+      if (S.tour < REGLES.tour.etages) b('monte', 206, 782, 310, 70, () => { A.monte(); if (tour()) { ouvreEcran(null); game.tourRes = null; } }, { genre: 'plein', texte: `Monter à l’étage ${S.tour + 1}`, coul: '#2f8f5b', taille: 23 });
+    } else if (game.ecran === 'equipes') {
       for (let i = 0; i < 4; i++) {
         const y = 126 + i * 116;
         b(`sauve${i}`, 262, y + 8, 116, 40, () => A.enregistre(i), { genre: 'fin', texte: 'Enregistrer', taille: 17 });
@@ -400,8 +428,10 @@ function listeBoutons() {
     b('range', 150, 872, 240, 50, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
     return;
   }
-  b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
-  if (eveilVisible()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
+  if (!tour()) b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
+  if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
+  if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
+  else if (S.meilleur >= REGLES.tour.portail && !R.piege) b('tour', 12, 112, 92, 38, () => { ouvreEcran('tour'); sfx.click(); }, { genre: 'contour', texte: 'La Tour', point: !S.tour });
   b('compteur', 372, 136, 160, 34, () => { game.compteur = !game.compteur; store.set('compteur', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });
   if (!R.bossOk) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
@@ -494,6 +524,7 @@ function update(dt) {
   if (game.reveil) { game.reveil.t += dt; return; }
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
   if (game.note && (game.note.t += dt) > 1.8) game.note = null;
+  if (game.tourFin && (game.tourFin.t += dt) > (game.tourFin.gagne ? 1.1 : 1.7) && !M.occupe()) { game.tourRes = game.tourFin; game.tourFin = null; ouvreEcran('tour'); }
   if (game.eveil || game.ecran) return; // ces écrans mettent le combat en pause
   if (anim.cine > 0) {
     anim.cine -= dt;
@@ -525,13 +556,13 @@ function update(dt) {
 // ---------- Dessin : outils ----------
 const FONTE = "'Avenir Next Condensed','Roboto Condensed','sans-serif-condensed','Arial Narrow',system-ui,sans-serif";
 const fontes = {};
-function txt(s, x, y, t, coul = PAL.fg, al = 'left', gras = 700) {
+function txt(s, x, y, t, coul = PAL.fg, al = 'left', gras = 700, large = undefined) { // large : largeur maximale, le texte se serre
   const k = gras * 1000 + t;
   ctx.font = fontes[k] ??= `${gras} ${t}px ${FONTE}`;
   ctx.textAlign = al;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = coul;
-  ctx.fillText(s, x, y);
+  ctx.fillText(s, x, y, large);
 }
 function txtBord(s, x, y, t, coul, al = 'center') {
   ctx.font = fontes[900000 + t] ??= `900 ${t}px ${FONTE}`;
@@ -604,7 +635,7 @@ const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {
   if (!ok) silhouette(g, 125, 104, melange(PAL.muted, PAL.fg, 0.14));
 });
 
-const echelle = (e) => e.special === 'rival' ? 1.15 : e.special ? 1.35 : (e.boss ? (ESP[e.id].corps === 'dragon' ? 1.0 : 1.12) : e.elite ? 1.5 : 1.05) * ({ dragon: 0.86, araignee: 0.82 }[ESP[e.id].corps] ?? 1);
+const echelle = (e) => e.special === 'rival' ? 1.15 : e.special && e.special !== 'tour' ? 1.35 : (e.boss ? (ESP[e.id].corps === 'dragon' ? 1.0 : 1.12) : e.elite ? 1.5 : 1.05) * ({ dragon: 0.86, araignee: 0.82 }[ESP[e.id].corps] ?? 1);
 
 // ---------- Dessin : scène ----------
 function dessineTranche(s) {
@@ -637,6 +668,9 @@ const RETRAIT = [1, 1, 0.94, 0.86, 0.8, 0.74]; // plusieurs boss : un peu plus p
 // Échelle pour une petite ombre et pour un boss : un boss en impose, environ deux fois plus grand.
 const TAILLE = { gobelin: [0.78, 1.6], loup: [0.74, 1.3], araignee: [0.68, 1.22], spectre: [0.66, 1.35], golem: [0.62, 1.28], chevalier: [0.58, 1.16], demon: [0.58, 1.16], dragon: [0.5, 0.98] };
 const AURA = FORMES_OMBRE.map((f) => f.aura);
+const look = (id) => M.forme(id) + (S.ombres[id]?.corrompue ? 3 : 0); // habillage : 3 à 5 pour une ombre corrompue
+const nomForme = (id) => `${FORMES[M.forme(id)]}${S.ombres[id]?.corrompue ? ' corrompu' : ''}`;
+const tour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
 const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1 }));
 function placer() {
   let nb = 0;
@@ -659,15 +693,17 @@ function dessineOmbre(i) {
   const marche = R.phase === 'marche' ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * -8 : y < -20 ? Math.sin(anim.t * 1.7 + i) * 4 : 0;
   const cible = ex() - (e.boss ? 150 : 80); // un boss frappe de loin, il a de l'allonge
   const pris = R.piege?.cible === i;
+  const dort = R.foudre.i === i && R.phase === 'combat';
   ctx.save();
-  if (R.phase === 'combat' && (R.piege?.k === 'duel' || R.ennemi?.special === 'rival')) ctx.globalAlpha = 0.45;
+  if (R.phase === 'combat' && (R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || dort)) ctx.globalAlpha = 0.45;
   if (pris) halo(ctx, x, SOL + y - 60, 130, R.piege.k === 'vol' ? '#ff2a4a' : '#ffffff', 0.9);
   ctx.save();
   ctx.translate(x + el * (cible - x) * (x > cible ? 0.3 : 1), SOL + y * (1 - el * 0.6) + marche - el * 24);
   ctx.scale(-k, k);
   ctx.translate(-milieu(e.id), 0);
-  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: at >= 0 ? at : 0, ombre: true, forme: M.forme(e.id), echelle: 1 / (e.boss ? 1.5 : 1) });
+  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: at >= 0 ? at : 0, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1) });
   ctx.restore();
+  if (dort) for (let j = 0; j < 3; j++) { const h = 40 + j * 34; ligne(ctx, j % 2 ? '#ffffff' : '#8fd8ff', 3, x - 30, SOL + y - h, x - 8, SOL + y - h - 14, x + 4, SOL + y - h + 8, x + 28, SOL + y - h - 8 + Math.sin(anim.t * 30 + j) * 6); }
   if (pris && R.piege.k === 'cocon') {
     const hh = e.boss ? 100 : 58;
     rond(ctx, x, SOL + y - hh, hh * 0.72, hh * 1.05); ctx.fillStyle = '#f4ecffd8'; ctx.fill();
@@ -717,6 +753,20 @@ function dessineRencontre() {
   }
   ctx.restore();
 }
+// La Tour vue de l'intérieur : deux colonnes et leurs torches.
+function salleTour() {
+  ctx.fillStyle = '#0d081eb0';
+  ctx.fillRect(-20, -20, W + 40, HAUT + 40);
+  for (const x of [10, W - 74]) {
+    ctx.fillStyle = '#2b2350'; ctx.fillRect(x, -20, 64, SOL + 20);
+    ctx.fillStyle = '#3d3370'; ctx.fillRect(x + 6, -20, 16, SOL + 20);
+    ctx.fillStyle = '#191236'; ctx.fillRect(x + 48, -20, 16, SOL + 20);
+    ctx.fillStyle = '#4a3f86'; ctx.fillRect(x - 10, SOL - 26, 84, 26); ctx.fillRect(x - 10, 96, 84, 20);
+    halo(ctx, x + 32, 250, 90 + 6 * Math.sin(anim.t * 9 + x), '#ffa53d', 0.8);
+    dur(ctx, [x + 22, 254, x + 32 + Math.sin(anim.t * 11 + x) * 4, 214, x + 42, 254]); ctx.fillStyle = '#ffd27a'; ctx.fill();
+    ctx.fillStyle = '#120c26'; ctx.fillRect(x + 24, 254, 16, 30);
+  }
+}
 function scene() {
   const o = juice.offset;
   ctx.save();
@@ -728,6 +778,8 @@ function scene() {
   ctx.scale(1.03, 1.03);
   ctx.translate(-W / 2, -SOL);
   dessineDecor(ctx, decor(M.monde(), LOOK), anim.defile);
+  if (tour()) salleTour();
+  if (M.malediction()?.k === 'sang') { ctx.fillStyle = '#ff102838'; ctx.fillRect(-20, -20, W + 40, HAUT + 40); }
   // Poussières de magie
   const lu = M.monde().lueur;
   for (let i = 0; i < 16; i++) {
@@ -748,6 +800,7 @@ function scene() {
     rond(ctx, 0, 0, 62 * echelle(e), 9);
     ctx.fill();
     ctx.scale(1 + anim.touche * 0.05, 1 - anim.touche * 0.05);
+    if (e.corrompu) { halo(ctx, 0, -90, 210, '#ff1f45', 0.75 + 0.15 * Math.sin(anim.t * 4)); flammes(ctx, anim.t, 90, 230, '#ff1f45', 0.6, 9); }
     dessineMonstre(ctx, ESP[e.id], { t: anim.t, a: anim.ennemi >= 0 ? anim.ennemi : 0, echelle: echelle(e) });
     ctx.restore();
     if (anim.touche > 0.3) halo(ctx, ex(), ey(), 110, '#ffffff', anim.touche * 0.5);
@@ -764,7 +817,7 @@ function scene() {
       ctx.globalAlpha = k;
       ctx.scale(1, 0.86);
     } else { ctx.globalAlpha = Math.max(0, k); ctx.scale(1 + mort.t, 1 - mort.t * 1.6); }
-    dessineMonstre(ctx, ESP[id], { t: R.choix ? 0.5 : anim.t, ombre: !!R.choix, echelle: mort?.k ?? (ESP[id].boss ? 1.05 : 1.4) });
+    dessineMonstre(ctx, ESP[id], { t: R.choix ? 0.5 : anim.t, ombre: !!R.choix, forme: R.choix?.corrompu ? 3 : 0, echelle: mort?.k ?? (ESP[id].boss ? 1.05 : 1.4) });
     ctx.restore();
   }
   if (anim.leve) {
@@ -776,7 +829,7 @@ function scene() {
     halo(ctx, ex(), SOL, 200, '#7a3dff', 1.2 - anim.leve.t * 0.7, 70);
     ctx.translate(ex() - Math.max(0, anim.leve.t - 0.9) * 560, SOL + 10 + (1 - k) * 190);
     ctx.scale(-1, 1);
-    dessineMonstre(ctx, ESP[anim.leve.id], { t: anim.t, ombre: true, a: k < 1 ? 0.5 : 0, echelle: ESP[anim.leve.id].boss ? 1 : 1.3 });
+    dessineMonstre(ctx, ESP[anim.leve.id], { t: anim.t, ombre: true, forme: look(anim.leve.id), a: k < 1 ? 0.5 : 0, echelle: ESP[anim.leve.id].boss ? 1 : 1.3 });
     ctx.restore();
   }
   // Héros
@@ -792,6 +845,14 @@ function scene() {
   dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue });
   ctx.restore();
   for (const s of tranches) dessineTranche(s);
+  const mal = M.malediction()?.k;
+  if (mal === 'ronces') for (let i = 0; i < 14; i++) { const x = ((i * 46 - anim.defile * 0.9) % (W + 60) + W + 60) % (W + 60) - 30; const h = 26 + (i * 7) % 18; ligne(ctx, '#1d3a26', 6, x - 26, SOL + 22, x, SOL + 14 - h * 0.3, x + 26, SOL + 22); dur(ctx, [x - 6, SOL + 14, x + (i % 2 ? 6 : -6), SOL + 14 - h, x + 7, SOL + 14]); ctx.fillStyle = '#4fae72'; ctx.fill(); }
+  if (mal === 'nuit') {
+    anim.nuit = R.lumiere > 0 ? 0.25 : 1;
+    ctx.globalAlpha = anim.nuit;
+    ctx.drawImage(vue('nuit', W + 40, HAUT + 40, (g) => { const d = g.createRadialGradient(TUNING.herosX + 30, SOL - 90, 60, TUNING.herosX + 30, SOL - 90, 330); d.addColorStop(0, '#03020a00'); d.addColorStop(0.45, '#03020aa0'); d.addColorStop(1, '#03020aee'); g.fillStyle = d; g.fillRect(0, 0, W + 40, HAUT + 40); }), -20, -20, W + 40, HAUT + 40);
+    ctx.globalAlpha = 1;
+  }
   if (R.rouge) { ctx.fillStyle = '#ff103026'; ctx.fillRect(-20, -20, W + 40, HAUT + 40); }
   fx2d.draw(ctx);
   ctx.restore();
@@ -806,15 +867,19 @@ function haut() {
   txt(RANGS[rang], 34, 35, 26, COUL_RANG[rang], 'center', 900);
   txt(`Niveau ${S.niv}`, 66, 24, 19, '#ffffff', 'left', 800);
   jauge(68, 42, 96, 6, S.xp / M.xpMax(), '#5fe3ff');
-  txt(M.monde().nom, W / 2, 24, 17, '#ffffff', 'center', 700);
+  const et = tour();
+  const mau = M.malediction();
+  txt(et ? `La Tour · étage ${et.etage}` : M.monde().nom, W / 2, 24, 17, et ? PAL.secondary : '#ffffff', 'center', et ? 900 : 700);
   const n = M.vagues();
-  for (let i = 0; i <= n; i++) {
+  if (et) jauge(W / 2 - 74, 40, 148, 8, et.temps / et.duree, et.temps < 8 ? PAL.danger : PAL.secondary);
+  else for (let i = 0; i <= n; i++) {
     const x = W / 2 - n * 8 + i * 16;
     ctx.fillStyle = i < R.vague || (R.choix && i <= n) ? '#ffc65c' : i === R.vague ? '#ffffff' : '#ffffff50';
     if (i === n) { dur(ctx, [x + 2, 36, x + 10, 44, x + 2, 52, x - 6, 44]); ctx.fillStyle = R.vague >= n ? PAL.danger : '#ff4d7490'; ctx.fill(); } else { rond(ctx, x, 44, 4); ctx.fill(); }
   }
-  txt(`${R.rouge ? 'Portail rouge' : 'Portail'} ${S.portail}${M.cycle() ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, R.rouge ? '#ff8a96' : '#ffffffc0', 'center', R.rouge ? 900 : 600);
-  if (!(R.ennemi?.boss || R.ennemi?.elite) && Object.keys(S.ombres).length > 1) { const f = ELEMENTS[M.monde().faible]; txt(`Craint : ${f.nom}`, W / 2, 84, 15, f.coul, 'center', 800); }
+  if (et) txt(REGLES_TOUR.find((x) => x.k === et.regle).aide, 278, 64, 17, '#ffffff', 'center', 800, 356);
+  else txt(`${R.rouge ? 'Portail rouge' : 'Portail'} ${S.portail}${mau ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, R.rouge ? '#ff8a96' : '#ffffffc0', 'center', R.rouge ? 900 : 600);
+  if (!(R.ennemi?.boss || R.ennemi?.elite) && Object.keys(S.ombres).length > 1) { const f = ELEMENTS[M.monde().faible]; txt(`Craint : ${f.nom}`, W / 2, 84, 15, f.coul, 'center', 800); if (mau) { cadre(112, 104, 248, 50, '#0b0814d0', mau.coul, 9, 1.8); txt(mau.nom, 236, 119, 17, mau.coul, 'center', 900); txt(mau.aide, 236, 140, 16, '#ffffff', 'center', 700, 232); } }
   const g2 = R.piege;
   if (g2) {
     cadre(54, 126, 312, 60, '#1a0612e0', PAL.danger, 10, 2.4);
@@ -840,7 +905,7 @@ function haut() {
     const y = chef ? 104 : SOL - 176;
     jauge(x, y, w, chef ? 13 : 8, anim.vieE, '#ffffff');
     jauge(x, y, w, chef ? 13 : 8, Math.min(anim.vieE, e.vie / e.max), chef ? PAL.danger : '#ff6a6a', '#00000000');
-    if (chef) txtBord(ESP[e.id].nom, W / 2, 90, 18, '#ffffff');
+    if (chef) txtBord(`${ESP[e.id].nom}${e.corrompu ? ' corrompu' : ''}`, W / 2, 90, 18, e.corrompu ? '#ff8a96' : '#ffffff');
   }
 }
 
@@ -908,7 +973,7 @@ function bouton(q) {
     const id = game.plan[q.l].ids[q.i];
     cadre(x, y, w, h, id ? '#241d4a' : '#0b0814a0', id ? RARETES[ESP[id].rar].coul : '#ffffff40', 9, 2);
     if (!id) { txt('+', x + w / 2, y + h / 2, 30, '#ffffff80', 'center', 700); return; }
-    ctx.drawImage(vueOmbre(ESP[id], true, M.forme(id)), x + 4, y - 2, 76, 69);
+    ctx.drawImage(vueOmbre(ESP[id], true, look(id)), x + 4, y - 2, 76, 69);
     txt(String(S.ombres[id].niv), x + w - 6, y + 13, 16, '#ffffff', 'right', 900);
     if (M.aise(id, q.l)) { cadre(x + 4, y + h - 21, 40, 17, '#2f8f5b', null, 4); txt('×1,5', x + 24, y + h - 12, 13, '#ffffff', 'center', 900); }
   } else if (q.genre === 'offre') {
@@ -944,7 +1009,7 @@ function bouton(q) {
     if (q.max) txt('Maximum', x + w / 2, y + h / 2 + 1, 18, c, 'center', 800);
     else {
       txt('Améliorer', x + 14, y + h / 2 + 1, 16, c, 'left', 700);
-      txt(court(q.cout), x + w - 12, y + h / 2 + 1, 21, c, 'right', 900);
+      txt(court(q.cout), x + w - 12, y + h / 2 + 1, 21, c, 'right', 900, 62);
     }
   } else if (q.genre === 'onglet') {
     const on = game.onglet === q.i;
@@ -981,7 +1046,7 @@ function bouton(q) {
     cadre(x, y, w, h, null, null, 8);
     ctx.clip();
     const k = leg ? 0.78 : 0.62;
-    ctx.drawImage(vueOmbre(e, !!o, f), x + (o ? 26 : 41) - 41 * k, y - 1, 82 * k, 74 * k);
+    ctx.drawImage(vueOmbre(e, !!o, o ? look(e.id) : 0), x + (o ? 26 : 41) - 41 * k, y - 1, 82 * k, 74 * k);
     ctx.restore();
     if (leg && o) { // coins pleins
       dur(ctx, [x + w - 15, y - 1.5, x + w + 1.5, y - 1.5, x + w + 1.5, y + 15]); ctx.fillStyle = c; ctx.fill();
@@ -989,7 +1054,7 @@ function bouton(q) {
     }
     if (o) {
       txt(String(o.niv), x + w - (leg ? 14 : 8), y + h / 2 - 2, leg ? 21 : 18, '#ffffff', 'right', 900);
-      jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[f]);
+      jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[look(e.id)]);
       if (M.affin(e.id)) { dur(ctx, [x + w - 14, y + h / 2 + 8, x + w - 8, y + h / 2 + 16, x + w - 20, y + h / 2 + 16]); ctx.fillStyle = '#8dffb0'; ctx.fill(); }
       if (M.enMission(e.id)) { cadre(x, y, w, h, '#0b0814b0', null, 8); txt('en mission', x + w / 2, y + h / 2, 14, '#ffe2a0', 'center', 800); }
       if (S.equipe.includes(e.id)) { // sortie : pastille cochée
@@ -1009,11 +1074,20 @@ function bouton(q) {
     txt(ok ? TENUES[q.i].bonus : 'à trouver', x + w / 2, y + 117, 13, ok ? melange(COUL_RANG[q.i], PAL.fg, 0.1) : DOUX, 'center', 600);
   } else if (q.genre === 'leve' || q.genre === 'absorbe') {
     const l = q.genre === 'leve';
-    const c = l ? (S.ombres[q.a.id] ? '#c9781a' : '#7a3dff') : melange(PAL.accent, '#0b2a40', 0.35); // or : nourrir, violet : capturer
+    const mute = l && q.a.corrompu && !S.ombres[q.a.id]?.corrompue; // corrompre ou lever une ombre corrompue
+    const c = l ? (mute ? '#c4163a' : S.ombres[q.a.id] ? '#c9781a' : '#7a3dff') : melange(PAL.accent, '#0b2a40', 0.35); // or : nourrir, violet : capturer
     halo(ctx, x + w / 2, y + h / 2, 170, c, 0.4);
     cadre(x, y, w, h, melange(c, '#0b0814', 0.35), melange(c, '#ffffff', 0.45), 16, 2.4);
     if (l) {
       const o = S.ombres[q.a.id];
+      if (o && mute) {
+        txt('Corrompre la tienne', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
+        txt('Sans risque', x + w / 2, y + 60, 18, '#ffc9c0', 'center', 800);
+        txt('Dégâts ×1,5', x + w / 2, y + 96, 27, '#ffffff', 'center', 900);
+        txt(`Son bonus ${DONS[ESP[q.a.id].don[0]].toLowerCase()} ×1,25`, x + w / 2, y + 126, 17, '#ffffff', 'center', 700);
+        txt('Niveaux gardés, pour toujours', x + w / 2, y + 150, 16, '#ffffffd0', 'center', 600);
+        return;
+      }
       if (o) {
         const gain = M.xpRepas(q.a);
         const apres = M.niveauApres(q.a.id, gain);
@@ -1027,7 +1101,7 @@ function bouton(q) {
       }
       txt('En faire une ombre', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
       txt(`${pct(M.chance(q.a))} de chance`, x + w / 2, y + 62, 20, '#d9c2ff', 'center', 800);
-      txt('Elle combat avec toi', x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
+      txt(mute ? 'Corrompue : dégâts ×1,5' : 'Elle combat avec toi', x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
       const [k, v] = ESP[q.a.id].don;
       txt(`${DONS[k]} +${pct(v)} dans l’équipe`, x + w / 2, y + 112, 16, '#ffffffd0', 'center', 600);
       for (let i = 0; i < REGLES.essais; i++) { const cx = x + w / 2 - 28 + i * 28; dur(ctx, [cx, y + 136, cx + 9, y + 147, cx, y + 158, cx - 9, y + 147]); ctx.fillStyle = i < q.a.essais ? '#d9a8ff' : '#ffffff30'; ctx.fill(); }
@@ -1056,7 +1130,8 @@ function panneau() {
     T2.slice(1).forEach((l, i) => txt(l, W / 2, 636 + i * 36, 19, i === 1 ? PAL.secondary : DOUX, 'center', 600));
   } else if (R.choix) {
     const deja = !!S.ombres[R.choix.id];
-    txt(deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, deja ? PAL.secondary : '#c59aff', 'center', 800);
+    const co = R.choix.corrompu;
+    txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et corrompue' : 'Une âme corrompue !') : deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, co ? '#ff6a7e' : deja ? PAL.secondary : '#c59aff', 'center', 800);
     txt(ESP[R.choix.id].nom, W / 2, 616, 34, PAL.fg, 'center', 900);
     txt(deja ? 'Que fais-tu de cette âme en plus ?' : 'Que fais-tu de son pouvoir ?', W / 2, 648, 18, DOUX, 'center', 600);
   } else {
@@ -1083,10 +1158,10 @@ function panneau() {
         const o = S.ombres[id];
         const f = M.forme(id);
         txt(e.nom, 28, 800, 22, PAL.fg, 'left', 900);
-        txt(`${FORMES[f]} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[f], PAL.fg, 0.35), 'right', 800);
+        txt(`${nomForme(id)} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[look(id)], PAL.fg, 0.35), 'right', 800);
         txt(RARETES[e.rar].nom, 28, 819, 15, melange(RARETES[e.rar].coul, '#ffffff', 0.2), 'left', 800);
         txt(ELEMENTS[e.el].nom, 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
-        jauge(152, 815, 220, 6, o.xp / M.xpOmbreMax(o.niv), AURA[f], PAL.muted);
+        jauge(152, 815, 220, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
         txt(evolution(o.niv), 512, 818, 14, DOUX, 'right', 600);
         [[M.affin(id) ? 'Attaque ×1,4' : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
           txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
@@ -1220,7 +1295,7 @@ function ecranStats() {
 const heures = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${Math.ceil(s)} s`);
 function vignette(id, x, y, t) {
   cadre(x, y, t, t, '#241d4a', RARETES[ESP[id].rar].coul, 7, 1.8);
-  ctx.drawImage(vueOmbre(ESP[id], true, M.forme(id)), x + 1, y + 2, t - 2, (t - 2) * 0.9);
+  ctx.drawImage(vueOmbre(ESP[id], true, look(id)), x + 1, y + 2, t - 2, (t - 2) * 0.9);
   if (S.equipe.includes(id)) { rond(ctx, x + 8, y + 8, 4.5); ctx.fillStyle = PAL.accent; ctx.fill(); }
 }
 function ecranEquipes() {
@@ -1278,6 +1353,92 @@ function ecranExpe() {
       txt(`+${court(g.xp)} XP pour chaque ombre`, 42, y + 212, 17, PAL.fg, 'left', 600);
     } else txt('Aucune ombre au repos disponible', 42, y + 196, 18, DOUX, 'left', 600);
   });
+  boutonsDessus();
+}
+
+// ---------- La Tour ----------
+function relique(i, x, y, r) {
+  const q = RELIQUES[i];
+  const ok = i < M.reliques();
+  if (ok) halo(ctx, x, y, r * 2, q.coul, 0.45);
+  dur(ctx, [x, y - r, x + r * 0.85, y - r * 0.4, x + r * 0.85, y + r * 0.4, x, y + r, x - r * 0.85, y + r * 0.4, x - r * 0.85, y - r * 0.4]);
+  ctx.fillStyle = ok ? q.coul : '#0b0814'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = ok ? '#ffffff' : '#ffffff40'; ctx.stroke();
+  if (ok) { dur(ctx, [x, y - r * 0.7, x + r * 0.5, y - r * 0.2, x, y, x - r * 0.5, y - r * 0.2]); ctx.fillStyle = '#ffffff90'; ctx.fill(); } else txt(String((i + 1) * 10), x, y + 1, 14, DOUX, 'center', 800);
+}
+function ecranTour() {
+  const fin = REGLES.tour.etages;
+  const n = Math.min(fin, S.tour + 1);
+  const E = M.etage(n);
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  halo(ctx, 106, 480, 300, '#7a3dff', 0.4, 460);
+  txt('La Tour', 26, 46, 38, PAL.fg, 'left', 900);
+  txt(`${S.tour} / ${fin}`, 514, 46, 28, PAL.secondary, 'right', 900);
+  txt('Un combat par étage, une règle par combat', 26, 84, 17, DOUX, 'left', 600);
+  // La tour, l'étage à tenter au deuxième rang
+  const bas = Math.max(1, Math.min(fin - 8, n - 1));
+  for (let i = 0; i < 9; i++) {
+    const k = bas + i;
+    const y = 782 - i * 80;
+    const boss = k % 10 === 0;
+    const w = boss ? 164 : 136;
+    const x = 104 - w / 2;
+    ctx.fillStyle = '#241c48'; ctx.fillRect(x, y, w, 76);
+    ctx.fillStyle = '#352a66'; ctx.fillRect(x, y, w, 8);
+    ctx.fillStyle = '#181034'; ctx.fillRect(x + w - 16, y + 8, 16, 68);
+    for (let j = 0; j < 3; j++) { ctx.fillStyle = '#1c1540'; ctx.fillRect(x + 8 + ((j * 47 + k * 13) % (w - 44)), y + 20 + j * 18, 26, 7); }
+    const fait = k <= S.tour;
+    const ici = k === n && !fait;
+    if (fait || ici) halo(ctx, 104, y + 42, 54, fait ? '#ffb84a' : '#8dffb0', 0.6);
+    ctx.beginPath(); ctx.moveTo(84, y + 68); ctx.lineTo(84, y + 36); ctx.arc(104, y + 36, 20, Math.PI, 0); ctx.lineTo(124, y + 68); ctx.closePath();
+    ctx.fillStyle = fait ? '#ffc65c' : ici ? '#8dffb0' : boss ? '#6a1530' : '#0b0818'; ctx.fill();
+    txt(String(k), 104, y + 47, 20, fait || ici ? '#1a1030' : '#ffffffb0', 'center', 900);
+    if (ici) cadre(x - 5, y - 3, w + 10, 82, null, '#8dffb0', 8, 3);
+  }
+  for (let i = 0; i < 9; i++) if ((bas + i) % 10 === 0) { // couronne des étages de gardien
+    const x = 22;
+    const y = 782 - i * 80;
+    dur(ctx, [x + 8, y + 12, x + 4, y - 10, x + 14, y - 2, x + 22, y - 14, x + 30, y - 2, x + 40, y - 10, x + 36, y + 12]); ctx.fillStyle = '#ffd257'; ctx.fill();
+  }
+  // L'étage suivant
+  cadre(206, 112, 310, 372, CARTE, E.boss ? PAL.danger : PAL.primary, 14, 2.4);
+  if (S.tour >= fin) { txt('Sommet atteint', 361, 260, 30, PAL.secondary, 'center', 900); txt('La Tour est à toi', 361, 300, 20, PAL.fg, 'center', 700); } else {
+    txt(E.boss ? `Étage ${n} · gardien` : `Étage ${n}`, 224, 138, 22, PAL.fg, 'left', 900);
+    txt(`${Math.round(E.temps)} s`, 500, 138, 20, DOUX, 'right', 800);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(210, 154, 302, 158); ctx.clip();
+    halo(ctx, 361, 250, 130, MONDES[E.monde].lueur, 0.35);
+    ctx.translate(361, 304);
+    dessineMonstre(ctx, ESP[E.id], { t: anim.t, echelle: E.boss ? 0.62 : 0.98 });
+    ctx.restore();
+    const f = ELEMENTS[MONDES[E.monde].faible];
+    txt(ESP[E.id].nom, 224, 332, 20, PAL.fg, 'left', 800);
+    txt(`Craint : ${f.nom}`, 500, 332, 17, f.coul, 'right', 800);
+    cadre(218, 350, 286, 68, '#0b0814c0', PAL.secondary, 9, 1.8);
+    txt(E.regle.nom, 361, 370, 21, PAL.secondary, 'center', 900);
+    txt(E.regle.aide, 361, 397, 16, PAL.fg, 'center', 600, 272);
+    const gain = [`+${court(M.orMonstre() * M.multOr() * REGLES.tour.or * (E.boss ? 3 : 1))} or`];
+    if (n % 5 === 0) gain.push(`${E.boss ? 3 : 1} essence`);
+    if (E.boss) gain.push('1 éclat');
+    txt('Gain', 224, 440, 16, DOUX, 'left', 600);
+    txt(gain.join(', '), 500, 440, 17, PAL.fg, 'right', 800);
+    if (E.boss) txt(`Relique : ${RELIQUES[n / 10 - 1].effet}`, 500, 465, 17, RELIQUES[n / 10 - 1].coul, 'right', 800, 276);
+    else txt('XP pour tes ombres', 500, 465, 16, DOUX, 'right', 600);
+  }
+  txt('Ton équipe', 206, 508, 18, PAL.fg, 'left', 900);
+  S.equipe.forEach((id, i) => vignette(id, 206 + i * 52.5, 528, 48));
+  if (!S.equipe.length) txt('Aucune ombre sortie', 206, 552, 17, DOUX, 'left', 600);
+  const m = M.reliques();
+  txt('Reliques', 206, 656, 18, PAL.fg, 'left', 900);
+  txt(m < 10 ? `étage ${(m + 1) * 10} : ${RELIQUES[m].effet}` : 'toutes trouvées', 516, 656, 15, m < 10 ? RELIQUES[m].coul : '#8dffb0', 'right', 700, 225);
+  for (let i = 0; i < 10; i++) relique(i, 236 + (i % 5) * 62, 696 + Math.floor(i / 5) * 48, 19);
+  const g = game.tourRes;
+  if (g) {
+    const c = g.gagne ? '#8dffb0' : '#ff8a96';
+    cadre(206, 112, 310, 40, '#0b0814', c, 10, 2.4);
+    txt(g.gagne ? (g.relique ? `${g.relique.nom} !` : `Étage ${g.n} conquis !`) : g.temps ? 'Temps écoulé, retente !' : 'Tu es tombé, retente !', 361, 133, 20, c, 'center', 900, 296);
+  }
   boutonsDessus();
 }
 
@@ -1443,6 +1604,7 @@ function render() {
   else if (game.eveil === 'confirme') ecranConfirme();
   else if (game.eveil) ecranEveil();
   else if (game.ecran === 'equipes') ecranEquipes();
+  else if (game.ecran === 'tour') ecranTour();
   else if (game.ecran) ecranExpe();
   else if (game.stats) ecranStats();
 }
@@ -1455,7 +1617,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -1510,6 +1672,11 @@ if (params.test) {
   if (params.get('talents')) for (const q of params.get('talents').split(',')) { const [id, n] = q.split(':'); S.talents[id] = +n; }
   if (m === 'eveil') { game.talent = params.get('talent') ?? 'lame'; ouvreEveil('arbre'); }
   if (m === 'equipes' || m === 'expe') { S.equipes[0] = [...S.equipe]; S.equipes[1] = ['loup', 'croc', 'tisseuse'].filter((i) => S.ombres[i]); if (params.get('mission')) { S.missions[0] = { ids: ['gobelin', 'loup'].filter((i) => S.ombres[i]), h: 4, fin: Date.now() + 5e6 }; S.missions[1] = { ids: ['tisseuse'], h: 1, fin: Date.now() - 1 }; } ouvreEcran(m); }
+  if (params.get('tour')) { S.tour = params.num('tour', 0); S.meilleur = Math.max(S.meilleur, 30); }
+  if (params.get('corrompues')) for (const i of params.get('corrompues').split(',')) (S.ombres[i] ??= { niv: 12, xp: 0 }).corrompue = true;
+  if (params.get('corrompu') && R.choix) R.choix.corrompu = true;
+  if (m === 'tour') ouvreEcran('tour');
+  if (params.get('monte')) { R.phase = 'marche'; A.monte(); R.ennemi.max *= 1e6; R.ennemi.vie = R.ennemi.max; }
   if (params.get('evt')) { S.sansSurprise = 9; R.evt = { type: params.get('evt'), vague: 0 }; }
   if (params.get('rouge')) R.rouge = true;
   if (params.get('piege')) { R.evt = null; R.vague = M.vagues(); R.t = 0.1; game.piegeTest = true; } // gardien déjà sous son premier seuil

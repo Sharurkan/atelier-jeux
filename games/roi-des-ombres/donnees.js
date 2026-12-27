@@ -143,3 +143,39 @@ export const LIEUX = [
   { nom: 'Le champ des morts', gain: 'ames', dons: ['attaque', 'vie'], coul: '#a56bff' },
 ];
 export const DUREES = [1, 4, 8];
+
+// Cauchemars : après le portail 30, chaque tour des six mondes a sa malédiction.
+export const MALEDICTIONS = [
+  { k: 'nuit', nom: 'Nuit noire', aide: 'Tape pour éclairer, sinon tu rates', coul: '#ffe27a' },
+  { k: 'jumeaux', nom: 'Gardiens jumeaux', aide: 'Un second boss suit le premier', coul: '#ff9ad8' },
+  { k: 'sang', nom: 'Lune de sang', aide: 'Les monstres se soignent', coul: '#ff6a7e' },
+  { k: 'tempete', nom: 'Tempête noire', aide: 'La foudre endort tes ombres', coul: '#8fd8ff' },
+  { k: 'ronces', nom: 'Ronces', aide: 'Tes critiques te blessent', coul: '#8dffb0' },
+];
+
+// La Tour : une règle par étage. vie : compense la règle pour garder un défi du même ordre.
+export const REGLES_TOUR = [
+  { k: 'silence', nom: 'Silence', aide: 'Pas de Technique', vie: 1 },
+  { k: 'duo', nom: 'Petit comité', aide: 'Seules tes 2 premières ombres combattent', vie: 0.5 },
+  { k: 'doigt', nom: 'À la main', aide: 'Tape : tes touches font ×5, le reste moitié moins', vie: 0.8 },
+  { k: 'chrono', nom: 'Sablier', aide: 'Deux fois moins de temps', vie: 0.6 },
+  { k: 'critique', nom: 'Tout ou rien', aide: 'Seuls les coups critiques blessent vraiment', vie: 0.45 },
+  { k: 'seul', nom: 'Face à face', aide: 'Toi seul, sans tes ombres', vie: 0.35 },
+  { k: 'verre', nom: 'Peau de verre', aide: 'Tu reçois deux fois plus de dégâts', vie: 0.8 },
+  { k: 'ombres', nom: 'Marionnettiste', aide: 'Seules tes ombres blessent l’ennemi', vie: 0.6 },
+  { k: 'soin', nom: 'Sève', aide: 'L’ennemi se soigne sans arrêt', vie: 0.75 },
+];
+
+// Reliques : une tous les 10 étages, gardées pour toujours. don : [stat, bonus].
+export const RELIQUES = [
+  { nom: 'Anneau du veilleur', don: { attaque: 0.15 }, effet: 'Attaque +15\u00a0%', coul: '#ffd257' },
+  { nom: 'Cœur de pierre', don: { vie: 0.2 }, effet: 'Vie +20\u00a0%', coul: '#8fd6a0' },
+  { nom: 'Bourse sans fond', don: { or: 0.25 }, effet: 'Or +25\u00a0%', coul: '#ffb04a' },
+  { nom: 'Masque des ombres', don: { ombre: 0.2 }, effet: 'Dégâts des ombres +20\u00a0%', coul: '#a56bff' },
+  { nom: 'Œil du faucon', don: { critique: 0.3 }, effet: 'Dégâts critiques +0,3', coul: '#ff5a6e' },
+  { nom: 'Sablier fêlé', don: { charge: 0.25 }, effet: 'Technique 25\u00a0% plus rapide', coul: '#7fe3ff' },
+  { nom: 'Lanterne des âmes', don: { xp: 0.4 }, effet: 'XP des ombres +40\u00a0%', coul: '#c9f0ff' },
+  { nom: 'Griffe du dragon', don: { attaque: 0.3 }, effet: 'Attaque +30\u00a0%', coul: '#ff7a3a' },
+  { nom: 'Sceau royal', don: { ombre: 0.4 }, effet: 'Dégâts des ombres +40\u00a0%', coul: '#8f7bff' },
+  { nom: 'Couronne brisée', don: { attaque: 0.5, vie: 0.5, or: 0.5 }, effet: 'Attaque, vie et or +50\u00a0%', coul: '#fff0b8' },
+];

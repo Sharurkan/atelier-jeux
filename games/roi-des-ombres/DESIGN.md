@@ -24,6 +24,8 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Duos : 8 paires d'ombres avec un bonus (`DUOS`). 4 équipes enregistrées, rappelées d'un toucher.
 - Portails surprises dès le portail 4, environ un portail sur trois : portail rouge, coffre ou Mimique, marchand, rival. Sans réponse en 20 s, le jeu continue seul. Perdre ne coûte rien.
 - Expéditions : 3 lieux, 1, 4 ou 8 h, avec les ombres au repos (`LIEUX`), même jeu fermé.
+- La Tour : dès le portail 8, 100 étages, un combat et une règle par étage (`REGLES_TOUR`), 45 s. Un gardien tous les 10 étages donne une relique permanente (`RELIQUES`). Perdre ne coûte rien, l'Éveil la garde.
+- Cauchemars : après le portail 30, une malédiction par tour de 30 portails (`MALEDICTIONS`). Leurs boss sont parfois corrompus : l'ombre levée ou corrompue fait ×1,5 dégâts, pour toujours.
 - Absence : or et XP des ombres, 8 h au plus.
 
 ## Direction artistique
@@ -32,7 +34,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Référence : l'illustration du roi (noir et or, yeux rouges, épée de lave).
 
 ## Tests
-- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence|eveil|confirme|reveil|equipes|expe&evt=rouge|coffre|marchand|rival&piege=1&eclats=9&talents=lame:4,serment:2&talent=cour`
+- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence|eveil|confirme|reveil|equipes|expe&evt=rouge|coffre|marchand|rival&piege=1&tour=12&monte=1&corrompues=croc&eclats=9&talents=lame:4,serment:2&talent=cour`
 - `?or=infini` (serveur de dev seulement) : or sans limite, sur une copie de la partie.
 - `node games/roi-des-ombres/outils/equilibre.mjs 3` : simulation du rythme ; `6 25,30,35` ajoute des Éveils à ces portails.
 
