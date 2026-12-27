@@ -19,6 +19,11 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Ombres : XP seulement quand elles sont sorties, Élite au niveau 10, Général au 25. 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
 - Raretés (classement seulement) : 6 rares, 6 épiques, 6 légendaires (les gardiens).
 - Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (3 au portail 20, 9 au 30, 17 au 40). Restent les ombres, les tenues et les 12 talents (3 voies dans `donnees.js`).
+- Pièges : chaque gardien a le sien (`PIEGES`) : loups à chasser, cocon, armure de glace à briser avec la Technique, duel sans ombres, explosion à arrêter, ombre volée. Sans rien toucher, on peut quand même gagner.
+- Affinités : un élément par monde, chaque monde en craint un autre (dégâts des ombres ×1,4). Seulement un bonus, jamais un malus : on ne change d'équipe que tous les 5 portails, si on veut.
+- Duos : 8 paires d'ombres avec un bonus (`DUOS`). 4 équipes enregistrées, rappelées d'un toucher.
+- Portails surprises dès le portail 4, environ un portail sur trois : portail rouge, coffre ou Mimique, marchand, rival. Sans réponse en 20 s, le jeu continue seul. Perdre ne coûte rien.
+- Expéditions : 3 lieux, 1, 4 ou 8 h, avec les ombres au repos (`LIEUX`), même jeu fermé.
 - Absence : or et XP des ombres, 8 h au plus.
 
 ## Direction artistique
@@ -27,7 +32,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Référence : l'illustration du roi (noir et or, yeux rouges, épée de lave).
 
 ## Tests
-- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence|eveil|confirme|reveil&eclats=9&talents=lame:4,serment:2&talent=cour`
+- `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence|eveil|confirme|reveil|equipes|expe&evt=rouge|coffre|marchand|rival&piege=1&eclats=9&talents=lame:4,serment:2&talent=cour`
 - `?or=infini` (serveur de dev seulement) : or sans limite, sur une copie de la partie.
 - `node games/roi-des-ombres/outils/equilibre.mjs 3` : simulation du rythme ; `6 25,30,35` ajoute des Éveils à ces portails.
 
@@ -36,7 +41,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 
 ## Reste à faire
 - Vraies illustrations : tenues, 5 gardiens, petits monstres, décors.
-- Idées en attente : un piège par gardien, affinités et duos d'ombres, pouvoirs d'armes, expéditions.
+- Idées en attente : pouvoirs d'armes, quêtes du jour.
 
 ## Avancement
 - [x] 1. Fiche remplie (pitch, boucle, contrôles, règles)

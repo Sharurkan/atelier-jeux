@@ -1,5 +1,5 @@
 // Règles du jeu, sans écran : jouable aussi depuis node pour régler l'équilibre (outils/equilibre.mjs).
-import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS } from './donnees.js';
+import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX } from './donnees.js';
 
 export const TUNING = {
   vagues: 8, // monstres avant le boss d'un portail
@@ -26,6 +26,10 @@ export const TUNING = {
   attenteChoix: 20, reserveAmes: 12, retourBoss: 12,
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
+  affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
+  piege: { meute: 0.35, glace: 0.25, duel: 1.5, explosion: 0.3, vol: 0.03 }, // dégâts reçus par le gardien, force du héros en duel, parts de vie perdues
+  surprise: { portail: 4, chance: 0.35, max: 3, attente: 20, rouge: { vie: 1.8, att: 1.4, or: 2.5, xp: 2, essence: 3 }, coffre: 40, piege: 0.35, mimique: 25, rival: { vie: 11, att: 0.1 }, prix: { ame: 30, etoile: 25, essence: 20 } },
+  expe: { max: 3, or: 200, essence: 1.2, xp: 120, legende: 0.08, puissance: 0.85 },
   absence: { part: 0.5, max: 8 * 3600 },
 };
 const T = TUNING;
@@ -40,10 +44,11 @@ export const neuf = () => ({
   armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0,
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
+  equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0,
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
-export function creerPartie({ rng, emet = () => {}, sauve = null }) {
+export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date.now, accelere = 1 }) {
   const S = { ...neuf(), ...(sauve ?? {}) };
   // Anciennes parties : les étoiles deviennent des niveaux.
   for (const o of Object.values(S.ombres)) if (!o.niv) { o.niv = 1 + 3 * ((o.et ?? 1) - 1); o.xp = 0; delete o.et; }
@@ -53,6 +58,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
   const R = {
     phase: 'marche', t: 0.8, vague: 0, ennemi: null, vie: 0, attH: 0, impact: -1, attE: 0, combo: 0,
     charge: 0, tapeT: 0, bossOk: true, retour: 0, choix: null, coupsOmbres: [0.4, 0.7, 1, 0.55, 0.85, 1.15], souffle: false,
+    piege: null, evt: null, rencontre: null, rouge: false,
   };
   const tal = (id) => (S.talents[id] ?? 0) * TALENTS[id].pas; // force d'un talent (0 si pas appris)
 
@@ -68,7 +74,8 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     mes.cases.fill(0, mes.i * SRC, (mes.i + 1) * SRC);
   }
 
-  const don = (k) => S.equipe.reduce((s, id) => s + (ESP[id].don[0] === k ? M.donOmbre(id) : 0), 0);
+  const duo = (d) => S.equipe.includes(d.ids[0]) && S.equipe.includes(d.ids[1]);
+  const don = (k) => S.equipe.reduce((s, id) => s + (ESP[id].don[0] === k ? M.donOmbre(id) : 0), 0) + DUOS.reduce((s, d) => s + (d.don[0] === k && duo(d) ? d.don[1] : 0), 0);
   const tn = (i) => S.tenue === i;
   const tout = () => (tn(7) ? 1.5 : 1);
   // Bonus de la tenue portée, par stat (critique : à ajouter ; le reste : à multiplier).
@@ -96,7 +103,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     multOmbre: () => (1 + don('ombre')) * tenue.ombre() * (1 + tal('serment')),
     forme: (id, n = S.ombres[id]?.niv ?? 1) => T.evolutions.filter((x) => n >= x).length,
     donOmbre: (id, n = S.ombres[id]?.niv ?? 1) => ESP[id].don[1] * (1 + T.ombreDon * (n - 1)) * T.evolDon ** M.forme(id, n),
-    degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * M.multOmbre(),
+    degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * M.multOmbre() * (M.affin(id) ? T.affinite : 1),
     dpsOmbre: (id) => M.degatOmbre(id) * ESP[id].vit * (1 + ESP[id].crit * (M.critDegats() - 1)),
     dpsHeros: () => M.attaque() * M.cadence() * (1 + M.crit() * (M.critDegats() - 1)),
     // D'où vient chaque stat du héros : [nom, valeur, genre] ; genre x : multiplie, p : pourcentage ajouté.
@@ -123,6 +130,26 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     places: () => Math.min(T.places.length, T.places.filter((n) => S.niv >= n).length + tal('cour')),
     placeSuivante: () => (M.places() < T.places.length ? T.places.find((n) => S.niv < n) : null),
     // Éveil : éclats gagnés en recommençant maintenant, prix d'un talent (null : complet), talent accessible.
+    affin: (id) => ESP[id].el === M.monde().faible,
+    duos: () => DUOS.filter(duo),
+    enMission: (id) => S.missions.some((m) => m?.ids.includes(id)),
+    // Expédition : force d'un groupe (1 = trois ombres rares débutantes), à l'aise = ×1,5.
+    aise: (id, l) => LIEUX[l].dons.includes(ESP[id].don[0]),
+    force: (ids, l) => ids.reduce((s, id) => s + (1 + 0.04 * (S.ombres[id].niv - 1)) * (1 + 0.25 * ESP[id].rar) * (M.aise(id, l) ? 1.5 : 1), 0) / T.expe.max,
+    gainMission(l, h, ids) {
+      const f = M.force(ids, l);
+      const d = h ** T.expe.puissance;
+      const g = LIEUX[l].gain;
+      return {
+        xp: Math.round(T.expe.xp * d * M.xpMonstre(null)),
+        or: g === 'or' ? T.expe.or * d * f * M.orMonstre() * M.multOr() : 0,
+        essence: g === 'essence' ? Math.max(1, Math.round(T.expe.essence * d * f)) : 0,
+        ames: g === 'ames' ? (h >= 8 ? 3 : h >= 4 ? 2 : 1) : 0,
+        legende: g === 'ames' ? Math.min(0.4, T.expe.legende * (1 + f)) : 0,
+      };
+    },
+    reste: (l) => (S.missions[l] ? Math.max(0, S.missions[l].fin - horloge()) * accelere / 1000 : 0), // en secondes de mission
+    occupe: () => !!(R.choix || R.rencontre),
     eclats: () => (S.portail < T.eveil.portail ? 0 : Math.floor(((S.portail - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance)),
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
@@ -139,12 +166,93 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     const vrai = finale && M.vraiBoss();
     const monde = M.monde();
     const id = vrai ? monde.boss : finale ? monde.monstres[p % 2] : rng.pick(monde.monstres);
-    const vie = T.monstreVie * T.monstreVieX ** (p - 1) * (vrai ? T.bossVie : finale ? T.eliteVie : rng.range(0.85, 1.15));
-    R.ennemi = { id, elite: finale && !vrai, boss: vrai, vie, max: vie, att: T.monstreAtt * T.monstreAttX ** (p - 1) * (vrai ? T.bossAtt : finale ? T.eliteAtt : 1) };
+    const rg = R.rouge ? T.surprise.rouge : null;
+    const vie = T.monstreVie * T.monstreVieX ** (p - 1) * (vrai ? T.bossVie : finale ? T.eliteVie : rng.range(0.85, 1.15)) * (rg ? rg.vie : 1);
+    R.ennemi = { id, elite: finale && !vrai, boss: vrai, vie, max: vie, att: T.monstreAtt * T.monstreAttX ** (p - 1) * (vrai ? T.bossAtt : finale ? T.eliteAtt : 1) * (rg ? rg.att : 1), seuil: 0, pt: 0 };
+    combat();
+  }
+  function combat() {
     R.phase = 'combat';
+    R.piege = null;
     R.attE = 1.2;
     R.attH = Math.min(R.attH, 0.15);
     emet('apparait', R.ennemi);
+  }
+
+  // ---------- Pièges des gardiens ----------
+  function pieges(dt) {
+    const e = R.ennemi;
+    const d = e.boss && PIEGES[e.id];
+    if (!d) return;
+    const g = R.piege;
+    if (g) {
+      g.t -= dt;
+      if (g.t > 0) return;
+      if (g.k === 'explosion') {
+        const n = M.vieMax() * T.piege.explosion;
+        emet('explosion', n);
+        finPiege(false);
+        prendCoup(n);
+      } else finPiege(false);
+      return;
+    }
+    e.pt += dt;
+    const seuil = d.seuils && e.seuil < d.seuils.length && e.vie / e.max <= d.seuils[e.seuil];
+    if (!seuil && !(d.periode && e.pt >= d.periode)) return;
+    if (seuil) while (e.seuil < d.seuils.length && e.vie / e.max <= d.seuils[e.seuil]) e.seuil++;
+    e.pt = 0;
+    let cible = -1;
+    if (d.k === 'cocon' || d.k === 'vol' || d.k === 'duel') {
+      if (!S.equipe.length) return;
+      if (d.k === 'cocon') cible = Math.floor(rng.next() * S.equipe.length);
+      if (d.k === 'vol') cible = S.equipe.reduce((x, id, i) => (M.dpsOmbre(id) > M.dpsOmbre(S.equipe[x]) ? i : x), 0);
+    }
+    R.piege = { k: d.k, nom: d.nom, aide: d.aide, t: d.duree, max: d.duree, tapes: d.tapes ?? 0, besoin: d.tapes ?? 0, cible };
+    if (d.k === 'glace') R.charge = Math.min(1, R.charge + 0.5);
+    emet('piege', R.piege);
+  }
+  function finPiege(gagne) { const g = R.piege; R.piege = null; emet('finPiege', { k: g.k, gagne }); }
+  function prendCoup(n) {
+    R.vie -= n;
+    emet('blesse', n);
+    if (R.vie <= 0 && tal('souffle') && !R.souffle) { R.souffle = true; R.vie = M.vieMax() * tal('souffle'); emet('souffle'); }
+    if (R.vie <= 0) { R.vie = 0; repli(); }
+  }
+
+  // ---------- Portails surprises ----------
+  function prevoit() {
+    const Q = T.surprise;
+    R.evt = null;
+    if (S.portail < Q.portail || M.vraiBoss()) return;
+    S.sansSurprise++;
+    if (!rng.chance(Q.chance) && S.sansSurprise < Q.max) return;
+    S.sansSurprise = 0;
+    S.derniere = rng.pick(['rouge', 'coffre', 'marchand', 'rival'].filter((x) => x !== S.derniere));
+    R.evt = { type: S.derniere, vague: S.derniere === 'rouge' ? 0 : 1 + Math.floor(rng.next() * 3) };
+  }
+  // Une âme d'un monde déjà visité.
+  function ameAuHasard(legende) {
+    const m = rng.pick(MONDES.slice(0, Math.max(1, Math.min(MONDES.length, Math.ceil((S.meilleur - 1) / 5)))));
+    return rng.chance(legende) ? m.boss : rng.pick(m.monstres);
+  }
+  function rencontre(type) {
+    R.evt = null;
+    R.phase = 'rencontre';
+    const o = M.orMonstre() * M.multOr();
+    const P = T.surprise.prix;
+    R.rencontre = { type, t: T.surprise.attente, offres: type === 'marchand' ? [
+      { k: 'ame', id: ameAuHasard(0.15), prix: Math.ceil(o * P.ame) }, { k: 'etoile', prix: Math.ceil(o * P.etoile) }, { k: 'essence', n: 3, prix: Math.ceil(o * P.essence) }] : null };
+    emet('rencontre', R.rencontre);
+  }
+  function finRencontre() { R.rencontre = null; R.phase = 'marche'; R.t = 0.6; }
+  function special(id, vie, att) {
+    R.rencontre = null;
+    R.ennemi = { id, special: id, elite: true, boss: false, vie, max: vie, att, seuil: 0, pt: 0 };
+    combat();
+  }
+  function rangeAme(id) {
+    S.ames.push(id);
+    if (S.ames.length > T.reserveAmes) absorbeAme({ id: S.ames.shift() });
   }
 
   function gagneXp(n) {
@@ -191,12 +299,27 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
 
   function meurt() {
     const e = R.ennemi;
+    R.piege = null;
+    if (e.special) {
+      const or = e.special === 'mimique' ? M.orMonstre() * M.multOr() * T.surprise.mimique : M.orMonstre() * M.multOr() * 10;
+      S.or += or;
+      S.tues++;
+      if (e.special === 'rival') { S.rivaux++; S.eclats++; }
+      emet('mort', { e, or });
+      for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e));
+      gagneXp(5);
+      gagneArme(false);
+      emet('surprise', { type: e.special, or });
+      Object.assign(R, { ennemi: null, impact: -1, vie: M.vieMax(), phase: 'marche', t: 1 });
+      return;
+    }
+    const rg = R.rouge ? T.surprise.rouge : null;
     const chef = e.boss || e.elite;
-    const or = M.orMonstre() * M.multOr() * (chef ? T.primeBoss : 1);
+    const or = M.orMonstre() * M.multOr() * (chef ? T.primeBoss : 1) * (rg ? rg.or : 1);
     S.or += or;
     S.tues++;
     emet('mort', { e, or });
-    for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e));
+    for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e) * (rg ? rg.xp : 1));
     gagneXp(chef ? 5 : 1);
     R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * 0.15);
     R.ennemi = null;
@@ -212,6 +335,9 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
       R.choix = { id: e.id, essais: T.essais, t: T.attenteChoix };
       R.phase = 'choix';
       gagneArme(true);
+      if (rg) { gagneArme(false); S.essence += rg.essence; emet('surprise', { type: 'rouge', essence: rg.essence }); }
+      R.rouge = false;
+      prevoit();
       emet('choix', R.choix);
     } else {
       if (R.bossOk) R.vague++;
@@ -225,6 +351,10 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
   function blesse(n, info) {
     const e = R.ennemi;
     if (!e || R.phase !== 'combat') return;
+    const g = R.piege;
+    if (g && info.technique && (g.k === 'glace' || g.k === 'explosion')) finPiege(true);
+    if (g && info.tape && g.besoin && --g.tapes <= 0) finPiege(true);
+    if (R.piege) n *= R.piege.k === 'meute' ? T.piege.meute : R.piege.k === 'glace' ? T.piege.glace : 1;
     e.vie -= n;
     mes.cases[mes.i * SRC + (info.ombre === undefined ? 0 : RANG_ESP[S.equipe[info.ombre]])] += n;
     emet('degats', { n, ...info });
@@ -235,7 +365,8 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     R.phase = 'repli';
     R.t = 1.8;
     R.impact = -1;
-    emet('repli');
+    R.piege = null;
+    if (R.rouge) { R.rouge = false; emet('rougeFerme'); } else emet('repli', { special: R.ennemi?.special });
   }
 
   function finChoix() {
@@ -270,7 +401,9 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     habille(i) { if (S.tenues.includes(i)) { S.tenue = i; R.vie = Math.min(R.vie, M.vieMax()); emet('equipe', i); } else emet('refus'); },
     // Ombre dans l'équipe ou au repos.
     ombre(id) {
+      if (M.enMission(id)) return emet('refus');
       const i = S.equipe.indexOf(id);
+      if (R.piege && R.piege.cible >= 0) R.piege = null; // l'équipe change : la cible n'est plus la même
       if (i >= 0) S.equipe.splice(i, 1);
       else {
         if (S.equipe.length >= M.places()) S.equipe.shift();
@@ -324,6 +457,63 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
       xpOmbre(a.id, n);
       finChoix();
     },
+    // Réponse à une rencontre : 0 à 2 pour accepter ou acheter, -1 pour passer.
+    repond(i) {
+      const q = R.rencontre;
+      if (!q) return;
+      const o = M.orMonstre() * M.multOr();
+      if (i < 0) { emet('passe', q.type); return finRencontre(); }
+      if (q.type === 'rouge') { R.rouge = true; finRencontre(); emet('rouge'); }
+      if (q.type === 'coffre') {
+        if (rng.chance(T.surprise.piege)) return special('mimique', T.monstreVie * T.monstreVieX ** (S.portail - 1) * 4, T.monstreAtt * T.monstreAttX ** (S.portail - 1) * 1.2);
+        const or = o * T.surprise.coffre;
+        S.or += or;
+        finRencontre();
+        emet('surprise', { type: 'coffre', or });
+        if (rng.chance(0.3)) gagneArme(false);
+      }
+      if (q.type === 'rival') return special('rival', M.dpsHeros() * T.surprise.rival.vie, M.vieMax() * T.surprise.rival.att);
+      if (q.type === 'marchand') {
+        const x = q.offres[i];
+        if (!x || S.or < x.prix) return emet('refus');
+        S.or -= x.prix;
+        if (x.k === 'ame') rangeAme(x.id);
+        if (x.k === 'etoile') S.armes[S.arme].et++;
+        if (x.k === 'essence') S.essence += x.n;
+        finRencontre();
+        emet('achat', x);
+      }
+    },
+    // Équipes enregistrées.
+    enregistre(i) { S.equipes[i] = [...S.equipe]; emet('enregistre', i); },
+    rappelle(i) {
+      const e = S.equipes[i]?.filter((id) => S.ombres[id] && !M.enMission(id));
+      if (!e?.length) return emet('refus');
+      S.equipe = e.slice(0, M.places());
+      R.vie = Math.min(R.vie, M.vieMax());
+      if (R.piege && R.piege.cible >= 0) R.piege = null;
+      emet('equipe', i);
+    },
+    // Expéditions.
+    part(l, h, ids) {
+      ids = ids.filter((id) => S.ombres[id] && !S.equipe.includes(id) && !M.enMission(id)).slice(0, T.expe.max);
+      if (S.missions[l] || !ids.length) return emet('refus');
+      S.missions[l] = { ids, h, fin: horloge() + (h * 3600e3) / accelere };
+      emet('part', l);
+    },
+    rappel(l) { if (S.missions[l]) { S.missions[l] = null; emet('rappel', l); } },
+    rentre(l) {
+      const m = S.missions[l];
+      if (!m || M.reste(l) > 0) return emet('refus');
+      const g = M.gainMission(l, m.h, m.ids);
+      S.missions[l] = null;
+      S.or += g.or;
+      S.essence += g.essence;
+      const ames = Array.from({ length: g.ames }, () => ameAuHasard(g.legende));
+      ames.forEach(rangeAme);
+      emet('rentre', { l, ...g, ames });
+      for (const id of m.ids) xpOmbre(id, g.xp);
+    },
     apprend(id) {
       const c = M.prixTalent(id);
       if (c === null || !M.ouvert(id) || S.eclats < c) return emet('refus');
@@ -334,13 +524,13 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     // Tout recommencer : restent les ombres et leurs niveaux, les tenues, les éclats et les talents.
     eveille() {
       const n = M.eclats();
-      if (!n || R.choix) return emet('refus');
+      if (!n || M.occupe()) return emet('refus');
       const arme = tal('heritage') ? S.arme : 'rouille';
       const armes = { rouille: { niv: 0, et: 1 }, ...(arme !== 'rouille' && { [arme]: S.armes[arme] }) };
       const { or, xp, niv, force, vita, agi, crit, portail, record, essence } = neuf();
       Object.assign(S, { or, xp, niv, force, vita, agi, crit, portail, record, essence, armes, arme, ames: [], eclats: S.eclats + n, eveils: S.eveils + 1 });
       S.equipe.length = Math.min(S.equipe.length, M.places());
-      Object.assign(R, { phase: 'marche', t: 1.2, vague: 0, ennemi: null, attH: 0, impact: -1, attE: 0, charge: 0, bossOk: true, retour: 0, souffle: false, vie: M.vieMax() });
+      Object.assign(R, { phase: 'marche', t: 1.2, vague: 0, ennemi: null, attH: 0, impact: -1, attE: 0, charge: 0, bossOk: true, retour: 0, souffle: false, piege: null, evt: null, rouge: false, vie: M.vieMax() });
       mes.cases.fill(0);
       mes.duree = 0;
       emet('eveil', n);
@@ -348,14 +538,13 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     absorbe() { if (R.choix) { absorbeAme(R.choix); finChoix(); } },
     range() {
       if (!R.choix) return;
-      S.ames.push(R.choix.id);
-      if (S.ames.length > T.reserveAmes) absorbeAme({ id: S.ames.shift() });
+      rangeAme(R.choix.id);
       emet('range');
       finChoix();
     },
     // Reprendre une âme de la réserve (le combat attend).
     sort(i) {
-      if (R.choix || R.phase === 'repli' || !S.ames[i]) return;
+      if (M.occupe() || R.phase === 'repli' || !S.ames[i]) return;
       R.choix = { id: S.ames.splice(i, 1)[0], essais: T.essais, t: T.attenteChoix };
       emet('choix', R.choix);
     },
@@ -369,17 +558,24 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
       if (R.choix.t <= 0) A.range();
       return;
     }
+    if (R.rencontre) {
+      R.rencontre.t -= dt;
+      if (R.rencontre.t <= 0) A.repond(-1);
+      return;
+    }
     if (R.phase === 'marche') {
       R.t -= dt;
-      if (R.t <= 0) apparait();
+      if (R.t <= 0) { if (R.evt && R.bossOk && R.vague >= R.evt.vague && R.vague < M.vagues()) rencontre(R.evt.type); else apparait(); }
       return;
     }
     if (R.phase === 'repli') {
       R.t -= dt;
       if (R.t <= 0) {
         R.vie = M.vieMax();
-        if (R.ennemi?.boss || R.ennemi?.elite) { R.bossOk = false; R.retour = T.retourBoss; }
-        R.vague = 0;
+        if (!R.ennemi?.special) { // perdre contre une rencontre ne coûte rien
+          if (R.ennemi?.boss || R.ennemi?.elite) { R.bossOk = false; R.retour = T.retourBoss; }
+          R.vague = 0;
+        }
         R.ennemi = null;
         R.phase = 'marche';
         R.t = 0.8;
@@ -388,6 +584,10 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     }
     if (R.phase !== 'combat') return;
     avanceMesure(dt);
+    pieges(dt);
+    if (R.phase !== 'combat') return;
+    const g = R.piege;
+    const seul = R.ennemi.special === 'rival' || g?.k === 'duel'; // les ombres regardent
     // Héros
     const duree = 1 / M.cadence();
     R.attH -= dt;
@@ -402,16 +602,23 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
       if (R.impact <= 0) {
         R.charge = Math.min(1, R.charge + T.chargeCoup * (1 + tal('charge')));
         const crit = rng.chance(M.crit());
-        blesse(M.attaque() * rng.range(0.9, 1.1) * (crit ? M.critDegats() : 1), { crit });
+        blesse(M.attaque() * rng.range(0.9, 1.1) * (crit ? M.critDegats() : 1) * (R.piege?.k === 'duel' ? T.piege.duel : 1), { crit });
       }
     }
     // Ombres
-    for (let i = 0; i < S.equipe.length && R.ennemi; i++) {
+    for (let i = 0; i < S.equipe.length && R.ennemi && !seul; i++) {
+      if (R.piege?.cible === i && R.piege.k === 'cocon') continue;
       R.coupsOmbres[i] -= dt;
       if (R.coupsOmbres[i] <= 0) {
         const id = S.equipe[i];
         const crit = rng.chance(ESP[id].crit);
         R.coupsOmbres[i] += 1 / ESP[id].vit;
+        if (R.piege?.cible === i) { // volée : elle frappe le héros
+          emet('coupVole', i);
+          prendCoup(M.vieMax() * T.piege.vol);
+          if (R.phase !== 'combat') return;
+          continue;
+        }
         emet('coupOmbre', i);
         blesse(M.degatOmbre(id) * rng.range(0.9, 1.1) * (crit ? M.critDegats() : 1), { ombre: i, crit });
         if (i === 0 && tal('jumelle')) blesse(M.degatOmbre(id) * rng.range(0.9, 1.1), { ombre: i, crit: false });
@@ -423,10 +630,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null }) {
     if (R.attE <= 0) {
       R.attE += R.ennemi.boss ? 1.5 : 1.8;
       const n = R.ennemi.att * rng.range(0.85, 1.15);
-      R.vie -= n;
-      emet('blesse', n);
-      if (R.vie <= 0 && tal('souffle') && !R.souffle) { R.souffle = true; R.vie = M.vieMax() * tal('souffle'); emet('souffle'); }
-      if (R.vie <= 0) { R.vie = 0; repli(); }
+      prendCoup(n);
     }
   }
 

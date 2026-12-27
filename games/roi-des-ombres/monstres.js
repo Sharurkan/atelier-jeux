@@ -1,5 +1,6 @@
 // Les monstres et leurs ombres. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
 // p : [clair, base, ombre, détail]. a : élan de l'attaque 0..1.
+import { dessineRoi } from './roi.js';
 import { enImage, dessineBoss } from './boss.js';
 import { FORMES_OMBRE, derriere, devant, fumee } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
@@ -13,6 +14,23 @@ function oeil(c, x, y, l, coul, h = l * 0.5) {
 }
 
 const CORPS = {
+  coffre(c, t, p, o, a) {
+    const g = 0.25 + 0.12 * Math.sin(t * 5) + a * 0.5; // gueule
+    c.translate(-a * 26, -Math.abs(Math.sin(t * 5)) * 4);
+    dur(c, [-52, -44, 52, -44, 46, 0, -46, 0]); plein(c, p[1]);
+    dur(c, [10, -44, 52, -44, 46, 0, 10, 0]); c.fillStyle = p[2]; c.fill();
+    dur(c, [-50, -26, 50, -26, 49, -18, -49, -18]); c.fillStyle = p[3]; c.fill();
+    dur(c, [-50, -46, 50, -46, 46, -58, -46, -58]); c.fillStyle = '#2a0610'; c.fill();
+    c.save(); c.translate(52, -46); c.rotate(g);
+    dur(c, [-104, 0, -100, -30, -78, -44, -26, -44, -4, -30, 0, 0]); plein(c, p[0]);
+    dur(c, [-40, 0, -38, -44, -26, -44, -4, -30, 0, 0]); c.fillStyle = p[1]; c.fill();
+    dur(c, [-102, -10, -2, -10, 0, 0, -104, 0]); c.fillStyle = p[3]; c.fill();
+    for (let i = 0; i < 7; i++) { dur(c, [-98 + i * 14, 0, -86 + i * 14, 0, -92 + i * 14, 15]); c.fillStyle = '#fff4dc'; c.fill(); }
+    oeil(c, -74, -24, 11, o); oeil(c, -46, -24, 11, o);
+    c.restore();
+    for (let i = 0; i < 6; i++) { dur(c, [-46 + i * 15, -44, -34 + i * 15, -44, -40 + i * 15, -57]); c.fillStyle = '#fff4dc'; c.fill(); }
+    halo(c, 0, -50, 70, p[3], 0.3);
+  },
   loup(c, t, p, o, a) {
     const s = Math.sin(t * 3) * 1.5;
     for (let i = 0; i < 2; i++) { // pattes du fond
@@ -505,7 +523,7 @@ export function dessineMonstre(c, e, o) {
     derriere(c, e, o.t, forme);
   } else if (e.boss) halo(c, 0, -80, 150, e.oeil, 0.22);
   c.save();
-  if (enImage(e.id)) dessineBoss(c, e.id, o);
+  if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f' }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
   else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
   if (o.ombre) devant(c, e, o.t, forme);

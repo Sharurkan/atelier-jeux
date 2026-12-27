@@ -98,3 +98,48 @@ export const VOIES = [
   ] },
 ];
 export const TALENTS = Object.fromEntries(VOIES.flatMap((v) => v.talents.map((t, i) => [t.id, Object.assign(t, { avant: v.talents[i - 1]?.id ?? null, coul: v.coul })])));
+
+// Éléments : un par monde. Chaque monde craint un élément : bonus pour ces ombres, jamais de malus.
+export const ELEMENTS = {
+  bete: { nom: 'Bête', coul: '#c9d4e6' }, toile: { nom: 'Toile', coul: '#ff8fd0' }, givre: { nom: 'Givre', coul: '#7fe3ff' },
+  acier: { nom: 'Acier', coul: '#b4b9d8' }, feu: { nom: 'Feu', coul: '#ff7a3a' }, vide: { nom: 'Vide', coul: '#a58cff' },
+};
+[['bete', 'givre'], ['toile', 'bete'], ['givre', 'feu'], ['acier', 'toile'], ['feu', 'vide'], ['vide', 'acier']].forEach(([el, faible], i) => {
+  Object.assign(MONDES[i], { el, faible });
+  for (const id of [...MONDES[i].monstres, MONDES[i].boss]) ESP[id].el = el;
+});
+
+// Duos : bonus quand les deux ombres sont sorties ensemble.
+export const DUOS = [
+  { nom: 'La meute', ids: ['loup', 'croc'], don: ['vitesse', 0.1] },
+  { nom: 'Le nid', ids: ['tisseuse', 'reine'], don: ['crit', 0.06] },
+  { nom: 'Grand hiver', ids: ['blanc', 'colosse'], don: ['vie', 0.25] },
+  { nom: 'Garde royale', ids: ['garde', 'rouge'], don: ['attaque', 0.15] },
+  { nom: 'Le brasier', ids: ['cendre', 'seigneur'], don: ['attaque', 0.15] },
+  { nom: 'Sang de dragon', ids: ['ver', 'neant'], don: ['ombre', 0.2] },
+  { nom: 'Les voleurs', ids: ['gobelin', 'pilleur'], don: ['or', 0.3] },
+  { nom: 'Voix des morts', ids: ['plainte', 'veilleur'], don: ['crit', 0.05] },
+];
+
+// Piège de chaque gardien. seuils : part de vie qui le déclenche ; periode : toutes les n secondes. tapes : pour s'en sortir plus tôt.
+export const PIEGES = {
+  croc: { k: 'meute', nom: 'La meute', aide: 'Tape pour chasser les loups', seuils: [0.66, 0.33], duree: 9, tapes: 6 },
+  reine: { k: 'cocon', nom: 'Cocon', aide: 'Tape pour libérer ton ombre', periode: 9, duree: 7, tapes: 5 },
+  colosse: { k: 'glace', nom: 'Armure de glace', aide: 'Brise-la avec la Technique', seuils: [0.7, 0.35], duree: 9 },
+  rouge: { k: 'duel', nom: 'Duel', aide: 'Toi seul : tes coups font ×1,5', seuils: [0.6], duree: 8 },
+  seigneur: { k: 'explosion', nom: 'Explosion', aide: 'Tape ou lance la Technique pour l’arrêter', periode: 11, duree: 4.5, tapes: 8 },
+  neant: { k: 'vol', nom: 'Ombre volée', aide: 'Tape pour la reprendre', seuils: [0.6, 0.25], duree: 8, tapes: 6 },
+};
+
+// Rencontres : hors de la liste des ombres, elles ne se capturent pas.
+ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#d99a4e', '#8f5a2c', '#4f2d18', '#ffd257'], oeil: '#ff4a3d' };
+ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2036', '#3d0d1a', '#ff5a6e'], oeil: '#ff4a5e' };
+ESP.marchand = { id: 'marchand', nom: 'Marchand des limbes', corps: 'spectre', p: ['#ffe2a0', '#b07a2c', '#5e3a16', '#8ff0ff'], oeil: '#fff3c0' };
+
+// Expéditions : dons = les bonus d'ombre qui y sont à l'aise (×1,5).
+export const LIEUX = [
+  { nom: 'La mine d’or', gain: 'or', dons: ['or', 'vitesse'], coul: '#ffc65c' },
+  { nom: 'Le sanctuaire', gain: 'essence', dons: ['crit', 'ombre'], coul: '#5fe3ff' },
+  { nom: 'Le champ des morts', gain: 'ames', dons: ['attaque', 'vie'], coul: '#a56bff' },
+];
+export const DUREES = [1, 4, 8];

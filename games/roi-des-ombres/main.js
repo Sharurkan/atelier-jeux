@@ -4,7 +4,7 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { creerPartie, court, ARME, FORMES, TUNING as REGLES } from './logique.js';
-import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS } from './donnees.js';
+import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES } from './donnees.js';
 import { dessineArme } from './heros.js';
 import { dessineRoi, roiPret } from './roi.js';
 import { dessineMonstre } from './monstres.js';
@@ -46,12 +46,12 @@ const anim = {
   t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0,
   or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0,
 };
-const game = { mode: 'title', onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', reveil: null, compteur: store.get('compteur') ?? true };
+const game = { mode: 'title', onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', reveil: null, ecran: null, plan: [], butin: null, compteur: store.get('compteur') ?? true };
 const tranches = []; // coups de lame visibles
 // ?or=infini (serveur de dev seulement) : or sans limite, dans une copie de la partie. La vraie n'est jamais modifiée.
 const OR_INFINI = import.meta.env.DEV && params.get('or') === 'infini';
 const CLE = OR_INFINI ? 'partie-test' : 'partie';
-const partie = creerPartie({ rng, emet, sauve: params.test ? null : store.get(CLE) ?? store.get('partie') });
+const partie = creerPartie({ rng, emet, sauve: params.test ? null : store.get(CLE) ?? store.get('partie'), accelere: OR_INFINI ? 360 : 1 }); // en or infini, 1 h d'expédition = 10 s
 const { S, R, M, A } = partie;
 game.arme = S.arme;
 
@@ -124,6 +124,7 @@ const EMET = {
     fx2d.burst({ x: TUNING.herosX + 14, y: SOL - 110, count: 6, colors: [PAL.danger, '#ffffff'], speed: [60, 200] });
   },
   apparait(e) {
+    if (game.piegeTest && e.boss) { e.max *= 1e6; e.vie = e.max * 0.58; e.pt = 99; }
     anim.entree = 1;
     anim.vieE = 1;
     anim.mort = null;
@@ -203,7 +204,50 @@ const EMET = {
     sfx.powerup();
   },
   range() { anim.mort = null; sfx.click(); },
-  repli() { annonce('Repli !', 'DEVIENS PLUS FORT ET REVIENS', PAL.danger, 1.7); sfx.lose(); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
+  piege(g) {
+    annonce(g.nom, g.aide.toUpperCase(), PAL.danger, 1.5);
+    juice.shake(0.5);
+    tone({ type: 'sawtooth', freq: 180, to: 70, dur: 0.5, vol: 0.2 });
+  },
+  finPiege({ gagne }) {
+    if (!gagne) return;
+    fx2d.text(270, 300, 'Bien joué !', { color: '#8dffb0', size: 32, life: 1.1, rise: 36 });
+    fx2d.burst({ x: ex(), y: ey(), count: 44, colors: ['#8dffb0', '#ffffff', PAL.accent], speed: [80, 420], life: [0.4, 0.9] });
+    juice.shake(0.4);
+    sfx.powerup();
+  },
+  explosion() {
+    juice.shake(1);
+    juice.flash('#ff7a3a', 0.5, 0.5);
+    fx2d.burst({ x: 270, y: SOL - 90, count: 90, colors: ['#ff7a3a', '#ffe27a', '#ffffff'], speed: [80, 620], size: [3, 9], life: [0.4, 1.1] });
+    sfx.explode();
+  },
+  coupVole(i) { anim.ombres[i] = 0; tranche(TUNING.herosX, SOL - 120, '#ff5a6e', 0.4, 0.8); },
+  rencontre(q) {
+    ESP.rival.tenue = S.tenue === 5 ? 3 : 5;
+    annonce({ rouge: 'Portail rouge', coffre: 'Un coffre…', marchand: 'Le marchand', rival: 'Ton rival' }[q.type], 'RENCONTRE', { rouge: PAL.danger, coffre: PAL.secondary, marchand: PAL.accent, rival: '#ff5a6e' }[q.type], 1.5);
+    tone({ type: 'sine', freq: 330, to: 660, dur: 0.5, vol: 0.2 });
+  },
+  passe() { sfx.click(); },
+  rouge() { annonce('Portail rouge', 'MONSTRES PLUS FORTS, BUTIN ×2,5', PAL.danger, 1.8); juice.flash(PAL.danger, 0.4, 0.5); juice.shake(0.6); tone({ type: 'sawtooth', freq: 110, to: 40, dur: 0.9, vol: 0.25 }); },
+  rougeFerme() { annonce('Il se referme', 'TU CONTINUES PAR LE PORTAIL NORMAL', PAL.danger, 1.8); sfx.lose(); juice.shake(0.5); },
+  surprise({ type, or, essence }) {
+    const t = { mimique: ['Mimique vaincue', `+${court(or ?? 0)} OR ET UNE ÉTOILE`], coffre: ['Trésor !', `+${court(or ?? 0)} OR`], rival: ['Rival battu', '+1 ÉCLAT ET UNE ÉTOILE'], rouge: ['Portail rouge conquis', `ARME EN PLUS, +${essence} ESSENCE`] }[type];
+    annonce(t[0], t[1], PAL.secondary, 2);
+    fx2d.burst({ x: ex(), y: ey(), count: 70, colors: ['#ffc65c', '#fff0b8', '#ffffff'], speed: [120, 520], gravity: 600, size: [3, 7], life: [0.6, 1.3], shape: 'circle' });
+    sfx.powerup();
+  },
+  achat(x) { fx2d.text(270, 320, x.k === 'ame' ? `Âme : ${ESP[x.id].nom}` : x.k === 'etoile' ? `${ARME[S.arme].nom} : +1 étoile` : `+${x.n} essence`, { color: '#ffe2a0', size: 26, life: 1.6, rise: 34 }); sfx.coin(); },
+  enregistre(i) { game.note = { s: `Équipe ${i + 1} enregistrée`, t: 0 }; sfx.powerup(); },
+  part() { game.butin = null; sfx.powerup(); sauver(); },
+  rappel() { sfx.click(); sauver(); },
+  rentre({ l, or, essence, ames, xp }) {
+    game.butin = { l, s: `${or ? `+${court(or)} or` : essence ? `+${essence} essence` : ames.map((id) => `Âme : ${ESP[id].nom}`).join(', ')}  ·  +${court(xp)} XP chacune` };
+    propose(l); // prêtes à repartir
+    sfx.powerup();
+    sauver();
+  },
+  repli(d) { if (d?.special) { annonce(d.special === 'rival' ? 'Il s’en va' : 'Elle s’échappe', 'TU NE PERDS RIEN', PAL.danger, 1.7); sfx.lose(); return; } annonce('Repli !', 'DEVIENS PLUS FORT ET REVIENS', PAL.danger, 1.7); sfx.lose(); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
   ameliore() {
     sfx.select();
     fx2d.burst({ x: TUNING.herosX, y: SOL - 20, count: 14, colors: [PAL.secondary, '#ffffff'], speed: [80, 260], angle: -Math.PI / 2, spread: 0.9 });
@@ -244,9 +288,29 @@ const ONGLETS = ['Héros', 'Armes', 'Ombres', 'Tenues'];
 const LIGNES = [['force', 'Force', 'Attaque'], ['vita', 'Vitalité', 'Vie'], ['agi', 'Agilité', 'Coups par seconde'], ['crit', 'Instinct', 'Coup critique']];
 let boutons = [];
 // Les écrans pleins couvrent l'icône maison.
-const couvre = () => document.body.classList.toggle('fiche', !!(game.stats || game.eveil || game.reveil));
+const couvre = () => document.body.classList.toggle('fiche', !!(game.stats || game.eveil || game.reveil || game.ecran));
 function ouvreStats(v) { game.stats = v; couvre(); }
 function ouvreEveil(v) { game.eveil = v; game.curseur = null; couvre(); } // null, 'arbre' ou 'confirme'
+function ouvreEcran(v) { // null, 'equipes' ou 'expe'
+  game.ecran = v;
+  game.curseur = null;
+  game.butin = null;
+  if (v === 'expe') { game.plan = LIEUX.map(() => ({ h: 1, ids: [null, null, null] })); LIEUX.forEach((_, l) => propose(l)); }
+  couvre();
+}
+// Ombres au repos, disponibles pour une expédition, les plus utiles d'abord.
+const libres = (l) => Object.keys(S.ombres).filter((id) => !S.equipe.includes(id) && !M.enMission(id) && !game.plan.some((p) => p.ids.includes(id))).sort((a, z) => M.force([z], l) - M.force([a], l));
+function propose(l) { if (!S.missions[l]) { game.plan[l].ids = [null, null, null]; const v = libres(l); game.plan[l].ids = [0, 1, 2].map((i) => v[i] ?? null); } }
+function change(l, i) { // passe à l'ombre libre suivante, puis à une place vide
+  game.butin = null;
+  const p = game.plan[l];
+  const avant = p.ids[i];
+  p.ids[i] = null;
+  const v = libres(l);
+  p.ids[i] = avant ? v[v.indexOf(avant) + 1] ?? null : v[0] ?? null;
+  sfx.click();
+}
+const missionPrete = () => S.missions.some((m, l) => m && M.reste(l) <= 0);
 const eveilVisible = () => S.eveils > 0 || S.meilleur >= 15;
 // À dépenser ou à faire : pastille sur le bouton.
 const eveilUtile = () => (!S.eveils && M.eclats() > 0) || Object.keys(TALENTS).some((id) => M.ouvert(id) && M.prixTalent(id) !== null && M.prixTalent(id) <= S.eclats);
@@ -296,7 +360,39 @@ function listeBoutons() {
     b('eveiller', 196, 868, 320, 60, () => { if (n) { ouvreEveil('confirme'); sfx.click(); } else emet('refus'); }, { genre: 'plein', texte: n ? `S’éveiller : +${n} éclat${n > 1 ? 's' : ''}` : `S’éveiller : portail ${REGLES.eveil.portail}`, coul: n ? '#c9402a' : PAL.muted, taille: 21 });
     return;
   }
+  if (game.ecran) {
+    b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
+    if (game.ecran === 'equipes') {
+      for (let i = 0; i < 4; i++) {
+        const y = 126 + i * 116;
+        b(`sauve${i}`, 262, y + 8, 116, 40, () => A.enregistre(i), { genre: 'fin', texte: 'Enregistrer', taille: 17 });
+        if (S.equipes[i]) b(`rappel${i}`, 388, y + 8, 116, 40, () => { A.rappelle(i); sauver(); }, { genre: 'plein', texte: memeEquipe(i) ? 'Sortie' : 'Sortir', coul: memeEquipe(i) ? PAL.muted : PAL.primary, taille: 18 });
+      }
+    } else LIEUX.forEach((_, l) => {
+      const y = 104 + l * 252;
+      const m = S.missions[l];
+      if (m) {
+        if (M.reste(l) <= 0) b(`rentre${l}`, 330, y + 84, 172, 60, () => A.rentre(l), { genre: 'plein', texte: 'Récupérer', coul: '#2f8f5b' });
+        else b(`rappelle${l}`, 330, y + 90, 172, 48, () => { A.rappel(l); propose(l); }, { genre: 'fin', texte: 'Rappeler', taille: 18 });
+        return;
+      }
+      if (!game.plan[l]) return;
+      for (let i = 0; i < 3; i++) b(`p${l}${i}`, 40 + i * 92, y + 78, 84, 72, () => change(l, i), { genre: 'place', l, i });
+      DUREES.forEach((h, i) => b(`h${l}${h}`, 330 + i * 59, y + 78, 54, 42, () => { game.plan[l].h = h; sfx.click(); }, { genre: 'plein', texte: `${h} h`, coul: game.plan[l].h === h ? PAL.primary : PAL.muted, taille: 18 }));
+      const ids = game.plan[l].ids.filter(Boolean);
+      b(`part${l}`, 330, y + 130, 172, 52, () => { A.part(l, game.plan[l].h, ids); }, { genre: 'plein', texte: 'Envoyer', coul: ids.length ? '#2f8f5b' : PAL.muted });
+    });
+    return;
+  }
   if (game.stats) return b('ok', 0, 0, W, H, () => { ouvreStats(false); sfx.click(); }, { genre: 'rien' });
+  if (R.rencontre) {
+    const q = R.rencontre;
+    const passe = (texte) => b('rnon', q.offres ? 150 : 24, q.offres ? 878 : 780, 240, q.offres ? 50 : 76, () => A.repond(-1), { genre: 'fin', texte: `${texte} (${Math.ceil(q.t)})` });
+    if (q.offres) q.offres.forEach((x, i) => b(`r${i}`, 20 + i * 169, 676, 162, 190, () => A.repond(i), { genre: 'offre', offre: x }));
+    else b('r0', 276, 780, 240, 76, () => A.repond(0), { genre: 'plein', texte: { rouge: 'Entrer', coffre: 'Ouvrir', rival: 'Se battre' }[q.type], coul: '#c9402a', taille: 24 });
+    passe({ rouge: 'Contourner', coffre: 'Laisser', rival: 'L’ignorer', marchand: 'Non merci' }[q.type]);
+    return;
+  }
   if (R.choix) {
     const a = R.choix;
     b('leve', 24, 676, 240, 176, S.ombres[a.id] ? A.nourrit : A.leve, { genre: 'leve', a });
@@ -319,10 +415,18 @@ function listeBoutons() {
   } else if (game.onglet === 2) {
     for (const l of RANGEES) l.liste.forEach((e, i) => b(e.id, 14 + i * 85.8, l.y, 83, l.h, () => { if (!S.ombres[e.id]) return emet('refus'); game.ombre = e.id; sfx.click(); }, { genre: 'ombre', e }));
     const id = ombreVue();
-    if (id) b('sort', 388, 832, 126, 44, () => A.ombre(id), { genre: 'plein', texte: S.equipe.includes(id) ? 'Ranger' : 'Sortir', coul: S.equipe.includes(id) ? PAL.muted : PAL.primary });
-    if (S.ames.length) b('ames', 330, 616, 194, 32, () => A.sort(0), { genre: 'plein', texte: `Âmes en attente : ${S.ames.length}`, taille: 16 });
+    if (id) {
+      const mis = M.enMission(id);
+      b('sort', 388, 832, 126, 44, () => (mis ? ouvreEcran('expe') : A.ombre(id)), { genre: 'plein', texte: mis ? 'En mission' : S.equipe.includes(id) ? 'Ranger' : 'Sortir', coul: mis || S.equipe.includes(id) ? PAL.muted : PAL.primary });
+      b('equipes', 14, 612, 92, 33, () => { ouvreEcran('equipes'); sfx.click(); }, { genre: 'contour', texte: `Équipe ${S.equipe.length}/${M.places()}`, taille: 16 });
+      for (let i = 0; i < 4; i++) b(`e${i}`, 111 + i * 42, 612, 39, 33, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
+      b('expe', 282, 612, 118, 33, () => { ouvreEcran('expe'); sfx.click(); }, { genre: 'contour', texte: 'Expéditions', taille: 16, point: missionPrete() });
+    }
+    if (S.ames.length) b('ames', 405, 612, 121, 33, () => A.sort(0), { genre: 'plein', texte: `Âmes : ${S.ames.length}`, taille: 17 });
   } else TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => A.habille(i), { genre: 'tenue', i }));
 }
+
+const memeEquipe = (i) => { const e = S.equipes[i]; return !!e && e.length === S.equipe.length && e.every((id) => S.equipe.includes(id)); };
 
 let tenu = 0;
 let tenuId = null;
@@ -331,7 +435,7 @@ function commandes(dt) {
   if (p.pressed) {
     game.clavier = false;
     const x = boutons.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h);
-    if (x) { x.agir(); tenuId = x.repete ? x.id : null; tenu = 0.4; } else if (p.y < HAUT && !R.choix) A.tape();
+    if (x) { x.agir(); tenuId = x.repete ? x.id : null; tenu = 0.4; } else if (p.y < HAUT && !M.occupe()) A.tape();
   }
   // Tenir un bouton d'amélioration l'enfonce en continu.
   if (p.down && tenuId) {
@@ -364,9 +468,9 @@ function commandes(dt) {
   if (input.pressed('action')) {
     if (game.absent || game.tenue || game.reveil || game.stats) boutons[0].agir();
     else if (c && game.clavier) c.agir();
-    else if (R.choix) { game.clavier = true; game.curseur = 'leve'; } else A.tape();
+    else if (R.choix) { game.clavier = true; game.curseur = 'leve'; } else if (R.rencontre) { game.clavier = true; game.curseur = 'rnon'; } else A.tape();
   }
-  if (input.pressed('action2') && !R.choix && !game.eveil && !game.reveil) lanceTech();
+  if (input.pressed('action2') && !M.occupe() && !game.eveil && !game.reveil && !game.ecran) lanceTech();
 }
 
 // ---------- Logique ----------
@@ -389,7 +493,8 @@ function update(dt) {
   if (game.absent) { game.absent.t += dt; return; }
   if (game.reveil) { game.reveil.t += dt; return; }
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
-  if (game.eveil) return; // l'arbre met le combat en pause
+  if (game.note && (game.note.t += dt) > 1.8) game.note = null;
+  if (game.eveil || game.ecran) return; // ces écrans mettent le combat en pause
   if (anim.cine > 0) {
     anim.cine -= dt;
     if (anim.cine <= 0) { anim.cine = 0; anim.coup = 0.3; anim.coupDur = 0.5; anim.combo = 0; A.technique(); }
@@ -499,7 +604,7 @@ const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {
   if (!ok) silhouette(g, 125, 104, melange(PAL.muted, PAL.fg, 0.14));
 });
 
-const echelle = (e) => (e.boss ? (ESP[e.id].corps === 'dragon' ? 1.0 : 1.12) : e.elite ? 1.5 : 1.05) * ({ dragon: 0.86, araignee: 0.82 }[ESP[e.id].corps] ?? 1);
+const echelle = (e) => e.special === 'rival' ? 1.15 : e.special ? 1.35 : (e.boss ? (ESP[e.id].corps === 'dragon' ? 1.0 : 1.12) : e.elite ? 1.5 : 1.05) * ({ dragon: 0.86, araignee: 0.82 }[ESP[e.id].corps] ?? 1);
 
 // ---------- Dessin : scène ----------
 function dessineTranche(s) {
@@ -553,11 +658,63 @@ function dessineOmbre(i) {
   const el = at >= 0 ? Math.sin(at * Math.PI) : 0;
   const marche = R.phase === 'marche' ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * -8 : y < -20 ? Math.sin(anim.t * 1.7 + i) * 4 : 0;
   const cible = ex() - (e.boss ? 150 : 80); // un boss frappe de loin, il a de l'allonge
+  const pris = R.piege?.cible === i;
+  ctx.save();
+  if (R.phase === 'combat' && (R.piege?.k === 'duel' || R.ennemi?.special === 'rival')) ctx.globalAlpha = 0.45;
+  if (pris) halo(ctx, x, SOL + y - 60, 130, R.piege.k === 'vol' ? '#ff2a4a' : '#ffffff', 0.9);
   ctx.save();
   ctx.translate(x + el * (cible - x) * (x > cible ? 0.3 : 1), SOL + y * (1 - el * 0.6) + marche - el * 24);
   ctx.scale(-k, k);
   ctx.translate(-milieu(e.id), 0);
   dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: at >= 0 ? at : 0, ombre: true, forme: M.forme(e.id), echelle: 1 / (e.boss ? 1.5 : 1) });
+  ctx.restore();
+  if (pris && R.piege.k === 'cocon') {
+    const hh = e.boss ? 100 : 58;
+    rond(ctx, x, SOL + y - hh, hh * 0.72, hh * 1.05); ctx.fillStyle = '#f4ecffd8'; ctx.fill();
+    for (let j = 0; j < 7; j++) ligne(ctx, '#b9a6d8', 2, x - hh * 0.66, SOL + y - hh * 1.7 + j * hh * 0.24, x + hh * 0.66, SOL + y - hh * 1.6 + ((j * 3) % 7) * hh * 0.22);
+  }
+  ctx.restore();
+}
+// Ce que le piège change autour du gardien.
+function dessinePiege() {
+  const g = R.piege;
+  if (!g) return;
+  const k = 1 - g.t / g.max;
+  if (g.k === 'meute') for (let i = 0; i < Math.ceil(g.tapes / 2); i++) {
+    ctx.save();
+    ctx.translate(ex() - 96 + i * 62, SOL + 22 + (i % 2) * 14 - Math.abs(Math.sin(anim.t * 8 + i)) * 7);
+    dessineMonstre(ctx, ESP.loup, { t: anim.t + i, echelle: 0.62 });
+    ctx.restore();
+  }
+  if (g.k === 'glace') {
+    halo(ctx, ex(), ey(), 190, '#7fe3ff', 0.8);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; const x = ex() + Math.cos(a) * 92; const y = ey() + Math.sin(a) * 104; dur(ctx, [x, y - 44, x + 20, y, x, y + 40, x - 20, y]); ctx.fillStyle = i % 2 ? '#d8f6ffb0' : '#8fdcffa0'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+  }
+  if (g.k === 'explosion') {
+    halo(ctx, ex(), ey(), 90 + k * 190, '#ff7a3a', 0.6 + 0.4 * Math.sin(anim.t * (10 + k * 26)));
+    rond(ctx, ex(), ey(), 170 - k * 110); ctx.lineWidth = 6; ctx.strokeStyle = '#ffe27a'; ctx.stroke();
+  }
+  if (g.k === 'duel') { halo(ctx, 320, SOL, 260, '#ff3f5f', 0.5, 60); rond(ctx, 320, SOL + 6, 210, 26); ctx.lineWidth = 4; ctx.strokeStyle = '#ff5a6e'; ctx.stroke(); }
+}
+// Ce qui attend le héros pendant une rencontre.
+function dessineRencontre() {
+  const q = R.rencontre;
+  if (!q) return;
+  ctx.save();
+  ctx.translate(ex() - 10, SOL + 10);
+  if (q.type === 'rouge') {
+    halo(ctx, 0, -130, 230, '#ff1838', 0.9);
+    for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(0, -130); ctx.rotate(Math.sin(anim.t * 1.3 + i) * 0.12); rond(ctx, 0, 0, 84 - i * 15, 140 - i * 24); ctx.fillStyle = ['#5a0014', '#8f0a24', '#c91a38', '#ff4a5e', '#ffd0d0'][i]; ctx.fill(); ctx.restore(); }
+  } else if (q.type === 'rival') dessineMonstre(ctx, ESP.rival, { t: anim.t, echelle: 1.15 });
+  else if (q.type === 'marchand') { ctx.scale(-1, 1); ctx.scale(-1, 1); dessineMonstre(ctx, ESP.marchand, { t: anim.t, echelle: 1.45 }); halo(ctx, -50, -70, 60, '#ffc65c', 0.8); } else { // coffre fermé
+    halo(ctx, 0, -50, 170, '#ffc65c', 0.6 + 0.15 * Math.sin(anim.t * 3));
+    const p = ESP.mimique.p;
+    ctx.scale(1.35, 1.35);
+    dur(ctx, [-52, -44, 52, -44, 46, 0, -46, 0]); ctx.fillStyle = p[1]; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = '#0b0814'; ctx.stroke();
+    dur(ctx, [-52, -46, -48, -76, -28, -90, 28, -90, 48, -76, 52, -46]); ctx.fillStyle = p[0]; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p[3]; ctx.fillRect(-52, -52, 104, 9); ctx.fillRect(-10, -60, 20, 26);
+    ctx.fillStyle = '#4f2d18'; rond(ctx, 0, -48, 4); ctx.fill();
+  }
   ctx.restore();
 }
 function scene() {
@@ -595,6 +752,8 @@ function scene() {
     ctx.restore();
     if (anim.touche > 0.3) halo(ctx, ex(), ey(), 110, '#ffffff', anim.touche * 0.5);
   }
+  dessinePiege();
+  dessineRencontre();
   if (R.choix || (mort && !mort.chef)) {
     const id = R.choix?.id ?? mort.id;
     const k = R.choix ? 0.6 + 0.12 * Math.sin(anim.t * 3) : 1 - mort.t / 0.4;
@@ -633,6 +792,7 @@ function scene() {
   dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue });
   ctx.restore();
   for (const s of tranches) dessineTranche(s);
+  if (R.rouge) { ctx.fillStyle = '#ff103026'; ctx.fillRect(-20, -20, W + 40, HAUT + 40); }
   fx2d.draw(ctx);
   ctx.restore();
 }
@@ -653,7 +813,15 @@ function haut() {
     ctx.fillStyle = i < R.vague || (R.choix && i <= n) ? '#ffc65c' : i === R.vague ? '#ffffff' : '#ffffff50';
     if (i === n) { dur(ctx, [x + 2, 36, x + 10, 44, x + 2, 52, x - 6, 44]); ctx.fillStyle = R.vague >= n ? PAL.danger : '#ff4d7490'; ctx.fill(); } else { rond(ctx, x, 44, 4); ctx.fill(); }
   }
-  txt(`Portail ${S.portail}${M.cycle() ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, '#ffffffc0', 'center', 600);
+  txt(`${R.rouge ? 'Portail rouge' : 'Portail'} ${S.portail}${M.cycle() ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, R.rouge ? '#ff8a96' : '#ffffffc0', 'center', R.rouge ? 900 : 600);
+  if (!(R.ennemi?.boss || R.ennemi?.elite) && Object.keys(S.ombres).length > 1) { const f = ELEMENTS[M.monde().faible]; txt(`Craint : ${f.nom}`, W / 2, 84, 15, f.coul, 'center', 800); }
+  const g2 = R.piege;
+  if (g2) {
+    cadre(54, 126, 312, 60, '#1a0612e0', PAL.danger, 10, 2.4);
+    txt(g2.k === 'vol' ? `Tape pour reprendre : ${NOM_COURT[S.equipe[g2.cible]] ?? ''}` : g2.aide, 210, 148, 17, '#ffffff', 'center', 800);
+    jauge(70, 170, 280, 6, g2.t / g2.max, PAL.danger);
+    if (g2.besoin) { const s = 1 + 0.1 * Math.sin(anim.t * 16); ctx.save(); ctx.translate(ex() - 30, 330); ctx.scale(s, s); txtBord(`Tape ! ${g2.tapes}`, 0, 0, 34, '#ffe27a'); ctx.restore(); }
+  }
   ctx.save();
   ctx.translate(W - 16, 28);
   ctx.scale(anim.orPop.s, anim.orPop.s);
@@ -729,8 +897,30 @@ function bouton(q) {
     txt(q.texte, x + w / 2, y + h / 2 + 1, q.taille ?? 20, q.genre === 'fin' ? PAL.fg : '#ffffff', 'center', 800);
   } else if (q.genre === 'contour') {
     cadre(x, y, w, h, '#0b0814c0', '#ffffff70', 8);
-    txt(q.texte, x + w / 2, y + h / 2 + 1, 17, '#ffffff', 'center', 800);
+    txt(q.texte, x + w / 2, y + h / 2 + 1, q.taille ?? 17, '#ffffff', 'center', 800);
     if (q.point) { rond(ctx, x + w - 4, y + 5, 7); ctx.fillStyle = PAL.danger; ctx.fill(); }
+  } else if (q.genre === 'equipe') {
+    const e = S.equipes[q.i];
+    const on = memeEquipe(q.i);
+    cadre(x, y, w, h, on ? PAL.primary : '#0b0814c0', e ? (on ? '#ffffff' : PAL.primary) : '#ffffff30', 7);
+    txt(String(q.i + 1), x + w / 2, y + h / 2 + 1, 18, e ? '#ffffff' : '#ffffff60', 'center', 900);
+  } else if (q.genre === 'place') {
+    const id = game.plan[q.l].ids[q.i];
+    cadre(x, y, w, h, id ? '#241d4a' : '#0b0814a0', id ? RARETES[ESP[id].rar].coul : '#ffffff40', 9, 2);
+    if (!id) { txt('+', x + w / 2, y + h / 2, 30, '#ffffff80', 'center', 700); return; }
+    ctx.drawImage(vueOmbre(ESP[id], true, M.forme(id)), x + 4, y - 2, 76, 69);
+    txt(String(S.ombres[id].niv), x + w - 6, y + 13, 16, '#ffffff', 'right', 900);
+    if (M.aise(id, q.l)) { cadre(x + 4, y + h - 21, 40, 17, '#2f8f5b', null, 4); txt('×1,5', x + 24, y + h - 12, 13, '#ffffff', 'center', 900); }
+  } else if (q.genre === 'offre') {
+    const o = q.offre;
+    const ok = S.or >= o.prix;
+    cadre(x, y, w, h, '#2a2035', ok ? '#ffc65c' : '#ffffff30', 14, 2.2);
+    txt({ ame: 'Une âme', etoile: 'Une étoile', essence: 'Essence' }[o.k], x + w / 2, y + 26, 21, '#ffffff', 'center', 900);
+    if (o.k === 'ame') { ctx.drawImage(vueOmbre(ESP[o.id], true, 0), x + w / 2 - 41, y + 36, 82, 74); txt(ESP[o.id].nom, x + w / 2, y + 122, 15, '#d9c2ff', 'center', 700); }
+    if (o.k === 'etoile') { txt('★', x + w / 2, y + 74, 50, '#ffd84d', 'center', 900); txt(ARME[S.arme].nom, x + w / 2, y + 122, 15, '#ffe2a0', 'center', 700); }
+    if (o.k === 'essence') { txt(`+${o.n}`, x + w / 2, y + 74, 46, '#8ff0ff', 'center', 900); txt(`Attaque +${pct(o.n * REGLES.essencePas)}`, x + w / 2, y + 122, 15, '#b8f4ff', 'center', 700); }
+    cadre(x + 14, y + 142, w - 28, 36, ok ? PAL.secondary : PAL.muted, null, 8);
+    txt(`${court(o.prix)} or`, x + w / 2, y + 161, 18, ok ? '#2a1a08' : DOUX, 'center', 900);
   } else if (q.genre === 'compteur') {
     const n = game.compteur ? compteur.n : 0;
     cadre(x, y, w, h + n * 19 + (n ? 5 : 0), '#0b0814a8', '#ffffff40', 8, 1.2);
@@ -760,7 +950,7 @@ function bouton(q) {
     const on = game.onglet === q.i;
     cadre(x + 3, y, w - 6, h, on ? PAL.primary : CARTE, on ? null : PAL.muted, 10);
     txt(ONGLETS[q.i], x + w / 2, y + h / 2 + 1, 20, on ? '#ffffff' : PAL.fg, 'center', 800);
-    if (q.i === 2 && S.ames.length && !on) { rond(ctx, x + w - 14, y + 12, 7); ctx.fillStyle = PAL.danger; ctx.fill(); }
+    if (q.i === 2 && (S.ames.length || missionPrete()) && !on) { rond(ctx, x + w - 14, y + 12, 7); ctx.fillStyle = PAL.danger; ctx.fill(); }
   } else if (q.genre === 'tech') {
     const ok = R.charge >= 1;
     const c = TENUES[S.tenue].aura ?? PAL.primary;
@@ -800,6 +990,8 @@ function bouton(q) {
     if (o) {
       txt(String(o.niv), x + w - (leg ? 14 : 8), y + h / 2 - 2, leg ? 21 : 18, '#ffffff', 'right', 900);
       jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[f]);
+      if (M.affin(e.id)) { dur(ctx, [x + w - 14, y + h / 2 + 8, x + w - 8, y + h / 2 + 16, x + w - 20, y + h / 2 + 16]); ctx.fillStyle = '#8dffb0'; ctx.fill(); }
+      if (M.enMission(e.id)) { cadre(x, y, w, h, '#0b0814b0', null, 8); txt('en mission', x + w / 2, y + h / 2, 14, '#ffe2a0', 'center', 800); }
       if (S.equipe.includes(e.id)) { // sortie : pastille cochée
         rond(ctx, x + 10, y + 10, 8); ctx.fillStyle = PAL.accent; ctx.fill();
         ligne(ctx, '#06222b', 2.4, x + 6.5, y + 10, x + 9.2, y + 13, x + 14, y + 7);
@@ -853,7 +1045,16 @@ function panneau() {
   ctx.fillRect(0, HAUT - 10, W, H - HAUT + 10);
   ctx.fillStyle = PAL.primary;
   ctx.fillRect(0, HAUT - 11, W, 2.5);
-  if (R.choix) {
+  if (R.rencontre) {
+    const T2 = {
+      rouge: ['Un portail rouge', 'Des monstres bien plus forts jusqu’au bout de ce portail.', 'Or ×2,5, XP des ombres ×2, une arme et 3 essences au boss.', 'Si tu tombes, il se referme et tu ne perds rien.'],
+      coffre: ['Un coffre abandonné', 'Le plus souvent, il déborde d’or.', 'Mais une fois sur trois, c’est une Mimique…', 'Bats-la et elle laisse de l’or et une étoile.'],
+      rival: [`Ton rival${S.rivaux ? ` · tu mènes ${S.rivaux} à 0` : ''}`, 'Il veut un duel, sans tes ombres.', 'Gagne : 1 éclat et une étoile d’arme.', 'Perds : il s’en va, rien de plus.'],
+      marchand: ['Le marchand des limbes', 'Un seul achat, puis il disparaît.'],
+    }[R.rencontre.type];
+    txt(T2[0], W / 2, 596, 32, PAL.fg, 'center', 900);
+    T2.slice(1).forEach((l, i) => txt(l, W / 2, 636 + i * 36, 19, i === 1 ? PAL.secondary : DOUX, 'center', 600));
+  } else if (R.choix) {
     const deja = !!S.ombres[R.choix.id];
     txt(deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, deja ? PAL.secondary : '#c59aff', 'center', 800);
     txt(ESP[R.choix.id].nom, W / 2, 616, 34, PAL.fg, 'center', 900);
@@ -874,8 +1075,6 @@ function panneau() {
       txt(`Attaque ×${court(M.multArme(a.id))}`, 30, 834, 21, PAL.fg, 'left', 800);
       txt(`Forge ${w.niv}`, 30, 860, 17, DOUX, 'left', 600);
     } else if (game.onglet === 2) {
-      txt(`Équipe ${S.equipe.length} / ${M.places()}`, 16, 634, 20, PAL.fg, 'left', 900);
-      if (M.placeSuivante() && !S.ames.length) txt(`Place suivante : niveau ${M.placeSuivante()} du héros`, W - 16, 634, 16, DOUX, 'right', 600);
       const id = ombreVue();
       cadre(14, 780, 512, 104, CARTE, id ? RARETES[ESP[id].rar].coul : PAL.muted, 12, 2.2);
       if (!id) txt('Bats un gardien pour lever ta première ombre', W / 2, 832, 18, DOUX, 'center', 600);
@@ -886,17 +1085,18 @@ function panneau() {
         txt(e.nom, 28, 800, 22, PAL.fg, 'left', 900);
         txt(`${FORMES[f]} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[f], PAL.fg, 0.35), 'right', 800);
         txt(RARETES[e.rar].nom, 28, 819, 15, melange(RARETES[e.rar].coul, '#ffffff', 0.2), 'left', 800);
-        jauge(112, 815, 260, 6, o.xp / M.xpOmbreMax(o.niv), AURA[f], PAL.muted);
+        txt(ELEMENTS[e.el].nom, 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
+        jauge(152, 815, 220, 6, o.xp / M.xpOmbreMax(o.niv), AURA[f], PAL.muted);
         txt(evolution(o.niv), 512, 818, 14, DOUX, 'right', 600);
-        [['Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
-          txt(n, 28 + i * 90, 841, 14, i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
+        [[M.affin(id) ? 'Attaque ×1,4' : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
+          txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
           txt(v, 28 + i * 90, 864, 20, i === 3 ? PAL.secondary : PAL.fg, 'left', 900);
         });
       }
     }
   }
   for (const q of boutons) {
-    if (q.genre === 'rien' || game.eveil) continue;
+    if (q.genre === 'rien' || game.eveil || game.ecran) continue;
     if (q.nom) {
       cadre(14, q.y - 4, 512, 56, CARTE, null, 10);
       txt(q.nom, 28, q.y + 14, 21, PAL.fg, 'left', 800);
@@ -1014,6 +1214,71 @@ function ecranStats() {
     ctx.fillText(d, 52, y + 51, 436);
   });
   txt('Touche pour fermer', W / 2, 866, 18, DOUX, 'center', 600);
+}
+
+// ---------- Équipes et expéditions ----------
+const heures = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${Math.ceil(s)} s`);
+function vignette(id, x, y, t) {
+  cadre(x, y, t, t, '#241d4a', RARETES[ESP[id].rar].coul, 7, 1.8);
+  ctx.drawImage(vueOmbre(ESP[id], true, M.forme(id)), x + 1, y + 2, t - 2, (t - 2) * 0.9);
+  if (S.equipe.includes(id)) { rond(ctx, x + 8, y + 8, 4.5); ctx.fillStyle = PAL.accent; ctx.fill(); }
+}
+function ecranEquipes() {
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  txt('Mes équipes', 26, 46, 36, PAL.fg, 'left', 900);
+  const f = ELEMENTS[M.monde().faible];
+  txt(`${M.monde().nom} craint l’élément ${f.nom} : dégâts ×1,4`, 26, 88, 18, f.coul, 'left', 700);
+  if (game.note) { ctx.globalAlpha = Math.min(1, (1.8 - game.note.t) * 3); txt(game.note.s, 514, 46, 19, '#8dffb0', 'right', 800); ctx.globalAlpha = 1; }
+  for (let i = 0; i < 4; i++) {
+    const y = 126 + i * 116;
+    const e = S.equipes[i];
+    cadre(24, y, 492, 108, CARTE, memeEquipe(i) ? PAL.primary : null, 12, 2.4);
+    txt(`Équipe ${i + 1}`, 40, y + 29, 22, PAL.fg, 'left', 900);
+    if (e) e.forEach((id, j) => vignette(id, 40 + j * 54, y + 54, 48)); else txt('Vide. Enregistre ici ton équipe du moment.', 40, y + 78, 17, DOUX, 'left', 600);
+  }
+  txt('Duos : sors les deux ensemble', 26, 612, 20, PAL.secondary, 'left', 900);
+  DUOS.forEach((d, i) => {
+    const x = 24 + (i % 2) * 250;
+    const y = 630 + Math.floor(i / 2) * 57;
+    const on = M.duos().includes(d);
+    cadre(x, y, 242, 52, on ? '#1d4a34' : CARTE, on ? '#8dffb0' : null, 8, 2);
+    const ok = (id) => !!S.ombres[id];
+    txt(d.nom, x + 12, y + 17, 16, on ? '#8dffb0' : PAL.fg, 'left', 800);
+    txt(`${DONS[d.don[0]]} +${pct(d.don[1])}`, x + 231, y + 17, 15, on ? '#8dffb0' : PAL.secondary, 'right', 800);
+    txt(d.ids.map((id) => (ok(id) ? NOM_COURT[id] : '???')).join(' + '), x + 12, y + 38, 15, DOUX, 'left', 600);
+  });
+  boutonsDessus();
+}
+function ecranExpe() {
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  txt('Expéditions', 26, 44, 36, PAL.fg, 'left', 900);
+  txt('Envoie tes ombres au repos, même quand tu ne joues pas', 26, 80, 17, DOUX, 'left', 600);
+  LIEUX.forEach((L, l) => {
+    const y = 104 + l * 252;
+    const m = S.missions[l];
+    const pret = m && M.reste(l) <= 0;
+    if (pret) halo(ctx, W / 2, y + 120, 300, L.coul, 0.35 + 0.1 * Math.sin(anim.t * 3), 150);
+    cadre(24, y, 492, 240, CARTE, L.coul, 14, pret ? 3.4 : 2);
+    txt(L.nom, 42, y + 29, 25, L.coul, 'left', 900);
+    txt(`À l’aise : bonus ${L.dons.map((d) => DONS[d].toLowerCase()).join(' ou ')}`, 42, y + 58, 16, DOUX, 'left', 600);
+    const p = game.plan[l];
+    const ids = m ? m.ids : p?.ids.filter(Boolean) ?? [];
+    if (m) {
+      ids.forEach((id, i) => vignette(id, 40 + i * 92, y + 80, 78));
+      const s = m.h * 3600;
+      jauge(44, y + 190, 452, 10, 1 - M.reste(l) / s, L.coul, '#00000080');
+      txt(pret ? 'Elles sont revenues !' : `Encore ${heures(M.reste(l))}`, 42, y + 217, 18, pret ? '#8dffb0' : PAL.fg, 'left', 800);
+    } else if (game.butin?.l === l) {
+      lignes(game.butin.s, 42, y + 192, 440, 18, '#8dffb0');
+    } else if (ids.length) {
+      const g = M.gainMission(l, p.h, ids);
+      txt(g.or ? `+${court(g.or)} or` : g.essence ? `+${g.essence} essence` : `${g.ames} âme${g.ames > 1 ? 's' : ''}, ${pct(g.legende)} de légendaire`, 42, y + 184, 20, L.coul, 'left', 900);
+      txt(`+${court(g.xp)} XP pour chaque ombre`, 42, y + 212, 17, PAL.fg, 'left', 600);
+    } else txt('Aucune ombre au repos disponible', 42, y + 196, 18, DOUX, 'left', 600);
+  });
+  boutonsDessus();
 }
 
 // ---------- L'Éveil ----------
@@ -1177,6 +1442,8 @@ function render() {
   else if (game.reveil) ecranReveil();
   else if (game.eveil === 'confirme') ecranConfirme();
   else if (game.eveil) ecranEveil();
+  else if (game.ecran === 'equipes') ecranEquipes();
+  else if (game.ecran) ecranExpe();
   else if (game.stats) ecranStats();
 }
 
@@ -1188,7 +1455,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -1242,6 +1509,10 @@ if (params.test) {
   if (params.get('eclats')) { S.eclats = params.num('eclats', 0); S.eveils = 1; S.meilleur = Math.max(S.meilleur, S.portail); }
   if (params.get('talents')) for (const q of params.get('talents').split(',')) { const [id, n] = q.split(':'); S.talents[id] = +n; }
   if (m === 'eveil') { game.talent = params.get('talent') ?? 'lame'; ouvreEveil('arbre'); }
+  if (m === 'equipes' || m === 'expe') { S.equipes[0] = [...S.equipe]; S.equipes[1] = ['loup', 'croc', 'tisseuse'].filter((i) => S.ombres[i]); if (params.get('mission')) { S.missions[0] = { ids: ['gobelin', 'loup'].filter((i) => S.ombres[i]), h: 4, fin: Date.now() + 5e6 }; S.missions[1] = { ids: ['tisseuse'], h: 1, fin: Date.now() - 1 }; } ouvreEcran(m); }
+  if (params.get('evt')) { S.sansSurprise = 9; R.evt = { type: params.get('evt'), vague: 0 }; }
+  if (params.get('rouge')) R.rouge = true;
+  if (params.get('piege')) { R.evt = null; R.vague = M.vagues(); R.t = 0.1; game.piegeTest = true; } // gardien déjà sous son premier seuil
   if (m === 'confirme') ouvreEveil('confirme');
   if (m === 'reveil') { S.meilleur = S.portail; A.eveille(); }
   if (m === 'stats') ouvreStats(true);

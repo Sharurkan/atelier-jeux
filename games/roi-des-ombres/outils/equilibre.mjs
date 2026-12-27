@@ -17,6 +17,7 @@ const fin = (+process.argv[2] || 3) * 3600;
 for (; t < fin; t += 1 / 20) {
   P.maj(1 / 20);
   if (P.R.choix && !(P.R.choix.pause > 0)) P.S.ombres[P.R.choix.id] ? (P.S.portail % 2 ? P.A.nourrit() : P.A.absorbe()) : P.A.leve();
+  if (P.R.rencontre) P.A.repond(P.R.rencontre.type === 'marchand' ? -1 : 0);
   if (Math.round(t * 20) % 20 === 0) {
     if (eveils.length && P.S.portail >= eveils[0] && !P.R.choix) {
       eveils.shift();
