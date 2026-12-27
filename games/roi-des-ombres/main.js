@@ -1289,10 +1289,10 @@ function bouton(q) {
       const o = S.ombres[q.a.id];
       if (o && mute) {
         txt('Corrompre la tienne', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
-        txt('Sans risque', x + w / 2, y + 60, 18, '#ffc9c0', 'center', 800);
+        txt('Plus forte, pour toujours', x + w / 2, y + 60, 18, '#ffc9c0', 'center', 800);
         txt('Dégâts ×1,5', x + w / 2, y + 96, 27, '#ffffff', 'center', 900);
         txt(`Son bonus ${DONS[ESP[q.a.id].don[0]].toLowerCase()} ×1,25`, x + w / 2, y + 126, 17, '#ffffff', 'center', 700);
-        txt('Niveaux gardés, pour toujours', x + w / 2, y + 150, 16, '#ffffffd0', 'center', 600);
+        txt(`Niv. ${o.niv}, et continue de monter`, x + w / 2, y + 152, 16, '#ffffffd0', 'center', 600, w - 20);
         return;
       }
       if (o) {
