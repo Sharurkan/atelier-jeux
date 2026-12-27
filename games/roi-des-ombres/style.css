@@ -1,9 +1,10 @@
+/* « body » devant chaque règle : en ligne, les styles du kit se chargent après ceux-ci et gagneraient à égalité. */
 /* Écran titre : le texte passe sous le héros. */
-.overlay { background: none; backdrop-filter: none; align-items: end; padding-bottom: max(5vh, env(safe-area-inset-bottom)); }
-.panel { padding: 0 20px; }
-.panel h1 { font: 900 clamp(38px, 7.2vh, 66px) / 1 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif; color: var(--fg); text-shadow: 0 0 26px var(--primary), 0 3px 0 rgba(0, 0, 0, 0.45); }
-.panel p { font-size: clamp(15px, 2.1vh, 20px); margin-bottom: 2.4vh; line-height: 1.4; }
-.btn { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); color: #fff; box-shadow: none; padding: 14px 44px; }
+body .overlay { background: none; backdrop-filter: none; align-items: end; padding-bottom: max(5vh, env(safe-area-inset-bottom)); }
+body .panel { padding: 0 20px; }
+body .panel h1 { font: 900 clamp(38px, 7.2vh, 66px) / 1 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif; color: var(--fg); text-shadow: 0 0 26px var(--primary), 0 3px 0 rgba(0, 0, 0, 0.45); }
+body .panel p { font-size: clamp(15px, 2.1vh, 20px); margin-bottom: 2.4vh; line-height: 1.4; }
+body .btn { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); color: #fff; box-shadow: none; padding: 14px 44px; }
 /* La maison se cale sur le jeu (9:16 centré), sous le compteur d'or. */
-.back { --h: min(100dvh, 100vw * 16 / 9); top: calc((100dvh - var(--h)) / 2 + var(--h) * 0.1); bottom: auto; right: calc((100vw - var(--h) * 9 / 16) / 2 + 10px); color: #fff; opacity: 0.6; }
+body .back { --h: min(100dvh, 100vw * 16 / 9); top: calc((100dvh - var(--h)) / 2 + var(--h) * 0.1); bottom: auto; width: 30px; height: 30px; line-height: 30px; text-align: center; right: calc((100vw - var(--h) * 9 / 16) / 2 + 10px); color: #fff; opacity: 0.6; }
 body.fiche .back { visibility: hidden; }
