@@ -117,6 +117,12 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Équilibre : `BILAN=16 node games/roi-des-ombres/outils/equilibre.mjs 100 auto tour`. Repères : portail 64 à 8 h, 102 à 16 h, 150 à 40 h, 215 à 96 h ; étage 353 à 96 h. `REGLAGE='{…}'` essaie d'autres valeurs sans toucher au jeu.
 - Tests d'écran : `?test&portail=5&explore=24`, `&montre=reglages`.
 
+## Achats groupés et âmes automatiques (28/12/2026)
+- ×1, ×10, Max (Héros et Armes) : `S.reglages.lot`, calcul dans `M.lot` / `M.lotArme`. Même prix total que les achats un par un. ×10 exige l'or des dix ; Max achète tout ce que l'or permet.
+- Âmes automatiques, par espèce : `S.reglages.ames[id]` = `ame` (lever ou nourrir, corrompre si l'âme l'est), `absorbe`, ou rien (demander). Liste : bouton Auto ou Réglages. « Toujours prendre / absorber » sur l'écran de choix règle l'espèce en cours.
+- Jamais d'absorption automatique d'une ombre nouvelle ou d'une corruption (`M.auto`). Une âme sortie de la réserve à la main est toujours demandée.
+- Tests d'écran : `&lot=10`, `&lot=max`, `&montre=ames&auto=croc:ame,loup:absorbe`.
+
 ## Sauvegarde : exporter, importer
 - Réglages → Sauvegarde. `sauvegarde.js` : le code (`ROI1.longueur.contrôle.base64`), le même dans le fichier et dans un message. `coffre.js` : le panneau, en vraie page.
 - À l'import : contrôle, essai de la partie sur une copie, comparaison, puis confirmation. La partie remplacée est gardée (`partie-avant`) et peut être reprise.

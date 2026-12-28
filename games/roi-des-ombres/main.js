@@ -392,6 +392,7 @@ const REGLAGES = [
   { id: 'ecran', nom: 'Garder l’écran allumé', aide: () => (veille.possible ? 'Tant que le jeu est ouvert' : 'Pas disponible sur cet appareil'), val: () => S.reglages.ecran && veille.possible, agir: () => { if (!veille.possible) return emet('refus'); S.reglages.ecran = !S.reglages.ecran; veille.maj(); sfx.click(); sauver(); } },
   { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: ouvreSauvegarde },
+  { id: 'ames', nom: 'Âmes automatiques', aide: () => { const n = Object.keys(S.reglages.ames).length; return n ? `${n} sur ${ESPECES.length} sans te demander` : 'Prendre ou absorber sans demander'; }, ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); sfx.click(); } },
 ];
 // Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
 function ouvreSauvegarde() {
@@ -418,6 +419,15 @@ function ouvreSauvegarde() {
     },
   });
 }
+// Achats groupés et âmes automatiques.
+const LOTS = [[1, '×1'], [10, '×10'], ['max', 'Max']];
+function choisitLot(v) { S.reglages.lot = v; sfx.click(); sauver(); }
+const lotSuivant = () => choisitLot(LOTS[(LOTS.findIndex(([v]) => v === S.reglages.lot) + 1) % 3][0]);
+const AUTOS = [[null, 'Demander', '#4a4668'], ['ame', 'Âme', '#7a3dff'], ['absorbe', 'Absorber', '#1c7f96']];
+const autoDe = (id) => AUTOS.find(([v]) => v === (S.reglages.ames[id] ?? null));
+const PAR_RANG = [...ESPECES].sort((a, z) => z.rar - a.rar);
+const aChoisir = () => !!R.choix && !M.auto();
+EMET.toujours = ({ id, v }) => { annonce(ESP[id].nom, v === 'ame' ? 'ÂME TOUJOURS PRISE' : 'TOUJOURS ABSORBÉE', v === 'ame' ? '#c59aff' : '#8ff0ff', 2.4); sauver(); };
 function bascule() { S.reglages.vite = !S.reglages.vite; sfx.click(); sauver(); }
 function emet(k, d) { (EMET[k] ?? bataille?.EMET[k] ?? arene?.EMET[k] ?? salle_?.EMET[k])?.(d); }
 
@@ -510,7 +520,10 @@ function listeBoutons() {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); return; }
     b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
     if (game.ecran === 'reglages') REGLAGES.forEach((q, i) => b(q.id, 24, 130 + i * 112, 492, 96, q.agir, { genre: 'reglage', q }));
-    else if (game.ecran === 'tour') {
+    else if (game.ecran === 'ames') {
+      AUTOS.forEach(([v, nom, coul], i) => b(`tout${i}`, 108 + i * 138, 126, 132, 42, () => { for (const e of ESPECES) A.regleAme(e.id, v); sfx.click(); sauver(); }, { genre: 'plein', texte: nom, coul, taille: 19 }));
+      PAR_RANG.forEach((e, i) => b(`a${e.id}`, 24 + (i % 2) * 250, 182 + Math.floor(i / 2) * 75, 242, 69, () => { A.regleAme(e.id, AUTOS[(AUTOS.indexOf(autoDe(e.id)) + 1) % 3][0]); sfx.click(); sauver(); }, { genre: 'auto', e }));
+    } else if (game.ecran === 'tour') {
       for (let i = 0; i < 4; i++) b(`e${i}`, 206 + i * 79, 588, 73, 42, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
       precharge('tour');
       if (S.tour < REGLES.tour.etages) b('monte', 206, 782, 310, 70, () => { A.monte(); if (tour()) { ouvreEcran(null); game.tourRes = null; } }, { genre: 'plein', texte: `Monter à l’étage ${S.tour + 1}`, coul: '#2f8f5b', taille: 23 });
@@ -555,16 +568,19 @@ function listeBoutons() {
     passe({ rouge: 'Contourner', coffre: 'Laisser', rival: 'L’ignorer', marchand: 'Non merci' }[q.type]);
     return;
   }
-  if (R.choix) {
+  if (aChoisir()) {
     const a = R.choix;
     b('leve', 24, 676, 240, 176, S.ombres[a.id] ? A.nourrit : A.leve, { genre: 'leve', a });
     b('absorbe', 276, 676, 240, 176, A.absorbe, { genre: 'absorbe', a });
-    b('range', 150, 872, 240, 50, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
+    b('tame', 24, 858, 240, 38, () => A.toujours('ame'), { genre: 'contour', texte: 'Toujours prendre' });
+    b('tabs', 276, 858, 240, 38, () => A.toujours('absorbe'), { genre: 'contour', texte: 'Toujours absorber' });
+    b('range', 150, 906, 240, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
     return;
   }
   if (!tour()) b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
   if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
   if (!tour()) b('reglages', 448, 95, 36, 36, () => { ouvreEcran('reglages'); sfx.click(); }, { genre: 'roue' });
+  if (S.record > 1 && !tour()) b('ames', 448, 138, 78, 36, () => { ouvreEcran('ames'); sfx.click(); }, { genre: 'contour', texte: 'Auto' });
   if (M.connu() && !tour()) b('vite', 452, 46, 74, 38, bascule, { genre: 'vite' });
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
   else if (!R.piege) { // les lieux s'empilent sous « Mes stats »
@@ -580,11 +596,13 @@ function listeBoutons() {
   if (!R.bossOk) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
   for (let i = 0; i < 4; i++) b(`o${i}`, 8 + i * 131, 894, 131, 58, () => { game.onglet = i; sfx.click(); }, { genre: 'onglet', i });
   if (game.onglet === 0) {
-    LIGNES.forEach(([k, nom, effet], i) => b(k, 372, 659 + i * 58, 152, 48, () => A.ameliore(k), { genre: 'cout', k, nom, effet, cout: M.cout(k), max: S[k] >= REGLES.maxi[k], repete: true }));
+    LIGNES.forEach(([k, nom, effet], i) => b(k, 372, 659 + i * 58, 152, 48, () => A.ameliore(k, S.reglages.lot), { genre: 'cout', k, nom, effet, ...M.lot(k), max: S[k] >= REGLES.maxi[k], repete: true }));
+    LOTS.forEach(([v, texte], i) => b(`lot${i}`, 372 + i * 52, 618, 48, 34, () => choisitLot(v), { genre: 'lot', texte, on: S.reglages.lot === v }));
   } else if (game.onglet === 1) {
     ARMES.forEach((a, i) => b(a.id, 14 + (i % 8) * 64.4, 624 + Math.floor(i / 8) * 66, 60, 62, () => { if (S.armes[a.id]) { game.arme = a.id; sfx.click(); } else emet('refus'); }, { genre: 'arme', arme: a }));
-    b('forge', 372, 824, 152, 52, () => A.forge(game.arme), { genre: 'cout', cout: M.coutArme(game.arme), repete: true });
-    if (S.arme !== game.arme) b('equipe', 212, 824, 152, 52, () => A.equipe(game.arme), { genre: 'plein', texte: 'Équiper' });
+    b('forge', 372, 824, 152, 52, () => A.forge(game.arme, S.reglages.lot), { genre: 'cout', ...M.lotArme(game.arme), repete: true });
+    b('lot', 312, 824, 54, 52, lotSuivant, { genre: 'lot', texte: LOTS.find(([v]) => v === S.reglages.lot)[1], on: true });
+    if (S.arme !== game.arme) b('equipe', 204, 824, 102, 52, () => A.equipe(game.arme), { genre: 'plein', texte: 'Équiper' });
   } else if (game.onglet === 2) {
     for (const l of RANGEES) l.liste.forEach((e, i) => b(e.id, 14 + i * 85.8, l.y, 83, l.h, () => { if (!S.ombres[e.id]) return emet('refus'); game.ombre = e.id; sfx.click(); }, { genre: 'ombre', e }));
     const id = ombreVue();
@@ -649,7 +667,7 @@ function commandes(dt) {
     else if (c && game.clavier) c.agir();
     else if (game.ecran === 'palais') salle_.caresse();
     else if (R.siege) A.siegeTape();
-    else if (R.choix) { game.clavier = true; game.curseur = 'leve'; } else if (R.rencontre) { game.clavier = true; game.curseur = 'rnon'; } else A.tape();
+    else if (aChoisir()) { game.clavier = true; game.curseur = 'leve'; } else if (R.rencontre) { game.clavier = true; game.curseur = 'rnon'; } else A.tape();
   }
   if (input.pressed('action2') && R.siege && !game.ecran) bataille.lance();
   else if (input.pressed('action2') && !M.occupe() && !game.eveil && !game.reveil && !game.ecran) lanceTech();
@@ -1241,6 +1259,20 @@ function bouton(q) {
     rond(ctx, cx, cy, 6.5); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
     return;
   }
+  if (q.genre === 'lot') {
+    cadre(x, y, w, h, q.on ? PAL.primary : CARTE, q.on ? '#ffffff' : PAL.muted, 8, q.on ? 2 : 1.6);
+    return txt(q.texte, x + w / 2, y + h / 2 + 1, 18, q.on ? '#ffffff' : PAL.fg, 'center', 900);
+  }
+  if (q.genre === 'auto') {
+    const o = S.ombres[q.e.id];
+    const [v, nom, coul] = autoDe(q.e.id);
+    cadre(x, y, w, h, CARTE, v ? melange(coul, '#ffffff', 0.35) : '#ffffff30', 10, 2);
+    ctx.drawImage(vueOmbre(q.e, !!o, o ? look(q.e.id) : 0), x + 4, y + 1, 74, 67);
+    txt(q.e.nom, x + 82, y + 18, 17, PAL.fg, 'left', 800, w - 90);
+    cadre(x + 82, y + 33, 96, 28, coul, null, 7);
+    txt(nom, x + 130, y + 48, 16, '#ffffff', 'center', 800);
+    return txt(o ? `niv. ${o.niv}` : 'à lever', x + w - 8, y + 48, 14, DOUX, 'right', 600);
+  }
   if (q.genre === 'reglage') {
     const on = q.q.val() || q.q.ouvre;
     cadre(x, y, w, h, CARTE, on ? PAL.primary : '#ffffff30', 12, 2.2);
@@ -1309,7 +1341,7 @@ function bouton(q) {
     const c = ok ? '#2a1a08' : DOUX;
     if (q.max) txt('Maximum', x + w / 2, y + h / 2 + 1, 18, c, 'center', 800);
     else {
-      txt('Améliorer', x + 14, y + h / 2 + 1, 16, c, 'left', 700);
+      txt(q.n > 1 ? `+${q.n}` : 'Améliorer', x + 14, y + h / 2 + 1, 16, c, 'left', 700);
       txt(court(q.cout), x + w - 12, y + h / 2 + 1, 21, c, 'right', 900, 62);
     }
   } else if (q.genre === 'onglet') {
@@ -1430,7 +1462,7 @@ function panneau() {
     }[R.rencontre.type];
     txt(T2[0], W / 2, 596, 32, PAL.fg, 'center', 900);
     T2.slice(1).forEach((l, i) => txt(l, W / 2, 636 + i * 36, 19, i === 1 ? PAL.secondary : DOUX, 'center', 600));
-  } else if (R.choix) {
+  } else if (aChoisir()) {
     const deja = !!S.ombres[R.choix.id];
     const co = R.choix.corrompu;
     txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et corrompue' : 'Une âme corrompue !') : deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, co ? '#ff6a7e' : deja ? PAL.secondary : '#c59aff', 'center', 800);
@@ -1442,7 +1474,6 @@ function panneau() {
     txt(`Puissance ${court(M.puissance())}`, 366, 600, 18, PAL.fg, 'right', 900);
     if (game.onglet === 0) {
       txt(`Essence ${S.essence}  ·  attaque +${pct(S.essence * REGLES.essencePas)}`, 16, 634, 16, melange(PAL.accent, PAL.fg, 0.2), 'left', 700);
-      txt(ARME[S.arme].nom, W - 16, 634, 16, COUL_RANG[ARME[S.arme].rang], 'right', 800);
     } else if (game.onglet === 1) {
       const a = ARME[game.arme];
       const w = S.armes[a.id];
@@ -1934,7 +1965,14 @@ function render() {
   else if (game.eveil === 'confirme') ecranConfirme();
   else if (game.eveil) ecranEveil();
   else if (game.ecran === 'equipes') ecranEquipes();
-  else if (game.ecran === 'reglages') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Réglages', 26, 60, 38, PAL.fg, 'left', 900); boutonsDessus(); }
+  else if (game.ecran === 'ames') {
+    ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
+    txt('Âmes automatiques', 26, 52, 36, PAL.fg, 'left', 900);
+    txt('Touche une âme pour changer. Une ombre nouvelle ou une corruption', 26, 86, 16, DOUX, 'left', 600, 490);
+    txt('n’est jamais absorbée sans te demander.', 26, 106, 16, DOUX, 'left', 600, 490);
+    txt('Toutes :', 26, 148, 19, PAL.fg, 'left', 800);
+    boutonsDessus();
+  } else if (game.ecran === 'reglages') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Réglages', 26, 60, 38, PAL.fg, 'left', 900); boutonsDessus(); }
   else if (game.ecran === 'tour') ecranTour();
   else if (game.ecran === 'duel') { arene.affiche(game.duelRes); boutonsDessus(); }
   else if (game.ecran === 'siege') { bataille.affiche(game.siegeRes); boutonsDessus(); }
@@ -2009,7 +2047,9 @@ if (params.test) {
   if (m === 'yeux') { R.charge = 1; anim.cine = TUNING.cine; }
   if (params.get('eclats')) { S.eclats = params.num('eclats', 0); S.eveils = 1; S.meilleur = Math.max(S.meilleur, S.portail); }
   if (params.get('explore')) { S.explore = params.num('explore', 0); S.eveils = Math.max(1, S.eveils); }
-  if (m === 'reglages') ouvreEcran('reglages');
+  if (m === 'reglages' || m === 'ames') ouvreEcran(m);
+  if (params.get('lot')) S.reglages.lot = +params.get('lot') || 'max';
+  if (params.get('auto')) for (const q of params.get('auto').split(',')) { const [id, v] = q.split(':'); A.regleAme(id, v); } // ?auto=croc:ame,loup:absorbe
   if (params.get('talents')) for (const q of params.get('talents').split(',')) { const [id, n] = q.split(':'); S.talents[id] = +n; }
   if (m === 'eveil') { game.talent = params.get('talent') ?? 'lame'; game.voie = TALENTS[game.talent].voie; ouvreEveil('arbre'); }
   if (m === 'equipes' || m === 'expe') { S.equipes[0] = [...S.equipe]; S.equipes[1] = ['loup', 'croc', 'tisseuse'].filter((i) => S.ombres[i]); if (params.get('mission')) { S.missions[0] = { ids: ['gobelin', 'loup'].filter((i) => S.ombres[i]), h: 4, fin: Date.now() + 5e6 }; S.missions[1] = { ids: ['tisseuse'], h: 1, fin: Date.now() - 1 }; } ouvreEcran(m); }

@@ -27,7 +27,7 @@ export const TUNING = {
   chargeCoup: 0.045, technique: 9, // multiplicateur de la technique
   tape: 0.3, tapeAttente: 0.12,
   mesure: { pas: 0.5, cases: 11 }, // compteur : 5 s de combat, par tranches d'une demi-seconde
-  attenteChoix: 20, reserveAmes: 12, retourBoss: 12,
+  attenteChoix: 20, autoAme: 0.9, lotMax: 1000, reserveAmes: 12, retourBoss: 12,
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
@@ -60,7 +60,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, reglages: { vite: true, ecran: false }, // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, reglages: { vite: true, ecran: false, lot: 1, ames: {} }, // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -74,6 +74,8 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   S.duels = { ...S.duels };
   S.palais = { ...S.palais, meubles: { ...S.palais.meubles }, eus: Object.fromEntries(Object.entries(S.palais.eus).map(([k, v]) => [k, [...v]])), cadeaux: { ...S.palais.cadeaux } };
   S.reglages = { ...neuf().reglages, ...S.reglages };
+  if (![1, 10, 'max'].includes(S.reglages.lot)) S.reglages.lot = 1;
+  S.reglages.ames = Object.fromEntries(Object.entries(S.reglages.ames ?? {}).filter(([id, v]) => ESP[id] && (v === 'ame' || v === 'absorbe')));
   // Ancienne partie déjà éveillée : son record vient d'une vie passée s'il dépasse celui de cette vie.
   if (sauve && sauve.explore === undefined && S.eveils && S.meilleur > S.record) S.explore = S.meilleur;
   const R = {
@@ -94,6 +96,20 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     mes.i = (mes.i + 1) % CASES;
     if (mes.duree > T.mesure.pas * (CASES - 1)) mes.duree = T.mesure.pas * (CASES - 1) + mes.t;
     mes.cases.fill(0, mes.i * SRC, (mes.i + 1) * SRC);
+  }
+
+  // 'max' : tout ce que l'or permet, et au moins un niveau (affiché même trop cher). ×10 s'arrête au niveau maximum.
+  function groupe(prix, niv, maxi, lot) {
+    const but = Math.min(maxi - niv, lot === 'max' ? T.lotMax : lot);
+    let n = 0;
+    let cout = 0;
+    while (n < but) {
+      const c = cout + prix(niv + n);
+      if (lot === 'max' && n && c > S.or) break;
+      cout = c;
+      n++;
+    }
+    return { n, cout };
   }
 
   const mto = () => M.meteo()?.k; // météo en cours
@@ -157,8 +173,19 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     // Repas : au moins une bonne part du niveau en cours, pour que le choix compte toujours. Au-delà du niveau « plein », cette part diminue : sinon les niveaux seraient sans fin.
     xpRepas: (a) => Math.round(Math.max(M.xpMonstre(null) * T.ombreXp.repas * (ESP[a.id].boss ? 2 : 1), M.xpOmbreMax(S.ombres[a.id].niv) * (ESP[a.id].boss ? 1 : 0.4) * Math.min(1, (T.ombreXp.plein / S.ombres[a.id].niv) ** 2))),
     puissance: () => Math.round(M.dpsHeros() + S.equipe.reduce((s, id) => s + M.dpsOmbre(id), 0) + M.vieMax() / 10),
-    cout: (k) => Math.ceil(T.cout[k][0] * T.cout[k][1] ** S[k] * (1 - tal('rabais'))),
-    coutArme: (id) => Math.ceil(T.coutArme[0] * T.coutArme[1] ** (ARME[id].rang * 1.9) * T.coutArme[2] ** S.armes[id].niv * (1 - tal('rabais'))),
+    cout: (k, n = S[k]) => Math.ceil(T.cout[k][0] * T.cout[k][1] ** n * (1 - tal('rabais'))),
+    coutArme: (id, n = S.armes[id].niv) => Math.ceil(T.coutArme[0] * T.coutArme[1] ** (ARME[id].rang * 1.9) * T.coutArme[2] ** n * (1 - tal('rabais'))),
+    // Achat groupé (lot : 1, 10 ou 'max') : combien de niveaux, et leur prix total, exactement celui des achats un par un.
+    lot: (k, lot = S.reglages.lot) => groupe((n) => M.cout(k, n), S[k], T.maxi[k], lot),
+    lotArme: (id, lot = S.reglages.lot) => groupe((n) => M.coutArme(id, n), S.armes[id].niv, Infinity, lot),
+    // Ce que devient toute seule l'âme en cours : 'ame', 'absorbe', ou null (on te demande). Jamais d'absorption automatique d'une ombre nouvelle ou d'une corruption.
+    auto() {
+      const a = R.choix;
+      if (!a || a.main) return null;
+      const v = S.reglages.ames[a.id];
+      const o = S.ombres[a.id];
+      return v === 'ame' || (v === 'absorbe' && o && (!a.corrompu || o.corrompue)) ? v : null;
+    },
     xpMax: () => Math.round(12 * 1.16 ** (S.niv - 1)),
     places: () => Math.min(T.places.length, T.places.filter((n) => S.niv >= n).length + tal('cour')),
     placeSuivante: () => (M.places() < T.places.length ? T.places.find((n) => S.niv < n) : null),
@@ -483,6 +510,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     if (R.rouge) { R.rouge = false; emet('rougeFerme'); } else emet('repli', { special: R.ennemi?.special });
   }
 
+  const prendAme = () => (S.ombres[R.choix.id] ? A.nourrit() : A.leve());
   function finChoix() {
     R.choix = null;
     if (R.phase === 'choix') { R.phase = 'marche'; R.t = 1; emet('portail', S.portail); }
@@ -495,20 +523,20 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   }
 
   const A = {
-    ameliore(k) {
-      const c = M.cout(k);
-      if (S.or < c || S[k] >= T.maxi[k]) return emet('refus');
-      S.or -= c;
+    ameliore(k, lot = 1) {
+      const { n, cout } = M.lot(k, lot);
+      if (!n || S.or < cout) return emet('refus');
+      S.or -= cout;
       const avant = M.vieMax();
-      S[k]++;
+      S[k] += n;
       R.vie += M.vieMax() - avant;
       emet('ameliore', k);
     },
-    forge(id = S.arme) {
-      const c = M.coutArme(id);
-      if (S.or < c) return emet('refus');
-      S.or -= c;
-      S.armes[id].niv++;
+    forge(id = S.arme, lot = 1) {
+      const { n, cout } = M.lotArme(id, lot);
+      if (S.or < cout) return emet('refus');
+      S.or -= cout;
+      S.armes[id].niv += n;
       emet('ameliore', 'arme');
     },
     equipe(id) { if (S.armes[id]) { S.arme = id; emet('equipe', id); } },
@@ -666,6 +694,17 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
       mes.duree = 0;
       emet('eveil', n);
     },
+    // Choix automatique d'une espèce : 'ame', 'absorbe' ou null (demander).
+    regleAme(id, v) { if (v) S.reglages.ames[id] = v; else delete S.reglages.ames[id]; },
+    // « Toujours » : vaut pour l'âme en cours et les suivantes de la même espèce.
+    toujours(v) {
+      const a = R.choix;
+      if (!a) return;
+      A.regleAme(a.id, v);
+      a.main = false;
+      emet('toujours', { id: a.id, v });
+      if (v === 'ame') prendAme(); else A.absorbe();
+    },
     absorbe() { if (R.choix) { absorbeAme(R.choix); finChoix(); } },
     range() {
       if (!R.choix) return;
@@ -676,7 +715,7 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     // Reprendre une âme de la réserve (le combat attend).
     sort(i) {
       if (M.occupe() || R.phase === 'repli' || !S.ames[i]) return;
-      R.choix = { ...lisAme(S.ames.splice(i, 1)[0]), essais: T.essais, t: T.attenteChoix };
+      R.choix = { ...lisAme(S.ames.splice(i, 1)[0]), essais: T.essais, t: T.attenteChoix, main: true }; // sortie à la main : on te demande
       emet('choix', R.choix);
     },
   };
@@ -698,6 +737,12 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     R.tapeT -= dt;
     if (R.choix) {
       if (R.choix.pause > 0) R.choix.pause -= dt;
+      const v = M.auto();
+      if (v) { // le temps de voir l'âme, puis elle est prise ou absorbée
+        R.choix.auto = (R.choix.auto ?? T.autoAme) - dt;
+        if (R.choix.auto <= 0 && !(R.choix.pause > 0)) { if (v === 'ame') prendAme(); else A.absorbe(); }
+        return;
+      }
       R.choix.t -= dt;
       if (R.choix.t <= 0) A.range();
       return;
