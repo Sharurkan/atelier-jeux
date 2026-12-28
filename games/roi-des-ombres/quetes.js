@@ -25,6 +25,7 @@ export const TYPES = {
   tour: { nom: (n) => `Tente ${n} étage${s(n)} de la Tour`, buts: [1, 3, 8], ouvert: (S, M) => S.tour < 490 && S.meilleur >= M.portailTour },
   duel: { nom: (n) => `Gagne ${n} duel${s(n)}`, buts: [1, 2, null], ouvert: (S, M) => M.duelOuvert() },
   palais: { nom: (n) => `Caresse ${n} ombre${s(n)} au palais`, buts: [2, null, null], ouvert: (S, M) => M.palais.ouvert() && M.palais.reposent().length > 0 },
+  donjon: { nom: () => 'Fais une descente au donjon', buts: [null, 1, null], ouvert: (S, M) => M.donjonOuvert() },
   siege: { nom: () => 'Livre un siège', buts: [null, 1, null], ouvert: (S, M) => M.siegeOuvert() },
 };
 const deux = (n) => String(n).padStart(2, '0');
@@ -85,6 +86,7 @@ export function creerQuetes({ S, M, rng, emet, horloge, rangeAme, eclatsRecord }
     if (k === 'tourGagne' || (k === 'repli' && d?.special === 'tour')) plus('tour');
     if (k === 'duelFini' && d.gagne) plus('duel');
     if (k === 'palaisCaresse') plus('palais');
+    if (k === 'donjonFini') plus('donjon');
     if (k === 'siegeGagne' || k === 'siegePerdu') plus('siege');
   }
 

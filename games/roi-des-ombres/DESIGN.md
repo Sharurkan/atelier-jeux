@@ -131,6 +131,15 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Comparer un équilibre : toujours plusieurs `GRAINE=`, une seule peut varier du simple au double. `JOUR=2` : avec les quêtes, 2 h de jeu par jour.
 - Tests d'écran : `&montre=quetes&fini=3&coffres=6`, `&montre=coffre`, `&montre=achats&achats=force,arme&garde=0.25`.
 
+## Le donjon à étapes (29/12/2026)
+- `donjon.js` : règles, `DONJON` (équilibre), 31 `POUVOIRS` en 3 raretés et 4 `FAMILLES` (sang, foudre, ombre, or ; pacte à 3 pouvoirs), `PORTES`. `descente.js` : dessin, boutons, textes. Bouton Donjon dès le portail 12.
+- 10 salles, environ 200 s. La vie ne remonte pas entre elles. Salle 5 : un gardien ; salle 10 : « Le Roi creux », qui scelle un pouvoir (10 frappes en 6 s pour le garder). L'aventure attend, `R.donjon` porte tout, rien ne déborde dehors.
+- Les monstres suivent la force actuelle, pas le record : après un Éveil, le record serait imbattable.
+- Rien à perdre : or et essence gardés à chaque salle. Éclats à la première victoire de chaque difficulté, puis une fois par jour (`S.donjon`).
+- Équilibre : `node games/roi-des-ombres/outils/donjon.mjs 100` (hasard / réfléchi / au doigt). Difficulté 1 : 34 / 86 / 98 % au portail 12 ; difficulté 5 : 6 / 29 / 62 %.
+- Un seul monstre à exporter : `node outils/bestiaire/exporter.mjs <dossier> creux`.
+- Test : `?test&portail=22&donjon=3&pouvoirs=lame:2,soif&phase=pouvoirs` (`portes`, `autel`, `sceau`, `gagne`, `perdu`), `&montre=donjon&difficulte=3` pour l'entrée.
+
 ## Sauvegarde : exporter, importer
 - Réglages → Sauvegarde. `sauvegarde.js` : le code (`ROI1.longueur.contrôle.base64`), le même dans le fichier et dans un message. `coffre.js` : le panneau, en vraie page.
 - À l'import : contrôle, essai de la partie sur une copie, comparaison, puis confirmation. La partie remplacée est gardée (`partie-avant`) et peut être reprise.

@@ -33,4 +33,23 @@ export const BETES = {
       return s;
     },
   },
+  // Le Roi creux, maître du donjon : le spectre, une couronne, des côtes et un éventail d'épées dans le dos.
+  creux: { u: 38, tete: [0.25, 3.75, 0, 0.42], torse: [0.1, 1.9, 0.7], dos: [-0.4, 2.5, 0], corps: 'spectre', format: 1.3, par: { ...debout, vise: [.05, 2.85, 0], zoom: 5.2, feu: .4 },
+    coul: { C7: '#463a7c', C8: '#efe4c8', C2: '#e8d9b4', C9: '#d8a840', C10: '#1c1418', Cg: '#4affa0', Ce: '#8dffb0', Cr: '#8dffc0' },
+    sculpt: (lis) => {
+      let s = lis('spectre.glsl'); const r = (a, b) => { if (s.split(a).length !== 2) console.log('creux : introuvable', a); s = s.replace(a, b); };
+      r('r=U(r,vec2(s,11.));', `
+  float o=max(abs(h.y-.5+.12*h.x)-.07,abs(length(h.xz+vec2(.02,0))-.43)-.035);
+  for(int i=0;i<9;i++){float a=float(i)*.698+.35,l=(i%2==0)?.85:.45;vec3 u=vec3(cos(a),0,sin(a)),B=vec3(-.02,.52-.12*u.x,0)+u*.43;o=min(o,cone(h,B,B+u*.14+vec3(0,l,0),.085,.006));o=min(o,length(h-B-u*.03)-.06);}
+  r=U(r,vec2(o*.8,9.));
+  float gg=length(h-vec3(.46,.5,0))-.085;r=U(r,vec2(gg,11.));
+  // épaules d'or et côtes
+  float e2=1e3;for(int i=0;i<3;i++){float k=float(i);e2=min(e2,cone(q,vec3(-.05-.08*k,2.32-.12*k,.5+.12*k),vec3(-.3-.1*k,2.75-.22*k,1.0+.25*k),.12,.005));}r=U(r,vec2(e2*.85,9.));
+  // éventail d'épées
+  for(int i=0;i<7;i++){float a=(float(i)-3.)*.42;vec3 S=normalize(vec3(-.8,0,.6)),u=vec3(0,cos(a),0)+S*sin(a),O=vec3(-.2,2.5,-.75);vec3 v=p-O;float t=dot(v,u);vec3 n=normalize(cross(u,S.zyx*vec3(-1,1,1)));vec3 w3=normalize(vec3(0,-sin(a),0)+S*cos(a)),nn=cross(u,w3);
+   float L=(i==3)?3.0:(i%2==0?2.75:2.45),x=dot(v,w3),z=dot(v,nn),lg=.15*(1.-smoothstep(L-.55,L,t));
+   float bl=max(max(abs(x)+abs(z)*2.2-lg,1.45-t),t-L);r=U(r,vec2(bl*.6,9.));r=U(r,vec2(max(max(abs(x)-.022,abs(z)-.075),max(1.6-t,t-L+.7))*.8,11.));
+   r=U(r,vec2(max(max(abs(x)-.27,abs(z)-.06),abs(t-1.42)-.05),2.));r=U(r,vec2(max(length(vec2(x,z))-.05,abs(t-1.2)-.2),10.));}`);
+      return lis('lib.glsl') + s + lis('fin.glsl');
+    } },
 };

@@ -1,9 +1,10 @@
-// Recadre, retourne (les monstres regardent à gauche) et réduit. node exporter.mjs <dossier des rendus>
+// Recadre, retourne (les monstres regardent à gauche) et réduit. node exporter.mjs <dossier des rendus> [id : ce monstre seulement, les autres ne bougent pas]
 // Écrit assets/monstres/*.webp et fiches.js.
 import sharp from 'sharp'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { BETES } from './betes.mjs';
 const S = process.argv[2]; const J = new URL('../../', import.meta.url).pathname; mkdirSync(J + 'assets/monstres', { recursive: true });
-const DENS = 2.6, SOUPLE = { golem: 0, chevalier: 7, spectre: 8, loup: 9, demon: 6, gobelin: 2, araignee: 3 }; const F = {}; let total = 0;
+const DENS = 2.6, SOUPLE = { golem: 0, chevalier: 7, spectre: 8, loup: 9, demon: 6, gobelin: 2, araignee: 3 }; const seul = process.argv[3]; const F = seul ? { ...(await import('../../fiches.js')).FICHES_MONSTRES } : {}; let total = 0;
 for (const [id, b] of Object.entries(BETES)) {
+  if (seul && id !== seul) continue;
   const j = JSON.parse(readFileSync(`${S}/${id}.json`)); let B = [1e9, 1e9, 0, 0]; const boites = [];
   for (const p of [0, 1]) { const { data, info } = await sharp(`${S}/${id}-${p}.png`).raw().toBuffer({ resolveWithObject: true }); const c = [1e9, 1e9, 0, 0]; for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) if (data[(y * info.width + x) * 4 + 3] > 8) { c[0] = Math.min(c[0], x); c[1] = Math.min(c[1], y); c[2] = Math.max(c[2], x); c[3] = Math.max(c[3], y); } boites.push(c); if (c[0] < 2 || c[1] < 2 || c[2] > info.width - 3 || c[3] > info.height - 3) console.log('coupé au bord :', id, p, c, info.width, info.height); B = [Math.min(B[0], c[0]), Math.min(B[1], c[1]), Math.max(B[2], c[2]), Math.max(B[3], c[3])]; }
   const L = Math.max(0, B[0] - 3), T = Math.max(0, B[1] - 3), W = Math.min(j.w, B[2] + 4) - L, H = Math.min(j.h, B[3] + 4) - T, r = b.u * DENS / j.ech, w = Math.round(W * r);

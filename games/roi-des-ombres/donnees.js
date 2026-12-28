@@ -164,11 +164,13 @@ export const PIEGES = {
   colosse: { k: 'glace', nom: 'Armure de glace', aide: 'Brise-la avec la Technique', seuils: [0.7, 0.35], duree: 9 },
   rouge: { k: 'duel', nom: 'Duel', aide: 'Toi seul : tes coups font ×1,5', seuils: [0.6], duree: 8 },
   seigneur: { k: 'explosion', nom: 'Explosion', aide: 'Tape ou lance la Technique pour l’arrêter', periode: 11, duree: 4.5, tapes: 8 },
+  creux: { k: 'sceau', nom: 'Sceau du vide', aide: 'Tape pour garder ton pouvoir', seuils: [0.7, 0.35], duree: 6, tapes: 10 }, // le maître du donjon
   neant: { k: 'vol', nom: 'Ombre volée', aide: 'Tape pour la reprendre', seuils: [0.6, 0.25], duree: 8, tapes: 6 },
 };
 
 // Rencontres : hors de la liste des ombres, elles ne se capturent pas.
 ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#d99a4e', '#8f5a2c', '#4f2d18', '#ffd257'], oeil: '#ff4a3d' };
+ESP.creux = { id: 'creux', nom: 'Le Roi creux', corps: 'spectre', boss: 1, p: ['#e8dcc0', '#7d6a4a', '#2a2018', '#8dffb0'], oeil: '#8dffb0' };
 ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2036', '#3d0d1a', '#ff5a6e'], oeil: '#ff4a5e' };
 ESP.marchand = { id: 'marchand', nom: 'Marchand des limbes', corps: 'spectre', p: ['#ffe2a0', '#b07a2c', '#5e3a16', '#8ff0ff'], oeil: '#fff3c0' };
 
