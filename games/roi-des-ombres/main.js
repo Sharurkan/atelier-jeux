@@ -19,6 +19,7 @@ import { creerBataille } from './bataille.js';
 import { creerArene } from './arene.js';
 import { creerSalle } from './salle.js';
 import { creerVeille } from './veille.js';
+import { ouvreCoffre } from './coffre.js';
 import { meteoFond, meteoDevant, eclair } from './meteo.js';
 
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
@@ -67,7 +68,8 @@ const partie = creerPartie({ rng, emet, sauve: params.test ? null : store.get(CL
 const { S, R, M, A } = partie;
 game.arme = S.arme;
 
-const sauver = () => { if (!params.test && game.mode === 'play') { S.heure = Date.now(); store.set(CLE, S); } };
+let importe = false; // une partie importée attend le rechargement : ne plus écrire par-dessus
+const sauver = () => { if (!importe && !params.test && game.mode === 'play') { S.heure = Date.now(); store.set(CLE, S); } };
 addEventListener('visibilitychange', () => {
   if (document.hidden) sauver();
   else if (game.mode === 'play' && S.heure) retour();
@@ -389,7 +391,33 @@ const REGLAGES = [
   { id: 'vite', get nom() { return `Vitesse ×${M.vite()}`; }, aide: () => (S.explore ? `Jusqu’au portail ${S.explore}, déjà exploré` : 'Après un Éveil, sur les portails déjà explorés'), val: () => S.reglages.vite, agir: bascule },
   { id: 'ecran', nom: 'Garder l’écran allumé', aide: () => (veille.possible ? 'Tant que le jeu est ouvert' : 'Pas disponible sur cet appareil'), val: () => S.reglages.ecran && veille.possible, agir: () => { if (!veille.possible) return emet('refus'); S.reglages.ecran = !S.reglages.ecran; veille.maj(); sfx.click(); sauver(); } },
   { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
+  { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: ouvreSauvegarde },
 ];
+// Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
+function ouvreSauvegarde() {
+  sfx.click();
+  if (game.coffre) return;
+  sauver();
+  game.coffre = true;
+  ouvreCoffre({
+    lire: () => S,
+    avant: () => store.get(`${CLE}-avant`),
+    ferme: () => { game.coffre = false; },
+    remplace(neuve) {
+      const garde = JSON.stringify({ partie: S, date: Date.now() });
+      const copie = JSON.stringify(neuve);
+      const vieux = store.get(`${CLE}-avant`);
+      store.set(`${CLE}-avant`, JSON.parse(garde));
+      if (JSON.stringify(store.get(`${CLE}-avant`)) !== garde) return false; // pas de copie de secours : on n'écrase rien
+      store.set(CLE, JSON.parse(copie));
+      if (JSON.stringify(store.get(CLE)) !== copie) { store.set(CLE, S); store.set(`${CLE}-avant`, vieux); return false; }
+      importe = true;
+      try { sessionStorage.setItem('roi:importe', '1'); } catch { /* juste un message en moins */ }
+      location.reload();
+      return true;
+    },
+  });
+}
 function bascule() { S.reglages.vite = !S.reglages.vite; sfx.click(); sauver(); }
 function emet(k, d) { (EMET[k] ?? bataille?.EMET[k] ?? arene?.EMET[k] ?? salle_?.EMET[k])?.(d); }
 
@@ -1214,12 +1242,12 @@ function bouton(q) {
     return;
   }
   if (q.genre === 'reglage') {
-    const on = q.q.val();
+    const on = q.q.val() || q.q.ouvre;
     cadre(x, y, w, h, CARTE, on ? PAL.primary : '#ffffff30', 12, 2.2);
     txt(q.q.nom, x + 20, y + 34, 24, PAL.fg, 'left', 900);
     txt(q.q.aide(), x + 20, y + 66, 17, DOUX, 'left', 600, 350);
-    cadre(x + w - 100, y + 28, 80, 40, on ? '#2f8f5b' : '#0b0814', on ? '#8dffb0' : '#ffffff50', 9, 2);
-    return txt(on ? 'Oui' : 'Non', x + w - 60, y + 49, 20, on ? '#ffffff' : '#ffffff90', 'center', 900);
+    cadre(x + w - 100, y + 28, 80, 40, q.q.ouvre ? PAL.primary : on ? '#2f8f5b' : '#0b0814', q.q.ouvre ? '#ffffff' : on ? '#8dffb0' : '#ffffff50', 9, 2);
+    return txt(q.q.ouvre ? 'Ouvrir' : on ? 'Oui' : 'Non', x + w - 60, y + 49, 20, on ? '#ffffff' : '#ffffff90', 'center', 900);
   }
   if (q.genre === 'plein' || q.genre === 'fin') {
     const c = q.coul ?? PAL.primary;
@@ -1947,6 +1975,7 @@ function commencer() {
   sfx.select();
   retour();
   if (!R.siege && !R.duel) annonce(`Portail ${S.portail}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8);
+  try { if (sessionStorage.getItem('roi:importe')) { sessionStorage.removeItem('roi:importe'); annonce('Partie importée', `PORTAIL ${S.portail}`, PAL.secondary, 2.4); } } catch { /* rien à dire */ }
 }
 
 // Raccourcis de test : ?test&portail=12&onglet=1&montre=tenue|choix|yeux|absence

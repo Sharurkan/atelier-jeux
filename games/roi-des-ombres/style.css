@@ -8,3 +8,23 @@ body .btn { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% 
 /* La maison se cale sur le jeu (9:16 centré), sous le compteur d'or. */
 body .back { --h: min(100dvh, 100vw * 16 / 9); top: calc((100dvh - var(--h)) / 2 + var(--h) * 0.1); bottom: auto; width: 30px; height: 30px; line-height: 30px; text-align: center; right: calc((100vw - var(--h) * 9 / 16) / 2 + 10px); color: #fff; opacity: 0.6; }
 body.fiche .back { visibility: hidden; }
+/* Panneau Sauvegarde */
+body .coffre { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0a0718; font-family: 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; color: #f1ecff; }
+body .coffre-boite { width: min(100vw, 520px); max-height: 100dvh; overflow-y: auto; padding: max(18px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+body .coffre h2 { margin: 0; font-size: 32px; font-weight: 900; }
+body .coffre h3 { margin: 8px 0 0; font-size: 19px; font-weight: 800; color: #c5a8ff; }
+body .coffre-actions { display: grid; gap: 10px; }
+body .coffre-btn { font-family: inherit; font-size: 20px; line-height: 1.2; font-weight: 800; min-height: 52px; padding: 10px 16px; border: 2px solid #7a5cff; background: #1c1640; color: #fff; border-radius: 0; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); cursor: pointer; touch-action: manipulation; }
+body .coffre-btn.fort { background: #7a3dff; border-color: #c5a8ff; }
+body .coffre-btn.fin { background: none; border-color: #ffffff60; }
+body .coffre-btn:active { filter: brightness(1.3); }
+body .coffre-btn:disabled { opacity: 0.5; }
+body .coffre-btn:focus-visible, body .coffre-zone:focus-visible { outline: 3px solid #8fe8ff; outline-offset: -5px; }
+body .coffre-zone { font: 16px/1.3 ui-monospace, monospace; width: 100%; padding: 10px; background: #0b0814; color: #fff; border: 2px solid #ffffff40; border-radius: 0; resize: none; user-select: text; -webkit-user-select: text; }
+body .coffre-info { margin: 0; min-height: 24px; font-size: 17px; font-weight: 700; color: #8dffb0; }
+body .coffre-info.mal { color: #ff9aa6; }
+body .coffre-date { margin: 0; font-size: 17px; color: #bdb3dc; }
+body .coffre-table { border-collapse: collapse; width: 100%; font-size: 19px; }
+body .coffre-table th, body .coffre-table td { padding: 8px 6px; border-bottom: 1px solid #ffffff20; text-align: right; font-weight: 800; white-space: nowrap; }
+body .coffre-table th:first-child { text-align: left; color: #bdb3dc; font-weight: 600; }
+body .coffre-table td:last-child { color: #ffd257; }
