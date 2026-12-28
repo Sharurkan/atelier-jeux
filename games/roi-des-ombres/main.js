@@ -4,6 +4,7 @@ import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { creerPartie, court, ARME, FORMES, TUNING as REGLES, paliers, nivPalier, titre } from './logique.js';
+import { DIFFICULTES, QUETES } from './quetes.js';
 import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES, REGLES_TOUR, RELIQUES, GRACES, relique as laRelique } from './donnees.js';
 import { dessineArme } from './heros.js';
 import { dessineRoi, roiPret } from './roi.js';
@@ -392,7 +393,7 @@ const REGLAGES = [
   { id: 'ecran', nom: 'Garder l’écran allumé', aide: () => (veille.possible ? 'Tant que le jeu est ouvert' : 'Pas disponible sur cet appareil'), val: () => S.reglages.ecran && veille.possible, agir: () => { if (!veille.possible) return emet('refus'); S.reglages.ecran = !S.reglages.ecran; veille.maj(); sfx.click(); sauver(); } },
   { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: ouvreSauvegarde },
-  { id: 'ames', nom: 'Âmes automatiques', aide: () => { const n = Object.keys(S.reglages.ames).length; return n ? `${n} sur ${ESPECES.length} sans te demander` : 'Prendre ou absorber sans demander'; }, ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); sfx.click(); } },
+  { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes après un boss, et les achats', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); sfx.click(); } },
 ];
 // Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
 function ouvreSauvegarde() {
@@ -428,6 +429,23 @@ const autoDe = (id) => AUTOS.find(([v]) => v === (S.reglages.ames[id] ?? null));
 const PAR_RANG = [...ESPECES].sort((a, z) => z.rar - a.rar);
 const aChoisir = () => !!R.choix && !M.auto();
 EMET.toujours = ({ id, v }) => { annonce(ESP[id].nom, v === 'ame' ? 'ÂME TOUJOURS PRISE' : 'TOUJOURS ABSORBÉE', v === 'ame' ? '#c59aff' : '#8ff0ff', 2.4); sauver(); };
+// Achat automatique : une case par amélioration, puis la part d'or mise de côté.
+const nomAuto = (k, nom, aide) => ({ nom, aide, val: () => !!S.reglages.achats[k], agir: () => { A.regleAchat(k); sfx.click(); sauver(); } });
+const CASES = [
+  ['force', nomAuto('force', 'Force', () => `niv. ${S.force}  ·  prochaine à ${court(M.cout('force'))}`)],
+  ['vita', nomAuto('vita', 'Vitalité', () => `niv. ${S.vita}  ·  prochaine à ${court(M.cout('vita'))}`)],
+  ['agi', nomAuto('agi', 'Agilité', () => (S.agi >= REGLES.maxi.agi ? 'Au maximum' : `niv. ${S.agi}  ·  prochaine à ${court(M.cout('agi'))}`))],
+  ['crit', nomAuto('crit', 'Instinct', () => (S.crit >= REGLES.maxi.crit ? 'Au maximum' : `niv. ${S.crit}  ·  prochain à ${court(M.cout('crit'))}`))],
+  ['arme', nomAuto('arme', 'Forge', () => `${ARME[S.arme].nom}, forge ${S.armes[S.arme].niv}  ·  prochaine à ${court(M.coutArme(S.arme))}`)],
+];
+const GARDES = ['Rien', 'Un quart', 'La moitié'];
+// Quêtes du Système.
+const BLEU = '#4fb8ff';
+EMET.quetes = () => { annonce('Le Système', 'TROIS NOUVELLES QUÊTES', BLEU, 2.4); tone({ type: 'sine', freq: 660, to: 990, dur: 0.35, vol: 0.14 }); sauver(); };
+EMET.queteFinie = ({ i, tout }) => { annonce(tout ? 'Coffre prêt !' : 'Quête terminée', M.quetes.nom(S.quetes.liste[i]).toUpperCase(), BLEU, 2.2); sfx.powerup(); sauver(); };
+EMET.quetePrise = ({ i }) => { game.prise = { i, t: 0 }; sfx.coin(); sauver(); };
+EMET.queteChangee = () => { sfx.select(); sauver(); };
+EMET.coffreOuvert = (g) => { game.butinCoffre = { ...g, t: 0 }; juice.shake(0.6); juice.flash(g.dore ? '#ffd84d' : BLEU, 0.35, 0.5); sfx.explode(); juice.after(0.35, () => sfx.powerup()); sauver(); };
 function bascule() { S.reglages.vite = !S.reglages.vite; sfx.click(); sauver(); }
 function emet(k, d) { (EMET[k] ?? bataille?.EMET[k] ?? arene?.EMET[k] ?? salle_?.EMET[k])?.(d); }
 
@@ -444,6 +462,8 @@ function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   game.curseur = null;
   game.butin = null;
   if (v !== 'tour') game.tourRes = null;
+  if (v === 'quetes') M.quetes.jour();
+  game.butinCoffre = game.prise = null;
   if (v !== 'siege') game.siegeRes = null;
   if (v === 'palais') salle_.ouvre();
   if (v !== 'duel') game.duelRes = null;
@@ -469,6 +489,7 @@ const eveilVisible = () => S.eveils > 0 || S.meilleur >= 15;
 const eveilUtile = () => (!S.eveils && M.eclats() > 0) || Object.keys(TALENTS).some((id) => M.ouvert(id) && M.prixTalent(id) !== null && M.prixTalent(id) <= S.eclats);
 let utile = false;
 let cadeauPret = false;
+let queteAttend = false;
 // Ombres rangées par rareté : une ligne chacune, les légendaires en premier et en plus grand.
 const RANGEES = [2, 1, 0].map((n, i) => ({ y: [648, 700, 741][i], h: [50, 39, 39][i], liste: ESPECES.filter((e) => e.rar === n) }));
 // Compteur de dégâts : relu 4 fois par seconde pour rester lisible.
@@ -478,6 +499,7 @@ function majCompteur(dt) {
   if (compteur.t > 0) return;
   compteur.t = 0.25;
   utile = eveilVisible() && eveilUtile();
+  queteAttend = M.quetes.attend();
   cadeauPret = M.palais.ouvert() && salle_.cadeaux() > 0;
   const l = compteur.lignes;
   compteur.n = 1 + S.equipe.length;
@@ -496,6 +518,7 @@ const lanceTech = () => { if (R.charge >= 1 && R.phase === 'combat' && !anim.cin
 // Ombre montrée dans la fiche : la dernière touchée, sinon la première de l'équipe.
 const ombreVue = () => (game.ombre && S.ombres[game.ombre] ? game.ombre : S.equipe[0] ?? Object.keys(S.ombres)[0]);
 
+const ongletsAuto = () => [['ames', 'Âmes'], ['achats', 'Achats']].forEach(([id, texte], i) => b(`va${id}`, 24 + i * 250, 18, 242, 50, () => { ouvreEcran(id); sfx.click(); }, { genre: 'lot', texte, on: game.ecran === id }));
 function listeBoutons() {
   boutons = [];
   if (game.absent) return b('ok', 150, 600, 240, 64, () => { game.absent = null; sfx.coin(); }, { genre: 'plein', texte: 'Continuer' });
@@ -518,9 +541,23 @@ function listeBoutons() {
   }
   if (game.ecran) {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); return; }
+    if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
     b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
     if (game.ecran === 'reglages') REGLAGES.forEach((q, i) => b(q.id, 24, 130 + i * 112, 492, 96, q.agir, { genre: 'reglage', q }));
-    else if (game.ecran === 'ames') {
+    else if (game.ecran === 'quetes') {
+      S.quetes.liste.forEach((q, i) => {
+        const y = 156 + i * 136;
+        if (M.quetes.finie(q)) { if (!q.prise) b(`q${i}`, 356, y + 68, 144, 44, () => A.prendQuete(i), { genre: 'plein', texte: 'Prendre', coul: '#2f8f5b' }); }
+        else if (!S.quetes.change) b(`c${i}`, 356, y + 70, 144, 40, () => A.changeQuete(i), { genre: 'fin', texte: 'Changer', taille: 17 });
+      });
+      const n = S.quetes.prets;
+      b('coffre', 176, 770, 324, 64, () => A.ouvreCoffre(), { genre: 'plein', texte: n > 1 ? `Ouvrir (${n} coffres)` : 'Ouvrir le coffre', coul: n ? (M.quetes.dore() ? '#b8801a' : '#2f8f5b') : PAL.muted, taille: 23 });
+    } else if (game.ecran === 'achats') {
+      ongletsAuto();
+      CASES.forEach(([k, q], i) => b(`auto${k}`, 24, 146 + i * 104, 492, 92, q.agir, { genre: 'reglage', q }));
+      GARDES.forEach((texte, i) => { const v = REGLES.achat.gardes[i]; b(`garde${i}`, 24 + i * 167, 736, 158, 50, () => { A.regleGarde(v); sfx.click(); sauver(); }, { genre: 'lot', texte, on: S.reglages.garde === v }); });
+    } else if (game.ecran === 'ames') {
+      ongletsAuto();
       AUTOS.forEach(([v, nom, coul], i) => b(`tout${i}`, 108 + i * 138, 126, 132, 42, () => { for (const e of ESPECES) A.regleAme(e.id, v); sfx.click(); sauver(); }, { genre: 'plein', texte: nom, coul, taille: 19 }));
       PAR_RANG.forEach((e, i) => b(`a${e.id}`, 24 + (i % 2) * 250, 182 + Math.floor(i / 2) * 75, 242, 69, () => { A.regleAme(e.id, AUTOS[(AUTOS.indexOf(autoDe(e.id)) + 1) % 3][0]); sfx.click(); sauver(); }, { genre: 'auto', e }));
     } else if (game.ecran === 'tour') {
@@ -581,6 +618,7 @@ function listeBoutons() {
   if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
   if (!tour()) b('reglages', 448, 95, 36, 36, () => { ouvreEcran('reglages'); sfx.click(); }, { genre: 'roue' });
   if (S.record > 1 && !tour()) b('ames', 448, 138, 78, 36, () => { ouvreEcran('ames'); sfx.click(); }, { genre: 'contour', texte: 'Auto' });
+  if (M.quetes.ouvertes() && !tour()) b('quetes', 448, 180, 78, 36, () => { ouvreEcran('quetes'); sfx.click(); }, { genre: 'contour', texte: 'Quêtes', point: queteAttend });
   if (M.connu() && !tour()) b('vite', 452, 46, 74, 38, bascule, { genre: 'vite' });
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
   else if (!R.piege) { // les lieux s'empilent sous « Mes stats »
@@ -663,7 +701,7 @@ function commandes(dt) {
     sfx.click();
   }
   if (input.pressed('action')) {
-    if (game.absent || game.tenue || game.reveil || game.stats) boutons[0].agir();
+    if (game.absent || game.tenue || game.reveil || game.stats || game.butinCoffre) boutons[0].agir();
     else if (c && game.clavier) c.agir();
     else if (game.ecran === 'palais') salle_.caresse();
     else if (R.siege) A.siegeTape();
@@ -744,6 +782,8 @@ function update(dt) {
   if (game.tourFin && (game.tourFin.t += dt) > (game.tourFin.gagne ? 1.1 : 1.7) && !M.occupe()) { game.tourRes = game.tourFin; game.tourFin = null; ouvreEcran('tour'); }
   if (OR_INFINI) S.or = 1e300;
   if (game.ecran === 'palais') salle_.maj(dt);
+  if (game.butinCoffre) game.butinCoffre.t += dt;
+  if (game.prise && (game.prise.t += dt) > 0.6) game.prise = null;
   if (game.eveil || game.ecran) return; // ces écrans mettent le combat en pause
   for (let n = M.vitesse(); n > 0 && !game.ecran && !game.tenue; n--) { avanceCombat(dt); if (n > M.vitesse()) break; } // ×3 : trois pas entiers, la règle du jeu reste la même
   if (R.duel || anim.cine > 0) return;
@@ -1481,7 +1521,7 @@ function panneau() {
       txt(a.nom, 30, 786, 25, PAL.fg, 'left', 900);
       txt(`Rang ${RANGS[a.rang]}  ·  ${'★'.repeat(Math.min(w.et, 8))}`, 510, 786, 18, COUL_RANG[a.rang], 'right', 800);
       txt(`Attaque ×${court(M.multArme(a.id))}`, 30, 834, 21, PAL.fg, 'left', 800);
-      txt(`Forge ${w.niv}`, 30, 860, 17, DOUX, 'left', 600);
+      txt(`Forge ${w.niv}${S.reglages.achats.arme && S.arme === a.id ? ' · auto' : ''}`, 30, 860, 17, S.reglages.achats.arme && S.arme === a.id ? '#8dffb0' : DOUX, 'left', 600);
     } else if (game.onglet === 2) {
       const id = ombreVue();
       cadre(14, 780, 512, 104, CARTE, id ? RARETES[ESP[id].rar].coul : PAL.muted, 12, 2.2);
@@ -1508,7 +1548,7 @@ function panneau() {
     if (q.nom) {
       cadre(14, q.y - 4, 512, 56, CARTE, null, 10);
       txt(q.nom, 28, q.y + 14, 21, PAL.fg, 'left', 800);
-      txt(q.effet, 28, q.y + 36, 15, DOUX, 'left', 600);
+      txt(S.reglages.achats[q.k] ? `${q.effet} · auto` : q.effet, 28, q.y + 36, 15, S.reglages.achats[q.k] ? '#8dffb0' : DOUX, 'left', 600);
       txt(valeur(q.k), 356, q.y + 14, 23, PAL.fg, 'right', 900);
       txt(`niv. ${S[q.k]}`, 356, q.y + 36, 15, DOUX, 'right', 600);
     }
@@ -1631,6 +1671,107 @@ function vignette(id, x, y, t) {
   ctx.drawImage(vueOmbre(ESP[id], true, look(id)), x + 1, y + 2, t - 2, (t - 2) * 0.9);
   if (S.equipe.includes(id)) { rond(ctx, x + 8, y + 8, 4.5); ctx.fillStyle = PAL.accent; ctx.fill(); }
 }
+function ecranAchats() {
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  txt('Dès que tu as l’or, le jeu achète la moins chère', 26, 92, 17, DOUX, 'left', 600);
+  txt('des améliorations cochées. Tes choix restent après un Éveil.', 26, 116, 17, DOUX, 'left', 600);
+  txt('Or mis de côté, pour le marchand', 26, 696, 21, PAL.fg, 'left', 900);
+  txt('Une part de tout l’or gagné. Tu peux le dépenser à la main.', 26, 720, 15, DOUX, 'left', 600);
+  if (S.reglages.garde) txt(`De côté : ${court(Math.min(S.cote, S.or))} or sur ${court(S.or)}`, W / 2, 822, 21, PAL.secondary, 'center', 800);
+  else txt(`Tu as ${court(S.or)} or`, W / 2, 822, 19, DOUX, 'center', 600);
+  boutonsDessus();
+}
+
+// Fenêtre du Système : bleue, comme un écran de jeu dans le jeu.
+function dessineCoffre(x, y, k, dore, ouvert) {
+  const c = dore ? '#e0a12a' : '#2f6fc4';
+  const f = melange(c, '#0b0814', 0.55);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  if (ouvert) halo(ctx, 0, -14, 120, dore ? '#ffd84d' : BLEU, 0.9);
+  cadre(-46, -6, 92, 46, f, '#0b0814', 6, 3);
+  ctx.fillStyle = c; ctx.fillRect(-46, 6, 92, 7);
+  ctx.save();
+  if (ouvert) { ctx.translate(-46, -8); ctx.rotate(-0.5); ctx.translate(46, 8); }
+  ctx.beginPath(); ctx.moveTo(-48, -6); ctx.lineTo(-48, -20); ctx.quadraticCurveTo(-46, -40, -26, -40); ctx.lineTo(26, -40); ctx.quadraticCurveTo(46, -40, 48, -20); ctx.lineTo(48, -6); ctx.closePath();
+  ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0b0814'; ctx.stroke();
+  ctx.fillStyle = '#ffffff50'; ctx.fillRect(-28, -35, 56, 4);
+  ctx.restore();
+  ctx.fillStyle = dore ? '#fff0b8' : '#bfe6ff';
+  for (const u of [-34, 28]) ctx.fillRect(u, -6, 6, 46);
+  dur(ctx, [0, -14, 11, -2, 0, 12, -11, -2]); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#0b0814'; ctx.stroke();
+  ctx.restore();
+}
+function dureeAvant(s) { const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${Math.max(1, m)} min`; }
+function ecranQuetes() {
+  const Q = S.quetes;
+  const dore = M.quetes.dore();
+  ctx.fillStyle = '#050a1c';
+  ctx.fillRect(0, 0, W, H);
+  halo(ctx, W / 2, 60, 330, '#1b5fae', 0.45);
+  cadre(12, 14, 516, 838, '#0a1836d0', BLEU, 16, 2.4);
+  cadre(18, 20, 504, 826, null, '#4fb8ff40', 13, 1);
+  txt('LE SYSTÈME', W / 2, 54, 34, '#dff2ff', 'center', 900);
+  txt(`Quêtes du jour  ·  nouvelles dans ${dureeAvant(M.quetes.reste())}`, W / 2, 92, 18, BLEU, 'center', 700);
+  txt(Q.change ? 'Quête déjà changée aujourd’hui' : 'Tu peux en changer une par jour', W / 2, 122, 16, DOUX, 'center', 600);
+  Q.liste.forEach((q, i) => {
+    const y = 156 + i * 136;
+    const fini = M.quetes.finie(q);
+    const k = game.prise?.i === i ? 1 - game.prise.t / 0.6 : 0;
+    cadre(28, y, 484, 126, k ? melange('#8dffb0', '#12264f', 1 - k * 0.5) : '#12264f', fini ? '#8dffb0' : '#4fb8ff70', 12, 2);
+    txt(DIFFICULTES[i], 44, y + 22, 15, fini ? '#8dffb0' : BLEU, 'left', 800);
+    const g = M.quetes.gain(i);
+    txt(g.or ? `+${court(g.or)} or` : `+${g.essence} essence`, 498, y + 22, 18, g.or ? PAL.secondary : '#8ff0ff', 'right', 900);
+    txt(M.quetes.nom(q), 44, y + 50, 23, '#ffffff', 'left', 900, 454);
+    jauge(46, y + 90, 210, 12, q.fait / q.but, fini ? '#8dffb0' : BLEU, '#050a1c');
+    txt(`${q.fait} / ${q.but}`, 268, y + 97, 17, '#ffffff', 'left', 800, 82);
+    if (q.prise) txt('Prise', 428, y + 92, 20, '#8dffb0', 'center', 900);
+  });
+  const fait = Q.liste.filter(M.quetes.finie).length;
+  cadre(28, 566, 484, 278, dore ? '#33260c' : '#12264f', dore ? '#ffd84d' : BLEU, 12, 2.2);
+  txt(dore ? 'Coffre doré : tout en double' : 'Coffre du Système', 44, 592, 23, dore ? '#ffe9a0' : '#ffffff', 'left', 900);
+  txt(Q.prets ? 'Prêt !' : `${fait} / 3 quêtes`, 498, 592, 19, Q.prets ? '#8dffb0' : DOUX, 'right', 800);
+  const x = dore ? 2 : 1;
+  [[`${M.quetes.eclats() * x} éclats`, '#ffb0c0'], [`${court(M.quetes.or() * x)} or`, PAL.secondary], [`${QUETES.coffre.essence * x} essences`, '#8ff0ff']].forEach(([t, c], i) => txt(t, 44 + [0, 150, 330][i], 626, 20, c, 'left', 900));
+  txt(dore ? 'Une âme corrompue, et une surprise :' : 'Et une surprise :', 44, 658, 17, '#ffffff', 'left', 700);
+  txt('étoile d’arme 50 %  ·  âme de gardien 30 %', 44, 682, 16, DOUX, 'left', 600);
+  txt('âme corrompue 15 %  ·  pluie d’éclats 5 %', 44, 704, 16, DOUX, 'left', 600);
+  const n = Q.ouverts % QUETES.coffre.dore; // vers le coffre doré
+  for (let i = 0; i < QUETES.coffre.dore; i++) { const cx = 186 + i * 27; const der = i === QUETES.coffre.dore - 1; dur(ctx, [cx, 734, cx + 9, 744, cx, 754, cx - 9, 744]); ctx.fillStyle = i < n ? BLEU : '#050a1c'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = der ? '#ffd84d' : '#4fb8ff90'; ctx.stroke(); }
+  txt(dore ? 'Le doré !' : `Doré dans ${QUETES.coffre.dore - 1 - n}`, 498, 745, 15, '#ffe9a0', 'right', 700);
+  dessineCoffre(100, 786, Q.prets ? 1.1 + 0.05 * Math.sin(anim.t * 6) : 1, dore, false);
+  boutonsDessus();
+  const g = game.butinCoffre;
+  if (g) ecranButin(g);
+}
+/** Ce que contenait le coffre, une ligne après l'autre. */
+function ecranButin(g) {
+  const c = g.dore ? '#ffd84d' : BLEU;
+  ctx.fillStyle = '#040817f0';
+  ctx.fillRect(0, 0, W, H);
+  rayons(W / 2, 270, 16, c, 0.1, 60, anim.t * 0.2);
+  txt(g.dore ? 'Coffre doré' : 'Coffre du Système', W / 2, 78, 38, '#ffffff', 'center', 900);
+  dessineCoffre(W / 2, 270, 1.9 + 0.5 * Math.max(0, 0.25 - g.t), g.dore, g.t > 0.2);
+  const lignes = [[`+${g.eclats} éclats`, '#ffb0c0'], [`+${court(g.or)} or`, PAL.secondary], [`+${g.essence} essences`, '#8ff0ff']];
+  if (g.etoiles) lignes.push([`${ARME[S.arme].nom} : +${g.etoiles} étoile${g.etoiles > 1 ? 's' : ''}`, '#ffd84d']);
+  if (g.jackpot) lignes.push([`Pluie d’éclats : +${g.jackpot} !`, '#ff8aa4']);
+  const ames = [g.ame && [g.ame, false], g.corrompue && [g.corrompue, true]].filter(Boolean);
+  lignes.forEach(([t, k], i) => { const a = clamp((g.t - 0.3 - i * 0.14) * 6, 0, 1); ctx.globalAlpha = a; txt(t, W / 2, 400 + i * 44 + (1 - a) * 14, 28, k, 'center', 900, 480); });
+  ames.forEach(([id, co], i) => {
+    const y = 594 + i * 100;
+    ctx.globalAlpha = clamp((g.t - 0.9 - i * 0.2) * 5, 0, 1);
+    cadre(70, y, 400, 90, '#12264f', co ? '#ff5a6e' : '#c59aff', 12, 2.4);
+    ctx.drawImage(vueOmbre(ESP[id], true, co ? 3 : 0), 82, y + 8, 82, 74);
+    txt(ESP[id].nom, 180, y + 32, 23, '#ffffff', 'left', 900, 280);
+    txt(co ? 'Âme corrompue, dans ta réserve' : 'Âme, dans ta réserve', 180, y + 62, 17, co ? '#ff9aa6' : '#d9c2ff', 'left', 700);
+  });
+  ctx.globalAlpha = g.t > 0.9 ? 0.6 + 0.4 * Math.sin(anim.t * 5) : 0;
+  txt('Touche pour continuer', W / 2, 880, 20, '#ffffff', 'center', 700);
+  ctx.globalAlpha = 1;
+}
+
 function ecranEquipes() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
@@ -1965,9 +2106,10 @@ function render() {
   else if (game.eveil === 'confirme') ecranConfirme();
   else if (game.eveil) ecranEveil();
   else if (game.ecran === 'equipes') ecranEquipes();
+  else if (game.ecran === 'quetes') ecranQuetes();
+  else if (game.ecran === 'achats') ecranAchats();
   else if (game.ecran === 'ames') {
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
-    txt('Âmes automatiques', 26, 52, 36, PAL.fg, 'left', 900);
     txt('Touche une âme pour changer. Une ombre nouvelle ou une corruption', 26, 86, 16, DOUX, 'left', 600, 490);
     txt('n’est jamais absorbée sans te demander.', 26, 106, 16, DOUX, 'left', 600, 490);
     txt('Toutes :', 26, 148, 19, PAL.fg, 'left', 800);
@@ -1992,7 +2134,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, quetes: S.quetes, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -2047,7 +2189,13 @@ if (params.test) {
   if (m === 'yeux') { R.charge = 1; anim.cine = TUNING.cine; }
   if (params.get('eclats')) { S.eclats = params.num('eclats', 0); S.eveils = 1; S.meilleur = Math.max(S.meilleur, S.portail); }
   if (params.get('explore')) { S.explore = params.num('explore', 0); S.eveils = Math.max(1, S.eveils); }
-  if (m === 'reglages' || m === 'ames') ouvreEcran(m);
+  if (params.get('achats')) for (const k of params.get('achats').split(',')) A.regleAchat(k); // ?achats=force,arme&garde=0.25
+  if (params.get('garde')) A.regleGarde(+params.get('garde'));
+  if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
+  if (['reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (params.get('fini')) for (let i = 0; i < params.num('fini', 0); i++) S.quetes.liste[i].fait = S.quetes.liste[i].but;
+  if (params.num('fini', 0) > 2 || m === 'coffre') S.quetes.prets = 1;
+  if (m === 'coffre') A.ouvreCoffre(); // ?montre=coffre&coffres=6 : le doré
   if (params.get('lot')) S.reglages.lot = +params.get('lot') || 'max';
   if (params.get('auto')) for (const q of params.get('auto').split(',')) { const [id, v] = q.split(':'); A.regleAme(id, v); } // ?auto=croc:ame,loup:absorbe
   if (params.get('talents')) for (const q of params.get('talents').split(',')) { const [id, n] = q.split(':'); S.talents[id] = +n; }

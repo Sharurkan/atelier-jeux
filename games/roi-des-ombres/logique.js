@@ -3,6 +3,7 @@ import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALE
 import { creerSiege } from './siege.js';
 import { creerDuel } from './duel.js';
 import { creerPalais } from './palais.js';
+import { creerQuetes, quetesNeuves } from './quetes.js';
 
 export const TUNING = {
   vagues: 8, // monstres avant le boss d'un portail
@@ -27,7 +28,7 @@ export const TUNING = {
   chargeCoup: 0.045, technique: 9, // multiplicateur de la technique
   tape: 0.3, tapeAttente: 0.12,
   mesure: { pas: 0.5, cases: 11 }, // compteur : 5 s de combat, par tranches d'une demi-seconde
-  attenteChoix: 20, autoAme: 0.9, lotMax: 1000, reserveAmes: 12, retourBoss: 12,
+  attenteChoix: 20, autoAme: 0.9, lotMax: 1000, achat: { pas: 0.5, max: 200, gardes: [0, 0.25, 0.5] }, reserveAmes: 12, retourBoss: 12,
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
@@ -54,18 +55,21 @@ export const paliers = (niv) => Math.max(0, Math.floor((niv - T.palier.premier) 
 export const nivPalier = (k) => T.palier.premier + (k - 1) * T.palier.pas;
 export const titre = (niv) => { const k = paliers(niv); return k ? (k <= TITRES.length ? TITRES[k - 1] : `Éternel ${k - TITRES.length + 1}`) : FORMES[T.evolutions.filter((x) => niv >= x).length]; };
 
+export const ACHATS = ['force', 'vita', 'agi', 'crit', 'arme'];
 export const neuf = () => ({
   v: 2, or: 0, xp: 0, niv: 1, force: 0, vita: 0, agi: 0, crit: 0, portail: 1, record: 1,
   armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0,
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, reglages: { vite: true, ecran: false, lot: 1, ames: {} }, // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, reglages: { vite: true, ecran: false, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
-export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date.now, accelere = 1 }) {
+export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horloge = Date.now, accelere = 1 }) {
   const S = { ...neuf(), ...(sauve ?? {}) };
+  let quetes = null; // elles écoutent tout ce que le jeu annonce
+  const emet = (k, d) => { quetes?.note(k, d); dehors(k, d); };
   // Anciennes parties : les étoiles deviennent des niveaux.
   for (const o of Object.values(S.ombres)) if (!o.niv) { o.niv = 1 + 3 * ((o.et ?? 1) - 1); o.xp = 0; delete o.et; }
   S.v = 2;
@@ -76,6 +80,9 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   S.reglages = { ...neuf().reglages, ...S.reglages };
   if (![1, 10, 'max'].includes(S.reglages.lot)) S.reglages.lot = 1;
   S.reglages.ames = Object.fromEntries(Object.entries(S.reglages.ames ?? {}).filter(([id, v]) => ESP[id] && (v === 'ame' || v === 'absorbe')));
+  S.reglages.achats = Object.fromEntries(ACHATS.filter((k) => S.reglages.achats?.[k] === true).map((k) => [k, true]));
+  if (!T.achat.gardes.includes(S.reglages.garde)) S.reglages.garde = 0;
+  if (!(S.cote >= 0)) S.cote = 0;
   // Ancienne partie déjà éveillée : son record vient d'une vie passée s'il dépasse celui de cette vie.
   if (sauve && sauve.explore === undefined && S.eveils && S.meilleur > S.record) S.explore = S.meilleur;
   const R = {
@@ -522,21 +529,52 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
     emet('absorbe', { a, g });
   }
 
-  const A = {
-    ameliore(k, lot = 1) {
-      const { n, cout } = M.lot(k, lot);
-      if (!n || S.or < cout) return emet('refus');
-      S.or -= cout;
+  function achete(k, n, cout, id = S.arme) {
+    S.or -= cout;
+    if (k === 'arme') S.armes[id].niv += n;
+    else {
       const avant = M.vieMax();
       S[k] += n;
       R.vie += M.vieMax() - avant;
+    }
+    emet('niveaux', { k, n });
+  }
+  // Achat automatique : toujours la moins chère des améliorations cochées. Une part de chaque gain peut être mise de côté (S.cote).
+  let orVu = S.or;
+  let achatT = 0;
+  function achatAuto(dt) {
+    if ((achatT -= dt) > 0) return;
+    achatT = T.achat.pas;
+    if (S.reglages.garde && S.or > orVu) S.cote += (S.or - orVu) * S.reglages.garde;
+    S.cote = Math.min(S.cote, S.or); // dépenser à la main peut entamer ce qui est de côté
+    for (let i = 0; i < T.achat.max; i++) {
+      let k = null;
+      let prix = Infinity;
+      for (const x of ACHATS) {
+        if (!S.reglages.achats[x] || S[x] >= T.maxi[x]) continue;
+        const c = x === 'arme' ? M.coutArme(S.arme) : M.cout(x);
+        if (c < prix) { prix = c; k = x; }
+      }
+      if (!k || prix > S.or - S.cote) break;
+      achete(k, 1, prix);
+    }
+    orVu = S.or;
+  }
+
+  const A = {
+    // Achat automatique : cocher une amélioration, choisir la part d'or mise de côté.
+    regleAchat(k) { if (S.reglages.achats[k]) delete S.reglages.achats[k]; else S.reglages.achats[k] = true; },
+    regleGarde(v) { S.reglages.garde = v; S.cote = S.or * v; orVu = S.or; },
+    ameliore(k, lot = 1) {
+      const { n, cout } = M.lot(k, lot);
+      if (!n || S.or < cout) return emet('refus');
+      achete(k, n, cout);
       emet('ameliore', k);
     },
     forge(id = S.arme, lot = 1) {
       const { n, cout } = M.lotArme(id, lot);
       if (S.or < cout) return emet('refus');
-      S.or -= cout;
-      S.armes[id].niv += n;
+      achete('arme', n, cout, id);
       emet('ameliore', 'arme');
     },
     equipe(id) { if (S.armes[id]) { S.arme = id; emet('equipe', id); } },
@@ -731,9 +769,16 @@ export function creerPartie({ rng, emet = () => {}, sauve = null, horloge = Date
   Object.assign(M, { duelOuvert: duel.ouvert, gardiens: duel.gardiens, gardienVaincu: duel.vaincu, duelRang: duel.rangMax });
   Object.assign(A, { duel: duel.commence, duelTouche: duel.touche, duelEsquive: duel.esquive, duelQuitte: duel.quitte });
 
+  quetes = creerQuetes({ S, M, rng, emet, horloge, rangeAme, eclatsRecord: () => (S.meilleur < T.eveil.portail ? 0 : ((S.meilleur - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance) });
+  Object.assign(M, { quetes, portailTour: T.tour.portail });
+  Object.assign(A, { prendQuete: quetes.prend, changeQuete: quetes.change, ouvreCoffre: quetes.ouvre });
+  let jourT = 0;
+
   function maj(dt) {
+    if ((jourT -= dt) <= 0) { jourT = 1; quetes.jour(); }
     if (R.duel) return duel.maj(dt);
     if (R.siege) return siege.maj(dt); // l'aventure attend
+    achatAuto(dt);
     R.tapeT -= dt;
     if (R.choix) {
       if (R.choix.pause > 0) R.choix.pause -= dt;

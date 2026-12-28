@@ -123,6 +123,14 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Jamais d'absorption automatique d'une ombre nouvelle ou d'une corruption (`M.auto`). Une âme sortie de la réserve à la main est toujours demandée.
 - Tests d'écran : `&lot=10`, `&lot=max`, `&montre=ames&auto=croc:ame,loup:absorbe`.
 
+## Quêtes du Système et achat automatique (28/12/2026)
+- `quetes.js` : trois quêtes par jour (`TYPES`, buts facile / moyenne / longue), dès le portail 3, jamais les mêmes que la veille ni sur un lieu verrouillé. Elles écoutent les annonces du jeu (`note`), une nouvelle quête = une ligne dans `TYPES` et une dans `note`.
+- Rien à perdre : récompense oubliée versée le lendemain, coffre gardé (`S.quetes.prets`), une quête changeable par jour. Horloge reculée : pas de nouvelles quêtes.
+- Coffre : éclats (2, ou 5 % d'un Éveil au record), or, 5 essences et une surprise. Un sur sept est doré : tout en double et une âme corrompue. Simulation (4 graines, 24 h de jeu, 1 h par jour) : même progression avec ou sans.
+- Achat automatique : `S.reglages.achats`, la moins chère des cochées, deux fois par seconde. `S.reglages.garde` : part de chaque gain mise de côté (`S.cote`).
+- Comparer un équilibre : toujours plusieurs `GRAINE=`, une seule peut varier du simple au double. `JOUR=2` : avec les quêtes, 2 h de jeu par jour.
+- Tests d'écran : `&montre=quetes&fini=3&coffres=6`, `&montre=coffre`, `&montre=achats&achats=force,arme&garde=0.25`.
+
 ## Sauvegarde : exporter, importer
 - Réglages → Sauvegarde. `sauvegarde.js` : le code (`ROI1.longueur.contrôle.base64`), le même dans le fichier et dans un message. `coffre.js` : le panneau, en vraie page.
 - À l'import : contrôle, essai de la partie sur une copie, comparaison, puis confirmation. La partie remplacée est gardée (`partie-avant`) et peut être reprise.
