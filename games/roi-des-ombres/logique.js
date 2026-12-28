@@ -5,6 +5,7 @@ import { creerDuel } from './duel.js';
 import { creerPalais } from './palais.js';
 import { creerDonjon } from './donjon.js';
 import { creerQuetes, quetesNeuves } from './quetes.js';
+import { creerGuilde, guildeNeuve, GUILDE } from './guilde.js';
 
 export const TUNING = {
   vagues: 8, // monstres avant le boss d'un portail
@@ -63,14 +64,21 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, reglages: { vite: true, ecran: false, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, reglages: { vite: true, ecran: false, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
 export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horloge = Date.now, accelere = 1 }) {
   const S = { ...neuf(), ...(sauve ?? {}) };
+  let guilde = null;
+  const gu = (id) => guilde?.bonus(id) ?? 0; // bonus d'une recrue (0 si elle n'est pas là)
   let quetes = null; // elles écoutent tout ce que le jeu annonce
-  const emet = (k, d) => { quetes?.note(k, d); dehors(k, d); };
+  const emet = (k, d) => {
+    if (k === 'mort') guilde?.travaille(d.e.boss || d.e.elite ? GUILDE.travail.chef : GUILDE.travail.base);
+    quetes?.note(k, d);
+    dehors(k, d);
+    if (k === 'portail') guilde?.visite();
+  };
   // Anciennes parties : les étoiles deviennent des niveaux.
   for (const o of Object.values(S.ombres)) if (!o.niv) { o.niv = 1 + 3 * ((o.et ?? 1) - 1); o.xp = 0; delete o.et; }
   S.v = 2;
@@ -175,7 +183,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     })[k](),
     // Dégâts par seconde réellement infligés sur les dernières secondes de combat. Sans id : le héros.
     mesure: (id) => { const j = id ? RANG_ESP[id] : 0; let t = 0; for (let i = 0; i < CASES; i++) t += mes.cases[i * SRC + j]; return mes.duree > 0.4 ? t / mes.duree : 0; },
-    xpBonus: () => (1 + tal('memoire') + rel('xp')) * grace('xp'),
+    xpBonus: () => (1 + tal('memoire') + rel('xp')) * grace('xp') * (1 + gu('dresseuse')),
     xpOmbreMax: (n) => Math.round(T.ombreXpMax[0] * T.ombreXpMax[1] ** (Math.min(n, T.ombreXpMax[2]) - 1) * T.ombreXpMax[3] ** Math.max(0, n - T.ombreXpMax[2])),
     xpMonstre: (e, p = S.portail) => T.ombreXp.base * (1 + T.ombreXp.pas * (p - 1)) * (e?.boss ? T.ombreXp.boss : e?.elite ? T.ombreXp.elite : 1),
     // Niveau atteint par une ombre si elle gagne n XP.
@@ -184,7 +192,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     xpRepas: (a) => Math.round(Math.max(M.xpMonstre(null) * T.ombreXp.repas * (ESP[a.id].boss ? 2 : 1), M.xpOmbreMax(S.ombres[a.id].niv) * (ESP[a.id].boss ? 1 : 0.4) * Math.min(1, (T.ombreXp.plein / S.ombres[a.id].niv) ** 2))),
     puissance: () => Math.round(M.dpsHeros() + S.equipe.reduce((s, id) => s + M.dpsOmbre(id), 0) + M.vieMax() / 10),
     cout: (k, n = S[k]) => Math.ceil(T.cout[k][0] * T.cout[k][1] ** n * (1 - tal('rabais'))),
-    coutArme: (id, n = S.armes[id].niv) => Math.ceil(T.coutArme[0] * T.coutArme[1] ** (ARME[id].rang * 1.9) * T.coutArme[2] ** n * (1 - tal('rabais'))),
+    coutArme: (id, n = S.armes[id].niv) => Math.ceil(T.coutArme[0] * T.coutArme[1] ** (ARME[id].rang * 1.9) * T.coutArme[2] ** n * (1 - tal('rabais')) * (1 - gu('forge'))),
     // Achat groupé (lot : 1, 10 ou 'max') : combien de niveaux, et leur prix total, exactement celui des achats un par un.
     lot: (k, lot = S.reglages.lot) => groupe((n) => M.cout(k, n), S[k], T.maxi[k], lot),
     lotArme: (id, lot = S.reglages.lot) => groupe((n) => M.coutArme(id, n), S.armes[id].niv, Infinity, lot),
@@ -212,7 +220,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         eclats: boss ? 1 + Math.floor(n / 100) + (grand ? 4 : 0) : 0, essence: n % 5 ? 0 : (boss ? 3 : 1) * (1 + Math.floor(n / 100)), id: boss ? MONDES[monde].boss : MONDES[monde].monstres[n % 2],
         vie: T.monstreVie * T.monstreVieX ** (p - 1) * (boss ? T.tour.vieBoss * (grand ? T.tour.vieGrand : 1) : T.tour.vie) * regle.vie,
         att: T.monstreAtt * T.monstreAttX ** (p - 1) * (boss ? T.bossAtt : T.eliteAtt) * (regle.k === 'verre' ? 2 : 1),
-        temps: (T.tour.temps + tal('grimpeur')) * (regle.k === 'chrono' ? 0.5 : 1),
+        temps: (T.tour.temps + tal('grimpeur') + gu('carto')) * (regle.k === 'chrono' ? 0.5 : 1),
       };
     },
     affin: (id) => ESP[id].el === M.monde().faible,
@@ -240,7 +248,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     vite: () => T.vite + (S.tour >= 150 ? 1 : 0), // Grâce du temps
     affinite: () => T.affinite + tal('lien'),
     occupe: () => !!(R.choix || R.rencontre || R.siege || R.duel || R.donjon),
-    eclats: () => (S.portail < T.eveil.portail ? 0 : Math.floor(((S.portail - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')))),
+    eclats: () => (S.portail < T.eveil.portail ? 0 : Math.floor(((S.portail - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')) * (1 + gu('astre')))),
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
     orMonstre: (p = S.portail) => T.monstreOr * T.monstreOrX ** (p - 1),
@@ -366,7 +374,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   }
 
   function gagneXp(n) {
-    S.xp += n * (1 + tal('savoir'));
+    S.xp += n * (1 + tal('savoir')) * (1 + gu('maitre'));
     while (S.xp >= M.xpMax()) {
       S.xp -= M.xpMax();
       S.niv++;
@@ -477,7 +485,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     for (const id of S.equipe) xpOmbre(id, M.xpMonstre(e) * (rg ? rg.xp : 1) * (mto() === 'aurore' ? T.meteo.xp : 1));
     palais.repos(M.xpMonstre(e));
     gagneXp(chef ? 5 : 1);
-    R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * (0.15 + tal('seve')));
+    R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * (0.15 + tal('seve') + gu('soin')));
     R.ennemi = null;
     R.impact = -1;
     if (chef) {
@@ -517,7 +525,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     if (g && info.technique && (g.k === 'glace' || g.k === 'explosion')) finPiege(true);
     if (g && info.tape && g.besoin && --g.tapes <= 0) finPiege(true);
     if (R.piege) n *= R.piege.k === 'meute' ? T.piege.meute : R.piege.k === 'glace' ? T.piege.glace : 1;
-    if ((e.boss || e.elite) && info.ombre === undefined && !info.ciel) n *= 1 + tal('bourreau');
+    if ((e.boss || e.elite) && info.ombre === undefined && !info.ciel) n *= (1 + tal('bourreau')) * (1 + gu('lame'));
     e.vie -= n;
     if (!info.ciel) mes.cases[mes.i * SRC + (info.ombre === undefined ? 0 : RANG_ESP[S.equipe[info.ombre]])] += n;
     emet('degats', { n, ...info });
@@ -539,9 +547,10 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   }
 
   function absorbeAme(a, part = 1) {
-    const g = Math.max(1, Math.round(M.gainEssence(a) * part));
+    const double = gu('alchimiste') > 0 && rng.chance(gu('alchimiste'));
+    const g = Math.max(1, Math.round(M.gainEssence(a) * part)) * (double ? 2 : 1);
     S.essence += g;
-    emet('absorbe', { a, g });
+    emet('absorbe', { a, g, double });
   }
 
   function achete(k, n, cout, id = S.arme) {
@@ -708,7 +717,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     part(l, h, ids) {
       ids = ids.filter((id) => S.ombres[id] && !S.equipe.includes(id) && !M.enMission(id)).slice(0, T.expe.max);
       if (S.missions[l] || !ids.length) return emet('refus');
-      S.missions[l] = { ids, h, fin: horloge() + (h * 3600e3) / accelere };
+      S.missions[l] = { ids, h, fin: horloge() + (h * 3600e3 * (1 - gu('eclaireur'))) / accelere };
       emet('part', l);
     },
     rappel(l) { if (S.missions[l]) { S.missions[l] = null; emet('rappel', l); } },
@@ -788,6 +797,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   quetes = creerQuetes({ S, M, rng, emet, horloge, rangeAme, eclatsRecord });
   Object.assign(M, { quetes, portailTour: T.tour.portail });
   Object.assign(A, { prendQuete: quetes.prend, changeQuete: quetes.change, ouvreCoffre: quetes.ouvre });
+  guilde = creerGuilde({ S, M, rng, emet });
+  M.guilde = guilde;
+  Object.assign(A, { recrute: guilde.recrute, examen: guilde.examen });
   dj = creerDonjon({ S, R, M, rng, emet, horloge, combat, blesse, eclatsRecord });
   Object.assign(A, dj.A);
   let jourT = 0;
@@ -872,7 +884,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     if (R.impact > 0) {
       R.impact -= dt;
       if (R.impact <= 0) {
-        R.charge = Math.min(1, R.charge + T.chargeCoup * (1 + tal('charge') + rel('charge') + pv('charge')));
+        R.charge = Math.min(1, R.charge + T.chargeCoup * (1 + tal('charge') + rel('charge') + pv('charge') + gu('runes')));
         const crit = rng.chance(M.crit());
         if (mal === 'nuit' && R.lumiere <= 0 && rng.chance(T.mal.rate)) emet('rateCoup');
         else blesse(M.attaque() * rng.range(0.9, 1.1) * (crit ? M.critDegats() : 1) * (R.piege?.k === 'duel' ? T.piege.duel : 1), { crit });
@@ -919,8 +931,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     const vie = T.monstreVie * T.monstreVieX ** (S.portail - 1);
     const dps = M.dpsHeros() + S.equipe.reduce((x, id) => x + M.dpsOmbre(id), 0);
     const n = Math.floor((s / (1.4 + vie / dps)) * (T.absence.part + tal('dormeur')));
-    const or = n * M.orMonstre() * M.multOr();
+    const or = n * M.orMonstre() * M.multOr() * (1 + gu('marchande'));
     S.or += or;
+    guilde.travaille(n);
     for (const id of S.equipe) xpOmbre(id, n * M.xpMonstre(null));
     palais.repos(n * M.xpMonstre(null));
     return { s, n, or };

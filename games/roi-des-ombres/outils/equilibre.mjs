@@ -34,9 +34,14 @@ const fin = (+process.argv[2] || 3) * 3600;
 let pas = 0;
 for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
   pas++;
-  if (BILAN && t >= ligne) { ligne += +process.env.BILAN * 1800; const S = P.S; console.log(`${(t / 3600).toFixed(1).padStart(5)} h  record ${S.meilleur}  tour ${S.tour}  éveils ${S.eveils}  rangs ${Object.values(S.talents).reduce((x, y) => x + y, 0)}  ombres ${S.equipe.map((i) => S.ombres[i].niv).join(' ')}  attaque ${P.M.attaque().toExponential(1)}`); }
+  if (BILAN && t >= ligne) { ligne += +process.env.BILAN * 1800; const S = P.S; console.log(`${(t / 3600).toFixed(1).padStart(5)} h  record ${S.meilleur}  tour ${S.tour}  éveils ${S.eveils}  rangs ${Object.values(S.talents).reduce((x, y) => x + y, 0)}  ombres ${S.equipe.map((i) => S.ombres[i].niv).join(' ')}  attaque ${P.M.attaque().toExponential(1)}${process.env.GUILDE ? `  guilde niv ${P.M.guilde.niveau()} ${Object.values(S.guilde.membres).map((m) => 'EDCBAS'[m.r]).join('')}` : ''}`); }
   P.maj(1 / 20);
   if (JOUR && pas % 200 === 0) { for (let i = 0; i < 3; i++) if (P.S.quetes.liste[i]?.fait >= P.S.quetes.liste[i]?.but && !P.S.quetes.liste[i].prise) P.A.prendQuete(i); if (P.S.quetes.prets) P.A.ouvreCoffre(); }
+  if (process.env.GUILDE && pas % 200 === 0) { // GUILDE=1 : recrute et fait passer les examens dès que l'or le permet
+    const G = P.S.guilde;
+    if (G.porte && P.M.guilde.libre() && P.S.or >= P.M.guilde.prix(G.porte[0])) P.A.recrute(0);
+    for (const id in G.membres) if (P.M.guilde.pretExamen(id) && P.S.or >= P.M.guilde.prixExamen(id)) P.A.examen(id);
+  }
   if (P.R.choix && !(P.R.choix.pause > 0)) P.S.ombres[P.R.choix.id] ? (P.S.portail % 2 ? P.A.nourrit() : P.A.absorbe()) : P.A.leve();
   if (P.R.rencontre) P.A.repond(P.R.rencontre.type === 'marchand' ? -1 : 0);
   if (TOUR && P.S.meilleur >= 8 && t > essaiTour && P.R.phase === 'combat' && !P.R.ennemi.special) { P.A.monte(); essaiTour = t + 90; }
@@ -57,6 +62,7 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
     if (P.R.charge >= 1) P.A.technique();
     const c = ['force', 'vita', 'agi', 'crit'].filter((k) => P.S[k] < 50 || k === 'force' || k === 'vita').map((k) => [P.M.cout(k), () => P.A.ameliore(k)]);
     c.push([P.M.coutArme(P.S.arme), () => P.A.forge()]);
-    for (let i = 0; i < 5; i++) { c.sort((a, b) => a[0] - b[0]); if (P.S.or >= c[0][0]) { c[0][1](); c[0][0] *= 1.15; } }
+    const garde = process.env.GUILDE && P.M.guilde.attend(); // il économise pour la guilde
+    for (let i = 0; i < 5 && !garde; i++) { c.sort((a, b) => a[0] - b[0]); if (P.S.or >= c[0][0]) { c[0][1](); c[0][0] *= 1.15; } }
   }
 }

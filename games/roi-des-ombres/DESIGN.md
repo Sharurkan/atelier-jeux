@@ -140,6 +140,13 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Un seul monstre à exporter : `node outils/bestiaire/exporter.mjs <dossier> creux`.
 - Test : `?test&portail=22&donjon=3&pouvoirs=lame:2,soif&phase=pouvoirs` (`portes`, `autel`, `sceau`, `gagne`, `perdu`), `&montre=donjon&difficulte=3` pour l'entrée.
 
+## La guilde (29/12/2026)
+- `guilde.js` : règles, `GUILDE` (équilibre), 11 `RECRUES` dont 2 légendaires. `hall.js` : écran. Bouton Guilde dès le portail 10. Personne ne se bat, donc jamais d'équipe à changer, et tout le monde finit par venir.
+- À chaque portail franchi, si une place est libre, deux chasseurs frappent (un légendaire aux niveaux 4 et 8). Ils attendent sans limite. Prix en or seulement : l'essence renforce l'attaque, la dépenser affaiblirait le héros.
+- Chaque monstre vaincu fait travailler tout le monde (chef : 10, absence comprise). Assez de travail : un examen payant, toujours réussi. La somme des rangs donne le niveau de guilde, donc les places. Tout est gardé à l'Éveil (`S.guilde`).
+- Équilibre : `GUILDE=1 GRAINE=2 BILAN=2 node games/roi-des-ombres/outils/equilibre.mjs 12 auto tour`. La progression reste la même avec ou sans ; guilde complète vers 11 h de jeu.
+- Test : `?test&portail=22&montre=guilde&membres=forge:3,soin:0&porte=astre&pret=forge`.
+
 ## Sauvegarde : exporter, importer
 - Réglages → Sauvegarde. `sauvegarde.js` : le code (`ROI1.longueur.contrôle.base64`), le même dans le fichier et dans un message. `coffre.js` : le panneau, en vraie page.
 - À l'import : contrôle, essai de la partie sur une copie, comparaison, puis confirmation. La partie remplacée est gardée (`partie-avant`) et peut être reprise.
