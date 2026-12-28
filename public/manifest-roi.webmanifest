@@ -1,0 +1,21 @@
+{
+  "name": "Le Roi des ombres",
+  "short_name": "Roi des ombres",
+  "description": "Ton héros se bat tout seul : rends-le plus fort et lève une armée d’ombres.",
+  "lang": "fr",
+  "id": "./games/roi-des-ombres/",
+  "start_url": "./games/roi-des-ombres/",
+  "scope": "./games/roi-des-ombres/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0b0814",
+  "theme_color": "#0b0814",
+  "icons": [
+    { "src": "icons/roi-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/roi-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/roi-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "icons/roi-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/roi-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

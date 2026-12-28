@@ -77,27 +77,63 @@ export const MONDES = [
 // Talents de l'Éveil : gardés pour toujours. Chaque talent demande un rang dans celui du dessus.
 // cout(rang déjà acquis) en éclats. effet(rang) : texte de ce que donne ce rang.
 const p = (x) => `${Math.round(x * 100)}\u00a0%`; // espace insécable
+// place : [colonne, ligne] dans l'écran de la branche. avant : talent à avoir pour l'ouvrir. max Infinity : sans limite, le gain se multiplie à chaque rang.
+const fois = (x) => `×${(x < 10 ? x.toFixed(2) : x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString('fr-FR')).replace('.', ',')}`;
+const cher = (r) => Math.round(5 + 2 * r ** 1.3); // prix d'un talent sans limite
+const infini = (id, nom, avant, pas, quoi) => ({ id, nom, avant, place: [1, 3], max: Infinity, pas, cout: cher, effet: (r, t) => `${quoi} ${fois((1 + t.pas) ** r)}` });
 export const VOIES = [
-  { nom: 'Voie de la lame', coul: '#ff4f6d', talents: [
-    { id: 'lame', nom: 'Tranchant', max: 10, pas: 0.2, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Attaque +${p(r * t.pas)}` },
-    { id: 'precision', nom: 'Précision', max: 5, pas: 0.2, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Coups critiques ×${(2.4 + r * t.pas).toFixed(1).replace('.', ',')}, pour toi et tes ombres` },
-    { id: 'charge', nom: 'Concentration', max: 3, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `La Technique charge ${p(r * t.pas)} plus vite` },
-    { id: 'souffle', nom: 'Second souffle', max: 1, pas: 0.5, cout: () => 6, effet: (r, t) => (r ? `Une fois par portail, tu te relèves avec ${p(t.pas)} de ta vie` : 'Tomber, c’est se replier') },
+  { nom: 'Lame', coul: '#ff4f6d', talents: [
+    { id: 'lame', nom: 'Tranchant', place: [1, 0], max: 10, pas: 0.2, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Attaque +${p(r * t.pas)}` },
+    { id: 'precision', nom: 'Précision', avant: 'lame', place: [0, 1], max: 5, pas: 0.2, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Coups critiques ×${(2.4 + r * t.pas).toFixed(1).replace('.', ',')}, pour toi et tes ombres` },
+    { id: 'rafale', nom: 'Rafale', avant: 'lame', place: [1, 1], max: 5, pas: 0.06, cout: (r) => 2 + r, effet: (r, t) => `Tu frappes ${p(r * t.pas)} plus vite` },
+    { id: 'charge', nom: 'Concentration', avant: 'lame', place: [2, 1], max: 3, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `La Technique charge ${p(r * t.pas)} plus vite` },
+    { id: 'oeil', nom: 'Œil vif', avant: 'precision', place: [0, 2], max: 5, pas: 0.03, cout: (r) => 3 + r, effet: (r, t) => `Chance de critique +${p(r * t.pas)}` },
+    { id: 'bourreau', nom: 'Bourreau', avant: 'rafale', place: [1, 2], max: 5, pas: 0.12, cout: (r) => 3 + r, effet: (r, t) => `Tes coups contre les chefs et les gardiens +${p(r * t.pas)}` },
+    { id: 'deferlante', nom: 'Déferlante', avant: 'charge', place: [2, 2], max: 5, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `Dégâts de la Technique +${p(r * t.pas)}` },
+    infini('lameSF', 'Lame éternelle', 'bourreau', 0.1, 'Attaque'),
   ] },
-  { nom: 'Voie des ombres', coul: '#a56bff', talents: [
-    { id: 'serment', nom: 'Serment', max: 10, pas: 0.25, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Dégâts des ombres +${p(r * t.pas)}` },
-    { id: 'memoire', nom: 'Mémoire', max: 5, pas: 0.3, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `XP des ombres +${p(r * t.pas)}` },
-    { id: 'cour', nom: 'La cour', max: 2, pas: 1, cout: (r) => 4 + r * 3, effet: (r) => (r ? `${r} place${r > 1 ? 's' : ''} d’ombre en plus, dès le départ (6\u00a0au\u00a0plus)` : 'Une place d’ombre au départ') },
-    { id: 'jumelle', nom: 'Ombre jumelle', max: 1, pas: 1, cout: () => 8, effet: (r) => (r ? 'La première ombre de l’équipe frappe deux fois' : 'Chaque ombre frappe une fois') },
+  { nom: 'Ombres', coul: '#a56bff', talents: [
+    { id: 'serment', nom: 'Serment', place: [1, 0], max: 10, pas: 0.25, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Dégâts des ombres +${p(r * t.pas)}` },
+    { id: 'memoire', nom: 'Mémoire', avant: 'serment', place: [0, 1], max: 5, pas: 0.3, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `XP des ombres +${p(r * t.pas)}` },
+    { id: 'meute', nom: 'Meute', avant: 'serment', place: [1, 1], max: 5, pas: 0.005, cout: (r) => 3 + r, effet: (r, t) => `Dégâts des ombres +${(r * t.pas * 100).toFixed(1).replace('.', ',')}\u00a0% par ombre possédée` },
+    { id: 'cour', nom: 'La cour', avant: 'serment', place: [2, 1], max: 2, pas: 1, cout: (r) => 4 + r * 3, effet: (r) => (r ? `${r} place${r > 1 ? 's' : ''} d’ombre en plus, dès le départ (6\u00a0au\u00a0plus)` : 'Une place d’ombre au départ') },
+    { id: 'veillee', nom: 'Veillée', avant: 'memoire', place: [0, 2], max: 3, pas: 0.1, cout: (r) => 3 + r, effet: (r, t) => `Au palais, les ombres au repos gagnent ${p(0.15 + r * t.pas)} de l’XP` },
+    { id: 'lien', nom: 'Lien du sang', avant: 'meute', place: [1, 2], max: 5, pas: 0.1, cout: (r) => 3 + r, effet: (r, t) => `Ombres de l’élément craint : dégâts ×${(1.4 + r * t.pas).toFixed(1).replace('.', ',')}` },
+    { id: 'jumelle', nom: 'Ombre jumelle', avant: 'cour', place: [2, 2], max: 1, pas: 1, cout: () => 8, effet: (r) => (r ? 'La première ombre de l’équipe frappe deux fois' : 'Chaque ombre frappe une fois') },
+    infini('ombreSF', 'Légion éternelle', 'lien', 0.12, 'Dégâts des ombres'),
   ] },
-  { nom: 'Voie du butin', coul: '#ffc65c', talents: [
-    { id: 'butin', nom: 'Pillage', max: 10, pas: 0.3, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Or gagné +${p(r * t.pas)}` },
-    { id: 'rabais', nom: 'Marchandage', max: 5, pas: 0.06, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Améliorations et forge : prix −${p(r * t.pas)}` },
-    { id: 'traque', nom: 'Traque', max: 3, pas: 1, cout: (r) => 3 + r, effet: (r) => `${8 - r} monstres avant le boss d’un portail` },
-    { id: 'heritage', nom: 'Héritage', max: 1, pas: 1, cout: () => 7, effet: (r) => (r ? 'Tu gardes ton arme équipée à chaque Éveil' : 'Tu repars avec le couteau rouillé') },
+  { nom: 'Butin', coul: '#ffc65c', talents: [
+    { id: 'butin', nom: 'Pillage', place: [1, 0], max: 10, pas: 0.3, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Or gagné +${p(r * t.pas)}` },
+    { id: 'rabais', nom: 'Marchandage', avant: 'butin', place: [0, 1], max: 5, pas: 0.06, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Améliorations et forge : prix −${p(r * t.pas)}` },
+    { id: 'primes', nom: 'Primes', avant: 'butin', place: [1, 1], max: 5, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `Or des chefs et des gardiens +${p(r * t.pas)}` },
+    { id: 'traque', nom: 'Traque', avant: 'butin', place: [2, 1], max: 3, pas: 1, cout: (r) => 3 + r, effet: (r) => `${8 - r} monstres avant le boss d’un portail` },
+    { id: 'flair', nom: 'Flair', avant: 'rabais', place: [0, 2], max: 5, pas: 0.01, cout: (r) => 2 + r, effet: (r, t) => `${p(0.03 + r * t.pas)} de chance de trouver une arme sur un monstre` },
+    { id: 'dormeur', nom: 'Dormeur', avant: 'primes', place: [1, 2], max: 5, pas: 0.1, cout: (r) => 2 + r, effet: (r, t) => `Gains pendant ton absence : ${p(0.5 + r * t.pas)} du rythme normal` },
+    { id: 'heritage', nom: 'Héritage', avant: 'traque', place: [2, 2], max: 1, pas: 1, cout: () => 7, effet: (r) => (r ? 'Tu gardes ton arme équipée à chaque Éveil' : 'Tu repars avec le couteau rouillé') },
+    infini('orSF', 'Trésor sans fond', 'dormeur', 0.15, 'Or gagné'),
+  ] },
+  { nom: 'Survie', coul: '#55d98a', talents: [
+    { id: 'cuir', nom: 'Cuir épais', place: [1, 0], max: 10, pas: 0.2, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Vie +${p(r * t.pas)}` },
+    { id: 'garde', nom: 'Garde haute', avant: 'cuir', place: [0, 1], max: 5, pas: 0.05, cout: (r) => 2 + r, effet: (r, t) => `Dégâts reçus −${p(r * t.pas)}` },
+    { id: 'seve', nom: 'Sève', avant: 'cuir', place: [1, 1], max: 5, pas: 0.05, cout: (r) => 2 + r, effet: (r, t) => `Chaque monstre vaincu te rend ${p(0.15 + r * t.pas)} de ta vie` },
+    { id: 'souffle', nom: 'Second souffle', avant: 'cuir', place: [2, 1], max: 1, pas: 0.5, cout: () => 6, effet: (r, t) => (r ? `Une fois par portail, tu te relèves avec ${p(t.pas)} de ta vie` : 'Tomber, c’est se replier') },
+    { id: 'epines', nom: 'Épines', avant: 'garde', place: [0, 2], max: 5, pas: 0.3, cout: (r) => 3 + r, effet: (r, t) => `Quand on te touche, tu renvoies ${p(r * t.pas)} de ton attaque` },
+    { id: 'sangfroid', nom: 'Sang-froid', avant: 'seve', place: [1, 2], max: 3, pas: 0.2, cout: (r) => 3 + r, effet: (r, t) => `Pièges des gardiens : dégâts −${p(r * t.pas)}` },
+    { id: 'revanche', nom: 'Revanche', avant: 'souffle', place: [2, 2], max: 4, pas: 2, cout: (r) => 2 + r, effet: (r, t) => `Après une défaite, ${12 - r * t.pas} monstres avant de revoir le chef` },
+    infini('vieSF', 'Cœur éternel', 'sangfroid', 0.1, 'Vie'),
+  ] },
+  { nom: 'Éveil', coul: '#5fe3ff', talents: [
+    { id: 'moisson', nom: 'Moisson', place: [1, 0], max: 10, pas: 0.05, cout: (r) => 2 + r, effet: (r, t) => `Éclats gagnés à chaque Éveil +${p(r * t.pas)}` },
+    { id: 'elan', nom: 'Élan', avant: 'moisson', place: [0, 1], max: 5, pas: 8, cout: (r) => 2 + r, effet: (r, t) => `Tu repars avec ${r * t.pas} niveaux de Force et de Vitalité` },
+    { id: 'savoir', nom: 'Savoir ancien', avant: 'moisson', place: [1, 1], max: 5, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `XP du héros +${p(r * t.pas)}` },
+    { id: 'sillage', nom: 'Sillage', avant: 'moisson', place: [2, 1], max: 5, pas: 0.1, cout: (r) => 2 + r, effet: (r, t) => `À l’Éveil, tu gardes ${p(r * t.pas)} de ton essence` },
+    { id: 'grimpeur', nom: 'Grimpeur', avant: 'elan', place: [0, 2], max: 5, pas: 3, cout: (r) => 3 + r, effet: (r, t) => `La Tour : ${r * t.pas} secondes de plus par étage` },
+    { id: 'corrupteur', nom: 'Corrupteur', avant: 'savoir', place: [1, 2], max: 4, pas: 0.05, cout: (r) => 3 + r, effet: (r, t) => `Âmes corrompues dans les Cauchemars : +${p(r * t.pas)} de chance` },
+    { id: 'etoile', nom: 'Bonne étoile', avant: 'sillage', place: [2, 2], max: 3, pas: 1, cout: (r) => 3 + 2 * r, effet: (r) => `Absorber une âme rapporte ${r} essence${r > 1 ? 's' : ''} de plus` },
+    infini('destinSF', 'Destin', 'corrupteur', 0.06, 'Attaque, vie et or'),
   ] },
 ];
-export const TALENTS = Object.fromEntries(VOIES.flatMap((v) => v.talents.map((t, i) => [t.id, Object.assign(t, { avant: v.talents[i - 1]?.id ?? null, coul: v.coul })])));
+export const TALENTS = Object.fromEntries(VOIES.flatMap((v, voie) => v.talents.map((t) => [t.id, Object.assign(t, { avant: t.avant ?? null, coul: v.coul, voie })])));
 
 // Éléments : un par monde. Chaque monde craint un élément : bonus pour ces ombres, jamais de malus.
 export const ELEMENTS = {
@@ -187,4 +223,20 @@ export const RELIQUES = [
   { nom: 'Griffe du dragon', don: { attaque: 0.3 }, effet: 'Attaque +30\u00a0%', coul: '#ff7a3a' },
   { nom: 'Sceau royal', don: { ombre: 0.4 }, effet: 'Dégâts des ombres +40\u00a0%', coul: '#8f7bff' },
   { nom: 'Couronne brisée', don: { attaque: 0.5, vie: 0.5, or: 0.5 }, effet: 'Attaque, vie et or +50\u00a0%', coul: '#fff0b8' },
+];
+const ROMAINS = ['', ' II', ' III', ' IV', ' V'];
+/** Relique numéro i (0 : étage 10). Après la dixième, la série recommence et s'ajoute à la première. */
+export const relique = (i) => ({ ...RELIQUES[i % 10], nom: RELIQUES[i % 10].nom + (ROMAINS[Math.floor(i / 10)] ?? '') });
+// Grâces : une tous les 50 étages, au grand gardien. don : [stat, multiplicateur]; celle du temps est lue dans M.vite().
+export const GRACES = [
+  { nom: 'Grâce du guerrier', don: { attaque: 1.3 }, effet: 'Attaque ×1,3' },
+  { nom: 'Grâce des ombres', don: { ombre: 1.4 }, effet: 'Dégâts des ombres ×1,4' },
+  { nom: 'Grâce du temps', don: {}, effet: 'Vitesse ×4 au lieu de ×3' },
+  { nom: 'Grâce du dragon', don: { attaque: 1.5 }, effet: 'Attaque ×1,5' },
+  { nom: 'Grâce des âmes', don: { xp: 2 }, effet: 'XP des ombres ×2' },
+  { nom: 'Grâce du géant', don: { vie: 2 }, effet: 'Vie ×2' },
+  { nom: 'Grâce du trésor', don: { or: 2 }, effet: 'Or ×2' },
+  { nom: 'Grâce de la nuit', don: { ombre: 2 }, effet: 'Dégâts des ombres ×2' },
+  { nom: 'Grâce du roi', don: { attaque: 2 }, effet: 'Attaque ×2' },
+  { nom: 'Couronne du sommet', don: { attaque: 2, vie: 2, or: 2, ombre: 2 }, effet: 'Attaque, vie, or et ombres ×2' },
 ];

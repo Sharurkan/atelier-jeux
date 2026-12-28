@@ -27,7 +27,7 @@ export const MEUBLES = [
 ];
 const MEUBLE = Object.fromEntries(MEUBLES.map((m) => [m.id, m]));
 
-export function creerPalais({ S, M, rng, emet, xpOmbre, horloge }) {
+export function creerPalais({ S, M, tal, rng, emet, xpOmbre, horloge }) {
   const P = S.palais;
   const jour = () => { const d = new Date(horloge()); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
   const compte = { sieges: () => S.sieges, tour: () => S.tour, ombres: () => Object.keys(S.ombres).length, duels: () => Object.values(S.duels).reduce((a, b) => a + b, 0) };
@@ -72,6 +72,6 @@ export function creerPalais({ S, M, rng, emet, xpOmbre, horloge }) {
     emet('palaisCaresse', { id, don });
   }
   /** Les ombres au repos apprennent un peu en écoutant les autres. */
-  function repos(n) { if (ouvert()) for (const id of reposent()) xpOmbre(id, n * PALAIS.xp, true); }
+  function repos(n) { if (ouvert()) for (const id of reposent()) xpOmbre(id, n * (PALAIS.xp + tal('veillee')), true); }
   return { ouvert, poses, etape, eu, prix, exploit, cadeau, auRepos, reposent, pose, caresse, repos };
 }

@@ -13,3 +13,5 @@ monstres/*.webp
 decors/*.webp : créés pour ce jeu, sculptés et peints en code (outils/decors/). Aucun modèle ni image externe.
 
 palais/*.webp : créés pour ce jeu, sculptés et dessinés en code (outils/palais/). Aucun modèle ni image externe.
+
+Icône de l'app (public/icons/roi-*.png) : dessinée en code pour ce jeu (outils/icone/). Aucune image externe.

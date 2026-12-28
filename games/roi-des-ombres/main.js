@@ -1,10 +1,10 @@
 // Le Roi des ombres : idle façon anime. Règles dans logique.js, contenu dans donnees.js, dessins dans heros.js / monstres.js / decor.js.
-import { startGame, createCanvas2D, createUI, input, juice, fx2d, sfx, tone, rng, fxRng, params, pickLook, applyPalette, store, clamp, damp } from '@kit/index.js';
+import { startGame, createCanvas2D, createUI, input, juice, fx2d, sfx, tone, rng, fxRng, params, pickLook, applyPalette, store, clamp, damp, isMuted, toggleMute } from '@kit/index.js';
 import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
-import { creerPartie, court, ARME, FORMES, TUNING as REGLES } from './logique.js';
-import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES, REGLES_TOUR, RELIQUES } from './donnees.js';
+import { creerPartie, court, ARME, FORMES, TUNING as REGLES, paliers, nivPalier, titre } from './logique.js';
+import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES, REGLES_TOUR, RELIQUES, GRACES, relique as laRelique } from './donnees.js';
 import { dessineArme } from './heros.js';
 import { dessineRoi, roiPret } from './roi.js';
 import { dessineMonstre } from './monstres.js';
@@ -18,6 +18,7 @@ import { halo, rond, ligne, dur, flammes, TAU } from './trait.js';
 import { creerBataille } from './bataille.js';
 import { creerArene } from './arene.js';
 import { creerSalle } from './salle.js';
+import { creerVeille } from './veille.js';
 import { meteoFond, meteoDevant, eclair } from './meteo.js';
 
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
@@ -56,7 +57,8 @@ const anim = {
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
   or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, eclair: 0, nEclair: 0,
 };
-const game = { mode: 'title', onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', reveil: null, ecran: null, plan: [], butin: null, compteur: store.get('compteur') ?? true };
+const game = { mode: 'title', onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', voie: 0, reveil: null, ecran: null, plan: [], butin: null, compteur: store.get('compteur') ?? true };
+const arret = (t) => { if (M.vitesse() === 1) juice.hitstop(t); }; // en vitesse rapide, pas de pause à l'impact
 const tranches = []; // coups de lame visibles
 // ?or=infini (serveur de dev seulement) : or sans limite, dans une copie de la partie. La vraie n'est jamais modifiée.
 const OR_INFINI = import.meta.env.DEV && params.get('or') === 'infini';
@@ -146,7 +148,7 @@ const EMET = {
       for (let i = 0; i < 6; i++) tranche(ex() + fxRng.range(-30, 30), ey() + fxRng.range(-40, 30), i % 2 ? '#ffffff' : coulArme(), fxRng.range(0, TAU), 1.7, 0.3 + i * 0.05);
       juice.shake(TUNING.secousse.technique);
       juice.flash(TENUES[S.tenue].aura ?? '#ffffff', 0.3, 0.55);
-      juice.hitstop(0.12);
+      arret(0.12);
       sfx.explode();
       fx2d.burst({ x: ex(), y: ey(), count: 70, colors: [coulArme(), '#ffffff', TENUES[S.tenue].aura ?? PAL.accent], speed: [120, 620], size: [2, 7], life: [0.3, 0.9] });
       texte(ex(), ey() - 70, court(n), { color: '#ffffff', size: 54, life: 1.3 });
@@ -169,7 +171,7 @@ const EMET = {
     fx2d.burst({ x: ex() - 10, y: ey(), count: crit ? 22 : 9, colors: [coulArme(), '#ffffff'], speed: [90, crit ? 420 : 260], size: [1.5, crit ? 5 : 3.5] });
     texte(x, y - 20, crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
     juice.shake(crit ? TUNING.secousse.crit : TUNING.secousse.coup);
-    if (crit) { juice.hitstop(0.05); sfx.hit(); } else tone({ noise: true, freq: 1700, to: 220, dur: 0.1, vol: 0.16 });
+    if (crit) { arret(0.05); sfx.hit(); } else tone({ noise: true, freq: 1700, to: 220, dur: 0.1, vol: 0.16 });
   },
   coupOmbre(i) { anim.ombres[i] = 0; },
   blesse() {
@@ -228,6 +230,14 @@ const EMET = {
     const { x, y } = places[i];
     texte(x, SOL + y - Math.min(380, hautO(i)) - 12, `Niv. ${niv}`, { color: '#c59aff', size: 17, life: 1.1, rise: 26 });
     fx2d.burst({ x, y: SOL + y - 30, count: 10, colors: ['#c59aff', '#ffffff'], speed: [40, 160], life: [0.3, 0.7] });
+  },
+  palier({ id }) {
+    const n = S.ombres[id].niv;
+    const c = AURA[look(id)];
+    annonce(ESP[id].nom, `${titre(n).toUpperCase()}  ·  +${REGLES.palier.niveaux} NIVEAUX, DÉGÂTS ×${String(REGLES.palier.force).replace('.', ',')}`, c, 2.6);
+    juice.flash(c, 0.4, 0.6);
+    sfx.powerup();
+    sauver();
   },
   evolue({ id, forme }) {
     const c = AURA[forme];
@@ -370,6 +380,17 @@ const EMET = {
     sauver();
   },
 };
+EMET.inconnu = (p) => { annonce(`Portail ${p}`, 'JAMAIS EXPLORÉ  ·  VITESSE NORMALE', PAL.secondary, 2.4); sfx.powerup(); };
+// Installé seul, sans passer par la galerie : la copie hors ligne se prépare ici aussi.
+if ('serviceWorker' in navigator && !import.meta.env.DEV) navigator.serviceWorker.register('../../sw.js').catch(() => {});
+const veille = creerVeille(() => S.reglages.ecran && game.mode === 'play');
+// Réglages : [clé, nom, explication, valeur, action]
+const REGLAGES = [
+  { id: 'vite', get nom() { return `Vitesse ×${M.vite()}`; }, aide: () => (S.explore ? `Jusqu’au portail ${S.explore}, déjà exploré` : 'Après un Éveil, sur les portails déjà explorés'), val: () => S.reglages.vite, agir: bascule },
+  { id: 'ecran', nom: 'Garder l’écran allumé', aide: () => (veille.possible ? 'Tant que le jeu est ouvert' : 'Pas disponible sur cet appareil'), val: () => S.reglages.ecran && veille.possible, agir: () => { if (!veille.possible) return emet('refus'); S.reglages.ecran = !S.reglages.ecran; veille.maj(); sfx.click(); sauver(); } },
+  { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
+];
+function bascule() { S.reglages.vite = !S.reglages.vite; sfx.click(); sauver(); }
 function emet(k, d) { (EMET[k] ?? bataille?.EMET[k] ?? arene?.EMET[k] ?? salle_?.EMET[k])?.(d); }
 
 // ---------- Boutons : une liste refaite à chaque pas, lue par le doigt, le clavier et le dessin ----------
@@ -448,7 +469,8 @@ function listeBoutons() {
     return;
   }
   if (game.eveil) {
-    VOIES.forEach((v, j) => v.talents.forEach((t, i) => b(t.id, 24 + j * 168, 176 + i * 108, 156, 84, () => { game.talent = t.id; sfx.click(); }, { genre: 'talent', t })));
+    VOIES.forEach((v, j) => b(`voie${j}`, 20 + j * 101, 104, 96, 46, () => { game.voie = j; game.talent = v.talents[0].id; sfx.click(); }, { genre: 'voie', v, j }));
+    for (const t of VOIES[game.voie].talents) { const [x, y, w] = placeTalent(t); b(t.id, x, y, w, 84, () => { game.talent = t.id; sfx.click(); }, { genre: 'talent', t }); }
     const c = M.prixTalent(game.talent);
     if (c !== null) b('apprend', 350, 690, 152, 56, () => A.apprend(game.talent), { genre: 'plein', texte: `Apprendre · ${c}`, coul: M.ouvert(game.talent) && S.eclats >= c ? '#2f8f5b' : PAL.muted, taille: 19 });
     b('fermer', 24, 868, 156, 60, () => { ouvreEveil(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
@@ -459,7 +481,8 @@ function listeBoutons() {
   if (game.ecran) {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); return; }
     b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
-    if (game.ecran === 'tour') {
+    if (game.ecran === 'reglages') REGLAGES.forEach((q, i) => b(q.id, 24, 130 + i * 112, 492, 96, q.agir, { genre: 'reglage', q }));
+    else if (game.ecran === 'tour') {
       for (let i = 0; i < 4; i++) b(`e${i}`, 206 + i * 79, 588, 73, 42, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
       precharge('tour');
       if (S.tour < REGLES.tour.etages) b('monte', 206, 782, 310, 70, () => { A.monte(); if (tour()) { ouvreEcran(null); game.tourRes = null; } }, { genre: 'plein', texte: `Monter à l’étage ${S.tour + 1}`, coul: '#2f8f5b', taille: 23 });
@@ -513,6 +536,8 @@ function listeBoutons() {
   }
   if (!tour()) b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
   if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
+  if (!tour()) b('reglages', 448, 95, 36, 36, () => { ouvreEcran('reglages'); sfx.click(); }, { genre: 'roue' });
+  if (M.connu() && !tour()) b('vite', 452, 46, 74, 38, bascule, { genre: 'vite' });
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
   else if (!R.piege) { // les lieux s'empilent sous « Mes stats »
     let y = 112;
@@ -625,6 +650,31 @@ function majAttaques(dt) {
   anim.ue = combat ? avance(null, anim.ennemi, R.attE, 0.45, true) : null;
 }
 
+/** Un pas de combat : règles et animations ensemble. */
+function avanceCombat(dt) {
+  if (anim.cine > 0) {
+    anim.cine -= dt;
+    if (anim.cine <= 0) { anim.cine = 0; anim.coup = 0.3; anim.coupDur = 0.5; anim.combo = 0; A.technique(); }
+    return;
+  }
+  if (R.duel) { arene.maj(dt); partie.maj(dt); return; }
+  if (!R.siege || bataille.maj(dt)) partie.maj(dt);
+  if (!R.siege) majCompteur(dt);
+  if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
+  if (!R.siege) majAttaques(dt);
+  if (R.phase === 'marche' && !R.siege) anim.defile += dt * TUNING.courseVitesse;
+  anim.touche = damp(anim.touche, 0, 14, dt);
+  anim.recul = damp(anim.recul, 0, 9, dt);
+  anim.blesse = damp(anim.blesse, 0, 8, dt);
+  anim.entree = damp(anim.entree, 0, 9, dt);
+  if (anim.eclair > 0) anim.eclair -= dt * 3.2;
+  anim.repli = damp(anim.repli, R.phase === 'repli' ? 1 : 0, 5, dt);
+  anim.or = damp(anim.or, S.or, 10, dt);
+  if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
+  if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > MORT) anim.mort = null; }
+  if (anim.leve) { anim.leve.t += dt; if (anim.leve.t > 1.5) anim.leve = null; }
+}
+
 function update(dt) {
   anim.t += dt;
   if (game.mode !== 'play') {
@@ -649,27 +699,8 @@ function update(dt) {
   if (OR_INFINI) S.or = 1e300;
   if (game.ecran === 'palais') salle_.maj(dt);
   if (game.eveil || game.ecran) return; // ces écrans mettent le combat en pause
-  if (anim.cine > 0) {
-    anim.cine -= dt;
-    if (anim.cine <= 0) { anim.cine = 0; anim.coup = 0.3; anim.coupDur = 0.5; anim.combo = 0; A.technique(); }
-    return;
-  }
-  if (R.duel) { arene.maj(dt); partie.maj(dt); return; }
-  if (!R.siege || bataille.maj(dt)) partie.maj(dt);
-  if (!R.siege) majCompteur(dt);
-  if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
-  if (!R.siege) majAttaques(dt);
-  if (R.phase === 'marche' && !R.siege) anim.defile += dt * TUNING.courseVitesse;
-  anim.touche = damp(anim.touche, 0, 14, dt);
-  anim.recul = damp(anim.recul, 0, 9, dt);
-  anim.blesse = damp(anim.blesse, 0, 8, dt);
-  anim.entree = damp(anim.entree, 0, 9, dt);
-  if (anim.eclair > 0) anim.eclair -= dt * 3.2;
-  anim.repli = damp(anim.repli, R.phase === 'repli' ? 1 : 0, 5, dt);
-  anim.or = damp(anim.or, S.or, 10, dt);
-  if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
-  if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > MORT) anim.mort = null; }
-  if (anim.leve) { anim.leve.t += dt; if (anim.leve.t > 1.5) anim.leve = null; }
+  for (let n = M.vitesse(); n > 0 && !game.ecran && !game.tenue; n--) { avanceCombat(dt); if (n > M.vitesse()) break; } // ×3 : trois pas entiers, la règle du jeu reste la même
+  if (R.duel || anim.cine > 0) return;
   if (game.bandeau) { game.bandeau.t += dt; if (game.bandeau.t > TUNING.arme) game.bandeau = null; }
   if (game.annonce) { game.annonce.t += dt; if (game.annonce.t > game.annonce.d) game.annonce = null; }
   for (let i = tranches.length - 1; i >= 0; i--) { tranches[i].t += dt; if (tranches[i].t > tranches[i].dur) tranches.splice(i, 1); }
@@ -794,7 +825,7 @@ const classe = (id) => (taille(id) > 1.05 ? 0 : taille(id) > 0.7 ? 1 : 2);
 const hautO = (i) => taille(S.equipe[i]) * HEROS * 0.85;
 const AURA = FORMES_OMBRE.map((f) => f.aura);
 const look = (id) => M.forme(id) + (S.ombres[id]?.corrompue ? 3 : 0); // habillage : 3 à 5 pour une ombre corrompue
-const nomForme = (id) => `${FORMES[M.forme(id)]}${S.ombres[id]?.corrompue ? ' corrompu' : ''}`;
+const nomForme = (id) => `${titre(S.ombres[id]?.niv ?? 1)}${S.ombres[id]?.corrompue ? ' corrompu' : ''}`;
 const tour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
 const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1, z: 0 }));
 const rangs = []; // indices des ombres, du fond vers l'avant
@@ -1160,7 +1191,7 @@ function annonces() {
 const NOM_COURT = { gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Démon', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
 const pct = (x) => `${Math.round(x * 100)} %`;
 const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Ombres' };
-const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); return n ? `Évolue au niveau ${n}` : 'Forme ultime'; };
+const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); return n ? `Niv. ${n} : évolue en ${FORMES[REGLES.evolutions.indexOf(n) + 1]}` : `Niv. ${nivPalier(paliers(niv) + 1)} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String(REGLES.palier.force).replace('.', ',')}`; };
 function valeur(k) {
   return k === 'force' ? court(M.attaque()) : k === 'vita' ? court(M.vieMax()) : k === 'agi' ? M.cadence().toFixed(2).replace('.', ',') : pct(M.crit());
 }
@@ -1169,6 +1200,27 @@ function bouton(q) {
   const { x, y, w, h } = q;
   if (q.genre === 'assaut') return bataille.boutonAssaut(q);
   if (q.genre === 'style') return salle_.carte(q);
+  if (q.genre === 'vite') { // chevrons et ×3, allumé ou éteint
+    const on = S.reglages.vite;
+    cadre(x, y, w, h, on ? '#7a3dff' : '#0b0814c0', on ? '#ffffff' : '#ffffff70', 8, 2);
+    for (let i = 0; i < 2; i++) ligne(ctx, on ? '#ffffff' : '#ffffff90', 3.5, x + 13 + i * 10, y + 11, x + 20 + i * 10, y + h / 2, x + 13 + i * 10, y + h - 11);
+    return txt(on ? `×${M.vite()}` : '×1', x + w - 24, y + h / 2 + 1, 20, '#ffffff', 'center', 900);
+  }
+  if (q.genre === 'roue') {
+    const cx = x + w / 2; const cy = y + h / 2;
+    cadre(x, y, w, h, '#0b0814c0', '#ffffff70', 8);
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; ligne(ctx, '#ffffff', 4, cx + Math.cos(a) * 7, cy + Math.sin(a) * 7, cx + Math.cos(a) * 11.5, cy + Math.sin(a) * 11.5); }
+    rond(ctx, cx, cy, 6.5); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    return;
+  }
+  if (q.genre === 'reglage') {
+    const on = q.q.val();
+    cadre(x, y, w, h, CARTE, on ? PAL.primary : '#ffffff30', 12, 2.2);
+    txt(q.q.nom, x + 20, y + 34, 24, PAL.fg, 'left', 900);
+    txt(q.q.aide(), x + 20, y + 66, 17, DOUX, 'left', 600, 350);
+    cadre(x + w - 100, y + 28, 80, 40, on ? '#2f8f5b' : '#0b0814', on ? '#8dffb0' : '#ffffff50', 9, 2);
+    return txt(on ? 'Oui' : 'Non', x + w - 60, y + 49, 20, on ? '#ffffff' : '#ffffff90', 'center', 900);
+  }
   if (q.genre === 'plein' || q.genre === 'fin') {
     const c = q.coul ?? PAL.primary;
     cadre(x, y, w, h, q.genre === 'plein' ? c : null, q.genre === 'fin' ? DOUX : null, 10);
@@ -1317,7 +1369,7 @@ function bouton(q) {
         txt(apres > o.niv ? `Niv. ${o.niv} → ${apres}` : `Niv. ${o.niv}`, x + w / 2, y + 94, 26, '#ffffff', 'center', 900);
         jauge(x + 30, y + 116, w - 60, 8, apres > o.niv ? 1 : (o.xp + gain) / M.xpOmbreMax(o.niv), '#ffe2ad', '#ffffff30');
         jauge(x + 30, y + 116, w - 60, 8, o.xp / M.xpOmbreMax(o.niv), PAL.secondary, '#00000000');
-        txt(M.forme(q.a.id, apres) > M.forme(q.a.id) ? `Évolue en ${FORMES[M.forme(q.a.id, apres)]} !` : evolution(apres), x + w / 2, y + 146, 16, '#ffffffd0', 'center', 600);
+        txt(paliers(apres) > paliers(o.niv) ? `Devient ${titre(apres)} !` : M.forme(q.a.id, apres) > M.forme(q.a.id) ? `Évolue en ${FORMES[M.forme(q.a.id, apres)]} !` : evolution(apres), x + w / 2, y + 146, 16, '#ffffffd0', 'center', 600);
         return;
       }
       txt('En faire une ombre', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
@@ -1383,9 +1435,9 @@ function panneau() {
         txt(`${nomForme(id)} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[look(id)], PAL.fg, 0.35), 'right', 800);
         txt(RARETES[e.rar].nom, 28, 819, 15, melange(RARETES[e.rar].coul, '#ffffff', 0.2), 'left', 800);
         txt(ELEMENTS[e.el].nom, 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
-        jauge(152, 815, 220, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
+        jauge(158, 815, 140, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
         txt(evolution(o.niv), 512, 818, 14, DOUX, 'right', 600);
-        [[M.affin(id) ? 'Attaque ×1,4' : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
+        [[M.affin(id) ? `Attaque ×${M.affinite().toFixed(1).replace('.', ',')}` : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
           txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
           txt(v, 28 + i * 90, 864, 20, i === 3 ? PAL.secondary : PAL.fg, 'left', 900);
         });
@@ -1495,7 +1547,7 @@ function ecranStats() {
     ['Coups par seconde', M.cadence().toFixed(2).replace('.', ','), detail('vitesse')],
     ['Chance de critique', pct(M.crit()), detail('crit')],
     ['Dégâts d’un critique', `×${M.critDegats().toFixed(1).replace('.', ',')}`, `soit ${court(M.attaque() * M.critDegats())} par coup critique`],
-    ['Technique', court(M.attaque() * REGLES.technique), `${REGLES.technique} fois ton attaque, en un seul coup`],
+    ['Technique', court(M.technique()), `${(M.technique() / M.attaque()).toFixed(1).replace(".0", "").replace(".", ",")} fois ton attaque, en un seul coup`],
     ['Dégâts des ombres', `×${M.multOmbre().toFixed(2).replace('.', ',')}`, detail('ombre')],
     ['Or gagné', `×${M.multOr().toFixed(2).replace('.', ',')}`, detail('or')],
     ['Dégâts/s en moyenne', court(M.dpsHeros() + ombres), `Toi ${court(M.dpsHeros())}   Ombres ${court(ombres)}`],
@@ -1525,7 +1577,7 @@ function ecranEquipes() {
   ctx.fillRect(0, 0, W, H);
   txt('Mes équipes', 26, 46, 36, PAL.fg, 'left', 900);
   const f = ELEMENTS[M.monde().faible];
-  txt(`${M.monde().nom} craint l’élément ${f.nom} : dégâts ×1,4`, 26, 88, 18, f.coul, 'left', 700);
+  txt(`${M.monde().nom} craint l’élément ${f.nom} : dégâts ×${M.affinite().toFixed(1).replace('.', ',')}`, 26, 88, 18, f.coul, 'left', 700);
   if (game.note) { ctx.globalAlpha = Math.min(1, (1.8 - game.note.t) * 3); txt(game.note.s, 514, 46, 19, '#8dffb0', 'right', 800); ctx.globalAlpha = 1; }
   for (let i = 0; i < 4; i++) {
     const y = 126 + i * 116;
@@ -1580,7 +1632,7 @@ function ecranExpe() {
 
 // ---------- La Tour ----------
 function relique(i, x, y, r) {
-  const q = RELIQUES[i];
+  const q = RELIQUES[i % 10];
   const ok = i < M.reliques();
   if (ok) halo(ctx, x, y, r * 2, q.coul, 0.45);
   dur(ctx, [x, y - r, x + r * 0.85, y - r * 0.4, x + r * 0.85, y + r * 0.4, x, y + r, x - r * 0.85, y + r * 0.4, x - r * 0.85, y - r * 0.4]);
@@ -1604,7 +1656,7 @@ function ecranTour() {
     const k = bas + i;
     const y = 782 - i * 80;
     const boss = k % 10 === 0;
-    const w = boss ? 164 : 136;
+    const w = k % REGLES.tour.grand === 0 ? 184 : boss ? 164 : 136;
     const x = 104 - w / 2;
     ctx.fillStyle = '#241c48'; ctx.fillRect(x, y, w, 76);
     ctx.fillStyle = '#352a66'; ctx.fillRect(x, y, w, 8);
@@ -1626,13 +1678,13 @@ function ecranTour() {
   // L'étage suivant
   cadre(206, 112, 310, 372, CARTE, E.boss ? PAL.danger : PAL.primary, 14, 2.4);
   if (S.tour >= fin) { txt('Sommet atteint', 361, 260, 30, PAL.secondary, 'center', 900); txt('La Tour est à toi', 361, 300, 20, PAL.fg, 'center', 700); } else {
-    txt(E.boss ? `Étage ${n} · gardien` : `Étage ${n}`, 224, 138, 22, PAL.fg, 'left', 900);
+    txt(E.boss ? `Étage ${n} · ${E.grand ? 'grand ' : ''}gardien` : `Étage ${n}`, 224, 138, 22, PAL.fg, 'left', 900, 222);
     txt(`${Math.round(E.temps)} s`, 500, 138, 20, DOUX, 'right', 800);
     ctx.save();
     ctx.beginPath(); ctx.rect(210, 154, 302, 158); ctx.clip();
     halo(ctx, 361, 250, 130, MONDES[E.monde].lueur, 0.35);
     ctx.translate(361, 304);
-    dessineMonstre(ctx, ESP[E.id], { t: anim.t, echelle: E.boss ? 0.62 : 0.98 });
+    dessineMonstre(ctx, ESP[E.id], { t: anim.t, echelle: E.boss ? 0.58 : 0.98 });
     ctx.restore();
     const f = ELEMENTS[MONDES[E.monde].faible];
     txt(ESP[E.id].nom, 224, 332, 20, PAL.fg, 'left', 800);
@@ -1641,25 +1693,27 @@ function ecranTour() {
     txt(E.regle.nom, 361, 370, 21, PAL.secondary, 'center', 900);
     txt(E.regle.aide, 361, 397, 16, PAL.fg, 'center', 600, 272);
     const gain = [`+${court(M.orMonstre() * M.multOr() * REGLES.tour.or * (E.boss ? 3 : 1))} or`];
-    if (n % 5 === 0) gain.push(`${E.boss ? 3 : 1} essence`);
-    if (E.boss) gain.push('1 éclat');
+    if (E.essence) gain.push(`${E.essence} essence${E.essence > 1 ? 's' : ''}`);
+    if (E.eclats) gain.push(`${E.eclats} éclat${E.eclats > 1 ? 's' : ''}`);
     txt('Gain', 224, 440, 16, DOUX, 'left', 600);
-    txt(gain.join(', '), 500, 440, 17, PAL.fg, 'right', 800);
-    if (E.boss) txt(`Relique : ${RELIQUES[n / 10 - 1].effet}`, 500, 465, 17, RELIQUES[n / 10 - 1].coul, 'right', 800, 276);
+    txt(gain.join(', '), 500, 440, 17, PAL.fg, 'right', 800, 235);
+    if (E.grand) { const G = GRACES[n / REGLES.tour.grand - 1]; txt(`Relique et ${G.nom} : ${G.effet}`, 500, 465, 17, PAL.secondary, 'right', 800, 276); } else if (E.boss) txt(`Relique : ${laRelique(n / 10 - 1).effet}`, 500, 465, 17, laRelique(n / 10 - 1).coul, 'right', 800, 276);
     else txt('XP pour tes ombres', 500, 465, 16, DOUX, 'right', 600);
   }
   txt('Ton équipe', 206, 508, 18, PAL.fg, 'left', 900);
   S.equipe.forEach((id, i) => vignette(id, 206 + i * 52.5, 528, 48));
   if (!S.equipe.length) txt('Aucune ombre sortie', 206, 552, 17, DOUX, 'left', 600);
   const m = M.reliques();
-  txt('Reliques', 206, 656, 18, PAL.fg, 'left', 900);
-  txt(m < 10 ? `étage ${(m + 1) * 10} : ${RELIQUES[m].effet}` : 'toutes trouvées', 516, 656, 15, m < 10 ? RELIQUES[m].coul : '#8dffb0', 'right', 700, 225);
-  for (let i = 0; i < 10; i++) relique(i, 236 + (i % 5) * 62, 696 + Math.floor(i / 5) * 48, 19);
+  const der = fin / 10;
+  const serie = Math.floor(Math.min(m, der - 1) / 10); // la série de dix en cours
+  txt(`Reliques ${m}`, 206, 656, 18, PAL.fg, 'left', 900);
+  txt(m < der ? `étage ${(m + 1) * 10} : ${laRelique(m).effet}` : 'toutes trouvées', 516, 656, 15, m < der ? laRelique(m).coul : '#8dffb0', 'right', 700, 205);
+  for (let i = 0; i < 10; i++) relique(serie * 10 + i, 236 + (i % 5) * 62, 696 + Math.floor(i / 5) * 48, 19);
   const g = game.tourRes;
   if (g) {
     const c = g.gagne ? '#8dffb0' : '#ff8a96';
     cadre(206, 112, 310, 40, '#0b0814', c, 10, 2.4);
-    txt(g.gagne ? (g.relique ? `${g.relique.nom} !` : `Étage ${g.n} conquis !`) : g.temps ? 'Temps écoulé, retente !' : 'Tu es tombé, retente !', 361, 133, 20, c, 'center', 900, 296);
+    txt(g.gagne ? (g.grace ? `${g.grace.nom} !` : g.relique ? `${g.relique.nom} !` : `Étage ${g.n} conquis !`) : g.temps ? 'Temps écoulé, retente !' : 'Tu es tombé, retente !', 361, 133, 20, c, 'center', 900, 296);
   }
   boutonsDessus();
 }
@@ -1689,18 +1743,20 @@ function ecranEveil() {
   txt(String(S.eclats), 510, 48, 36, '#8ff0ff', 'right', 900);
   eclat(510 - ctx.measureText(String(S.eclats)).width - 20, 46, 16);
   txt(S.eclats > 1 ? 'éclats' : 'éclat', 510, 80, 16, '#8ff0ff', 'right', 700);
-  VOIES.forEach((v, j) => {
-    const x = 102 + j * 168;
-    halo(ctx, x, 380, 190, v.coul, 0.14, 300);
-    txt(v.nom, x, 146, 18, v.coul, 'center', 900);
-    for (let i = 1; i < v.talents.length; i++) ligne(ctx, M.ouvert(v.talents[i].id) ? v.coul : '#ffffff28', 4, x, 176 + i * 108 - 24, x, 176 + i * 108);
-  });
+  const v = VOIES[game.voie];
+  halo(ctx, W / 2, 380, 300, v.coul, 0.16, 300);
+  for (const q of v.talents) { // les branches, dessous
+    if (!q.avant) continue;
+    const [ax, ay, aw] = placeTalent(TALENTS[q.avant]);
+    const [bx, by, bw] = placeTalent(q);
+    ligne(ctx, M.ouvert(q.id) ? v.coul : '#ffffff28', 4, ax + aw / 2, ay + 84, ax + aw / 2, ay + 96, bx + bw / 2, ay + 96, bx + bw / 2, by);
+  }
   const t = TALENTS[game.talent];
   const n = S.talents[t.id] ?? 0;
   const ouvert = M.ouvert(t.id);
   cadre(24, 612, 492, 236, CARTE, t.coul, 14, 2.4);
   txt(t.nom, 44, 642, 27, PAL.fg, 'left', 900);
-  txt(`Rang ${n} / ${t.max}`, 496, 642, 20, t.coul, 'right', 800);
+  txt(t.max === Infinity ? `Rang ${n}, sans limite` : `Rang ${n} / ${t.max}`, 496, 642, 20, t.coul, 'right', 800);
   if (n || t.max === 1) {
     txt('Maintenant', 44, 680, 15, DOUX, 'left', 700);
     lignes(t.effet(n, t), 44, 704, 290, 18, PAL.fg);
@@ -1714,6 +1770,14 @@ function ecranEveil() {
   } else txt('Complet', 426, 718, 22, t.coul, 'center', 900);
   boutonsDessus();
 }
+/** Case d'un talent : [x, y, largeur]. Celui sans limite est plus large, tout en bas. */
+const placeTalent = (t) => (t.max === Infinity ? [104, 176 + 324, 332] : [24 + t.place[0] * 168, 176 + t.place[1] * 108, 156]);
+function dessineVoie({ x, y, w, h, v, j }) {
+  const ici = game.voie === j;
+  cadre(x, y, w, h, ici ? melange(v.coul, '#0a0718', 0.6) : '#15112b', ici ? v.coul : '#ffffff30', 9, ici ? 2.8 : 1.5);
+  txt(v.nom, x + w / 2, y + h / 2 + 1, 19, ici ? '#ffffff' : v.coul, 'center', 900);
+  if (!ici && v.talents.some((t) => M.ouvert(t.id) && M.prixTalent(t.id) !== null && M.prixTalent(t.id) <= S.eclats)) { rond(ctx, x + w - 6, y + 6, 5.5); ctx.fillStyle = PAL.danger; ctx.fill(); }
+}
 function dessineTalent({ x, y, w, h, t }) {
   const n = S.talents[t.id] ?? 0;
   const ouvert = M.ouvert(t.id);
@@ -1721,7 +1785,8 @@ function dessineTalent({ x, y, w, h, t }) {
   if (n === t.max) halo(ctx, x + w / 2, y + h / 2, 110, t.coul, 0.5, 60);
   cadre(x, y, w, h, n ? melange(t.coul, '#0a0718', 0.7) : '#15112b', ouvert ? (n ? t.coul : melange(t.coul, '#0a0718', 0.35)) : '#ffffff30', 10, n ? 2.6 : 1.6);
   txt(t.nom, x + w / 2, y + 25, 18, ouvert ? '#ffffff' : '#ffffff70', 'center', 800);
-  if (t.max > 5) { jauge(x + 20, y + 44, w - 40, 6, n / t.max, t.coul, '#00000070'); } else for (let i = 0; i < t.max; i++) { rond(ctx, x + w / 2 + (i - (t.max - 1) / 2) * 18, y + 47, 5.5); ctx.fillStyle = i < n ? t.coul : '#ffffff28'; ctx.fill(); }
+  if (t.max === Infinity) txt(`Rang ${n}  ·  sans limite`, x + w / 2, y + 48, 15, ouvert ? t.coul : '#ffffff70', 'center', 800);
+  else if (t.max > 5) { jauge(x + 20, y + 44, w - 40, 6, n / t.max, t.coul, '#00000070'); } else for (let i = 0; i < t.max; i++) { rond(ctx, x + w / 2 + (i - (t.max - 1) / 2) * 18, y + 47, 5.5); ctx.fillStyle = i < n ? t.coul : '#ffffff28'; ctx.fill(); }
   if (c === null) txt('Complet', x + w / 2, y + 69, 14, t.coul, 'center', 800);
   else {
     const ok = ouvert && S.eclats >= c;
@@ -1733,7 +1798,7 @@ function dessineTalent({ x, y, w, h, t }) {
   if (game.talent === t.id) cadre(x - 3, y - 3, w + 6, h + 6, null, '#ffffff', 11, 2.6);
 }
 function boutonsDessus() {
-  for (const q of boutons) if (q.genre === 'talent') dessineTalent(q); else if (q.genre !== 'rien') bouton(q);
+  for (const q of boutons) if (q.genre === 'talent') dessineTalent(q); else if (q.genre === 'voie') dessineVoie(q); else if (q.genre !== 'rien') bouton(q);
   const c = game.clavier && boutons.find((q) => q.id === game.curseur);
   if (c && c.genre !== 'rien') cadre(c.x - 6, c.y - 6, c.w + 12, c.h + 12, null, PAL.accent, 13, 3);
 }
@@ -1841,6 +1906,7 @@ function render() {
   else if (game.eveil === 'confirme') ecranConfirme();
   else if (game.eveil) ecranEveil();
   else if (game.ecran === 'equipes') ecranEquipes();
+  else if (game.ecran === 'reglages') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Réglages', 26, 60, 38, PAL.fg, 'left', 900); boutonsDessus(); }
   else if (game.ecran === 'tour') ecranTour();
   else if (game.ecran === 'duel') { arene.affiche(game.duelRes); boutonsDessus(); }
   else if (game.ecran === 'siege') { bataille.affiche(game.siegeRes); boutonsDessus(); }
@@ -1860,7 +1926,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -1875,6 +1941,7 @@ const loop = startGame({
 function commencer() {
   if (game.mode === 'play') return;
   game.mode = 'play';
+  veille.maj();
   anim.or = S.or;
   ui.hide();
   sfx.select();
@@ -1912,8 +1979,10 @@ if (params.test) {
   if (params.get('equipe')) { S.equipe = params.get('equipe').split(',').map((q) => { const [id, n] = q.split(':'); S.ombres[id] = { niv: +n || 1, xp: 3 }; return id; }); }
   if (m === 'yeux') { R.charge = 1; anim.cine = TUNING.cine; }
   if (params.get('eclats')) { S.eclats = params.num('eclats', 0); S.eveils = 1; S.meilleur = Math.max(S.meilleur, S.portail); }
+  if (params.get('explore')) { S.explore = params.num('explore', 0); S.eveils = Math.max(1, S.eveils); }
+  if (m === 'reglages') ouvreEcran('reglages');
   if (params.get('talents')) for (const q of params.get('talents').split(',')) { const [id, n] = q.split(':'); S.talents[id] = +n; }
-  if (m === 'eveil') { game.talent = params.get('talent') ?? 'lame'; ouvreEveil('arbre'); }
+  if (m === 'eveil') { game.talent = params.get('talent') ?? 'lame'; game.voie = TALENTS[game.talent].voie; ouvreEveil('arbre'); }
   if (m === 'equipes' || m === 'expe') { S.equipes[0] = [...S.equipe]; S.equipes[1] = ['loup', 'croc', 'tisseuse'].filter((i) => S.ombres[i]); if (params.get('mission')) { S.missions[0] = { ids: ['gobelin', 'loup'].filter((i) => S.ombres[i]), h: 4, fin: Date.now() + 5e6 }; S.missions[1] = { ids: ['tisseuse'], h: 1, fin: Date.now() - 1 }; } ouvreEcran(m); }
   if (params.get('tour')) { S.tour = params.num('tour', 0); S.meilleur = Math.max(S.meilleur, 30); }
   if (params.get('corrompues')) for (const i of params.get('corrompues').split(',')) (S.ombres[i] ??= { niv: 12, xp: 0 }).corrompue = true;

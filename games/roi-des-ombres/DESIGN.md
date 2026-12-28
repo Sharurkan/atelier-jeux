@@ -18,13 +18,13 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Difficulté : vie et attaque des monstres multipliées à chaque portail.
 - Ombres : XP seulement quand elles sont sorties, Élite au niveau 10, Général au 25. 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
 - Raretés (classement seulement) : 6 rares, 6 épiques, 6 légendaires (les gardiens).
-- Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (3 au portail 20, 9 au 30, 17 au 40). Restent les ombres, les tenues et les 12 talents (3 voies dans `donnees.js`).
+- Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (3 au portail 20, 9 au 30, 17 au 40). Restent les ombres, les tenues et les talents (3 voies dans `donnees.js`).
 - Pièges : chaque gardien a le sien (`PIEGES`) : loups à chasser, cocon, armure de glace à briser avec la Technique, duel sans ombres, explosion à arrêter, ombre volée. Sans rien toucher, on peut quand même gagner.
 - Affinités : un élément par monde, chaque monde en craint un autre (dégâts des ombres ×1,4). Seulement un bonus, jamais un malus : on ne change d'équipe que tous les 5 portails, si on veut.
 - Duos : 8 paires d'ombres avec un bonus (`DUOS`). 4 équipes enregistrées, rappelées d'un toucher.
 - Portails surprises dès le portail 4, environ un portail sur trois : portail rouge, coffre ou Mimique, marchand, rival. Sans réponse en 20 s, le jeu continue seul. Perdre ne coûte rien.
 - Expéditions : 3 lieux, 1, 4 ou 8 h, avec les ombres au repos (`LIEUX`), même jeu fermé.
-- La Tour : dès le portail 8, 100 étages, un combat et une règle par étage (`REGLES_TOUR`), 45 s. Un gardien tous les 10 étages donne une relique permanente (`RELIQUES`). Perdre ne coûte rien, l'Éveil la garde.
+- La Tour : dès le portail 8, 500 étages, un combat et une règle par étage (`REGLES_TOUR`), 45 s. Un gardien tous les 10 étages donne une relique permanente (`RELIQUES`). Perdre ne coûte rien, l'Éveil la garde.
 - Cauchemars : après le portail 30, une malédiction par tour de 30 portails (`MALEDICTIONS`). Leurs boss sont parfois corrompus : l'ombre levée ou corrompue fait ×1,5 dégâts, pour toujours.
 - Absence : or et XP des ombres, 8 h au plus.
 
@@ -106,3 +106,13 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Plans et sol font 1080 de large et se raccordent : on peint 40 px de trop de chaque côté, puis on coupe.
 - Un monde l'utilise s'il a `fond` dans `donnees.js` et une entrée dans `FONDS` (`decor.js`). L'ancien dessin ne sert que pendant le chargement. La Tour utilise `fond` « tour ».
 - `lumiere.js` accorde héros, ombres et monstres au lieu : teinte, reflet du sol, liseré côté astre. Une seule fois par image et par monde.
+
+## Progression longue (28/12/2026)
+- Talents : 5 branches (`VOIES`), 40 talents. Le dernier de chaque branche est sans limite (`…SF`) : gain multiplié à chaque rang, prix `5 + 2 × rang^1,3`. C'est ce prix qui règle la vitesse de la fin de partie.
+- Âmes : grands paliers au niveau 50, 75, 100… (`T.palier`) : +5 niveaux une fois (`o.pal` = paliers déjà payés), dégâts ×1,5, bonus ×1,1. Titres Maréchal, Monarque, Éternel. XP plus douce après le niveau 25. L'XP garantie d'une âme en double diminue après le niveau 75 (`ombreXp.plein`), sinon les niveaux s'emballent.
+- Vitesse ×3 : `M.vitesse()`, jusqu'à `S.explore` (record d'avant l'Éveil). Trois pas entiers de combat par image. Jamais en duel, siège, Tour ou pendant un choix.
+- Tour : pente plus douce après l'étage 100 (`pasDoux`), grand gardien tous les 50 étages avec une Grâce (`GRACES`), reliques qui se répètent et s'ajoutent.
+- Réglages (roue dentée) : vitesse, écran allumé (`veille.js`), son. `S.reglages`.
+- Icône et installation propres au jeu : `outils/icone/icone.mjs`, `public/manifest-roi.webmanifest`.
+- Équilibre : `BILAN=16 node games/roi-des-ombres/outils/equilibre.mjs 100 auto tour`. Repères : portail 64 à 8 h, 102 à 16 h, 150 à 40 h, 215 à 96 h ; étage 353 à 96 h. `REGLAGE='{…}'` essaie d'autres valeurs sans toucher au jeu.
+- Tests d'écran : `?test&portail=5&explore=24`, `&montre=reglages`.
