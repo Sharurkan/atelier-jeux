@@ -1,5 +1,5 @@
 // Trois vitrines : l'emblème de rang qui se brise, le mur d'armes et la comparaison de deux ombres.
-import { ARMES, ESP, ELEMENTS, MONDES, RARETES, RANGS, COUL_RANG } from './donnees.js';
+import { ARMES, ESP, ELEMENTS, MONDES, RARETES, RANGS, COUL_RANG, TENUES } from './donnees.js';
 import { melange } from './decor.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 
@@ -197,5 +197,25 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     txt(e.boss ? 'C’est le gardien de ce monde' : 'C’est le dernier ennemi de ces portails', W / 2, 660, 19, DOUX, 'center', 700, 480);
     DIT[M.chasse.etat(id)].forEach((s, i) => txt(s, W / 2, 698 + i * 26, 19, PAL.fg, 'center', 700, 490));
   }
-  return { rang, mur, casier, CW, CH, comparer, trouver };
+
+  // ---------- Où trouver cette arme ----------
+  function viser(id, t) {
+    const a = ARMES.find((x) => x.id === id);
+    const c = COUL_RANG[a.rang];
+    const p = M.portailArme(id);
+    const n = p - S.portail;
+    ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
+    txt('Où la trouver', 26, 44, 36, PAL.fg, 'left', 900);
+    halo(ctx, W / 2, 268, 230 + 10 * Math.sin(t * 2), c, 0.5);
+    cadre(24, 84, 492, 370, '#120c26b0', c, 14, 3);
+    ctx.drawImage(vueArme(a, true, 110, 110), W / 2 - 140, 122 + 5 * Math.sin(t * 1.6), 280, 280);
+    txt(`Rang ${RANGS[a.rang]}`, W / 2, 428, 22, c, 'center', 900);
+    txt(a.nom, W / 2, 494, 34, '#ffffff', 'center', 900, 480);
+    cadre(24, 530, 492, 96, CARTE, PAL.secondary, 12, 2.4);
+    txt(p ? `Portail ${p}` : 'Plus loin', W / 2, 562, 30, PAL.secondary, 'center', 900);
+    txt('Son boss te la donnera', W / 2, 600, 20, PAL.fg, 'center', 700);
+    txt(n > 0 ? `Encore ${n} portail${n > 1 ? 's' : ''} avant celui-là` : 'C’est le prochain boss !', W / 2, 660, 20, n > 0 ? DOUX : '#8dffb0', 'center', 800);
+    if (!S.tenues.includes(a.rang)) txt(`Elle vient avec une tenue : ${TENUES[a.rang].nom}`, W / 2, 694, 19, c, 'center', 800, 480);
+  }
+  return { rang, mur, casier, CW, CH, comparer, trouver, viser };
 }

@@ -397,6 +397,18 @@ Prends-les toutes : celles d’aujourd’hui arrivent aussitôt|Claim them all: 
 Dès le 2e Éveil, ta meilleure autre arme lance sa Technique juste après la tienne. Rien à régler.|From the 2nd Awakening, your best other weapon fires its Technique right after yours. Nothing to set up.
 Dès le 4e Éveil, chaque gardien de monde vaincu allume une étoile sur la Carte. Six étoiles : attaque, vie et or +5 % pour toujours, puis on recommence.|From the 4th Awakening, each world guardian beaten lights a star on the Map. Six stars: attack, health and gold +5 % forever, then it starts again.
 Au début d’une vie, l’écran Faveur rend tous les éclats placés dans les talents, pour les replacer autrement.|At the start of a life, the Favour screen gives back every shard spent on talents, so you can spend them differently.
+Trop faible pour ton équipe : à faire grandir|Too weak for your team: raise it first
+Ton équipe n’y gagne rien pour l’instant|Your team gains nothing for now
+Elle rendrait ton équipe plus forte : @|It would make your team stronger: @
+Ta meilleure équipe : @|Your best team: @
+Voir @|See @
+Plus loin|Further on
+Son boss te la donnera|Its boss will give it to you
+Encore # portail(s) avant celui-là|# more gate(s) before that one
+C’est le prochain boss !|That’s the next boss!
+Elle vient avec une tenue : @|It comes with an outfit: @
+Une arme qui manque|A missing weapon
+Touche une arme ou une tenue grisée : le jeu dit quel boss la donnera.|Tap a greyed weapon or outfit: the game says which boss will give it.
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.

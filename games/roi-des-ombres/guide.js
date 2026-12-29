@@ -25,6 +25,7 @@ export const LEXIQUE = [
   ['Arme de réserve', 'Dès le 2e Éveil, ta meilleure autre arme lance sa Technique juste après la tienne. Rien à régler.', 'seconde deuxieme technique arme'],
   ['Constellation', 'Dès le 4e Éveil, chaque gardien de monde vaincu allume une étoile sur la Carte. Six étoiles : attaque, vie et or +5 % pour toujours, puis on recommence.', 'etoile carte bonus gardien'],
   ['Reprendre ses éclats', 'Au début d’une vie, l’écran Faveur rend tous les éclats placés dans les talents, pour les replacer autrement.', 'redistribuer talents changer reset'],
+  ['Une arme qui manque', 'Touche une arme ou une tenue grisée : le jeu dit quel boss la donnera.', 'arme tenue trouver grise rang'],
   ['Plan de talents', 'Dans l’Éveil, « Mon plan » achète tes talents tout seul, dans l’ordre que tu as choisi.', 'automatique eclats ordre liste'],
   ['Mondes changés', 'Après chaque Éveil, les mondes prennent un autre visage : lune rouge, grand hiver, monde brisé, nuit d’étoiles.', 'decor neige lune etoiles eveil'],
   ['Verrou d’écran', 'Dans les réglages, « Verrouiller » laisse le jeu tourner seul sans que les touches comptent. Garde le doigt sur le cadenas pour revenir.', 'bloquer poche cadenas verrouiller toucher'],

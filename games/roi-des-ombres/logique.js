@@ -247,6 +247,18 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       return v === 'ame' || (v === 'absorbe' && o && (!a.corrompu || o.corrompue)) ? v : null;
     },
     xpMax: () => Math.round(12 * 1.16 ** (S.niv - 1)),
+    /** Portail dont le boss donnera cette arme : chaque boss donne la première qui manque, selon le rang permis. */
+    portailArme(id) {
+      if (S.armes[id]) return 0;
+      const a = new Set(Object.keys(S.armes));
+      for (let p = S.portail; p < S.portail + 60; p++) {
+        const rmax = Math.min(7, Math.floor((Math.max(S.record, p + 1) - 1) / 4));
+        const n = ARMES.find((x) => x.rang <= rmax && !a.has(x.id));
+        if (n?.id === id) return p;
+        if (n) a.add(n.id);
+      }
+      return 0;
+    },
     /** Au début d'une vie : la Faveur, le Vœu et les éclats peuvent encore changer. */
     debutVie: () => S.eveils > 0 && S.portail <= T.voeu.portail && !S.chasse,
     /** Éclats déjà mis dans les talents. */
@@ -748,6 +760,20 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         emet('rate', a.essais);
       }
     },
+    /** Ce que l'âme en cours changerait : { prend, absorbe }, gains de la meilleure équipe et de ton attaque. Rien n'est modifié. */
+    avisAme() {
+      const a = R.choix;
+      if (!a) return null;
+      const absorbe = (1 + T.essencePas * (S.essence + M.gainEssence(a))) / (1 + T.essencePas * S.essence) - 1;
+      const avant = S.ombres[a.id];
+      const equipe = S.equipe;
+      const base = A.meilleure(true)?.total ?? M.dpsHeros() * M.vieMax() ** 0.4; // la force de la meilleure équipe, avant et après
+      S.ombres[a.id] = !avant ? { niv: 1, xp: 0, ...(a.corrompu && { corrompue: true }) } : a.corrompu && !avant.corrompue ? { ...avant, corrompue: true } : { ...avant, niv: M.niveauApres(a.id, M.xpRepas(a)) };
+      const z = A.meilleure(true);
+      if (avant) S.ombres[a.id] = avant; else delete S.ombres[a.id];
+      S.equipe = equipe;
+      return { prend: z ? Math.max(0, z.total / base - 1) : 0, absorbe, nouvelle: !avant };
+    },
     // Gardien déjà possédé : son âme nourrit l'ombre, même au repos.
     nourrit() {
       const a = R.choix;
@@ -840,9 +866,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       }
       choix.sort((a, z) => M.dpsOmbre(z) - M.dpsOmbre(a));
       v = total(choix);
-      if (v <= base * 1.0001 && avant.length >= n && tient(avant)) { S.equipe = avant; return { pareil: true, gain: 0 }; }
+      if (v <= base * 1.0001 && avant.length >= n && tient(avant)) { S.equipe = avant; return { pareil: true, gain: 0, total: base }; }
       const gain = degats(choix) / degats(avant) - 1;
-      if (essai) { S.equipe = avant; return { pareil: false, gain: v / base - 1 }; }
+      if (essai) { S.equipe = avant; return { pareil: false, gain: v / base - 1, total: v }; }
       S.equipe = choix;
       R.vie = Math.min(R.vie, M.vieMax());
       if (R.piege && R.piege.cible >= 0) R.piege = null;

@@ -360,3 +360,8 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Reprendre ses éclats** (`A.redistribue`) : jusqu'au portail 5 d'une nouvelle vie seulement ; à tout moment, il aurait fallu tout déplacer avant chaque Éveil.
 - **Scènes déjà vues** (`S.scenes`, `TUNING.dejaVue`) : ×1,7 après la première fois ; première fois de chaque gardien : vitesse normale.
 - **Quêtes gardées** (`S.quetes.garde`) : pas finies, elles restent un jour de plus ; celles du jour arrivent dès qu'elles sont toutes prises.
+
+## Âme et choses à trouver
+
+- **L'âme vaut-elle le coup ?** (`A.avisAme`, `comparaisons.js`) : au choix d'une âme, une ligne dit ce qu'y gagne la meilleure équipe. Calculé une fois par âme.
+- **Aller à l'endroit** : ombre grisée (onglet) → « Où la trouver » ; arme ou tenue grisée → `vitrines.viser`, avec le portail exact du boss (`M.portailArme`) ; talent fermé → bouton vers celui qu'il demande.

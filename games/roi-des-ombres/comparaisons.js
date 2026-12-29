@@ -3,7 +3,7 @@ import { sfx } from '@kit/index.js';
 import { court } from './logique.js';
 import { TENUES } from './donnees.js';
 import { dur } from './trait.js';
-import { M, S, game, ctx, A, sauver, PAL } from './etat.js';
+import { R, M, S, game, ctx, A, sauver, PAL } from './etat.js';
 import { annonce } from './effets.js';
 import { mieux } from './suivi.js';
 import { pct } from './panneau.js';
@@ -30,6 +30,19 @@ export function comparePuissance() {
   ecart.cleT = cle;
   const p = M.puissance();
   ecart.t = TENUES.map((_, i) => (S.tenues.includes(i) ? avecTenue(i, () => M.puissance()) / p - 1 : 0));
+}
+/** L'avis sur une âme, calculé une seule fois par âme. */
+let ameVue = null;
+let avis = null;
+export function avisAme() {
+  if (R.choix !== ameVue) {
+    ameVue = R.choix;
+    const q = A.avisAme();
+    avis = !q ? null : q.prend < 0.005
+      ? { texte: q.nouvelle ? 'Trop faible pour ton équipe : à faire grandir' : 'Ton équipe n’y gagne rien pour l’instant', coul: null }
+      : { texte: q.nouvelle ? `Elle rendrait ton équipe plus forte : ${signe(q.prend)}` : `Ta meilleure équipe : ${signe(q.prend)}`, coul: VERT };
+  }
+  return avis;
 }
 export const signe = (x) => (x >= 9 ? `×${court(x + 1)}` : `${x < 0 ? '−' : '+'}${pct(Math.abs(x))}`);
 export const VERT = '#8dffb0';

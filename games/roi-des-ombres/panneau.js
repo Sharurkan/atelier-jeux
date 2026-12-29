@@ -10,7 +10,7 @@ import { autoDe, estNeuf, aChoisir } from './reglages.js';
 import { TRIS, ONGLETS, missionPrete } from './navigation.js';
 import { place, compteur, attente, mieux, auRepos } from './suivi.js';
 import { ombreVue, boutons } from './boutons.js';
-import { pointe, ecart, signe, VERT, ROUGE } from './comparaisons.js';
+import { pointe, ecart, signe, VERT, ROUGE, avisAme } from './comparaisons.js';
 import { memeEquipe, serie } from './commandes.js';
 import { cadre, txt, vueOmbre, vueArme, jauge, vueTenue } from './outils.js';
 import { look, AURA, nomForme } from './scene.js';
@@ -337,7 +337,8 @@ export function panneau() {
     const co = R.choix.corrompu;
     txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et corrompue' : 'Une âme corrompue !') : deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, co ? '#ff6a7e' : deja ? PAL.secondary : '#c59aff', 'center', 800);
     txt(ESP[R.choix.id].nom, W / 2, 616, 34, PAL.fg, 'center', 900);
-    txt(deja ? 'Que fais-tu de cette âme en plus ?' : 'Que fais-tu de son pouvoir ?', W / 2, 648, 18, DOUX, 'center', 600);
+    const v = avisAme();
+    if (v) txt(v.texte, W / 2, 648, 18, v.coul ?? DOUX, 'center', v.coul ? 800 : 600, 500);
   } else {
     jauge(16, 572, 352, 14, R.vie / M.vieMax(), R.vie / M.vieMax() < 0.3 ? PAL.danger : '#46d08a', PAL.muted);
     txt(`${court(R.vie)} / ${court(M.vieMax())}`, 22, 600, 16, DOUX, 'left', 700);

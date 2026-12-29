@@ -25,7 +25,7 @@ export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   if (v !== 'siege') game.siegeRes = null;
   if (v === 'palais') salle_.ouvre();
   if (v === 'guilde') hall.ouvre();
-  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver', 'jour', 'horizon'].includes(v)) cartes.ouvre();
+  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver', 'arme', 'jour', 'horizon'].includes(v)) cartes.ouvre();
   if (v === 'heros') game.pose = S.tenue;
   game.feuille = 0;
   game.album = false;
@@ -49,6 +49,8 @@ export function change(l, i) { // passe à l'ombre libre suivante, puis à une p
   sfx.click();
 }
 /** Une ombre manquante : où la trouver. « d’où » : l'écran où revenir. */
+/** Une arme manquante : quel boss la donne. « d » : l'écran où revenir. */
+export function vise(id, d) { ouvreEcran('arme'); game.cherche = id; game.albumAvant = d; sfx.click(); }
 export function trouve(id, d) { ouvreEcran('trouver'); game.cherche = id; game.albumAvant = d; sfx.click(); }
 /** Face à face : l'autre est par défaut la moins forte de l'équipe, sinon la meilleure du reste. */
 export function compare(id) {

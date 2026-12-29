@@ -7,7 +7,7 @@ import { precharge } from './decor.js';
 import { game, R, anim, TUNING, S, W, H, A, M, PAL, sauver } from './etat.js';
 import { systeme } from './effets.js';
 import { emet, guide, PAGES, vu, CASES, GARDES, AUTOS, PAR_RANG, autoDe, aChoisir, bascule, LOTS, choisitLot, lotSuivant } from './reglages.js';
-import { ouvreEcran, tri, ouvreEveil, MENU, DEMI, nbPrets, recupere, compare, trouve, nbMarques, toutVu, nbVides, toutEnvoyer, propose, change, ouvreStats, eveilVisible, version, triArme, LIGNES, TRIS_ARMES, armesRangees, rangees, missionPrete } from './navigation.js';
+import { ouvreEcran, tri, ouvreEveil, MENU, DEMI, nbPrets, recupere, compare, trouve, vise, nbMarques, toutVu, nbVides, toutEnvoyer, propose, change, ouvreStats, eveilVisible, version, triArme, LIGNES, TRIS_ARMES, armesRangees, rangees, missionPrete } from './navigation.js';
 import { auRepos, utile, menuAttend, place, mieux } from './suivi.js';
 import { compareTenue, meilleure, comparePuissance } from './comparaisons.js';
 import { memeEquipe, tiroir, lanceSpectacle } from './commandes.js';
@@ -73,7 +73,8 @@ export function listeBoutons() {
     VOIES.forEach((v, j) => b(`voie${j}`, 20 + j * 101, 104, 96, 46, () => { game.voie = j; game.talent = v.talents[0].id; sfx.click(); }, { genre: 'voie', v, j }));
     for (const t of VOIES[game.voie].talents) { const [x, y, w] = placeTalent(t); b(t.id, x, y, w, 84, () => { game.talent = t.id; sfx.click(); }, { genre: 'talent', t }); }
     const c = M.prixTalent(game.talent);
-    if (c !== null) b('apprend', 350, 690, 152, 56, () => A.apprend(game.talent), { genre: 'plein', texte: `Apprendre · ${c}`, coul: M.ouvert(game.talent) && S.eclats >= c ? '#2f8f5b' : PAL.muted, taille: 19 });
+    if (!M.ouvert(game.talent)) { const id = TALENTS[game.talent].avant; b('avant', 350, 690, 152, 56, () => { game.talent = id; sfx.click(); }, { genre: 'plein', texte: `Voir ${TALENTS[id].nom}`, coul: '#7a3dff', taille: 19 }); }
+    else if (c !== null) b('apprend', 350, 690, 152, 56, () => A.apprend(game.talent), { genre: 'plein', texte: `Apprendre · ${c}`, coul: M.ouvert(game.talent) && S.eclats >= c ? '#2f8f5b' : PAL.muted, taille: 19 });
     b('fermer', 24, 868, 156, 60, () => { ouvreEveil(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
     const n = M.eclats();
     b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
@@ -83,7 +84,7 @@ export function listeBoutons() {
   if (game.ecran) {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); if (!salle_.B.decore) b('aide', 456, 858, 60, 68, aide, { genre: 'fin', texte: '?', taille: 30 }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
-    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'horizon' ? 'carte' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
+    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' || game.ecran === 'arme' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'horizon' ? 'carte' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
     b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; sfx.click(); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     if (game.ecran === 'reglages') b('verrou', 306, 30, 210, 50, verrouille, { genre: 'plein', texte: 'Verrouiller', taille: 21 });
@@ -121,7 +122,7 @@ export function listeBoutons() {
       const va = (d) => () => { game.feuille = (game.feuille + d + n) % n; sfx.click(); };
       if (n > 1) { b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 }); }
     } else if (game.ecran === 'mur') {
-      ARMES.forEach((a, i) => { const [x, y] = vitrines.casier(i); b(`w${a.id}`, x, y, vitrines.CW, vitrines.CH - 6, () => { if (!S.armes[a.id]) return emet('refus'); vu(`a:${a.id}`); game.arme = a.id; sfx.click(); }, { genre: 'rien' }); });
+      ARMES.forEach((a, i) => { const [x, y] = vitrines.casier(i); b(`w${a.id}`, x, y, vitrines.CW, vitrines.CH - 6, () => { if (!S.armes[a.id]) return vise(a.id, 'mur'); vu(`a:${a.id}`); game.arme = a.id; sfx.click(); }, { genre: 'rien' }); });
       if (S.arme !== game.arme) b('equipe', 372, 768, 140, 56, () => { A.equipe(game.arme); }, { genre: 'plein', texte: 'Équiper' });
     } else if (game.ecran === 'comparer') {
       const l = cartes.suite();
@@ -146,8 +147,7 @@ export function listeBoutons() {
       if (l.length > 1) { b('avant', 24, 784, 100, 68, va(-1), { genre: 'fleche', s: -1 }); b('apres', 416, 784, 100, 68, va(1), { genre: 'fleche', s: 1 }); }
       const on = game.pose === S.tenue;
       b('porter', 136, 784, 268, 68, () => { if (!on) { A.habille(game.pose); sauver(); } }, { genre: 'plein', texte: on ? 'Tenue portée' : 'Porter cette tenue', coul: on ? PAL.muted : PAL.primary, taille: 23 });
-    } else if (game.ecran === 'horizon') { /* seulement « Retour » */ }
-    else if (game.ecran === 'carte') b('horizon', 330, 18, 186, 48, () => { ouvreEcran('horizon'); sfx.click(); }, { genre: 'plein', texte: 'Ce qui t’attend', taille: 20 });
+    } else if (game.ecran === 'carte') b('horizon', 330, 18, 186, 48, () => { ouvreEcran('horizon'); sfx.click(); }, { genre: 'plein', texte: 'Ce qui t’attend', taille: 20 });
     else if (game.ecran === 'donjon') descente.boutonsEntree(b);
     else if (game.ecran === 'guilde') hall.boutons(b);
     else if (game.ecran === 'quetes') {
@@ -181,7 +181,7 @@ export function listeBoutons() {
         b(`sauve${i}`, 262, y + 8, 116, 40, () => A.enregistre(i), { genre: 'fin', texte: 'Enregistrer', taille: 17 });
         if (S.equipes[i]) b(`rappel${i}`, 388, y + 8, 116, 40, () => { A.rappelle(i); sauver(); }, { genre: 'plein', texte: memeEquipe(i) ? 'Sortie' : 'Sortir', coul: memeEquipe(i) ? PAL.muted : PAL.primary, taille: 18 });
       }
-    } else {
+    } else if (game.ecran === 'expe') {
       const n = S.missions.filter((m, l) => m && M.reste(l) <= 0).length;
       if (n || (nbVides() && Object.keys(S.ombres).some(auRepos))) b('expetout', 262, 18, 254, 50, toutEnvoyer, { genre: 'plein', texte: n ? 'Récupérer et renvoyer' : 'Tout envoyer', coul: '#2f8f5b', taille: 20 });
     LIEUX.forEach((_, l) => {
@@ -257,12 +257,12 @@ export function listeBoutons() {
   } else if (game.onglet === 1) {
     b('mur', 14, 610, 150, 34, () => { ouvreEcran('mur'); sfx.click(); }, { genre: 'contour', texte: 'Mur d’armes', taille: 16 });
     b('triarme', 372, 610, 154, 34, () => { S.reglages.triArme = ((S.reglages.triArme || 0) + 1) % 3; sfx.click(); sauver(); }, { genre: 'tri', texte: TRIS_ARMES[S.reglages.triArme || 0] });
-    armesRangees().forEach((a, i) => b(a.id, 14 + (i % 8) * 64.4, 648 + Math.floor(i / 8) * 56, 60, 53, () => { if (S.armes[a.id]) { vu(`a:${a.id}`); game.arme = a.id; sfx.click(); } else emet('refus'); }, { genre: 'arme', arme: a }));
+    armesRangees().forEach((a, i) => b(a.id, 14 + (i % 8) * 64.4, 648 + Math.floor(i / 8) * 56, 60, 53, () => { if (S.armes[a.id]) { vu(`a:${a.id}`); game.arme = a.id; sfx.click(); } else vise(a.id, null); }, { genre: 'arme', arme: a }));
     b('forge', 372, 824, 152, 52, () => A.forge(game.arme, S.reglages.lot), { genre: 'cout', ...M.lotArme(game.arme), repete: true });
     b('lot', 312, 824, 54, 52, lotSuivant, { genre: 'lot', texte: LOTS.find(([v]) => v === S.reglages.lot)[1], on: true });
     if (S.arme !== game.arme) b('equipe', 204, 824, 102, 52, () => A.equipe(game.arme), { genre: 'plein', texte: 'Équiper' });
   } else if (game.onglet === 2) {
-    for (const l of rangees()) l.liste.forEach((e, i) => b(e.id, 14 + i * 85.8, l.y, 83, l.h, () => { if (!S.ombres[e.id]) return emet('refus'); if (ombreVue() === e.id) ouvreEcran('fiche'); vu(`o:${e.id}`); game.ombre = e.id; sfx.click(); }, { genre: 'ombre', e }));
+    for (const l of rangees()) l.liste.forEach((e, i) => b(e.id, 14 + i * 85.8, l.y, 83, l.h, () => { if (!S.ombres[e.id]) return trouve(e.id, null); if (ombreVue() === e.id) ouvreEcran('fiche'); vu(`o:${e.id}`); game.ombre = e.id; sfx.click(); }, { genre: 'ombre', e }));
     const id = ombreVue();
     if (id) {
       const mis = M.enMission(id);
@@ -275,5 +275,5 @@ export function listeBoutons() {
       b('expe', 294, 612, 83, 33, () => { ouvreEcran('expe'); sfx.click(); }, { genre: 'contour', texte: 'Expéditions', taille: 14, point: missionPrete() });
     }
     if (S.ames.length) b('ames', 453, 612, 73, 33, () => A.sort(0), { genre: 'plein', texte: `Âmes : ${S.ames.length}`, taille: 15 });
-  } else { comparePuissance(); TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => { vu(`t:${i}`); if (S.tenue === i) { ouvreEcran('heros'); sfx.click(); } else A.habille(i); }, { genre: 'tenue', i })); }
+  } else { comparePuissance(); TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => { vu(`t:${i}`); if (!S.tenues.includes(i)) vise(ARMES.find((a) => a.rang === i).id, null); else if (S.tenue === i) { ouvreEcran('heros'); sfx.click(); } else A.habille(i); }, { genre: 'tenue', i })); }
 }
