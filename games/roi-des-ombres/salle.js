@@ -9,6 +9,7 @@ import { typeDe, mouvement, ombreSol, effet, dissipe } from './combat.js';
 import { enFilm, taille, echelleVraie, largeur, gueule, visage, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
+import { creerTrone, rangTrone, TRONES } from './trone.js';
 
 const W = 540;
 const H = 960;
@@ -47,6 +48,8 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
   const P = S.palais;
   const G = M.palais;
   const B = { t: 0, cam: 450, but: null, elan: 0, decore: false, choisi: 'trone', x0: null, cam0: 0, bouge: false, nom: null, nomT: 0, neuf: null, neufT: 0, etape: -1, fondu: 1, reac: {}, pret: false };
+  const trone = creerTrone({ ctx, vue });
+  const TR = { r: 0, g: 1 }; // rang du trône, et la pousse du dernier morceau
   const o = { t: 0, a: 0, pose: undefined, ombre: true, forme: 0, echelle: 1, flash: 0, leger: true };
   const imgs = new Map();
   /** Image chargée, ou null tant qu'elle arrive. */
@@ -57,7 +60,16 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
   }
   const base = () => [`jambes-${S.tenue}`, ...(G.etape() < 1 ? ['sol-ruine'] : ['sol']), ...(G.etape() < 2 ? ['mur-ruine'] : ['mur']), 'gravats', ...Object.entries(P.meubles).map(([k, s]) => `${k}-${s}`)];
   function precharge(tout) { img('chateau-ciel', 'decors'); for (const n of tout ? Object.keys(URLS).filter((u) => u.includes('/palais/')).map((u) => u.slice(16, -5)) : base()) img(n); return Promise.all([...imgs.values()].map((i) => i.fini)); }
-  function ouvre() { precharge(); B.etape = G.etape(); B.fondu = 1; B.decore = false; B.but = null; B.elan = 0; B.nomT = 0; fx2d.clear(); }
+  function ouvre() { precharge(); B.etape = G.etape(); B.fondu = 1; B.decore = false; B.but = null; B.elan = 0; B.nomT = 0; fx2d.clear(); majTrone(); }
+  /** Un Éveil de plus depuis la dernière visite ? Le trône pousse sous nos yeux. */
+  function majTrone() {
+    TR.r = rangTrone(S.eveils); TR.g = 1;
+    if (P.meubles.trone === undefined || TR.r <= (P.trone ?? 0)) return;
+    P.trone = TR.r; TR.g = -0.35; B.cam = borne(720 - W / 2);
+    annonce(TRONES[TR.r][1], `${S.eveils} ÉVEIL${S.eveils > 1 ? 'S' : ''}  ·  TON TRÔNE GRANDIT`, PAL.secondary, 2.6);
+    tone({ type: 'triangle', freq: 110, to: 440, dur: 1.2, vol: 0.18 }); sfx.powerup();
+    sauver();
+  }
   const borne = (x) => clamp(x, 0, L - W);
   const va = (x) => { B.but = borne(x - W / 2); B.elan = 0; };
   const presentes = ESPECES.map((e) => e.id).sort((a, b) => VIE[a][1] - VIE[b][1]).filter((id) => VIE[id]);
@@ -68,6 +80,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
   const EMET = {
     palaisPose({ id, s }) {
       B.neuf = id; B.neufT = 1;
+      if (id === 'trone') { TR.r = P.trone = rangTrone(S.eveils); TR.g = 1; }
       const q = PLACES[id];
       for (const [x, y, w, h] of q.p) fx2d.burst({ x: x - B.cam, y: y - h * 0.4, count: 26, colors: [LUEUR[s], '#ffffff'], speed: [60, 360], size: [2, 6], life: [0.3, 0.8] });
       sfx.powerup(); juice.shake(0.2); tone({ noise: true, freq: 300, to: 70, dur: 0.25, vol: 0.16 });
@@ -165,6 +178,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
       const e = 1 + 0.12 * Math.sin(n * n * Math.PI);
       if (id === 'lustre') halo(ctx, sx, y - 40, 150, LUEUR[s], 0.42 + 0.05 * Math.sin(B.t * 5 + i));
       if (id === 'vitrail') halo(ctx, sx, y - h * 0.55, 210, LUEUR[s], 0.4);
+      if (id === 'trone') trone.derriere(sx, y, TR.r, TR.g, B.t, LUEUR[s]);
       if (q.z === 1) ombreSol(ctx, sx, y - 5, w * 0.42, 0.9);
       ctx.save();
       ctx.translate(sx, y - n * n * 60);
@@ -172,6 +186,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
       ctx.scale(i && id === 'statues' ? -e : e, 2 - e);
       ctx.drawImage(m, -w / 2, -h, w, h + (q.z === 1 ? 6 : 0));
       ctx.restore();
+      if (id === 'trone') { trone.devant(sx, y, TR.r, TR.g, B.t, LUEUR[s], m, s); trone.onde(sx, y, TR.g, LUEUR[s]); }
       if (id === 'cheminee') { ctx.save(); ctx.beginPath(); ctx.rect(sx - 49, y - 132, 98, 118); ctx.clip(); ctx.translate(sx, y - 22); flammes(ctx, B.t, 30, 58, LUEUR[s], 0.75, 7); ctx.scale(0.6, 0.6); flammes(ctx, B.t + 3, 34, 50, '#fff0c8', 0.55, 5); ctx.restore(); halo(ctx, sx, y - 50, 150 + 6 * Math.sin(B.t * 9), LUEUR[s], 0.42); halo(ctx, sx, y + 30, 190, LUEUR[s], 0.35, 50); }
       if (id === 'fontaine') for (let j = 0; j < 7; j++) { const p = (B.t * 0.9 + j * 0.143) % 1; halo(ctx, sx + Math.sin(j * 2.6) * 72, y - 42 - Math.sin(p * Math.PI) * 26, 7, LUEUR[s], Math.sin(p * Math.PI)); }
     }
@@ -322,7 +337,9 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     txt('Glisse pour visiter. Celles au repos gagnent un peu d’XP.', W / 2, BAS + 60, 16, DOUX, 'center', 600, 490);
     const nx = MEUBLES.length - G.poses();
     const p = PALAIS.etapes[Math.min(G.etape() + 1, 3)] - G.poses();
-    txt(nx ? `Encore ${p} meuble${p > 1 ? 's' : ''} pour devenir « ${ETAPES[G.etape() + 1]} »` : 'Ton palais est achevé', W / 2, BAS + 86, 16, '#d9c2ff', 'center', 700, 490);
+    txt(nx ? `Encore ${p} meuble${p > 1 ? 's' : ''} pour devenir « ${ETAPES[G.etape() + 1]} »` : 'Ton palais est achevé', W / 2, BAS + 82, 16, '#d9c2ff', 'center', 700, 490);
+    const su = TRONES[TR.r + 1];
+    if (P.meubles.trone !== undefined) txt(su ? `${TRONES[TR.r][1]} : il grandit au ${su[0] > 1 ? `${su[0]}e` : '1er'} Éveil` : `${TRONES[TR.r][1]} : il est à son sommet`, W / 2, BAS + 103, 15, PAL.secondary, 'center', 700, 490);
   }
   /** Carte d'un style, dessinée comme un bouton. */
   function carte({ x, y, w, h, s }) {
@@ -403,6 +420,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     if (B.but !== null) { B.cam = damp(B.cam, B.but, 7, dt); if (Math.abs(B.cam - B.but) < 0.5) B.but = null; } else if (B.x0 === null && Math.abs(B.elan) > 4) { B.cam = borne(B.cam + B.elan * dt); B.elan = damp(B.elan, 0, 4, dt); }
     if (B.neufT > 0) B.neufT = Math.max(0, B.neufT - dt * 2.6);
     if (B.fondu < 1) B.fondu = Math.min(1, B.fondu + dt * 0.7);
+    if (TR.g < 1) { const a = TR.g; TR.g = Math.min(1, a + dt * 0.75); if (a < 0 && TR.g >= 0) juice.shake(0.5); }
     if (B.nomT > 0) B.nomT -= dt;
     for (const id in B.reac) if ((B.reac[id] += dt / 1.1) >= 1) delete B.reac[id];
   }

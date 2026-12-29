@@ -13,6 +13,7 @@ import { journal } from './lieux.js';
 
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 export const TUNING = {
+  maintien: [0.16, 0.035, 0.9], // achat au doigt maintenu : premier délai, délai le plus court, accélération
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
   // Mises en scène. Règle : ne pas allonger les étages.
   entree: 1.5, entreeCourte: 0.8, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu

@@ -30,6 +30,9 @@ export const memeEquipe = (i) => { const e = S.equipes[i]; return !!e && e.lengt
 
 let tenu = 0;
 let tenuId = null;
+// Doigt maintenu sur « Améliorer » : combien de niveaux d'affilée, et le rythme, de plus en plus vif.
+export const serie = { id: null, n: 0, t: 0, pas: 0 };
+const suiteDe = (q) => { serie.id = q.id; serie.n = q.n && S.or >= q.cout && !q.max ? q.n : 0; serie.t = 1; serie.pas = TUNING.maintien[0]; };
 // Personne ne touche l'écran : le jeu s'assombrit et dessine moins souvent. Les règles, elles, gardent leur rythme.
 export const eco = { t: 0, dessin: 0, permis: !params.test || !!params.get('eco') };
 export const endormi = () => eco.permis && S.reglages.eco && game.mode === 'play' && eco.t > TUNING.eco;
@@ -52,7 +55,7 @@ export function commandes(dt) {
     game.clavier = false;
     const x = boutons.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h);
     if (p.y > 606 && p.y < 890 && panneauLibre()) { geste.on = true; geste.x = p.x; geste.y = p.y; geste.id = x?.id ?? null; geste.t = 0; tenuId = null; } // on attend de savoir si le doigt glisse
-    else if (x) { anim.appui = x.id; anim.tAppui = anim.t; x.agir(); tenuId = x.repete ? x.id : null; tenu = 0.4; } else if (game.ecran === 'palais') salle_.debut(p); else if (p.y < HAUT && R.siege) A.siegeTape(); else if (p.y < HAUT && (!M.occupe() || R.donjon?.phase === 'combat')) A.tape();
+    else if (x) { anim.appui = x.id; anim.tAppui = anim.t; if (x.repete) suiteDe(x); x.agir(); tenuId = x.repete ? x.id : null; tenu = 0.4; } else if (game.ecran === 'palais') salle_.debut(p); else if (p.y < HAUT && R.siege) A.siegeTape(); else if (p.y < HAUT && (!M.occupe() || R.donjon?.phase === 'combat')) A.tape();
   }
   if (geste.on) {
     geste.t += dt;
@@ -63,13 +66,18 @@ export function commandes(dt) {
       geste.on = false;
       const n = clamp(game.onglet + (gx < 0 ? 1 : -1), 0, 3);
       if (n !== game.onglet) { game.onglet = n; triArme.tour = anim.t; sfx.click(); }
-    } else if (!p.down) { geste.on = false; if (q && Math.abs(gx) < 24 && gy < 24) { anim.appui = q.id; anim.tAppui = anim.t; q.agir(); } } else if (q?.repete && geste.t > 0.28 && Math.abs(gx) < 14 && gy < 20) { geste.on = false; q.agir(); tenuId = q.id; tenu = 0.12; }
+    } else if (!p.down) { geste.on = false; if (q && Math.abs(gx) < 24 && gy < 24) { anim.appui = q.id; anim.tAppui = anim.t; q.agir(); } } else if (q?.repete && geste.t > 0.28 && Math.abs(gx) < 14 && gy < 20) { geste.on = false; suiteDe(q); q.agir(); tenuId = q.id; tenu = serie.pas; }
   }
   // Tenir un bouton d'amélioration l'enfonce en continu.
   if (p.down && tenuId) {
     tenu -= dt;
-    if (tenu <= 0) { tenu = 0.07; const x = boutons.find((q) => q.id === tenuId); if (x && S.or >= x.cout && !x.max) x.agir(); }
-  } else tenuId = null;
+    if (tenu <= 0) {
+      tenu += serie.pas = Math.max(TUNING.maintien[1], serie.pas * TUNING.maintien[2]);
+      const x = boutons.find((q) => q.id === tenuId);
+      if (x && x.n && S.or >= x.cout && !x.max) { serie.n += x.n; x.agir(); }
+    }
+    serie.t = 1;
+  } else { tenuId = null; if (serie.t > 0) serie.t -= dt * 1.4; }
   // Clavier : flèches pour choisir, Espace pour valider, X pour la technique.
   const dx = +input.pressed('right') - +input.pressed('left');
   const dy = +input.pressed('down') - +input.pressed('up');

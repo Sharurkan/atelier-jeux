@@ -13,6 +13,7 @@ import { BLEU } from './reglages.js';
 import { ouvreEcran, propose, couvre } from './navigation.js';
 import { revenu } from './suivi.js';
 import { presente, traverse, evolutions } from './action.js';
+import { serie } from './commandes.js';
 import { largeurTexte, txt, echelle } from './outils.js';
 import { tour, AURA, look, places, hautO } from './scene.js';
 import { NOM_COURT } from './panneau.js';
@@ -340,6 +341,8 @@ export const EMET = {
   repli(d) { if (!d?.special && R.ennemi?.boss) anim.tombe = R.ennemi.id; game.parole = null; if (d?.special === 'tour') { game.tourFin = { n: tour().etage, gagne: false, temps: tour().temps <= 0, t: 0 }; annonce('Étage perdu', 'TU NE PERDS RIEN', PAL.danger, 1.5); sfx.lose(); return; } if (d?.special) { annonce(d.special === 'rival' ? 'Il s’en va' : 'Elle s’échappe', 'TU NE PERDS RIEN', PAL.danger, 1.7); sfx.lose(); return; } if (S.equipe.length) anim.rideau = 0.001; // elles le ramènent
     annonce(S.equipe.length ? 'Tes ombres te ramènent' : 'Repli !', 'DEVIENS PLUS FORT ET REVIENS', S.equipe.length ? '#b98cff' : PAL.danger, 1.7); sfx.lose(); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
   ameliore() {
+    const vif = serie.n > 2 && serie.pas < 0.1; // achats en rafale : un son sur quelques-uns, de plus en plus aigu, et moins d'étincelles
+    if (vif) { if (anim.t - (anim.sonSerie ?? 0) > 0.09 || anim.t < anim.sonSerie) { anim.sonSerie = anim.t; tone({ type: 'triangle', freq: 420 + Math.min(500, serie.n * 6), to: 620 + Math.min(700, serie.n * 8), dur: 0.07, vol: 0.09 }); fx2d.burst({ x: TUNING.herosX, y: SOL - 20, count: 8, colors: [PAL.secondary, '#ffffff'], speed: [80, 300], angle: -Math.PI / 2, spread: 0.9 }); } return; }
     sfx.select();
     fx2d.burst({ x: TUNING.herosX, y: SOL - 20, count: 14, colors: [PAL.secondary, '#ffffff'], speed: [80, 260], angle: -Math.PI / 2, spread: 0.9 });
   },

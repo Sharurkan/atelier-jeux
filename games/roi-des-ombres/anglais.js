@@ -126,7 +126,7 @@ Une ombre lui a répondu.|A shadow answered.
 Le menu|The menu
 Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.|Every place is here, and a red dot means a reward is waiting.
 Comment jouer|How to play
-Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider.|Your hero fights alone. Spend your gold on Strength and Vitality, and tap the enemy to help.
+Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider. Garde le doigt sur « Améliorer » pour acheter vite.|Your hero fights alone. Spend your gold on Strength and Vitality, and tap the enemy to help. Hold your finger on “Upgrade” to buy fast.
 Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.|When the Skill is full, tap it. After a guardian, take its soul to make it a shadow.
 Change ici ce que tu vois et comment tu tiens l’appareil.|Change what you see and how you hold the device.
 Rien de tout cela ne change la difficulté.|None of this changes the difficulty.
@@ -218,6 +218,23 @@ Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne l
 Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.|Open a shadow’s card, then “Compare”. Green shows the better one.
 Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.|The sanctuary gives it: all your shadows hit 25% harder. It only runs down while you play.
 Portail trop dur|Gate too hard
+Trône fendu|Cracked throne
+Trône fendu : il grandit au #er Éveil|Cracked throne: it grows at Awakening #
+Trône éveillé|Awakened throne
+Trône éveillé : il grandit au #e Éveil|Awakened throne: it grows at Awakening #
+Trône d’épines|Throne of blades
+Trône d’épines : il grandit au #e Éveil|Throne of blades: it grows at Awakening #
+Trône ailé|Winged throne
+Trône ailé : il grandit au #e Éveil|Winged throne: it grows at Awakening #
+Trône des ombres|Throne of shadows
+Trône des ombres : il est à son sommet|Throne of shadows: it is at its peak
+# ÉVEIL  ·  TON TRÔNE GRANDIT|# AWAKENING  ·  YOUR THRONE GROWS
+# ÉVEILS  ·  TON TRÔNE GRANDIT|# AWAKENINGS  ·  YOUR THRONE GROWS
++# niv.|+# lv.
+Acheter vite|Buy fast
+Garde le doigt sur « Améliorer » : les niveaux s’enchaînent, de plus en plus vite. Lâche pour arrêter.|Hold your finger on “Upgrade”: levels keep coming, faster and faster. Let go to stop.
+Trône|Throne
+Une fois posé au palais, il grandit avec tes Éveils : au 1er, au 3e, au 6e et au 10e.|Once placed in the palace, it grows with your Awakenings: at 1, 3, 6 and 10.
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.
@@ -291,7 +308,7 @@ Tes ombres au repos partent chercher de l’or, de l’essence ou des âmes.|You
 Celles qui sont à l’aise dans un lieu rapportent davantage.|Those at ease in a place bring back more.
 Le palais|The palace
 Tes ombres au repos vivent ici. Touche-les : certaines ont un cadeau.|Your resting shadows live here. Touch them: some have a gift.
-Décore le palais avec ton or pour le faire grandir.|Decorate the palace with your gold to make it grow.
+Décore le palais avec ton or. Le trône, lui, grandit avec tes Éveils.|Decorate the palace with your gold. The throne grows with your Awakenings.
 Tu repars du portail 1, mais tu gardes tes ombres et tu gagnes des éclats.|You restart from gate 1, but you keep your shadows and earn shards.
 Les éclats achètent des talents permanents : tu vas plus loin à chaque fois.|Shards buy permanent talents: you go further each time.
 

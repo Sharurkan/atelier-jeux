@@ -1,7 +1,7 @@
 // « ? » : à quoi sert chaque écran, en deux phrases.
 export const AIDES = {
   menu: ['Le menu', 'Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.', '« Tout récupérer » prend tout d’un coup. « Tout marquer vu » efface les marques déjà vues.'],
-  reglages: ['Comment jouer', 'Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider.', 'Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.'],
+  reglages: ['Comment jouer', 'Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider. Garde le doigt sur « Améliorer » pour acheter vite.', 'Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.'],
   confort: ['Affichage et confort', 'Change ici ce que tu vois et comment tu tiens l’appareil.', 'Rien de tout cela ne change la difficulté.'],
   ames: ['Automatique', 'Choisis ce que devient chaque âme gagnée : demander, garder ou absorber.', 'Pratique quand tu laisses le jeu tourner.'],
   achats: ['Achats automatiques', 'Le jeu achète pour toi ce que tu coches, la moins chère d’abord.', 'Tu peux mettre une part de ton or de côté pour le marchand.'],
@@ -22,6 +22,6 @@ export const AIDES = {
   siege: ['Le siège', 'Toutes tes ombres se battent ensemble : trois vagues, puis un chef.', 'Remplis la jauge et lance l’assaut au bon moment.'],
   equipes: ['Mes équipes', 'Enregistre jusqu’à quatre équipes et sors-les d’un seul toucher.', 'Deux ombres d’un duo sorties ensemble donnent un bonus en plus.'],
   expe: ['Les expéditions', 'Tes ombres au repos partent pour toi, même jeu fermé : or, bénédiction ou niveaux et âmes.', 'Celles qui sont à l’aise dans un lieu rapportent moitié plus. « Récupérer et renvoyer » fait repartir les mêmes.'],
-  palais: ['Le palais', 'Tes ombres au repos vivent ici. Touche-les : certaines ont un cadeau.', 'Décore le palais avec ton or pour le faire grandir.'],
+  palais: ['Le palais', 'Tes ombres au repos vivent ici. Touche-les : certaines ont un cadeau.', 'Décore le palais avec ton or. Le trône, lui, grandit avec tes Éveils.'],
   eveil: ['L’Éveil', 'Tu repars du portail 1, mais tu gardes tes ombres et tu gagnes des éclats.', 'Les éclats achètent des talents permanents : tu vas plus loin à chaque fois.'],
 };

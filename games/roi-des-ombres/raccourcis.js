@@ -39,11 +39,13 @@ export async function raccourcis() {
   if (params.get('equipe')) { S.equipe = params.get('equipe').split(',').map((q) => { const [id, n] = q.split(':'); S.ombres[id] = { niv: +n || 1, xp: 3 }; return id; }); }
   if (m === 'yeux') { R.charge = 1; anim.cine = TUNING.cine; }
   if (params.get('eclats')) { S.eclats = params.num('eclats', 0); S.eveils = 1; S.meilleur = Math.max(S.meilleur, S.portail); }
+  if (params.get('eveils')) { S.eveils = params.num('eveils', 0); if (!params.get('grandit')) S.palais.trone = 9; } // ?eveils=6&palais=12, &grandit=1 : on le voit pousser
   if (params.get('explore')) { S.explore = params.num('explore', 0); S.eveils = Math.max(1, S.eveils); }
   if (params.get('achats')) for (const k of params.get('achats').split(',')) A.regleAchat(k); // ?achats=force,arme&garde=0.25
   if (params.get('garde')) A.regleGarde(+params.get('garde'));
   if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
   if (['menu', 'carte', 'fiche', 'album', 'fresque', 'mur', 'journal', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (params.get('bourse')) S.or = params.num('bourse', 0);
   if (params.get('meilleur')) S.meilleur = params.num('meilleur', 1); // comme dans une vraie partie : le bouton Menu est là
   for (const id of (params.get('sans') ?? '').split(',').filter(Boolean)) { delete S.ombres[id]; S.equipe = S.equipe.filter((x) => x !== id); } // ?sans=colosse : une ombre à chercher
   if (params.get('marques')) { S.neufs = ['o:croc', `a:${ARMES[5].id}`]; S.ames = ['loup']; }

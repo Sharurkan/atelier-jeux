@@ -11,7 +11,7 @@ import { TRIS, ONGLETS, missionPrete } from './navigation.js';
 import { place, compteur, attente, mieux, auRepos } from './suivi.js';
 import { ombreVue, boutons } from './boutons.js';
 import { pointe, ecart, signe, VERT, ROUGE } from './comparaisons.js';
-import { memeEquipe } from './commandes.js';
+import { memeEquipe, serie } from './commandes.js';
 import { cadre, txt, vueOmbre, vueArme, jauge, vueTenue } from './outils.js';
 import { look, AURA, nomForme } from './scene.js';
 import { boutonsDessus } from './ecrans.js';
@@ -183,6 +183,12 @@ function dessineBouton(q) {
       const d = ok ? null : attente(q.cout); // l'or manque : dans combien de temps
       txt(d ? `dans ${d}` : q.n > 1 ? `+${q.n}` : 'Améliorer', x + 12, y + h / 2 + 1, 16, d ? '#c5a8ff' : c, 'left', 700, 70);
       txt(court(q.cout), x + w - 12, y + h / 2 + 1, 21, c, 'right', 900, 62);
+    }
+    if (serie.id === q.id && serie.t > 0 && serie.n > (q.n || 1)) { // à gauche du doigt, entre le nom et la valeur
+      ctx.globalAlpha = Math.min(1, serie.t * 2);
+      cadre(x - 198, y + 7, 106, 34, '#2f8f5b', '#8dffb0', 9, 2.2);
+      txt(`+${serie.n} niv.`, x - 145, y + 25, 20, '#ffffff', 'center', 900, 96);
+      ctx.globalAlpha = 1;
     }
   } else if (q.genre === 'onglet') {
     const on = game.onglet === q.i;

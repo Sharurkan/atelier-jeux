@@ -286,6 +286,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 | `lieux.js` | crée les écrans qui ont leur fichier (duel, palais, siège, cartes…) |
 | `raccourcis.js` | paramètres de test |
 | `chasse.js` | aller chercher une ombre manquante, puis revenir |
+| `trone.js` | dessin du trône qui grandit avec les Éveils |
 | `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
 
 Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importent en rond), sauf dans `main.js`, chargé en dernier. Vérifier un rangement : `.snaps/passe/ref.mjs <dossier>` avant et après, puis `.snaps/passe/ecart.mjs`.
@@ -302,3 +303,8 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 - Pas d'exploit : pas d'arme, pas d'absorption proposée, ni record ni Éveil ni siège pendant une chasse. Défaite, absence ou jeu fermé : retour au portail quitté.
 - **Tout marquer vu** (menu, en haut) : efface les marques « Nouveau », les points des lieux jamais essayés (`S.vus`) et celui des âmes en réserve (`S.amesVues`). Les récompenses à prendre gardent leur point.
 - Tests : `.snaps/chasse.mjs`, `.snaps/heros/touchx.mjs`.
+
+## Trône qui évolue, maintenir pour acheter (30/12/2026)
+
+- **Trône** (`trone.js`) : fendu, puis éveillé (1 Éveil), d'épines (3), ailé (6), des ombres (10), dans la couleur du style posé. `S.palais.trone` garde le rang déjà vu : au retour au palais après un Éveil, le nouveau morceau pousse sous nos yeux. Décor seulement, aucun bonus.
+- **Maintenir** : tenir « Améliorer » (stats ou arme) enchaîne les achats, de 0,16 s à 0,035 s (`TUNING.maintien`), avec un compteur à gauche du doigt. Le lot choisi (×1, ×10, Max) est respecté ; glisser change toujours d'onglet.
