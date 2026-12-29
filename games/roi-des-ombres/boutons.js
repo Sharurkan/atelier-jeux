@@ -18,6 +18,7 @@ import { placeTalent } from './eveil.js';
 import { spectacle } from './mise-en-scene.js';
 import { conseil } from './accueil.js';
 import { salle_, cartes, journal, vitrines, tableaux, descente, hall, arene, bataille } from './lieux.js';
+import { verrouille } from './verrou.js';
 
 export let boutons = [];
 const aide = () => { game.aide = game.eveil ? 'eveil' : game.ecran; sfx.click(); };
@@ -65,6 +66,7 @@ export function listeBoutons() {
     const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
     b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; sfx.click(); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
+    if (game.ecran === 'reglages') b('verrou', 306, 30, 210, 50, verrouille, { genre: 'plein', texte: 'Verrouiller', taille: 21 });
     if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i) => b(q.id, 24, 96 + i * 94, 492, 84, q.agir, { genre: 'reglage', q }));
     if (game.ecran === 'reglages') {
       b('cherche', 24, 782, 240, 56, guide, { genre: 'plein', texte: 'Chercher dans l’aide', taille: 20 });

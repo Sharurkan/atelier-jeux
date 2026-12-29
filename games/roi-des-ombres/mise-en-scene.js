@@ -59,7 +59,7 @@ const PLANS = [[300, 1.28], [225, 1.55], [300, 1.35], [400, 1.5]];
 export const spectacle = () => game.spectacle && game.mode === 'play' && !M.occupe() && !tour() && !game.ecran && !game.eveil && !game.stats && !game.tenue && !game.absent && !game.reveil && !game.recit && R.phase !== 'choix' && !anim.scene;
 export function majSpectacle(dt) {
   if (!spectacle()) return;
-  eco.t = 0;
+  if (!game.verrou) eco.t = 0; // verrouillé, l'économie de batterie garde la main
   vueS.t += dt;
   let [x, k] = PLANS[S.reglages.calme ? 0 : Math.floor(vueS.t / 5) % PLANS.length];
   if (anim.cine > 0) [x, k] = [235, 1.6];
@@ -91,6 +91,6 @@ export function dessineSpectacle() {
     txtBord(ESP[e.id].nom, W / 2, y - 26 < 40 ? 40 : y - 26, 22, '#ffffff');
     if (barreStylee(e.id)) barreGardien(ctx, vue, e.id, W / 2 - 150, Math.max(56, y - 6), e.vie / e.max, anim.vieE, anim.t);
   }
-  const a = clamp(3.4 - (anim.t - game.spectacle), 0, 1);
+  const a = game.verrou ? 0 : clamp(3.4 - (anim.t - game.spectacle), 0, 1);
   if (a) { ctx.globalAlpha = a; txt('Touche pour revenir', W / 2, H - 46, 20, '#ffffffd0', 'center', 700); ctx.globalAlpha = 1; }
 }

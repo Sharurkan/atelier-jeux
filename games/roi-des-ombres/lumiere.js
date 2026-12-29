@@ -2,12 +2,28 @@
 // Fait une seule fois par image et par monde, puis gardé tant qu'on reste dans ce monde.
 let lieu = null;
 let faits = new Map();
+// Le monde suivant : les personnages déjà à l'écran y sont accordés d'avance, un par un, pour ne pas figer la traversée.
+let suite = null;
+let prets = new Map();
 
 /** l : { teinte, bas, contre, sol }, ou null pour laisser les images telles quelles. */
 export function eclaire(l) {
   if (l === lieu) return;
   lieu = l;
-  faits = new Map();
+  faits = l && l === suite ? prets : new Map();
+  suite = null;
+  prets = new Map();
+}
+/** Accorde une image de plus au lieu l. Rend faux quand tout est prêt. Seulement le héros et ses ombres : les monstres d'ici ne nous suivent pas. */
+export function devance(l) {
+  if (!l || l === lieu) return false;
+  if (l !== suite) { suite = l; prets = new Map(); }
+  for (const [img, f] of faits) {
+    if (!f[1] || prets.has(img)) continue;
+    prets.set(img, [null, peint(img, true, f[2], l), f[2]]);
+    return true;
+  }
+  return false;
 }
 
 const calque = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -16,9 +32,11 @@ const calque = (w, h) => { const c = document.createElement('canvas'); c.width =
 export function accorde(img, miroir, force = 1) {
   if (!lieu) return img;
   let f = faits.get(img);
-  if (!f) faits.set(img, f = [null, null]);
+  if (!f) faits.set(img, f = [null, null, force]);
   const n = miroir ? 1 : 0;
-  if (f[n]) return f[n];
+  return f[n] ??= peint(img, miroir, force, lieu);
+}
+function peint(img, miroir, force, lieu) {
   const w = img.width;
   const h = img.height;
   const [c, g] = calque(w, h);
@@ -61,6 +79,5 @@ export function accorde(img, miroir, force = 1) {
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(img, 0, 0);
-  f[n] = c;
   return c;
 }

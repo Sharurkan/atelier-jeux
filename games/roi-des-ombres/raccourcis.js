@@ -10,6 +10,7 @@ import { listeBoutons } from './boutons.js';
 import { lanceSpectacle } from './commandes.js';
 import { oublieAccueil } from './accueil.js';
 import { salle_, recits, journal } from './lieux.js';
+import { verrouille } from './verrou.js';
 
 export async function raccourcis() {
   const p = params.num('portail', 1);
@@ -135,6 +136,7 @@ export async function raccourcis() {
     Object.assign(S.jour, { portails: 14, tues: 655, gardiens: 3, niveaux: 5, armes: 4, or: 1.2e6, joue: 4380 });
     journal.note('leve', { id: 'blanc' }); journal.note('leve', { id: 'pilleur' }); journal.note('leve', { id: 'reine' });
   }
+  if (m === 'verrou') verrouille();
   if (m === 'porte') { game.annonce = game.bandeau = null; anim.vu = S.portail - 1; traverse(S.portail); } // ?portail=11&montre=porte : la traversée vers ce monde
   if (m === 'neuf') { S.neufs = ['o:croc', 'o:blanc', `a:${ARMES[5].id}`, `a:${ARMES[9].id}`, 't:2']; S.or = 200; }
   if (m === 'voyage') { S.voyage = 0; await recits.prepare(S.portail); }

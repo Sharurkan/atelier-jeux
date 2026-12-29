@@ -289,6 +289,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 | `trone.js` | dessin du trône qui grandit avec les Éveils |
 | `portes.js` | une porte par monde, pour la traversée |
 | `journee.js` | « Ma journée » : compte du jour et d'hier |
+| `verrou.js` | verrou d'écran : seul le cadenas répond |
 | `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
 
 Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importent en rond), sauf dans `main.js`, chargé en dernier. Vérifier un rangement : `.snaps/passe/ref.mjs <dossier>` avant et après, puis `.snaps/passe/ecart.mjs`.
@@ -315,3 +316,8 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 
 - **Portes** (`portes.js`) : tunnel du métro, racines et toiles, couronne de glace, porte du château, gueule de lave, déchirure de la faille. C'est toujours la porte du monde où l'on arrive. Cadre dessiné une fois (toile en cache), durée de traversée inchangée (`TUNING.portail`). Voir : `?portail=11&montre=porte`.
 - **Ma journée** (`journee.js`, bouton du Journal) : `S.jour` et `S.hier`, de minuit à minuit (heure du téléphone). L'or compté est celui qui entre, pas ce qui reste. « Plus beau moment » : l'événement au plus gros poids (`POIDS`).
+
+## Passages sans à-coup, verrou d'écran (30/12/2026)
+
+- **Passages** : `prepareSuite` (action.js) dessine d'avance la porte, les bords et les personnages accordés au monde suivant (`devance`, lumiere.js), une petite tâche une image sur deux, dès l'avant-dernière vague d'un monde. Au changement de monde, l'image la plus longue passe de 155 à 53 ms (mesuré sur ordinateur, fenêtre 540×960).
+- **Verrou** (`verrou.js`) : bouton « Verrouiller » des réglages, ou tiroir « une main ». Lance le mode spectacle et bloque toutes les touches ; tenir le cadenas `TUNING.verrou` s pour revenir. L'économie de batterie reste active. Non gardé si on ferme le jeu. Voir : `?montre=verrou`.

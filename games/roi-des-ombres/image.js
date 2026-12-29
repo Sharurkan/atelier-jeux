@@ -9,6 +9,7 @@ import { rangVu } from './effets.js';
 import { ombreVue } from './boutons.js';
 import { signe, VERT, ROUGE } from './comparaisons.js';
 import { endormi, eco } from './commandes.js';
+import { dessineVerrou } from './verrou.js';
 import { marges } from './marges.js';
 import { mondeVu } from './action.js';
 import { txt, cadre } from './outils.js';
@@ -29,7 +30,10 @@ export function render() {
     eco.dessin = t;
   }
   image();
-  if (!endormi()) return;
+  if (endormi()) assombrit();
+  if (game.verrou) dessineVerrou(anim.t);
+}
+function assombrit() {
   ctx.globalAlpha = 0.62 * Math.min(1, (eco.t - TUNING.eco) / 1.5);
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, W, H);

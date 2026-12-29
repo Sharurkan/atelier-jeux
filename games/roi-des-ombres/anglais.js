@@ -254,6 +254,11 @@ et # de plus|and # more
 Tout ce que tu as fait depuis minuit : portails, monstres, ombres et or.|All you have done since midnight: gates, monsters, shadows and gold.
 En vert, ce qui dépasse déjà ta journée d’hier.|In green, what already beats yesterday.
 Dans le menu, ouvre le Journal puis « Ma journée » : tout ce que tu as fait aujourd’hui, comparé à hier.|In the menu, open the Journal then “My day”: all you did today, compared with yesterday.
+Verrouiller|Lock
+Verrou d’écran|Screen lock
+Une âme attend ton choix|A soul awaits your choice
+Garde le doigt sur le cadenas pour déverrouiller|Keep your finger on the padlock to unlock
+Dans les réglages, « Verrouiller » laisse le jeu tourner seul sans que les touches comptent. Garde le doigt sur le cadenas pour revenir.|In settings, “Lock” lets the game run on its own while touches do nothing. Keep your finger on the padlock to come back.
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.

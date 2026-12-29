@@ -3,7 +3,8 @@ import { tone, juice, fx2d, sfx, clamp, damp, input } from '@kit/index.js';
 import { ESP } from './donnees.js';
 import { typeDe, PIED } from './combat.js';
 import { effaceMarques, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
-import { decor, dessineDecor, SOL } from './decor.js';
+import { decor, dessineDecor, precharge, SOL } from './decor.js';
+import { devance } from './lumiere.js';
 import { assise, taille, HEROS } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { halo } from './trait.js';
@@ -21,7 +22,7 @@ import { echelle, txtBord, txt } from './outils.js';
 import { tour, look } from './scene.js';
 import { RIDEAU } from './ecrans.js';
 import { majSpectacle } from './mise-en-scene.js';
-import { arene, bataille, recits, cartes, salle_, descente, hall, journal } from './lieux.js';
+import { arene, bataille, recits, cartes, salle_, descente, hall, journal, tableaux } from './lieux.js';
 import { commencer, salue } from './accueil.js';
 
 // ---------- Logique ----------
@@ -66,6 +67,18 @@ export function presente(e) {
 
 /** Le monde affiché : celui du portail qu'on quitte, jusqu'au milieu de la traversée. */
 export const mondeVu = () => (anim.vu && (anim.saut || S.portail === anim.vu + 1) && !tour() && !R.siege && (R.phase === 'choix' || anim.scene || (anim.passe && anim.passe.t < TUNING.portail / 2)) ? M.monde(anim.vu) : M.monde());
+// Le monde d'après se prépare pendant la fin du combat : un petit travail à la fois, une image sur deux.
+const suite = { pour: null, n: 0 };
+function prepareSuite() {
+  if (tour() || R.siege || R.donjon) return;
+  const m = anim.vu && M.monde() !== mondeVu() ? M.monde() : S.portail % 5 === 0 && !S.chasse && R.vague >= M.vagues() - 2 ? M.monde(S.portail + 1) : null;
+  if (!m) return;
+  if (suite.pour !== m) { suite.pour = m; suite.n = 0; }
+  if (++suite.n % 2) return;
+  if (suite.n === 2) return preparePorte(m);
+  if (suite.n === 4) return tableaux.prepareBords(m);
+  devance(precharge(m.fond)?.lumiere);
+}
 /** Portail suivant. Si le monde change, on traverse, sans que rien n'attende. */
 export function traverse(p) {
   anim.apres = 0;
@@ -219,6 +232,7 @@ function avanceCombat(dt) {
   if (R.phase === 'marche' && !R.siege) anim.defile += dt * TUNING.courseVitesse;
   chiffres.maj(dt);
   majMarques(dt);
+  prepareSuite();
   if (anim.passe) majPasse(dt);
   anim.touche = damp(anim.touche, 0, 14, dt);
   anim.recul = damp(anim.recul, 0, 9, dt);

@@ -8,6 +8,7 @@ import { menuAttend, utile } from './suivi.js';
 import { b, boutons, lanceTech } from './boutons.js';
 import { vueS, spectacle } from './mise-en-scene.js';
 import { arene, salle_, bataille } from './lieux.js';
+import { commandesVerrou, verrouille } from './verrou.js';
 
 /** « Jeu à une main » : les boutons du haut rangés dans un tiroir, au bas de la scène, du côté du pouce. */
 export function lanceSpectacle() { game.spectacle = anim.t || 0.01; game.tiroir = false; vueS.t = 0; vueS.x = 270; vueS.k = 1; sfx.click(); }
@@ -23,7 +24,7 @@ export function tiroir() {
   l.push(['reglages', 'Réglages', ouvre('reglages')], ['stats', 'Mes stats', () => { game.tiroir = false; ouvreStats(true); sfx.click(); }]);
   if (eveilVisible()) l.push(['eveil', 'Éveil', () => { game.tiroir = false; ouvreEveil('arbre'); sfx.click(); }, utile]);
   if (M.connu()) l.push(['vite', S.reglages.vite ? `Vitesse ×${M.vite()}` : 'Vitesse ×1', bascule]);
-  l.push(['spectacle', 'Spectacle', lanceSpectacle]);
+  l.push(['spectacle', 'Spectacle', lanceSpectacle], ['verrou', 'Verrouiller', verrouille]);
   l.forEach(([id, texte, agir, point], i) => b(id, g ? 10 : W - 190, bas - 56 - i * 56, 180, 50, agir, { genre: 'contour', texte, taille: 21, point }));
 }
 export const memeEquipe = (i) => { const e = S.equipes[i]; return !!e && e.length === S.equipe.length && e.every((id) => S.equipe.includes(id)); };
@@ -43,6 +44,7 @@ export function commandes(dt) {
   const p = input.pointer;
   const reveille = endormi();
   eco.t = p.down || input.anyPressed() ? 0 : eco.t + dt;
+  if (game.verrou) return commandesVerrou(dt);
   if (reveille && !eco.t) return; // ce toucher rallume, il n'appuie sur rien
   if (R.duel && !game.ecran) {
     const x = p.pressed && boutons.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h);

@@ -100,16 +100,19 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes,
   };
   const FIN = 0.56; // étroits : ils ne cachent ni les monstres ni les chiffres
   const LUEUR = { braise: '#ff6a2a', faille: '#8f5cff', col: '#bfe8ff' };
+  const bordsDe = (monde, n, pas, f) => vue(`bords${n}-${pas}`, W, HAUT, (g) => {
+    const k = 0.45 + 0.55 * pas / 4;
+    g.save(); g.scale(FIN, 1); f(g, k, 3); g.restore();
+    g.save(); g.translate(W, 0); g.scale(-FIN, 1); f(g, k, 17); g.restore();
+  });
+  /** Dessine d'avance les bords d'un monde, pour son arrivée. */
+  const prepareBords = (monde) => { const n = MONDES.indexOf(monde); if (THEMES[monde.fond]) bordsDe(monde, n, 0, THEMES[monde.fond]); };
   /** pas : portail dans le monde, de 0 à 4. */
   function bords(monde, pas, t) {
     const n = MONDES.indexOf(monde);
     const f = THEMES[monde.fond];
     if (n < 0 || !f) return;
-    const im = vue(`bords${n}-${pas}`, W, HAUT, (g) => {
-      const k = 0.45 + 0.55 * pas / 4;
-      g.save(); g.scale(FIN, 1); f(g, k, 3); g.restore();
-      g.save(); g.translate(W, 0); g.scale(-FIN, 1); f(g, k, 17); g.restore();
-    });
+    const im = bordsDe(monde, n, pas, f);
     const c = LUEUR[monde.fond];
     if (c) for (const x of [0, W]) for (let i = 0; i < 3; i++) halo(ctx, x, 210 + i * 120, 90, c, (0.28 + 0.12 * Math.sin(t * 1.8 + i * 2 + x)) * (0.5 + pas / 8));
     ctx.drawImage(im, 0, 0, W, HAUT);
@@ -177,5 +180,5 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes,
   }
   /** L'ombre sous le doigt, celle de devant d'abord. */
   const sous = (x, y) => [...ORDRE].reverse().find(({ q: [a, b, w, h] }) => Math.abs(x - a) < w * 0.36 && y - Y < b && y - Y > b - h * 0.85)?.id ?? null;
-  return { nomTechnique, bords, fresque, sous };
+  return { nomTechnique, bords, prepareBords, fresque, sous };
 }

@@ -18,6 +18,7 @@ export const TUNING = {
   // Mises en scène. Règle : ne pas allonger les étages.
   entree: 1.5, entreeCourte: 0.8, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu
   leveToi: 2.4, // une seule fois par nouvelle ombre, et un toucher la passe
+  verrou: 1.2, verrouMot: 4, // secondes à tenir le cadenas, et durée de la consigne
   eco: 60, ecoImages: 20, // économie de batterie : après tant de secondes sans toucher, tant d'images par seconde
   portail: 1.4, // changement de monde : pendant la marche, rien n'attend
   // Grosses attaques d'un ennemi : durées avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss), recul pour leur laisser la place, son du départ
