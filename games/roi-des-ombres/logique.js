@@ -7,6 +7,7 @@ import { creerPalais } from './palais.js';
 import { creerDonjon } from './donjon.js';
 import { creerQuetes, quetesNeuves } from './quetes.js';
 import { creerGuilde, guildeNeuve, GUILDE } from './guilde.js';
+import { creerPlan } from './plan.js';
 
 export const TUNING = {
   vagues: 8, // monstres avant le boss d'un portail
@@ -68,7 +69,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, plan: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -600,6 +601,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     emet('niveaux', { k, n });
   }
   // Achat automatique : toujours la moins chère des améliorations cochées. Une part de chaque gain peut être mise de côté (S.cote).
+  let plan = null;
+  let planT = 0;
   let orVu = S.or;
   let achatT = 0;
   function achatAuto(dt) {
@@ -621,7 +624,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     orVu = S.or;
   }
 
+  plan = creerPlan({ S, M, emet });
   const A = {
+    plan,
     // Achat automatique : cocher une amélioration, choisir la part d'or mise de côté.
     regleAchat(k) { if (S.reglages.achats[k]) delete S.reglages.achats[k]; else S.reglages.achats[k] = true; },
     regleGarde(v) { S.reglages.garde = v; S.cote = S.or * v; orVu = S.or; },
@@ -852,6 +857,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       Object.assign(R, { phase: 'marche', t: 1.2, vague: 0, ennemi: null, attH: 0, impact: -1, attE: 0, charge: 0, bossOk: true, retour: 0, souffle: false, piege: null, evt: null, rouge: false, vie: M.vieMax() });
       mes.cases.fill(0);
       mes.duree = 0;
+      plan.suis();
       emet('eveil', n);
     },
     // Choix automatique d'une espèce : 'ame', 'absorbe' ou null (demander).
@@ -912,6 +918,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     if (R.duel) return duel.maj(dt);
     if (R.siege) return siege.maj(dt); // l'aventure attend
     if (!R.donjon) achatAuto(dt);
+    if ((planT -= dt) <= 0) { planT = 1; plan.suis(); } // les éclats viennent aussi des gardiens, des quêtes et de la Tour
     R.tapeT -= dt;
     if (R.choix) {
       if (R.choix.pause > 0) R.choix.pause -= dt;

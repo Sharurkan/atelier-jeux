@@ -1,6 +1,6 @@
 // La liste des boutons de chaque écran, refaite à chaque pas. Le dessin des boutons est dans panneau.js.
 import { sfx, tone, input, store } from '@kit/index.js';
-import { VOIES, ARMES, ESP, ESPECES, LIEUX, DUREES, TENUES } from './donnees.js';
+import { VOIES, ARMES, ESP, ESPECES, LIEUX, DUREES, TENUES, TALENTS } from './donnees.js';
 import { TUNING as REGLES } from './logique.js';
 import { AIDES } from './aide.js';
 import { precharge } from './decor.js';
@@ -21,7 +21,7 @@ import { salle_, cartes, journal, vitrines, tableaux, descente, hall, arene, bat
 import { verrouille } from './verrou.js';
 
 export let boutons = [];
-const aide = () => { game.aide = game.eveil ? 'eveil' : game.ecran; sfx.click(); };
+const aide = () => { game.aide = game.eveil === 'plan' ? 'plan' : game.eveil ? 'eveil' : game.ecran; sfx.click(); };
 export function b(id, x, y, w, h, agir, plus) { boutons.push({ id, x, y, w, h, agir, ...plus }); }
 
 export const lanceTech = () => { if (R.charge >= 1 && R.phase === 'combat' && !anim.cine) { anim.cine = TUNING.cine; tone({ type: 'sawtooth', freq: 200, to: 900, dur: 0.6, vol: 0.16 }); sfx.powerup(); } else emet('refus'); };
@@ -49,7 +49,23 @@ export function listeBoutons() {
     b('oui', 280, 806, 216, 64, A.eveille, { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
     return;
   }
+  if (game.eveil === 'plan') {
+    const ok = (f) => () => { f(); sfx.click(); sauver(); };
+    b('planon', 366, 26, 150, 50, ok(A.plan.active), { genre: 'plein', texte: S.plan.on ? 'Actif' : 'Arrêté', coul: S.plan.on ? '#2f8f5b' : '#4a4668', taille: 21 });
+    S.plan.l.forEach((e, i) => {
+      const y = 158 + i * 68;
+      if (i) b(`monte${i}`, 330, y + 7, 54, 46, ok(() => A.plan.monte(i)), { genre: 'lot', texte: '↑' });
+      b(`moinsp${i}`, 392, y + 7, 54, 46, ok(() => A.plan.regle(i, -1)), { genre: 'lot', texte: '−' });
+      if (e.r < TALENTS[e.id].max) b(`plusp${i}`, 454, y + 7, 54, 46, ok(() => A.plan.regle(i, 1)), { genre: 'lot', texte: '+' });
+    });
+    b('conseille', 24, 790, 492, 56, ok(A.plan.conseille), { genre: 'plein', texte: S.plan.l.length ? 'Remplacer par le plan conseillé' : 'Plan conseillé', taille: 21 });
+    b('fermer', 24, 868, 420, 60, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'fin', texte: 'Retour' });
+    b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
+    return;
+  }
   if (game.eveil) {
+    b('plan', 246, 24, 146, 46, () => { ouvreEveil('plan'); sfx.click(); }, { genre: 'contour', texte: 'Mon plan', taille: 20, vert: S.plan.on });
+    if (A.plan.prevu(game.talent) < TALENTS[game.talent].max) b('auplan', 350, 786, 152, 48, () => { const av = JSON.stringify(S.plan.l); A.plan.ajoute(game.talent); if (av !== JSON.stringify(S.plan.l)) { sfx.coin(); sauver(); } }, { genre: 'lot', texte: `Au plan : rang ${A.plan.prevu(game.talent) + 1}` });
     VOIES.forEach((v, j) => b(`voie${j}`, 20 + j * 101, 104, 96, 46, () => { game.voie = j; game.talent = v.talents[0].id; sfx.click(); }, { genre: 'voie', v, j }));
     for (const t of VOIES[game.voie].talents) { const [x, y, w] = placeTalent(t); b(t.id, x, y, w, 84, () => { game.talent = t.id; sfx.click(); }, { genre: 'talent', t }); }
     const c = M.prixTalent(game.talent);

@@ -2,7 +2,8 @@
 import { juice, clamp } from '@kit/index.js';
 import { TAU, dur, ligne, halo, rond } from './trait.js';
 import { TENUES, COUL_RANG, RANGS, ARMES } from './donnees.js';
-import { HAUT, melange } from './decor.js';
+import { HAUT, melange, visage } from './decor.js';
+import { VISAGES } from './visages.js';
 import { dessineRoi } from './roi.js';
 import { court, ARME } from './logique.js';
 import { AIDES } from './aide.js';
@@ -272,7 +273,9 @@ export function ecranReveil() {
   ctx.restore();
   txt(`ÉVEIL N° ${S.eveils}`, W / 2, 84, 21, '#8ff0ff', 'center', 800);
   txtBord('Tu renais plus fort', W / 2, 130, 46, '#ffffff');
+  txt(`Les mondes ont changé : ${VISAGES[visage()].nom}`, W / 2, 172, 21, '#ffd9a0', 'center', 800);
   cadre(150, 776, 240, 62, '#0b0814c0', '#8ff0ff', 12, 2);
+  if (game.reveil.plan) txt(game.reveil.plan > 1 ? `Ton plan : ${game.reveil.plan} talents appris` : 'Ton plan : un talent appris', W / 2, 856, 19, '#8ff0ff', 'center', 800);
   txt(`+${n} éclat${n > 1 ? 's' : ''}`, W / 2, 808, 28, '#ffffff', 'center', 900);
   if (t < 0.6) { ctx.fillStyle = `rgba(255,255,255,${1 - t / 0.6})`; ctx.fillRect(0, 0, W, H); }
   if (t > 1.2) txt('Touche pour choisir tes talents', W / 2, 888, 18, `rgba(255,255,255,${0.55 + 0.35 * Math.sin(t * 4)})`, 'center', 600);

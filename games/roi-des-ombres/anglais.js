@@ -262,6 +262,33 @@ Dans les réglages, « Verrouiller » laisse le jeu tourner seul sans que les to
 Bon moment pour l’Éveil|Right time to awaken
 Réserve d’or|Gold reserve
 Aucune|None
+Mon plan|My plan
+Actif|On
+Arrêté|Off
+Plan conseillé|Suggested plan
+Remplacer par le plan conseillé|Replace with the suggested plan
+Au plan : rang #|To plan: rank #
+Tes éclats achètent ces talents tout seuls, de haut en bas.|Your shards buy these talents by themselves, top to bottom.
+Tu as # éclat(s), tout le plan en demande #|You have # shard(s), the whole plan needs #
+Touche « Au plan » sous un talent pour l’ajouter ici.|Tap “To plan” under a talent to add it here.
+Jusqu’au rang #  ·  # éclat(s)|Up to rank #  ·  # shards
+D’abord : @|First: @
+Le plan est arrêté : touche « Arrêté » pour le lancer.|The plan is off: tap “Off” to start it.
+Plan de talents|Talent plan
+# talents appris|# talents learned
+Un talent appris|One talent learned
+Ton plan : # talents appris|Your plan: # talents learned
+Ton plan : un talent appris|Your plan: one talent learned
+Les mondes ont changé : @|The worlds have changed: @
+Lune rouge|Red moon
+Grand hiver|Great winter
+Monde brisé|Broken world
+Nuit d’étoiles|Starry night
+Mondes changés|Changed worlds
+Choisis l’ordre une fois : tes éclats achètent ces talents tout seuls, dès qu’il y en a assez.|Choose the order once: your shards buy these talents by themselves, as soon as there are enough.
+« Plan conseillé » remplit la liste pour toi. Tu peux toujours apprendre un talent à la main.|“Suggested plan” fills the list for you. You can still learn a talent by hand.
+Dans l’Éveil, « Mon plan » achète tes talents tout seul, dans l’ordre que tu as choisi.|In the Awakening, “My plan” buys your talents by itself, in the order you chose.
+Après chaque Éveil, les mondes prennent un autre visage : lune rouge, grand hiver, monde brisé, nuit d’étoiles.|After each Awakening, the worlds change: red moon, great winter, broken world, starry night.
 C’est le bon moment|Now is the right time
 C’est le bon moment pour t’éveiller|Now is the right time to awaken
 Comme tu veux|Up to you

@@ -18,7 +18,7 @@ import { annonces, haut } from './bandeau.js';
 import { panneau } from './panneau.js';
 import { boutonsDessus, ecranAide, planYeux, ecranTenue, ecranReveil, ecranConfirme, ecranHeros, ecranRecu, ecranSource, ecranStats } from './ecrans.js';
 import { ecranEquipes, ecranQuetes, ecranAchats, ecranTour, ecranExpe } from './ecrans-lieux.js';
-import { ecranEveil } from './eveil.js';
+import { ecranEveil, ecranPlan } from './eveil.js';
 import { spectacle, dessineSpectacle, dessineRideau } from './mise-en-scene.js';
 import { ecranTitre, ecranAbsence } from './accueil.js';
 import { recits, arene, salle_, tableaux, vitrines, descente, hall, cartes, journal, bataille } from './lieux.js';
@@ -111,6 +111,7 @@ function compose() {
   else if (game.absent) ecranAbsence();
   else if (game.reveil) ecranReveil();
   else if (game.eveil === 'confirme') ecranConfirme();
+  else if (game.eveil === 'plan') ecranPlan();
   else if (game.eveil) ecranEveil();
   else if (game.ecran === 'equipes') ecranEquipes();
   else if (game.ecran === 'quetes') ecranQuetes();

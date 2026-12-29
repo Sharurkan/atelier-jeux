@@ -3,7 +3,7 @@ import { dur, halo, ligne, rond } from './trait.js';
 import { mots } from './anglais.js';
 import { VOIES, TALENTS } from './donnees.js';
 import { melange } from './decor.js';
-import { ctx, W, H, anim, PAL, S, DOUX, game, M, CARTE } from './etat.js';
+import { ctx, W, H, anim, PAL, S, DOUX, game, M, A, CARTE } from './etat.js';
 import { FONTE, txt, cadre, jauge } from './outils.js';
 import { boutonsDessus } from './ecrans.js';
 import { journal } from './lieux.js';
@@ -59,6 +59,28 @@ export function ecranEveil() {
     if (!ouvert) txt(`Demande : ${TALENTS[t.avant].nom}`, 426, 768, 15, PAL.danger, 'center', 700);
     else if (S.eclats < M.prixTalent(t.id)) txt(`Il manque ${M.prixTalent(t.id) - S.eclats} éclat${M.prixTalent(t.id) - S.eclats > 1 ? 's' : ''}`, 426, 768, 15, PAL.danger, 'center', 700);
   } else txt('Complet', 426, 718, 22, t.coul, 'center', 900);
+  boutonsDessus();
+}
+/** « Mon plan » : la liste des talents à venir, dans l'ordre. */
+export function ecranPlan() {
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  halo(ctx, W / 2, 380, 420, '#1f7f9c', 0.3);
+  txt('Mon plan', 26, 50, 36, PAL.fg, 'left', 900);
+  txt('Tes éclats achètent ces talents tout seuls, de haut en bas.', 26, 96, 17, DOUX, 'left', 600);
+  const l = S.plan.l;
+  const total = l.reduce((a, e, i) => a + A.plan.prix(e, i), 0);
+  txt(l.length ? `Tu as ${S.eclats} éclat${S.eclats > 1 ? 's' : ''}, tout le plan en demande ${total}` : 'Touche « Au plan » sous un talent pour l’ajouter ici.', 26, 124, 17, '#8ff0ff', 'left', 700);
+  l.forEach((e, i) => {
+    const t = TALENTS[e.id];
+    const y = 158 + i * 68;
+    cadre(24, y, 492, 60, CARTE, i || !S.plan.on ? `${t.coul}80` : t.coul, 10, i || !S.plan.on ? 1.6 : 2.8);
+    txt(String(i + 1), 48, y + 31, 22, t.coul, 'center', 900);
+    txt(t.nom, 72, y + 21, 20, '#ffffff', 'left', 900, 250);
+    const attend = !i && A.plan.prochain() !== e.id;
+    txt(attend ? `D’abord : ${TALENTS[A.plan.prochain()].nom}` : `Jusqu’au rang ${e.r}  ·  ${A.plan.prix(e, i)} éclat${A.plan.prix(e, i) > 1 ? 's' : ''}`, 72, y + 44, 15, DOUX, 'left', 700, 250);
+  });
+  if (l.length && l.length < A.plan.MAX && !S.plan.on) txt('Le plan est arrêté : touche « Arrêté » pour le lancer.', W / 2, 158 + l.length * 68 + 26, 17, PAL.secondary, 'center', 700);
   boutonsDessus();
 }
 /** Case d'un talent : [x, y, largeur]. Celui sans limite est plus large, tout en bas. */

@@ -291,6 +291,8 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 | `journee.js` | « Ma journée » : compte du jour et d'hier |
 | `verrou.js` | verrou d'écran : seul le cadenas répond |
 | `moment.js` | conseil : le bon moment pour l'Éveil |
+| `visages.js` | le visage des mondes après chaque Éveil |
+| `plan.js` | plan de talents, acheté tout seul |
 | `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
 
 Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importent en rond), sauf dans `main.js`, chargé en dernier. Vérifier un rangement : `.snaps/passe/ref.mjs <dossier>` avant et après, puis `.snaps/passe/ecart.mjs`.
@@ -328,3 +330,8 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 - **Yeux** (`regard`, roi.js) : à partir d'un quart de jauge de Technique, le regard s'allume ; jauge pleine, une flamme flotte derrière. Seulement en combat (`charge` passé par scene.js). Voir : `?charge=1&tenue=2`.
 - **Bon moment** (`moment.js`, `S.vie`) : compare les éclats par minute des prochains portails à la moyenne de cette vie. Moins de 0,85 : oui. De 0,85 à 1,2 : comme tu veux. Au-delà : pousse encore. Trois défaites au même portail : oui. Une ancienne partie n'a pas l'heure de début : elle est estimée.
 - **Réserve** (`S.reglages.reserve`) : les achats automatiques laissent le plus grand des deux montants, réserve ou part du marchand. Remise à zéro à l'Éveil, sinon la vie suivante n'achèterait plus rien.
+
+## Mondes après l'Éveil, plan de talents (30/12/2026)
+
+- **Visages** (`visages.js`) : le vrai monde à la première vie, puis lune rouge, grand hiver, monde brisé, nuit d'étoiles, à tour de rôle. Les images du décor sont repeintes une fois au chargement, pièce par pièce (`habille`), un monde à l'avance ; la lumière des personnages suit. La Tour ne change pas. Voir : `?eveils=2&portail=12`.
+- **Plan** (`plan.js`, `S.plan`) : neuf lignes au plus, suivies strictement dans l'ordre ; un talent fermé fait d'abord acheter celui d'avant. Acheté à l'Éveil puis chaque seconde de combat. Arrêté par défaut. Voir : `?montre=plan&plan=on&eclats=30`.

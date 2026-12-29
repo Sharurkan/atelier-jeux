@@ -350,6 +350,11 @@ export const EMET = {
   refus() { tone({ type: 'square', freq: 160, to: 110, dur: 0.09, vol: 0.12 }); },
   technique() { anim.nomTech = 0.0001; },
   eveilPret() { systeme('L’Éveil', 'NOUVEAU POUVOIR DÉBLOQUÉ', PAL.secondary, 2.8); sfx.powerup(); },
+  plan(n) {
+    systeme('Plan de talents', n > 1 ? `${n} talents appris` : 'Un talent appris', '#8ff0ff');
+    tone({ type: 'triangle', freq: 330, to: 990, dur: 0.35, vol: 0.14 });
+    game.planFait = n;
+  },
   talent(id) {
     sfx.powerup();
     tone({ type: 'triangle', freq: 330, to: 990, dur: 0.35, vol: 0.14 });
@@ -364,7 +369,8 @@ export const EMET = {
   },
   eveil(n) {
     game.eveil = null;
-    game.reveil = { n, t: 0 };
+    game.reveil = { n, t: 0, plan: game.planFait ?? 0 };
+    game.planFait = 0;
     game.arme = S.arme;
     game.onglet = 0;
     fenetres.length = 0;

@@ -5,7 +5,7 @@ import { FORMES_OMBRE } from './formes.js';
 import { titre } from './logique.js';
 import { PLACES } from './places.js';
 import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './combat.js';
-import { SOL, HAUT, precharge, decor, dessineDecor, dessineAvant, melange } from './decor.js';
+import { SOL, HAUT, precharge, suitEveils, decor, dessineDecor, dessineAvant, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { ESP, COUL_RANG } from './donnees.js';
 import { flaque, TRAINEES, dessineMarques, entree, entreeFond, entreeDevant, dessineMort } from './theatre.js';
@@ -19,6 +19,8 @@ import { absente, mondeVu, dessinePasse, groupe, dessineScene } from './action.j
 import { vue, echelle } from './outils.js';
 import { doux } from './mise-en-scene.js';
 import { bataille } from './lieux.js';
+
+suitEveils(() => S.eveils);
 
 // ---------- Dessin : scène ----------
 function dessineTranche(s) {
@@ -220,7 +222,7 @@ export function scene() {
   const lieu = salle || decor(vuM, LOOK);
   precharge(M.monde((anim.passe?.de ?? (vuM === M.monde() ? S.portail : anim.vu)) + 5).fond); // le monde suivant, pour qu'il soit prêt à temps
   eclaire(tour() && !salle ? null : lieu.lumiere ?? null);
-  dessineDecor(ctx, lieu, anim.defile);
+  dessineDecor(ctx, lieu, anim.defile, anim.t);
   if (salle) for (let x = ((135 - anim.defile * 0.32) % 270 + 270) % 270 - 270; x < W + 90; x += 270) halo(ctx, x, 214, 74 + 5 * Math.sin(anim.t * 9 + Math.floor(x / 270)), '#ffa53d', 0.55); // les vasques vacillent
   else if (tour()) salleTour();
   const temps = vuM === M.monde() ? M.meteo()?.k : null;

@@ -1,6 +1,7 @@
 // Décors de combat : un ciel fixe et trois plans qui défilent, dessinés une seule fois par monde.
 import { createRng } from '@kit/index.js';
 import { dur, halo, TAU } from './trait.js';
+import { habille, visageDe, cielVivant } from './visages.js';
 
 const URLS = import.meta.glob('./assets/decors/*.webp', { eager: true, query: '?url', import: 'default' });
 // Décors sculptés (outils/decors) : place de chaque plan [haut, hauteur], et lumière donnée aux personnages.
@@ -15,15 +16,23 @@ const FONDS = {
 };
 const PIECES = ['ciel', '0', '1', '2', 'sol', 'avant'];
 const charges = new Map();
+let eveils = () => 0;
+/** Le décor suit le nombre d'Éveils : chaque nouvelle vie montre les mondes sous un autre visage. */
+export const suitEveils = (f) => { eveils = f; };
+export const visage = () => visageDe(eveils());
+const cleDe = (nom) => (nom === 'tour' ? nom : `${nom}|${visage()}`);
 /** Charge un décor sculpté. Rend null tant qu'il n'est pas prêt : l'ancien dessin sert en attendant. */
 export function precharge(nom) {
   if (!FONDS[nom]) return null;
-  let f = charges.get(nom);
+  const cle = cleDe(nom);
+  let f = charges.get(cle);
   if (!f) {
     f = { pret: false, ...FONDS[nom] };
-    charges.set(nom, f);
+    charges.set(cle, f);
+    const n = nom === 'tour' ? 0 : visage();
+    f.visage = n;
     if (charges.size > 3) charges.delete(charges.keys().next().value); // trois mondes en mémoire au plus
-    f.fini = Promise.all(PIECES.map(async (p) => { const i = new Image(); i.src = URLS[`./assets/decors/${nom}-${p}.webp`]; await i.decode(); f[p] = i; })).then(() => { f.pret = true; }, () => {});
+    f.fini = Promise.all(PIECES.map(async (p) => { const i = new Image(); i.src = URLS[`./assets/decors/${nom}-${p}.webp`]; await i.decode(); f[p] = i; })).then(() => n && habille(f, n, nom.length, melange)).then(() => { f.pret = true; }, () => {});
   }
   return f.pret ? f : null;
 }
@@ -139,7 +148,7 @@ function plan(g, genre, n, coul, clair, lueur, r) {
 
 const cache = new Map();
 /** Attend le décor d'un monde, pour ne jamais commencer sur l'ancien dessin. */
-export const decorPret = (nom) => { precharge(nom); return charges.get(nom)?.fini; };
+export const decorPret = (nom) => { precharge(nom); return charges.get(cleDe(nom))?.fini; };
 
 export function decor(monde, look) {
   const fond = monde.fond && precharge(monde.fond);
@@ -219,9 +228,11 @@ export function decor(monde, look) {
   return res;
 }
 
-export function dessineDecor(c, d, x) {
+/** t : le temps, pour ce qui bouge dans le ciel ; sans lui, une image fixe. */
+export function dessineDecor(c, d, x, t) {
   c.drawImage(d.ciel, 0, 0, LARG, HAUT);
   if (d.pret) {
+    if (d.visage && t !== undefined) cielVivant(c, d.visage, t, x);
     for (let i = 0; i < 3; i++) bande(c, d[i], x * (0.12 + i * 0.2), d.plans[i][0], d.plans[i][1], 1080);
     // le lointain s'efface derrière les combattants
     c.globalAlpha = d.lumiere.voile[1];

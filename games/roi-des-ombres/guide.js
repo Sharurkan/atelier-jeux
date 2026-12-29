@@ -17,6 +17,8 @@ export const LEXIQUE = [
   ['Trône', 'Une fois posé au palais, il grandit avec tes Éveils : au 1er, au 3e, au 6e et au 10e.', 'palais eveil roi ailes'],
   ['Bon moment pour l’Éveil', 'Avant de t’éveiller, le jeu te dit s’il vaut mieux le faire maintenant ou pousser encore, et pourquoi.', 'quand eveil recommencer conseil prestige'],
   ['Réserve d’or', 'Dans Automatique, « Réserve » garde une somme que les achats automatiques ne touchent jamais.', 'economiser cote achat automatique garder'],
+  ['Plan de talents', 'Dans l’Éveil, « Mon plan » achète tes talents tout seul, dans l’ordre que tu as choisi.', 'automatique eclats ordre liste'],
+  ['Mondes changés', 'Après chaque Éveil, les mondes prennent un autre visage : lune rouge, grand hiver, monde brisé, nuit d’étoiles.', 'decor neige lune etoiles eveil'],
   ['Verrou d’écran', 'Dans les réglages, « Verrouiller » laisse le jeu tourner seul sans que les touches comptent. Garde le doigt sur le cadenas pour revenir.', 'bloquer poche cadenas verrouiller toucher'],
   ['Ma journée', 'Dans le menu, ouvre le Journal puis « Ma journée » : tout ce que tu as fait aujourd’hui, comparé à hier.', 'bilan resume jour hier statistiques temps'],
   ['Ombre manquante', 'Dans l’album ou la fresque, touche une ombre qu’il te manque : le jeu te dit où elle vit et peut t’y emmener.', 'trouver chercher chasse capturer album fresque'],
