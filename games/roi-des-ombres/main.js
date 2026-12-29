@@ -15,7 +15,7 @@ import { PLACES } from './places.js';
 import { eclaire } from './lumiere.js';
 import { PIED, typeDe, deLoin, solY, solK, mouvement, ombreSol, effet, dissipe } from './combat.js';
 import { devant } from './attaques.js';
-import { ENTREES, entree, entreeFond, entreeDevant, photographie, dureeMort, dessineMort } from './theatre.js';
+import { ENTREES, entree, entreeFond, entreeDevant, photographie, dureeMort, dessineMort, portail, flaque, brasOmbre, marque, majMarques, effaceMarques, dessineMarques, TRAINEES } from './theatre.js';
 import { decor, dessineDecor, dessineAvant, precharge, decorPret, SOL, HAUT, melange } from './decor.js';
 import { creeChiffres } from './chiffres.js';
 import { halo, rond, ligne, dur, flammes, TAU } from './trait.js';
@@ -32,7 +32,10 @@ import { meteoFond, meteoDevant, eclair } from './meteo.js';
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 const TUNING = {
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
-  entree: 1.5, // l'arrivée d'un gardien, en secondes : les règles attendent
+  // Mises en scène. Règle : ne pas allonger les étages.
+  entree: 1.5, entreeCourte: 0.8, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu
+  leveToi: 2.4, // une seule fois par nouvelle ombre, et un toucher la passe
+  portail: 1.4, // changement de monde : pendant la marche, rien n'attend
   // Grosses attaques d'un ennemi : durées avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss), recul pour leur laisser la place, son du départ
   attaques: {
     souffle: { elan: 0.62, retour: 0.85, place: 92, son: [1500, 130, 0.95, 105, 48] },
@@ -70,7 +73,7 @@ input.bindPointer(view.canvas, view.toLocal);
 
 // ---------- Partie ----------
 const anim = {
-  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, recul: 0,
+  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, introD: 1, scene: null, passe: null, apres: 0, vu: 0, recul: 0,
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
   or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, eclair: 0, nEclair: 0,
 };
@@ -107,6 +110,7 @@ const hautE = () => (R.ennemi && echelleVraie(R.ennemi.id) ? taille(R.ennemi.id)
 const ey = () => SOL - Math.max(48, Math.min(165, hautE() * 0.48));
 const chiffres = creeChiffres(ctx, (b) => { b.k = 1 / cam(); b.g = W / 2 - (W / 2 - 8) * b.k; b.d = W / 2 + (W / 2 - 8) * b.k; b.h = PIED + (190 - PIED) * b.k; b.b = PIED + (496 - PIED) * b.k; });
 const texte = chiffres.ajoute;
+const solX = (x) => x + anim.defile / cam(); // du combat vers le sol, qui défile
 const coulArme = () => ARME[S.arme].lueur ?? '#ffffff';
 
 function tranche(x, y, coul, angle, taille, dur0 = 0.26) {
@@ -121,6 +125,7 @@ function poussiere(x, n, coul) {
   fx2d.burst({ x, y: PIED + 2, count: n, colors: [coul, '#8a80aa'], speed: [40, 190], angle: -Math.PI / 2, spread: 2.7, gravity: 60, size: [3, 8], life: [0.25, 0.6], drag: 4, shape: 'circle' });
 }
 function impactOmbre(type, x, y, coul, crit) {
+  marque(type, solX(ex() - 20), coul, 74);
   const n = crit ? 1.5 : 1;
   if (type === 'bond') for (let i = -1; i < 2; i++) tranche(x + i * 13, y + i * 6, coul, 0.75, 0.5 * n, 0.24);
   else if (type === 'charge') { tranche(x, y, coul, -0.35, 1.05 * n); poussiere(ex() - 40, 6, coul); } else if (type === 'seisme') {
@@ -199,13 +204,16 @@ const EMET = {
     anim.blesse = 1;
     const gros = R.ennemi && TUNING.attaques[typeDe(ESP[R.ennemi.id])];
     juice.shake(TUNING.secousse.blesse * (gros ? (R.ennemi.boss ? 3 : 1.8) : 1));
+    if (R.ennemi) { const f = ESP[R.ennemi.id]; marque(typeDe(f), solX(TUNING.herosX + 10), f.feu ?? f.oeil, R.ennemi.boss ? 105 : 72); }
     if (gros) tone({ noise: true, freq: 700, to: 70, dur: 0.28, vol: R.ennemi.boss ? 0.16 : 0.09 });
     fx2d.burst({ x: TUNING.herosX + 14, y: SOL - 110, count: 6, colors: [PAL.danger, '#ffffff'], speed: [60, 200] });
   },
   apparait(e) {
     if (game.piegeTest && e.boss) { e.max *= 1e6; e.vie = e.max * 0.58; e.pt = 99; }
     const corps = ESP[e.id].corps;
-    anim.intro = e.boss && ENTREES[corps] ? TUNING.entree : 0; // un gardien soigne son arrivée
+    const connu = S.ombres[e.id] || S.portail < S.meilleur || S.portail > 30;
+    anim.introD = connu ? TUNING.entreeCourte : TUNING.entree;
+    anim.intro = e.boss && ENTREES[corps] ? anim.introD : 0; // un gardien soigne son arrivée
     anim.entree = anim.intro > 0 ? 0 : 1;
     anim.vieE = 1;
     anim.recul = 0;
@@ -213,6 +221,7 @@ const EMET = {
     if (anim.intro <= 0) presente(e);
   },
   mort({ e, or }) {
+    if ((e.boss || e.elite) && !e.special) anim.vu = S.portail; // le décor reste jusqu'à la traversée
     const f = ESP[e.id];
     anim.mort = { id: e.id, t: 0, chef: e.boss || e.elite, k: echelle(e), d: dureeMort(f.corps, e.boss || e.elite) };
     photographie(f.corps, f.feu ?? f.oeil, (c) => dessineMonstre(c, f, { t: 0.5, a: 0, pose: 0, flash: 0.3, echelle: anim.mort.k }));
@@ -236,12 +245,15 @@ const EMET = {
     fx2d.burst({ x: TUNING.herosX, y: SOL - 60, count: 34, colors: [PAL.accent, '#ffffff'], speed: [80, 330], angle: -Math.PI / 2, spread: 1.4, life: [0.5, 1.1] });
   },
   portail(p) {
+    sauver();
+    if (anim.scene) anim.apres = p; else traverse(p);
+  },
+  arrive(p) {
     const m = M.malediction();
     if (m && p % 30 === 1) { annonce(m.nom, `CAUCHEMAR ${M.cycle()}`, m.coul, 3); juice.flash('#ff1f45', 0.4, 0.8); juice.shake(0.7); tone({ type: 'sawtooth', freq: 120, to: 36, dur: 1.4, vol: 0.26 }); } else annonce(`Portail ${p}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8);
     const ciel = M.meteo();
     if (ciel && !(m && p % 30 === 1)) { annonce(ciel.nom, `PORTAIL ${p}  ·  ${ciel.aide.toUpperCase()}`, ciel.coul, 2.8); tone({ type: 'sine', freq: 180, to: 320, dur: 0.9, vol: 0.14 }); }
     if (M.siegeOuvert() && p % 10 === 1) annonce('Siège en vue !', 'TOUTE TON ARMÉE EST ATTENDUE', PAL.secondary, 2.8);
-    sauver();
   },
   arme({ id, mieux }) { game.arme = id; game.bandeau = { id, mieux, t: 0 }; sfx.powerup(); },
   etoile(id) { texte(270, 165, `${ARME[id].nom} : +1 étoile`, { color: COUL_RANG[ARME[id].rang], size: 22, life: 1.6 }); sfx.coin(); },
@@ -282,15 +294,9 @@ const EMET = {
     sfx.powerup();
   },
   leve({ id, corrompu }) {
-    anim.leve = { id, t: 0 };
+    anim.scene = { id, corrompu, t: 0 };
     anim.mort = null;
     game.ombre = id;
-    juice.shake(0.8);
-    juice.flash('#7a3dff', 0.4, 0.6);
-    annonce(ESP[id].nom, corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', corrompu ? '#ff5a6e' : '#c59aff', 2.2);
-    fx2d.burst({ x: ex(), y: SOL - 30, count: 80, colors: ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.4], size: [2, 7] });
-    sfx.powerup();
-    tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.22 });
   },
   rate(n) {
     juice.shake(0.4);
@@ -395,7 +401,8 @@ const EMET = {
     game.reveil = { n, t: 0 };
     game.arme = S.arme;
     game.onglet = 0;
-    game.bandeau = game.annonce = anim.mort = anim.leve = null;
+    game.bandeau = game.annonce = anim.mort = anim.leve = anim.scene = anim.passe = null;
+    anim.apres = anim.vu = 0;
     anim.or = S.or;
     couvre();
     sfx.explode();
@@ -695,6 +702,7 @@ function commandes(dt) {
     else arene.gestes(false);
     return;
   }
+  if (anim.scene && !game.ecran && ((p.pressed && p.y < HAUT) || input.pressed('action'))) { anim.scene.t = Math.max(anim.scene.t, TUNING.leveToi - 0.02); return; }
   if (p.pressed) {
     game.clavier = false;
     const x = boutons.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h);
@@ -779,6 +787,106 @@ function presente(e) {
   }
 }
 
+/** Le monde affiché : celui du portail qu'on quitte, jusqu'au milieu de la traversée. */
+const mondeVu = () => (anim.vu && S.portail === anim.vu + 1 && !tour() && !R.siege && (R.phase === 'choix' || anim.scene || (anim.passe && anim.passe.t < TUNING.portail / 2)) ? M.monde(anim.vu) : M.monde());
+/** Portail suivant. Si le monde change, on traverse, sans que rien n'attende. */
+function traverse(p) {
+  anim.apres = 0;
+  if (tour() || R.siege || R.donjon || !anim.vu || p !== anim.vu + 1 || M.monde(anim.vu) === M.monde(p)) { anim.vu = 0; EMET.arrive(p); return; }
+  anim.passe = { t: 0, p, de: anim.vu };
+  tone({ type: 'sine', freq: 140, to: 520, dur: 0.7, vol: 0.16 });
+}
+function majPasse(dt) {
+  const a = anim.passe;
+  const avant = a.t;
+  a.t += dt;
+  const mi = TUNING.portail / 2;
+  if (avant < mi && a.t >= mi) {
+    effaceMarques();
+    juice.flash(M.monde().lueur, 0.45, 0.35);
+    tone({ noise: true, freq: 2600, to: 300, dur: 0.4, vol: 0.16 });
+    EMET.arrive(a.p);
+  }
+  if (a.t >= TUNING.portail || R.siege || tour()) { if (a.t < mi) EMET.arrive(a.p); anim.passe = null; anim.vu = 0; }
+}
+const passeX = () => { const q = anim.passe.t / TUNING.portail; return q < 0.5 ? 480 : 60 - 620 * ((q - 0.5) / 0.5) ** 2; };
+function dessinePasse() {
+  const q = anim.passe.t / TUNING.portail;
+  const autre = decor(q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de), LOOK);
+  portail(ctx, passeX(), q < 0.5 ? Math.min(1, q / 0.2) : 1 - Math.max(0, (q - 0.8) / 0.2), (q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de)).lueur, anim.t, (c) => {
+    c.translate(W / 2, PIED); c.scale(1 / cam(), 1 / cam()); c.translate(-W / 2, -PIED);
+    dessineDecor(c, autre, anim.defile);
+  });
+}
+/** Pendant la traversée, le groupe s'enfonce dans le portail puis en ressort. Finir par ctx.restore(). */
+function groupe() {
+  ctx.save();
+  if (!anim.passe) return;
+  const q = anim.passe.t / TUNING.portail;
+  ctx.beginPath();
+  if (q < 0.5) { ctx.rect(-2000, -1000, 2000 + passeX(), 3000); ctx.clip(); ctx.translate(820 * (q / 0.5) ** 2, 0); } else { ctx.rect(passeX(), -1000, 3000, 3000); ctx.clip(); ctx.translate(-420 * (1 - (q - 0.5) / 0.5) ** 2, 0); }
+}
+
+/** « Lève-toi » : la nouvelle ombre sort du sol et s'incline. Les règles attendent, un toucher passe la scène. */
+function majScene(dt) {
+  const a = anim.scene;
+  const avant = a.t;
+  a.t += dt;
+  const passe = (q) => avant < q * TUNING.leveToi && a.t >= q * TUNING.leveToi;
+  if (passe(0.16)) { juice.shake(0.6); tone({ type: 'sawtooth', freq: 52, to: 44, dur: 1.2, vol: 0.26 }); tone({ noise: true, freq: 300, to: 60, dur: 0.8, vol: 0.16 }); }
+  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.2 }); }
+  chiffres.maj(dt);
+  if (a.t >= TUNING.leveToi) { anim.scene = null; if (anim.apres) traverse(anim.apres); }
+}
+function dessineScene() {
+  const a = anim.scene;
+  const q = a.t / TUNING.leveToi;
+  const fin = clamp((q - 0.88) / 0.12, 0, 1);
+  const coul = a.corrompu ? '#ff3a5a' : '#8a4dff';
+  ctx.globalAlpha = 0.8 * Math.min(1, q / 0.12) * (1 - fin); // tout s'assombrit, sauf eux
+  ctx.fillStyle = '#05020e';
+  ctx.fillRect(-W, -W, W * 3, W * 3);
+  ctx.globalAlpha = 1;
+  const x = ex() - 10;
+  const l = Math.max(70, assise(a.id) * echelle({ id: a.id }) * (ESP[a.id].boss ? 1.5 : 1) * 1.25);
+  flaque(ctx, x, PIED + 4, l * clamp((q - 0.1) / 0.18, 0, 1) * (1 - fin), coul, anim.t);
+  brasOmbre(ctx, x, PIED, l, (q - 0.18) / 0.4, coul, anim.t);
+  const sort = clamp((q - 0.34) / 0.26, 0, 1);
+  if (sort > 0) {
+    const s = 1 - (1 - sort) ** 2;
+    const genou = clamp((q - 0.64) / 0.12, 0, 1) ** 0.7 * (1 - fin);
+    const haut = taille(a.id) * HEROS * 1.1;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-W, -W, W * 3, W + PIED + 6); ctx.clip();
+    ctx.translate(x, PIED + 2 + (1 - s + fin) * haut);
+    ctx.rotate(-0.13 * genou); // il s'incline devant son roi
+    ctx.scale(1, 1 - 0.13 * genou);
+    dessineMonstre(ctx, ESP[a.id], { t: anim.t, a: 0, ombre: true, forme: a.corrompu ? 3 : look(a.id), echelle: echelle({ id: a.id }) });
+    ctx.restore();
+    if (!fin) halo(ctx, x, PIED - haut * 0.55, haut * 0.7, coul, 0.35 * (1 - s) + 0.2);
+  }
+  const cri = clamp((q - 0.14) / 0.2, 0, 1); // l'ordre part de sa main
+  if (cri > 0 && cri < 1) for (let i = 0; i < 2; i++) { ctx.globalAlpha = 1 - cri; ctx.strokeStyle = i ? '#ffffff' : coul; ctx.lineWidth = i ? 3 : 9; ctx.beginPath(); ctx.arc(TUNING.herosX + 70, PIED - 190, 20 + cri * 260, -0.7, 0.9); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+function texteScene() {
+  const a = anim.scene;
+  const q = a.t / TUNING.leveToi;
+  const fin = clamp((q - 0.88) / 0.12, 0, 1);
+  const e = clamp((q - 0.12) / 0.06, 0, 1);
+  if (e <= 0) return;
+  const nom = q > 0.6;
+  ctx.save();
+  ctx.globalAlpha = e * (1 - fin);
+  ctx.translate(W / 2, 150);
+  const k = 1 + 0.7 * (1 - e) ** 2;
+  ctx.scale(k, k);
+  halo(ctx, 0, 0, 230, a.corrompu ? '#ff3a5a' : '#7a3dff', 0.7, 60);
+  txtBord('LÈVE-TOI', 0, 0, 62, '#ffffff');
+  ctx.restore();
+  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? '#ff8a96' : '#d9bcff'); txt(a.corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
+}
+
 function majMort(dt) {
   if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > anim.mort.d) anim.mort = null; }
 }
@@ -788,12 +896,13 @@ function majEntree(dt) {
   const e = R.ennemi;
   if (!e) { anim.intro = 0; return; }
   const { choc, son } = ENTREES[ESP[e.id].corps];
-  const avant = 1 - anim.intro / TUNING.entree;
+  const avant = 1 - anim.intro / anim.introD;
   anim.intro = Math.max(0, anim.intro - dt);
-  const q = 1 - anim.intro / TUNING.entree;
+  const q = 1 - anim.intro / anim.introD;
   if (avant < choc && q >= choc) {
+    if (ESP[e.id].corps === 'dragon') marque('seisme', solX(ex()), '#ff9a5a', 170);
     presente(e);
-    game.annonce.d = anim.intro + 0.3; game.annonce.y = 134; // au-dessus de sa tête, à la place de sa barre de vie
+    game.annonce.d = Math.max(1.1, anim.intro + 0.3); game.annonce.y = 134; // au-dessus de sa tête, à la place de sa barre de vie
     const [f1, f2, d, g1, g2] = son;
     juice.shake(1);
     tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.24 });
@@ -810,6 +919,7 @@ function avanceCombat(dt) {
     return;
   }
   if (R.duel) { arene.maj(dt); partie.maj(dt); return; }
+  if (anim.scene) { majScene(dt); return; }
   if (anim.intro > 0 && !R.siege) {
     majEntree(dt);
     if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
@@ -828,6 +938,8 @@ function avanceCombat(dt) {
   if (!R.siege) majAttaques(dt);
   if (R.phase === 'marche' && !R.siege) anim.defile += dt * TUNING.courseVitesse;
   chiffres.maj(dt);
+  majMarques(dt);
+  if (anim.passe) majPasse(dt);
   anim.touche = damp(anim.touche, 0, 14, dt);
   anim.recul = damp(anim.recul, 0, 9, dt);
   anim.blesse = damp(anim.blesse, 0, 8, dt);
@@ -1019,6 +1131,13 @@ function placer() {
   rangs.length = 0;
   for (let i = 0; i < S.equipe.length; i++) { let j = rangs.length; while (j > 0 && places[rangs[j - 1]].z < places[i].z) { rangs[j] = rangs[j - 1]; j--; } rangs[j] = i; }
 }
+function dessineMonstreOmbre(e, i, px, y, kk, v, court, u) {
+  ctx.translate(px, y);
+  ctx.scale(-kk * v.sx, kk * v.sy);
+  ctx.rotate(-v.rot);
+  ctx.translate(-milieu(e.id), 0);
+  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
+}
 function dessineOmbre(i) {
   const e = ESP[S.equipe[i]];
   const { x, y, k, z } = places[i];
@@ -1036,17 +1155,32 @@ function dessineOmbre(i) {
   const court = R.phase === 'marche';
   const pas = R.phase === 'marche' && !enFilm(e.id) ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * 7 : 0;
   const h = v.h * (e.boss ? 1.25 : 1) + pas;
+  if (anim.scene?.id === e.id) return; // elle est en train de naître
+  const q = anim.intro > 0 && !R.donjon ? 1 - anim.intro / anim.introD : 1; // devant un gardien, elles sortent une à une de l'ombre du héros
+  const s0 = clamp((q - 0.22 - Math.max(0, rangs.indexOf(i)) * 0.07) / 0.3, 0, 1);
+  const s = q < 0.12 ? 1 - q / 0.12 : s0;
+  if (s < 1) {
+    const va = q < 0.12 ? 1 : clamp((q - 0.12) / 0.14, 0, 1);
+    const fx = TUNING.herosX + (x - TUNING.herosX) * va;
+    const large = assise(e.id) * k * (e.boss ? 1.5 : 1);
+    flaque(ctx, fx, PIED + (SOL + y - PIED) * va + 3, large * (0.5 + 0.6 * va) * Math.min(1, (1 - s) * 5), AURA[look(e.id)], anim.t);
+    if (s <= 0) return;
+    const haut = hautO(i) * 1.25 + 20;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-W * 2, -W * 2, W * 6, W * 2 + py + 5); ctx.clip();
+    ctx.translate(0, haut * (1 - s) ** 1.6);
+    dessineMonstreOmbre(e, i, px, py, kk, v, court, u);
+    ctx.restore();
+    halo(ctx, px, py - haut * 0.4 * s, haut * 0.5, AURA[look(e.id)], (1 - s) * 0.9);
+    return;
+  }
   ctx.save();
   if (R.phase === 'combat' && absente(i)) ctx.globalAlpha = 0.45;
   if (pris) halo(ctx, x, SOL + y - hautO(i) * 0.45, 90 + hautO(i) * 0.4, R.piege.k === 'vol' ? '#ff2a4a' : '#ffffff', 0.9);
   ombreSol(ctx, px, py + 2, assise(e.id) * kk * (e.boss ? 1 : 1.05), v.alpha, h);
   ctx.save();
   ctx.globalAlpha *= v.alpha;
-  ctx.translate(px, py - h);
-  ctx.scale(-kk * v.sx, kk * v.sy);
-  ctx.rotate(-v.rot);
-  ctx.translate(-milieu(e.id), 0);
-  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
+  dessineMonstreOmbre(e, i, px, py - h, kk, v, court, u);
   ctx.restore();
   if (u !== null) {
     const [tx, ty] = gueule(e.id, u);
@@ -1125,6 +1259,8 @@ function salleTour() {
     ctx.fillStyle = '#120c26'; ctx.fillRect(x + 24, 254, 16, 30);
   }
 }
+const semence = { type: null, coul: '#ffffff' };
+const armeVue = () => { semence.type = TRAINEES[S.arme] ?? null; semence.coul = coulArme(); return semence; };
 function scene() {
   const o = juice.offset;
   ctx.save();
@@ -1136,17 +1272,18 @@ function scene() {
   ctx.scale(1.03, 1.03);
   ctx.translate(-W / 2, -SOL);
   const salle = tour() && precharge('tour');
-  const lieu = salle || decor(M.monde(), LOOK);
-  precharge(M.monde(S.portail + 5).fond); // le monde suivant, pour qu'il soit prêt à temps
+  const vuM = mondeVu();
+  const lieu = salle || decor(vuM, LOOK);
+  precharge(M.monde((anim.passe?.de ?? (vuM === M.monde() ? S.portail : anim.vu)) + 5).fond); // le monde suivant, pour qu'il soit prêt à temps
   eclaire(tour() && !salle ? null : lieu.lumiere ?? null);
   dessineDecor(ctx, lieu, anim.defile);
   if (salle) for (let x = ((135 - anim.defile * 0.32) % 270 + 270) % 270 - 270; x < W + 90; x += 270) halo(ctx, x, 214, 74 + 5 * Math.sin(anim.t * 9 + Math.floor(x / 270)), '#ffa53d', 0.55); // les vasques vacillent
   else if (tour()) salleTour();
-  const temps = M.meteo()?.k;
+  const temps = vuM === M.monde() ? M.meteo()?.k : null;
   if (temps) meteoFond(ctx, temps, anim.t, anim.defile);
   if (M.malediction()?.k === 'sang') { ctx.fillStyle = '#ff102838'; ctx.fillRect(-20, -20, W + 40, HAUT + 40); }
   // Poussières de magie
-  const lu = M.monde().lueur;
+  const lu = vuM.lueur;
   for (let i = 0; i < 16; i++) {
     const k = (anim.t * 0.07 * (1 + (i % 3) * 0.4) + i * 0.137) % 1;
     halo(ctx, (((i * 97 - anim.defile * 0.8 + Math.sin(anim.t + i) * 14) % W) + W) % W, SOL + 10 - k * 380, 5 + (i % 4) * 2, lu, Math.sin(k * Math.PI) * 0.8);
@@ -1160,14 +1297,20 @@ function scene() {
   const mort = anim.mort;
   const camera = () => { ctx.save(); ctx.translate(W / 2, PIED); ctx.scale(cam(), cam()); ctx.translate(-W / 2, -PIED); };
   camera();
+  dessineMarques(ctx, anim.defile / cam(), anim.t);
+  if (anim.passe) dessinePasse();
   // Ombres du joueur
   placer();
+  groupe();
   for (const i of rangs) if (places[i].z > 0.9) dessineOmbre(i);
+  ctx.restore();
   // brume : le fond s'éloigne
   ctx.globalAlpha = lieu.lumiere ? 0.16 : 0.34;
-  ctx.drawImage(vue(`brume${M.monde().nom}`, W + 40, 190, (g) => { const c = melange(M.monde().ciel[1], '#0b0814', 0.35); const d = g.createLinearGradient(0, 0, 0, 190); d.addColorStop(0, `${c}00`); d.addColorStop(0.62, c); d.addColorStop(1, `${c}00`); g.fillStyle = d; g.fillRect(0, 0, W + 40, 190); }), -130, SOL - 200, W + 260, 220);
+  ctx.drawImage(vue(`brume${vuM.nom}`, W + 40, 190, (g) => { const c = melange(vuM.ciel[1], '#0b0814', 0.35); const d = g.createLinearGradient(0, 0, 0, 190); d.addColorStop(0, `${c}00`); d.addColorStop(0.62, c); d.addColorStop(1, `${c}00`); g.fillStyle = d; g.fillRect(0, 0, W + 40, 190); }), -130, SOL - 200, W + 260, 220);
   ctx.globalAlpha = 1;
+  groupe();
   for (const i of rangs) if (places[i].z <= 0.9 && places[i].z >= 0) dessineOmbre(i);
+  ctx.restore();
   // Ennemi, dépouille ou ombre qui se lève
   if (R.ennemi && R.phase !== 'marche') {
     const e = R.ennemi;
@@ -1179,7 +1322,7 @@ function scene() {
     const kE = echelle(e) * (e.boss ? 1.5 : 1);
     const recul = anim.recul * (chef ? 15 : 30);
     const place = TUNING.attaques[type] && anim.ue !== null ? (anim.ue < 0 ? clamp((anim.ue + 0.6) * 4, 0, 1) : clamp((1 - anim.ue) * 3, 0, 1)) * TUNING.attaques[type].place * (e.boss ? 1 : 0.37) : 0; // il recule pour laisser de la place
-    const q = anim.intro > 0 ? 1 - anim.intro / TUNING.entree : -1;
+    const q = anim.intro > 0 ? 1 - anim.intro / anim.introD : -1;
     const E = q >= 0 ? entree(f.corps, q, hautE(), anim.t) : null;
     if (E) { ctx.restore(); entreeFond(ctx, f.corps, q, ex(), hautE(), E.h, f.feu ?? f.oeil, anim.t); ctx.save(); }
     const x = ex() + (E ? E.x : 0) + place + anim.entree * 320 + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
@@ -1230,7 +1373,9 @@ function scene() {
     dessineMonstre(ctx, ESP[anim.leve.id], { t: anim.t, ombre: true, forme: look(anim.leve.id), a: k < 1 ? 0.5 : 0, echelle: echelle({ id: anim.leve.id }) });
     ctx.restore();
   }
+  if (anim.scene) dessineScene();
   // Héros
+  groupe();
   ctx.save();
   const coup = anim.coup;
   ctx.translate(TUNING.herosX - anim.repli * 260 - anim.blesse * 14 + (R.phase === 'repli' ? -1 : 1) * elan(coup) * 98, PIED);
@@ -1238,14 +1383,15 @@ function scene() {
   if (R.phase === 'repli') ctx.scale(-1, 1);
   ctx.rotate(-anim.blesse * 0.06);
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
-  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue, scene: true });
+  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue, scene: true, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
   ctx.restore();
   if (anim.ue !== null && R.ennemi) { // par-dessus lui ; la toile et la glace le suivent quand il frappe
     const f = ESP[R.ennemi.id];
     const type = typeDe(f);
     devant(ctx, type, anim.ue, TUNING.herosX + (type === 'fil' || type === 'spectre' ? elan(coup) * 98 : 0), PIED, f.feu ?? f.oeil, anim.t, R.ennemi.boss ? 1.3 : 1);
   }
-  for (const i of rangs) if (places[i].z < 0) dessineOmbre(i); // devant le héros
+  if (!anim.scene) for (const i of rangs) if (places[i].z < 0) dessineOmbre(i); // devant le héros
+  ctx.restore(); // fin du groupe
   for (const s of tranches) dessineTranche(s);
   ctx.restore(); // fin de la caméra
   if (!tour() || salle) dessineAvant(ctx, lieu, anim.defile, anim.t);
@@ -1279,7 +1425,7 @@ function haut() {
   const et = tour();
   const mau = M.malediction();
   if (R.donjon) descente.haut();
-  else txt(et ? `La Tour · étage ${et.etage}` : M.monde().nom, W / 2, 24, 17, et ? PAL.secondary : '#ffffff', 'center', et ? 900 : 700);
+  else txt(et ? `La Tour · étage ${et.etage}` : mondeVu().nom, W / 2, 24, 17, et ? PAL.secondary : '#ffffff', 'center', et ? 900 : 700);
   const n = M.vagues();
   if (et) jauge(W / 2 - 74, 40, 148, 8, et.temps / et.duree, et.temps < 8 ? PAL.danger : PAL.secondary);
   else if (!R.donjon) for (let i = 0; i <= n; i++) {
@@ -1333,6 +1479,7 @@ function haut() {
 }
 
 function annonces() {
+  if (anim.scene) texteScene();
   const a = game.annonce;
   if (a) {
     const e = Math.min(1, a.t / 0.18);

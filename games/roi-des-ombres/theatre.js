@@ -1,7 +1,7 @@
 // Entrées des gardiens et morts des monstres. Tout est visuel : pendant une entrée, main.js retient les règles.
 // Entrée : q va de 0 à 1. Mort : on découpe une photo du monstre prise au moment du coup fatal.
 import { PIED, dissipe, ombreSol } from './combat.js';
-import { halo, ligne, TAU } from './trait.js';
+import { halo, ligne, dur, TAU } from './trait.js';
 import { melange } from './decor.js';
 import { doux, borne, hasard, froid, pousse, matiere, pic, debris, mur, filet, ames, braise, langueFeu } from './attaques.js';
 
@@ -147,9 +147,9 @@ const LC = 1000; const HC = 760; const OX = 500; const OY = 710; // la photo, et
 const PAS = 20;
 let photo; let voile; let mini; let plein; // photo, sa version teintée, une miniature pour savoir où il y a de la matière
 const boite = { x0: 0, x1: 0, y0: 0 };
-const TEINTES = { demon: '#1c1016', dragon: null, spectre: null };
+const TEINTES = { demon: '#1c1016', loup: '#7f8fd0' };
 /** Prend la photo. trace(c) dessine le monstre, les pieds à l'origine. */
-export function photographie(corps, coul, trace) {
+export function photographie(corps, coul, trace, reduit = 1) { // reduit : pour les géants du siège, la photo est prise plus petite
   if (!photo) {
     [photo, voile, mini] = [0, 1, 2].map((i) => { const m = document.createElement('canvas'); m.width = i < 2 ? LC : LC / PAS; m.height = i < 2 ? HC : HC / PAS; return m; });
     mini.getContext('2d', { willReadFrequently: true });
@@ -158,6 +158,7 @@ export function photographie(corps, coul, trace) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, LC, HC);
   c.translate(OX, OY);
+  c.scale(reduit, reduit);
   trace(c);
   c = voile.getContext('2d');
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
@@ -317,6 +318,20 @@ export function dessineMort(c, corps, s, d, x, large, coul, t) {
     c.translate(0, -PIED);
     nuage(c, 56, PIED, (k - 0.46) / 0.4, 0.42, '#d9d2ea', 8);
     dissipe(c, 56, (k - 0.5) / 0.5, large * 0.8);
+  } else if (corps === 'loup') { // fauché, il glisse sur le flanc, puis son pelage part au vent
+    const v = borne(k / 0.34);
+    const g = borne((k - 0.34) / 0.3);
+    const h = (OY - boite.y0) * 0.5;
+    c.save();
+    c.translate(50 * v + 46 * (1 - (1 - g) ** 2), -Math.sin(v * Math.PI) * 70);
+    c.translate(0, -h);
+    c.rotate(-0.5 * Math.sin(v * Math.PI) + 0.16 * doux(v));
+    c.translate(0, h * (1 + 0.3 * doux(v)));
+    c.scale(1 + 0.06 * v, 1 - 0.42 * doux(v)); // les pattes lâchent
+    if (k < 0.46) { tout(c, photo, 1); tout(c, voile, borne((k - 0.3) / 0.16)); } else effrite(c, voile, (k - 0.46) / 0.54, '#e8f2ff', melange(coul, '#5a4a9a', 0.6));
+    c.restore();
+    c.translate(0, -PIED);
+    nuage(c, 60 + 40 * g, PIED, (k - 0.3) / 0.45, large / 95, '#d9d2ea', 10);
   } else { // il vacille, bascule en arrière et se dissipe
     const m = Math.min(1, Math.max(0, (k - 0.16) / 0.38) ** 2);
     c.globalAlpha = 1 - Math.max(0, (k - 0.5) / 0.5);
@@ -331,4 +346,169 @@ export function dessineMort(c, corps, s, d, x, large, coul, t) {
     dissipe(c, -8, (k - 0.35) / 0.65, large);
   }
   c.restore();
+}
+
+// ---- Portail entre deux mondes ----
+/** Un portail debout en (x, PIED). q : ouverture 0..1. dedans(c) dessine le monde qu'on voit au travers. */
+export function portail(c, x, q, coul, t, dedans) {
+  if (q <= 0.02) return;
+  const rx = 104 * q;
+  const ry = 196 * (0.35 + 0.65 * q);
+  const y = PIED - 178;
+  halo(c, x, y, 330 * q, coul, 0.9);
+  c.save();
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.clip();
+  dedans(c);
+  c.restore();
+  for (let n = 0; n < 3; n++) { // l'anneau : encre, couleur, blanc
+    c.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * TAU;
+      const r = 1 + 0.05 * Math.sin(a * 7 + t * 11) + 0.035 * Math.sin(a * 12 - t * 17);
+      c.lineTo(x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r);
+    }
+    c.closePath();
+    c.lineWidth = [26, 17, 6][n] * q; c.strokeStyle = ['#0a0618', coul, '#ffffff'][n]; c.stroke();
+  }
+  for (let i = 0; i < 12; i++) { // éclats aspirés vers le bord
+    const g = (t * 1.6 + i * 0.31) % 1;
+    const a = i * 2.4 + t * 2;
+    const r = 1.75 - 0.72 * g;
+    ligne(c, i % 2 ? '#ffffff' : coul, 3.5 * g, x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r, x + Math.cos(a + 0.12) * rx * (r + 0.12), y + Math.sin(a + 0.12) * ry * (r + 0.12));
+  }
+}
+
+// ---- « Lève-toi » ----
+/** Flaque d'ombre d'où l'on sort. l : demi-largeur. */
+export function flaque(c, x, y, l, coul, t) {
+  if (l < 3) return;
+  halo(c, x, y, l * 1.7, coul, 0.7, l * 0.4);
+  for (let n = 0; n < 3; n++) {
+    c.beginPath();
+    for (let i = 0; i <= 28; i++) { const a = (i / 28) * TAU; const r = l * [1.08, 1, 0.8][n] * (1 + 0.07 * Math.sin(a * 5 + t * 6)); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.2); }
+    c.closePath(); c.fillStyle = [coul, '#0a0518', '#160a33'][n]; c.fill();
+  }
+}
+/** Bras de fumée qui montent de la flaque et agrippent le vide. q : 0..1. */
+export function brasOmbre(c, x, y, l, q, coul, t) {
+  if (q <= 0 || q >= 1) return;
+  const h = Math.sin(q * Math.PI);
+  for (let i = 0; i < 9; i++) {
+    const b = (i - 4) / 4;
+    const e = (90 + 120 * hasard(i + 3)) * h;
+    langueFeu(c, x + b * l * 0.85, y + 4, b * 0.3, -0.95, e, 17, Math.sin(t * 7 + i * 2) * 20, coul);
+    langueFeu(c, x + b * l * 0.85, y + 4, b * 0.3, -0.95, e * 0.86, 12, Math.sin(t * 7 + i * 2) * 20, '#12082a');
+  }
+}
+
+// ---- Le sol garde les traces ----
+const VIE = 5; // secondes
+const marques = Array.from({ length: 14 }, () => ({ type: '', x: 0, l: 0, coul: '#fff', t: VIE, n: 0 }));
+const TRACE = { feu: 'lave', souffle: 'brulure', fil: 'toile', seisme: 'faille', bond: 'griffe', charge: 'griffe' };
+let tour = 0;
+/** Une trace au sol en x (coordonnées du sol). La même au même endroit est seulement ravivée. */
+export function marque(attaque, x, coul, l = 80) {
+  const type = attaque === 'spectre' ? (froid(coul) ? 'givre' : null) : attaque === 'seisme' && froid(coul) ? 'givre' : TRACE[attaque];
+  if (!type) return;
+  let m = marques.find((q) => q.t < VIE && q.type === type && Math.abs(q.x - x) < l * 0.7);
+  if (m) { m.t = Math.min(m.t, 0.4); m.l = Math.max(m.l, l); return; }
+  m = marques[tour++ % marques.length];
+  m.type = type; m.x = x; m.l = l; m.coul = coul; m.t = 0; m.n = tour * 7 % 50;
+}
+export const majMarques = (dt) => { for (const m of marques) if (m.t < VIE) m.t += dt; };
+export const effaceMarques = () => { for (const m of marques) m.t = VIE; };
+/** defile : ce que le sol a avancé. */
+export function dessineMarques(c, defile, t) {
+  const a0 = c.globalAlpha;
+  for (const m of marques) {
+    if (m.t >= VIE) continue;
+    const x = m.x - defile;
+    if (x < -420 || x > 960) continue;
+    const l = m.l;
+    const vif = 1 - borne(m.t / 1.8); // encore chaud
+    c.globalAlpha = a0 * borne(m.t / 0.08) * (1 - borne((m.t - VIE + 1.5) / 1.5));
+    c.save();
+    c.translate(x, PIED + 4);
+    c.scale(1, 0.24);
+    if (m.type === 'faille' || m.type === 'griffe') {
+      const g = m.type === 'griffe';
+      for (let n = 0; n < (vif > 0 ? 2 : 1); n++) {
+        if (n) c.globalAlpha *= vif;
+        for (let i = 0; i < (g ? 3 : 7); i++) {
+          const a = g ? 0.35 : (i / 7) * TAU + m.n;
+          const r = l * (g ? 0.7 : 0.7 + 0.5 * hasard(i + m.n));
+          const ox = g ? (i - 1) * 24 - r * 0.5 : 0; const oy = g ? (i - 1) * 26 - r * 0.2 : 0;
+          ligne(c, n ? m.coul : '#0a0614', (n ? 4 : 9) * (g ? 0.7 : 1), ox, oy, ox + Math.cos(a + 0.25) * r * 0.5, oy + Math.sin(a + 0.25) * r * 0.5, ox + Math.cos(a) * r, oy + Math.sin(a) * r);
+        }
+      }
+    } else if (m.type === 'toile') {
+      filet(c, 0, 0, l * 0.9, l * 0.9, m.n, m.coul, 0.55);
+    } else if (m.type === 'givre') {
+      for (let n = 0; n < 2; n++) {
+        c.beginPath();
+        for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU; const r = l * (n ? 0.78 : 1) * (i % 2 ? 0.62 : 1 + 0.3 * hasard(i + m.n)); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        c.closePath(); c.fillStyle = n ? '#f2fcffb0' : '#8fd8ff90'; c.fill();
+      }
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + m.n; ligne(c, '#ffffff', 4, 0, 0, Math.cos(a) * l * 0.7, Math.sin(a) * l * 0.7); }
+    } else { // lave qui refroidit, ou sol brûlé
+      const lave = m.type === 'lave';
+      const a1 = c.globalAlpha;
+      for (let n = 0; n < 3; n++) {
+        c.beginPath();
+        for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; const r = l * [1.1, 0.92, 0.55][n] * (0.8 + 0.35 * hasard(i + m.n)); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        c.closePath();
+        c.globalAlpha = a1 * (n === 0 ? 0.42 : vif * (lave ? 0.75 : 0.4) * (n === 1 ? 0.8 : 0.6)); // en refroidissant, il ne reste qu'une tache sombre
+        c.fillStyle = n === 0 ? '#0a0614' : n === 1 ? m.coul : '#fff0c8';
+        c.fill();
+      }
+      c.globalAlpha = a1 * (0.25 + 0.75 * vif);
+      if (lave) for (let i = 0; i < 4; i++) ligne(c, m.coul, 4, Math.cos(i * 1.6 + m.n) * l * 0.2, Math.sin(i * 1.6 + m.n) * l * 0.2, Math.cos(i * 1.6 + m.n) * l * 0.85, Math.sin(i * 1.6 + m.n) * l * 0.85);
+    }
+    c.restore();
+  }
+  c.globalAlpha = a0;
+}
+
+// ---- Traînées d'armes ----
+export const TRAINEES = { croc: 'griffes', jumelles: 'griffes', brume: 'brume', soie: 'soie', givre: 'givre', orage: 'foudre', serment: 'petales', veuve: 'petales', braise: 'braises', tyran: 'braises', eclipse: 'etoiles', nuits: 'etoiles', aube: 'rayons', dernier: 'rayons' };
+/** Ce que la lame sème derrière elle. point(q, r) : le tracé du coup (q 0..1), r : distance à la main. age 0..1. Unité : pixels de l'illustration. */
+export function seme(c, type, coul, age, point, t) {
+  if (!type || age <= 0 || age >= 1) return;
+  const a0 = c.globalAlpha;
+  const f = 1 - age;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (type === 'griffes' || type === 'soie') {
+    for (let n = 0; n < 3; n++) for (let p = 0; p < 2; p++) {
+      c.beginPath();
+      for (let j = 0; j <= 20; j++) { const [x, y] = point(j / 20, 1.1 - n * 0.17); c.lineTo(x, y + (type === 'soie' ? Math.sin(j * 0.8 + t * 9 + n) * 26 * age : 0)); }
+      c.globalAlpha = a0 * f; c.lineWidth = (p ? 7 : 20) * f; c.strokeStyle = p ? '#ffffff' : coul; c.stroke();
+    }
+  } else if (type === 'foudre') {
+    for (let p = 0; p < 2; p++) {
+      c.beginPath();
+      for (let j = 0; j <= 14; j++) { const [x, y] = point(j / 14, 1.02 + (j % 2 ? 0.12 : -0.1) * (0.6 + hasard(j + Math.floor(t * 22)))); c.lineTo(x, y); }
+      c.globalAlpha = a0 * f; c.lineWidth = p ? 8 : 26; c.strokeStyle = p ? '#ffffff' : coul; c.stroke();
+    }
+  } else if (type === 'rayons') {
+    for (let j = 0; j < 11; j++) {
+      const [x, y] = point(j / 10, 0.95); const [u, v] = point(j / 10, 1.18 + 0.4 * hasard(j) + age * 0.35);
+      c.globalAlpha = a0 * f; ligne(c, coul, 20 * f, x, y, u, v); ligne(c, '#ffffff', 8 * f, x, y, u, v);
+    }
+  } else for (let j = 0; j < 17; j++) {
+    const g = hasard(j + 30);
+    const [x0, y0] = point(j / 16, 0.62 + 0.46 * g);
+    const s = type === 'braises' ? -1 : type === 'brume' ? -0.25 : 0.7; // monte ou retombe
+    const x = x0 + (g - 0.5) * 170 * age;
+    const y = y0 + s * 210 * age * (0.5 + g);
+    const r = (22 + 26 * g) * (type === 'brume' ? 0.8 + age * 1.6 : f);
+    c.globalAlpha = a0 * f * (type === 'brume' ? 0.4 : 1);
+    c.fillStyle = j % 3 ? coul : '#ffffff';
+    if (type === 'brume') { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); continue; }
+    if (type === 'braises') { c.beginPath(); c.arc(x, y, r * 0.42, 0, TAU); c.fill(); continue; }
+    const a = g * 9 + age * 5;
+    if (type === 'etoiles') { const e = r * 1.1; dur(c, [x, y - e, x + e * 0.2, y - e * 0.2, x + e, y, x + e * 0.2, y + e * 0.2, x, y + e, x - e * 0.2, y + e * 0.2, x - e, y, x - e * 0.2, y - e * 0.2]); } // étincelle à quatre branches
+    else { const l = r * (type === 'givre' ? 1.25 : 0.95); const w = l * (type === 'givre' ? 0.32 : 0.5); const X = Math.cos(a); const Y = Math.sin(a); dur(c, [x + X * l, y + Y * l, x - Y * w, y + X * w, x - X * l, y - Y * l, x + Y * w, y - X * w]); }
+    c.fill();
+  }
+  c.globalAlpha = a0;
 }

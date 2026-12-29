@@ -53,6 +53,12 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - **Grosses attaques** (`attaques.js`) : chaque famille a la sienne. Araignées : toile lancée qui colle au héros, puis se déchire. Golems : pics de roche (ou de glace, si leur couleur est froide) qui jaillissent jusqu'à lui. Démons : vague de lave. Spectres : prison de glace ou ronde d'âmes. Durées, recul et sons dans `TUNING.attaques` ; les dégâts tombent au même moment qu'avant. Dessinées aussi en duel, au siège et par les ombres du joueur.
 - **Entrées des gardiens** (`theatre.js`) : 1,5 s (`TUNING.entree`) pendant lesquelles les règles attendent. Le dragon tombe du ciel, la Reine descend de son fil, le Colosse sort de la glace, le Seigneur de la lave, le Chevalier noir d'un brasier, le Roi creux d'une ronde d'âmes, Vieux Croc bondit. Seuls les gardiens y ont droit : les élites arrivent en marchant, pour ne pas ralentir le jeu.
 - **Morts uniques** (`theatre.js`) : une photo du monstre est découpée au coup fatal. Golems en blocs, démons en cendres, dragons qui s'écrasent, araignées sur le dos, chevaliers en pièces d'armure, Plainte gelée qui éclate, spectres aspirés, gobelins projetés. Au siège, la mort simple reste (trop de monstres à la fois).
+- **Mises en scène sans ralentir** : règle de Bryan, les étages ne s'allongent pas. Entrée courte (`TUNING.entreeCourte`, 0,8 s) pour un gardien déjà connu. Mesuré le 29/12/2026 sur 7 étages et 2 graines : 30,5 s par étage contre 29,8 s avant, l'écart vient de « Lève-toi ».
+- **« Lève-toi »** (`anim.scene`, 2,4 s, `TUNING.leveToi`) : seulement pour une nouvelle ombre, les règles attendent, un toucher la passe. Pose `appel` dans `articule.js`.
+- **Traversée du portail** (`anim.passe`, 1,4 s) : quand le monde change, pendant la marche, sans rien arrêter. `mondeVu()` garde l'ancien décor jusqu'au milieu.
+- **Ombres qui surgissent** : pendant l'entrée d'un gardien, elles sortent une à une de l'ombre du héros.
+- **Traînées d'armes** (`TRAINEES`, `seme`) et **sol marqué** (`marque`, 5 s, 14 traces au plus) : dans `theatre.js`.
+- **Chef de siège** : même entrée et même mort que les gardiens, pendant que la bataille continue. **Loups** : fauchés, ils glissent sur le flanc et leur pelage part au vent.
 - Le coup : `poseCoup` pour le corps, `elan` (`roi.js`) pour l'avancée, impact à k = 0,38 (calé sur `logique.js`). Au critique, la pose tient 0,07 s à l'image seulement, les règles ne s'arrêtent pas pour ça.
 
 ## Reste à faire

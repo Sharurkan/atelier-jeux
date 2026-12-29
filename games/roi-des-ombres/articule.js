@@ -252,6 +252,11 @@ const image = (r, cle, p) => { let c = r.images.get(cle); if (!c) r.images.set(c
 
 /** Débutant en combat : la garde à deux mains remplace l'illustration au repos. */
 export const garde = (n, tronc, membre, loin, cerne) => ({ img: image(reserve(n, tronc, membre, loin, cerne), 'garde', GARDE), p: GARDE });
+/** Il tend la main gauche devant lui, l'arme basse : « Lève-toi ». */
+export function appel(n, tronc, membre, loin, cerne) {
+  const p = P({ ...debut(n), bx: 4, by: 12, bu: -0.07, te: 0.05, ep: -0.1, co: 0.35, la: 0.5, e2: 1.72, c2: 0.12, l2: 0.6, dm: 0, pg: -46, pd: 40, ge: 14, ca: 26 });
+  return { img: image(reserve(n, tronc, membre, loin, cerne), 'appel', p), p };
+}
 /** Image et pose du coup à l'instant k, ou null au tout début et à la toute fin (l'illustration au repos suffit). */
 export function coupArticule(n, tronc, membre, loin, cerne, combo, k) {
   if (n > 1 && (k < 0.03 || k > 0.92)) return null;

@@ -3,7 +3,8 @@
 import { halo, flammes } from './trait.js';
 import { accorde } from './lumiere.js';
 import { fxRng } from '@kit/index.js';
-import { coupArticule, courseArticulee, prepare, garde, poseCoup, main as mainDe, mainGauche, attache, CADRE, PRISE } from './articule.js';
+import { seme } from './theatre.js';
+import { coupArticule, courseArticulee, prepare, garde, appel, poseCoup, main as mainDe, mainGauche, attache, CADRE, PRISE } from './articule.js';
 import urlTronc from './assets/roi-tronc.webp';
 import urlMembre from './assets/roi-membre.webp';
 import urlLoin from './assets/roi-loin.webp';
@@ -106,8 +107,9 @@ function cape(c, img, L, pas, dy) {
 }
 
 /** Traînée de la lame : elle suit le vrai trajet de la pointe, main comprise. */
-function trainee(c, n, combo, k, mainDe, coul, debut = 0.28) { // mainDe : la droite, ou la gauche pour la seconde dague
+function trainee(c, n, combo, k, mainDe, coul, debut = 0.28, arme = null, t = 0) { // mainDe : la droite, ou la gauche pour la seconde dague
   const fin = Math.max(0, (k - debut - 0.16) / 0.18);
+  if (arme?.type && k > debut + 0.05 && k < debut + 0.5) seme(c, arme.type, arme.coul, (k - debut - 0.05) / 0.45, (q, r) => { const m = mainDe(poseCoup(combo, debut + Math.min(0.17, k - debut) * q, n), n); return [m.x + m.X * r, m.y + m.Y * r]; }, t);
   if (k < debut + 0.01 || fin >= 1) return;
   const k1 = Math.min(k, debut + 0.18), k0 = debut + 0.16 * fin, N = 36;
   const mode = c.globalCompositeOperation, alpha = c.globalAlpha;
@@ -134,9 +136,10 @@ export function dessineRoi(c, o) {
   const n = o.tenue ?? 7;
   // En mouvement, le corps articulé remplace l'illustration : buste, jambes, épaule et coude jouent (articule.js)
   let geste = null;
-  if (!o.assis && !o.fin && (k >= 0 || course > 0 || o.scene)) {
+  if (!o.assis && !o.fin && (k >= 0 || course > 0 || o.scene || o.appel)) {
     const traite = (img) => (o.scene ? accorde(img, true) : o.argent ? argente(img) : img), q = [n, traite(im.tronc), traite(im.membre), traite(im.loin), o.scene ? CERNES[n] : null];
-    if (k >= 0) geste = coupArticule(...q, o.combo ?? 0, k);
+    if (o.appel) geste = appel(...q);
+    else if (k >= 0) geste = coupArticule(...q, o.combo ?? 0, k);
     else if (course > 0) geste = courseArticulee(...q, t);
     else if (n < 2 && o.scene) geste = garde(...q);
     if (k < 0 && !course && !o.argent) prepare(...q);
@@ -180,13 +183,13 @@ export function dessineRoi(c, o) {
     c.drawImage(img, 0, 0); c.restore();
   };
   if (im.dague && !o.assis) { // la dague de la main gauche ; assis, elle est rangée
-    if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainGauche, feu, (o.combo ?? 0) % 3 === 2 ? 0.28 : 0.39);
+    if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainGauche, feu, (o.combo ?? 0) % 3 === 2 ? 0.28 : 0.39, o.arme, t);
     c.save(); c.translate(main2[0], main2[1]);
     if (gauche) { c.translate(gauche.x - main2[0], gauche.y - main2[1]); c.rotate(gauche.axe - gauche.repos); }
     c.translate(-main2[0], -main2[1]); c.drawImage(o.scene ? accorde(im.dague, true, 0.5) : im.dague, 0, 0); c.restore();
     main(nu, gauche, main2, poing2);
   }
-  if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainDe, f ? feu : '#dfe8ff');
+  if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainDe, o.arme?.type ? o.arme.coul : f ? feu : '#dfe8ff', 0.28, o.arme, t);
   // épée, puis la main par-dessus
   c.save();
   c.translate(prise ? prise.x : MAIN[0], prise ? prise.y : MAIN[1]);

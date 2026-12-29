@@ -8,12 +8,14 @@ import { halo, ligne, dur, TAU } from './trait.js';
 import { PIED, typeDe, deLoin, mouvement, ombreSol, effet, dissipe, solY, solK } from './combat.js';
 import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
+import { ENTREES, entree, entreeFond, entreeDevant, photographie, dessineMort } from './theatre.js';
 import { dessineRoi, elan } from './roi.js';
 
 const Z = 0.46; // recul de la caméra : l'armée entière tient à l'écran
 const W = 540;
 const HEROS_X = 330;
 const ELAN = 0.42; // course de l'armée avant l'assaut
+const PHOTO = 0.6; // la photo d'un chef est réduite, sinon il n'y tient pas
 const CHEF = 1.4; // le chef est encore plus grand que d'habitude
 const ecran = (x) => W / 2 + (x - W / 2) * Z;
 
@@ -57,6 +59,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     siegeCommence(q) { range(q); annonce(`Siège n° ${q.n}`, 'TOUTE TON ARMÉE SE LÈVE', PAL.secondary, 1.8); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 130, dur: 1.6, vol: 0.2 }); },
     siegeVague(v) {
       for (const e of B.ennemis) e.entree = 1;
+      B.arrive = v < 3 ? -1 : 0; // le chef fait son entrée pendant que la bataille continue
       if (v < 3) annonce(`Vague ${v + 1}`, `${SIEGE.vagues[v]} ENNEMIS`, PAL.danger, 1.1);
       else { annonce(ESP[R.siege.chef].nom, 'LE CHEF DU SIÈGE', PAL.danger, 1.8); juice.shake(0.8); tone({ type: 'sawtooth', freq: 90, to: 38, dur: 1.2, vol: 0.28 }); }
       tone({ type: 'sawtooth', freq: 150, to: 220, dur: 0.5, vol: 0.13 });
@@ -80,6 +83,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     siegeVole(s) { B.soldats[s.i].r = 0; B.blesse = 1; },
     siegeBlesse(e) { B.ennemis[e.i].r = 0; B.blesse = 1; if (e.chef) juice.shake(0.3); },
     siegeMort(e) {
+      if (e.chef) { const f = ESP[e.id]; const k = kE(e); photographie(f.corps, f.feu ?? f.oeil, (c) => dessineMonstre(c, f, { t: 0.5, a: 0, pose: 0, flash: 0.3, echelle: k }), PHOTO); }
       if (B.morts.length > 10) B.morts.shift();
       B.morts.push({ id: e.id, x: e.x, z: e.z, k: kE(e), chef: e.chef, t: 0 });
       Object.assign(B.ennemis[e.i], { entree: 1, r: -1, u: null, touche: 0 });
@@ -130,6 +134,13 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       const u = avance(b.u, b.r, s.t, 0.4, enCombat && s.cible >= 0 && !arret && q.piege?.k !== 'duel');
       if (u === 0.45 && b.r < 0) b.r = u;
       b.u = B.elan > 0 && !arret ? Math.max(-1, -B.elan / ELAN) : u;
+    }
+    if (B.arrive >= 0 && q.ennemis[0].chef && q.ennemis[0].ne <= 0) {
+      const { choc, son } = ENTREES[ESP[q.ennemis[0].id].corps];
+      const avant = B.arrive;
+      B.arrive += dt / 1.2;
+      if (avant < choc && B.arrive >= choc) { juice.shake(1); tone({ noise: true, freq: son[0], to: son[1], dur: son[2], vol: 0.24 }); }
+      if (B.arrive >= 1) B.arrive = -1;
     }
     for (const e of q.ennemis) {
       const b = B.ennemis[e.i];
@@ -199,19 +210,26 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     const f = ESP[e.id];
     const type = typeDe(f);
     const v = mouvement(type, b.u, enFilm(e.id));
-    const x = e.x + b.entree * 420 - v.a * (e.x - HEROS_X - 60) * 0.85;
+    const q0 = e.chef && B.arrive >= 0 ? B.arrive : -1;
+    const haut = hautE(e);
+    const E = q0 >= 0 ? entree(f.corps, q0, haut, B.t) : null;
+    const x = e.x + (E ? E.x : b.entree * 420) - v.a * (e.x - HEROS_X - 60) * 0.85;
     const y = solY(e.z);
     const k = kE(e);
+    if (E) { ctx.save(); ctx.translate(0, y - PIED); entreeFond(ctx, f.corps, q0, e.x, haut, E.h, f.feu ?? f.oeil, B.t); ctx.restore(); }
     ctx.save();
-    ombreSol(ctx, x, y, assise(e.id) * k * (f.boss ? 1.5 : 1), v.alpha, v.h);
-    if (e.chef) halo(ctx, x, y - 200, 330, q.piege ? '#ff7a3a' : PAL.danger, 0.4 + 0.1 * Math.sin(B.t * 4));
-    ctx.globalAlpha = v.alpha;
-    ctx.translate(x, y - v.h);
+    if (!E?.sous) ombreSol(ctx, x, y, assise(e.id) * k * (f.boss ? 1.5 : 1), v.alpha, v.h + (E ? E.h : 0));
+    if (E?.sous) { ctx.beginPath(); ctx.rect(-2000, -2000, 5000, 2000 + y + 6); ctx.clip(); }
+    if (e.chef && !E) halo(ctx, x, y - 200, 330, q.piege ? '#ff7a3a' : PAL.danger, 0.4 + 0.1 * Math.sin(B.t * 4));
+    ctx.globalAlpha = v.alpha * (E ? E.alpha : 1);
+    ctx.translate(x, y - v.h + (E ? E.sous - E.h : 0));
+    if (E) { ctx.rotate(E.rot); ctx.scale(E.sx, E.sy); }
     ctx.scale(v.sx, v.sy * (1 - b.touche * 0.04));
     ctx.rotate(-v.rot + b.touche * 0.04);
-    o.t = B.t + i; o.pose = v.pose; o.u = b.u; o.court = b.entree > 0.04; o.ombre = false; o.forme = 0; o.echelle = k; o.flash = b.touche * 0.8;
+    o.t = B.t + i; o.pose = v.pose; o.u = E?.u ?? b.u; o.court = !E && b.entree > 0.04; o.ombre = false; o.forme = 0; o.echelle = k; o.flash = b.touche * 0.8;
     dessineMonstre(ctx, f, o);
     ctx.restore();
+    if (E) { ctx.save(); ctx.translate(0, y - PIED); entreeDevant(ctx, f.corps, q0, e.x, haut, f.feu ?? f.oeil, B.t); ctx.restore(); }
     if (b.u !== null) { const [tx, ty] = gueule(e.id, b.u); const kk = k * (f.boss ? 1.5 : 1); effet(ctx, type, b.u, deLoin(type) && type !== 'seisme' ? x + tx * kk : x, type === 'seisme' ? PIED : y - v.h - ty * kk, HEROS_X - 60, PIED - 110, f.feu ?? f.oeil, B.t, e.chef ? 2 : 0.9, y, PIED); }
     if (e.chef && q.piege?.k === 'glace') { halo(ctx, x, y - 220, 380, '#7fe3ff', 0.8); for (let j = 0; j < 9; j++) { const a = (j / 9) * TAU; const gx = x + Math.cos(a) * 210; const gy = y - 230 + Math.sin(a) * 240; dur(ctx, [gx, gy - 60, gx + 28, gy, gx, gy + 56, gx - 28, gy]); ctx.fillStyle = j % 2 ? '#d8f6ffb0' : '#8fdcffa0'; ctx.fill(); } }
     if (!e.chef && b.entree < 0.3 && e.vie < e.max) jauge(x - 50, y - hautE(e) - 34, 100, 11, e.vie / e.max, '#ff6a6a');
@@ -220,6 +238,13 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     const y = solY(m.z);
     ctx.save();
     ctx.translate(0, y - PIED);
+    if (m.chef) { // le chef a droit à sa vraie mort ; pour la foule, une fumée suffit
+      const f = ESP[m.id];
+      ctx.translate(m.x, PIED); ctx.scale(1 / PHOTO, 1 / PHOTO); ctx.translate(-m.x, -PIED);
+      dessineMort(ctx, f.corps, m.t * 1.6, 1.6, m.x, assise(m.id) * m.k * 1.5 * PHOTO, f.feu ?? f.oeil, B.t);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - m.t * 1.5);
     ctx.translate(m.x + m.t * 40, PIED);
