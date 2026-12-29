@@ -85,7 +85,7 @@ export function dessineSpectacle() {
   const g = vue('bordS', W, 60, (q) => { const d = q.createLinearGradient(0, 0, 0, 60); d.addColorStop(0, '#05030c'); d.addColorStop(1, '#05030c00'); q.fillStyle = d; q.fillRect(0, 0, W, 60); });
   ctx.drawImage(g, 0, y - 1, W, 46);
   ctx.save(); ctx.translate(0, H); ctx.scale(1, -1); ctx.drawImage(g, 0, y - 1, W, 46); ctx.restore();
-  if (anim.nomTech) tableaux.nomTechnique(anim.nomTech, TECHNIQUES[S.arme], TENUES[S.tenue].aura ?? coulArme(), y + 150);
+  if (anim.nomTech) tableaux.nomTechnique(anim.nomTech, TECHNIQUES[anim.nomArme ?? S.arme], TENUES[S.tenue].aura ?? coulArme(), y + 150);
   const e = R.ennemi;
   if (e?.boss && R.phase === 'combat' && anim.intro <= 0) { // seule trace d'interface : la vie du gardien
     txtBord(ESP[e.id].nom, W / 2, y - 26 < 40 ? 40 : y - 26, 22, '#ffffff');

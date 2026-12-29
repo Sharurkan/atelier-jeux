@@ -92,6 +92,7 @@ const detail = (k) => M.sources(k).filter(([, v, g]) => (g === 'x' ? v > 1 : v >
 export const SOURCES = ['attaque', 'vie', 'vitesse', 'crit', null, null, 'ombre', 'or', null];
 const TITRES_STATS = { attaque: 'Attaque', vie: 'Vie', vitesse: 'Coups par seconde', crit: 'Chance de critique', ombre: 'Dégâts des ombres', or: 'Or gagné' };
 const CONSEILS = {
+  Constellation: 'Six gardiens de monde vaincus, et un bonus pour toujours',
   Faveur: 'Le bonus choisi à ton dernier Éveil', 'Vœu': 'La contrainte que tu as acceptée pour cette vie',
   Force: 'Onglet Héros : améliore la Force', Vitalité: 'Onglet Héros : améliore la Vitalité', Agilité: 'Onglet Héros : améliore l’Agilité', Instinct: 'Onglet Héros : améliore l’Instinct', Arme: 'Onglet Armes : forge et étoiles', Niveau: 'Monte tout seul en battant des monstres',
   Essence: 'Absorbe des âmes', Ombres: 'Le bonus des ombres que tu sors', Tenue: 'Une tenue par rang d’arme', Éveil: 'Talents achetés avec des éclats', Tour: 'Reliques, tous les dix étages', Bénédiction: 'Expédition au sanctuaire', Base: 'Ce que tu as depuis le début',

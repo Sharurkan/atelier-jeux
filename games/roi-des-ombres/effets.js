@@ -5,14 +5,14 @@ import { halo, ligne, TAU } from './trait.js';
 import { PIED, typeDe } from './combat.js';
 import { marque, ENTREES, dureeMort, photographie } from './theatre.js';
 import { ARME, court, titre, TUNING as REGLES, FORMES } from './logique.js';
-import { TENUES, ESP, COUL_RANG } from './donnees.js';
+import { TENUES, ESP, COUL_RANG, PALIERS_EVEIL } from './donnees.js';
 import { SOL } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { tranches, anim, S, game, M, R, ctx, W, solX, ex, sauver, PAL, ey, chiffreCoup, coulArme, TUNING, arret, texte } from './etat.js';
 import { BLEU } from './reglages.js';
 import { ouvreEcran, propose, couvre } from './navigation.js';
 import { revenu } from './suivi.js';
-import { presente, traverse, evolutions } from './action.js';
+import { presente, traverse, evolutions, allure } from './action.js';
 import { serie } from './commandes.js';
 import { largeurTexte, txt, echelle } from './outils.js';
 import { tour, AURA, look, places, hautO } from './scene.js';
@@ -40,16 +40,21 @@ export function majRang(dt) {
   rangVu.nb = S.tenues.length;
   rangVu.r = r;
 }
+/** Ce que les Éveils ont ouvert et qu'aucun écran ne montre tout seul : annoncé une fois. */
+export function nouveautes() {
+  for (const k of [2, 4, 5]) if (S.eveils >= k && S.dit < k) systeme(PALIERS_EVEIL[k][0], PALIERS_EVEIL[k][1], '#8ff0ff', 3.2);
+  S.dit = Math.max(S.dit, S.eveils);
+}
 export function majSysteme(dt) {
   const f = fenetres[0];
-  if (!f || (!f.t && (game.annonce || anim.rang || game.bandeau || game.parole || anim.rideau || anim.scene || anim.intro > 0 || R.piege || M.occupe() || tour()))) return;
+  if (!f || anim.nomTech || (!f.t && (game.annonce || anim.rang || game.bandeau || game.parole || anim.rideau || anim.scene || anim.intro > 0 || R.piege || M.occupe() || tour()))) return;
   if (!f.t) tone({ type: 'sine', freq: 880, to: 1320, dur: 0.12, vol: 0.09 });
   f.t += dt * (fenetres.length > 2 ? 1.6 : 1); // s'il y a du monde, on se presse
   if (f.t > f.d) fenetres.shift();
 }
 export function dessineSysteme() {
   const f = fenetres[0];
-  if (!f?.t || game.annonce) return;
+  if (!f?.t || game.annonce || anim.nomTech) return; // le nom de la Technique passe devant, la fenêtre reprend ensuite
   const o = Math.min(1, f.t / 0.14) * clamp((f.d - f.t) / 0.16, 0, 1); // s'ouvre et se ferme comme un écran
   f.w ??= Math.max(300, Math.min(480, largeurTexte(f.texte, 27) + 60, 480), largeurTexte(f.sous, 16) + 60);
   const w = Math.min(490, f.w);
@@ -111,7 +116,7 @@ export const EMET = {
     juice.shake(0.35);
     tone({ noise: true, freq: 1800, to: 60, dur: 0.6, vol: 0.2 });
   },
-  degats({ n, crit, technique, ombre, tape, ciel }) {
+  degats({ n, crit, technique, ombre, tape, ciel, reserve }) {
     if (ciel) { // foudre ou braises : pas un coup du héros
       const c = ciel === 'orage' ? '#a9dcff' : '#ff9a5e';
       if (ciel === 'orage') anim.touche = 1;
@@ -122,6 +127,15 @@ export const EMET = {
     anim.touche = 1;
     const x = ex() + fxRng.range(-34, 34);
     const y = ey() + fxRng.range(-40, 10);
+    if (reserve) { // l'autre arme : une croix nette, plus courte que la tienne
+      const c = COUL_RANG[ARME[reserve].rang];
+      for (let i = 0; i < 4; i++) tranche(ex() + (i > 1 ? 14 : -14), ey(), i % 2 ? '#ffffff' : c, i > 1 ? -0.8 : 0.8, i % 2 ? 1.1 : 1.6, 0.34);
+      juice.shake(TUNING.secousse.technique * 0.6);
+      sfx.hit();
+      fx2d.burst({ x: ex(), y: ey(), count: 34, colors: [c, '#ffffff'], speed: [120, 480], size: [2, 6], life: [0.25, 0.7] });
+      chiffreCoup(true, ex(), ey() - 60, court(n), { color: c, size: 40, life: 1 });
+      return;
+    }
     if (technique) {
       for (let i = 0; i < 6; i++) tranche(ex() + fxRng.range(-30, 30), ey() + fxRng.range(-40, 30), i % 2 ? '#ffffff' : coulArme(), fxRng.range(0, TAU), 1.7, 0.3 + i * 0.05);
       juice.shake(TUNING.secousse.technique);
@@ -254,7 +268,7 @@ export const EMET = {
     sfx.powerup();
   },
   leve({ id, corrompu }) {
-    anim.scene = { id, corrompu, t: 0 };
+    anim.scene = { id, corrompu, t: 0, v: allure(ESP[id].boss ? `leve:${id}${corrompu ? '!' : ''}` : corrompu ? 'corrompu' : 'leve') };
     anim.mort = null;
     game.ombre = id;
   },
@@ -348,7 +362,11 @@ export const EMET = {
   },
   equipe() { sfx.select(); fx2d.burst({ x: TUNING.herosX, y: SOL - 110, count: 18, colors: [coulArme(), '#ffffff'], speed: [60, 220] }); },
   refus() { tone({ type: 'square', freq: 160, to: 110, dur: 0.09, vol: 0.12 }); },
-  technique() { anim.nomTech = 0.0001; },
+  technique() { anim.nomTech = 0.0001; anim.nomArme = null; },
+  reserve(id) { anim.nomTech = 0.0001; anim.nomArme = id; },
+  astre(e) { let n = 0; for (let i = 0; i < 6; i++) n += (e >> i) & 1; systeme('Une étoile s’allume', `Constellation : ${n} / 6`, '#8ff0ff'); },
+  constellation(n) { systeme('Constellation complète !', `Attaque, vie et or : +${Math.round(n * REGLES.constellation.pas * 100)} % pour toujours`, '#8ff0ff', 3); sfx.powerup(); },
+  redistribue() { game.redis = false; sfx.powerup(); juice.flash('#8ff0ff', 0.25, 0.35); sauver(); },
   eveilPret() { systeme('L’Éveil', 'NOUVEAU POUVOIR DÉBLOQUÉ', PAL.secondary, 2.8); sfx.powerup(); },
   cicatrice(k) { systeme('Il se souvient de toi', `Encore blessé de ta dernière vie : −${Math.round(k * 100)} %`, '#ff9db0'); },
   plan(n) {
@@ -375,6 +393,7 @@ export const EMET = {
     game.arme = S.arme;
     game.onglet = 0;
     fenetres.length = 0;
+    nouveautes();
     game.bandeau = game.annonce = anim.mort = anim.leve = anim.scene = anim.passe = null;
     anim.apres = anim.vu = 0; anim.saut = false;
     anim.or = S.or;

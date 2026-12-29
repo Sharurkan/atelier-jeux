@@ -15,7 +15,7 @@ import { bouton } from './panneau.js';
 import { vignette } from './ecrans-lieux.js';
 import { params, sfx } from '@kit/index.js';
 import { DUREE_OUVERTURE } from './recits.js';
-import { annonce } from './effets.js';
+import { annonce, nouveautes } from './effets.js';
 import { veille } from './reglages.js';
 
 export function conseil() {
@@ -108,6 +108,7 @@ export function commencer() {
   ui.hide();
   sfx.select();
   retour();
+  nouveautes();
   if (!game.recit) salue();
 }
 export function salue() {

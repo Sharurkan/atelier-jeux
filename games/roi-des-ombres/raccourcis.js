@@ -140,6 +140,8 @@ export async function raccourcis() {
   if (params.get('plan')) { A.plan.conseille(); if (params.get('plan') === 'on') A.plan.active(); } // ?plan=on&eclats=30
   if (m === 'plan') ouvreEveil('plan');
   if (params.get('faveur')) S.faveur = params.get('faveur');
+  if (params.get('faveur2')) S.faveur2 = params.get('faveur2');
+  if (params.get('ciel')) S.ciel = { e: params.num('ciel', 0), n: params.num('constellations', 0) };
   if (params.get('voeu')) S.voeu = params.get('voeu');
   if (m === 'renait') { S.renait = params.num('renait', 2); ouvreEveil('renait'); }
   if (m === 'verrou') verrouille();

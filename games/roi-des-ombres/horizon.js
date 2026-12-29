@@ -1,5 +1,5 @@
 // Ce qui t'attend : la suite du voyage, du plus proche au plus lointain. Et la surprise d'une ombre, au retour.
-import { MONDES, MALEDICTIONS, GRACES, ESP } from './donnees.js';
+import { PALIERS_EVEIL, MONDES, MALEDICTIONS, GRACES, ESP } from './donnees.js';
 import { TUNING, court } from './logique.js';
 import { VISAGES, visageDe } from './visages.js';
 import { halo, rond, dur } from './trait.js';
@@ -26,7 +26,7 @@ export function horizon(meilleur, eveils, tour) {
   }
   l.sort((a, z) => a.p - z.p);
   const suite = l.slice(0, 5).map((x, i) => ({ ...x, quand: `Portail ${x.p}`, secret: i >= CLAIRS }));
-  if (meilleur >= TUNING.eveil.portail || eveils) suite.push({ quand: `Éveil n° ${eveils + 1}`, ...(eveils === 0 ? { nom: 'La Faveur', aide: 'Un bonus à choisir pour ta nouvelle vie' } : eveils + 1 === TUNING.voeu.eveils ? { nom: 'Le Vœu', aide: 'Une contrainte, contre plus d’éclats' } : { nom: VISAGES[visageDe(eveils + 1)].nom, aide: 'Les mondes changent de visage' }), coul: '#8ff0ff' });
+  if (meilleur >= TUNING.eveil.portail || eveils) suite.push({ quand: `Éveil n° ${eveils + 1}`, ...(PALIERS_EVEIL[eveils + 1] ? { nom: PALIERS_EVEIL[eveils + 1][0], aide: PALIERS_EVEIL[eveils + 1][1] } : { nom: VISAGES[visageDe(eveils + 1)].nom, aide: 'Les mondes changent de visage' }), coul: '#8ff0ff' });
   const e = (Math.floor(tour / 50) + 1) * 50;
   if (meilleur >= TUNING.tour.portail && e <= TUNING.tour.etages) suite.push({ quand: `Étage ${e}`, nom: GRACES[e / 50 - 1].nom, aide: GRACES[e / 50 - 1].effet, coul: '#c5a8ff' });
   return suite;

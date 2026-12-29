@@ -31,12 +31,12 @@ export const TYPES = {
 const deux = (n) => String(n).padStart(2, '0');
 const jourDe = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`; };
 const entier = (x) => Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0;
-export const quetesNeuves = () => ({ jour: '', liste: [], prets: 0, ouverts: 0, change: false });
+export const quetesNeuves = () => ({ jour: '', liste: [], prets: 0, ouverts: 0, change: false, garde: false });
 
 export function creerQuetes({ S, M, rng, emet, horloge, rangeAme, eclatsRecord }) {
   // Partie ancienne ou abîmée : on repart d'une liste vide.
   const lu = S.quetes ?? {};
-  const Q = S.quetes = { ...quetesNeuves(), jour: String(lu.jour ?? ''), prets: entier(lu.prets), ouverts: entier(lu.ouverts), change: !!lu.change };
+  const Q = S.quetes = { ...quetesNeuves(), jour: String(lu.jour ?? ''), prets: entier(lu.prets), ouverts: entier(lu.ouverts), change: !!lu.change, garde: !!lu.garde };
   const liste = Array.isArray(lu.liste) ? lu.liste : [];
   if (liste.length === 3 && liste.every((q, i) => TYPES[q?.k]?.buts[i])) Q.liste = liste.map((q, i) => ({ k: q.k, but: TYPES[q.k].buts[i], fait: Math.min(entier(q.fait), TYPES[q.k].buts[i]), prise: !!q.prise }));
   else Q.jour = '';
@@ -52,8 +52,10 @@ export function creerQuetes({ S, M, rng, emet, horloge, rangeAme, eclatsRecord }
   function jour() {
     if (!ouvertes()) return;
     const j = jourDe(horloge());
-    if (j === Q.jour) return;
+    if (j === Q.jour && !(Q.garde && Q.liste.every((q) => q.prise))) return; // celles d'hier finies et prises : place à celles d'aujourd'hui
     if (Q.liste.length && j < Q.jour) { Q.jour = j; return; } // horloge reculée : on garde les quêtes en cours
+    if (Q.liste.length && !Q.garde && !Q.liste.every(finie)) { Q.garde = true; Q.jour = j; Q.change = false; return; } // pas finies : elles attendent un jour de plus
+    Q.garde = false;
     Q.liste.forEach((q, i) => { if (finie(q) && !q.prise) donne(gain(i)); }); // gagnée hier, jamais prise : versée
     const sauf = Q.liste.map((q) => q.k); // pas les mêmes que la veille
     Q.liste = [];

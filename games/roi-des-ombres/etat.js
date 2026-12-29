@@ -16,7 +16,7 @@ export const TUNING = {
   maintien: [0.16, 0.035, 0.9], // achat au doigt maintenu : premier délai, délai le plus court, accélération
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
   // Mises en scène. Règle : ne pas allonger les étages.
-  entree: 1.5, entreeCourte: 0.8, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu
+  entree: 1.5, entreeCourte: 0.5, dejaVue: 1.7, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu. dejaVue : vitesse d'une scène déjà vue
   leveToi: 2.4, // une seule fois par nouvelle ombre, et un toucher la passe
   verrou: 1.2, verrouMot: 4, // secondes à tenir le cadenas, et durée de la consigne
   eco: 60, ecoImages: 20, // économie de batterie : après tant de secondes sans toucher, tant d'images par seconde

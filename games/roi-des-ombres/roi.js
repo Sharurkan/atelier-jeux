@@ -177,7 +177,7 @@ export function dessineRoi(c, o) {
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
   if (aura) {
     halo(c, 0, -120, 125, aura, 0.4 + 0.06 * Math.sin(t * 2.2), 160);
-    c.save(); c.translate(-4, 6); flammes(c, t, 62, 190, aura, 0.3, 9); c.restore();
+    c.save(); c.translate(-4, 6); flammes(c, t, 62, 190, aura, 0.3, 9); if (o.aura2) { c.translate(10, 0); flammes(c, t + 1.7, 52, 160, o.aura2, 0.34, 7); } c.restore();
   }
   c.save();
   c.scale(-K, K * (1 + Math.sin(t * 2.4) * (p ? 0 : 0.006))); // l'image regarde à gauche

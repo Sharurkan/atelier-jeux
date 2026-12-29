@@ -140,7 +140,7 @@ Après le sixième monde, le voyage recommence avec des monstres plus forts.|Aft
 Une carte par ombre capturée. Touche une carte pour la voir en grand.|One card per captured shadow. Tap a card to see it larger.
 Une ombre|A shadow
 Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.|A shadow earns XP in battle and changes its look at levels 10 and 25.
-Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé.|Finish all three to earn the chest. The seventh is golden: everything is doubled.
+Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé. Pas finies ? Elles t’attendent un jour de plus.|Finish all three to earn the chest. The seventh is golden: everything is doubled. Not done? They wait one more day.
 Glisse ton doigt sur la carte pour la faire pencher.|Slide your finger over the card to tilt it.
 Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.|Slide your finger on the card to tilt it. The heart makes it a favorite: “Best” always keeps it.
 Ton héros|Your hero
@@ -367,10 +367,36 @@ Valider|Confirm
 Plus tard|Later
 Choisir ma Faveur|Pick my Favour
 Touche pour choisir ta Faveur|Tap to pick your Favour
-À chaque Éveil, choisis un bonus gratuit : tes coups, tes ombres ou ton or. Il dure jusqu’au prochain Éveil. Tes talents restent tous ouverts.|At each Awakening, pick a free bonus: your hits, your shadows or your gold. It lasts until the next Awakening. All your talents stay open.
+À chaque Éveil, choisis un bonus gratuit : tes coups, tes ombres ou ton or. Il dure jusqu’au prochain Éveil. Dès le 5e, tu en choisis deux. Tes talents restent tous ouverts.|At each Awakening, pick a free bonus: your hits, your shadows or your gold. It lasts until the next Awakening. From the 5th, you pick two. All your talents stay open.
 Dès le 3e Éveil : accepte une contrainte au début d’une vie pour gagner plus d’éclats. Tu peux y renoncer à tout moment.|From the 3rd Awakening: accept a constraint at the start of a life to earn more shards. You can give it up at any time.
 Le bonus choisi à ton dernier Éveil|The bonus picked at your last Awakening
 La contrainte que tu as acceptée pour cette vie|The constraint you accepted for this life
+L’arme de réserve|The reserve weapon
+Arme de réserve|Reserve weapon
+Sa Technique part juste après la tienne|Its Technique fires right after yours
+La Constellation|The Constellation
+Constellation|Constellation
+Chaque gardien vaincu allume une étoile|Each guardian beaten lights a star
+Deux Faveurs|Two Favours
+Tu en choisis deux à chaque vie|You pick two for each life
+Choisis-en deux|Pick two
+Une étoile s’allume|A star lights up
+Constellation : # / 6|Constellation: # / 6
+Constellation complète !|Constellation complete!
+Attaque, vie et or : +# % pour toujours|Attack, health and gold: +# % forever
+Constellation # / 6  ·  attaque, vie et or +# %|Constellation # / 6  ·  attack, health and gold +# %
+Constellation # / 6  ·  un gardien, une étoile|Constellation # / 6  ·  one guardian, one star
+Six gardiens de monde vaincus, et un bonus pour toujours|Six world guardians beaten, and a bonus forever
+En réserve  ·  si tu l’équipes : attaque @|In reserve  ·  if equipped: attack @
+Reprendre mes # éclats placés|Take back my # spent shards
+Reprendre # éclats|Take back # shards
+Touche encore pour valider|Tap again to confirm
+Reprendre ses éclats|Take back shards
+Quêtes d’hier, gardées pour toi|Yesterday’s quests, kept for you
+Prends-les toutes : celles d’aujourd’hui arrivent aussitôt|Claim them all: today’s arrive right away
+Dès le 2e Éveil, ta meilleure autre arme lance sa Technique juste après la tienne. Rien à régler.|From the 2nd Awakening, your best other weapon fires its Technique right after yours. Nothing to set up.
+Dès le 4e Éveil, chaque gardien de monde vaincu allume une étoile sur la Carte. Six étoiles : attaque, vie et or +5 % pour toujours, puis on recommence.|From the 4th Awakening, each world guardian beaten lights a star on the Map. Six stars: attack, health and gold +5 % forever, then it starts again.
+Au début d’une vie, l’écran Faveur rend tous les éclats placés dans les talents, pour les replacer autrement.|At the start of a life, the Favour screen gives back every shard spent on talents, so you can spend them differently.
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.

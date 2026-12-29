@@ -73,8 +73,8 @@ export function ecranQuetes() {
   cadre(12, 14, 516, 838, '#0a1836d0', BLEU, 16, 2.4);
   cadre(18, 20, 504, 826, null, '#4fb8ff40', 13, 1);
   txt('LE SYSTÈME', W / 2, 54, 34, '#dff2ff', 'center', 900);
-  txt(`Quêtes du jour  ·  nouvelles dans ${dureeAvant(M.quetes.reste())}`, W / 2, 92, 18, BLEU, 'center', 700);
-  txt(Q.change ? 'Quête déjà changée aujourd’hui' : 'Tu peux en changer une par jour', W / 2, 122, 16, DOUX, 'center', 600);
+  txt(Q.garde ? 'Quêtes d’hier, gardées pour toi' : `Quêtes du jour  ·  nouvelles dans ${dureeAvant(M.quetes.reste())}`, W / 2, 92, 18, BLEU, 'center', 700);
+  txt(Q.garde ? 'Prends-les toutes : celles d’aujourd’hui arrivent aussitôt' : Q.change ? 'Quête déjà changée aujourd’hui' : 'Tu peux en changer une par jour', W / 2, 122, 16, DOUX, 'center', 600);
   Q.liste.forEach((q, i) => {
     const y = 156 + i * 136;
     const fini = M.quetes.finie(q);

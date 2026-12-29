@@ -348,9 +348,15 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 
 ## Un Éveil, une nouveauté : la Faveur et le Vœu
 
-Liste proposée : 1 la Faveur, 2 l'arme de réserve, 3 le Vœu, 4 la Constellation, 5 deux Faveurs. **Faits : 1 et 3.** Les autres attendent l'accord de Bryan.
+Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le Vœu, 4 la Constellation, 5 deux Faveurs. 2, 4 et 5 sont annoncés une fois (`S.dit`).
 
 - **Faveur** (`S.faveur`, `TUNING.faveur`) : +30 % sur les coups du héros, les ombres ou l'or, jusqu'au prochain Éveil. Aucun talent n'est bloqué.
-- **Vœu** (`S.voeu`, `TUNING.voeu`), dès le 3e Éveil : trois ombres au plus (+20 % d'éclats), vie divisée par deux (+15 %), un tiers d'or en moins (+20 %). Choix ouvert jusqu'au portail 5 d'une nouvelle vie ; on peut y renoncer, pas le reprendre.
+- **Vœu** (`S.voeu`, `TUNING.voeu`), dès le 3e Éveil : trois ombres au plus (+15 % d'éclats), vie divisée par deux (+15 %), un tiers d'or en moins (+20 %). Choix ouvert jusqu'au portail 5 d'une nouvelle vie ; on peut y renoncer, pas le reprendre.
 - `S.renait` : 2 au début d'une vie, 1 pour une ancienne partie déjà éveillée (Faveur seulement), 0 une fois validé.
 - Voir : `?montre=renait&eveils=4&faveur=ombres&voeu=trio`. Simuler : `FAVEUR=lame VOEU=trio node outils/equilibre.mjs 12 auto`.
+- **Arme de réserve** (`M.reserve()`, `TUNING.reserve`) : la meilleure autre arme, choisie toute seule ; 60 % de la Technique, réduits si elle est plus faible, une seconde après. Cercle vide sur sa case.
+- **Constellation** (`S.ciel`, `TUNING.constellation`) : une étoile par gardien de monde vaincu ; six donnent +5 % d'attaque, de vie et d'or pour toujours. Visible sur la Carte : `?montre=carte&eveils=4&ciel=11&constellations=2`.
+- **Deux Faveurs** (`S.faveur2`) dès le 5e Éveil. En combat, le héros porte la couleur de ses Faveurs (`COUL_FAVEUR`, `scene.js`).
+- **Reprendre ses éclats** (`A.redistribue`) : jusqu'au portail 5 d'une nouvelle vie seulement ; à tout moment, il aurait fallu tout déplacer avant chaque Éveil.
+- **Scènes déjà vues** (`S.scenes`, `TUNING.dejaVue`) : ×1,7 après la première fois ; première fois de chaque gardien : vitesse normale.
+- **Quêtes gardées** (`S.quetes.garde`) : pas finies, elles restent un jour de plus ; celles du jour arrivent dès qu'elles sont toutes prises.

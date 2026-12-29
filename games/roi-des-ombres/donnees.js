@@ -87,6 +87,14 @@ export const FAVEURS = [
   { k: 'ombres', nom: 'Ombres', aide: 'Dégâts des ombres', coul: '#a56bff' },
   { k: 'or', nom: 'Or', aide: 'Or gagné', coul: '#ffc65c' },
 ];
+/** Ce que chaque Éveil ouvre, une seule chose à la fois. */
+export const PALIERS_EVEIL = {
+  1: ['La Faveur', 'Un bonus à choisir pour ta nouvelle vie'],
+  2: ['L’arme de réserve', 'Sa Technique part juste après la tienne'],
+  3: ['Le Vœu', 'Une contrainte, contre plus d’éclats'],
+  4: ['La Constellation', 'Chaque gardien vaincu allume une étoile'],
+  5: ['Deux Faveurs', 'Tu en choisis deux à chaque vie'],
+};
 export const VOEUX = [
   { k: 'trio', nom: 'Vœu du trio', aide: 'Trois ombres sorties au plus' },
   { k: 'fragile', nom: 'Vœu de verre', aide: 'Ta vie est réduite de moitié' },

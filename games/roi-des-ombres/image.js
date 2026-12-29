@@ -104,7 +104,7 @@ function compose() {
   if (anim.rideau) dessineRideau();
   haut();
   if (anim.cine > 0) planYeux();
-  if (anim.nomTech) tableaux.nomTechnique(anim.nomTech, TECHNIQUES[S.arme], TENUES[S.tenue].aura ?? coulArme(), 212);
+  if (anim.nomTech) tableaux.nomTechnique(anim.nomTech, TECHNIQUES[anim.nomArme ?? S.arme], TENUES[S.tenue].aura ?? coulArme(), 212);
   if (anim.rang) vitrines.rang(anim.rang, anim.rangDe, rangVu.r);
   annonces();
   if (juice.flashAlpha > 0) { ctx.globalAlpha = juice.flashAlpha; ctx.fillStyle = juice.flashColor; ctx.fillRect(0, 0, W, HAUT); ctx.globalAlpha = 1; }

@@ -221,6 +221,7 @@ function dessineBouton(q) {
     if (S.reglages.symboles) txt(RANGS[a.rang], x + 6, y + h - 11, 15, '#ffffff', 'left', 900);
     if (estNeuf(`a:${a.id}`)) marqueNeuf(x + 4, y + h - 17);
     if (w0 && M.multArme(a.id) > M.multArme(S.arme) * 1.005) pointe(x + 11, y + 12, true, 7); // plus forte que la tienne
+    if (w0 && M.reserve() === a.id) { rond(ctx, x + w - 9, y + 9, 5); ctx.lineWidth = 2.4; ctx.strokeStyle = PAL.accent; ctx.stroke(); }
     if (S.arme === a.id) { rond(ctx, x + w - 9, y + 9, 5); ctx.fillStyle = PAL.accent; ctx.fill(); }
   } else if (q.genre === 'ombre') {
     const e = q.e;
@@ -353,7 +354,7 @@ export function panneau() {
       else {
         const d = M.multArme(a.id) / M.multArme(S.arme) - 1;
         pointe(37, 811, d >= 0, 6);
-        txt(`Si tu l’équipes : attaque ${signe(d)}`, 50, 812, 17, d >= 0 ? VERT : ROUGE, 'left', 800);
+        txt(M.reserve() === a.id ? `En réserve  ·  si tu l’équipes : attaque ${signe(d)}` : `Si tu l’équipes : attaque ${signe(d)}`, 50, 812, 17, d >= 0 ? VERT : ROUGE, 'left', 800);
       }
       txt(`Attaque ×${court(M.multArme(a.id))}`, 30, 837, 21, PAL.fg, 'left', 800);
       txt(`Forge ${w.niv}${S.reglages.achats.arme && S.arme === a.id ? ' · auto' : ''}`, 30, 860, 17, S.reglages.achats.arme && S.arme === a.id ? '#8dffb0' : DOUX, 'left', 600);

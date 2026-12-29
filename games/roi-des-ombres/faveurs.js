@@ -20,12 +20,17 @@ export function boutonsRenait(b) {
   const libre = M.voeuLibre();
   if (S.renait) FAVEURS.forEach((f, i) => b(`faveur${i}`, ...place(i), () => { A.faveur(f.k); sfx.coin(); }, { genre: 'zone' }));
   if (libre) [null, ...VOEUX].forEach((v, i) => b(`voeu${i}`, ...rang(i), () => { A.voeu(v?.k ?? null); sfx.click(); }, { genre: 'zone' }));
-  else if (S.voeu) b('renonce', 24, 808, 492, 46, () => {
+  const place2 = S.voeu && !libre;
+  if (M.debutVie() && M.placees()) b('redis', place2 ? 276 : 24, 808, place2 ? 240 : 492, 46, () => {
+    if (!game.redis) { game.redis = true; sfx.click(); return; }
+    A.redistribue();
+  }, { genre: 'contour', texte: game.redis ? 'Touche encore pour valider' : place2 ? `Reprendre ${M.placees()} éclats` : `Reprendre mes ${M.placees()} éclats placés`, taille: 19 });
+  if (place2) b('renonce', 24, 808, M.debutVie() && M.placees() ? 240 : 492, 46, () => {
     if (!game.renonce) { game.renonce = true; sfx.click(); return; }
     game.renonce = false; A.voeu(null); sfx.lose(); sauver();
   }, { genre: 'contour', texte: game.renonce ? 'Touche encore pour renoncer' : 'Renoncer au vœu', taille: 19 });
   const pret = S.renait && S.faveur;
-  b('fermer', 24, 868, 492, 60, () => { game.renonce = false; if (pret) { A.repart(); sfx.powerup(); sauver(); } else sfx.click(); ouvreEveil('arbre'); },
+  b('fermer', 24, 868, 492, 60, () => { game.renonce = game.redis = false; if (pret) { A.repart(); sfx.powerup(); sauver(); } else sfx.click(); ouvreEveil('arbre'); },
     pret ? { genre: 'plein', texte: 'Valider', coul: '#7a3dff', taille: 24 } : { genre: 'fin', texte: S.renait ? 'Plus tard' : 'Retour' });
 }
 
@@ -47,10 +52,10 @@ export function ecranRenait() {
   txt(S.renait === 2 ? 'Ta nouvelle vie' : 'Ta vie en cours', 26, 48, 38, PAL.fg, 'left', 900, 330);
   txt(`Éveil n° ${S.eveils}`, 514, 48, 20, '#8ff0ff', 'right', 800);
   txt('Ta Faveur', 26, 108, 25, '#ffd9a0', 'left', 900);
-  txt('Un bonus jusqu’au prochain Éveil', 514, 110, 17, DOUX, 'right', 700, 330);
+  txt(M.nbFaveurs() > 1 && S.renait ? 'Choisis-en deux' : 'Un bonus jusqu’au prochain Éveil', 514, 110, 17, DOUX, 'right', 700, 330);
   FAVEURS.forEach((f, i) => {
     const [x, y, w, h] = place(i);
-    const on = S.faveur === f.k;
+    const on = S.faveur === f.k || S.faveur2 === f.k;
     ctx.save();
     ctx.globalAlpha = on || S.renait ? 1 : 0.4;
     if (on) halo(ctx, x + w / 2, y + h / 2, 150, f.coul, 0.7);

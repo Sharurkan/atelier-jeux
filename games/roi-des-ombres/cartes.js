@@ -5,6 +5,7 @@ import { dessineMonstre } from './monstres.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { icone, rarete } from './parure.js';
 import { taille, largeur, milieu, echelleVraie, HEROS } from './boss.js';
+import { TUNING } from './logique.js';
 
 const HB = 124; // hauteur d'un monde sur la carte
 const Y0 = 92;
@@ -29,13 +30,21 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     await decorPret(ici.fond);
     charge = false;
   }
+  function etoile(x, y, on, t) {
+    if (on) halo(ctx, x, y, 34, '#8ff0ff', 0.7 + 0.2 * Math.sin(t * 2.4));
+    const r = 15;
+    dur(ctx, [x, y - r, x + 4, y - 4, x + r, y, x + 4, y + 4, x, y + r, x - 4, y + 4, x - r, y, x - 4, y - 4]);
+    if (on) { ctx.fillStyle = '#e9fdff'; ctx.fill(); } else { ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff60'; ctx.stroke(); }
+  }
   function carte(t) {
     ctx.fillStyle = '#0a0718';
     ctx.fillRect(0, 0, W, H);
     const base = M.cycle(S.portail) * 30;
     const loin = Math.max(S.meilleur, S.portail);
     txt('Carte des mondes', 26, 40, 36, PAL.fg, 'left', 900);
-    txt(base ? `Voyage ${base / 30 + 1}  ·  les gardiens sont revenus plus forts` : 'Six mondes, six gardiens', 26, 72, 17, '#b9b0d8', 'left', 600);
+    const ciel = S.eveils >= TUNING.constellation.eveils;
+    let nb = 0; for (let i = 0; i < 6; i++) nb += (S.ciel.e >> i) & 1;
+    txt(ciel ? (S.ciel.n ? `Constellation ${nb} / 6  ·  attaque, vie et or +${Math.round(S.ciel.n * TUNING.constellation.pas * 100)} %` : `Constellation ${nb} / 6  ·  un gardien, une étoile`) : base ? `Voyage ${base / 30 + 1}  ·  les gardiens sont revenus plus forts` : 'Six mondes, six gardiens', 26, 72, 17, '#b9b0d8', 'left', 600, 296);
     let hx = 0; let hy = 0;
     for (let i = 0; i < 6; i++) { // le premier monde en bas, on grimpe
       const m = MONDES[i];
@@ -61,6 +70,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
       if (ici) ligne(ctx, m.lueur, 4, 0, y + HB + 14, W, y + HB - 14);
       txtBord(vu ? m.nom : 'Monde inconnu', 24, y + 48, vu ? 26 : 23, vu ? '#ffffff' : '#8a80b0', 'left');
       txt(`Portails ${p0} à ${p0 + 4}`, 25, y + 74, 16, vu ? '#ffffffd0' : '#8a80b0', 'left', 700);
+      if (ciel) etoile(262, y + 92, (S.ciel.e >> i) & 1, t + i);
       for (let k = 0; k < 5; k++) { // cinq portails, le dernier au gardien
         const x = 34 + k * 40;
         const f = loin > p0 + k;

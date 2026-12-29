@@ -121,6 +121,7 @@ export function groupe() {
 /** « Lève-toi » : la nouvelle ombre sort du sol et s'incline. Les règles attendent, un toucher passe la scène. */
 function majScene(dt) {
   const a = anim.scene;
+  dt *= a.v ?? 1;
   const avant = a.t;
   a.t += dt;
   const passe = (q) => avant < q * TUNING.leveToi && a.t >= q * TUNING.leveToi;
@@ -248,7 +249,9 @@ function avanceCombat(dt) {
 }
 
 export const evolutions = []; // en attente de leur scène
-function montreEvolution() { game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, ...evolutions.shift() }; sauver(); }
+/** Vitesse d'une scène : entière la première fois, plus rapide ensuite. */
+export function allure(k) { if (S.scenes.includes(k)) return TUNING.dejaVue; S.scenes.push(k); return 1; }
+function montreEvolution() { const e = evolutions.shift(); game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
 /** Première arrivée dans un monde : deux secondes de carte, une seule fois. */
 let pretPour = 0;
 function decouvre() {
@@ -273,7 +276,7 @@ export function update(dt) {
   if (game.recit) {
     const r = game.recit;
     const t0 = r.t;
-    r.t += dt;
+    r.t += dt * (r.v ?? 1);
     if (r.p < 0) { if (!t0) tone({ type: 'sawtooth', freq: 70, to: 420, dur: 0.75, vol: 0.18 }); if (t0 < 0.75 && r.t >= 0.75) { sfx.powerup(); juice.shake(0.7); tone({ noise: true, freq: 900, to: 90, dur: 0.5, vol: 0.16 }); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) tone({ type: 'sine', freq: 60, to: 180, dur: 1.4, vol: 0.2 }); if (t0 < 3.7 && r.t >= 3.7) { sfx.powerup(); tone({ type: 'sawtooth', freq: 180, to: 60, dur: 0.8, vol: 0.14 }); } } else if (t0 < 0.3 && r.t >= 0.3) tone({ type: 'triangle', freq: 220, to: 660, dur: 1.1, vol: 0.14 });
     if (r.t >= r.fin) { game.recit = null; if (!r.p) salue(); }
     return;

@@ -19,6 +19,9 @@ import { absente, mondeVu, dessinePasse, groupe, dessineScene } from './action.j
 import { vue, echelle } from './outils.js';
 import { doux } from './mise-en-scene.js';
 import { bataille } from './lieux.js';
+import { FAVEURS } from './donnees.js';
+
+const COUL_FAVEUR = Object.fromEntries(FAVEURS.map((f) => [f.k, f.coul])); // en combat, il porte la couleur de sa Faveur
 
 suitEveils(() => S.eveils);
 
@@ -335,7 +338,7 @@ export function scene() {
   if (fuit) ctx.scale(-1, 1);
   ctx.rotate(-anim.blesse * 0.06);
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
-  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || fuit ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue, scene: true, charge: R.charge, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
+  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || fuit ? 1 : 0, aura: COUL_FAVEUR[S.faveur] ?? (S.tenue > 1 ? COUL_RANG[S.tenue] : null), aura2: COUL_FAVEUR[S.faveur2], tenue: S.tenue, scene: true, charge: R.charge, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
   ctx.restore();
   if (anim.ue !== null && R.ennemi) { // par-dessus lui ; la toile et la glace le suivent quand il frappe
     const f = ESP[R.ennemi.id];

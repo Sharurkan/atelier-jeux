@@ -16,7 +16,7 @@ export const AIDES = {
   journal: ['Le journal', 'Tout ce qui s’est passé, le plus récent en haut, même quand le jeu tournait seul.', 'Il garde les soixante dernières lignes.'],
   chasseur: ['Ta carte de chasseur', 'Ton rang, ton parcours et ton titre.', 'Les titres se gagnent en duel, à la Tour, au donjon… « Changer de titre » passe au suivant.'],
   guilde: ['La guilde', 'Des chasseurs frappent à la porte quand tu avances. Chacun donne un bonus permanent.', 'Ils montent de rang en travaillant, même quand tu ne joues pas.'],
-  quetes: ['Les quêtes', 'Trois quêtes par jour, et tu peux en changer une.', 'Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé.'],
+  quetes: ['Les quêtes', 'Trois quêtes par jour, et tu peux en changer une.', 'Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé. Pas finies ? Elles t’attendent un jour de plus.'],
   tour: ['La Tour', 'Un combat par étage, avec une règle spéciale à chaque fois.', 'Tous les dix étages, une relique au bonus permanent. Perdre ne coûte rien.'],
   donjon: ['Le donjon', 'Dix salles à la suite, sans reprendre de vie. Tu choisis tes portes et tes pouvoirs.', 'Trois pouvoirs de la même famille donnent un pacte très fort.'],
   duel: ['Les duels', 'Glisse pour esquiver, touche quand l’anneau se ferme pour parer.', 'Ta force ne compte pas : seule ton adresse.'],

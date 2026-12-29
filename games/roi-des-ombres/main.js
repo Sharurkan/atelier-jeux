@@ -37,7 +37,7 @@ const loop = startGame({
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
     jour: S.jour && { ...S.jour, or: Math.round(S.jour.or), joue: Math.round(S.jour.joue) }, hier: S.hier, or0: S.or,
     moment: journal.moment.conseil(), vie: S.vie, reserve: S.reglages.reserve, orJuste: S.or, cote: S.cote,
-    faveur: S.faveur, voeu: S.voeu, renait: S.renait, bute: S.bute, absent: game.absent ? { vu: !!game.absent.vu, cadeau: game.absent.cadeau ?? null } : null,
+    faveur2: S.faveur2, ciel: S.ciel, armeReserve: M.reserve(), scenes: S.scenes, faveur: S.faveur, voeu: S.voeu, renait: S.renait, bute: S.bute, absent: game.absent ? { vu: !!game.absent.vu, cadeau: game.absent.cadeau ?? null } : null,
     plan: S.plan, visage: visage(), eclats: S.eclats, talents: S.talents,
     verrou: game.verrou ? game.verrou.k : null, spectacle: !!game.spectacle,
     force: S.force, serie: serie.n, trone: S.palais.trone ?? null,
