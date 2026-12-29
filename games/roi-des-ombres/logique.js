@@ -64,7 +64,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 

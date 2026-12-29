@@ -126,6 +126,8 @@ const hautE = () => (R.ennemi && echelleVraie(R.ennemi.id) ? taille(R.ennemi.id)
 const ey = () => SOL - Math.max(48, Math.min(165, hautE() * 0.48));
 const chiffres = creeChiffres(ctx, (b) => { b.k = 1 / cam(); b.g = W / 2 - (W / 2 - 8) * b.k; b.d = W / 2 + (W / 2 - 8) * b.k; b.h = PIED + (190 - PIED) * b.k; b.b = PIED + (496 - PIED) * b.k; });
 const texte = chiffres.ajoute;
+/** Chiffre d'un coup, selon le réglage : 0 tous, 1 seulement les gros (critiques, technique), 2 aucun. */
+const chiffreCoup = (fort, x, y, s, o) => { if (S.reglages.degats ? S.reglages.degats === 1 && fort : true) texte(x, y, s, o); };
 const solX = (x) => x + anim.defile / cam(); // du combat vers le sol, qui défile
 const coulArme = () => ARME[S.arme].lueur ?? '#ffffff';
 
@@ -220,7 +222,7 @@ const EMET = {
       const c = ciel === 'orage' ? '#a9dcff' : '#ff9a5e';
       if (ciel === 'orage') anim.touche = 1;
       fx2d.burst({ x: ex(), y: ciel === 'orage' ? ey() : PIED - 30, count: ciel === 'orage' ? 26 : 7, colors: [c, '#ffffff'], speed: [60, ciel === 'orage' ? 420 : 130], angle: -Math.PI / 2, spread: ciel === 'orage' ? 6.3 : 1.2, gravity: ciel === 'orage' ? 0 : -120, size: [2, 5], life: [0.25, 0.7] });
-      texte(ex() + 54, ey() - 34, court(n), { color: c, size: ciel === 'orage' ? 24 : 15, life: 0.7 });
+      chiffreCoup(false, ex() + 54, ey() - 34, court(n), { color: c, size: ciel === 'orage' ? 24 : 15, life: 0.7 });
       return;
     }
     anim.touche = 1;
@@ -233,25 +235,25 @@ const EMET = {
       arret(0.12);
       sfx.explode();
       fx2d.burst({ x: ex(), y: ey(), count: 70, colors: [coulArme(), '#ffffff', TENUES[S.tenue].aura ?? PAL.accent], speed: [120, 620], size: [2, 7], life: [0.3, 0.9] });
-      texte(ex(), ey() - 70, court(n), { color: '#ffffff', size: 54, life: 1.3 });
+      chiffreCoup(true, ex(), ey() - 70, court(n), { color: '#ffffff', size: 54, life: 1.3 });
       return;
     }
     anim.recul = Math.min(1, anim.recul + (ombre === undefined ? (tape ? 0.12 : crit ? 0.9 : 0.5) : POIDS[typeDe(ESP[S.equipe[ombre]])]));
     if (ombre !== undefined) {
       impactOmbre(typeDe(ESP[S.equipe[ombre]]), x, y, AURA[look(S.equipe[ombre])], crit);
       // une colonne par ombre, pour que les chiffres ne s'empilent pas
-      texte(ex() - 96 + (ombre % 3) * 84, ey() + 34 + (ombre > 2 ? 34 : 0), crit ? `${court(n)} !` : court(n), { color: crit ? '#ff9af0' : '#d3b4ff', size: crit ? 21 : 16, life: 0.65 });
+      chiffreCoup(crit, ex() - 96 + (ombre % 3) * 84, ey() + 34 + (ombre > 2 ? 34 : 0), crit ? `${court(n)} !` : court(n), { color: crit ? '#ff9af0' : '#d3b4ff', size: crit ? 21 : 16, life: 0.65 });
       return;
     }
     if (tape) {
       tranche(x, y, '#ffffff', fxRng.range(0, TAU), 0.5, 0.18);
-      texte(x, y, court(n), { color: '#ffffff', size: 17, life: 0.5 });
+      chiffreCoup(false, x, y, court(n), { color: '#ffffff', size: 17, life: 0.5 });
       tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 });
       return;
     }
     tranche(ex() - 12, ey(), coulArme(), [0.5, -0.5, 0][anim.combo], crit ? 1.35 : 1);
     fx2d.burst({ x: ex() - 10, y: ey(), count: crit ? 22 : 9, colors: [coulArme(), '#ffffff'], speed: [90, crit ? 420 : 260], size: [1.5, crit ? 5 : 3.5] });
-    texte(ex() + [-14, 46, 14][anim.combo], ey() - [18, 44, -6][anim.combo], crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
+    chiffreCoup(crit, ex() + [-14, 46, 14][anim.combo], ey() - [18, 44, -6][anim.combo], crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
     juice.shake(crit ? TUNING.secousse.crit : TUNING.secousse.coup);
     if (crit) { anim.fige = 0.07; arret(0.05); sfx.hit(); } else tone({ noise: true, freq: 1700, to: 220, dur: 0.1, vol: 0.16 });
   },
@@ -485,14 +487,15 @@ const REGLAGES = [
   { id: 'calme', nom: 'Moins d’effets', aide: () => 'Sans flash ni secousse', val: () => S.reglages.calme, agir: () => { S.reglages.calme = !S.reglages.calme; sfx.click(); sauver(); } },
   { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
   { id: 'symboles', nom: 'Symboles', aide: () => 'Un signe en plus de la couleur', val: () => S.reglages.symboles, agir: () => { S.reglages.symboles = !S.reglages.symboles; sfx.click(); sauver(); } },
+  { id: 'degats', nom: 'Chiffres de dégâts', aide: () => ['Tous les coups', 'Seulement les critiques et la Technique', 'Aucun chiffre sur les monstres'][S.reglages.degats || 0], mot: () => ['Tous', 'Gros', 'Aucun'][S.reglages.degats || 0], val: () => S.reglages.degats !== 2, agir: () => { S.reglages.degats = ((S.reglages.degats || 0) + 1) % 3; sfx.click(); sauver(); } },
   { id: 'main', nom: 'Jeu à une main', aide: () => ['Les boutons du haut viennent sous le pouce', 'Boutons sous le pouce gauche', 'Boutons sous le pouce droit'][S.reglages.main], mot: () => (S.reglages.main ? ['', 'Gauche', 'Droite'][S.reglages.main] : null), val: () => S.reglages.main > 0, agir: () => { S.reglages.main = (S.reglages.main + 1) % 3; game.tiroir = false; sfx.click(); sauver(); } },
-  { id: 'confort', nom: 'Affichage et confort', aide: () => 'Écran, batterie, effets, symboles, une main', ouvre: true, val: () => false, agir: () => { ouvreEcran('confort'); sfx.click(); } },
+  { id: 'confort', nom: 'Affichage et confort', aide: () => 'Écran, batterie, effets, dégâts, symboles, une main', ouvre: true, val: () => false, agir: () => { ouvreEcran('confort'); sfx.click(); } },
   { id: 'langue', nom: 'Langue', aide: () => (S.reglages.langue === 'en' ? 'Anglais' : 'Français'), mot: () => (S.reglages.langue === 'en' ? 'FR' : 'EN'), val: () => true, agir: () => { S.reglages.langue = S.reglages.langue === 'en' ? 'fr' : 'en'; anglais(S.reglages.langue === 'en'); document.title = tr(meta.title); sfx.click(); sauver(); } },
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: () => ouvreSauvegarde() },
   { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes après un boss, et les achats', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); sfx.click(); } },
   { id: 'nouvelle', nom: 'Nouvelle partie', aide: () => 'Tout recommencer depuis le début', ouvre: true, val: () => false, agir: () => ouvreSauvegarde(true) },
 ];
-const CONFORT = ['ecran', 'eco', 'calme', 'symboles', 'main'];
+const CONFORT = ['ecran', 'eco', 'calme', 'degats', 'symboles', 'main'];
 const PAGES = { reglages: ['vite', 'confort', 'son', 'langue', 'sauvegarde', 'ames', 'nouvelle'].map((id) => REGLAGES.find((q) => q.id === id)), confort: CONFORT.map((id) => REGLAGES.find((q) => q.id === id)) };
 // Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
 function ouvreSauvegarde(nouvelle = false) {
@@ -1317,6 +1320,7 @@ function update(dt) {
   }
   if (game.recu) game.recu.t += dt;
   if (game.ecran === 'fiche' || game.ecran === 'heros') cartes.maj(dt, input.pointer, anim.t);
+  if (game.ecran === 'fiche' && !game.aide && cartes.anime(dt, input.pointer, ombreVue())) { const g = ESP[ombreVue()].boss; tone({ type: 'sawtooth', freq: g ? 120 : 210, to: g ? 46 : 90, dur: g ? 0.6 : 0.35, vol: 0.12 }); }
   if (game.absent) { game.absent.t += dt; return; }
   if (game.reveil) { game.reveil.t += dt; return; }
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
@@ -3103,7 +3107,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    oublis: [...oublis], recit: game.recit?.p ?? null, aide: game.aide ?? null, tiroir: !!game.tiroir, journal: S.journal.length, titre: journal.titre(), tri: S.reglages.tri, parole: game.parole?.s ?? null, neufs: S.neufs, libres: place.libres, mieux: [mieux.arme, mieux.equipe, mieux.tenue], rideau: anim.rideau, onglet: game.onglet, spectacle: spectacle(), favoris: S.favoris, fenetres: fenetres.map((f) => f.texte), eco: endormi(), prets: nbPrets(), boutons: Object.fromEntries(boutons.map((q) => [q.id, [q.x + q.w / 2, q.y + q.h / 2]])), essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, guilde: { ...S.guilde, niveau: M.guilde.niveau(), sel: hall.B.sel }, quetes: S.quetes, donjons: S.donjon, donjon: R.donjon && { diff: R.donjon.diff, salle: R.donjon.salle, phase: R.donjon.phase, cartes: R.donjon.cartes, portes: R.donjon.portes, pouvoirs: R.donjon.pouvoirs, gagne: R.donjon.res?.gagne ?? null, vie: +(R.vie / M.vieMax()).toFixed(3) }, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    oublis: [...oublis], recit: game.recit?.p ?? null, aide: game.aide ?? null, tiroir: !!game.tiroir, journal: S.journal.length, titre: journal.titre(), tri: S.reglages.tri, parole: game.parole?.s ?? null, neufs: S.neufs, libres: place.libres, mieux: [mieux.arme, mieux.equipe, mieux.tenue], chiffres: chiffres.liste.filter((t) => t.v > 0).map((t) => t.s), degats: S.reglages.degats || 0, rugit: cartes.rugit(), cligne: cartes.cligne(), rideau: anim.rideau, onglet: game.onglet, spectacle: spectacle(), favoris: S.favoris, fenetres: fenetres.map((f) => f.texte), eco: endormi(), prets: nbPrets(), boutons: Object.fromEntries(boutons.map((q) => [q.id, [q.x + q.w / 2, q.y + q.h / 2]])), essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, guilde: { ...S.guilde, niveau: M.guilde.niveau(), sel: hall.B.sel }, quetes: S.quetes, donjons: S.donjon, donjon: R.donjon && { diff: R.donjon.diff, salle: R.donjon.salle, phase: R.donjon.phase, cartes: R.donjon.cartes, portes: R.donjon.portes, pouvoirs: R.donjon.pouvoirs, gagne: R.donjon.res?.gagne ?? null, vie: +(R.vie / M.vieMax()).toFixed(3) }, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie), boss: !!R.ennemi.boss }, vieE: R.ennemi?.boss && R.phase === 'combat' ? anim.vieE : null, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -3238,6 +3242,7 @@ if (params.test) {
   rang0 = null;
   if (params.get('main')) S.reglages.main = params.num('main', 0); // ?main=1 gauche, 2 droite
   if (params.get('symboles')) S.reglages.symboles = true;
+  if (params.get('degats')) S.reglages.degats = params.num('degats', 0); // ?degats=1 gros, 2 aucun
   if (m === 'ouverture') game.recit = { t: 0, p: 0, fin: DUREE_OUVERTURE };
   if (m === 'evolution') game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, id: params.get('id') ?? 'croc', forme: params.num('forme', 1), corrompue: false };
   if (m === 'systeme') { systeme('Niveau 17', 'PUISSANCE +2 %', PAL.accent, 1.7); systeme('Une place de plus !', 'TU PEUX SORTIR 5 OMBRES', '#8dffb0', 2.6); systeme('L’Éveil', 'NOUVEAU POUVOIR DÉBLOQUÉ', PAL.secondary, 2.8); }

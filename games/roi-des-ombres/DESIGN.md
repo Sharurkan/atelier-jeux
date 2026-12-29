@@ -238,3 +238,10 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Panneau du bas : un bouton agit quand le doigt se lève, pour laisser glisser d'un onglet à l'autre. Tenir « Améliorer » répète toujours.
 - Tests : `?montre=systeme`, `?montre=spectacle`.
 - Logo de l'app : le roi en gros plan (choisi par Bryan parmi six, 29/12/2026). `outils/icone/icone.mjs` refait toutes les tailles.
+
+## Cartes vivantes, dégâts au choix, astuces (29/12/2026)
+
+- Carte d'une ombre (`cartes.anime`) : elle cligne des yeux, son aura monte en braises, et elle rugit quand on ouvre la carte ou qu'on la touche. Glisser penche toujours la carte.
+- « Chiffres de dégâts » (`S.reglages.degats` : 0 tous, 1 critiques et Technique, 2 aucun), dans « Affichage et confort ». Vaut aussi pour les sièges. Or, XP et messages restent affichés.
+- Astuces du chargement : 15, dans `index.html` (français et anglais). Elles défilent dans l'ordre, clé `roi:astuce`, et changent toutes les 4,5 s si c'est long.
+- Tests : `?degats=1`, `.snaps/passe/clin.mjs`, `.snaps/passe/film-c.mjs`.

@@ -52,7 +52,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
   const hautE = (e) => Math.min(300, taille(e.id) * 283 * (e.chef ? CHEF : 1) * solK(e.z));
   const yE = (e) => solY(e.z) - hautE(e) * 0.5;
   const chiffres = creeChiffres(ctx, (b) => { b.k = 1 / Z; b.g = W / 2 - (W / 2 - 8) * b.k; b.d = W / 2 + (W / 2 - 8) * b.k; b.h = PIED + (130 - PIED) * b.k; b.b = PIED + (520 - PIED) * b.k; });
-  const chiffre = (e, n, coul, t) => chiffres.ajoute(e.x + fxRng.range(-50, 40), yE(e) + fxRng.range(-60, 20), court(n), { color: coul, size: t, life: 0.7 });
+  const chiffre = (fort, e, n, coul, t) => { if (S.reglages.degats ? S.reglages.degats === 1 && fort : true) chiffres.ajoute(e.x + fxRng.range(-50, 40), yE(e) + fxRng.range(-60, 20), court(n), { color: coul, size: t, life: 0.7 }); };
   const eclat = (x, y, n, coul, v = 420) => fx2d.burst({ x, y, count: n, colors: [coul, '#ffffff'], speed: [90, v], size: [4, 11], life: [0.25, 0.6] });
 
   const EMET = {
@@ -67,7 +67,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     siegeFrappe({ duree, combo }) { B.coup = 0; B.coupDur = duree; B.combo = combo; },
     siegeDegats({ e, n, crit, gros }) {
       B.ennemis[e.i].touche = 1;
-      chiffre(e, n, gros ? '#ffffff' : crit ? '#ffd84d' : '#ffffff', gros ? 34 : crit ? 26 : 18);
+      chiffre(gros || crit, e, n, gros ? '#ffffff' : crit ? '#ffd84d' : '#ffffff', gros ? 34 : crit ? 26 : 18);
       eclat(e.x, yE(e), gros ? 26 : crit ? 12 : 5, coulArme(), gros ? 800 : 420);
       if (!gros) tone({ noise: true, freq: 1700, to: 220, dur: 0.08, vol: crit ? 0.14 : 0.07 });
     },
@@ -75,11 +75,11 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       B.soldats[s.i].r = 0;
       B.ennemis[e.i].touche = 1;
       eclat(e.x, yE(e), crit ? 9 : 4, AURA[look(s.id)]);
-      if (crit || fxRng.next() < 0.3) chiffre(e, n, crit ? '#ff9af0' : '#d3b4ff', crit ? 19 : 14);
+      if (crit || fxRng.next() < 0.3) chiffre(crit, e, n, crit ? '#ff9af0' : '#d3b4ff', crit ? 19 : 14);
       if (typeDe(ESP[s.id]) === 'seisme') juice.shake(0.12);
       if (B.chaud <= 0) { B.chaud = 0.09; tone({ noise: true, freq: fxRng.range(700, 1500), to: 200, dur: 0.07, vol: 0.06 }); }
     },
-    siegeTape({ e, n }) { B.ennemis[e.i].touche = 1; chiffre(e, n, '#ffffff', 15); eclat(e.x, yE(e), 5, '#ffffff'); tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 }); },
+    siegeTape({ e, n }) { B.ennemis[e.i].touche = 1; chiffre(false, e, n, '#ffffff', 15); eclat(e.x, yE(e), 5, '#ffffff'); tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 }); },
     siegeVole(s) { B.soldats[s.i].r = 0; B.blesse = 1; },
     siegeBlesse(e) { B.ennemis[e.i].r = 0; B.blesse = 1; if (e.chef) juice.shake(0.3); },
     siegeMort(e) {

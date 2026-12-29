@@ -101,6 +101,27 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
   // ---------- Une ombre en carte ----------
   const CW = 400; const CH = 610; const CX = W / 2; const CY = 402;
   const pose = { x: 0, y: 0 };
+  // Ce qui la fait vivre : elle cligne des yeux, et rugit quand on la montre ou qu'on la touche.
+  const vie = { id: '', t: 0, clin: 2, u: -1, appui: -1, x: 0, y: 0 };
+  const RUGIT = 1; // secondes
+  /** id : l'ombre montrée. Dit vrai au moment où elle se met à rugir. */
+  function anime(dt, p, id) {
+    if (vie.id !== id) { vie.id = id; vie.t = 0; vie.clin = 1.8; vie.u = -1; vie.appui = -1; }
+    const avant = vie.t;
+    vie.t += dt;
+    vie.clin -= dt;
+    if (vie.clin < -0.17) vie.clin = 1.6 + 2.6 * Math.abs(Math.sin(vie.t * 7.3)); // jamais au même rythme
+    let part = avant < 0.45 && vie.t >= 0.45; // elle se présente
+    if (p.pressed && p.y > 100 && p.y < 710) { vie.appui = 0; vie.x = p.x; vie.y = p.y; } else if (vie.appui >= 0) {
+      vie.appui += dt;
+      if (Math.abs(p.x - vie.x) + Math.abs(p.y - vie.y) > 18 || vie.appui > 0.35) vie.appui = -1; // le doigt penche la carte
+      else if (!p.down) { vie.appui = -1; part = true; }
+    }
+    if (part && vie.u >= 0) part = false;
+    if (part) vie.u = 0;
+    else if (vie.u >= 0 && (vie.u += dt / RUGIT) >= 1) vie.u = -1;
+    return part;
+  }
   /** Le doigt penche la carte ; sans lui, elle respire. */
   function maj(dt, p, t) {
     const v = p.down && p.y < 760;
@@ -137,10 +158,23 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     if (v) ctx.drawImage(v, 60, 60, 420, 450, -CW / 2 - 20 - pose.x * 14, -CH / 2 - 10 - pose.y * 8, CW + 40, 471); // le fond glisse moins vite que l'ombre
     ctx.fillStyle = '#0a071860';
     ctx.fillRect(-CW / 2, -CH / 2, CW, CH);
-    halo(ctx, 0, -40, 230, a, 0.75);
+    const cri = vie.u >= 0 ? Math.sin(vie.u * Math.PI) : 0;
+    halo(ctx, 0, -40, 230 + 14 * Math.sin(t * 1.7) + 50 * cri, a, 0.68 + 0.1 * Math.sin(t * 1.7) + 0.2 * cri);
+    for (let i = 0; i < 16; i++) { // braises d'aura qui montent, plus vite quand elle rugit
+      const v = (t * (0.13 + 0.05 * (i % 4)) + i * 0.377) % 1;
+      const z = (3 + (i % 3) * 1.4) * (1 - v * 0.7) * (1 + cri * 0.6);
+      ctx.globalAlpha = Math.sin(v * Math.PI) * 0.85;
+      ctx.fillStyle = i % 4 ? a : '#ffffff';
+      const x = ((i * 97) % 360) - 180 + 16 * Math.sin(t * 1.3 + i * 2) - pose.x * 10;
+      ctx.beginPath(); ctx.arc(x, 130 - v * 400, z, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.save();
     ctx.translate(pose.x * 16, 128 + pose.y * 10);
-    pose1(ctx, id, 372, 350, { t, forme: look(id) });
+    const recul = Math.min(1, cri * 1.6); // elle s'élance : on recule d'un pas pour garder la gueule dans le cadre
+    ctx.translate(-34 * recul, 0);
+    ctx.scale(1 - 0.12 * recul, 1 - 0.12 * recul);
+    pose1(ctx, id, 372, 350, { t, forme: look(id), clin: vie.clin < 0 ? Math.sin(Math.min(1, -vie.clin / 0.16) * Math.PI) : 0, u: vie.u >= 0 ? vie.u : null, a: Math.max(0, vie.u) });
     ctx.restore();
     // Bandeau du bas
     dur(ctx, [-CW / 2, 142, CW / 2, 122, CW / 2, CH / 2, -CW / 2, CH / 2]); ctx.fillStyle = '#0d0920f0'; ctx.fill();
@@ -234,5 +268,5 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
   }
   /** Les ombres possédées, les plus rares d'abord. */
   const suite = () => Object.keys(S.ombres).filter((id) => ESP[id]).sort((a, z) => ESP[z].rar - ESP[a].rar || S.ombres[z].niv - S.ombres[a].niv);
-  return { ouvre, vignette, fond: (m) => vignettes.get(m), gardien, debout: pose1, carte, maj, pose, ombre, suite, album, page, place, MW, MH };
+  return { ouvre, vignette, fond: (m) => vignettes.get(m), gardien, debout: pose1, carte, maj, anime, rugit: () => vie.u >= 0, cligne: () => vie.clin < 0, pose, ombre, suite, album, page, place, MW, MH };
 }

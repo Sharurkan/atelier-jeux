@@ -34,11 +34,35 @@
       (function () {
         var en = false;
         try { for (var i = 0; i < localStorage.length; i++) if (/"langue":"en"/.test(localStorage.getItem(localStorage.key(i)))) en = true; } catch (e) { /* stockage fermé */ }
-        var astuces = en
-          ? ['Tap the enemy: every touch is a hit.', 'Each world fears one element. Shadows of that element hit harder.', 'Two shadows of a duo give an extra bonus together.', 'A shadow changes its look at levels 10 and 25.', 'Your shadows keep fighting while you are away.', 'In the Shadows tab, “Best” picks your team for you.']
-          : ['Tape l’ennemi : chaque touche est un coup.', 'Chaque monde craint un élément. Les ombres de cet élément y frappent plus fort.', 'Deux ombres d’un duo donnent un bonus en plus, ensemble.', 'Une ombre change d’allure aux niveaux 10 et 25.', 'Tes ombres se battent encore quand tu n’es pas là.', 'Dans l’onglet Ombres, « Meilleure » choisit ton équipe pour toi.'];
+        // Assez courtes pour deux lignes. Elles défilent dans l'ordre : on les voit toutes avant d'en revoir une.
+        var astuces = [
+          ['Tape l’ennemi : chaque touche est un coup.', 'Tap the enemy: every touch is a hit.'],
+          ['Chaque monde craint un élément. Les ombres de cet élément y frappent plus fort.', 'Each world fears one element. Shadows of that element hit harder.'],
+          ['Glisse le doigt sur le panneau du bas pour changer d’onglet.', 'Slide your finger on the bottom panel to change tab.'],
+          ['Deux ombres d’un duo donnent un bonus en plus, ensemble.', 'Two shadows of a duo give an extra bonus together.'],
+          ['Garde le doigt sur « Améliorer » : ça continue tout seul.', 'Hold your finger on “Upgrade”: it keeps going.'],
+          ['Une ombre change d’allure aux niveaux 10 et 25.', 'A shadow changes its look at levels 10 and 25.'],
+          ['Le bouton en forme d’œil cache tout, pour regarder le combat.', 'The eye button hides everything, so you can watch the fight.'],
+          ['Tes ombres se battent encore quand tu n’es pas là.', 'Your shadows keep fighting while you are away.'],
+          ['Une pointe verte sur un onglet : quelque chose de plus fort t’y attend.', 'A green arrow on a tab: something stronger is waiting there.'],
+          ['Dans l’onglet Ombres, « Meilleure » choisit ton équipe pour toi.', 'In the Shadows tab, “Best” picks your team for you.'],
+          ['Un cœur sur une ombre, et « Meilleure » la garde toujours.', 'Put a heart on a shadow, and “Best” always keeps it.'],
+          ['Touche une ombre sur sa carte : elle te répond.', 'Tap a shadow on its card: it answers you.'],
+          ['Trop de chiffres ? Réglages, puis « Affichage et confort ».', 'Too many numbers? Settings, then “Display and comfort”.'],
+          ['Tombé face à un gardien ? Tu ne perds rien : deviens plus fort et reviens.', 'Beaten by a guardian? You lose nothing: get stronger and come back.'],
+          ['Pense à exporter ta partie dans les réglages, avant de changer de téléphone.', 'Export your game in the settings before you change phone.']
+        ];
         var c = document.getElementById('charge');
-        c.querySelector('p').textContent = astuces[Math.floor(Math.random() * astuces.length)];
+        var p = c.querySelector('p');
+        var rang = 0;
+        try { rang = (parseInt(localStorage.getItem('roi:astuce'), 10) || 0) % astuces.length; } catch (e) { /* stockage fermé */ }
+        var montre = function () {
+          p.textContent = astuces[rang][en ? 1 : 0];
+          rang = (rang + 1) % astuces.length;
+          try { localStorage.setItem('roi:astuce', rang); } catch (e) { /* stockage fermé */ }
+        };
+        montre();
+        var suite = setInterval(function () { if (c.isConnected && !c.classList.contains('fini')) montre(); else clearInterval(suite); }, 4500); // chargement long : une autre
         var n = 0;
         try { new PerformanceObserver(function (l) { n += l.getEntries().length; c.style.setProperty('--p', Math.round(96 * (1 - Math.exp(-n / 28))) + '%'); }).observe({ type: 'resource', buffered: true }); } catch (e) { c.style.setProperty('--p', '60%'); }
       })();

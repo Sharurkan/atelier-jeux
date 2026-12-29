@@ -90,7 +90,14 @@ Meilleure ombre|Best shadow
 Étage de la Tour|Tower floor
 
 Affichage et confort|Display and comfort
-Écran, batterie, effets, symboles, une main|Screen, battery, effects, symbols, one hand
+Écran, batterie, effets, dégâts, symboles, une main|Screen, battery, effects, damage, symbols, one hand
+Chiffres de dégâts|Damage numbers
+Tous les coups|Every hit
+Seulement les critiques et la Technique|Only criticals and the Skill
+Aucun chiffre sur les monstres|No numbers on monsters
+Tous|All
+Gros|Big
+Aucun|None
 Symboles|Symbols
 Un signe en plus de la couleur|A sign on top of the colour
 Jeu à une main|One-handed play

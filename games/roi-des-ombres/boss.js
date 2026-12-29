@@ -132,6 +132,20 @@ function vignette(f, i, o) {
   if (!L[i]) { L.n++; L[i] = o.ombre ? enOmbre(decoupe(F, i), FORMES_OMBRE[o.forme ?? 0].rampe, f.clair) : decoupe(F, i); }
   return accorde(L[i], !!o.ombre, o.ombre ? 0.6 : 1);
 }
+/** Un clignement (o.clin de 0 à 1) : la paupière descend sur l'œil, un trait la souligne. */
+function paupiere(c, yeux, o) {
+  const [r0, g0, b0] = o.ombre ? FORMES_OMBRE[o.forme ?? 0].rampe[1] : [26, 20, 40];
+  for (const [x, y, r] of yeux) {
+    const h = r * 1.7;
+    c.save();
+    c.beginPath(); c.ellipse(x, y, r * 2.1, h, 0, 0, 7); c.clip();
+    c.fillStyle = `rgb(${r0},${g0},${b0})`;
+    c.fillRect(x - r * 2.2, y - h, r * 4.4, h * 2 * o.clin);
+    c.fillStyle = '#05030c';
+    c.fillRect(x - r * 2.2, y - h + h * 2 * o.clin - r * 0.45, r * 4.4, r * 0.45);
+    c.restore();
+  }
+}
 function dessineFilm(c, f, id, i, o) {
   const F = f.film;
   let img = vignette(f, i, o);
@@ -153,7 +167,9 @@ function dessineFilm(c, f, id, i, o) {
   const dessine = f.net && !o.ombre;
   const v = (0.75 + 0.2 * Math.sin(o.t * 2.4) + (o.pose ?? 0) * 0.5) * (dessine ? 0.45 : 1);
   const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : f.oeil;
-  for (const [x, y, r] of F.im[i][0]) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, '#ffffff', v); }
+  if (o.clin > 0) paupiere(c, F.im[i][0], o);
+  const vif = o.clin > 0.5 ? 0 : v;
+  if (vif) for (const [x, y, r] of F.im[i][0]) { halo(c, x, y, r * 2.4, oeil, vif, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, '#ffffff', vif); }
   c.restore();
 }
 
@@ -220,6 +236,8 @@ export function dessineBoss(c, id, o) {
   const dessine = f.net && !o.ombre;
   const v = (0.75 + 0.2 * Math.sin(t * 2.4) + (a + (o.pose ?? 0)) * 0.5) * (dessine ? 0.45 : 1);
   const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : f.oeil ?? '#ff2a2a';
-  for (const [x, y, r] of (mord && f.yeuxA) || f.yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }
+  const yeux = (mord && f.yeuxA) || f.yeux;
+  if (o.clin > 0) paupiere(c, yeux, o);
+  if (!(o.clin > 0.5)) for (const [x, y, r] of yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }
   c.restore();
 }
