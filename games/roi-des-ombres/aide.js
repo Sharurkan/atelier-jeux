@@ -1,0 +1,22 @@
+// « ? » : à quoi sert chaque écran, en deux phrases.
+export const AIDES = {
+  menu: ['Le menu', 'Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.', '« Tout récupérer » prend tout d’un coup. D’autres lieux s’ouvrent en avançant.'],
+  reglages: ['Comment jouer', 'Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider.', 'Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.'],
+  confort: ['Affichage et confort', 'Change ici ce que tu vois et comment tu tiens l’appareil.', 'Rien de tout cela ne change la difficulté.'],
+  ames: ['Automatique', 'Choisis ce que devient chaque âme gagnée : demander, garder ou absorber.', 'Pratique quand tu laisses le jeu tourner.'],
+  achats: ['Achats automatiques', 'Le jeu achète pour toi ce que tu coches, la moins chère d’abord.', 'Tu peux mettre une part de ton or de côté pour le marchand.'],
+  carte: ['Carte des mondes', 'Chaque monde a cinq portails, et un gardien au cinquième.', 'Après le sixième monde, le voyage recommence avec des monstres plus forts.'],
+  album: ['Album des ombres', 'Une carte par ombre capturée. Touche une carte pour la voir en grand.', 'Les cases vides disent dans quels portails chercher.'],
+  fiche: ['Une ombre', 'Glisse ton doigt sur la carte pour la faire pencher.', 'Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.'],
+  heros: ['Ton héros', 'Regarde tes tenues en grand, et porte celle que tu veux.', 'Chaque tenue donne son bonus seulement quand tu la portes.'],
+  guilde: ['La guilde', 'Des chasseurs frappent à la porte quand tu avances. Chacun donne un bonus permanent.', 'Ils montent de rang en travaillant, même quand tu ne joues pas.'],
+  quetes: ['Les quêtes', 'Trois quêtes par jour, et tu peux en changer une.', 'Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé.'],
+  tour: ['La Tour', 'Un combat par étage, avec une règle spéciale à chaque fois.', 'Tous les dix étages, une relique au bonus permanent. Perdre ne coûte rien.'],
+  donjon: ['Le donjon', 'Dix salles à la suite, sans reprendre de vie. Tu choisis tes portes et tes pouvoirs.', 'Trois pouvoirs de la même famille donnent un pacte très fort.'],
+  duel: ['Les duels', 'Glisse pour esquiver, touche quand l’anneau se ferme pour parer.', 'Ta force ne compte pas : seule ton adresse.'],
+  siege: ['Le siège', 'Toutes tes ombres se battent ensemble : trois vagues, puis un chef.', 'Remplis la jauge et lance l’assaut au bon moment.'],
+  equipes: ['Mes équipes', 'Enregistre jusqu’à quatre équipes et sors-les d’un seul toucher.', 'Deux ombres d’un duo sorties ensemble donnent un bonus en plus.'],
+  expe: ['Les expéditions', 'Tes ombres au repos partent chercher de l’or, de l’essence ou des âmes.', 'Celles qui sont à l’aise dans un lieu rapportent davantage.'],
+  palais: ['Le palais', 'Tes ombres au repos vivent ici. Touche-les : certaines ont un cadeau.', 'Décore le palais avec ton or pour le faire grandir.'],
+  eveil: ['L’Éveil', 'Tu repars du portail 1, mais tu gardes tes ombres et tu gagnes des éclats.', 'Les éclats achètent des talents permanents : tu vas plus loin à chaque fois.'],
+};

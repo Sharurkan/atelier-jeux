@@ -27,7 +27,9 @@ import { creerHall } from './hall.js';
 import { POUVOIR } from './donjon.js';
 import { creerVeille } from './veille.js';
 import { creerVersion } from './version.js';
-import { relief, icone, chevron } from './parure.js';
+import { relief, icone, chevron, rarete } from './parure.js';
+import { AIDES } from './aide.js';
+import { creerRecits, DUREE_OUVERTURE, DUREE_VOYAGE } from './recits.js';
 import { creerCartes } from './cartes.js';
 import { tr, mots, anglais, traduis, oublis } from './anglais.js';
 import { ouvreCoffre } from './coffre.js';
@@ -83,7 +85,7 @@ const anim = {
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
   or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,
 };
-const game = { mode: 'title', onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', voie: 0, reveil: null, ecran: null, plan: [], butin: null, compteur: store.get('compteur') ?? true };
+const game = { mode: 'title', page: 0, pose: 0, recit: null, aide: null, tiroir: false, album: false, onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', voie: 0, reveil: null, ecran: null, plan: [], butin: null, compteur: store.get('compteur') ?? true };
 const arret = (t) => { if (M.vitesse() === 1) juice.hitstop(t); }; // en vitesse rapide, pas de pause à l'impact
 const tranches = []; // coups de lame visibles
 // ?or=infini (serveur de dev seulement) : or sans limite, dans une copie de la partie. La vraie n'est jamais modifiée.
@@ -92,6 +94,7 @@ const CLE = OR_INFINI ? 'partie-test' : 'partie';
 const partie = creerPartie({ rng, emet, sauve: params.test ? null : store.get(CLE) ?? store.get('partie'), accelere: OR_INFINI ? 360 : 1 }); // en or infini, 1 h d'expédition = 10 s
 const { S, R, M, A } = partie;
 game.arme = S.arme;
+if (params.test) S.voyage = params.num('portail', 1);
 
 // « Moins d'effets » : ni flash ni secousse, pour tout le jeu.
 for (const k of ['shake', 'flash']) { const f = juice[k]; juice[k] = (...a) => { if (!S.reglages.calme) f(...a); }; }
@@ -430,11 +433,16 @@ const REGLAGES = [
   { id: 'eco', nom: 'Économie de batterie', aide: () => 'S’assombrit après une minute sans toucher', val: () => S.reglages.eco, agir: () => { S.reglages.eco = !S.reglages.eco; sfx.click(); sauver(); } },
   { id: 'calme', nom: 'Moins d’effets', aide: () => 'Sans flash ni secousse', val: () => S.reglages.calme, agir: () => { S.reglages.calme = !S.reglages.calme; sfx.click(); sauver(); } },
   { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
+  { id: 'symboles', nom: 'Symboles', aide: () => 'Un signe en plus de la couleur', val: () => S.reglages.symboles, agir: () => { S.reglages.symboles = !S.reglages.symboles; sfx.click(); sauver(); } },
+  { id: 'main', nom: 'Jeu à une main', aide: () => ['Les boutons du haut viennent sous le pouce', 'Boutons sous le pouce gauche', 'Boutons sous le pouce droit'][S.reglages.main], mot: () => (S.reglages.main ? ['', 'Gauche', 'Droite'][S.reglages.main] : null), val: () => S.reglages.main > 0, agir: () => { S.reglages.main = (S.reglages.main + 1) % 3; game.tiroir = false; sfx.click(); sauver(); } },
+  { id: 'confort', nom: 'Affichage et confort', aide: () => 'Écran, batterie, effets, symboles, une main', ouvre: true, val: () => false, agir: () => { ouvreEcran('confort'); sfx.click(); } },
   { id: 'langue', nom: 'Langue', aide: () => (S.reglages.langue === 'en' ? 'Anglais' : 'Français'), mot: () => (S.reglages.langue === 'en' ? 'FR' : 'EN'), val: () => true, agir: () => { S.reglages.langue = S.reglages.langue === 'en' ? 'fr' : 'en'; anglais(S.reglages.langue === 'en'); document.title = tr(meta.title); sfx.click(); sauver(); } },
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: () => ouvreSauvegarde() },
   { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes après un boss, et les achats', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); sfx.click(); } },
   { id: 'nouvelle', nom: 'Nouvelle partie', aide: () => 'Tout recommencer depuis le début', ouvre: true, val: () => false, agir: () => ouvreSauvegarde(true) },
 ];
+const CONFORT = ['ecran', 'eco', 'calme', 'symboles', 'main'];
+const PAGES = { reglages: ['vite', 'confort', 'son', 'langue', 'sauvegarde', 'ames', 'nouvelle'].map((id) => REGLAGES.find((q) => q.id === id)), confort: CONFORT.map((id) => REGLAGES.find((q) => q.id === id)) };
 // Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
 function ouvreSauvegarde(nouvelle = false) {
   sfx.click();
@@ -508,7 +516,11 @@ function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   if (v !== 'siege') game.siegeRes = null;
   if (v === 'palais') salle_.ouvre();
   if (v === 'guilde') hall.ouvre();
-  if (v === 'carte' || v === 'fiche') cartes.ouvre();
+  if (['carte', 'fiche', 'album', 'heros'].includes(v)) cartes.ouvre();
+  if (v === 'heros') game.pose = S.tenue;
+  game.album = false;
+  game.aide = null;
+  game.tiroir = false;
   if (v !== 'duel') game.duelRes = null;
   else if (!game.duelRes) arene.ouvre();
   if (v === 'expe') { game.plan = LIEUX.map(() => ({ h: 1, ids: [null, null, null] })); LIEUX.forEach((_, l) => propose(l)); }
@@ -535,6 +547,7 @@ let cadeauPret = false;
 let queteAttend = false;
 let guildeAttend = false;
 let cartes;
+let recits;
 let menuAttend = false;
 // Le menu : les lieux ouverts, puis tout ce qui se récupère d'un coup.
 const version = creerVersion();
@@ -546,6 +559,7 @@ const MENU = [
   { id: 'donjon', nom: 'Donjon', ouvert: () => M.donjonOuvert(), point: () => !S.donjon.descentes, aide: () => 'Dix salles à la suite' },
   { id: 'duel', nom: 'Duels', ouvert: () => M.duelOuvert(), point: () => !Object.keys(S.duels).length, aide: () => 'Toi seul contre un gardien' },
   { id: 'carte', nom: 'Carte des mondes', ouvert: () => true, point: () => false, aide: () => `Portail ${S.portail}, record ${Math.max(S.meilleur, S.portail)}` },
+  { id: 'album', nom: 'Album des ombres', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${ESPECES.filter((e) => S.ombres[e.id]).length} / ${ESPECES.length} cartes` },
   { id: 'siege', nom: 'Siège', ouvert: () => !R.ennemi?.special && M.siegeOuvert(), point: () => true, aide: () => 'Toute ton armée est attendue' },
 ];
 // Ce qui arrive ensuite : le prochain lieu à ouvrir ou le prochain monde.
@@ -608,6 +622,7 @@ function majCompteur(dt) {
   compteur.total = 0;
   for (let i = 0; i < compteur.n; i++) compteur.total += l[i].v;
 }
+const aide = () => { game.aide = game.eveil ? 'eveil' : game.ecran; sfx.click(); };
 function b(id, x, y, w, h, agir, plus) { boutons.push({ id, x, y, w, h, agir, ...plus }); }
 
 const lanceTech = () => { if (R.charge >= 1 && R.phase === 'combat' && !anim.cine) { anim.cine = TUNING.cine; tone({ type: 'sawtooth', freq: 200, to: 900, dur: 0.6, vol: 0.16 }); sfx.powerup(); } else emet('refus'); };
@@ -621,6 +636,8 @@ function listeBoutons() {
   if (game.absent) return b('ok', 150, 600, 240, 64, () => { game.absent = null; sfx.coin(); }, { genre: 'plein', texte: 'Continuer' });
   if (game.tenue) return b('ok', 0, 0, W, H, () => { if (game.tenue.t > 0.8) game.tenue = null; }, { genre: 'rien' });
   if (game.reveil) return b('ok', 0, 0, W, H, () => { if (game.reveil.t > 1.2) { game.reveil = null; ouvreEveil('arbre'); sfx.click(); } }, { genre: 'rien' });
+  if (game.recit) return b('ok', 0, 0, W, H, () => { if (game.recit.t > 0.5) game.recit.t = Math.max(game.recit.t, game.recit.fin - 0.3); }, { genre: 'rien' });
+  if (game.aide) return b('ok', 0, 0, W, H, () => { game.aide = null; sfx.click(); }, { genre: 'rien' });
   if (game.eveil === 'confirme') {
     b('non', 44, 776, 216, 64, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'fin', texte: 'Pas encore' });
     b('oui', 280, 776, 216, 64, A.eveille, { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
@@ -633,19 +650,22 @@ function listeBoutons() {
     if (c !== null) b('apprend', 350, 690, 152, 56, () => A.apprend(game.talent), { genre: 'plein', texte: `Apprendre · ${c}`, coul: M.ouvert(game.talent) && S.eclats >= c ? '#2f8f5b' : PAL.muted, taille: 19 });
     b('fermer', 24, 868, 156, 60, () => { ouvreEveil(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
     const n = M.eclats();
-    b('eveiller', 196, 868, 320, 60, () => { if (n) { ouvreEveil('confirme'); sfx.click(); } else emet('refus'); }, { genre: 'plein', texte: n ? `S’éveiller : +${n} éclat${n > 1 ? 's' : ''}` : `S’éveiller : portail ${REGLES.eveil.portail}`, coul: n ? '#c9402a' : PAL.muted, taille: 21 });
+    b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
+    b('eveiller', 192, 868, 252, 60, () => { if (n) { ouvreEveil('confirme'); sfx.click(); } else emet('refus'); }, { genre: 'plein', texte: n ? `S’éveiller : +${n} éclat${n > 1 ? 's' : ''}` : `S’éveiller : portail ${REGLES.eveil.portail}`, coul: n ? '#c9402a' : PAL.muted, taille: 20 });
     return;
   }
   if (game.ecran) {
-    if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); return; }
+    if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); if (!salle_.B.decore) b('aide', 456, 858, 60, 68, aide, { genre: 'fin', texte: '?', taille: 30 }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
-    b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
+    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'fiche' && game.album ? 'album' : null;
+    b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { ouvreEcran(avant); sfx.click(); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
+    if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
+    if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i) => b(q.id, 24, 96 + i * 94, 492, 84, q.agir, { genre: 'reglage', q }));
     if (game.ecran === 'reglages') {
-      REGLAGES.forEach((q, i) => b(q.id, 24, 92 + i * 75, 492, 68, q.agir, { genre: 'reglage', q }));
       b('atelier', 24, 782, 492, 56, () => { sauver(); location.href = '../../'; }, { genre: 'fin', texte: 'Retour à l’atelier' });
     }
     else if (game.ecran === 'menu') {
-      MENU.filter((q) => q.ouvert()).forEach((q, i) => b(q.id, 24, 92 + i * 83, 492, 75, () => { ouvreEcran(q.id); sfx.click(); }, { genre: 'lieu', q }));
+      MENU.filter((q) => q.ouvert()).forEach((q, i) => b(q.id, 24, 90 + i * 74, 492, 67, () => { ouvreEcran(q.id); sfx.click(); }, { genre: 'lieu', q }));
       const n = nbPrets();
       if (M.quetes.ouvertes()) b('tout', 24, 768, 492, 72, () => (n ? recupere() : emet('refus')), { genre: 'plein', texte: n ? `Tout récupérer (${n})` : 'Rien à récupérer', coul: n ? '#2f8f5b' : PAL.muted, taille: 25 });
     } else if (game.ecran === 'recu') { /* seulement « Fermer » */ }
@@ -653,6 +673,16 @@ function listeBoutons() {
       const l = cartes.suite();
       const va = (d) => () => { game.ombre = l[(l.indexOf(ombreVue()) + d + l.length) % l.length]; sfx.click(); };
       if (l.length > 1) { b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 }); }
+    } else if (game.ecran === 'album') {
+      cartes.page(game.page).forEach((e, i) => { const [x, y] = cartes.place(i); b(`m${e.id}`, x, y, cartes.MW, cartes.MH, () => { if (!S.ombres[e.id]) return emet('refus'); game.ombre = e.id; ouvreEcran('fiche'); game.album = true; sfx.click(); }, { genre: 'rien' }); });
+      const va = (d) => () => { game.page = (game.page + d + 3) % 3; sfx.click(); };
+      b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 });
+    } else if (game.ecran === 'heros') {
+      const l = S.tenues;
+      const va = (d) => () => { game.pose = l[(Math.max(0, l.indexOf(game.pose)) + d + l.length) % l.length]; sfx.click(); };
+      if (l.length > 1) { b('avant', 24, 784, 100, 68, va(-1), { genre: 'fleche', s: -1 }); b('apres', 416, 784, 100, 68, va(1), { genre: 'fleche', s: 1 }); }
+      const on = game.pose === S.tenue;
+      b('porter', 136, 784, 268, 68, () => { if (!on) { A.habille(game.pose); sauver(); } }, { genre: 'plein', texte: on ? 'Tenue portée' : 'Porter cette tenue', coul: on ? PAL.muted : PAL.primary, taille: 23 });
     } else if (game.ecran === 'carte') { /* seulement « Fermer » */ }
     else if (game.ecran === 'donjon') descente.boutonsEntree(b);
     else if (game.ecran === 'guilde') hall.boutons(b);
@@ -727,16 +757,20 @@ function listeBoutons() {
     b('range', 150, 906, 240, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
     return;
   }
+  const pouce = S.reglages.main > 0 && !tour();
+  if (pouce) tiroir();
+  else {
   if (!tour()) b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
   if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
   if (!tour()) b('reglages', 454, 90, 72, 52, () => { ouvreEcran('reglages'); sfx.click(); }, { genre: 'roue' });
   if (M.connu() && !tour()) b('vite', 452, 46, 74, 38, bascule, { genre: 'vite' });
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
   else if (!R.piege && S.meilleur > 1) b('menu', 12, 112, 92, 46, () => { ouvreEcran('menu'); sfx.click(); }, { genre: 'contour', texte: 'Menu', taille: 19, point: menuAttend });
+  }
   if (version.prete() && !R.piege) b('maj', 366, 150, 160, 44, () => { sauver(); location.reload(); }, { genre: 'plein', texte: 'Mettre à jour', taille: 19 });
   b('compteur', 8, 511, 524, 44, () => { game.compteur = !game.compteur; store.set('compteur', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });
-  if (!R.bossOk) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
+  if (!R.bossOk && !pouce) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
   for (let i = 0; i < 4; i++) b(`o${i}`, 8 + i * 131, 894, 131, 58, () => { game.onglet = i; sfx.click(); }, { genre: 'onglet', i });
   if (game.onglet === 0) {
     if (S.record > 1) b('ames', 290, 618, 74, 34, () => { ouvreEcran('ames'); sfx.click(); }, { genre: 'contour', texte: 'Auto' }); // à côté des achats : la droite de la scène reste aux monstres
@@ -754,14 +788,37 @@ function listeBoutons() {
       const mis = M.enMission(id);
       b('fiche', 14, 784, 368, 98, () => { ouvreEcran('fiche'); sfx.click(); }, { genre: 'rien' });
       b('sort', 388, 832, 126, 44, () => (mis ? ouvreEcran('expe') : A.ombre(id)), { genre: 'plein', texte: mis ? 'En mission' : S.equipe.includes(id) ? 'Ranger' : 'Sortir', coul: mis || S.equipe.includes(id) ? PAL.muted : PAL.primary });
-      b('equipes', 14, 612, 92, 33, () => { ouvreEcran('equipes'); sfx.click(); }, { genre: 'contour', texte: `Équipe ${S.equipe.length}/${M.places()}`, taille: 16 });
-      for (let i = 0; i < 4; i++) b(`e${i}`, 111 + i * 42, 612, 39, 33, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
-      b('expe', 282, 612, 118, 33, () => { ouvreEcran('expe'); sfx.click(); }, { genre: 'contour', texte: 'Expéditions', taille: 16, point: missionPrete() });
+      b('equipes', 14, 612, 84, 33, () => { ouvreEcran('equipes'); sfx.click(); }, { genre: 'contour', texte: `Équipe ${S.equipe.length}/${M.places()}`, taille: 16 });
+      for (let i = 0; i < 4; i++) b(`e${i}`, 102 + i * 35, 612, 32, 33, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); sfx.click(); } }, { genre: 'equipe', i });
+      b('mieux', 245, 612, 84, 33, meilleure, { genre: 'contour', texte: 'Meilleure', taille: 15 });
+      b('expe', 333, 612, 92, 33, () => { ouvreEcran('expe'); sfx.click(); }, { genre: 'contour', texte: 'Expéditions', taille: 15, point: missionPrete() });
     }
-    if (S.ames.length) b('ames', 405, 612, 121, 33, () => A.sort(0), { genre: 'plein', texte: `Âmes : ${S.ames.length}`, taille: 17 });
-  } else TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => A.habille(i), { genre: 'tenue', i }));
+    if (S.ames.length) b('ames', 429, 612, 97, 33, () => A.sort(0), { genre: 'plein', texte: `Âmes : ${S.ames.length}`, taille: 16 });
+  } else TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => { if (S.tenue === i) { ouvreEcran('heros'); sfx.click(); } else A.habille(i); }, { genre: 'tenue', i }));
 }
 
+function meilleure() {
+  const g = A.meilleure();
+  if (!g) return;
+  sauver();
+  if (g.pareil) sfx.click();
+  annonce(g.pareil ? 'Déjà la meilleure !' : 'Meilleure équipe', g.gain > 0.005 ? `DÉGÂTS +${pct(g.gain)}` : `POUR ${M.monde().nom.toUpperCase()}`, PAL.accent, 1.6);
+}
+/** « Jeu à une main » : les boutons du haut rangés dans un tiroir, au bas de la scène, du côté du pouce. */
+function tiroir() {
+  const g = S.reglages.main === 1;
+  const bas = 432;
+  b('pouce', g ? 10 : W - 70, bas, 60, 48, () => { game.tiroir = !game.tiroir; sfx.click(); }, { genre: 'pouce', point: menuAttend || utile });
+  if (!R.bossOk) b('defi', g ? 78 : W - 238, bas + 4, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
+  if (!game.tiroir) return;
+  const l = [];
+  const ouvre = (v) => () => { ouvreEcran(v); sfx.click(); };
+  if (S.meilleur > 1 && !R.piege) l.push(['menu', 'Menu', ouvre('menu'), menuAttend]);
+  l.push(['reglages', 'Réglages', ouvre('reglages')], ['stats', 'Mes stats', () => { game.tiroir = false; ouvreStats(true); sfx.click(); }]);
+  if (eveilVisible()) l.push(['eveil', 'Éveil', () => { game.tiroir = false; ouvreEveil('arbre'); sfx.click(); }, utile]);
+  if (M.connu()) l.push(['vite', S.reglages.vite ? `Vitesse ×${M.vite()}` : 'Vitesse ×1', bascule]);
+  l.forEach(([id, texte, agir, point], i) => b(id, g ? 10 : W - 190, bas - 56 - i * 56, 180, 50, agir, { genre: 'contour', texte, taille: 21, point }));
+}
 const memeEquipe = (i) => { const e = S.equipes[i]; return !!e && e.length === S.equipe.length && e.every((id) => S.equipe.includes(id)); };
 
 let tenu = 0;
@@ -815,7 +872,7 @@ function commandes(dt) {
     sfx.click();
   }
   if (input.pressed('action')) {
-    if (game.absent || game.tenue || game.reveil || game.stats || game.butinCoffre) boutons[0].agir();
+    if (game.absent || game.tenue || game.reveil || game.stats || game.butinCoffre || game.aide || game.recit) boutons[0].agir();
     else if (c && game.clavier) c.agir();
     else if (game.ecran === 'palais') salle_.caresse();
     else if (R.siege) A.siegeTape();
@@ -1030,6 +1087,15 @@ function avanceCombat(dt) {
   if (anim.leve) { anim.leve.t += dt; if (anim.leve.t > 1.5) anim.leve = null; }
 }
 
+/** Première arrivée dans un monde : deux secondes de carte, une seule fois. */
+let pretPour = 0;
+function decouvre() {
+  const p = S.portail;
+  S.voyage = p;
+  if (p < 2 || (p - 1) % 5 || p <= S.explore) return;
+  game.recit = { t: 0, p, fin: DUREE_VOYAGE };
+  sauver();
+}
 function update(dt) {
   anim.t += dt;
   if (game.mode !== 'play') {
@@ -1039,6 +1105,16 @@ function update(dt) {
   }
   listeBoutons();
   commandes(dt);
+  if (game.recit) {
+    const r = game.recit;
+    const t0 = r.t;
+    r.t += dt;
+    if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) tone({ type: 'sine', freq: 60, to: 180, dur: 1.4, vol: 0.2 }); if (t0 < 3.7 && r.t >= 3.7) { sfx.powerup(); tone({ type: 'sawtooth', freq: 180, to: 60, dur: 0.8, vol: 0.14 }); } } else if (t0 < 0.3 && r.t >= 0.3) tone({ type: 'triangle', freq: 220, to: 660, dur: 1.1, vol: 0.14 });
+    if (r.t >= r.fin) { game.recit = null; if (!r.p) salue(); }
+    return;
+  }
+  if (S.portail % 5 === 0 && S.portail >= S.voyage && S.portail > S.explore - 1 && pretPour !== S.portail) { pretPour = S.portail; recits.prepare(S.portail + 1); } // les deux images de la carte, avant d'en avoir besoin
+  if (S.portail > S.voyage && !anim.passe && !anim.scene && !game.ecran && !game.eveil && !game.tenue && !game.absent && !game.reveil && !M.occupe() && !R.siege && R.phase !== 'choix') decouvre();
   if (game.tenue) {
     const x = game.tenue;
     if (x.t === 0) { sfx.powerup(); tone({ type: 'triangle', freq: 220, to: 880, dur: 1, vol: 0.2 }); }
@@ -1047,7 +1123,7 @@ function update(dt) {
     return;
   }
   if (game.recu) game.recu.t += dt;
-  if (game.ecran === 'fiche') cartes.maj(dt, input.pointer, anim.t);
+  if (game.ecran === 'fiche' || game.ecran === 'heros') cartes.maj(dt, input.pointer, anim.t);
   if (game.absent) { game.absent.t += dt; return; }
   if (game.reveil) { game.reveil.t += dt; return; }
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
@@ -1653,18 +1729,19 @@ function dessineBouton(q) {
   if (q.genre === 'reglage') {
     const on = q.q.val() || q.q.ouvre;
     cadre(x, y, w, h, CARTE, on ? PAL.primary : '#ffffff30', 12, 2.2);
-    txt(q.q.nom, x + 20, y + 24, 24, PAL.fg, 'left', 900);
-    txt(q.q.aide(), x + 20, y + 49, 17, DOUX, 'left', 600, 350);
-    cadre(x + w - 100, y + 14, 80, 40, q.q.ouvre || q.q.mot ? PAL.primary : on ? '#2f8f5b' : '#0b0814', q.q.ouvre || q.q.mot ? '#ffffff' : on ? '#8dffb0' : '#ffffff50', 9, 2);
-    return txt(q.q.mot ? q.q.mot() : q.q.ouvre ? 'Ouvrir' : on ? 'Oui' : 'Non', x + w - 60, y + 35, 20, on ? '#ffffff' : '#ffffff90', 'center', 900);
+    txt(q.q.nom, x + 20, y + h * 0.36, 25, PAL.fg, 'left', 900);
+    txt(q.q.aide(), x + 20, y + h * 0.71, 17, DOUX, 'left', 600, 350);
+    cadre(x + w - 100, y + h / 2 - 20, 80, 40, q.q.ouvre || q.q.mot?.() ? PAL.primary : on ? '#2f8f5b' : '#0b0814', q.q.ouvre || q.q.mot?.() ? '#ffffff' : on ? '#8dffb0' : '#ffffff50', 9, 2);
+    return txt(q.q.mot?.() ? q.q.mot() : q.q.ouvre ? 'Ouvrir' : on ? 'Oui' : 'Non', x + w - 60, y + h / 2 + 1, 20, on ? '#ffffff' : '#ffffff90', 'center', 900, 74);
   }
+  if (q.genre === 'pouce') { cadre(x, y, w, h, game.tiroir ? PAL.primary : '#0b0814d0', '#ffffff90', 12, 2.2); for (let i = -1; i < 2; i++) ligne(ctx, '#ffffff', 4, x + 15, y + h / 2 + i * 10, x + w - 15, y + h / 2 + i * 10); if (q.point) { rond(ctx, x + w - 5, y + 5, 7); ctx.fillStyle = '#ff4a5e'; ctx.fill(); } return; }
   if (q.genre === 'fleche') { cadre(x, y, w, h, CARTE, PAL.primary, 12, 2.2); return chevron(ctx, x + w / 2, y + h / 2, q.s, '#ffffff'); }
   if (q.genre === 'lieu') {
     const point = q.q.point();
     cadre(x, y, w, h, CARTE, point ? PAL.primary : '#ffffff40', 12, 2.2);
     icone(ctx, q.id, x + 38, y + h / 2, 34, point ? '#c59aff' : '#8f84c0');
-    txt(q.q.nom, x + 72, y + 27, 25, PAL.fg, 'left', 900);
-    txt(q.q.aide(), x + 72, y + 54, 18, point ? '#d9c6ff' : DOUX, 'left', 600, 330);
+    txt(q.q.nom, x + 72, y + 24, 24, PAL.fg, 'left', 900);
+    txt(q.q.aide(), x + 72, y + 48, 18, point ? '#d9c6ff' : DOUX, 'left', 600, 330);
     ligne(ctx, '#ffffff', 4, x + w - 34, y + h / 2 - 11, x + w - 23, y + h / 2, x + w - 34, y + h / 2 + 11);
     if (point) { rond(ctx, x + w - 62, y + h / 2, 8); ctx.fillStyle = PAL.danger; ctx.fill(); }
     return;
@@ -1755,6 +1832,7 @@ function dessineBouton(q) {
     const w0 = S.armes[a.id];
     cadre(x, y, w, h, CARTE, game.arme === a.id ? PAL.fg : w0 ? COUL_RANG[a.rang] : PAL.muted, 8, game.arme === a.id ? 2.6 : 1.6);
     ctx.drawImage(vueArme(a, !!w0), x, y, w, h);
+    if (S.reglages.symboles) txt(RANGS[a.rang], x + 6, y + h - 11, 15, '#ffffff', 'left', 900);
     if (S.arme === a.id) { rond(ctx, x + w - 9, y + 9, 5); ctx.fillStyle = PAL.accent; ctx.fill(); }
   } else if (q.genre === 'ombre') {
     const e = q.e;
@@ -1779,6 +1857,7 @@ function dessineBouton(q) {
       jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[look(e.id)]);
       if (M.affin(e.id)) { dur(ctx, [x + w - 14, y + h / 2 + 8, x + w - 8, y + h / 2 + 16, x + w - 20, y + h / 2 + 16]); ctx.fillStyle = '#8dffb0'; ctx.fill(); }
       if (M.enMission(e.id)) { cadre(x, y, w, h, '#0b0814b0', null, 8); txt('en mission', x + w / 2, y + h / 2, 14, '#ffe2a0', 'center', 800); }
+      if (S.reglages.symboles) { rond(ctx, x + 11, y + h - 11, 9); ctx.fillStyle = '#0b0814d0'; ctx.fill(); icone(ctx, e.el, x + 11, y + h - 11, 14, ELEMENTS[e.el].coul); }
       if (S.equipe.includes(e.id)) { // sortie : pastille cochée
         rond(ctx, x + 10, y + 10, 8); ctx.fillStyle = PAL.accent; ctx.fill();
         ligne(ctx, '#06222b', 2.4, x + 6.5, y + 10, x + 9.2, y + 13, x + 14, y + 7);
@@ -1790,6 +1869,7 @@ function dessineBouton(q) {
     const on = S.tenue === q.i;
     cadre(x, y, w, h, CARTE, on ? PAL.fg : ok ? COUL_RANG[q.i] : PAL.muted, 10, on ? 2.8 : 1.5);
     ctx.drawImage(vueTenue(q.i, ok), x, y + 1, 125, 104);
+    if (on) { rond(ctx, x + w - 21, y + 20, 7); ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ligne(ctx, '#ffffff', 3.5, x + w - 16, y + 25, x + w - 9, y + 32); }
     ctx.fillStyle = '#0c0a1ed0';
     ctx.fillRect(x + 2, y + 88, w - 4, h - 100 + 9);
     txt(ok ? TENUES[q.i].nom : `Arme de rang ${RANGS[q.i]}`, x + w / 2, y + 100, 14, ok ? PAL.fg : DOUX, 'center', 800);
@@ -1883,7 +1963,8 @@ function panneau() {
         txt(e.nom, 28, 800, 22, PAL.fg, 'left', 900);
         txt(`${nomForme(id)} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[look(id)], PAL.fg, 0.35), 'right', 800);
         txt(RARETES[e.rar].nom, 28, 819, 15, melange(RARETES[e.rar].coul, '#ffffff', 0.2), 'left', 800);
-        txt(ELEMENTS[e.el].nom, 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
+        if (S.reglages.symboles) icone(ctx, e.el, 113, 818, 15, ELEMENTS[e.el].coul);
+        txt(ELEMENTS[e.el].nom, S.reglages.symboles ? 125 : 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
         jauge(158, 815, 140, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
         txt(evolution(o.niv), 512, 818, 14, DOUX, 'right', 600);
         [[M.affin(id) ? `Attaque ×${M.affinite().toFixed(1).replace('.', ',')}` : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
@@ -2019,6 +2100,7 @@ const heures = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floo
 function vignette(id, x, y, t) {
   cadre(x, y, t, t, '#241d4a', RARETES[ESP[id].rar].coul, 7, 1.8);
   ctx.drawImage(vueOmbre(ESP[id], true, look(id)), x + 1, y + 2, t - 2, (t - 2) * 0.9);
+  if (S.reglages.symboles) rarete(ctx, ESP[id].rar, x + t / 2, y + t - 7, 9);
   if (S.equipe.includes(id)) { rond(ctx, x + 8, y + 8, 4.5); ctx.fillStyle = PAL.accent; ctx.fill(); }
 }
 function ecranAchats() {
@@ -2347,6 +2429,46 @@ function dessineTalent({ x, y, w, h, t }) {
   if (f?.id === t.id) { ctx.globalAlpha = 1 - f.t / 0.6; cadre(x - f.t * 30, y - f.t * 30, w + f.t * 60, h + f.t * 60, null, '#ffffff', 12, 4); ctx.globalAlpha = 1; }
   if (game.talent === t.id) cadre(x - 3, y - 3, w + 6, h + 6, null, '#ffffff', 11, 2.6);
 }
+function ecranAide() {
+  const [titre, a, z] = AIDES[game.aide];
+  ctx.fillStyle = '#05030cd0';
+  ctx.fillRect(0, 0, W, H);
+  cadre(36, 290, 468, 340, '#1a1438', PAL.primary, 16, 3);
+  txtBord(titre, W / 2, 336, 30, '#ffffff');
+  lignes(a, 64, 388, 412, 21, PAL.fg, 28);
+  lignes(z, 64, 494, 412, 21, melange(PAL.primary, '#ffffff', 0.6), 28);
+  txt('Touche pour fermer', W / 2, 604, 17, DOUX, 'center', 600);
+}
+/** Le héros en grand, avec la tenue choisie et son arme. */
+function ecranHeros() {
+  const i = game.pose;
+  const c = COUL_RANG[i];
+  const { x, y } = cartes.pose;
+  const v = cartes.fond(M.monde());
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  if (v) ctx.drawImage(v, -190 - x * 26, -30 - y * 10, 916, 950);
+  ctx.fillStyle = '#0a071890';
+  ctx.fillRect(0, 0, W, H);
+  halo(ctx, W / 2, 400, 360 + 14 * Math.sin(anim.t * 2), i > 1 ? c : '#7fb8ff', 0.7);
+  if (i > 3) rayons(W / 2, 400, 16, c, 0.1, 170, anim.t * 0.08);
+  socle(W / 2, 664);
+  ctx.save();
+  ctx.translate(W / 2 - 6 + x * 14, 668);
+  ctx.scale(2.15, 2.15);
+  dessineRoi(ctx, { tenue: i, t: anim.t, k: -1, fin: true, aura: c });
+  ctx.restore();
+  const g = fonduBas();
+  ctx.drawImage(g, 0, 610, W, 350);
+  txtBord(TENUES[i].nom, W / 2, 48, 38, '#ffffff');
+  txt(`Rang ${RANGS[i]}  ·  ${TENUES[i].bonus}`, W / 2, 86, 20, melange(c, '#ffffff', 0.4), 'center', 800);
+  const a = ARMES.find((q) => q.id === S.arme);
+  cadre(24, 690, 492, 80, '#0d0920e0', COUL_RANG[a.rang], 12, 2.2);
+  ctx.drawImage(vueArme(a, true, 88, 88), 34, 688, 84, 84);
+  txt(a.nom, 130, 718, 23, PAL.fg, 'left', 900);
+  txt(`Rang ${RANGS[a.rang]}  ·  Attaque ×${court(M.multArme(a.id))}`, 130, 746, 17, melange(COUL_RANG[a.rang], '#ffffff', 0.35), 'left', 700);
+}
+const socle = (x, y) => { ctx.beginPath(); ctx.ellipse(x, y, 150, 20, 0, 0, TAU); ctx.fillStyle = '#00000070'; ctx.fill(); };
 function boutonsDessus() {
   for (const q of boutons) if (q.genre === 'talent') dessineTalent(q); else if (q.genre === 'voie') dessineVoie(q); else if (q.genre !== 'rien') bouton(q);
   const c = game.clavier && boutons.find((q) => q.id === game.curseur);
@@ -2423,6 +2545,7 @@ function ecranAbsence() {
 }
 
 const commence = () => S.portail > 1 || S.meilleur > 1;
+const fonduBas = () => vue('titre', W, 330, (q) => { const d = q.createLinearGradient(0, 0, 0, 330); d.addColorStop(0, `${PAL.bg}00`); d.addColorStop(0.35, PAL.bg); q.fillStyle = d; q.fillRect(0, 0, W, 330); });
 let rang0 = null;
 /** Qui se tient derrière le héros sur l'écran titre : fixé à l'ouverture. */
 function accueil() {
@@ -2456,7 +2579,7 @@ function ecranTitre() {
   ctx.scale(1.55, 1.55);
   dessineRoi(ctx, { t: anim.t, k: -1, fin: true, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : commence() ? '#7fb8ff' : '#ff4f5e', ...(commence() && { tenue: S.tenue }) });
   ctx.restore();
-  const g = vue('titre', W, 330, (q) => { const d = q.createLinearGradient(0, 0, 0, 330); d.addColorStop(0, `${PAL.bg}00`); d.addColorStop(0.35, PAL.bg); q.fillStyle = d; q.fillRect(0, 0, W, 330); });
+  const g = fonduBas();
   ctx.drawImage(g, 0, 570, W, 390);
 }
 
@@ -2476,6 +2599,7 @@ function render() {
 function image() {
   view.begin(PAL.bg);
   if (game.mode === 'title') return ecranTitre();
+  if (game.recit) return game.recit.p ? recits.voyage(game.recit.t, game.recit.p) : recits.ouverture(game.recit.t);
   if (R.duel && !game.ecran) {
     arene.dessine();
     annonces();
@@ -2488,6 +2612,7 @@ function image() {
     boutonsDessus();
     salle_.exploits();
     annonces();
+    if (game.aide) ecranAide();
     if (juice.flashAlpha > 0) { ctx.globalAlpha = juice.flashAlpha; ctx.fillStyle = juice.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
     return;
   }
@@ -2517,12 +2642,16 @@ function image() {
   else if (game.ecran === 'menu') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Menu', 26, 52, 38, PAL.fg, 'left', 900); boutonsDessus(); }
   else if (game.ecran === 'carte') { cartes.carte(anim.t); boutonsDessus(); }
   else if (game.ecran === 'fiche') { cartes.ombre(ombreVue(), anim.t); boutonsDessus(); const l = cartes.suite(); if (l.length > 1) txt(`${l.indexOf(ombreVue()) + 1} / ${l.length}`, W / 2, 805, 22, DOUX, 'center', 800); }
+  else if (game.ecran === 'album') { cartes.album(game.page); boutonsDessus(); }
+  else if (game.ecran === 'heros') { ecranHeros(); boutonsDessus(); }
+  else if (game.ecran === 'confort') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Affichage et confort', 26, 60, 36, PAL.fg, 'left', 900); boutonsDessus(); }
   else if (game.ecran === 'recu') ecranRecu();
   else if (game.ecran === 'tour') ecranTour();
   else if (game.ecran === 'duel') { arene.affiche(game.duelRes); boutonsDessus(); }
   else if (game.ecran === 'siege') { bataille.affiche(game.siegeRes); boutonsDessus(); }
   else if (game.ecran) ecranExpe();
   else if (game.stats) ecranStats();
+  if (game.aide) ecranAide();
 }
 
 // ---------- Lancement ----------
@@ -2531,6 +2660,7 @@ salle_ = creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre, vue, c
 hall = creerHall({ ctx, S, M, A, o: { txt, cadre, jauge, annonce, court, sauver, W, H, PAL, CARTE, DOUX, COUL_RANG, anim, calme: () => game.mode === 'play' && !M.occupe() } });
 descente = creerDescente({ ctx, S, R, M, A, o: { txt, cadre, jauge, annonce, texte, court, sauver, ouvreEcran, ex, ey, herosX: TUNING.herosX, W, PAL, CARTE, DOUX, pct, anim } });
 cartes = creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBord, vue, court, pct, nomForme, DONS });
+recits = creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fonduBas });
 arene = creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, jauge, vue, annonce, coulArme, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
 await Promise.all([roiPret, bossPrets, decorPret(M.monde(params.num('portail', S.portail)).fond), decorPret(tour() || params.num('monte', 0) ? 'tour' : params.get('duel') ? MONDES[M.gardiens.indexOf(params.get('duel'))].fond : params.num('siege', 0) ? MONDES[M.siege(params.num('siege', 1)).monde].fond : MONDES[3].fond)]); // les vignettes sont mises en cache : il faut les images avant
 if (params.test && params.get('montre') === 'guilde') await hall.precharge();
@@ -2541,7 +2671,7 @@ const loop = startGame({
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
-    oublis: [...oublis], eco: endormi(), prets: nbPrets(), boutons: Object.fromEntries(boutons.map((q) => [q.id, [q.x + q.w / 2, q.y + q.h / 2]])), essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, guilde: { ...S.guilde, niveau: M.guilde.niveau(), sel: hall.B.sel }, quetes: S.quetes, donjons: S.donjon, donjon: R.donjon && { diff: R.donjon.diff, salle: R.donjon.salle, phase: R.donjon.phase, cartes: R.donjon.cartes, portes: R.donjon.portes, pouvoirs: R.donjon.pouvoirs, gagne: R.donjon.res?.gagne ?? null, vie: +(R.vie / M.vieMax()).toFixed(3) }, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
+    oublis: [...oublis], recit: game.recit?.p ?? null, aide: game.aide ?? null, tiroir: !!game.tiroir, eco: endormi(), prets: nbPrets(), boutons: Object.fromEntries(boutons.map((q) => [q.id, [q.x + q.w / 2, q.y + q.h / 2]])), essence: S.essence, ames: S.ames.length, charge: +R.charge.toFixed(2), niveaux: Object.fromEntries(Object.entries(S.ombres).map(([k, o]) => [k, o.niv])), places: M.places(), onglet: game.onglet, curseur: game.curseur, stats: game.stats, ecran: game.ecran, piege: R.piege && { k: R.piege.k, tapes: R.piege.tapes }, rencontre: R.rencontre?.type ?? null, rouge: R.rouge, palais: { ...S.palais, etape: M.palais.etape(), poses: M.palais.poses(), cam: Math.round(salle_.B.cam), decore: salle_.B.decore, choisi: salle_.B.choisi, cadeaux: salle_.cadeaux() }, meteo: M.meteo()?.k ?? null, duels: S.duels, duel: R.duel && { id: R.duel.id, rang: R.duel.rang, phase: R.duel.phase, vie: +R.duel.vie.toFixed(2), coeurs: R.duel.coeurs, voie: R.duel.voie, k: R.duel.coup.k, t: +R.duel.coup.t.toFixed(3) }, duelRes: game.duelRes ?? null, siege: R.siege && { n: R.siege.n, phase: R.siege.phase, vague: R.siege.vague, vie: +(R.siege.vie / R.siege.max).toFixed(2), charge: +R.siege.charge.toFixed(2), piege: R.siege.piege?.k ?? null }, sieges: S.sieges, siegeRes: game.siegeRes ?? null, tour: S.tour, etage: tour()?.etage ?? null, malediction: M.malediction()?.k ?? null, corrompues: Object.keys(S.ombres).filter((i) => S.ombres[i].corrompue), missions: S.missions, equipes: S.equipes, special: R.ennemi?.special ?? null, eveil: game.eveil, reveil: !!game.reveil, eveils: S.eveils, explore: S.explore, vitesse: M.vitesse(), reglages: S.reglages, guilde: { ...S.guilde, niveau: M.guilde.niveau(), sel: hall.B.sel }, quetes: S.quetes, donjons: S.donjon, donjon: R.donjon && { diff: R.donjon.diff, salle: R.donjon.salle, phase: R.donjon.phase, cartes: R.donjon.cartes, portes: R.donjon.portes, pouvoirs: R.donjon.pouvoirs, gagne: R.donjon.res?.gagne ?? null, vie: +(R.vie / M.vieMax()).toFixed(3) }, veille: veille.actif(),  eclats: S.eclats, talents: S.talents, crit: +M.crit().toFixed(3), dps: Math.round(compteur.total), force: S.force,
     ennemi: R.ennemi && { id: R.ennemi.id, vie: Math.round(R.ennemi.vie) }, choix: R.choix && { id: R.choix.id, essais: R.choix.essais },
   }),
   onPause(p) {
@@ -2557,11 +2687,15 @@ function commencer() {
   if (game.mode === 'play') return;
   game.mode = 'play';
   document.body.classList.add('joue'); // en jeu, la sortie est dans les réglages : la maison se touchait par erreur
+  if (!params.test && !S.tues && S.portail === 1 && !S.eveils && !R.siege) game.recit = { t: 0, p: 0, fin: DUREE_OUVERTURE };
   veille.maj();
   anim.or = S.or;
   ui.hide();
   sfx.select();
   retour();
+  if (!game.recit) salue();
+}
+function salue() {
   if (!R.siege && !R.duel && !R.donjon) annonce(`Portail ${S.portail}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8);
   try { const message = sessionStorage.getItem('roi:importe'); if (message) { sessionStorage.removeItem('roi:importe'); annonce(message, `PORTAIL ${S.portail}`, PAL.secondary, 2.4); } } catch { /* rien à dire */ }
 }
@@ -2600,7 +2734,7 @@ if (params.test) {
   if (params.get('achats')) for (const k of params.get('achats').split(',')) A.regleAchat(k); // ?achats=force,arme&garde=0.25
   if (params.get('garde')) A.regleGarde(+params.get('garde'));
   if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
-  if (['menu', 'carte', 'fiche', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (['menu', 'carte', 'fiche', 'album', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
   if (params.get('fini')) for (let i = 0; i < params.num('fini', 0); i++) S.quetes.liste[i].fait = S.quetes.liste[i].but;
   if (params.num('fini', 0) > 2 || m === 'coffre') S.quetes.prets = 1;
   if (m === 'coffre') A.ouvreCoffre(); // ?montre=coffre&coffres=6 : le doré
@@ -2669,6 +2803,10 @@ if (params.test) {
   if (m === 'stats') ouvreStats(true);
   if (m === 'boss') R.vague = M.vagues();
   rang0 = null;
+  if (params.get('main')) S.reglages.main = params.num('main', 0); // ?main=1 gauche, 2 droite
+  if (params.get('symboles')) S.reglages.symboles = true;
+  if (m === 'ouverture') game.recit = { t: 0, p: 0, fin: DUREE_OUVERTURE };
+  if (m === 'voyage') { S.voyage = 0; await recits.prepare(S.portail); }
   if (m === 'absence') game.absent = { s: 7260, n: 1240, or: 54200, t: 0 };
 }
 

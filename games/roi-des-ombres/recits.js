@@ -1,0 +1,100 @@
+// Les petites scènes plein écran : l'ouverture du jeu et le passage au monde suivant.
+import { ESP, MONDES } from './donnees.js';
+import { decor, dessineDecor, decorPret, melange } from './decor.js';
+import { dessineMonstre } from './monstres.js';
+import { dessineRoi } from './roi.js';
+import { flaque } from './theatre.js';
+import { halo, ligne, dur, TAU } from './trait.js';
+
+export const DUREE_OUVERTURE = 5.4;
+export const DUREE_VOYAGE = 2.1;
+const lisse = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
+
+export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fonduBas }) {
+  const voile = (a, c = '#05030c') => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
+  const parole = (s, y, a, t = 30) => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); txtBord(s, W / 2, y, t, '#ffffff'); ctx.globalAlpha = 1; };
+  const entre = (t, a, z, f = 0.3) => Math.min(lisse((t - a) / f), lisse((z - t) / f));
+  /** Seul et faible, cerné par des yeux ; une ombre répond ; il se relève roi. */
+  function ouverture(t) {
+    ctx.save();
+    const z = 1.12 + t * 0.03;
+    ctx.translate(W / 2, 560); ctx.scale(z * 1.5, z * 1.5); ctx.translate(-W / 2, -430);
+    dessineDecor(ctx, decor(MONDES[0], LOOK), t * 6);
+    ctx.restore();
+    voile(t < 1.8 ? 0.72 : 0.6);
+    const g = lisse((t - 1.9) / 1.1); // le géant monte derrière lui
+    if (g > 0) {
+      halo(ctx, W / 2, 470, 380 * g, '#7a3dff', 0.75 * g);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, W, 712); ctx.clip();
+      ctx.translate(W / 2 + 40, 712 + (1 - g) * 420);
+      ctx.scale(2.1, 2.1);
+      dessineMonstre(ctx, ESP.neant, { t, ombre: true, forme: 0, echelle: 1 / 1.5 });
+      ctx.restore();
+      flaque(ctx, W / 2, 716, 210 * g, '#7a3dff', t);
+    }
+    // Les yeux des loups autour, qui reculent quand l'ombre se lève.
+    for (let i = 0; i < 7; i++) {
+      const c = Math.sin(t * 1.7 + i * 2.3) > -0.94 ? 1 : 0.1;
+      const a = Math.min(1, t * 1.6 - i * 0.14) * (1 - lisse((t - 2.1) / 0.6));
+      if (a <= 0) continue;
+      const x = [44, 128, 470, 398, 70, 500, 446][i]; const y = [430, 372, 398, 340, 560, 540, 610][i];
+      ctx.globalAlpha = a;
+      halo(ctx, x, y, 26, '#ff2f4f', 0.6);
+      for (const d of [-9, 9]) { ctx.beginPath(); ctx.ellipse(x + d, y, 5, 2.6 * c, d * 0.03, 0, TAU); ctx.fillStyle = '#ff5f6f'; ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(fonduBas(), 0, 700, W, 260);
+    const roi = t > 3.7;
+    ctx.save();
+    ctx.translate(W / 2 - 6, 730);
+    const k = roi ? 1.62 + 0.04 * (t - 3.7) : 1.5;
+    ctx.scale(k, k);
+    dessineRoi(ctx, roi ? { t, k: -1, fin: true, aura: '#ff4f5e' } : { t, k: -1, fin: true, tenue: 0, aura: g > 0 ? '#7a3dff' : null });
+    ctx.restore();
+    voile(1 - t / 0.5);
+    parole('Le plus faible des chasseurs.', 190, entre(t, 0.4, 1.9));
+    parole('Une ombre lui a répondu.', 190, entre(t, 2, 3.6));
+    if (roi) { const a = lisse((t - 3.8) / 0.25); ctx.save(); ctx.translate(W / 2, 190); ctx.scale(1.5 - 0.5 * a, 1.5 - 0.5 * a); ctx.translate(-W / 2, -190); parole('LÈVE-TOI', 190, a, 62); ctx.restore(); }
+    if (!S.reglages.calme) voile(1 - Math.abs(t - 3.72) / 0.22, '#e8dcff');
+    voile((t - DUREE_OUVERTURE + 0.35) / 0.35);
+    if (t > 0.6 && t < DUREE_OUVERTURE - 0.5) txt('Touche pour passer', W / 2, 900, 17, '#ffffff90', 'center', 600);
+  }
+  /** Le chemin quitte le monde conquis et monte vers le suivant. */
+  function voyage(t, p) {
+    const de = M.monde(p - 1);
+    const a = M.monde(p);
+    const q = lisse((t - 0.25) / 1.2);
+    const dy = 150 - 170 * q; // la vue monte avec lui
+    ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
+    const pan = (m, y0, y1, noir) => {
+      ctx.save();
+      dur(ctx, [0, y0 + 34, W, y0 - 34, W, y1 - 34, 0, y1 + 34]); ctx.clip();
+      const v = cartes.fond(m);
+      ctx.fillStyle = m.plans[2]; ctx.fillRect(0, y0 - 40, W, y1 - y0 + 80);
+      if (v) ctx.drawImage(v, 0, y0 - 40, W, 560);
+      ctx.fillStyle = '#0a0718'; ctx.globalAlpha = noir; ctx.fillRect(0, y0 - 40, W, y1 - y0 + 80);
+      ctx.restore();
+    };
+    pan(a, -60 + dy, 420 + dy, 0.75 - 0.6 * q);
+    pan(de, 420 + dy, 960 + dy, 0.3 + 0.35 * q);
+    ligne(ctx, a.lueur, 5, 0, 454 + dy, W, 386 + dy);
+    halo(ctx, 400, 250 + dy, 190, a.lueur, 0.5 * q);
+    ctx.drawImage(cartes.gardien(a.boss, false, melange(a.ciel[0], '#08040c', 0.8)), 250, 130 + dy, 306, 218);
+    ctx.drawImage(cartes.gardien(de.boss, true), 292, 560 + dy, 252, 180);
+    // Chemin en pointillés, du gardien vaincu au premier portail.
+    const X = (u) => 150 + 60 * Math.sin(u * 5); const Y = (u) => 700 - 400 * u + dy;
+    for (let i = 0; i <= 14; i++) { const u = i / 14; ctx.beginPath(); ctx.arc(X(u), Y(u), 5, 0, TAU); ctx.fillStyle = u <= q ? '#ffc65c' : '#ffffff50'; ctx.fill(); }
+    ctx.save();
+    ctx.translate(X(q), Y(q) + 6);
+    ctx.scale(0.42, 0.42);
+    dessineRoi(ctx, { t, k: -1, fin: true, tenue: S.tenue, aura: '#ffffff' });
+    ctx.restore();
+    ctx.globalAlpha = lisse((t - 0.9) / 0.4);
+    txt(`PORTAIL ${p}`, W / 2, 70, 21, a.lueur, 'center', 800);
+    txtBord(a.nom, W / 2, 112, 40, '#ffffff');
+    ctx.globalAlpha = 1;
+    voile(1 - t / 0.2); voile((t - DUREE_VOYAGE + 0.25) / 0.25);
+  }
+  return { ouverture, voyage, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
+}

@@ -89,6 +89,83 @@ Meilleure ombre|Best shadow
 Éveils|Awakenings
 Étage de la Tour|Tower floor
 
+Affichage et confort|Display and comfort
+Écran, batterie, effets, symboles, une main|Screen, battery, effects, symbols, one hand
+Symboles|Symbols
+Un signe en plus de la couleur|A sign on top of the colour
+Jeu à une main|One-handed play
+Les boutons du haut viennent sous le pouce|Top buttons move under your thumb
+Boutons sous le pouce gauche|Buttons under your left thumb
+Boutons sous le pouce droit|Buttons under your right thumb
+Gauche|Left
+Droite|Right
+Retour|Back
+Album des ombres|Shadow album
+# / # cartes|# / # cards
+Légendaires|Legendary
+Épiques|Epic
+Rares|Rare
+Album complet !|Album complete!
+Page complète !|Page complete!
+Bats les monstres de ces portails et prends leur âme.|Beat the monsters of these gates and take their souls.
+Tenue portée|Outfit worn
+Porter cette tenue|Wear this outfit
+Meilleure|Best
+Déjà la meilleure !|Already the best!
+Meilleure équipe|Best team
+Pour @|For @
+Touche pour passer|Tap to skip
+Le plus faible des chasseurs.|The weakest of hunters.
+Une ombre lui a répondu.|A shadow answered.
+Le menu|The menu
+Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.|Every place is here, and a red dot means a reward is waiting.
+« Tout récupérer » prend tout d’un coup. D’autres lieux s’ouvrent en avançant.|“Claim all” takes everything at once. More places open as you advance.
+Comment jouer|How to play
+Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider.|Your hero fights alone. Spend your gold on Strength and Vitality, and tap the enemy to help.
+Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.|When the Skill is full, tap it. After a guardian, take its soul to make it a shadow.
+Change ici ce que tu vois et comment tu tiens l’appareil.|Change what you see and how you hold the device.
+Rien de tout cela ne change la difficulté.|None of this changes the difficulty.
+Choisis ce que devient chaque âme gagnée : demander, garder ou absorber.|Choose what happens to each soul you earn: ask, keep or absorb.
+Pratique quand tu laisses le jeu tourner.|Handy when you leave the game running.
+Achats automatiques|Automatic purchases
+Le jeu achète pour toi ce que tu coches, la moins chère d’abord.|The game buys what you tick, cheapest first.
+Tu peux mettre une part de ton or de côté pour le marchand.|You can set aside a share of your gold for the merchant.
+Chaque monde a cinq portails, et un gardien au cinquième.|Each world has five gates, with a guardian at the fifth.
+Après le sixième monde, le voyage recommence avec des monstres plus forts.|After the sixth world, the journey starts again with stronger monsters.
+Une carte par ombre capturée. Touche une carte pour la voir en grand.|One card per captured shadow. Tap a card to see it larger.
+Les cases vides disent dans quels portails chercher.|Empty slots tell you which gates to search.
+Une ombre|A shadow
+Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.|A shadow earns XP in battle and changes its look at levels 10 and 25.
+Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé.|Finish all three to earn the chest. The seventh is golden: everything is doubled.
+Glisse ton doigt sur la carte pour la faire pencher.|Slide your finger over the card to tilt it.
+Ton héros|Your hero
+Regarde tes tenues en grand, et porte celle que tu veux.|See your outfits up close, and wear the one you like.
+Chaque tenue donne son bonus seulement quand tu la portes.|Each outfit gives its bonus only while you wear it.
+Des chasseurs frappent à la porte quand tu avances. Chacun donne un bonus permanent.|Hunters knock at the door as you advance. Each one gives a permanent bonus.
+Ils montent de rang en travaillant, même quand tu ne joues pas.|They rank up by working, even while you’re not playing.
+Les quêtes|Quests
+Trois quêtes par jour, et tu peux en changer une.|Three quests a day, and you can change one.
+Un combat par étage, avec une règle spéciale à chaque fois.|One fight per floor, with a special rule each time.
+Tous les dix étages, une relique au bonus permanent. Perdre ne coûte rien.|Every ten floors, a relic with a permanent bonus. Losing costs nothing.
+Dix salles à la suite, sans reprendre de vie. Tu choisis tes portes et tes pouvoirs.|Ten rooms in a row, with no healing between. You choose your doors and powers.
+Trois pouvoirs de la même famille donnent un pacte très fort.|Three powers of the same family give a very strong pact.
+Les duels|Duels
+Glisse pour esquiver, touche quand l’anneau se ferme pour parer.|Swipe to dodge, tap when the ring closes to parry.
+Ta force ne compte pas : seule ton adresse.|Your power doesn’t count: only your skill.
+Le siège|The siege
+Toutes tes ombres se battent ensemble : trois vagues, puis un chef.|All your shadows fight together: three waves, then a chief.
+Remplis la jauge et lance l’assaut au bon moment.|Fill the gauge and charge at the right moment.
+Enregistre jusqu’à quatre équipes et sors-les d’un seul toucher.|Save up to four teams and send them out with one tap.
+Deux ombres d’un duo sorties ensemble donnent un bonus en plus.|Two shadows of a duo sent out together give an extra bonus.
+Les expéditions|Expeditions
+Tes ombres au repos partent chercher de l’or, de l’essence ou des âmes.|Your resting shadows go looking for gold, essence or souls.
+Celles qui sont à l’aise dans un lieu rapportent davantage.|Those at ease in a place bring back more.
+Le palais|The palace
+Tes ombres au repos vivent ici. Touche-les : certaines ont un cadeau.|Your resting shadows live here. Touch them: some have a gift.
+Décore le palais avec ton or pour le faire grandir.|Decorate the palace with your gold to make it grow.
+Tu repars du portail 1, mais tu gardes tes ombres et tu gagnes des éclats.|You restart from gate 1, but you keep your shadows and earn shards.
+Les éclats achètent des talents permanents : tu vas plus loin à chaque fois.|Shards buy permanent talents: you go further each time.
+
 DUEL|DUEL
 Parfait !|Perfect!
 Paré !|Parried!

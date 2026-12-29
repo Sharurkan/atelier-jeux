@@ -37,8 +37,18 @@ const DESSINS = {
   donjon: 'M3 22V11a9 9 0 0 1 18 0v11h-4V11a5 5 0 0 0-10 0v11zM9 12h1.500v10H9zm2.250-2h1.500v12h-1.500zM13.500 12H15v10h-1.500z',
   duel: 'M2 2l4 1 6 6 6-6 4-1-1 4-6 6 4 4 1.500-1.500L22 16l-6 6-1.500-1.500L16 19l-4-4-4 4 1.500 1.500L8 22l-6-6 1.500-1.500L5 16l4-4-6-6z',
   siege: 'M4 1h2v2c4-2 7 2 14 0l-3 5 3 5c-7 2-10-2-14 0v10H4z',
+  album: 'M7 1h13c1 0 2 1 2 2v14h-3V4H7zM4 5h11c1 0 2 1 2 2v14c0 1-1 2-2 2H4c-1 0-2-1-2-2V7c0-1 1-2 2-2zM9.500 9L6 14l3.500 5 3.500-5z',
   carte: 'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 5v11l1.500.600V5.600zM16 8v11l-1.500-.600V7.400z',
 };
+// Signes des éléments (réglage « Symboles »), dans la même case.
+Object.assign(DESSINS, {
+  bete: 'M12 11c4 0 7 4 7 7.500S15 22 12 21c-3 1-7 1-7-2.500S8 11 12 11zM1.500 10a2.300 3 0 1 1 4.600 0a2.300 3 0 1 1-4.600 0zM7 5a2.300 3 0 1 1 4.600 0a2.300 3 0 1 1-4.600 0zM12.600 5a2.300 3 0 1 1 4.600 0a2.300 3 0 1 1-4.600 0zM18 10a2.300 3 0 1 1 4.600 0a2.300 3 0 1 1-4.600 0z',
+  toile: 'M12 0l10 6v12l-10 6-10-6V6zM12 3.500L5 7.800v8.400l7 4.300 7-4.300V7.800zM12 7.500l4 2.300v4.500l-4 2.200-4-2.200V9.800z',
+  givre: 'M10.700 0h2.600v24h-2.600zM22.500 16.500l-1.300 2.300L1.500 7.500l1.300-2.300zM21.200 5.200l1.300 2.300L2.800 18.800l-1.300-2.300z',
+  acier: 'M12 0l10 12-10 12L2 12z',
+  feu: 'M12 0c1 5 8 8 8 15a8 8 0 0 1-16 0c0-4 3-6 3-10 2 1 3.500 3 3.500 5.500C12 8 13 4 12 0z',
+  vide: 'M12 1a11 11 0 1 0 .1 0zM12 7a5 5 0 1 1-.1 0z',
+});
 const traces = {};
 /** (x, y) : centre. t : taille. */
 export function icone(c, nom, x, y, t, coul) {
@@ -51,3 +61,7 @@ export function icone(c, nom, x, y, t, coul) {
   c.restore();
 }
 export const chevron = (c, x, y, s, coul, e = 5) => ligne(c, coul, e, x - 6 * s, y - 13, x + 6 * s, y, x - 6 * s, y + 13);
+/** Rareté en losanges : un, deux ou trois. */
+export function rarete(c, n, x, y, t) {
+  for (let i = 0; i <= n; i++) { const u = x + (i - n / 2) * t * 1.15; dur(c, [u, y - t * 0.62, u + t * 0.5, y, u, y + t * 0.62, u - t * 0.5, y]); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#0b0814'; c.stroke(); }
+}

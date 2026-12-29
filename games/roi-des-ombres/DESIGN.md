@@ -189,3 +189,12 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - `prochain()` : la ligne en bas du combat annonce le prochain lieu ou monde.
 - Réglages : « Moins d'effets » (`reglages.calme`) coupe `juice.shake`, `juice.flash` et l'éclair. Langue, effets et batterie sont gardés dans une nouvelle partie.
 - `anglais.js` : le code reste en français, `traduis(ctx)` traduit à l'affichage. **Tout nouveau texte demande sa ligne dans `TABLE`.** Les textes oubliés sont dans `state().oublis`. Test : `?langue=en`.
+
+## Récits, album, confort (29/12/2026)
+
+- `recits.js` : l'ouverture (5,4 s, première partie seulement, on touche pour passer) et le passage au monde suivant (2,1 s, une seule fois par monde : `S.voyage`). Test : `?montre=ouverture`, `?montre=voyage`.
+- Album (`cartes.js`, Menu) : une page de six cartes par rareté. Les cases vides disent où chercher.
+- Héros à regarder : toucher la tenue déjà portée (loupe).
+- `A.meilleure()` : les ombres qui font le plus de dégâts dans ce monde, en comptant aussi la vie. Test : `.snaps/meilleure.mjs`.
+- `aide.js` : le « ? » de chaque écran. Un nouvel écran demande son texte ici, puis en anglais.
+- Réglages en deux pages : Réglages, puis « Affichage et confort » (écran, batterie, effets, `symboles`, `main` : 0, 1 gauche, 2 droite).

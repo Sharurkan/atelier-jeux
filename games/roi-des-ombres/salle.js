@@ -348,8 +348,8 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     b('gauche', 6, 340, 44, 74, () => pas(-1), { genre: 'contour', texte: '‹', taille: 30 });
     b('droite', W - 50, 340, 44, 74, () => pas(1), { genre: 'contour', texte: '›', taille: 30 });
     if (!B.decore) {
-      b('decore', 24, 858, 320, 68, () => { B.decore = true; choisit(MEUBLES.find((m) => P.meubles[m.id] === undefined)?.id ?? B.choisi); sfx.click(); }, { genre: 'plein', texte: 'Décorer', taille: 25 });
-      b('fermer', 356, 858, 160, 68, ferme, { genre: 'fin', texte: 'Fermer' });
+      b('decore', 24, 858, 252, 68, () => { B.decore = true; choisit(MEUBLES.find((m) => P.meubles[m.id] === undefined)?.id ?? B.choisi); sfx.click(); }, { genre: 'plein', texte: 'Décorer', taille: 25 });
+      b('fermer', 288, 858, 156, 68, ferme, { genre: 'fin', texte: 'Fermer' });
       return;
     }
     for (let s = 0; s < 3; s++) b(`style${s}`, 16 + s * 171, BAS + 40, 166, 76, () => A.pose(B.choisi, s), { genre: 'style', s });
