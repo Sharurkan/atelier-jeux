@@ -173,6 +173,10 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 ## Sauvegarde : exporter, importer
 - Réglages → Sauvegarde. `sauvegarde.js` : le code (`ROI1.longueur.contrôle.base64`), le même dans le fichier et dans un message. `coffre.js` : le panneau, en vraie page.
 - À l'import : contrôle, essai de la partie sur une copie, comparaison, puis confirmation. La partie remplacée est gardée (`partie-avant`) et peut être reprise.
+- **Menu** (`MENU` dans `main.js`) : un seul bouton pour Quêtes, Guilde, Palais, Tour, Donjon, Duels et Siège, avec un point rouge si quelque chose attend (le siège, toujours ouvert, ne compte pas). Un nouveau lieu s'ajoute dans cette liste, pas sur la scène.
+- **Tout récupérer** (`recupere`) : expéditions finies, cadeaux du palais, quêtes, coffres, puis un seul écran de résumé. Ne dépense jamais d'or : les examens de la guilde restent à faire à la main.
+- **Mettre à jour** (`version.js`) : le bouton paraît quand les fichiers de notre version ont disparu du serveur (HEAD → 404). En HEAD exprès, pour ne pas mélanger deux versions dans la copie hors ligne.
+- **Économie de batterie** (`TUNING.eco`, réglage `eco`) : après 60 s sans toucher, écran assombri et 20 images par seconde. Les règles gardent leur rythme, et le toucher qui rallume n'appuie sur rien. Coupée en mode test, sauf `&eco=1`.
 - La maison (retour à l'atelier) n'apparaît que sur l'écran titre. En jeu : Réglages → Retour à l'atelier. Ne rien remettre à côté de la roue (`.snaps/heros/touchroue.mjs`).
 - **Nouvelle partie** (Réglages) : même panneau, deux confirmations, puis une partie neuve. L'ancienne va dans `partie-avant` (une seule place) et se reprend dans Sauvegarde.
 - Si un nouveau contenu change la forme de la partie, garder la lecture des anciennes dans `creerPartie` : les fichiers exportés restent chez les joueurs.
