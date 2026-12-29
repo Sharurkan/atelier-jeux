@@ -64,7 +64,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, main: 0, langue: 'fr', lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -83,6 +83,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   for (const o of Object.values(S.ombres)) if (!o.niv) { o.niv = 1 + 3 * ((o.et ?? 1) - 1); o.xp = 0; delete o.et; }
   S.v = 2;
   if (sauve && sauve.voyage === undefined) S.voyage = Math.max(S.meilleur, S.portail); // ces mondes-là ont déjà été découverts
+  if (sauve && sauve.joue === undefined) S.depuis = horloge(); // ancienne partie : le temps d'avant n'a pas été compté
+  S.journal = Array.isArray(S.journal) ? S.journal.filter((l) => l && typeof l.s === 'string' && typeof l.k === 'string') : [];
   S.meilleur = Math.max(S.meilleur, S.record);
   S.talents = { ...S.talents };
   S.duels = { ...S.duels };

@@ -182,6 +182,89 @@ Tes ombres ont gagné de l’XP|Your shadows earned XP
 1 expédition terminée|1 expedition finished
 À faire en premier|Do this first
 
+Journal|Journal
+Ce qui s’est passé|What happened
+Carte de chasseur|Hunter card
+CARTE DE CHASSEUR|HUNTER CARD
+Rien pour l’instant : tes aventures s’écriront ici.|Nothing yet: your adventures will be written here.
+Rien pour l’instant|Nothing yet
+Arme trouvée : @|Weapon found: @
+Nouvelle tenue : @|New outfit: @
+Tu atteins le niveau #|You reach level #
+Tu arrives ici : @|You arrive at: @
+Tombé au portail #|Fell at gate #
+Nouvelle ombre : @|New shadow: @
+Ombre corrompue : @|Corrupted shadow: @
+Âme donnée à ton ombre : @|Soul fed to your shadow: @
+Âme absorbée : @|Soul absorbed: @
+@ évolue : @|@ evolves: @
+@ devient @|@ becomes @
+Expédition rentrée : @|Expedition back: @
+La Tour : étage # gagné|The Tower: floor # cleared
+Coffre du Système ouvert|System chest opened
+Un chasseur rejoint la guilde|A hunter joins the guild
+Duel gagné : @|Duel won: @
+Duel perdu : @|Duel lost: @
+Siège gagné|Siege won
+Siège perdu|Siege lost
+Donjon terminé|Dungeon cleared
+Donjon perdu|Dungeon lost
+Tu t’éveilles : +# éclat(s)|You awaken: +# shard(s)
+Tu t’éveilles : +# éclats|You awaken: +# shards
+Tes ombres ont veillé : @|Your shadows kept watch: @
+à l’instant|just now
+il y a # min|# min ago
+il y a # h|# h ago
+il y a # j|# d ago
+Chasseur|Hunter
+Éveillé|Awakened
+Voyageur des limbes|Limbo traveler
+Chef de guerre|Warlord
+Grimpeur de la Tour|Tower climber
+Vainqueur du donjon|Dungeon conqueror
+Maître des ombres|Master of shadows
+Changer de titre|Change title
+RANG|RANK
+Monstres vaincus|Monsters beaten
+Duels gagnés|Duels won
+Temps de jeu|Play time
+Temps de jeu depuis le #/#|Play time since #/#
+Le journal|The journal
+Tout ce qui s’est passé, le plus récent en haut, même quand le jeu tournait seul.|Everything that happened, latest first, even while the game ran on its own.
+Il garde les soixante dernières lignes.|It keeps the last sixty lines.
+Ta carte de chasseur|Your hunter card
+Ton rang, ton parcours et ton titre.|Your rank, your journey and your title.
+Les titres se gagnent en duel, à la Tour, au donjon… « Changer de titre » passe au suivant.|Titles are earned in duels, in the Tower, in the dungeon… “Change title” moves to the next one.
+Rareté|Rarity
+Élément|Element
+Si tu l’équipes : attaque @|If you equip it: attack @
+Si tu la portes|If you wear it
+Rien ne change|Nothing changes
+Je sens ta peur d’ici.|I can smell your fear.
+Encore toi ? Ma meute a faim.|You again? My pack is hungry.
+Rends-moi mon ombre !|Give me back my shadow!
+Mes crocs ont repoussé.|My fangs grew back.
+Approche… ma toile est douce.|Come closer… my web is soft.
+Tu es revenu t’y prendre.|You came back to get caught.
+Tu tires mes propres fils ?|Pulling my own threads?
+J’ai tissé plus solide.|I wove it stronger.
+Trop… petit.|Too… small.
+Encore… petit.|Still… small.
+Pourquoi… mon ombre… te suit ?|Why… does my shadow… follow you?
+La glace… n’oublie pas.|Ice… never forgets.
+Montre-moi ta garde.|Show me your guard.
+Relève-toi. On recommence.|Get up. Again.
+Mon ombre a choisi un bon maître.|My shadow chose a good master.
+J’attendais ce combat.|I was waiting for this fight.
+Tu vas finir en cendres.|You will end in ashes.
+Il restait des braises de toi.|Some of your embers were left.
+Ma flamme, entre tes mains ?|My flame, in your hands?
+On n’éteint pas un volcan.|You cannot put out a volcano.
+Un roi ? Je ne vois qu’une proie.|A king? I only see prey.
+Le vide te rappelle.|The void calls you back.
+Deux ombres. Un seul trône.|Two shadows. One throne.
+J’ai dévoré des mondes, depuis.|I have devoured worlds since.
+
 DUEL|DUEL
 Parfait !|Perfect!
 Paré !|Parried!

@@ -204,3 +204,13 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - `index.html` : silhouette du dragon qui se remplit à mesure que les fichiers arrivent, avec une astuce (français ou anglais). `main.js` l'efface à la fin.
 - `prendsAvant()` / `glisseAvant()` : l'image d'avant s'en va en 0,17 s par-dessus le nouvel écran, déjà touchable. Coupé par « Moins d'effets ».
 - Bilan de retour (`ecranAbsence`, `conseil()`) : or, niveaux gagnés (`absence().montees`), expéditions finies, et un bouton vers la chose la plus utile. Test : `?montre=absence`.
+
+## Journal, carte de chasseur, tri, avant / après, phrases des gardiens (29/12/2026)
+
+- `journal.js` : `note(k, d)` reçoit tout ce que le jeu annonce (`emet`), même quand les annonces se taisent. 60 lignes dans `S.journal`, les répétitions se regroupent (×2). Une nouvelle annonce à garder : une ligne dans `NOTES`, sa traduction dans `anglais.js`.
+- Carte de chasseur (même fichier) : rang, parcours, titre (`S.titre`), temps de jeu (`S.joue`, compté depuis `S.depuis` pour les anciennes parties).
+- Menu : les quatre écrans à regarder (`DEMI`) vont deux par ligne sous les lieux.
+- Tri des ombres (`S.reglages.tri` : 0 rareté, 1 niveau, 2 élément, celui que le monde craint en premier). L'ordre ne bouge pas tant que l'onglet reste ouvert.
+- Avant / après : arme (phrase et pointe verte sur les plus fortes), tenue (puissance sur la vignette, détail dans le héros en grand).
+- `paroles.js` : une phrase par gardien selon le moment (première fois, après une défaite, son ombre est à toi, autre voyage). Bulle de 2,2 s qui n'arrête rien.
+- Tests : `?montre=journal`, `?montre=chasseur`, `.snaps/passe/gardiens.mjs`.
