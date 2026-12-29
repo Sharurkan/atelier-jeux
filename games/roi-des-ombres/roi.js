@@ -88,7 +88,11 @@ export function dessineRoi(c, o) {
     c.save(); c.beginPath(); c.moveTo(452, 330); c.lineTo(466, 420); c.lineTo(456, 490); c.lineTo(446, 520); c.lineTo(446, 588); c.lineTo(570, 588); c.lineTo(570, 330); c.clip();
     c.drawImage(corps, 440, 330, 130, 260, 440, 330, 130, 260);
     c.restore();
-  } else c.drawImage(corps, 446, 478, 74, 108, 446, 478, 74, 108);
+  } else { // la main seule, à son contour
+    c.save(); c.beginPath(); c.moveTo(520, 478); c.lineTo(463, 478); c.lineTo(475, 496); c.lineTo(488, 510); c.lineTo(493, 540); c.lineTo(520, 556); c.clip();
+    c.drawImage(corps, 446, 478, 74, 108, 446, 478, 74, 108);
+    c.restore();
+  }
 
   // regard
   const y = f * (0.6 + 0.2 * Math.sin(t * 1.9) + frappe * 0.5 + (o.lueur ?? 0));

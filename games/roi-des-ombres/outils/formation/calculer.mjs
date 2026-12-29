@@ -5,7 +5,8 @@
 import { createServer } from 'vite'; import sharp from 'sharp'; import { writeFileSync } from 'node:fs';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { fileURLToPath } from 'node:url'; import { dirname, join } from 'node:path';
 const ICI = dirname(fileURLToPath(import.meta.url)); const JEU = join(ICI, '../..');
-export const CLASSES = [['neant', 'colosse', 'seigneur', 'rouge', 'reine'], ['veilleur', 'cendre', 'ver', 'scorie', 'croc', 'garde', 'vide', 'plainte'], ['pilleur', 'blanc', 'gobelin', 'loup', 'tisseuse']];
+// Mêmes classes que classe() dans main.js : géant au-dessus de 1,05, moyen au-dessus de 0,7.
+export const CLASSES = [['neant', 'colosse', 'seigneur', 'rouge', 'scorie', 'reine'], ['vide', 'cendre', 'veilleur', 'ver', 'croc', 'garde', 'plainte'], ['pilleur', 'blanc', 'gobelin', 'loup', 'tisseuse']];
 const C = 9, NX = 60, NY = 53, PIED = 484, HEROS = 283, HX = 226, EX = 520;
 const RETRAIT = [1, 1, 0.94, 0.87, 0.79, 0.72];
 const solY = (z) => PIED - z * (z > 0 ? 80 : 70), solK = (z) => 1 - 0.14 * z;
@@ -67,17 +68,18 @@ if (!isMainThread) {
   const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false } });
   const { FICHES_MONSTRES: F } = await v.ssrLoadModule('/games/roi-des-ombres/fiches.js'); const { TAILLES: T } = await v.ssrLoadModule('/games/roi-des-ombres/tailles.js');
   const avant = (await v.ssrLoadModule('/games/roi-des-ombres/places.js').catch(() => ({ PLACES: {} }))).PLACES; const P = process.argv[2] === 'mesure' ? avant : null; await v.close();
-  const fic = { ...F, croc: { k: 0.33, pied: [232, 386], yeux: [[88, 135]] }, neant: { k: 0.37, pied: [288, 672], yeux: [[116, 273]] } }; const M = {};
-  for (const id in fic) { const f = join(JEU, id === 'croc' || id === 'neant' ? `assets/${id}.webp` : `assets/monstres/${id}.webp`); const { width: w, height: h } = await sharp(f).metadata(); const d = await sharp(f).ensureAlpha().extractChannel(3).resize(64, 64, { fit: 'fill' }).raw().toBuffer(); const a = Uint8Array.from(d, (x) => (x > 100 ? 1 : 0)); let haut = 0; while (!a.subarray(haut * 64, haut * 64 + 64).some(Boolean)) haut++;
+  const fic = { ...F, neant: { k: 0.3, pied: [370, 864], yeux: [[171, 304]] } }; const M = {};
+  for (const id in fic) { const f = join(JEU, id === 'neant' ? `assets/${id}.webp` : `assets/monstres/${id}.webp`); const { width: w, height: h } = await sharp(f).metadata(); const d = await sharp(f).ensureAlpha().extractChannel(3).resize(64, 64, { fit: 'fill' }).raw().toBuffer(); const a = Uint8Array.from(d, (x) => (x > 100 ? 1 : 0)); let haut = 0; while (!a.subarray(haut * 64, haut * 64 + 64).some(Boolean)) haut++;
     M[id] = { w, h, k: fic[id].k, pied: fic[id].pied[1], a, haut: (fic[id].pied[1] - haut / 64 * h) * fic[id].k, milieu: fic[id].milieu ?? (w / 2 - fic[id].pied[0]) * fic[id].k, t: null }; const y0 = fic[id].yeux[0]; const H0 = M[id].haut; M[id].t = [(y0[0] - fic[id].pied[0]) * fic[id].k, (fic[id].pied[1] - y0[1]) * fic[id].k, H0 * 0.11]; }
   const ha = new Uint8Array(4096); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) ha[y * 64 + x] = Math.abs(x - 32) < (y < 10 ? 8 : 26) ? 1 : 0;
   M.heros = { w: 130, h: 283, k: 1, pied: 283, a: ha };
   if (P) {
+    for (const [i, c] of CLASSES.entries()) for (const id of c) if ((T[id] > 1.05 ? 0 : T[id] > 0.7 ? 1 : 2) !== i) console.log('mauvaise classe :', id);
     const voir = moteur({ M, T }); let g = 99; const r = () => { g = (g + 0x6d2b79f5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const ids = CLASSES.flat(); const cl = (i) => CLASSES.findIndex((c) => c.includes(i)); const bilan = {}; let pire = [];
-    for (let n = 1; n <= 6; n++) { let mc = 1, mt = 1, sc = 0, caches = 0, N = 0; for (let q = 0; q < 1500; q++) { const e = ids.map((x) => [r(), x]).sort().slice(0, n).map((x) => x[1]).sort((x, y) => cl(x) - cl(y) || T[y] - T[x]); const cle = [0, 1, 2].map((c) => e.filter((i) => cl(i) === c).length).join(''); const { res } = voir(e, P[cle], ['neant', 'garde', 'loup'][q % 3]); res.forEach(([c, t], i) => { N++; sc += c; mc = Math.min(mc, c); if (c < 0.25 || (c < 0.4 && t < 0.3)) { caches++; pire.push([+c.toFixed(2), +t.toFixed(2), e[i], cle, e.join(',')]); } }); } bilan[n] = { moyenneVisible: +(sc / N).toFixed(2), pireVisible: +mc.toFixed(2), malVues: `${(100 * caches / N).toFixed(1)} %` }; }
+    for (let n = 1; n <= 6; n++) { let mc = 1, mt = 1, sc = 0, caches = 0, N = 0; for (let q = 0; q < 1500; q++) { const e = ids.map((x) => [r(), x]).sort().slice(0, n).map((x) => x[1]).sort((x, y) => cl(x) - cl(y) || T[y] - T[x]); const cle = [0, 1, 2].map((c) => e.filter((i) => cl(i) === c).length).join(''); const { res } = voir(e, P[cle] ?? P['510'].concat([[60, -1]]), ['neant', 'garde', 'loup'][q % 3]); res.forEach(([c, t], i) => { N++; sc += c; mc = Math.min(mc, c); if (c < 0.25 || (c < 0.4 && t < 0.3)) { caches++; pire.push([+c.toFixed(2), +t.toFixed(2), e[i], cle, e.join(',')]); } }); } bilan[n] = { moyenneVisible: +(sc / N).toFixed(2), pireVisible: +mc.toFixed(2), malVues: `${(100 * caches / N).toFixed(1)} %` }; }
     console.table(bilan); console.log(pire.sort((a, b) => a[0] - b[0]).filter((x, i, l) => l.findIndex((y) => y[3] === x[3]) === i).slice(0, 14).map((x) => x.join(' ')));
   } else {
-    const lots = []; for (let a = 0; a <= 6; a++) for (let b = 0; a + b <= 6; b++) for (let c = 0; a + b + c <= 6; c++) if (a + b + c && a <= 5 && c <= 5) lots.push([a, b, c]);
+    const lots = []; for (let a = 0; a <= 6; a++) for (let b = 0; a + b <= 6; b++) for (let c = 0; a + b + c <= 6; c++) if (a + b + c && c <= 5) lots.push([a, b, c]);
     const seuls = process.argv[3]?.split(','); if (seuls) lots.splice(0, lots.length, ...lots.filter((l) => seuls.includes(l.join(''))));
     lots.sort((x, y) => y.reduce((p, q) => p + q) - x.reduce((p, q) => p + q)); const W = 6; const parts = Array.from({ length: W }, (_, i) => lots.filter((_, j) => j % W === i));
     const R = Object.assign({}, avant, ...await Promise.all(parts.map((l) => new Promise((ok, ko) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { donnees: { M, T, avant }, lots: l, ms: +(process.argv[2] ?? 3000), essais: seuls ? 110 : 24 } }); w.on('message', ok); w.on('error', ko); }))));

@@ -2,14 +2,17 @@ roi-corps.webp, roi-epee.webp
   Illustration originale générée par IA le 27/12/2026 avec Qwen-Image (modèle sous licence Apache 2.0),
   page https://huggingface.co/spaces/mcp-tools/Qwen-Image-Fast
   Détourée et découpée en deux calques. Issue d'une capture d'écran (706 x 1022), pas du fichier d'origine.
-croc.webp
-  Même modèle et même page, le 27/12/2026. Détourée, gueule et patte arrière retouchées. Issue d'une capture d'écran.
+monstres/loup, blanc, croc (repos et attaque)
+  Sculptés et dessinés en code pour ce jeu (outils/loup), d'après une illustration de Vieux Croc faite le 27/12/2026
+  avec le même modèle et la même page. Cette illustration (outils/loup/modele.webp) n'est plus dans le jeu.
 tenues/0 à 6 (corps et épée)
   Dérivées de l'illustration du roi ci-dessus par outils/tenues.mjs : pièces retirées, matières recolorées.
 neant.webp, neant-attaque.webp
-  Sculptées et dessinées en code pour ce jeu (outils/dragon), sans image ni modèle externe.
-monstres/*.webp
-  Sculptés et dessinés en code pour ce jeu (outils/bestiaire), sans image ni modèle externe.
+  Sculptées et dessinées en code pour ce jeu (outils/neant), le 29/12/2026, d'après une image de référence
+  faite avec Qwen-Image (modèle sous licence Apache 2.0, même page). L'image de référence n'est pas dans le jeu.
+monstres/*.webp (les autres)
+  Sculptés et dessinés en code pour ce jeu (un dossier par monstre dans outils/), sans image ni modèle externe.
+  Le gobelin est dessiné en contours (outils/bestiaire).
 decors/*.webp : créés pour ce jeu, sculptés et peints en code (outils/decors/). Aucun modèle ni image externe.
 
 palais/*.webp : créés pour ce jeu, sculptés et dessinés en code (outils/palais/). Aucun modèle ni image externe.

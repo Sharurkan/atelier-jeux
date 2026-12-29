@@ -1,0 +1,6 @@
+Les trois loups (Loup de fer, Loup blanc, Vieux Croc) : une seule sculpture en volumes calculés, encrée par ../bestiaire/anime.glsl.
+  modele.webp   première illustration de Vieux Croc (Qwen-Image, licence Apache 2.0) : modèle des contours, n'est plus dans le jeu
+  contours.mjs  contours relevés sur le modèle, au point près
+  sculpt.glsl   volumes, pattes articulées, armure, matières
+  betes.mjs     couleurs et réglages de chaque loup
+Refaire : dans ce dossier parent (outils) : node sculpteur.mjs loup loup,blanc,croc <dossier>   puis, dans bestiaire : node exporter.mjs <dossier> loup (puis blanc, puis croc)

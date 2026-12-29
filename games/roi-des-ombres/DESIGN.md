@@ -56,13 +56,17 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - [x] 8. Vignette + description (`game.json`)
 - [ ] 9. Test en famille (`/retours`)
 - [x] 10. Publié (`/publier`), galerie Pipoute : siège, duels, météo, monstres et décors sculptés, palais des ombres (28 décembre 2026)
+- [x] Publié à nouveau : 18 monstres redessinés et validés un par un, Chevalier noir, formations recalculées (29 décembre 2026)
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
 |---|---|---|---|
 
 ## Monstres en images (décembre 2026)
-- Style retenu : anime sombre (noir, contours, contre-jour coloré). Tous les monstres sont sculptés en code : `outils/bestiaire` (16) et `outils/dragon` (Dragon du néant). Vieux Croc garde son illustration.
+- Style retenu : anime en aplats, encre nette, une ombre indigo par couleur. Les 18 monstres ont été revus et validés un par un (29 décembre 2026). Chacun est sculpté en volumes dans son dossier d'`outils/`, avec `outils/sculpteur.mjs` et le dessin commun `outils/bestiaire/anime.glsl` : mode d'emploi dans `outils/bestiaire/LISEZMOI.txt`. Exceptions : Dragon du néant (`outils/neant`, ses propres outils) et Gobelin (contours articulés, `pantin.mjs`).
+- Le gardien du château est le **Chevalier noir** (identifiant resté `rouge` pour les sauvegardes) : armure noire, flammes et cape mauves.
+- Une ombre n'a qu'une couleur : deux monstres doivent se reconnaître à leur silhouette seule.
+- Couronne du Général : `rep.t` au repos, `rep.tA` pendant l'attaque.
 - Chaque gardien a sa propre silhouette, jamais un monstre ordinaire agrandi ou recoloré.
 - Deux poses par monstre (repos, attaque). Les ombres sont recolorées à la demande.
 
@@ -71,7 +75,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Une attaque par corps : loup et gobelin bondissent, chevalier charge, démon lance du feu, dragon souffle, araignée tire ses fils, golem soulève la terre, spectre se téléporte. Même chose pour l'ennemi.
 - L'élan se cale sur le temps restant avant le coup (`R.coupsOmbres`, `R.attE`) : les dégâts tombent à l'impact, l'équilibre ne change pas.
 - Caméra reculée (`TUNING.camera`) : le monde du combat est plus large que l'écran. `enX` / `enY` convertissent vers l'écran.
-- Tailles par espèce dans `tailles.js` (en parts du héros) : dragon 1,8, colosse 1,6, seigneur 1,5, araignée 0,38… Même taille en ennemi et en ombre.
+- Tailles par espèce dans `tailles.js` (en parts du héros) : dragon 1,8, colosse 1,6, seigneur 1,5, araignée 0,38… Même taille en ennemi et en ombre. Au-dessus de 1,05 c'est un géant, au-dessus de 0,7 un moyen : si un monstre change de classe, changer aussi `CLASSES` dans `outils/formation/calculer.mjs` et relancer le calcul (`mesure` prévient).
 - Formations dans `places.js`, calculées par `outils/formation/calculer.mjs` pour que chaque ombre reste visible. À relancer si on change une taille, la caméra ou la place du héros ou de l'ennemi (`… mesure` affiche ce qu'on voit).
 - Le tableau des dégâts est dans la tranche du sol, sous la scène : rien ne cache les combattants.
 - Dans `places.js`, `020` et `111` sont posées à la main : à remettre après un calcul complet.

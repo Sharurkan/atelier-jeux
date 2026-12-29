@@ -6,7 +6,7 @@ import { SIEGE } from './siege.js';
 import { melange } from './decor.js';
 import { halo, ligne, dur, flammes, TAU } from './trait.js';
 import { typeDe, mouvement, ombreSol, effet, dissipe } from './combat.js';
-import { taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
+import { taille, echelleVraie, largeur, gueule, visage, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
 
@@ -185,7 +185,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
   const medaille = (i) => vue(`med${i}`, 64, 64, (g) => {
     const id = M.gardiens[i];
     g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fillStyle = '#1b1436'; g.fill(); g.save(); g.clip();
-    const k = (62 / (taille(id) * 283)) * echelleVraie(id) * 1.5; const [tx, ty] = gueule(id);
+    const k = (62 / (taille(id) * 283)) * echelleVraie(id) * 1.5; const [tx, ty] = visage(id);
     g.translate(30 - (tx - 0) * k * 0.55, 36 + ty * k); g.scale(k, k);
     dessineMonstre(g, ESP[id], { t: 0, a: 0, ombre: false, forme: 0, echelle: 1 / 1.5, flash: 0, leger: true });
     g.restore(); g.lineWidth = 5; g.strokeStyle = '#7a4a12'; g.stroke(); g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.lineWidth = 3; g.strokeStyle = '#ffd36b'; g.stroke();

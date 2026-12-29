@@ -8,7 +8,7 @@ const semis = (n, h, w, f, z = [-1, 1]) => Array.from({ length: n }, (_, i) => R
 const F = (g, x, y, z, w, h, d, a = 0, b = 0) => [[x, y, z, r(1, 90)], [w, h, d, 0], [g, a, b, 0]];
 const rang = (n, f) => Array.from({ length: n }, (_, i) => f(((i + r(0.2, 0.8)) * L) / n, i));
 const cailloux = (n, z0, z1, t = [0.06, 0.14]) => Array.from({ length: n }, () => { const w = r(...t); const a = R(r(0, L), w, w, 0.5, r(z0, z1)); a[0][1] = -0.08; a[1][1] = w + 0.09; return a; });
-const devant = (c) => ({ haut: 90, roches: [R(1.2, 0.5, 0.9, 0.4), R(2.1, 0.3, 0.6, 0.4), R(6.6, 0.45, 1.1, 0.35), R(7.6, 0.26, 0.6, 0.4)], coul: { Cs: c, Cb: c, Cl: c, Ck: c, Cn: c }, brume: 0, bh: 0.3, ech: 2, fissure: 9, trv: 0.2 });
+const devant = (c) => ({ haut: 90, roches: [R(1.2, 0.32, 0.9, 0.4), R(2.1, 0.2, 0.6, 0.4), R(6.6, 0.3, 1.1, 0.35), R(7.6, 0.26, 0.6, 0.4)], coul: { Cs: c, Cb: c, Cl: c, Ck: c, Cn: c }, brume: 0, bh: 0.3, ech: 2, fissure: 9, trv: 0.2 });
 export const MONDES = {
   braise() {
     graine(41);

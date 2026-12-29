@@ -1,6 +1,7 @@
 // Sculpte et peint les décors. node rendre.mjs braise [densité]   écrit assets/decors/<monde>-{ciel,0,1,2,sol,avant}.webp
 import { chromium } from 'playwright'; import sharp from 'sharp'; import { readFileSync, mkdirSync } from 'node:fs'; import { dirname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { MONDES } from './mondes.mjs';
-const D = dirname(fileURLToPath(import.meta.url)); const lis = (f) => readFileSync(`${D}/${f}`, 'utf8'); const [,, ids, dens = '1.5'] = process.argv; const SORT = `${D}/../../assets/decors`; mkdirSync(SORT, { recursive: true });
+const D = dirname(fileURLToPath(import.meta.url)); const lis = (f) => readFileSync(`${D}/${f}`, 'utf8'); const [,, ids, dens = '1.5', seul] = process.argv; // 3e mot : une seule pièce, ex. avant
+ const SORT = `${D}/../../assets/decors`; mkdirSync(SORT, { recursive: true });
 setTimeout(() => { console.log('délai dépassé'); process.exit(1); }, 110000); const E = +dens, S = 2; // S : suréchantillonnage
 const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255); let total = 0;
@@ -20,7 +21,7 @@ await p.evaluate(({ A, B, C }) => {
   };
 }, { A: lis('volume.glsl'), B: lis('peinture.glsl'), C: lis('ciel.glsl') });
 const col = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? hex(v) : v]));
-const sort = async (nom, w, h, u, ciel, flou) => { // on peint 40 pixels de trop de chaque côté, puis on coupe : le raccord ne tombe jamais sur un bord
+const sort = async (nom, w, h, u, ciel, flou) => { if (seul && !nom.endsWith(`-${seul}`)) return; // on peint 40 pixels de trop de chaque côté, puis on coupe : le raccord ne tombe jamais sur un bord
   const B = ciel ? 0 : 40 * E, W = Math.round(w * E), H = Math.round(h * E);
   const d = await p.evaluate(([w, h, u, c]) => window.peint(w, h, u, c), [(W + 2 * B) * S, H * S, { ...u, per: W * S, mar: B * S }, ciel]);
   const petit = await sharp(Buffer.from(d.split(',')[1], 'base64')).resize(W + 2 * B, H).blur(flou || 0.3).png().toBuffer();

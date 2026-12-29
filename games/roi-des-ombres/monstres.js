@@ -1,7 +1,7 @@
 // Les monstres et leurs ombres. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
 // p : [clair, base, ombre, détail]. a : élan de l'attaque 0..1.
 import { dessineRoi } from './roi.js';
-import { enImage, dessineBoss } from './boss.js';
+import { enImage, enAttaque, dessineBoss } from './boss.js';
 import { FORMES_OMBRE, derriere, devant, fumee } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
 
@@ -527,6 +527,6 @@ export function dessineMonstre(c, e, o) {
   if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f' }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
   else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
-  if (o.ombre) devant(c, e, o.t, forme);
+  if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o));
   c.restore();
 }

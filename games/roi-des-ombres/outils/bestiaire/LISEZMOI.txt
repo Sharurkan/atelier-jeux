@@ -1,7 +1,14 @@
-Les monstres sont sculptés en volumes calculés puis dessinés en style anime, sans image ni modèle externe.
-  betes.mjs     couleurs, taille et prise de vue de chaque monstre
-  *.glsl        un corps par fichier (vr = variante : gardien, etc.), lib.glsl outils, style.glsl dessin
-Les décors ont leur propre atelier, sur le même principe : ../decors/ (mondes.mjs = composition, rendre.mjs = rendu).
-Refaire (depuis ce dossier) :
-  node rendre.mjs tous 1100 <dossier temporaire>     ou une liste : node rendre.mjs reine,rouge 1100 <dossier>
-  node exporter.mjs <dossier temporaire>
+Les monstres sont sculptés en volumes calculés puis dessinés en style anime, sans modèle externe.
+Un dossier par monstre (ou famille), à côté de celui-ci : betes.mjs = couleurs, repères et cadrage, sculpt.glsl = les formes.
+  loup (Loup de fer, Loup des neiges, Vieux Croc)   araignee (Tisseuse, Reine des fils)   pilleur   plainte   golem (Colosse de givre)
+  garde   veilleur   rouge (le Chevalier noir)   scorie   cendre   seigneur   vide   ver (Jeune dragon)   creux (Roi creux)
+  neant : le Dragon du néant, avec ses propres outils (voir son dossier)
+Ici :
+  anime.glsl     le dessin (aplats et encre), partagé par tous
+  pantins.mjs    le Gobelin du tunnel, seul dessiné en contours articulés
+  betes.mjs      ordre des fiches et façon de bouger de chacun
+Refaire un monstre :
+  node ../sculpteur.mjs <dossier> <id,id> <dossier temporaire> 4      (Gobelin : node pantin.mjs gobelin <dossier temporaire>)
+  node exporter.mjs <dossier temporaire> <id>                         écrit assets/monstres et fiches.js
+Sa taille en combat se règle dans ../../tailles.js.
+Les décors ont leur propre atelier : ../decors/ (mondes.mjs = composition, rendre.mjs = rendu).

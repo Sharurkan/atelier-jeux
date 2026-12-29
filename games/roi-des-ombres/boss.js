@@ -3,7 +3,6 @@
 import { halo } from './trait.js';
 import { accorde } from './lumiere.js';
 import { FORMES_OMBRE } from './formes.js';
-import urlCroc from './assets/croc.webp';
 import urlNeant from './assets/neant.webp';
 import urlNeantAttaque from './assets/neant-attaque.webp';
 import { FICHES_MONSTRES } from './fiches.js';
@@ -14,13 +13,12 @@ export { HEROS };
 const URLS = import.meta.glob('./assets/monstres/*.webp', { eager: true, query: '?url', import: 'default' });
 
 // k : échelle ; pied : point posé au sol sous l'origine ; yeux ; souple : [début, fin] de la partie qui ondule ;
-// bond : pixels parcourus vers le héros quand il attaque ; attaque : seconde pose (même cadre) ; clair : éclaircit l'image avant d'en faire une ombre.
+// bond : pixels parcourus vers le héros quand il attaque ; attaque : seconde pose (même cadre) ; clair : éclaircit l'image avant d'en faire une ombre ; net : œil déjà dessiné, on ne fait que l'entourer d'une lueur.
 const FICHES = {
-  croc: { url: urlCroc, k: 0.33, pied: [232, 386], yeux: [[88, 135, 16]], souple: [545, 720], onde: 16, bond: 60 },
-  neant: { url: urlNeant, attaque: urlNeantAttaque, k: 0.37, pied: [288, 672], yeux: [[116, 273, 9]], souple: [430, 760], onde: 9, bond: 70, clair: 1.9 },
+  neant: { url: urlNeant, attaque: urlNeantAttaque, k: 0.3, pied: [370, 864], yeux: [[171, 304, 8]], yeuxA: [[88, 376, 8]], oeil: '#ff4df0', souple: [600, 900], onde: 9, bond: 70, clair: 1.5, gueule: [-84, 134], net: 1 },
 };
 
-for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, clair: 1.7, url: URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
+for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, clair: 1.3, url: URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
 
 const SEUILS = [0, 0.35, 0.7, 1];
 function enOmbre(img, rampe, clair = 1) {
@@ -78,9 +76,15 @@ export const taille = (id) => TAILLES[id] ?? 0.8;
 export const echelleVraie = (id) => { const f = FICHES[id]; return f ? (TAILLES[id] * HEROS) / f.haut : null; };
 export const largeur = (id) => { const f = FICHES[id]; return f ? f.img.width * f.k : 150; };
 
-/** Gueule du monstre, depuis le point posé au sol : [x (négatif = devant), hauteur]. */
+/** Gueule du monstre quand il attaque, depuis le point posé au sol : [x (négatif = devant), hauteur]. */
 const GUEULE = [-20, 90];
 export const gueule = (id) => { const f = FICHES[id]; return f ? f.gueule ??= [(f.yeux[0][0] - f.pied[0]) * f.k - f.haut * 0.05, (f.pied[1] - f.yeux[0][1]) * f.k - f.haut * 0.05] : GUEULE; };
+
+/** Même chose au repos, pour les portraits. */
+export const visage = (id) => { const f = FICHES[id]; return f ? [(f.yeux[0][0] - f.pied[0]) * f.k - f.haut * 0.05, (f.pied[1] - f.yeux[0][1]) * f.k - f.haut * 0.05] : GUEULE; };
+
+/** Le monstre montre-t-il sa pose d'attaque ? */
+export const enAttaque = (id, o) => !!FICHES[id]?.imgA && (o.pose !== undefined ? o.pose > 0 : (o.a ?? 0) > 0.12 && o.a < 0.85);
 
 /** Demi-largeur au sol, pour l'ombre portée. */
 export const assise = (id) => { const f = FICHES[id]; return f ? Math.min(96, f.img.width * f.k * 0.3) : 52; };
@@ -89,7 +93,7 @@ export const assise = (id) => { const f = FICHES[id]; return f ? Math.min(96, f.
 export function dessineBoss(c, id, o) {
   const f = FICHES[id];
   const enScene = o.pose !== undefined; // en combat, combat.js déplace le monstre : ici on ne change que la pose
-  const mord = f.imgA && (enScene ? o.pose > 0 : (o.a ?? 0) > 0.12 && o.a < 0.85);
+  const mord = enAttaque(id, o);
   let img = o.ombre ? ombre(f, o.forme ?? 0, mord) : mord ? f.imgA : f.img;
   if (enScene) img = accorde(img, !!o.ombre, o.ombre ? 0.6 : 1); // les ombres du joueur sont retournées à l'écran
   const { t } = o;
@@ -119,8 +123,9 @@ export function dessineBoss(c, id, o) {
     c.globalAlpha = g;
     c.globalCompositeOperation = 'source-over';
   }
-  const v = 0.75 + 0.2 * Math.sin(t * 2.4) + (a + (o.pose ?? 0)) * 0.5;
+  const dessine = f.net && !o.ombre;
+  const v = (0.75 + 0.2 * Math.sin(t * 2.4) + (a + (o.pose ?? 0)) * 0.5) * (dessine ? 0.45 : 1);
   const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : f.oeil ?? '#ff2a2a';
-  for (const [x, y, r] of (mord && f.yeuxA) || f.yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }
+  for (const [x, y, r] of (mord && f.yeuxA) || f.yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }
   c.restore();
 }

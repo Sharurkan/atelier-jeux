@@ -1,7 +1,0 @@
-Le Dragon du néant est sculpté en volumes calculés (entier.glsl) puis dessiné en style anime (jeu.glsl).
-Refaire les images, depuis ce dossier :
-  P='"cam":[3.4,-1.6,19.5],"vise":[-2.95,-0.55,0],"zoom":3.7,"soleil":[0.75,0.85,0.6]'
-  SCULPT=entier node planche.mjs j1.png 2720 2400 jeu "{$P,\"jaw\":0.36}"
-  SCULPT=entier node planche.mjs j2.png 2720 2400 jeu "{$P,\"jaw\":0.85}"
-  node decoupe.mjs   puis effacer j1.png et j2.png
-jaw : ouverture de la gueule. Couleurs : dans jeu.glsl, fonction rendu.

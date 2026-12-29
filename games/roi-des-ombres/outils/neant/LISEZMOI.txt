@@ -1,0 +1,8 @@
+Le Dragon du néant : sculpté en volumes calculés (sculpt.glsl), encré en aplats (dessin.glsl).
+Dessiné d'après une image faite avec Qwen-Image (licence Apache 2.0), qui a servi de modèle : proportions, contours de la tête, couleurs.
+Refaire les images, depuis ce dossier :
+  C='"cam":[0,4.7,40],"soleil":[0.42,0.95,0.55],"zoom":8.3,"vise":[-0.15,4.35,0]'
+  ./voir.sh r0 1200 "{$C,\"jaw\":0.35,\"pose\":0}"      repos
+  ./voir.sh r1 1200 "{$C,\"jaw\":1.08,\"pose\":1}"      attaque
+  node decoupe.mjs     puis effacer les png
+jaw : ouverture de la gueule. pose : 0 repos, 1 cou tendu et ailes levées.
