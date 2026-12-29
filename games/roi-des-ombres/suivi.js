@@ -27,6 +27,7 @@ export function attente(cout) {
 export const place = { nb: -1, libres: 0, rentrees: 0 };
 export const auRepos = (id) => !!ESP[id] && !S.equipe.includes(id) && !M.enMission(id);
 function majPlaces() {
+  S.amesVues = Math.min(S.amesVues, S.ames.length);
   place.rentrees = 0;
   for (let l = 0; l < 3; l++) if (S.missions[l] && M.reste(l) <= 0) place.rentrees++;
   const n = M.places();

@@ -203,7 +203,10 @@ export const EMET = {
     sauver();
     if (anim.scene) anim.apres = p; else traverse(p);
   },
+  chasse(de) { anim.vu = de; anim.saut = true; anim.apres = 0; anim.scene = null; sauver(); traverse(S.portail); },
+  chasseFin(de) { anim.vu = de; anim.saut = true; EMET.portail(S.portail); },
   arrive(p) {
+    if (S.chasse) return annonce(ESP[S.chasse.id].nom, `EN CHASSE  ·  PORTAIL ${p}`, PAL.secondary, 2.2);
     const m = M.malediction();
     if (m && p % 30 === 1) { annonce(m.nom, `CAUCHEMAR ${M.cycle()}`, m.coul, 3); juice.flash('#ff1f45', 0.4, 0.8); juice.shake(0.7); tone({ type: 'sawtooth', freq: 120, to: 36, dur: 1.4, vol: 0.26 }); } else annonce(`Portail ${p}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8);
     const ciel = M.meteo();
@@ -363,7 +366,7 @@ export const EMET = {
     game.onglet = 0;
     fenetres.length = 0;
     game.bandeau = game.annonce = anim.mort = anim.leve = anim.scene = anim.passe = null;
-    anim.apres = anim.vu = 0;
+    anim.apres = anim.vu = 0; anim.saut = false;
     anim.or = S.or;
     couvre();
     sfx.explode();

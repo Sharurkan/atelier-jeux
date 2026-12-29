@@ -64,11 +64,11 @@ export function presente(e) {
 }
 
 /** Le monde affiché : celui du portail qu'on quitte, jusqu'au milieu de la traversée. */
-export const mondeVu = () => (anim.vu && S.portail === anim.vu + 1 && !tour() && !R.siege && (R.phase === 'choix' || anim.scene || (anim.passe && anim.passe.t < TUNING.portail / 2)) ? M.monde(anim.vu) : M.monde());
+export const mondeVu = () => (anim.vu && (anim.saut || S.portail === anim.vu + 1) && !tour() && !R.siege && (R.phase === 'choix' || anim.scene || (anim.passe && anim.passe.t < TUNING.portail / 2)) ? M.monde(anim.vu) : M.monde());
 /** Portail suivant. Si le monde change, on traverse, sans que rien n'attende. */
 export function traverse(p) {
   anim.apres = 0;
-  if (tour() || R.siege || R.donjon || !anim.vu || p !== anim.vu + 1 || M.monde(anim.vu) === M.monde(p)) { anim.vu = 0; EMET.arrive(p); return; }
+  if (tour() || R.siege || R.donjon || !anim.vu || (!anim.saut && p !== anim.vu + 1) || M.monde(anim.vu) === M.monde(p)) { anim.vu = 0; anim.saut = false; EMET.arrive(p); return; }
   anim.passe = { t: 0, p, de: anim.vu };
   tone({ type: 'sine', freq: 140, to: 520, dur: 0.7, vol: 0.16 });
 }
@@ -83,7 +83,7 @@ function majPasse(dt) {
     tone({ noise: true, freq: 2600, to: 300, dur: 0.4, vol: 0.16 });
     EMET.arrive(a.p);
   }
-  if (a.t >= TUNING.portail || R.siege || tour()) { if (a.t < mi) EMET.arrive(a.p); anim.passe = null; anim.vu = 0; }
+  if (a.t >= TUNING.portail || R.siege || tour()) { if (a.t < mi) EMET.arrive(a.p); anim.passe = null; anim.vu = 0; anim.saut = false; }
 }
 const passeX = () => { const q = anim.passe.t / TUNING.portail; return q < 0.5 ? 480 : 60 - 620 * ((q - 0.5) / 0.5) ** 2; };
 export function dessinePasse() {

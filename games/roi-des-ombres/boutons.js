@@ -7,7 +7,7 @@ import { precharge } from './decor.js';
 import { game, R, anim, TUNING, S, W, H, A, M, PAL, sauver } from './etat.js';
 import { systeme } from './effets.js';
 import { emet, guide, PAGES, vu, CASES, GARDES, AUTOS, PAR_RANG, autoDe, aChoisir, bascule, LOTS, choisitLot, lotSuivant } from './reglages.js';
-import { ouvreEcran, tri, ouvreEveil, MENU, DEMI, nbPrets, recupere, compare, nbVides, toutEnvoyer, propose, change, ouvreStats, eveilVisible, version, triArme, LIGNES, TRIS_ARMES, armesRangees, rangees, missionPrete } from './navigation.js';
+import { ouvreEcran, tri, ouvreEveil, MENU, DEMI, nbPrets, recupere, compare, trouve, nbMarques, toutVu, nbVides, toutEnvoyer, propose, change, ouvreStats, eveilVisible, version, triArme, LIGNES, TRIS_ARMES, armesRangees, rangees, missionPrete } from './navigation.js';
 import { auRepos, utile, menuAttend, place, mieux } from './suivi.js';
 import { compareTenue, meilleure, comparePuissance } from './comparaisons.js';
 import { memeEquipe, tiroir, lanceSpectacle } from './commandes.js';
@@ -62,7 +62,7 @@ export function listeBoutons() {
   if (game.ecran) {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); if (!salle_.B.decore) b('aide', 456, 858, 60, 68, aide, { genre: 'fin', texte: '?', taille: 30 }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
-    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
+    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
     b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; sfx.click(); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i) => b(q.id, 24, 96 + i * 94, 492, 84, q.agir, { genre: 'reglage', q }));
@@ -77,6 +77,8 @@ export function listeBoutons() {
       lieux.forEach((q, i) => va(q, 24, 90 + i * 74, 492));
       l.filter((q) => DEMI.includes(q.id)).forEach((q, i) => va(q, 24 + (i % 2) * 250, 90 + (lieux.length + (i >> 1)) * 74, 242));
       const n = nbPrets();
+      const k = nbMarques();
+      if (k) b('toutvu', 306, 28, 210, 46, toutVu, { genre: 'contour', texte: `Tout marquer vu (${k})`, taille: 18 });
       if (M.quetes.ouvertes()) b('tout', 24, 768, 492, 72, () => (n ? recupere() : emet('refus')), { genre: 'plein', texte: n ? `Tout récupérer (${n})` : 'Rien à récupérer', coul: n ? '#2f8f5b' : PAL.muted, taille: 25 });
     } else if (game.ecran === 'recu') { /* seulement « Fermer » */ }
     else if (game.ecran === 'fiche') {
@@ -87,7 +89,7 @@ export function listeBoutons() {
       if (l.length > 1) { b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 }); }
     } else if (game.ecran === 'album') {
       b('fresque', 150, 712, 240, 48, () => { ouvreEcran('fresque'); sfx.click(); }, { genre: 'plein', texte: 'Voir la fresque', taille: 21 });
-      cartes.page(game.page).forEach((e, i) => { const [x, y] = cartes.place(i); b(`m${e.id}`, x, y, cartes.MW, cartes.MH, () => { if (!S.ombres[e.id]) return emet('refus'); game.ombre = e.id; ouvreEcran('fiche'); game.album = true; sfx.click(); }, { genre: 'rien' }); });
+      cartes.page(game.page).forEach((e, i) => { const [x, y] = cartes.place(i); b(`m${e.id}`, x, y, cartes.MW, cartes.MH, () => { if (!S.ombres[e.id]) return trouve(e.id, 'album'); game.ombre = e.id; ouvreEcran('fiche'); game.album = true; sfx.click(); }, { genre: 'rien' }); });
       const va = (d) => () => { game.page = (game.page + d + 3) % 3; sfx.click(); };
       b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 });
     } else if (game.ecran === 'journal') {
@@ -105,8 +107,12 @@ export function listeBoutons() {
       const [x, y] = [ombreVue(), game.autre];
       const dehors = S.equipe.includes(x) ? x : y; const dedans = dehors === x ? y : x;
       if (S.equipe.includes(dehors) && auRepos(dedans)) b('echange', 20, 776, 500, 66, () => { A.ombre(dehors); A.ombre(dedans); sfx.select(); sauver(); }, { genre: 'plein', texte: `Sortir ${NOM_COURT[dedans] ?? ESP[dedans].nom} à la place`, coul: '#2f8f5b', taille: 23 });
+    } else if (game.ecran === 'trouver') {
+      const e = M.chasse.etat(game.cherche);
+      if (e === 'ok') b('yaller', 24, 760, 492, 80, () => { const id = game.cherche; ouvreEcran(null); A.chasse(id); }, { genre: 'plein', texte: 'Y aller maintenant', coul: '#2f8f5b', taille: 28 });
+      else if (e === 'reserve') b('yaller', 24, 760, 492, 80, () => { ouvreEcran(null); game.onglet = 2; sfx.click(); }, { genre: 'plein', texte: 'Voir mes ombres', taille: 26 });
     } else if (game.ecran === 'fresque') {
-      b('toile', 0, 104, W, 740, () => { const id = tableaux.sous(input.pointer.x, input.pointer.y); if (!id) return; if (!S.ombres[id]) return emet('refus'); game.ombre = id; ouvreEcran('fiche'); game.album = 'fresque'; sfx.click(); }, { genre: 'rien' });
+      b('toile', 0, 104, W, 740, () => { const id = tableaux.sous(input.pointer.x, input.pointer.y); if (!id) return; if (!S.ombres[id]) return trouve(id, 'fresque'); game.ombre = id; ouvreEcran('fiche'); game.album = 'fresque'; sfx.click(); }, { genre: 'rien' });
     } else if (game.ecran === 'chasseur') {
       if (journal.titres().length > 1) b('titre', 282, 372, 200, 52, () => { journal.titreSuivant(); sfx.click(); sauver(); }, { genre: 'contour', texte: 'Changer de titre', taille: 19 });
     } else if (game.ecran === 'heros') {
@@ -191,6 +197,7 @@ export function listeBoutons() {
   }
   if (aChoisir()) {
     const a = R.choix;
+    if (a.chasse) { b('leve', 150, 676, 240, 176, A.leve, { genre: 'leve', a }); b('range', 150, 906, 240, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` }); return; }
     b('leve', 24, 676, 240, 176, S.ombres[a.id] ? A.nourrit : A.leve, { genre: 'leve', a });
     b('absorbe', 276, 676, 240, 176, A.absorbe, { genre: 'absorbe', a });
     b('tame', 24, 858, 240, 38, () => A.toujours('ame'), { genre: 'contour', texte: 'Toujours prendre' });
@@ -209,7 +216,7 @@ export function listeBoutons() {
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
   else if (!R.piege && S.meilleur > 1) b('menu', 12, 112, 92, 46, () => { ouvreEcran('menu'); sfx.click(); }, { genre: 'contour', texte: 'Menu', taille: 19, point: menuAttend });
   }
-  if (!tour() && !R.piege && !pouce) b('spectacle', 12, 114, 50, 44, lanceSpectacle, { genre: 'oeil' });
+  if (!tour() && !R.piege && !pouce) b('spectacle', S.meilleur > 1 || M.siegeOuvert() ? 110 : 12, 113, 50, 44, lanceSpectacle, { genre: 'oeil' });
   if (version.prete() && !R.piege) b('maj', 366, 150, 160, 44, () => { sauver(); location.reload(); }, { genre: 'plein', texte: 'Mettre à jour', taille: 19 });
   b('compteur', 8, 511, 524, 44, () => { game.compteur = !game.compteur; store.set('compteur', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });

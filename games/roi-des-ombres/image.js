@@ -126,6 +126,7 @@ function compose() {
   else if (game.ecran === 'album') { cartes.album(game.page); boutonsDessus(); }
   else if (game.ecran === 'fresque') { tableaux.fresque(anim.t); boutonsDessus(); }
   else if (game.ecran === 'comparer') { vitrines.comparer(ombreVue(), game.autre, anim.t); boutonsDessus(); }
+  else if (game.ecran === 'trouver') { vitrines.trouver(game.cherche, anim.t); boutonsDessus(); }
   else if (game.ecran === 'mur') {
     vitrines.mur(game.arme, anim.t);
     const a = ARME[game.arme]; const w = S.armes[a.id];

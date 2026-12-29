@@ -25,7 +25,7 @@ export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   if (v !== 'siege') game.siegeRes = null;
   if (v === 'palais') salle_.ouvre();
   if (v === 'guilde') hall.ouvre();
-  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer'].includes(v)) cartes.ouvre();
+  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver'].includes(v)) cartes.ouvre();
   if (v === 'heros') game.pose = S.tenue;
   game.feuille = 0;
   game.album = false;
@@ -48,6 +48,8 @@ export function change(l, i) { // passe à l'ombre libre suivante, puis à une p
   p.ids[i] = avant ? v[v.indexOf(avant) + 1] ?? null : v[0] ?? null;
   sfx.click();
 }
+/** Une ombre manquante : où la trouver. « d’où » : l'écran où revenir. */
+export function trouve(id, d) { ouvreEcran('trouver'); game.cherche = id; game.albumAvant = d; sfx.click(); }
 /** Face à face : l'autre est par défaut la moins forte de l'équipe, sinon la meilleure du reste. */
 export function compare(id) {
   const force = (x) => M.dpsOmbre(x);
@@ -78,9 +80,9 @@ export const MENU = [
   { id: 'quetes', nom: 'Quêtes', ouvert: () => M.quetes.ouvertes(), point: () => queteAttend, aide: () => (queteAttend ? 'Une récompense est prête' : 'Trois quêtes et un coffre par jour') },
   { id: 'guilde', nom: 'Guilde', ouvert: () => M.guilde.ouverte(), point: () => guildeAttend, aide: () => (guildeAttend ? 'On t’attend à la guilde' : `Niveau ${M.guilde.niveau()}`) },
   { id: 'palais', nom: 'Palais', ouvert: () => M.palais.ouvert(), point: () => cadeauPret, aide: () => (cadeauPret ? 'Tes ombres ont un cadeau pour toi' : 'Tes ombres s’y reposent') },
-  { id: 'tour', nom: 'La Tour', ouvert: () => S.meilleur >= REGLES.tour.portail, point: () => !S.tour, aide: () => `Étage ${Math.min(REGLES.tour.etages, S.tour + 1)} à tenter` },
-  { id: 'donjon', nom: 'Donjon', ouvert: () => M.donjonOuvert(), point: () => !S.donjon.descentes, aide: () => 'Dix salles à la suite' },
-  { id: 'duel', nom: 'Duels', ouvert: () => M.duelOuvert(), point: () => !Object.keys(S.duels).length, aide: () => 'Toi seul contre un gardien' },
+  { id: 'tour', nom: 'La Tour', ouvert: () => S.meilleur >= REGLES.tour.portail, point: () => !S.tour && !S.vus.includes('tour'), aide: () => `Étage ${Math.min(REGLES.tour.etages, S.tour + 1)} à tenter` },
+  { id: 'donjon', nom: 'Donjon', ouvert: () => M.donjonOuvert(), point: () => !S.donjon.descentes && !S.vus.includes('donjon'), aide: () => 'Dix salles à la suite' },
+  { id: 'duel', nom: 'Duels', ouvert: () => M.duelOuvert(), point: () => !Object.keys(S.duels).length && !S.vus.includes('duel'), aide: () => 'Toi seul contre un gardien' },
   { id: 'carte', nom: 'Carte des mondes', ouvert: () => true, point: () => false, aide: () => `Portail ${S.portail}, record ${Math.max(S.meilleur, S.portail)}` },
   { id: 'album', nom: 'Album des ombres', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${ESPECES.filter((e) => S.ombres[e.id]).length} / ${ESPECES.length} cartes` },
   { id: 'journal', nom: 'Journal', ouvert: () => true, point: () => false, aide: () => 'Ce qui s’est passé' },
@@ -100,6 +102,11 @@ export function prochain() {
 }
 export const cadeaux = () => (M.palais.ouvert() ? Object.keys(S.ombres).filter((id) => M.palais.cadeau(id)) : []);
 const quetesPretes = () => (M.quetes.ouvertes() ? S.quetes.liste.filter((q) => M.quetes.finie(q) && !q.prise).length : 0);
+// Tout ranger : les marques « Nouveau » et les points des lieux jamais essayés. Les récompenses à prendre gardent leur point.
+const JAMAIS = ['tour', 'donjon', 'duel'];
+const aVoir = () => MENU.filter((q) => JAMAIS.includes(q.id) && q.ouvert() && q.point());
+export const nbMarques = () => S.neufs.length + aVoir().length + Math.max(0, S.ames.length - S.amesVues);
+export function toutVu() { S.vus.push(...aVoir().map((q) => q.id)); S.neufs.length = 0; S.amesVues = S.ames.length; sfx.select(); sauver(); }
 export const nbPrets = () => quetesPretes() + S.quetes.prets + cadeaux().length + S.missions.filter((m, l) => m && M.reste(l) <= 0).length;
 /** Prend tout d'un coup. Les annonces de chaque récompense se taisent : un seul écran les résume. */
 export function recupere() {

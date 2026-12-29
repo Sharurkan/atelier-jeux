@@ -44,6 +44,9 @@ export async function raccourcis() {
   if (params.get('garde')) A.regleGarde(+params.get('garde'));
   if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
   if (['menu', 'carte', 'fiche', 'album', 'fresque', 'mur', 'journal', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (params.get('meilleur')) S.meilleur = params.num('meilleur', 1); // comme dans une vraie partie : le bouton Menu est là
+  for (const id of (params.get('sans') ?? '').split(',').filter(Boolean)) { delete S.ombres[id]; S.equipe = S.equipe.filter((x) => x !== id); } // ?sans=colosse : une ombre à chercher
+  if (params.get('marques')) { S.neufs = ['o:croc', `a:${ARMES[5].id}`]; S.ames = ['loup']; }
   if (params.get('fini')) for (let i = 0; i < params.num('fini', 0); i++) S.quetes.liste[i].fait = S.quetes.liste[i].but;
   if (params.num('fini', 0) > 2 || m === 'coffre') S.quetes.prets = 1;
   if (m === 'coffre') A.ouvreCoffre(); // ?montre=coffre&coffres=6 : le doré

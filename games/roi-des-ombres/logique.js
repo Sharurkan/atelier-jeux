@@ -1,4 +1,5 @@
 // Règles du jeu, sans écran : jouable aussi depuis node pour régler l'équilibre (outils/equilibre.mjs).
+import { creerChasse } from './chasse.js';
 import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES, GRACES, relique } from './donnees.js';
 import { creerSiege } from './siege.js';
 import { creerDuel } from './duel.js';
@@ -66,7 +67,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -89,6 +90,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   S.neufs = Array.isArray(S.neufs) ? S.neufs.filter((x) => typeof x === 'string') : [];
   S.relances = Array.isArray(S.relances) ? [0, 1, 2].map((i) => S.relances[i] ?? null) : [null, null, null];
   S.benie = +S.benie || 0;
+  S.vus = Array.isArray(S.vus) ? S.vus : [];
+  S.amesVues = +S.amesVues || 0;
+  if (S.chasse) { S.portail = Math.max(S.portail, +S.chasse.de || 1); S.chasse = null; } // fermée en pleine chasse : on revient
   S.favoris = Array.isArray(S.favoris) ? S.favoris.filter((id) => ESP[id]) : [];
   S.journal = Array.isArray(S.journal) ? S.journal.filter((l) => l && typeof l.s === 'string' && typeof l.k === 'string') : [];
   S.meilleur = Math.max(S.meilleur, S.record);
@@ -510,7 +514,13 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * (0.15 + tal('seve') + gu('soin')));
     R.ennemi = null;
     R.impact = -1;
-    if (chef) {
+    if (chef && S.chasse) { // le portail quitté attend : rien n'avance, et pas d'arme à ramasser en boucle
+      R.vie = M.vieMax();
+      R.souffle = false;
+      R.choix = { id: e.id, corrompu: e.corrompu, essais: T.essais, t: T.attenteChoix, chasse: true };
+      R.phase = 'choix';
+      emet('choix', R.choix);
+    } else if (chef) {
       R.vague = 0;
       R.vie = M.vieMax();
       S.portail++;
@@ -565,7 +575,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   const prendAme = () => (S.ombres[R.choix.id] ? A.nourrit() : A.leve());
   function finChoix() {
     R.choix = null;
-    if (R.phase === 'choix') { R.phase = 'marche'; R.t = 1; emet('portail', S.portail); }
+    if (R.phase !== 'choix') return;
+    if (S.chasse) return chasse.rentre();
+    R.phase = 'marche'; R.t = 1; emet('portail', S.portail);
   }
 
   function absorbeAme(a, part = 1) {
@@ -819,7 +831,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     // Tout recommencer : restent les ombres et leurs niveaux, les tenues, les éclats et les talents.
     eveille() {
       const n = M.eclats();
-      if (!n || M.occupe()) return emet('refus');
+      if (!n || M.occupe() || S.chasse) return emet('refus');
       const arme = tal('heritage') ? S.arme : 'rouille';
       const armes = { rouille: { niv: 0, et: 1 }, ...(arme !== 'rouille' && { [arme]: S.armes[arme] }) };
       const { or, xp, niv, agi, crit, portail, record } = neuf();
@@ -859,8 +871,12 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   };
 
   const siege = creerSiege({ S, R, M, T, rng, emet, xpOmbre });
-  Object.assign(M, { siege: siege.info, siegeOuvert: siege.ouvert, dpsArmee: siege.dpsArmee, vieArmee: siege.vieArmee });
+  Object.assign(M, { siege: siege.info, siegeOuvert: () => !S.chasse && siege.ouvert(), dpsArmee: siege.dpsArmee, vieArmee: siege.vieArmee });
   Object.assign(A, { siege: siege.commence, siegeTape: siege.tape, assaut: siege.assaut, siegeQuitte: siege.quitte });
+
+  const chasse = creerChasse({ S, R, M, emet, enTour });
+  M.chasse = chasse;
+  A.chasse = chasse.pars;
 
   const palais = creerPalais({ S, M, tal, rng, emet, xpOmbre, horloge });
   M.palais = palais;
@@ -913,6 +929,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       R.t -= dt;
       if (R.t <= 0) {
         R.vie = M.vieMax();
+        if (S.chasse && !R.ennemi?.special) return chasse.rentre();
         if (!R.ennemi?.special) { // perdre contre une rencontre ne coûte rien
           if (R.ennemi?.boss || R.ennemi?.elite) { R.bossOk = false; R.retour = T.retourBoss - tal('revanche'); }
           R.vague = 0;
@@ -1004,6 +1021,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
 
   // Or gagné pendant l'absence : seulement des monstres ordinaires du portail en cours.
   function absence(secondes) {
+    chasse.rentre(true);
     const s = Math.min(secondes, T.absence.max);
     const avant = Object.fromEntries(Object.entries(S.ombres).map(([id, o]) => [id, o.niv]));
     const benie = S.benie; S.benie = 0; // la bénédiction attend le retour

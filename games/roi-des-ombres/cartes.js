@@ -263,10 +263,10 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
       }
     });
     for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(W / 2 + (i - 1) * 26, 804, i === n ? 8 : 5, 0, TAU); ctx.fillStyle = i === n ? r.coul : '#ffffff40'; ctx.fill(); }
-    const m = eus === ESPECES.length ? 'Album complet !' : l.every((e) => S.ombres[e.id]) ? 'Page complète !' : 'Bats les monstres de ces portails et prends leur âme.';
+    const m = eus === ESPECES.length ? 'Album complet !' : l.every((e) => S.ombres[e.id]) ? 'Page complète !' : 'Touche une carte vide pour savoir où la trouver.';
     txt(m, W / 2, 690, 19, m.endsWith('!') ? '#ffc65c' : '#b9b0d8', 'center', 700, 480);
   }
   /** Les ombres possédées, les plus rares d'abord. */
   const suite = () => Object.keys(S.ombres).filter((id) => ESP[id]).sort((a, z) => ESP[z].rar - ESP[a].rar || S.ombres[z].niv - S.ombres[a].niv);
-  return { ouvre, vignette, fond: (m) => vignettes.get(m), gardien, debout: pose1, carte, maj, anime, rugit: () => vie.u >= 0, cligne: () => vie.clin < 0, pose, ombre, suite, album, page, place, MW, MH };
+  return { ouvre, vignette, fond: (m) => vignettes.get(m), gardien, debout: pose1, carte, maj, anime, rugit: () => vie.u >= 0, cligne: () => vie.clin < 0, pose, ombre, suite, album, page, place, mini, MW, MH };
 }

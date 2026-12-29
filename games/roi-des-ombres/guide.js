@@ -13,6 +13,7 @@ export const LEXIQUE = [
   ['Une ombre en double', 'Reprendre une âme que tu as déjà nourrit ton ombre : elle gagne beaucoup d’XP.', 'deja nourrir doublon'],
   ['Âme corrompue', 'Une âme rouge, plus rare. L’ombre qui en sort frappe plus fort que la normale.', 'rouge corrompre rare'],
   ['Favorite', 'Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne la rangent jamais.', 'coeur garder equipe'],
+  ['Ombre manquante', 'Dans l’album ou la fresque, touche une ombre qu’il te manque : le jeu te dit où elle vit et peut t’y emmener.', 'trouver chercher chasse capturer album fresque'],
   ['Comparer', 'Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.', 'deux ombres mieux'],
   ['Bénédiction', 'Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.', 'expedition sanctuaire bonus'],
   ['Portail trop dur', 'Rien n’est perdu quand tu tombes. Améliore Force et Vitalité, sors ta meilleure équipe, ou envoie des ombres en expédition.', 'perdu mort bloque difficile coince'],

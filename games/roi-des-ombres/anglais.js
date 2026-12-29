@@ -114,7 +114,6 @@ Légendaires|Legendary
 Rares|Rare
 Album complet !|Album complete!
 Page complète !|Page complete!
-Bats les monstres de ces portails et prends leur âme.|Beat the monsters of these gates and take their souls.
 Tenue portée|Outfit worn
 Porter cette tenue|Wear this outfit
 Meilleure|Best
@@ -126,7 +125,6 @@ Le plus faible des chasseurs.|The weakest of hunters.
 Une ombre lui a répondu.|A shadow answered.
 Le menu|The menu
 Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.|Every place is here, and a red dot means a reward is waiting.
-« Tout récupérer » prend tout d’un coup. D’autres lieux s’ouvrent en avançant.|“Claim all” takes everything at once. More places open as you advance.
 Comment jouer|How to play
 Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider.|Your hero fights alone. Spend your gold on Strength and Vitality, and tap the enemy to help.
 Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.|When the Skill is full, tap it. After a guardian, take its soul to make it a shadow.
@@ -140,7 +138,6 @@ Tu peux mettre une part de ton or de côté pour le marchand.|You can set aside 
 Chaque monde a cinq portails, et un gardien au cinquième.|Each world has five gates, with a guardian at the fifth.
 Après le sixième monde, le voyage recommence avec des monstres plus forts.|After the sixth world, the journey starts again with stronger monsters.
 Une carte par ombre capturée. Touche une carte pour la voir en grand.|One card per captured shadow. Tap a card to see it larger.
-Les cases vides disent dans quels portails chercher.|Empty slots tell you which gates to search.
 Une ombre|A shadow
 Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.|A shadow earns XP in battle and changes its look at levels 10 and 25.
 Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé.|Finish all three to earn the chest. The seventh is golden: everything is doubled.
@@ -221,6 +218,30 @@ Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne l
 Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.|Open a shadow’s card, then “Compare”. Green shows the better one.
 Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.|The sanctuary gives it: all your shadows hit 25% harder. It only runs down while you play.
 Portail trop dur|Gate too hard
+Où la trouver|Where to find it
+Tu affrontes directement son maître.|You face its master right away.
+Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.
+Tu n’es pas encore passé par là.|You haven’t been there yet.
+Continue d’avancer : tu vas la croiser.|Keep going: you will meet it.
+Tu as déjà son âme en réserve !|You already have its soul in reserve!
+Il ne reste qu’à la lever, dans l’onglet Ombres.|Just raise it, in the Shadows tab.
+Finis d’abord ce que tu es en train de faire,|First finish what you are doing,
+puis reviens ici.|then come back here.
+Elle est déjà dans ton armée.|It is already in your army.
+C’est le gardien de ce monde|It is the guardian of this world
+C’est le dernier ennemi de ces portails|It is the last enemy of these gates
+Portails # et #|Gates # and #
+Y aller maintenant|Go there now
+Voir mes ombres|See my shadows
+Tout marquer vu (#)|Mark all seen (#)
+EN CHASSE  ·  PORTAIL #|HUNTING  ·  GATE #
+Touche une carte vide pour savoir où la trouver.|Tap an empty card to see where to find it.
+Une ombre qu’il te manque, et le portail où elle vit.|A shadow you are missing, and the gate where it lives.
+« Y aller maintenant » t’emmène devant son maître, puis te ramène à ton portail.|“Go there now” takes you to its master, then brings you back to your gate.
+Touche une case vide : le jeu te dit où chercher, et peut t’y emmener.|Tap an empty slot: the game tells you where to look, and can take you there.
+« Tout récupérer » prend tout d’un coup. « Tout marquer vu » efface les marques déjà vues.|“Claim all” takes everything at once. “Mark all seen” clears the marks you have already seen.
+Ombre manquante|Missing shadow
+Dans l’album ou la fresque, touche une ombre qu’il te manque : le jeu te dit où elle vit et peut t’y emmener.|In the album or the mural, tap a shadow you are missing: the game tells you where it lives and can take you there.
 Rien n’est perdu quand tu tombes. Améliore Force et Vitalité, sors ta meilleure équipe, ou envoie des ombres en expédition.|Nothing is lost when you fall. Upgrade Strength and Vitality, bring out your best team, or send shadows on expeditions.
 Gagner de l’or|Earning gold
 Chaque monstre en donne, même jeu fermé. La mine d’or et les ombres avec un bonus d’or en rapportent plus.|Every monster gives some, even with the game closed. The gold mine and shadows with a gold bonus bring in more.

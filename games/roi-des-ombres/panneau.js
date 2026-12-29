@@ -192,7 +192,7 @@ function dessineBouton(q) {
     if (!on && q.i && S.neufs.some((k) => k[0] === ' aot'[q.i])) { rond(ctx, x + 15, y + 12, 7); ctx.fillStyle = '#ffd84d'; ctx.fill(); } // jaune : quelque chose de nouveau
     if (q.i === 2 && place.libres > 0) { cadre(x + w / 2 + 14, y + 4, 34, 21, '#2f8f5b', '#8dffb0', 6, 1.6); txt(`+${place.libres}`, x + w / 2 + 31, y + 15, 16, '#ffffff', 'center', 900); }
     if ((q.i === 1 && mieux.arme) || (q.i === 2 && mieux.equipe > 0 && place.libres < 1) || (q.i === 3 && mieux.tenue)) { cadre(x + w / 2 + 16, y + 4, 26, 21, '#2f8f5b', '#8dffb0', 6, 1.6); dur(ctx, [x + w / 2 + 29, y + 8, x + w / 2 + 36, y + 19, x + w / 2 + 22, y + 19]); ctx.fillStyle = '#ffffff'; ctx.fill(); }
-    if (q.i === 2 && (S.ames.length || missionPrete()) && !on) { rond(ctx, x + w - 14, y + 12, 7); ctx.fillStyle = PAL.danger; ctx.fill(); }
+    if (q.i === 2 && (S.ames.length > S.amesVues || missionPrete()) && !on) { rond(ctx, x + w - 14, y + 12, 7); ctx.fillStyle = PAL.danger; ctx.fill(); }
   } else if (q.genre === 'tech') {
     const ok = R.charge >= 1;
     const c = TENUES[S.tenue].aura ?? PAL.primary;

@@ -285,6 +285,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 | `outils.js` | textes, cadres, jauges, images gardées |
 | `lieux.js` | crée les écrans qui ont leur fichier (duel, palais, siège, cartes…) |
 | `raccourcis.js` | paramètres de test |
+| `chasse.js` | aller chercher une ombre manquante, puis revenir |
 | `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
 
 Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importent en rond), sauf dans `main.js`, chargé en dernier. Vérifier un rangement : `.snaps/passe/ref.mjs <dossier>` avant et après, puis `.snaps/passe/ecart.mjs`.
@@ -294,3 +295,10 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 - Le jeu garde sa toile 540×960, agrandie pour tenir en entier. Sur un téléphone allongé (19:9 et plus), 60 % du vide va au-dessus, où `marges.js` prolonge le ciel du monde dans une toile à part (repeinte seulement au changement de lieu) ; le jeu descend vers le pouce.
 - Téléphone couché : un mot à côté du jeu propose de le tourner (`style.css`).
 - Vérifier : `.snaps/passe/tailles.mjs <dossier> <sortie> [largeur]` (320×568, 360×740, 393×852, 412×915, 430×932, 280×653, tablette, téléphone couché). Tailles simulées, pas encore essayé sur un vrai appareil.
+
+## Où trouver cette ombre, tout marquer vu (30/12/2026)
+
+- **Ombre manquante** : une carte vide de l'album ou une silhouette de la fresque ouvre « Où la trouver » (portail, monde, rang de son maître). « Y aller maintenant » (seulement un portail déjà dépassé) met `S.chasse`, place devant le maître, puis `chasse.js` ramène au portail quitté : vague, boss à retenter et rencontre prévue sont gardés.
+- Pas d'exploit : pas d'arme, pas d'absorption proposée, ni record ni Éveil ni siège pendant une chasse. Défaite, absence ou jeu fermé : retour au portail quitté.
+- **Tout marquer vu** (menu, en haut) : efface les marques « Nouveau », les points des lieux jamais essayés (`S.vus`) et celui des âmes en réserve (`S.amesVues`). Les récompenses à prendre gardent leur point.
+- Tests : `.snaps/chasse.mjs`, `.snaps/heros/touchx.mjs`.

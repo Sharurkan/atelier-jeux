@@ -1,6 +1,6 @@
 // « ? » : à quoi sert chaque écran, en deux phrases.
 export const AIDES = {
-  menu: ['Le menu', 'Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.', '« Tout récupérer » prend tout d’un coup. D’autres lieux s’ouvrent en avançant.'],
+  menu: ['Le menu', 'Tous les lieux sont ici, et un point rouge dit qu’une récompense t’attend.', '« Tout récupérer » prend tout d’un coup. « Tout marquer vu » efface les marques déjà vues.'],
   reglages: ['Comment jouer', 'Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider.', 'Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.'],
   confort: ['Affichage et confort', 'Change ici ce que tu vois et comment tu tiens l’appareil.', 'Rien de tout cela ne change la difficulté.'],
   ames: ['Automatique', 'Choisis ce que devient chaque âme gagnée : demander, garder ou absorber.', 'Pratique quand tu laisses le jeu tourner.'],
@@ -8,7 +8,8 @@ export const AIDES = {
   carte: ['Carte des mondes', 'Chaque monde a cinq portails, et un gardien au cinquième.', 'Après le sixième monde, le voyage recommence avec des monstres plus forts.'],
   mur: ['Mur d’armes', 'Tes seize armes. Un creux dans la pierre attend celle qu’il te manque.', 'Touche une arme pour voir sa force et sa Technique, puis porte-la si tu veux.'],
   comparer: ['Comparer', 'Deux ombres face à face. Le vert montre la meilleure des deux.', 'Si l’une est sortie et l’autre au repos, tu peux les échanger d’un doigt.'],
-  album: ['Album des ombres', 'Une carte par ombre capturée. Touche une carte pour la voir en grand.', 'Les cases vides disent dans quels portails chercher.'],
+  trouver: ['Où la trouver', 'Une ombre qu’il te manque, et le portail où elle vit.', '« Y aller maintenant » t’emmène devant son maître, puis te ramène à ton portail.'],
+  album: ['Album des ombres', 'Une carte par ombre capturée. Touche une carte pour la voir en grand.', 'Touche une case vide : le jeu te dit où chercher, et peut t’y emmener.'],
   fiche: ['Une ombre', 'Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.', 'Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.'],
   heros: ['Ton héros', 'Regarde tes tenues en grand, et porte celle que tu veux.', 'Chaque tenue donne son bonus seulement quand tu la portes.'],
   journal: ['Le journal', 'Tout ce qui s’est passé, le plus récent en haut, même quand le jeu tournait seul.', 'Il garde les soixante dernières lignes.'],
