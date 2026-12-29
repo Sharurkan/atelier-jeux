@@ -54,9 +54,9 @@ export const ESPECES = [
   { id: 'veilleur', nom: 'Veilleur blême', corps: 'spectre', p: ['#e9d8ff', '#9d7fd0', '#56408a', '#ffd98a'], oeil: '#ffd98a', don: ['ombre', 0.1], att: 0.11, vit: 0.9, crit: 0.18 },
   { id: 'rouge', nom: 'Le Chevalier noir', corps: 'chevalier', boss: 1, p: ['#c9a0ff', '#4a4860', '#1c1a28', '#a63cff'], oeil: '#d9a8ff', don: ['attaque', 0.25], att: 0.24, vit: 0.95, crit: 0.12 },
   { id: 'scorie', nom: 'Golem de scorie', corps: 'golem', p: ['#8d7a78', '#574848', '#2f2529', '#ff8a2b'], oeil: '#ffb52b', don: ['vie', 0.15], att: 0.24, vit: 0.5, crit: 0.03 },
-  { id: 'cendre', nom: 'Démon de cendre', corps: 'demon', p: ['#e8785a', '#a83a34', '#5a1a26', '#ffcf5a'], oeil: '#ffe14d', don: ['attaque', 0.1], att: 0.13, vit: 1.0, crit: 0.1 },
-  { id: 'seigneur', nom: 'Seigneur du brasier', corps: 'demon', boss: 1, p: ['#ff9a4d', '#c8301f', '#5f0d1c', '#ffe27a'], oeil: '#fff2a0', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12 },
-  { id: 'vide', nom: 'Rôdeur du vide', corps: 'demon', p: ['#8f8cff', '#4b43b8', '#241d66', '#6ffff0'], oeil: '#6ffff0', don: ['ombre', 0.15], att: 0.11, vit: 1.3, crit: 0.15 },
+  { id: 'cendre', nom: 'Démon de cendre', corps: 'demon', p: ['#e8785a', '#a83a34', '#5a1a26', '#ffcf5a'], oeil: '#ffe14d', feu: '#ff5a1a', don: ['attaque', 0.1], att: 0.13, vit: 1.0, crit: 0.1 },
+  { id: 'seigneur', nom: 'Seigneur du brasier', corps: 'demon', boss: 1, p: ['#ff9a4d', '#c8301f', '#5f0d1c', '#ffe27a'], oeil: '#fff2a0', feu: '#ff4310', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12 },
+  { id: 'vide', nom: 'Rôdeur du vide', corps: 'demon', p: ['#8f8cff', '#4b43b8', '#241d66', '#6ffff0'], oeil: '#6ffff0', feu: '#1fb4ff', don: ['ombre', 0.15], att: 0.11, vit: 1.3, crit: 0.15 },
   { id: 'ver', nom: 'Jeune dragon', corps: 'dragon', p: ['#8fe0e8', '#3a8fae', '#1c4a6e', '#ffd36b'], oeil: '#ffe14d', feu: '#ff6418', don: ['attaque', 0.12], att: 0.22, vit: 0.7, crit: 0.08 },
   { id: 'neant', nom: 'Dragon du néant', corps: 'dragon', boss: 1, p: ['#d58cff', '#6a2fb8', '#2c1060', '#ff7ae0'], oeil: '#ff9af0', feu: '#ff3fd0', don: ['ombre', 0.5], att: 0.45, vit: 0.65, crit: 0.15 },
 ];

@@ -134,7 +134,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     o.t = B.t + x; o.pose = u === null ? undefined : v.pose; o.u = u; o.forme = f; o.echelle = 1 / (e.boss ? 1.5 : 1);
     dessineMonstre(ctx, e, o);
     ctx.restore();
-    if (u !== null && (type === 'feu' || type === 'souffle')) { const [tx, ty] = gueule(id); effet(ctx, type, u, sx - (tx - milieu(id)) * k * r, y - ty * k, sx + r * 170, y - haut(id) * 0.9, AURA[f], B.t, 0.5 + taille(id) * 0.2); }
+    if (u !== null && (type === 'feu' || type === 'souffle')) { const [tx, ty] = gueule(id); effet(ctx, type, u, sx - (tx - milieu(id)) * k * r, y - ty * k, sx + r * 170, y - haut(id) * 0.9, AURA[f], B.t, 0.5 + taille(id) * 0.2, y); }
     if (dort) halo(ctx, sx, y + 1, assise(id) * k * 1.15, '#000000', 0.001);
     const top = y + enfonce - haut(id) - (h === 'pend' ? -haut(id) - 16 : 14);
     if (dort) for (let i = 0; i < 2; i++) { const p = (B.t * 0.35 + i * 0.5 + x * 0.01) % 1; ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8; txt('z', sx + r * 30 + p * 18, top + 14 - p * 34, 14 + p * 10, '#d9c2ff', 'center', 900); ctx.globalAlpha = 1; }

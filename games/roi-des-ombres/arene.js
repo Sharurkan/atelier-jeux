@@ -5,7 +5,8 @@ import { DUEL, TITRES, aideDuel } from './duel.js';
 import { decor, dessineDecor, precharge, melange } from './decor.js';
 import { eclaire } from './lumiere.js';
 import { halo, ligne, dur, TAU } from './trait.js';
-import { typeDe, mouvement, ombreSol, effet, embrase } from './combat.js';
+import { typeDe, mouvement, ombreSol, effet } from './combat.js';
+import { devant } from './attaques.js';
 import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
@@ -76,7 +77,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
   function frappeZone(c) {
     B.r = 0;
     if (!c.zones) { B.zone = null; return; }
-    B.zone = c.zones; B.zoneT = 1; B.feu = B.type === 'souffle' ? 1 : 0;
+    B.zone = c.zones; B.zoneT = 1; B.feu = 1;
     for (let i = 0; i < 3; i++) if (c.zones[i]) eclats(VOIES[i], SOL_H - 20, 12, coulB(), 520);
     juice.shake(c.k === 'L' ? 0.7 : 0.35);
     tone({ noise: true, freq: c.k === 'L' ? 260 : 520, to: 60, dur: 0.24, vol: 0.18 });
@@ -111,7 +112,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     if (B.zoneT > 0) B.zoneT -= dt * 3;
     if (B.feu > 0) B.feu -= dt * 1.15; // les cases touchées brûlent un moment
     if (B.coup >= 0 && (B.coup += dt / 0.2) >= 1) B.coup = -1;
-    if (B.r >= 0 && (B.r += dt / (B.type === 'souffle' ? 0.7 : 0.4)) >= 1) B.r = -1;
+    if (B.r >= 0 && (B.r += dt / (B.type === 'charge' || B.type === 'bond' ? 0.4 : 0.7)) >= 1) B.r = -1;
     if (q.phase === 'fin') B.chute = Math.min(1, B.chute + dt * (q.res.gagne ? 0.8 : 1.6));
   }
 
@@ -125,6 +126,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     return k < 0.14 ? 0.74 * (1 - k / 0.14) : (k - 0.14) / 0.86;
   }
 
+  const brule = (q, x, y, i) => devant(ctx, B.type, (1 - B.feu) * 0.95, x, y, ESP[q.id].feu ?? ESP[q.id].oeil, B.t + i, 1.3);
   function zones(q) {
     const c = q.coup;
     const actif = q.phase === 'attaque' && c.zones;
@@ -148,7 +150,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
         halo(ctx, 0, -10, 90, '#46ff9a', 0.55 + 0.25 * Math.sin(B.t * 14), 34);
         ctx.beginPath(); ctx.ellipse(0, 0, 70, 21, 0, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = '#8dffb0'; ctx.stroke();
       }
-      if (B.feu > 0 && B.zone?.[i]) embrase(ctx, (1 - B.feu) * 0.95, 0, 0, ESP[q.id].feu, B.t + i, 1.3);
+      if (B.feu > 0 && B.zone?.[i] && i !== q.voie + 1) brule(q, 0, 0, i);
       if (B.zoneT > 0 && B.zone?.[i]) { halo(ctx, 0, -130, 130, coulB(), B.zoneT, 330); halo(ctx, 0, -60, 60, '#ffffff', B.zoneT, 220); }
       ctx.restore();
     }
@@ -178,7 +180,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     dessineMonstre(ctx, f, o);
     ctx.restore();
     const zo = u !== null && u >= 0 ? B.zone : c.zones; // après le coup, le souffle reste sur les cases touchées
-    if (u !== null) { const [tx, ty] = gueule(q.id, u); effet(ctx, B.type, u, x + tx * e, B.type === 'seisme' ? SOL_B : y - ty * e, zo ? VOIES[zo[1] ? 1 : zo[0] ? 0 : 2] : B.x, SOL_H - 90, B.type === 'souffle' ? f.feu : coulB(), B.t, 1.7, SOL_B + 16, SOL_H); }
+    if (u !== null) { const [tx, ty] = gueule(q.id, u); effet(ctx, B.type, u, x + tx * e, B.type === 'seisme' ? SOL_B : y - ty * e, zo ? VOIES[zo[1] ? 1 : zo[0] ? 0 : 2] : B.x, SOL_H - 90, f.feu ?? f.oeil, B.t, 1.7, SOL_B + 16, SOL_H); }
   }
   function heros(q) {
     const tombe = q.phase === 'fin' && !q.res.gagne ? B.chute : 0;
@@ -237,6 +239,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     gardien(q);
     zones(q);
     heros(q);
+    if (B.feu > 0 && B.zone?.[q.voie + 1]) brule(q, VOIES[q.voie + 1], SOL_H, 0); // touché : il est pris dedans
     anneau(q);
     fx2d.draw(ctx);
     ctx.restore();

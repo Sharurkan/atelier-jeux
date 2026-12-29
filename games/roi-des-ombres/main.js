@@ -13,7 +13,9 @@ import { FORMES_OMBRE } from './formes.js';
 import { bossPrets, enFilm, milieu, assise, taille, largeur, echelleVraie, gueule, HEROS } from './boss.js';
 import { PLACES } from './places.js';
 import { eclaire } from './lumiere.js';
-import { PIED, typeDe, deLoin, solY, solK, mouvement, ombreSol, effet, embrase, dissipe } from './combat.js';
+import { PIED, typeDe, deLoin, solY, solK, mouvement, ombreSol, effet, dissipe } from './combat.js';
+import { devant } from './attaques.js';
+import { ENTREES, entree, entreeFond, entreeDevant, photographie, dureeMort, dessineMort } from './theatre.js';
 import { decor, dessineDecor, dessineAvant, precharge, decorPret, SOL, HAUT, melange } from './decor.js';
 import { creeChiffres } from './chiffres.js';
 import { halo, rond, ligne, dur, flammes, TAU } from './trait.js';
@@ -30,7 +32,15 @@ import { meteoFond, meteoDevant, eclair } from './meteo.js';
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 const TUNING = {
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
-  souffle: { elan: 0.62, retour: 0.85 }, // durées du souffle d'un dragon ennemi, avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss)
+  entree: 1.5, // l'arrivée d'un gardien, en secondes : les règles attendent
+  // Grosses attaques d'un ennemi : durées avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss), recul pour leur laisser la place, son du départ
+  attaques: {
+    souffle: { elan: 0.62, retour: 0.85, place: 92, son: [1500, 130, 0.95, 105, 48] },
+    feu: { elan: 0.6, retour: 0.8, place: 70, son: [900, 90, 0.8, 80, 40] },
+    fil: { elan: 0.55, retour: 0.85, place: 60, son: [3200, 900, 0.3, 420, 160] },
+    seisme: { elan: 0.5, retour: 0.85, place: 60, son: [240, 60, 0.4, 60, 38] },
+    spectre: { elan: 0.55, retour: 0.8, place: 0, son: [5200, 1800, 0.6, 640, 210] },
+  },
   camera: [0.74, 0.74, 0.74, 0.72, 0.69, 0.66, 0.64], // recul selon le nombre d'ombres sorties : plus petit = plus loin (repris par outils/formation)
   courseVitesse: 330,
   cine: 0.8, // plan sur les yeux avant la technique
@@ -60,7 +70,7 @@ input.bindPointer(view.canvas, view.toLocal);
 
 // ---------- Partie ----------
 const anim = {
-  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, recul: 0,
+  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, recul: 0,
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
   or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, eclair: 0, nEclair: 0,
 };
@@ -187,23 +197,27 @@ const EMET = {
     if (!anim.vole) anim.ennemi = 0;
     anim.vole = false;
     anim.blesse = 1;
-    juice.shake(TUNING.secousse.blesse);
+    const gros = R.ennemi && TUNING.attaques[typeDe(ESP[R.ennemi.id])];
+    juice.shake(TUNING.secousse.blesse * (gros ? (R.ennemi.boss ? 3 : 1.8) : 1));
+    if (gros) tone({ noise: true, freq: 700, to: 70, dur: 0.28, vol: R.ennemi.boss ? 0.16 : 0.09 });
     fx2d.burst({ x: TUNING.herosX + 14, y: SOL - 110, count: 6, colors: [PAL.danger, '#ffffff'], speed: [60, 200] });
   },
   apparait(e) {
     if (game.piegeTest && e.boss) { e.max *= 1e6; e.vie = e.max * 0.58; e.pt = 99; }
-    anim.entree = 1;
+    const corps = ESP[e.id].corps;
+    anim.intro = e.boss && ENTREES[corps] ? TUNING.entree : 0; // un gardien soigne son arrivée
+    anim.entree = anim.intro > 0 ? 0 : 1;
     anim.vieE = 1;
     anim.recul = 0;
     if (anim.mort?.chef) anim.mort = null; // un monstre ordinaire finit de se dissiper
-    if (e.boss || e.elite) {
-      annonce(ESP[e.id].nom, e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
-      juice.shake(0.5);
-      tone({ type: 'sawtooth', freq: 90, to: 45, dur: 0.8, vol: 0.28 });
-    }
+    if (anim.intro <= 0) presente(e);
   },
   mort({ e, or }) {
-    anim.mort = { id: e.id, t: 0, chef: e.boss || e.elite, k: echelle(e) };
+    const f = ESP[e.id];
+    anim.mort = { id: e.id, t: 0, chef: e.boss || e.elite, k: echelle(e), d: dureeMort(f.corps, e.boss || e.elite) };
+    photographie(f.corps, f.feu ?? f.oeil, (c) => dessineMonstre(c, f, { t: 0.5, a: 0, pose: 0, flash: 0.3, echelle: anim.mort.k }));
+    if (f.corps === 'dragon') juice.after(anim.mort.d * 0.38, () => { juice.shake(e.boss ? 1 : 0.5); tone({ noise: true, freq: 260, to: 45, dur: 0.6, vol: 0.22 }); }); // il s'écrase
+    else if (f.corps === 'golem' || f.corps === 'chevalier') juice.after(anim.mort.d * 0.36, () => { juice.shake(e.boss ? 0.8 : 0.35); tone({ noise: true, freq: f.corps === 'golem' ? 380 : 2400, to: f.corps === 'golem' ? 60 : 500, dur: 0.45, vol: 0.16 }); }); // les morceaux tombent
     juice.shake(TUNING.secousse.mort);
     const gros = e.boss || e.elite;
     fx2d.burst({ x: ex(), y: ey(), count: gros ? 40 : 14, colors: [...ESP[e.id].p, '#ffffff'], speed: [80, 360], size: [2, 6] });
@@ -726,7 +740,6 @@ function commandes(dt) {
 }
 
 // ---------- Logique ----------
-const MORT = 0.95; // chute et disparition
 const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
 /** L'élan part juste avant le coup que la logique va donner : l'image touche quand les dégâts tombent. */
 function avance(u, retour, reste, elan, pret) {
@@ -744,16 +757,49 @@ function majAttaques(dt) {
     if (u === 0.45 && anim.ombres[i] < 0) anim.ombres[i] = u;
     anim.uo[i] = u;
   }
-  const crache = combat && typeDe(ESP[R.ennemi.id]) === 'souffle'; // le feu dure plus longtemps qu'un coup de griffe ; les dégâts tombent au même moment
-  if (anim.ennemi >= 0) { anim.ennemi += dt / (crache ? TUNING.souffle.retour : 0.5); if (anim.ennemi >= 1) anim.ennemi = -1; }
+  const gros = combat && TUNING.attaques[typeDe(ESP[R.ennemi.id])]; // ces attaques durent plus longtemps qu'un coup de griffe ; les dégâts tombent au même moment
+  if (anim.ennemi >= 0) { anim.ennemi += dt / (gros ? gros.retour : 0.5); if (anim.ennemi >= 1) anim.ennemi = -1; }
   const avant = anim.ue;
-  anim.ue = combat ? avance(null, anim.ennemi, R.attE, crache ? TUNING.souffle.elan : 0.45, true) : null;
-  if (crache && avant !== null && avant < -0.44 && anim.ue >= -0.44) { // le feu part
+  anim.ue = combat ? avance(null, anim.ennemi, R.attE, gros ? gros.elan : 0.45, true) : null;
+  if (gros && avant !== null && avant < -0.44 && anim.ue >= -0.44) { // l'attaque part
     const b = R.ennemi.boss ? 1 : 0.6;
-    tone({ noise: true, freq: 1500, to: 130, dur: 0.95, vol: 0.2 * b, attack: 0.08 });
-    tone({ type: 'sawtooth', freq: 105, to: 48, dur: 0.8, vol: 0.15 * b, attack: 0.05 });
+    const [f1, f2, d, g1, g2] = gros.son;
+    tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.2 * b, attack: 0.08 });
+    tone({ type: 'sawtooth', freq: g1, to: g2, dur: d * 0.85, vol: 0.12 * b, attack: 0.05 });
     juice.shake(0.35 * b);
   }
+}
+
+/** Le nom d'un chef s'affiche, le sol tremble. */
+function presente(e) {
+  if (e.boss || e.elite) {
+    annonce(ESP[e.id].nom, e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
+    juice.shake(0.5);
+    tone({ type: 'sawtooth', freq: 90, to: 45, dur: 0.8, vol: 0.28 });
+  }
+}
+
+function majMort(dt) {
+  if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > anim.mort.d) anim.mort = null; }
+}
+
+/** L'arrivée d'un gardien : au choc, son nom, le son et la secousse. */
+function majEntree(dt) {
+  const e = R.ennemi;
+  if (!e) { anim.intro = 0; return; }
+  const { choc, son } = ENTREES[ESP[e.id].corps];
+  const avant = 1 - anim.intro / TUNING.entree;
+  anim.intro = Math.max(0, anim.intro - dt);
+  const q = 1 - anim.intro / TUNING.entree;
+  if (avant < choc && q >= choc) {
+    presente(e);
+    game.annonce.d = anim.intro + 0.3; game.annonce.y = 134; // au-dessus de sa tête, à la place de sa barre de vie
+    const [f1, f2, d, g1, g2] = son;
+    juice.shake(1);
+    tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.24 });
+    tone({ type: 'sawtooth', freq: g1, to: g2, dur: d, vol: 0.16 });
+  }
+  if (avant < 0.72 && q >= 0.72) { juice.shake(0.7); tone({ type: 'sawtooth', freq: 150, to: 52, dur: 0.6, vol: 0.18, attack: 0.05 }); } // il rugit
 }
 
 /** Un pas de combat : règles et animations ensemble. */
@@ -764,6 +810,17 @@ function avanceCombat(dt) {
     return;
   }
   if (R.duel) { arene.maj(dt); partie.maj(dt); return; }
+  if (anim.intro > 0 && !R.siege) {
+    majEntree(dt);
+    if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
+    for (let i = 0; i < anim.ombres.length; i++) { // les ombres finissent leur geste
+      if (anim.ombres[i] >= 0) { anim.ombres[i] += dt / 0.5; if (anim.ombres[i] >= 1) anim.ombres[i] = -1; }
+      anim.uo[i] = anim.ombres[i] >= 0 ? anim.ombres[i] : null;
+    }
+    majMort(dt);
+    chiffres.maj(dt);
+    return;
+  }
   if (!R.siege || bataille.maj(dt)) partie.maj(dt);
   if (!R.siege) majCompteur(dt);
   if (anim.fige > 0) anim.fige -= dt; // critique : la pose tient un instant, sans toucher aux règles
@@ -779,7 +836,7 @@ function avanceCombat(dt) {
   anim.repli = damp(anim.repli, R.phase === 'repli' ? 1 : 0, 5, dt);
   anim.or = damp(anim.or, S.or, 10, dt);
   if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
-  if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > MORT) anim.mort = null; }
+  majMort(dt);
   if (anim.leve) { anim.leve.t += dt; if (anim.leve.t > 1.5) anim.leve = null; }
 }
 
@@ -1121,17 +1178,23 @@ function scene() {
     const chef = e.boss || e.elite;
     const kE = echelle(e) * (e.boss ? 1.5 : 1);
     const recul = anim.recul * (chef ? 15 : 30);
-    const place = type === 'souffle' && anim.ue !== null ? (anim.ue < 0 ? clamp((anim.ue + 0.6) * 4, 0, 1) : clamp((1 - anim.ue) * 3, 0, 1)) * (e.boss ? 92 : 34) : 0; // il recule pour laisser de la place au jet
-    const x = ex() + place + anim.entree * 320 + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
-    const h = v.h * (chef ? 1.2 : 1);
-    ombreSol(ctx, x, PIED, assise(e.id) * kE, v.alpha, h);
-    ctx.globalAlpha = v.alpha;
-    ctx.translate(x, PIED - h);
+    const place = TUNING.attaques[type] && anim.ue !== null ? (anim.ue < 0 ? clamp((anim.ue + 0.6) * 4, 0, 1) : clamp((1 - anim.ue) * 3, 0, 1)) * TUNING.attaques[type].place * (e.boss ? 1 : 0.37) : 0; // il recule pour laisser de la place
+    const q = anim.intro > 0 ? 1 - anim.intro / TUNING.entree : -1;
+    const E = q >= 0 ? entree(f.corps, q, hautE(), anim.t) : null;
+    if (E) { ctx.restore(); entreeFond(ctx, f.corps, q, ex(), hautE(), E.h, f.feu ?? f.oeil, anim.t); ctx.save(); }
+    const x = ex() + (E ? E.x : 0) + place + anim.entree * 320 + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
+    const h = v.h * (chef ? 1.2 : 1) + (E ? E.h : 0);
+    if (!E?.sous) ombreSol(ctx, x, PIED, assise(e.id) * kE, v.alpha * (E ? E.alpha : 1), h);
+    if (E?.sous) { ctx.beginPath(); ctx.rect(-W, -W, W * 3, W + PIED + 6); ctx.clip(); } // il sort du sol
+    ctx.globalAlpha = v.alpha * (E ? E.alpha : 1);
+    ctx.translate(x, PIED - h + (E ? E.sous : 0));
+    if (E) { ctx.rotate(E.rot); ctx.scale(E.sx, E.sy); }
     ctx.scale(v.sx * (1 + anim.touche * 0.04), v.sy * (1 - anim.touche * 0.05));
     ctx.rotate(anim.recul * (chef ? 0.05 : 0.11) - v.rot);
     if (e.corrompu) { halo(ctx, 0, -90, 210, '#ff1f45', 0.75 + 0.15 * Math.sin(anim.t * 4)); flammes(ctx, anim.t, 90, 230, '#ff1f45', 0.6, 9); }
-    dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: anim.ue, court: anim.entree > 0.04, flash: anim.touche, echelle: echelle(e) });
+    dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: E ? E.u : anim.ue, court: anim.entree > 0.04, flash: anim.touche, echelle: echelle(e) });
     ctx.restore();
+    if (E) entreeDevant(ctx, f.corps, q, ex(), hautE(), f.feu ?? f.oeil, anim.t);
     if (anim.ue !== null) {
       const t = gueule(e.id, anim.ue);
       const s0 = type === 'seisme';
@@ -1142,21 +1205,8 @@ function scene() {
   }
   dessinePiege();
   dessineRencontre();
-  if (mort && mort.t < MORT) { // il vacille, bascule en arrière et se dissipe
-    const k = mort.t / MORT;
-    const chute = Math.max(0, (k - 0.16) / 0.38);
-    const c = Math.min(1, chute * chute);
-    ctx.save();
-    ctx.globalAlpha = 1 - Math.max(0, (k - 0.5) / 0.5);
-    ombreSol(ctx, ex() + 14, PIED, assise(mort.id) * mort.k * (ESP[mort.id].boss ? 1.5 : 1) * (1 + c * 0.3));
-    ctx.translate(ex() + 14 - c * 22, PIED + c * 3);
-    ctx.rotate(Math.min(1, k * 6) * 0.1 + c * (mort.chef ? 0.22 : 0.42));
-    ctx.scale(1 + c * 0.06, 1 - c * 0.3 - Math.max(0, k - 0.55) * 0.5); // il s'affaisse
-    dessineMonstre(ctx, ESP[mort.id], { t: 0.5, a: 0, pose: 0, flash: 0.7 - k * 2, echelle: mort.k });
-    ctx.restore();
-    dissipe(ctx, ex() + 6, (k - 0.35) / 0.65, assise(mort.id) * mort.k * (ESP[mort.id].boss ? 1.6 : 1.1));
-  }
-  if (R.choix && !(mort && mort.t < MORT * 0.6)) {
+  if (mort && mort.t < mort.d) { const f = ESP[mort.id]; dessineMort(ctx, f.corps, mort.t, mort.d, ex() + 14, assise(mort.id) * mort.k * (f.boss ? 1.5 : 1), f.feu ?? f.oeil, anim.t); }
+  if (R.choix && !(mort && mort.t < mort.d * 0.62)) {
     const id = R.choix.id;
     const k = 0.6 + 0.12 * Math.sin(anim.t * 3);
     ctx.save();
@@ -1190,7 +1240,11 @@ function scene() {
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
   dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue, scene: true });
   ctx.restore();
-  if (anim.ue !== null && R.ennemi && typeDe(ESP[R.ennemi.id]) === 'souffle') embrase(ctx, anim.ue, TUNING.herosX, PIED, ESP[R.ennemi.id].feu ?? ESP[R.ennemi.id].oeil, anim.t, R.ennemi.boss ? 1.35 : 1);
+  if (anim.ue !== null && R.ennemi) { // par-dessus lui ; la toile et la glace le suivent quand il frappe
+    const f = ESP[R.ennemi.id];
+    const type = typeDe(f);
+    devant(ctx, type, anim.ue, TUNING.herosX + (type === 'fil' || type === 'spectre' ? elan(coup) * 98 : 0), PIED, f.feu ?? f.oeil, anim.t, R.ennemi.boss ? 1.3 : 1);
+  }
   for (const i of rangs) if (places[i].z < 0) dessineOmbre(i); // devant le héros
   for (const s of tranches) dessineTranche(s);
   ctx.restore(); // fin de la caméra
@@ -1260,7 +1314,7 @@ function haut() {
   rond(ctx, -l - 15, -1, 5.5); ctx.fillStyle = '#fff0b8'; ctx.fill();
   ctx.restore();
   // Vie de l'ennemi
-  if (R.ennemi && R.phase === 'combat' && anim.entree < 0.5) {
+  if (R.ennemi && R.phase === 'combat' && anim.entree < 0.5 && anim.intro <= 0) {
     const e = R.ennemi;
     const chef = e.boss || e.elite;
     const w = chef ? 300 : 120;
@@ -1283,7 +1337,7 @@ function annonces() {
   if (a) {
     const e = Math.min(1, a.t / 0.18);
     const s = Math.max(0, (a.t - a.d + 0.25) / 0.25);
-    const y = R.piege ? 242 : 186; // sous la consigne du piège, qui doit rester lisible
+    const y = a.y ?? (R.piege ? 242 : 186); // sous la consigne du piège, qui doit rester lisible
     ctx.save();
     ctx.globalAlpha = e * (1 - s);
     dur(ctx, [-20, y - 34, W + 20, y - 46, W + 20, y + 34, -20, y + 46]);
