@@ -514,8 +514,8 @@ export function dessineMonstre(c, e, o) {
   if (o.ombre) {
     if (o.leger) halo(c, 0, e.boss ? -86 : -60, e.boss ? 150 : 100, F.aura, 0.42); // armée entière : pas de flammes
     else if (e.boss) {
-      halo(c, 0, -86, 150, F.aura, 0.42 + 0.06 * Math.sin(o.t * 2), 170);
-      flammes(c, o.t, 74, 190, F.aura, 0.4, 9);
+      halo(c, 0, -86, 150, F.aura, (o.calme ? 0.12 : 0.42) + 0.06 * Math.sin(o.t * 2), 170);
+      flammes(c, o.t, 74, 190, F.aura, o.calme ? 0.07 : 0.4, 9);
       fumee(c, o.t, 96, 0.95);
     } else {
       halo(c, 0, -60, 100, F.aura, 0.42);
@@ -527,6 +527,6 @@ export function dessineMonstre(c, e, o) {
   if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f', argent: true }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
   else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
-  if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o));
+  if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o), o.calme);
   c.restore();
 }

@@ -7,7 +7,7 @@ import { halo, ligne, dur, TAU } from './trait.js';
 import { PIED, typeDe, deLoin, mouvement, ombreSol, effet, dissipe, solY, solK } from './combat.js';
 import { taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
-import { dessineRoi } from './roi.js';
+import { dessineRoi, elan } from './roi.js';
 
 const Z = 0.46; // recul de la caméra : l'armée entière tient à l'écran
 const W = 540;
@@ -268,7 +268,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       if (r.g === 's') soldat(q, r.i);
       else if (r.g === 'e') ennemi(q, r.i);
       else {
-        const fente = B.coup > 0 ? Math.sin(Math.min(1, B.coup * 1.5) ** 0.8 * Math.PI) : 0;
+        const fente = elan(B.coup);
         const x = HEROS_X + fente * 90 + (B.elan > 0 ? (1 - B.elan / ELAN) * 160 : 0);
         ctx.save();
         ctx.translate(x, PIED);

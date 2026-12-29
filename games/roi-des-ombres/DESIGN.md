@@ -41,6 +41,12 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 ## Assets externes
 Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 : `outils/heros/` (`LISEZMOI.md`). La progression reste sombre et monte vers le roi, l'assurance aussi : le Sans-grade a l'air faible.
 
+## Lisibilité du combat
+- Le héros passe avant tout : cerné de lumière (`cerne`, `roi.js`), et ses ombres au repos sont assombries (`calme`) ; elles s'allument quand elles frappent.
+- Le corps est articulé (`articule.js`) : l'illustration est tirée par des os (bassin, buste, tête, jambes, épaule, coude). Trois coups (`GESTES`) et une course, calculés une fois en images puis réutilisés. Ne jamais incliner l'image entière : ça fait « bout de carton ».
+- Il est droitier sur les 8 tenues. Prise (`PRISE`, `articule.js`) : à deux mains pour les tenues 0 et 1 (il débute) et 6 et 7 (lames énormes), une main pour 2, 3 et 5, une dague par main pour 4 : la gauche frappe juste après la droite. Aucun coup ne descend racler le sol.
+- Le coup : `poseCoup` pour le corps, `elan` (`roi.js`) pour l'avancée, impact à k = 0,38 (calé sur `logique.js`). Au critique, la pose tient 0,07 s à l'image seulement, les règles ne s'arrêtent pas pour ça.
+
 ## Reste à faire
 - Idées en attente : pouvoirs d'armes, quêtes du jour.
 

@@ -67,6 +67,19 @@ function ombre(f, forme, mord) {
   return img;
 }
 
+const reculs = new WeakMap();
+function recule(img, force) {
+  let c = reculs.get(img);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'multiply'; g.globalAlpha = force; g.fillStyle = '#54488a'; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; g.drawImage(img, 0, 0);
+  reculs.set(img, c);
+  return c;
+}
+
 export const enImage = (id) => !!FICHES[id];
 /** Décalage du milieu de l'image par rapport au point posé au sol (0 pour un dessin). */
 export const milieu = (id) => { const f = FICHES[id]; return f ? f.milieu ?? (f.img.width / 2 - f.pied[0]) * f.k : 0; };
@@ -96,6 +109,7 @@ export function dessineBoss(c, id, o) {
   const mord = enAttaque(id, o);
   let img = o.ombre ? ombre(f, o.forme ?? 0, mord) : mord ? f.imgA : f.img;
   if (enScene) img = accorde(img, !!o.ombre, o.ombre ? 0.6 : 1); // les ombres du joueur sont retournées à l'écran
+  if (o.calme) img = recule(img, TAILLES[id] > 1.05 ? 0.85 : 0.35); // au repos, elle s'efface derrière le héros ; elle s'allume pour frapper
   const { t } = o;
   const w = img.width;
   const h = img.height;

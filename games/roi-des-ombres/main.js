@@ -7,7 +7,7 @@ import { creerPartie, court, ARME, FORMES, TUNING as REGLES, paliers, nivPalier,
 import { DIFFICULTES, QUETES } from './quetes.js';
 import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES, REGLES_TOUR, RELIQUES, GRACES, relique as laRelique } from './donnees.js';
 import { dessineArme } from './heros.js';
-import { dessineRoi, roiPret } from './roi.js';
+import { dessineRoi, roiPret, elan } from './roi.js';
 import { dessineMonstre } from './monstres.js';
 import { FORMES_OMBRE } from './formes.js';
 import { bossPrets, milieu, assise, taille, largeur, echelleVraie, gueule, HEROS } from './boss.js';
@@ -175,9 +175,9 @@ const EMET = {
     }
     tranche(ex() - 12, ey(), coulArme(), [0.5, -0.5, 0][anim.combo], crit ? 1.35 : 1);
     fx2d.burst({ x: ex() - 10, y: ey(), count: crit ? 22 : 9, colors: [coulArme(), '#ffffff'], speed: [90, crit ? 420 : 260], size: [1.5, crit ? 5 : 3.5] });
-    texte(x, y - 20, crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
+    texte(ex() + [-14, 46, 14][anim.combo], ey() - [18, 44, -6][anim.combo], crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
     juice.shake(crit ? TUNING.secousse.crit : TUNING.secousse.coup);
-    if (crit) { arret(0.05); sfx.hit(); } else tone({ noise: true, freq: 1700, to: 220, dur: 0.1, vol: 0.16 });
+    if (crit) { anim.fige = 0.07; arret(0.05); sfx.hit(); } else tone({ noise: true, freq: 1700, to: 220, dur: 0.1, vol: 0.16 });
   },
   coupOmbre(i) { anim.ombres[i] = 0; },
   blesse() {
@@ -755,7 +755,8 @@ function avanceCombat(dt) {
   if (R.duel) { arene.maj(dt); partie.maj(dt); return; }
   if (!R.siege || bataille.maj(dt)) partie.maj(dt);
   if (!R.siege) majCompteur(dt);
-  if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
+  if (anim.fige > 0) anim.fige -= dt; // critique : la pose tient un instant, sans toucher aux règles
+  else if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
   if (!R.siege) majAttaques(dt);
   if (R.phase === 'marche' && !R.siege) anim.defile += dt * TUNING.courseVitesse;
   anim.touche = damp(anim.touche, 0, 14, dt);
@@ -975,7 +976,7 @@ function dessineOmbre(i) {
   ctx.scale(-kk * v.sx, kk * v.sy);
   ctx.rotate(-v.rot);
   ctx.translate(-milieu(e.id), 0);
-  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1) });
+  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
   ctx.restore();
   if (u !== null) {
     const [tx, ty] = gueule(e.id);
@@ -1168,8 +1169,7 @@ function scene() {
   // Héros
   ctx.save();
   const coup = anim.coup;
-  const fente = coup > 0 ? Math.sin(Math.min(1, coup * 1.5) ** 0.8 * Math.PI) : 0;
-  ctx.translate(TUNING.herosX - anim.repli * 260 - anim.blesse * 14 + (R.phase === 'repli' ? -1 : 1) * fente * 105, PIED);
+  ctx.translate(TUNING.herosX - anim.repli * 260 - anim.blesse * 14 + (R.phase === 'repli' ? -1 : 1) * elan(coup) * 98, PIED);
   ombreSol(ctx, 2, 1, 62);
   if (R.phase === 'repli') ctx.scale(-1, 1);
   ctx.rotate(-anim.blesse * 0.06);

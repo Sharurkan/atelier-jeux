@@ -186,7 +186,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     ctx.rotate(penche - tombe * 0.5);
     ctx.scale(1.2, 1.2);
     // parade : l'épée se lève devant lui
-    dessineRoi(ctx, { t: B.t, k: B.coup >= 0 ? B.coup : B.garde > 0.12 ? 0.3 : -1, combo: B.coup >= 0 ? B.combo : 1, course: 0, aura: null, tenue: S.tenue, scene: true });
+    dessineRoi(ctx, { t: B.t, k: B.coup >= 0 ? B.coup : B.garde > 0.12 ? 0.27 : -1, combo: B.coup >= 0 ? B.combo : 2, course: 0, aura: null, tenue: S.tenue, scene: true });
     ctx.restore();
     if (B.eclat > 0.05) {
       const [x, y] = CIBLE;

@@ -3,6 +3,10 @@
 import { halo, flammes } from './trait.js';
 import { accorde } from './lumiere.js';
 import { fxRng } from '@kit/index.js';
+import { coupArticule, courseArticulee, prepare, garde, poseCoup, main as mainDe, mainGauche, attache, CADRE, PRISE } from './articule.js';
+import urlTronc from './assets/roi-tronc.webp';
+import urlMembre from './assets/roi-membre.webp';
+import urlLoin from './assets/roi-loin.webp';
 import urlCorps from './assets/roi-corps.webp';
 import urlEpee from './assets/roi-epee.webp';
 const urls = import.meta.glob('./assets/tenues/*.webp', { eager: true, import: 'default', query: '?url' });
@@ -10,16 +14,25 @@ const urls = import.meta.glob('./assets/tenues/*.webp', { eager: true, import: '
 const charge = (u) => { const i = new Image(); i.src = u; return i; };
 // Une tenue par rang, du sans-grade (0) au roi (7). feu : couleur des lueurs, f : leur force, lame : taille de l'épée.
 const FEUX = [['#000000', 0, 1], ['#4fae72', 0.15, 1], ['#3fb0ff', 0.45, 1], ['#8fc4ff', 0.6, 1], ['#a44dff', 0.75, 1], ['#ff3f5f', 0.9, 1], ['#9a4dff', 1, 1], ['#ff3226', 1, 1]];
-// Réglages propres à une illustration. souple : à gauche de cette colonne, cape et cheveux flottent. main : prise de l'épée. poing : contour de la main, redessinée par-dessus l'épée. avant : avant-bras devant les jambes, assis. lueurs : halos de l'arme (x, y, rayon). yeux : halos du regard. second : l'autre bras, qui frappe aussi.
-const ROI = { souple: 262, main: [486, 538], poing: [[520, 478], [463, 478], [475, 496], [488, 510], [493, 540], [520, 556]], avant: [[452, 330], [466, 420], [456, 490], [446, 520], [446, 588], [570, 588], [570, 330]], lueurs: [[433, 587, 75], [110, 925, 120]], yeux: [[369, 133, 26], [339, 143, 20]], second: null };
-const COUPE = { 0: { souple: 0, main: [302, 622], poing: [[274, 597], [292, 614], [296, 623], [303, 633], [306, 643], [324, 640], [329, 617], [326, 605], [312, 615], [305, 613], [306, 597]], avant: [[270, 480], [326, 480], [328, 648], [270, 648]], lueurs: [], yeux: [] }, 1: { souple: 0, main: [290, 616], poing: [[265, 590], [281, 608], [284, 617], [289, 627], [290, 637], [309, 634], [320, 611], [318, 599], [303, 609], [295, 607], [298, 590]], avant: [[250, 470], [318, 470], [320, 645], [250, 645]], lueurs: [[262, 645, 60], [195, 750, 70]], yeux: [] }, 2: { souple: 0, main: [290, 591], poing: [[262, 560], [280, 581], [284, 592], [290, 604], [292, 616], [312, 612], [320, 585], [317, 570], [302, 582], [294, 580], [296, 560]], avant: [[262, 440], [318, 440], [315, 620], [262, 620]], lueurs: [[258, 612, 60], [120, 840, 95]], yeux: [[381, 143, 18]] }, 3: { souple: 0, main: [287, 583], poing: [[259, 551], [277, 573], [281, 584], [287, 596], [289, 608], [310, 604], [318, 577], [315, 562], [300, 574], [291, 572], [293, 551]], avant: [[250, 440], [318, 440], [318, 612], [250, 612]], lueurs: [[255, 605, 65], [115, 840, 105]], yeux: [[379, 126, 20]] }, 4: { souple: 0, main: [286, 579], poing: [[257, 547], [276, 569], [280, 580], [286, 592], [288, 605], [309, 601], [317, 573], [314, 557], [298, 570], [290, 568], [292, 547]], avant: [[250, 430], [316, 430], [318, 610], [250, 610]], lueurs: [[255, 605, 60], [170, 730, 85]], yeux: [[368, 119, 22]], second: { coude: [517, 415], main: [510, 561], poing: [[490, 519], [475, 538], [477, 554], [490, 566], [497, 582], [510, 590], [525, 576], [537, 563], [541, 543], [533, 523]] } }, 5: { souple: 250, main: [285, 575], poing: [[256, 543], [274, 565], [279, 576], [285, 588], [287, 601], [308, 597], [316, 569], [313, 553], [297, 566], [289, 564], [291, 543]], avant: [[250, 430], [316, 430], [318, 610], [250, 610]], lueurs: [[262, 601, 50], [120, 820, 105]], yeux: [[383, 108, 22]], second: null }, 6: { yeux: [[370, 141, 21]], second: null } };
+// Réglages propres à une illustration. souple : à gauche de cette colonne, cape et cheveux flottent. main : prise de l'épée, main droite. poing : contour de la main, redessinée par-dessus l'épée. poing2 : la gauche, sur la poignée quand il frappe à deux mains (ou sur sa dague), autour de main2. lueurs : halos de l'arme (x, y, rayon). yeux : halos du regard.
+const ROI = { souple: 262, main: [486, 538], poing: [[520, 478], [463, 478], [475, 496], [488, 510], [493, 540], [520, 556]], main2: [346, 538], poing2: [[380, 478], [323, 478], [310, 520], [312, 548], [338, 578], [366, 570], [386, 550]], lueurs: [[433, 587, 75], [110, 925, 120]], yeux: [[369, 133, 26], [339, 143, 20]] };
+const COUPE = {
+  0: { souple: 0, main: [431, 585], poing: [[418, 544], [426, 571], [425, 582], [426, 596], [423, 608], [443, 615], [461, 595], [464, 582], [446, 583], [439, 578], [449, 562]], main2: [302, 622], poing2: [[274, 597], [292, 614], [296, 623], [303, 633], [306, 643], [324, 640], [329, 617], [326, 605], [312, 615], [305, 613], [306, 597]], lueurs: [], yeux: [] },
+  1: { souple: 0, main: [428, 574], poing: [[419, 534], [424, 561], [422, 571], [421, 584], [416, 594], [437, 602], [460, 586], [466, 573], [445, 574], [438, 568], [451, 553]], main2: [290, 616], poing2: [[265, 590], [281, 608], [284, 617], [289, 627], [290, 637], [309, 634], [320, 611], [318, 599], [303, 609], [295, 607], [298, 590]], lueurs: [[400, 603, 60], [333, 708, 70]], yeux: [] },
+  2: { souple: 0, main: [428, 543], poing: [[418, 496], [424, 527], [422, 541], [421, 556], [416, 569], [438, 576], [461, 554], [467, 538], [445, 541], [438, 534], [452, 516]], lueurs: [[396, 564, 60], [258, 792, 95]], yeux: [[381, 143, 18]] },
+  3: { souple: 0, main: [509, 565], poing: [[490, 523], [475, 542], [476, 559], [489, 570], [496, 586], [509, 594], [524, 580], [536, 567], [540, 547], [531, 528]], lueurs: [[477, 587, 65], [337, 822, 105]], yeux: [[379, 126, 20]] },
+  4: { souple: 0, main: [510, 561], poing: [[490, 519], [475, 538], [477, 554], [490, 566], [497, 582], [510, 590], [525, 576], [537, 563], [541, 543], [533, 523]], main2: [286, 579], poing2: [[257, 547], [276, 569], [280, 580], [286, 592], [288, 605], [309, 601], [317, 573], [314, 557], [298, 570], [290, 568], [292, 547]], lueurs: [[479, 587, 60], [394, 712, 85]], yeux: [[368, 119, 22]] },
+  5: { souple: 250, main: [511, 557], poing: [[491, 514], [476, 534], [477, 550], [491, 562], [497, 578], [511, 586], [526, 572], [538, 559], [542, 538], [534, 519]], lueurs: [[488, 583, 50], [346, 802, 105]], yeux: [[383, 108, 22]] },
+  6: { yeux: [[370, 141, 21]] },
+};
 const ROIS = FEUX.map(([feu, f, lame], i) => ({
   feu, f, lame, ...ROI, ...COUPE[i],
   corps: charge(i < 7 ? urls[`./assets/tenues/${i}-corps.webp`] : urlCorps),
+  tronc: charge(i < 7 ? urls[`./assets/tenues/${i}-tronc.webp`] : urlTronc), membre: charge(i < 7 ? urls[`./assets/tenues/${i}-membre.webp`] : urlMembre), loin: charge(i < 7 ? urls[`./assets/tenues/${i}-loin.webp`] : urlLoin), // le corps sans ses bras, le droit, le gauche : articule.js
   epee: charge(i < 7 ? urls[`./assets/tenues/${i}-epee.webp`] : urlEpee),
-  ...(COUPE[i]?.second && { bras: charge(urls[`./assets/tenues/${i}-bras.webp`]), dague: charge(urls[`./assets/tenues/${i}-dague.webp`]) }),
+  ...(PRISE[i] === 'dagues' && { dague: charge(urls[`./assets/tenues/${i}-dague.webp`]) }),
 }));
-export const roiPret = Promise.all(ROIS.flatMap((r) => [r.corps, r.epee, r.bras, r.dague].filter(Boolean).map((im) => im.decode())));
+export const roiPret = Promise.all(ROIS.flatMap((r) => [r.corps, r.epee, r.tronc, r.membre, r.loin, r.dague].filter(Boolean).map((im) => im.decode())));
 
 // Cheveux d'argent : le rival porte les tenues du héros, il ne doit pas avoir l'air de son jumeau. Fait une fois par tenue.
 const argents = new Map();
@@ -51,44 +64,92 @@ const PY = 992;
 
 const braises = Array.from({ length: 12 }, () => ({ x: fxRng.range(-70, 90), v: fxRng.range(0.25, 0.6), d: fxRng.range(0, 1), r: fxRng.range(2, 5) }));
 
-// Angle de l'épée : repos, armé, frappe, retour. Trois frappes différentes à la suite.
-const COUPS = [[-2.1, 0.2], [0.45, -1.7], [-2.6, 0.35]];
 const doux = (k) => k * k * (3 - 2 * k);
-function angle(combo, k) {
-  if (k < 0) return 0;
-  const [a, b] = COUPS[combo % COUPS.length];
-  if (k < 0.28) return a * doux(k / 0.28);
-  if (k < 0.5) return a + (b - a) * doux((k - 0.28) / 0.22);
-  return b * (1 - doux((k - 0.5) / 0.5));
+/** Élan du coup : [armé 0..1, frappe 0..1]. Il se ramasse, se jette, tient la pose, puis revient. L'impact (logique.js) tombe à k = 0,38. */
+function geste(k) {
+  if (k < 0) return [0, 0];
+  if (k < 0.26) return [doux(k / 0.26), 0];
+  if (k < 0.38) { const q = doux((k - 0.26) / 0.12); return [1 - q, q]; }
+  return [0, k < 0.56 ? 1 : 1 - doux((k - 0.56) / 0.44)];
+}
+/** Avancée du héros pendant un coup, de -0,14 (il prend son élan) à 1. */
+export const elan = (k) => { const [a, b] = geste(k); return b - a * 0.14; };
+
+// Silhouette d'une seule couleur, et personnage cerné de lumière pour le détacher du décor : faits une fois par image.
+const silhouettes = new WeakMap(), cernes = new WeakMap();
+const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function silhouette(img, coul) {
+  let s = silhouettes.get(img);
+  if (s?.coul === coul) return s;
+  s = toile(img.width, img.height); s.coul = coul;
+  const g = s.getContext('2d');
+  g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = coul; g.fillRect(0, 0, s.width, s.height);
+  silhouettes.set(img, s);
+  return s;
+}
+function cerne(img, coul) {
+  let s = cernes.get(img);
+  if (s?.coul === coul) return s;
+  s = toile(img.width, img.height); s.coul = coul;
+  const g = s.getContext('2d');
+  const net = silhouette(img, coul);
+  for (const [r, a] of [[20, 0.05], [13, 0.09], [7, 0.5]]) { g.globalAlpha = a; for (let i = 0; i < 16; i++) g.drawImage(net, Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r); }
+  g.globalAlpha = 1; g.drawImage(img, 0, 0);
+  cernes.set(img, s);
+  return s;
+}
+const CERNES = ['#c9d6f2', '#b9f0d2', '#b5dcff', '#cfe4ff', '#cf9dff', '#ff9aa6', '#c79bff', '#ffb09a'];
+
+// La cape ondule par colonnes. Chacune déborde sur la suivante : bord à bord, les colonnes réduites laissaient des rayures.
+function cape(c, img, L, pas, dy) {
+  for (let x = 0; x < L; x += pas) { const l = Math.min(pas + 5, L + 2 - x); c.drawImage(img, x, 0, l, 700, x, dy(x), l, 700); }
 }
 
-// Second bras : il part un peu après l'épée. Angles de l'avant-bras puis de la dague dans la main : armé, frappe.
-const COUPS2 = [[-0.5, 0.95, -0.3, 1.15], [-0.35, 0.7, 0.2, 0.75], [-0.6, 1.1, -0.4, 0.95]];
-const RETARD = 0.16;
-function mouvement(a, b, k) {
-  const q = (k - RETARD) / (1 - RETARD);
-  if (q <= 0) return 0;
-  if (q < 0.26) return a * doux(q / 0.26);
-  if (q < 0.48) return a + (b - a) * doux((q - 0.26) / 0.22);
-  return b * (1 - doux((q - 0.48) / 0.52));
+/** Traînée de la lame : elle suit le vrai trajet de la pointe, main comprise. */
+function trainee(c, n, combo, k, mainDe, coul, debut = 0.28) { // mainDe : la droite, ou la gauche pour la seconde dague
+  const fin = Math.max(0, (k - debut - 0.16) / 0.18);
+  if (k < debut + 0.01 || fin >= 1) return;
+  const k1 = Math.min(k, debut + 0.18), k0 = debut + 0.16 * fin, N = 36;
+  const mode = c.globalCompositeOperation, alpha = c.globalAlpha;
+  const point = (q, r) => { const m = mainDe(poseCoup(combo, k0 + (k1 - k0) * q, n), n); c.lineTo(m.x + m.X * r, m.y + m.Y * r); };
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 2; i++) { // la couleur, puis le fil blanc
+    c.beginPath();
+    for (let j = 0; j <= N; j++) point(j / N, 1.02);
+    for (let j = N; j >= 0; j--) point(j / N, 1.02 - (i ? 0.05 : 0.6) * Math.sin((j / N) * Math.PI / 2));
+    c.closePath();
+    c.globalAlpha = alpha * (1 - fin) * (i ? 0.8 : 0.34);
+    c.fillStyle = i ? '#ffffff' : coul;
+    c.fill();
+  }
+  c.globalAlpha = alpha; c.globalCompositeOperation = mode;
 }
 
 /** o : { tenue (0..7), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage), argent (cheveux du rival), assis (sur son trône, épée plantée devant lui), jambes (image des jambes pliées) } */
 export function dessineRoi(c, o) {
   const { t, k, course = 0, aura = null } = o;
-  const { feu, f, lame, souple: SOUPLE, main: MAIN, poing, avant, lueurs, yeux, second, ...im } = ROIS[o.tenue ?? 7];
-  const corps = o.scene ? accorde(im.corps, true) : o.argent ? argente(im.corps) : im.corps; // en combat, il prend la lumière du lieu
+  const { feu, f, lame, souple: SOUPLE, main: MAIN, poing, main2, poing2, lueurs, yeux, ...im } = ROIS[o.tenue ?? 7];
+  const nu = o.scene ? accorde(im.corps, true) : o.argent ? argente(im.corps) : im.corps; // en combat, il prend la lumière du lieu
+  const corps = o.scene ? cerne(nu, CERNES[o.tenue ?? 7]) : nu;
+  const n = o.tenue ?? 7;
+  // En mouvement, le corps articulé remplace l'illustration : buste, jambes, épaule et coude jouent (articule.js)
+  let geste = null;
+  if (!o.assis && !o.fin && (k >= 0 || course > 0 || o.scene)) {
+    const traite = (img) => (o.scene ? accorde(img, true) : o.argent ? argente(img) : img), q = [n, traite(im.tronc), traite(im.membre), traite(im.loin), o.scene ? CERNES[n] : null];
+    if (k >= 0) geste = coupArticule(...q, o.combo ?? 0, k);
+    else if (course > 0) geste = courseArticulee(...q, t);
+    else if (n < 2 && o.scene) geste = garde(...q);
+    if (k < 0 && !course && !o.argent) prepare(...q);
+  }
+  const p = geste?.p, prise = p ? mainDe(p, n) : null;
   const epee = o.scene ? accorde(im.epee, true, 0.5) : im.epee;
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
-  const saut = course * Math.abs(Math.sin(t * 9));
   if (aura) {
     halo(c, 0, -120, 125, aura, 0.4 + 0.06 * Math.sin(t * 2.2), 160);
     c.save(); c.translate(-4, 6); flammes(c, t, 62, 190, aura, 0.3, 9); c.restore();
   }
   c.save();
-  c.translate(0, -saut * 7);
-  c.rotate(frappe * 0.09 + course * 0.07);
-  c.scale(-K, K * (1 + Math.sin(t * 2.4) * 0.006 - frappe * 0.02)); // l'image regarde à gauche
+  c.scale(-K, K * (1 + Math.sin(t * 2.4) * (p ? 0 : 0.006))); // l'image regarde à gauche
   c.translate(-PX, o.assis ? -869 : -PY);
 
   // cape et cheveux par colonnes : l'onde grandit vers l'extérieur
@@ -99,56 +160,54 @@ export function dessineRoi(c, o) {
     for (let x = 60; x < SOUPLE; x += pas) { const e = 1 - x / SOUPLE; c.drawImage(corps, x, 0, Math.min(pas + 1, SOUPLE - x), 330, x, Math.sin(t * 1.6 + x * 0.018) * 10 * e * e, Math.min(pas + 1, SOUPLE - x), 330); }
     c.drawImage(corps, SOUPLE, 0, corps.width - SOUPLE, 530, SOUPLE, 0, corps.width - SOUPLE, 530);
     if (o.jambes) c.drawImage(o.jambes, 408 - 291, 869 + 50 - 623, 582, 623); // outils/heros/assis.mjs, au point près
+  } else if (p) {
+    if (k > 0.29 && k < 0.6) { // il laisse deux images derrière lui
+      const g = c.globalAlpha;
+      for (const [d, a] of [[210, 0.12], [105, 0.24]]) { c.globalAlpha = g * a * Math.min(1, (0.6 - k) / 0.15); c.drawImage(geste.img, CADRE[0] + d, CADRE[1], CADRE[2], CADRE[3]); }
+      c.globalAlpha = g;
+    }
+    c.drawImage(geste.img, ...CADRE);
   } else {
-  for (let x = 0; x < SOUPLE; x += pas) {
-    const e = 1 - x / SOUPLE;
-    const dy = Math.sin(t * 2.7 + x * 0.021) * 26 * e * e * vent - course * 40 * e * e;
-    const l = Math.min(pas + 1, SOUPLE - x);
-    c.drawImage(corps, x, 0, l, 700, x, dy, l, 700);
-  }
+  if (SOUPLE) cape(c, corps, SOUPLE, pas, (x) => { const e = 1 - x / SOUPLE; return Math.sin(t * 2.7 + x * 0.021) * 26 * e * e * vent - course * 40 * e * e; });
   if (SOUPLE) c.drawImage(corps, 0, 700, SOUPLE, corps.height - 700, 0, 700, SOUPLE, corps.height - 700);
   c.drawImage(corps, SOUPLE, 0, corps.width - SOUPLE, corps.height, SOUPLE, 0, corps.width - SOUPLE, corps.height);
   }
 
+  const deux = p && poing2 && (p.dm > 0.6 || im.dague), gauche = deux ? mainGauche(p, n) : null;
+  const main = (img, m, [x, y], contour) => { // une main par-dessus ce qu'elle tient
+    c.save(); if (m) { c.translate(m.x, m.y); c.rotate(m.avant); c.translate(-x, -y); }
+    c.beginPath(); for (const [a, b] of contour) c.lineTo(a, b); c.clip();
+    c.drawImage(img, 0, 0); c.restore();
+  };
+  if (im.dague && !o.assis) { // la dague de la main gauche ; assis, elle est rangée
+    if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainGauche, feu, (o.combo ?? 0) % 3 === 2 ? 0.28 : 0.39);
+    c.save(); c.translate(main2[0], main2[1]);
+    if (gauche) { c.translate(gauche.x - main2[0], gauche.y - main2[1]); c.rotate(gauche.axe - gauche.repos); }
+    c.translate(-main2[0], -main2[1]); c.drawImage(o.scene ? accorde(im.dague, true, 0.5) : im.dague, 0, 0); c.restore();
+    main(nu, gauche, main2, poing2);
+  }
+  if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainDe, f ? feu : '#dfe8ff');
   // épée, puis la main par-dessus
   c.save();
-  c.translate(MAIN[0], MAIN[1]);
-  c.rotate(o.assis ? -0.62 : -angle(o.combo ?? 0, k) + Math.sin(t * 2.4) * 0.008);
+  c.translate(prise ? prise.x : MAIN[0], prise ? prise.y : MAIN[1]);
+  if (prise) { c.rotate(prise.axe); c.scale(prise.long, 1); c.rotate(-prise.repos); } else c.rotate(o.assis ? -0.62 : Math.sin(t * 2.4) * 0.008);
   c.scale(o.assis ? lame * 0.8 : lame, o.assis ? lame * 0.8 : lame);
   c.translate(-MAIN[0], -MAIN[1]);
   c.drawImage(epee, 0, 0);
   if (f) lueurs.forEach(([x, y, l], i) => halo(c, x, y, l, feu, i ? f * (0.35 + 0.2 * Math.sin(t * 2.3 + 1) + frappe * 0.4) : f * (0.55 + 0.25 * Math.sin(t * 3.1))));
   c.restore();
   if (o.assis) { // tout l'avant-bras passe devant les jambes
-    c.save(); c.beginPath(); for (const [px, py] of avant) c.lineTo(px, py); c.clip();
-    c.drawImage(corps, 0, 0);
+    c.save(); c.beginPath(); c.rect(0, 425, 706, 300); c.clip();
+    c.drawImage(im.membre, 0, 0);
     c.restore();
-  } else { // la main seule, à son contour
-    c.save(); c.beginPath(); for (const [px, py] of poing) c.lineTo(px, py); c.clip();
-    c.drawImage(corps, 0, 0);
-    c.restore();
-  }
-
-  if (second) { // avant-bras autour du coude, dague autour de la main, puis le poing par-dessus ; assis, la dague est rangée
-    const bras = o.scene ? accorde(im.bras, true) : im.bras;
-    const [a, b, d, e] = COUPS2[(o.combo ?? 0) % COUPS2.length];
-    const { coude, main, poing: poing2 } = second;
-    c.save();
-    c.translate(coude[0], coude[1]); c.rotate(o.assis ? 0.06 : mouvement(a, b, k) + Math.sin(t * 2.4 + 0.6) * 0.012); c.translate(-coude[0], -coude[1]);
-    c.drawImage(bras, 0, 0);
-    if (!o.assis) {
-      c.save(); c.translate(main[0], main[1]); c.rotate(mouvement(d, e, k)); c.translate(-main[0], -main[1]);
-      c.drawImage(o.scene ? accorde(im.dague, true, 0.5) : im.dague, 0, 0);
-      c.restore();
-      c.beginPath(); for (const [px, py] of poing2) c.lineTo(px, py); c.clip();
-      c.drawImage(bras, 0, 0);
-    }
-    c.restore();
+  } else {
+    if (deux && !im.dague) main(o.scene ? accorde(im.loin, true) : im.loin, gauche, main2, poing2);
+    main(nu, prise, MAIN, poing);
   }
 
   // regard
   const y = f * (0.6 + 0.2 * Math.sin(t * 1.9) + frappe * 0.5 + (o.lueur ?? 0));
-  if (f > 0.3) yeux.forEach(([x, z, l], i) => halo(c, x, z, l, feu, i ? y * 0.8 : y, l * 0.54));
+  if (f > 0.3) yeux.forEach(([x0, z0, l], i) => { const [x, z] = p ? attache(p, n, [x0, z0]) : [x0, z0]; halo(c, x, z, l, feu, i ? y * 0.8 : y, l * 0.54); });
   c.restore();
 
   if (f > 0.5) for (const b of braises) {

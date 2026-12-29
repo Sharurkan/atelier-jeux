@@ -89,19 +89,19 @@ export function derriere(c, e, t, forme) {
 }
 
 /** Devant le corps : veines lumineuses, couronne. */
-export function devant(c, e, t, forme, attaque) {
+export function devant(c, e, t, forme, attaque, calme) {
   if (!forme) return;
   const r = rep(e);
   const F = FORMES_OMBRE[forme];
   const [vx, vy, vr] = r.v;
   const a = c.globalAlpha;
-  c.globalAlpha = a * (0.65 + 0.3 * Math.sin(t * 3.2));
+  c.globalAlpha = a * (calme ? 0.35 : 1) * (0.65 + 0.3 * Math.sin(t * 3.2));
   for (let i = 0; i < 3; i++) {
     const s = i - 1;
     ligne(c, F.p[3], 2.4, vx + s * vr * 0.2, -vy + vr * 0.1, vx + s * vr * 0.65, -vy - vr * (0.35 - i * 0.1), vx + s * vr * 0.5 + 5, -vy - vr * 0.7, vx + s * vr, -vy - vr * 0.95);
   }
   c.globalAlpha = a;
-  halo(c, vx, -vy, vr * 1.3, F.aura, 0.5 + 0.2 * Math.sin(t * 3.2));
+  halo(c, vx, -vy, vr * 1.3, F.aura, (0.5 + 0.2 * Math.sin(t * 3.2)) * (calme ? 0.25 : 1));
   if (forme % 3 < 2) return;
   const [x, y, l, inc] = (attaque && r.tA) || r.t;
   c.save();
@@ -115,6 +115,6 @@ export function devant(c, e, t, forme, attaque) {
   c.fillStyle = '#b58a12'; c.fill();
   dur(c, [0, -h * 0.72, l * 0.2, -h * 0.4, 0, -h * 0.1, -l * 0.2, -h * 0.4]);
   c.fillStyle = '#ff3b4e'; c.fill();
-  halo(c, 0, -h * 0.4, l * 1.1, '#ffe88a', 0.5);
+  halo(c, 0, -h * 0.4, l * 1.1, '#ffe88a', calme ? 0.15 : 0.5);
   c.restore();
 }

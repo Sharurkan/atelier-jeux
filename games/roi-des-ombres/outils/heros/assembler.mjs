@@ -10,6 +10,8 @@ const GLACE = { tissu: [[38, 92, 176], [120, 186, 238], [246, 253, 255]], vif: [
 const drape = (haut, dec, sc = 1) => (x, y) => { x = 420 + (x - 420) / sc; y = 992 + (y - 992) / sc; const k = (y - haut) / (992 - haut); return [x - dec * (1 - Math.max(0, Math.min(1, k))), 400 + k * 592]; };
 const ech = (m, s) => [m[0] * s, m[1] * s, m[2] * s, m[3] * s, 420 + (m[4] - 420) * s, 992 + (m[5] - 992) * s];
 const BRAS_LOIN = 'M286 436 L322 436 L316 540 L315 616 L255 616 L255 540 L266 480Z', JAMBES = 'M322 474 L560 474 L580 1022 L190 1022 L190 640 L318 636Z';
+export const MANCHE_PRES = 'M507 238 L490 270 L481 315 L484 360 L478 400 L473 424 L486 420 L545 446 L570 400 L556 330 L542 270 L530 234Z', COTE = 'M560 226 L534 246 L514 268 L494 281 L484 315 L487 360 L481 400 L474 428 L480 470 L620 470 L620 276Z';
+const MANCHE = 'M300 236 L334 250 L336 330 L320 410 L314 452 L280 452 L282 380 L290 330 L298 280Z';
 const LAME_LOIN = tourne(-11.8, .625, [433, 587], [279, 609]);
 // Le trait d'encre du dessin d'origine, autour d'une pièce posée sur le sweat
 const encre = async (p) => { const o = Buffer.from(p); for (let y = 2; y < H - 2; y++) for (let x = 2; x < L - 2; x++) { const i = (y * L + x) * 4 + 3; let m = 0; for (let v = -2; v < 3; v++) for (let u = -2; u < 3; u++) if (u * u + v * v < 5) m = Math.max(m, p[i + (v * L + u) * 4]); if (m > p[i]) { const a = p[i] / 255; o[i - 3] = p[i - 3] * a + 20 * (1 - a); o[i - 2] = p[i - 2] * a + 15 * (1 - a); o[i - 1] = p[i - 1] * a + 22 * (1 - a); o[i] = m; } } return o; };
@@ -48,23 +50,31 @@ const [[sx, sy], [bx, by], [mx, my]] = [de([362, 156]), de([252, 402]), de([318,
   const z = vide();
   if (n === 5) await pose(z, await pc('cape', [1, 0, 0, 1, 14, 34]), 0);
   await efface(base, S(JAMBES)); const bras = await garde(base, S(BRAS_LOIN));
-  if (n === 4) await efface(base, S('M436 440 L462 414 L486 420 L545 446 L540 540 L430 540Z'));
+  const manche = await garde(base, S(MANCHE_PRES)); // le bras droit : celui de l'épée
+  await efface(base, S('M436 440 L462 414 L486 420 L545 446 L540 540 L430 540Z'));
   if (n === 3) { // les jambes du Roi sous un manteau plus court
     await pose(z, await piece(roi, 'M296 640 L372 640 L352 850 L344 905 L350 930 L350 967 L225 972 L245 943 L275 933 L294 903 L304 860Z', null, .7, drape(446, 38, s)), 0);
     await pose(z, await piece(roi, 'greve', null, .7, drape(446, 38, s)));
   }
-  await pose(z, base, 0);
-  if (n === 5) await pose(z, await garde(await pc('torse', [1.05, 0, 0, 1.12, 4, 6]), S('M368 236 L414 236 L414 280 L419 372 L390 448 L398 490 L320 490 L330 424 L344 362 L346 280Z'), 1), .3);
-  await pose(z, await piece(roi, n === 3 ? 'court' : 'bas', null, .7, drape(446, 38, s)), .6, 0, 5, 7);
-  await pose(z, bras, .45, 5, 4, 6);
-  await pose(z, await pc('brassard', tourne(14, .7, [497, 440], [297, 494], -1)), .5, 2, 5, 4);
-  if (n === 4) await pose(z, await garde(await pc('sangle', tourne(26, 1.45, [394, 456], [370, 335])), S('M338 240 L414 236 L414 280 L419 372 L390 448 L330 460 L344 362 L346 280Z'), 1), .4);
-  if (n !== 4) await pose(z, await pc('brassard', tourne(35, .78, [497, 440], [478, 470])), .5, 2, 5, 5);
-  if (n !== 4) await pose(z, await pc('epaule', tourne(4, n === 3 ? .92 : 1.02, [465, 235], [500, 262])), .5, -2, 7, 7);
-  if (n === 3) { // la fourrure passe par-dessus l'épaulière
-    await pose(z, await garde(base, S('M300 150 L470 150 L505 200 L500 240 L440 330 L395 340 L300 330Z')), .35, 0, 5, 5);
-  }
-  await ecrit(z, 'corps');
+  const brassard = await pc('brassard', tourne(14, .7, [497, 440], [297, 494], -1));
+  const habille = async (z, avec) => { // avec : le bras de l'épée est dessiné. Sans lui, c'est le corps qu'anime articule.js
+    if (avec) await pose(z, base, 0); else { await pose(z, await efface(await efface(Buffer.from(base), S('M240 440 L306 440 L318 460 L330 640 L240 640Z')), S(COTE)), 0); await pose(z, await P.peint(`<path d="${S('M534 246 L514 268 L494 281 L484 315 L487 360 L481 400 L474 428')}" fill="none" stroke="#100e1a" stroke-width="3.4" stroke-linejoin="round"/>`), 0); }
+    if (n === 5) await pose(z, await garde(await pc('torse', [1.05, 0, 0, 1.12, 4, 6]), S('M368 236 L414 236 L414 280 L419 372 L390 448 L398 490 L320 490 L330 424 L344 362 L346 280Z'), 1), .3);
+    await pose(z, await piece(roi, n === 3 ? 'court' : 'bas', null, .7, drape(446, 38, s)), .6, 0, 5, 7);
+    if (avec) { await pose(z, bras, .45, 5, 4, 6); await pose(z, brassard, .5, 2, 5, 4); }
+    if (n === 4) await pose(z, await garde(await pc('sangle', tourne(26, 1.45, [394, 456], [370, 335])), S('M338 240 L414 236 L414 280 L419 372 L390 448 L330 460 L344 362 L346 280Z'), 1), .4);
+    if (n !== 4) { await pose(z, await pc('epaule', tourne(4, n === 3 ? .92 : 1.02, [465, 235], [500, 262])), .5, -2, 7, 7); }
+    if (n === 3) await pose(z, await garde(base, S('M300 150 L470 150 L505 200 L500 240 L440 330 L395 340 L300 330Z')), .35, 0, 5, 5); // la fourrure passe par-dessus l'épaulière
+    return z;
+  };
+  await ecrit(await habille(Buffer.from(z), false), 'tronc');
+  const loin = await garde(base, S(n === 3 ? 'M298 312 L334 312 L334 340 L320 410 L314 452 L280 452 L282 380 L290 330Z' : MANCHE)); await pose(loin, bras, 0); await pose(loin, brassard, .4, 2, 5, 4); await ecrit(loin, 'loin');
+  // le bras droit : la manche du corps, puis l'avant-bras et le poing du Roi
+  const mb = ech(tourne(-4, .88, [505, 388], [514, 432]), s), va = ([x, y]) => [mb[0] * x + mb[2] * y + mb[4], mb[1] * x + mb[3] * y + mb[5]].map(Math.round);
+  const avantBras = await piece(roi, P.FORMES.brassard.replace('L470 499 L492 500 L506 519', 'L470 499 L452 520 L450 536 L462 548 L468 566 L482 578 L500 566 L514 552 L520 530 L516 514'), mb);
+  await pose(manche, avantBras, .4, 0, 4, 5); await ecrit(manche, 'membre');
+  await habille(z, true); await pose(z, avantBras, .45, 2, 5, 5); await ecrit(z, 'corps');
+  const prise = va([486, 548]); console.log(n, 'bras droit :', JSON.stringify({ main: prise, coude: va([505, 388]), poing: [[468, 500], [450, 520], [450, 538], [464, 552], [470, 570], [484, 580], [502, 566], [516, 552], [522, 530], [514, 508]].map(va) }));
   const arme = await P.charge(`tenues/${n}-epee.webp`); await efface(arme, S(n === 5 ? 'M0 480 L262 556 L286 590 L306 640 L306 1022 L0 1022Z' : 'M0 560 L240 560 L262 604 L290 640 L300 1022 L0 1022Z'), .5);
   const e = vide();
   if (n !== 4) { const q = tourne(-11.8, 1, [0, 0], [0, 0]), u = [-.737, .676], a = n === 3 ? .6 : .66, b = n === 3 ? .5 : .4; // longue lame fine : écrasée en largeur, pas en longueur
@@ -72,9 +82,6 @@ const [[sx, sy], [bx, by], [mx, my]] = [de([362, 156]), de([252, 402]), de([318,
     if (n === 5) await pose(e, arme, 0); await pose(e, await pc(n === 5 ? 'M0 480 H500 V1022 H0Z' : 'M0 580 L396 580 L452 640 L430 700 L200 1022 L0 1022Z', [...r, 279 - r[0] * 433 - r[2] * 587, 607 - r[1] * 433 - r[3] * 587], lame), 0); if (n === 3) await pose(e, arme, 0); }
   if (n === 4) { const D = 'M362 598 L396 588 L424 640 L408 680 L300 790 L205 862 L258 742Z';
     await pose(e, await pc(D, tourne(-11.8, .66, [410, 622], [276, 612]), lame), 0); await pose(e, arme, 0);
-    const b2 = vide(), d2 = vide(), mb = ech(tourne(-4, .88, [505, 388], [514, 432]), s), va = ([x, y]) => [mb[0] * x + mb[2] * y + mb[4], mb[1] * x + mb[3] * y + mb[5]].map(Math.round);
-    await pose(b2, await piece(roi, P.FORMES.brassard.replace('L470 499 L492 500 L506 519', 'L470 499 L452 520 L450 536 L462 548 L468 566 L482 578 L500 566 L514 552 L520 530 L516 514'), mb), 0);
-    const main = va([486, 548]); await pose(d2, await piece(lame, D, tourne(-66, .6 * s, [410, 622], [main[0], main[1] + 8])), 0);
-    await ecrit(b2, 'bras'); await ecrit(d2, 'dague'); console.log('second :', JSON.stringify({ coude: va([505, 388]), main, poing: [[468, 500], [450, 520], [450, 538], [464, 552], [470, 570], [484, 580], [502, 566], [516, 552], [522, 530], [514, 508]].map(va) })); }
-  await ecrit(e, 'epee');
+    await ecrit(e, 'dague'); } // la même lame dans la main gauche
+  const [gx, gy] = T.pose(290, 591); await ecrit(await piece(e, TOUT, [1, 0, 0, 1, prise[0] - gx, prise[1] - gy]), 'epee');
 }
