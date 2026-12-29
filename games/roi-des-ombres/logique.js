@@ -64,7 +64,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -85,6 +85,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   if (sauve && sauve.voyage === undefined) S.voyage = Math.max(S.meilleur, S.portail); // ces mondes-là ont déjà été découverts
   if (sauve && sauve.joue === undefined) S.depuis = horloge(); // ancienne partie : le temps d'avant n'a pas été compté
   S.neufs = Array.isArray(S.neufs) ? S.neufs.filter((x) => typeof x === 'string') : [];
+  S.favoris = Array.isArray(S.favoris) ? S.favoris.filter((id) => ESP[id]) : [];
   S.journal = Array.isArray(S.journal) ? S.journal.filter((l) => l && typeof l.s === 'string' && typeof l.k === 'string') : [];
   S.meilleur = Math.max(S.meilleur, S.record);
   S.talents = { ...S.talents };
@@ -614,7 +615,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       if (R.piege && R.piege.cible >= 0) R.piege = null; // l'équipe change : la cible n'est plus la même
       if (i >= 0) S.equipe.splice(i, 1);
       else {
-        if (S.equipe.length >= M.places()) S.equipe.shift();
+        if (S.equipe.length >= M.places()) S.equipe.splice(Math.max(0, S.equipe.findIndex((x) => !S.favoris.includes(x))), 1); // une favorite ne cède sa place qu'en dernier
         S.equipe.push(id);
       }
       emet('equipe', id);
@@ -642,8 +643,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         S.ombres[a.id] = { niv: 1, xp: 0, ...(a.corrompu && { corrompue: true }) };
         if (S.equipe.length < M.places()) S.equipe.push(a.id);
         else {
-          const faible = S.equipe.reduce((x, y) => (M.dpsOmbre(y) < M.dpsOmbre(x) ? y : x));
-          if (M.dpsOmbre(a.id) > M.dpsOmbre(faible)) S.equipe[S.equipe.indexOf(faible)] = a.id;
+          const faible = S.equipe.filter((x) => !S.favoris.includes(x)).reduce((x, y) => (x && M.dpsOmbre(y) >= M.dpsOmbre(x) ? x : y), null);
+          if (faible && M.dpsOmbre(a.id) > M.dpsOmbre(faible)) S.equipe[S.equipe.indexOf(faible)] = a.id;
         }
         emet('leve', { id: a.id, corrompu: a.corrompu });
         finChoix();
@@ -718,6 +719,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       emet('equipe', i);
     },
     /** Sort les ombres les plus utiles ici : les dégâts d'abord, mais sans oublier la vie. Rend { pareil, gain de dégâts }. */
+    favorite(id) { if (!S.ombres[id]) return; const i = S.favoris.indexOf(id); if (i >= 0) S.favoris.splice(i, 1); else S.favoris.push(id); },
     /** essai : dit seulement ce qu'on y gagnerait, sans toucher à l'équipe. */
     meilleure(essai = false) {
       const libres = Object.keys(S.ombres).filter((id) => ESP[id]?.don && !M.enMission(id));
@@ -727,7 +729,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       const total = (ids) => degats(ids) * M.vieMax() ** 0.4;
       const base = total(avant);
       const n = Math.min(M.places(), libres.length);
-      let choix = [];
+      const favoris = S.favoris.filter((id) => libres.includes(id)).slice(0, n); // toujours gardées
+      const tient = (ids) => favoris.every((id) => ids.includes(id));
+      let choix = [...favoris];
       while (choix.length < n) {
         let mieux = null; let v = -1;
         for (const id of libres) if (!choix.includes(id)) { const x = total([...choix, id]); if (x > v) { v = x; mieux = id; } }
@@ -740,12 +744,12 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         const essais = [];
         for (let i = 0; i < n; i++) for (const id of libres) essais.push(choix.map((x, k) => (k === i ? id : x)));
         for (const d of DUOS) if (n > 1 && d.ids.every((id) => libres.includes(id))) essais.push([...d.ids, ...choix.filter((id) => !d.ids.includes(id))].slice(0, n));
-        for (const e of essais) { if (new Set(e).size < n) continue; const x = total(e); if (x > v * 1.0001) { v = x; choix = e; change = true; } }
+        for (const e of essais) { if (new Set(e).size < n || !tient(e)) continue; const x = total(e); if (x > v * 1.0001) { v = x; choix = e; change = true; } }
         if (!change) break;
       }
       choix.sort((a, z) => M.dpsOmbre(z) - M.dpsOmbre(a));
       v = total(choix);
-      if (v <= base * 1.0001 && avant.length >= n) { S.equipe = avant; return { pareil: true, gain: 0 }; }
+      if (v <= base * 1.0001 && avant.length >= n && tient(avant)) { S.equipe = avant; return { pareil: true, gain: 0 }; }
       const gain = degats(choix) / degats(avant) - 1;
       if (essai) { S.equipe = avant; return { pareil: false, gain: v / base - 1 }; }
       S.equipe = choix;

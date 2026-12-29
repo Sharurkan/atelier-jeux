@@ -229,3 +229,12 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - `barres.js` : une barre par gardien (mâchoire, toile, glace, lame, cornes, ailes). Le cadre est une image gardée, seul le remplissage bouge.
 - Rideau (`dessineRideau`, 2,3 s) : remplace la fuite quand au moins une ombre est sortie. Le repli dure toujours 1,8 s, le rideau s'ouvre pendant la marche.
 - Tests : `?montre=boss`, `?montre=tombe`, `.snaps/passe/barres.mjs`.
+
+## Fenêtres du Système, spectacle, favorite, glissement (29/12/2026)
+
+- `systeme(texte, sous, coul, d)` : ce que le jeu offre (niveau, place, quêtes, Éveil, siège, guilde). Les fenêtres attendent leur tour (8 au plus) et ne couvrent jamais une annonce de combat ; deux niveaux en attente n'en font qu'un. `annonce()` reste pour le combat (portail, gardien, piège).
+- Mode spectacle (œil à gauche sous « Mes stats », jamais près de la roue : on la touche souvent à côté ; ou tiroir « une main ») : `dessineSpectacle`, plans dans `PLANS`. Il s'arrête tout seul pour un choix, puis reprend.
+- Favorites (`S.favoris`, cœur sur la carte d'une ombre) : « Meilleure » les garde, et elles cèdent leur place en dernier.
+- Panneau du bas : un bouton agit quand le doigt se lève, pour laisser glisser d'un onglet à l'autre. Tenir « Améliorer » répète toujours.
+- Tests : `?montre=systeme`, `?montre=spectacle`.
+- Logo de l'app : le roi en gros plan (choisi par Bryan parmi six, 29/12/2026). `outils/icone/icone.mjs` refait toutes les tailles.

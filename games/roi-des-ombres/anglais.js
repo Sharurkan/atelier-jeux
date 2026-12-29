@@ -138,6 +138,7 @@ Une ombre|A shadow
 Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.|A shadow earns XP in battle and changes its look at levels 10 and 25.
 Finis les trois pour gagner le coffre. Le septième est doré : tout y est doublé.|Finish all three to earn the chest. The seventh is golden: everything is doubled.
 Glisse ton doigt sur la carte pour la faire pencher.|Slide your finger over the card to tilt it.
+Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.|Slide your finger on the card to tilt it. The heart makes it a favorite: “Best” always keeps it.
 Ton héros|Your hero
 Regarde tes tenues en grand, et porte celle que tu veux.|See your outfits up close, and wear the one you like.
 Chaque tenue donne son bonus seulement quand tu la portes.|Each outfit gives its bonus only while you wear it.
@@ -282,6 +283,12 @@ Ombre → Élite|Shadow → Elite
 Tes ombres te ramènent|Your shadows carry you back
 Prendre la meilleure équipe|Use the best team
 Une équipe plus forte t’attend|A stronger team is waiting
+
+SYSTÈME|SYSTEM
+Quêtes du jour|Daily quests
+Favorite|Favorite
+Spectacle|Show mode
+Touche pour revenir|Tap to return
 
 DUEL|DUEL
 Parfait !|Perfect!

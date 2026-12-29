@@ -20,7 +20,7 @@ decors/*.webp : créés pour ce jeu, sculptés et peints en code (outils/decors/
 
 palais/*.webp (les autres) : créés pour ce jeu, sculptés et dessinés en code (outils/palais/). Aucun modèle ni image externe.
 
-Icône de l'app (public/icons/roi-*.png) : dessinée en code pour ce jeu (outils/icone/). Aucune image externe.
+Icône de l'app (public/icons/roi-*.png) : le visage du roi, tiré de roi-corps.webp (voir plus haut), sur un fond dessiné en code (outils/icone/).
 
 guilde/*.webp : portraits originaux générés par IA le 29/12/2026 avec Qwen-Image (modèle sous licence Apache 2.0),
   page https://huggingface.co/spaces/mcp-tools/Qwen-Image-Fast

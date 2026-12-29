@@ -7,7 +7,7 @@ export const AIDES = {
   achats: ['Achats automatiques', 'Le jeu achète pour toi ce que tu coches, la moins chère d’abord.', 'Tu peux mettre une part de ton or de côté pour le marchand.'],
   carte: ['Carte des mondes', 'Chaque monde a cinq portails, et un gardien au cinquième.', 'Après le sixième monde, le voyage recommence avec des monstres plus forts.'],
   album: ['Album des ombres', 'Une carte par ombre capturée. Touche une carte pour la voir en grand.', 'Les cases vides disent dans quels portails chercher.'],
-  fiche: ['Une ombre', 'Glisse ton doigt sur la carte pour la faire pencher.', 'Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.'],
+  fiche: ['Une ombre', 'Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.', 'Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.'],
   heros: ['Ton héros', 'Regarde tes tenues en grand, et porte celle que tu veux.', 'Chaque tenue donne son bonus seulement quand tu la portes.'],
   journal: ['Le journal', 'Tout ce qui s’est passé, le plus récent en haut, même quand le jeu tournait seul.', 'Il garde les soixante dernières lignes.'],
   chasseur: ['Ta carte de chasseur', 'Ton rang, ton parcours et ton titre.', 'Les titres se gagnent en duel, à la Tour, au donjon… « Changer de titre » passe au suivant.'],
