@@ -184,6 +184,52 @@ Autant que @ de tes combats|As much as @ of your fights
 @ niv. # → #, et # autre|@ lv. # → #, and # more
 @ niv. # → #|@ lv. # → #
 Voir la fresque|See the mural
+Mur d’armes|Weapon wall
+Tes seize armes. Un creux dans la pierre attend celle qu’il te manque.|Your sixteen weapons. A hollow in the stone waits for each one you’re missing.
+Touche une arme pour voir sa force et sa Technique, puis porte-la si tu veux.|Tap a weapon to see its power and its Skill, then wear it if you like.
+Toutes tes armes sont là !|All your weapons are here!
+Les creux attendent encore leur arme|The hollows still wait for their weapon
+Portée|Worn
+C’est celle que tu portes|This is the one you wear
+Comparer|Compare
+Deux ombres face à face. Le vert montre la meilleure des deux.|Two shadows face to face. Green shows the better of the two.
+Si l’une est sortie et l’autre au repos, tu peux les échanger d’un doigt.|If one is out and the other resting, you can swap them with one tap.
+Au repos|Resting
+Sortir @ à la place|Bring out @ instead
+# expéditions rentrées : touche ici|# expeditions back: tap here
+Expédition rentrée : touche ici|Expedition back: tap here
+# équipes rentrées|# teams are back
+TOUT EST RÉCUPÉRÉ, ELLES REPARTENT|ALL COLLECTED, THEY SET OFF AGAIN
+Chercher dans l’aide|Search the help
+Un mot : essence, éveil, or…|A word: essence, gold…
+Mot à chercher|Word to search
+Rien trouvé. Essaie un autre mot, ou touche un sujet :|Nothing found. Try another word, or tap a topic:
+Ou touche un sujet :|Or tap a topic:
+Absorber une âme donne de l’essence, et chaque essence rend ton attaque plus forte pour toujours.|Absorbing a soul gives essence, and each essence makes your attack stronger forever.
+Un gardien vaincu laisse son âme. Garde-la pour lever son ombre, ou absorbe-la pour gagner de l’essence.|A beaten guardian leaves its soul. Keep it to raise its shadow, or absorb it for essence.
+La jauge se remplit au combat. Quand elle est pleine, touche le bouton : un énorme coup, avec un nom différent pour chaque arme.|The gauge fills as you fight. When it’s full, tap the button: a huge blow, with a different name for each weapon.
+Forge et étoiles|Forging and stars
+La forge s’achète avec de l’or. Une étoile se gagne en trouvant une arme que tu as déjà.|Forging costs gold. You earn a star by finding a weapon you already own.
+Éléments|Elements
+« Craint » en haut de l’écran dit quel élément fait plus de dégâts dans ce monde. Sors une ombre de cet élément.|“Weak to” at the top tells which element deals more damage in this world. Bring out a shadow of that element.
+Évolutions|Evolutions
+Une ombre change d’allure aux niveaux 10 et 25. Elle devient bien plus forte à chaque fois.|A shadow changes its look at levels 10 and 25. It gets much stronger each time.
+Une ombre en double|A duplicate shadow
+Reprendre une âme que tu as déjà nourrit ton ombre : elle gagne beaucoup d’XP.|Taking a soul you already have feeds your shadow: it gains a lot of XP.
+Une âme rouge, plus rare. L’ombre qui en sort frappe plus fort que la normale.|A red, rarer soul. Its shadow hits harder than a normal one.
+Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne la rangent jamais.|The heart on a shadow’s card. “Best” and automatic mode never put it away.
+Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.|Open a shadow’s card, then “Compare”. Green shows the better one.
+Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.|The sanctuary gives it: all your shadows hit 25% harder. It only runs down while you play.
+Portail trop dur|Gate too hard
+Rien n’est perdu quand tu tombes. Améliore Force et Vitalité, sors ta meilleure équipe, ou envoie des ombres en expédition.|Nothing is lost when you fall. Upgrade Strength and Vitality, bring out your best team, or send shadows on expeditions.
+Gagner de l’or|Earning gold
+Chaque monstre en donne, même jeu fermé. La mine d’or et les ombres avec un bonus d’or en rapportent plus.|Every monster gives some, even with the game closed. The gold mine and shadows with a gold bonus bring in more.
+Jeu fermé|Game closed
+Tes ombres continuent sans toi. Au retour, un bilan montre ce qu’elles ont gagné.|Your shadows carry on without you. When you return, a summary shows what they earned.
+Changer de téléphone|Changing phones
+Réglages, puis Sauvegarde : copie le code ici et colle-le sur l’autre appareil.|Settings, then Save: copy the code here and paste it on the other device.
+Batterie et chaleur|Battery and heat
+Réglages, puis Affichage et confort : l’économie de batterie assombrit l’écran, « Moins d’effets » allège l’image.|Settings, then Display and comfort: battery saver dims the screen, “Fewer effects” lightens the picture.
 La fresque|The mural
 Ton armée est au complet !|Your army is complete!
 Chaque ombre levée s’allume à sa place|Each shadow you raise lights up in its place

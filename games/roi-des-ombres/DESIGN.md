@@ -254,3 +254,43 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - `tableaux.js` : nom de la Technique (un par arme, 1 s, ne rallonge pas le coup), bords du monde (poussent du 1er au 5e portail du monde, image gardée), fresque (dans l'album, repeinte seulement quand l'armée change).
 - « Mes stats » : toucher une stat ouvre ses sources, la plus forte en premier, avec où l'améliorer. Armes : tri par rang, force ou étoiles.
 - Tests : `?montre=fresque`, `?benie=42`, `.snaps/passe/tech.mjs`.
+
+## Rang qui monte, mur d'armes, alerte de retour, comparer, chercher dans l'aide (30/12/2026)
+
+- `vitrines.js` : emblème de rang (1,5 s, le combat continue ; attend la fin du bandeau et de l'écran de tenue, `majRang`), mur d'armes (onglet Armes ; image gardée, repeinte à chaque arme trouvée), comparaison de deux ombres (carte d'une ombre ; « Sortir X à la place » si l'une est sortie et l'autre au repos).
+- Alerte de retour : bandeau dans le combat, prioritaire sur « place libre » ; ne renvoie que les expéditions rentrées (`toutEnvoyer(true)`).
+- `guide.js` : recherche dans l'aide en vraie page (clavier du téléphone). Cherche dans `AIDES` et `LEXIQUE`, sans accents ni pluriels. Ouverte depuis Réglages et chaque « ? ».
+- Tests : `?montre=mur`, `?rangde=1`, `?rentree=2`, `.snaps/passe/rang.mjs`, `.snaps/passe/guide.mjs`.
+
+## Où se trouve quoi (30/12/2026)
+
+`main.js` (3 430 lignes) est découpé, sans rien changer au jeu : 88 captures identiques au pixel près. `TUNING` est maintenant en haut de `etat.js`.
+
+| Fichier | Rôle |
+|---|---|
+| `main.js` | lancement, état lu par les tests |
+| `etat.js` | `TUNING`, couleurs, partie (`S`, `R`, `M`, `A`), `anim`, `game` |
+| `effets.js` | réactions aux annonces de la partie (`EMET`), fenêtres du Système |
+| `action.js` | `update()` : attaques, portails, entrées, morts |
+| `commandes.js` | doigt, clavier, glissements, mise en veille |
+| `boutons.js` | liste des boutons de chaque écran |
+| `panneau.js` | dessin du bas et de tous les boutons |
+| `scene.js`, `bandeau.js` | dessin du combat, haut de l'écran et annonces |
+| `image.js` | quel écran se dessine, passage de l'un à l'autre |
+| `navigation.js` | menu, expéditions, tris, « Tout récupérer » |
+| `suivi.js`, `comparaisons.js` | places libres, dégâts et or par seconde, avant / après, meilleure équipe |
+| `reglages.js` | pages de réglages, automatique, marque « Nouveau » |
+| `ecrans.js`, `ecrans-lieux.js`, `eveil.js`, `accueil.js` | les écrans |
+| `mise-en-scene.js` | rideau d'ombre, mode spectacle |
+| `outils.js` | textes, cadres, jauges, images gardées |
+| `lieux.js` | crée les écrans qui ont leur fichier (duel, palais, siège, cartes…) |
+| `raccourcis.js` | paramètres de test |
+| `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
+
+Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importent en rond), sauf dans `main.js`, chargé en dernier. Vérifier un rangement : `.snaps/passe/ref.mjs <dossier>` avant et après, puis `.snaps/passe/ecart.mjs`.
+
+## Tailles d'écran (30/12/2026)
+
+- Le jeu garde sa toile 540×960, agrandie pour tenir en entier. Sur un téléphone allongé (19:9 et plus), 60 % du vide va au-dessus, où `marges.js` prolonge le ciel du monde dans une toile à part (repeinte seulement au changement de lieu) ; le jeu descend vers le pouce.
+- Téléphone couché : un mot à côté du jeu propose de le tourner (`style.css`).
+- Vérifier : `.snaps/passe/tailles.mjs <dossier> <sortie> [largeur]` (320×568, 360×740, 393×852, 412×915, 430×932, 280×653, tablette, téléphone couché). Tailles simulées, pas encore essayé sur un vrai appareil.

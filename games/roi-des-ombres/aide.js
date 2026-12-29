@@ -6,6 +6,8 @@ export const AIDES = {
   ames: ['Automatique', 'Choisis ce que devient chaque âme gagnée : demander, garder ou absorber.', 'Pratique quand tu laisses le jeu tourner.'],
   achats: ['Achats automatiques', 'Le jeu achète pour toi ce que tu coches, la moins chère d’abord.', 'Tu peux mettre une part de ton or de côté pour le marchand.'],
   carte: ['Carte des mondes', 'Chaque monde a cinq portails, et un gardien au cinquième.', 'Après le sixième monde, le voyage recommence avec des monstres plus forts.'],
+  mur: ['Mur d’armes', 'Tes seize armes. Un creux dans la pierre attend celle qu’il te manque.', 'Touche une arme pour voir sa force et sa Technique, puis porte-la si tu veux.'],
+  comparer: ['Comparer', 'Deux ombres face à face. Le vert montre la meilleure des deux.', 'Si l’une est sortie et l’autre au repos, tu peux les échanger d’un doigt.'],
   album: ['Album des ombres', 'Une carte par ombre capturée. Touche une carte pour la voir en grand.', 'Les cases vides disent dans quels portails chercher.'],
   fiche: ['Une ombre', 'Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.', 'Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.'],
   heros: ['Ton héros', 'Regarde tes tenues en grand, et porte celle que tu veux.', 'Chaque tenue donne son bonus seulement quand tu la portes.'],

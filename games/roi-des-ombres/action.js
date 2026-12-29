@@ -1,0 +1,299 @@
+// La logique de chaque pas : attaques, portails, entrées, morts. update() est ici.
+import { tone, juice, fx2d, sfx, clamp, damp, input } from '@kit/index.js';
+import { ESP } from './donnees.js';
+import { typeDe, PIED } from './combat.js';
+import { effaceMarques, portail, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
+import { decor, dessineDecor, SOL } from './decor.js';
+import { assise, taille, HEROS } from './boss.js';
+import { dessineMonstre } from './monstres.js';
+import { halo } from './trait.js';
+import { parole } from './paroles.js';
+import { DUREE_EVOLUTION, DUREE_VOYAGE } from './recits.js';
+import { DUREE_NOM } from './tableaux.js';
+import { R, anim, S, TUNING, PAL, M, LOOK, ctx, W, cam, ex, chiffres, solX, game, A, partie, sauver, OR_INFINI, tranches } from './etat.js';
+import { annonce, EMET, majSysteme, majRang } from './effets.js';
+import { ouvreEcran } from './navigation.js';
+import { majCompteur } from './suivi.js';
+import { listeBoutons, ombreVue } from './boutons.js';
+import { commandes } from './commandes.js';
+import { echelle, txtBord, txt } from './outils.js';
+import { tour, look } from './scene.js';
+import { RIDEAU } from './ecrans.js';
+import { majSpectacle } from './mise-en-scene.js';
+import { arene, bataille, recits, cartes, salle_, descente, hall } from './lieux.js';
+import { commencer, salue } from './accueil.js';
+
+// ---------- Logique ----------
+export const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
+/** L'élan part juste avant le coup que la logique va donner : l'image touche quand les dégâts tombent. */
+export function avance(u, retour, reste, elan, pret) {
+  if (retour >= 0) return retour;
+  if (pret && reste < elan) return -Math.max(0, reste) / elan;
+  return u !== null && u < 0 && u > -0.6 ? 0.45 : null; // cible perdue en plein élan : on revient
+}
+function majAttaques(dt) {
+  const combat = R.phase === 'combat' && !!R.ennemi;
+  for (let i = 0; i < anim.ombres.length; i++) {
+    const e = ESP[S.equipe[i]];
+    if (!e) { anim.ombres[i] = -1; anim.uo[i] = null; continue; }
+    if (anim.ombres[i] >= 0) { anim.ombres[i] += dt / Math.min(0.55, 0.52 / e.vit); if (anim.ombres[i] >= 1) anim.ombres[i] = -1; }
+    const u = avance(anim.uo[i], anim.ombres[i], R.coupsOmbres[i], Math.min(0.42, 0.44 / e.vit), combat && !absente(i) && !(R.piege?.k === 'cocon' && R.piege.cible === i));
+    if (u === 0.45 && anim.ombres[i] < 0) anim.ombres[i] = u;
+    anim.uo[i] = u;
+  }
+  const gros = combat && TUNING.attaques[typeDe(ESP[R.ennemi.id])]; // ces attaques durent plus longtemps qu'un coup de griffe ; les dégâts tombent au même moment
+  if (anim.ennemi >= 0) { anim.ennemi += dt / (gros ? gros.retour : 0.5); if (anim.ennemi >= 1) anim.ennemi = -1; }
+  const avant = anim.ue;
+  anim.ue = combat ? avance(null, anim.ennemi, R.attE, gros ? gros.elan : 0.45, true) : null;
+  if (gros && avant !== null && avant < -0.44 && anim.ue >= -0.44) { // l'attaque part
+    const b = R.ennemi.boss ? 1 : 0.6;
+    const [f1, f2, d, g1, g2] = gros.son;
+    tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.2 * b, attack: 0.08 });
+    tone({ type: 'sawtooth', freq: g1, to: g2, dur: d * 0.85, vol: 0.12 * b, attack: 0.05 });
+    juice.shake(0.35 * b);
+  }
+}
+
+/** Le nom d'un chef s'affiche, le sol tremble. */
+export function presente(e) {
+  if (e.boss || e.elite) {
+    annonce(ESP[e.id].nom, e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
+    juice.shake(0.5);
+    tone({ type: 'sawtooth', freq: 90, to: 45, dur: 0.8, vol: 0.28 });
+  }
+}
+
+/** Le monde affiché : celui du portail qu'on quitte, jusqu'au milieu de la traversée. */
+export const mondeVu = () => (anim.vu && S.portail === anim.vu + 1 && !tour() && !R.siege && (R.phase === 'choix' || anim.scene || (anim.passe && anim.passe.t < TUNING.portail / 2)) ? M.monde(anim.vu) : M.monde());
+/** Portail suivant. Si le monde change, on traverse, sans que rien n'attende. */
+export function traverse(p) {
+  anim.apres = 0;
+  if (tour() || R.siege || R.donjon || !anim.vu || p !== anim.vu + 1 || M.monde(anim.vu) === M.monde(p)) { anim.vu = 0; EMET.arrive(p); return; }
+  anim.passe = { t: 0, p, de: anim.vu };
+  tone({ type: 'sine', freq: 140, to: 520, dur: 0.7, vol: 0.16 });
+}
+function majPasse(dt) {
+  const a = anim.passe;
+  const avant = a.t;
+  a.t += dt;
+  const mi = TUNING.portail / 2;
+  if (avant < mi && a.t >= mi) {
+    effaceMarques();
+    juice.flash(M.monde().lueur, 0.45, 0.35);
+    tone({ noise: true, freq: 2600, to: 300, dur: 0.4, vol: 0.16 });
+    EMET.arrive(a.p);
+  }
+  if (a.t >= TUNING.portail || R.siege || tour()) { if (a.t < mi) EMET.arrive(a.p); anim.passe = null; anim.vu = 0; }
+}
+const passeX = () => { const q = anim.passe.t / TUNING.portail; return q < 0.5 ? 480 : 60 - 620 * ((q - 0.5) / 0.5) ** 2; };
+export function dessinePasse() {
+  const q = anim.passe.t / TUNING.portail;
+  const autre = decor(q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de), LOOK);
+  portail(ctx, passeX(), q < 0.5 ? Math.min(1, q / 0.2) : 1 - Math.max(0, (q - 0.8) / 0.2), (q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de)).lueur, anim.t, (c) => {
+    c.translate(W / 2, PIED); c.scale(1 / cam(), 1 / cam()); c.translate(-W / 2, -PIED);
+    dessineDecor(c, autre, anim.defile);
+  });
+}
+/** Pendant la traversée, le groupe s'enfonce dans le portail puis en ressort. Finir par ctx.restore(). */
+export function groupe() {
+  ctx.save();
+  if (!anim.passe) return;
+  const q = anim.passe.t / TUNING.portail;
+  ctx.beginPath();
+  if (q < 0.5) { ctx.rect(-2000, -1000, 2000 + passeX(), 3000); ctx.clip(); ctx.translate(820 * (q / 0.5) ** 2, 0); } else { ctx.rect(passeX(), -1000, 3000, 3000); ctx.clip(); ctx.translate(-420 * (1 - (q - 0.5) / 0.5) ** 2, 0); }
+}
+
+/** « Lève-toi » : la nouvelle ombre sort du sol et s'incline. Les règles attendent, un toucher passe la scène. */
+function majScene(dt) {
+  const a = anim.scene;
+  const avant = a.t;
+  a.t += dt;
+  const passe = (q) => avant < q * TUNING.leveToi && a.t >= q * TUNING.leveToi;
+  if (passe(0.16)) { juice.shake(0.6); tone({ type: 'sawtooth', freq: 52, to: 44, dur: 1.2, vol: 0.26 }); tone({ noise: true, freq: 300, to: 60, dur: 0.8, vol: 0.16 }); }
+  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.2 }); }
+  chiffres.maj(dt);
+  if (a.t >= TUNING.leveToi) { anim.scene = null; if (anim.apres) traverse(anim.apres); }
+}
+export function dessineScene() {
+  const a = anim.scene;
+  const q = a.t / TUNING.leveToi;
+  const fin = clamp((q - 0.88) / 0.12, 0, 1);
+  const coul = a.corrompu ? '#ff3a5a' : '#8a4dff';
+  ctx.globalAlpha = 0.8 * Math.min(1, q / 0.12) * (1 - fin); // tout s'assombrit, sauf eux
+  ctx.fillStyle = '#05020e';
+  ctx.fillRect(-W, -W, W * 3, W * 3);
+  ctx.globalAlpha = 1;
+  const x = ex() - 10;
+  const l = Math.max(70, assise(a.id) * echelle({ id: a.id }) * (ESP[a.id].boss ? 1.5 : 1) * 1.25);
+  flaque(ctx, x, PIED + 4, l * clamp((q - 0.1) / 0.18, 0, 1) * (1 - fin), coul, anim.t);
+  brasOmbre(ctx, x, PIED, l, (q - 0.18) / 0.4, coul, anim.t);
+  const sort = clamp((q - 0.34) / 0.26, 0, 1);
+  if (sort > 0) {
+    const s = 1 - (1 - sort) ** 2;
+    const genou = clamp((q - 0.64) / 0.12, 0, 1) ** 0.7 * (1 - fin);
+    const haut = taille(a.id) * HEROS * 1.1;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-W, -W, W * 3, W + PIED + 6); ctx.clip();
+    ctx.translate(x, PIED + 2 + (1 - s + fin) * haut);
+    ctx.rotate(-0.13 * genou); // il s'incline devant son roi
+    ctx.scale(1, 1 - 0.13 * genou);
+    dessineMonstre(ctx, ESP[a.id], { t: anim.t, a: 0, ombre: true, forme: a.corrompu ? 3 : look(a.id), echelle: echelle({ id: a.id }) });
+    ctx.restore();
+    if (!fin) halo(ctx, x, PIED - haut * 0.55, haut * 0.7, coul, 0.35 * (1 - s) + 0.2);
+  }
+  const cri = clamp((q - 0.14) / 0.2, 0, 1); // l'ordre part de sa main
+  if (cri > 0 && cri < 1) for (let i = 0; i < 2; i++) { ctx.globalAlpha = 1 - cri; ctx.strokeStyle = i ? '#ffffff' : coul; ctx.lineWidth = i ? 3 : 9; ctx.beginPath(); ctx.arc(TUNING.herosX + 70, PIED - 190, 20 + cri * 260, -0.7, 0.9); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+export function texteScene() {
+  const a = anim.scene;
+  const q = a.t / TUNING.leveToi;
+  const fin = clamp((q - 0.88) / 0.12, 0, 1);
+  const e = clamp((q - 0.12) / 0.06, 0, 1);
+  if (e <= 0) return;
+  const nom = q > 0.6;
+  ctx.save();
+  ctx.globalAlpha = e * (1 - fin);
+  ctx.translate(W / 2, 150);
+  const k = 1 + 0.7 * (1 - e) ** 2;
+  ctx.scale(k, k);
+  halo(ctx, 0, 0, 230, a.corrompu ? '#ff3a5a' : '#7a3dff', 0.7, 60);
+  txtBord('LÈVE-TOI', 0, 0, 62, '#ffffff');
+  ctx.restore();
+  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? '#ff8a96' : '#d9bcff'); txt(a.corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
+}
+
+function majMort(dt) {
+  if (anim.mort) { anim.mort.t += dt; if (!anim.mort.chef && anim.mort.t > anim.mort.d) anim.mort = null; }
+}
+
+/** L'arrivée d'un gardien : au choc, son nom, le son et la secousse. */
+function majEntree(dt) {
+  const e = R.ennemi;
+  if (!e) { anim.intro = 0; return; }
+  const { choc, son } = ENTREES[ESP[e.id].corps];
+  const avant = 1 - anim.intro / anim.introD;
+  anim.intro = Math.max(0, anim.intro - dt);
+  const q = 1 - anim.intro / anim.introD;
+  if (avant < choc && q >= choc) {
+    if (ESP[e.id].corps === 'dragon') marque('seisme', solX(ex()), '#ff9a5a', 170);
+    presente(e);
+    game.annonce.d = Math.max(1.1, anim.intro + 0.3); game.annonce.y = 134; // au-dessus de sa tête, à la place de sa barre de vie
+    const s = e.special ? null : parole(e.id, { encore: anim.tombe === e.id, retour: M.cycle() > 0, ombre: !!S.ombres[e.id] });
+    if (s) game.parole = { s, t: 0, d: 2.2 };
+    const [f1, f2, d, g1, g2] = son;
+    juice.shake(1);
+    tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.24 });
+    tone({ type: 'sawtooth', freq: g1, to: g2, dur: d, vol: 0.16 });
+  }
+  if (avant < 0.72 && q >= 0.72) { juice.shake(0.7); tone({ type: 'sawtooth', freq: 150, to: 52, dur: 0.6, vol: 0.18, attack: 0.05 }); } // il rugit
+}
+
+/** Un pas de combat : règles et animations ensemble. */
+function avanceCombat(dt) {
+  if (anim.cine > 0) {
+    anim.cine -= dt;
+    if (anim.cine <= 0) { anim.cine = 0; anim.coup = 0.3; anim.coupDur = 0.5; anim.combo = 0; A.technique(); }
+    return;
+  }
+  if (R.duel) { arene.maj(dt); partie.maj(dt); return; }
+  if (anim.scene) { majScene(dt); return; }
+  if (anim.intro > 0 && !R.siege) {
+    majEntree(dt);
+    if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
+    for (let i = 0; i < anim.ombres.length; i++) { // les ombres finissent leur geste
+      if (anim.ombres[i] >= 0) { anim.ombres[i] += dt / 0.5; if (anim.ombres[i] >= 1) anim.ombres[i] = -1; }
+      anim.uo[i] = anim.ombres[i] >= 0 ? anim.ombres[i] : null;
+    }
+    majMort(dt);
+    chiffres.maj(dt);
+    return;
+  }
+  if (!R.siege || bataille.maj(dt)) partie.maj(dt);
+  if (!R.siege) majCompteur(dt);
+  if (anim.fige > 0) anim.fige -= dt; // critique : la pose tient un instant, sans toucher aux règles
+  else if (anim.coup >= 0) { anim.coup += dt / anim.coupDur; if (anim.coup >= 1) anim.coup = -1; }
+  if (!R.siege) majAttaques(dt);
+  if (R.phase === 'marche' && !R.siege) anim.defile += dt * TUNING.courseVitesse;
+  chiffres.maj(dt);
+  majMarques(dt);
+  if (anim.passe) majPasse(dt);
+  anim.touche = damp(anim.touche, 0, 14, dt);
+  anim.recul = damp(anim.recul, 0, 9, dt);
+  anim.blesse = damp(anim.blesse, 0, 8, dt);
+  anim.entree = damp(anim.entree, 0, 9, dt);
+  if (anim.eclair > 0) anim.eclair -= dt * 3.2;
+  if (anim.rideau) { anim.rideau += dt; if (anim.rideau > RIDEAU) anim.rideau = 0; }
+  anim.repli = damp(anim.repli, R.phase === 'repli' && !anim.rideau ? 1 : 0, 5, dt);
+  anim.or = damp(anim.or, S.or, 10, dt);
+  if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
+  majMort(dt);
+  if (anim.leve) { anim.leve.t += dt; if (anim.leve.t > 1.5) anim.leve = null; }
+}
+
+export const evolutions = []; // en attente de leur scène
+function montreEvolution() { game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, ...evolutions.shift() }; sauver(); }
+/** Première arrivée dans un monde : deux secondes de carte, une seule fois. */
+let pretPour = 0;
+function decouvre() {
+  const p = S.portail;
+  S.voyage = p;
+  if (p < 2 || (p - 1) % 5 || p <= S.explore) return;
+  game.recit = { t: 0, p, fin: DUREE_VOYAGE };
+  sauver();
+}
+export function update(dt) {
+  anim.t += dt;
+  if (game.mode !== 'play') {
+    anim.defile += dt * 60;
+    if (input.pressed('action')) commencer();
+    return;
+  }
+  S.joue += dt;
+  majSpectacle(dt);
+  listeBoutons();
+  commandes(dt);
+  if (game.recit) {
+    const r = game.recit;
+    const t0 = r.t;
+    r.t += dt;
+    if (r.p < 0) { if (!t0) tone({ type: 'sawtooth', freq: 70, to: 420, dur: 0.75, vol: 0.18 }); if (t0 < 0.75 && r.t >= 0.75) { sfx.powerup(); juice.shake(0.7); tone({ noise: true, freq: 900, to: 90, dur: 0.5, vol: 0.16 }); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) tone({ type: 'sine', freq: 60, to: 180, dur: 1.4, vol: 0.2 }); if (t0 < 3.7 && r.t >= 3.7) { sfx.powerup(); tone({ type: 'sawtooth', freq: 180, to: 60, dur: 0.8, vol: 0.14 }); } } else if (t0 < 0.3 && r.t >= 0.3) tone({ type: 'triangle', freq: 220, to: 660, dur: 1.1, vol: 0.14 });
+    if (r.t >= r.fin) { game.recit = null; if (!r.p) salue(); }
+    return;
+  }
+  if (S.portail % 5 === 0 && S.portail >= S.voyage && S.portail > S.explore - 1 && pretPour !== S.portail) { pretPour = S.portail; recits.prepare(S.portail + 1); } // les deux images de la carte, avant d'en avoir besoin
+  if ((S.portail > S.voyage || evolutions.length) && !anim.passe && !anim.scene && !game.ecran && !game.eveil && !game.stats && !game.tenue && !game.absent && !game.reveil && !M.occupe() && !tour() && R.phase !== 'choix') { if (evolutions.length) montreEvolution(); else decouvre(); }
+  if (game.tenue) {
+    const x = game.tenue;
+    if (x.t === 0) { sfx.powerup(); tone({ type: 'triangle', freq: 220, to: 880, dur: 1, vol: 0.2 }); }
+    x.t += dt;
+    if (x.t > TUNING.tenue) game.tenue = null;
+    return;
+  }
+  if (game.recu) game.recu.t += dt;
+  if (game.ecran === 'fiche' || game.ecran === 'heros') cartes.maj(dt, input.pointer, anim.t);
+  if (game.ecran === 'fiche' && !game.aide && cartes.anime(dt, input.pointer, ombreVue())) { const g = ESP[ombreVue()].boss; tone({ type: 'sawtooth', freq: g ? 120 : 210, to: g ? 46 : 90, dur: g ? 0.6 : 0.35, vol: 0.12 }); }
+  if (game.absent) { game.absent.t += dt; return; }
+  if (game.reveil) { game.reveil.t += dt; return; }
+  if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
+  if (game.note && (game.note.t += dt) > 1.8) game.note = null;
+  if (game.tourFin && (game.tourFin.t += dt) > (game.tourFin.gagne ? 1.1 : 1.7) && !M.occupe()) { game.tourRes = game.tourFin; game.tourFin = null; ouvreEcran('tour'); }
+  if (OR_INFINI) S.or = 1e300;
+  if (game.ecran === 'palais') salle_.maj(dt);
+  descente.maj(dt);
+  hall.maj(dt);
+  if (game.butinCoffre) game.butinCoffre.t += dt;
+  if (game.prise && (game.prise.t += dt) > 0.6) game.prise = null;
+  if (game.eveil || game.ecran) return; // ces écrans mettent le combat en pause
+  for (let n = M.vitesse(); n > 0 && !game.ecran && !game.tenue; n--) { avanceCombat(dt); if (n > M.vitesse()) break; } // ×3 : trois pas entiers, la règle du jeu reste la même
+  if (R.duel || anim.cine > 0) return;
+  if (game.bandeau) { game.bandeau.t += dt; if (game.bandeau.t > TUNING.arme) game.bandeau = null; }
+  majSysteme(dt);
+  majRang(dt);
+  if (anim.nomTech && (anim.nomTech += dt) > DUREE_NOM) anim.nomTech = 0;
+  if (game.parole && (game.parole.t += dt) > game.parole.d) game.parole = null;
+  if (game.annonce) { game.annonce.t += dt; if (game.annonce.t > game.annonce.d) game.annonce = null; }
+  for (let i = tranches.length - 1; i >= 0; i--) { tranches[i].t += dt; if (tranches[i].t > tranches[i].dur) tranches.splice(i, 1); }
+  game.sauve += dt;
+  if (game.sauve > TUNING.sauvegarde) { game.sauve = 0; sauver(); }
+}

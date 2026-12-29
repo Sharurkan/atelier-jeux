@@ -1,0 +1,90 @@
+// « Chercher dans l'aide » : on tape un mot, on tombe sur la bonne explication. En vraie page : il faut le clavier du téléphone.
+import { tr } from './anglais.js';
+import { AIDES } from './aide.js';
+
+/** Ce qu'aucun écran n'explique seul : [titre, texte, mots proches]. */
+export const LEXIQUE = [
+  ['Essence', 'Absorber une âme donne de l’essence, et chaque essence rend ton attaque plus forte pour toujours.', 'absorber attaque bleu'],
+  ['Âmes', 'Un gardien vaincu laisse son âme. Garde-la pour lever son ombre, ou absorbe-la pour gagner de l’essence.', 'capturer boss gardien lever'],
+  ['Technique', 'La jauge se remplit au combat. Quand elle est pleine, touche le bouton : un énorme coup, avec un nom différent pour chaque arme.', 'coup special jauge bouton'],
+  ['Forge et étoiles', 'La forge s’achète avec de l’or. Une étoile se gagne en trouvant une arme que tu as déjà.', 'arme ameliorer double'],
+  ['Éléments', '« Craint » en haut de l’écran dit quel élément fait plus de dégâts dans ce monde. Sors une ombre de cet élément.', 'craint faiblesse feu givre acier vide toile bete'],
+  ['Évolutions', 'Une ombre change d’allure aux niveaux 10 et 25. Elle devient bien plus forte à chaque fois.', 'niveau general soldat xp'],
+  ['Une ombre en double', 'Reprendre une âme que tu as déjà nourrit ton ombre : elle gagne beaucoup d’XP.', 'deja nourrir doublon'],
+  ['Âme corrompue', 'Une âme rouge, plus rare. L’ombre qui en sort frappe plus fort que la normale.', 'rouge corrompre rare'],
+  ['Favorite', 'Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne la rangent jamais.', 'coeur garder equipe'],
+  ['Comparer', 'Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.', 'deux ombres mieux'],
+  ['Bénédiction', 'Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.', 'expedition sanctuaire bonus'],
+  ['Portail trop dur', 'Rien n’est perdu quand tu tombes. Améliore Force et Vitalité, sors ta meilleure équipe, ou envoie des ombres en expédition.', 'perdu mort bloque difficile coince'],
+  ['Gagner de l’or', 'Chaque monstre en donne, même jeu fermé. La mine d’or et les ombres avec un bonus d’or en rapportent plus.', 'argent piece riche'],
+  ['Jeu fermé', 'Tes ombres continuent sans toi. Au retour, un bilan montre ce qu’elles ont gagné.', 'absence hors ligne quitter'],
+  ['Changer de téléphone', 'Réglages, puis Sauvegarde : copie le code ici et colle-le sur l’autre appareil.', 'sauvegarde exporter importer tablette code'],
+  ['Batterie et chaleur', 'Réglages, puis Affichage et confort : l’économie de batterie assombrit l’écran, « Moins d’effets » allège l’image.', 'rame lent chauffe effets'],
+];
+const plat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/’/g, '\'').toLowerCase();
+let fiches = null;
+function toutes() {
+  const l = [...LEXIQUE.map(([t, a, m]) => ({ t, a, m })), ...Object.values(AIDES).map(([t, a, z]) => ({ t, a, z, m: '' }))];
+  return l.map((f) => ({ ...f, titre: plat(tr(f.t)), corps: plat([tr(f.t), tr(f.a), f.z ? tr(f.z) : '', f.t, f.a, f.z ?? '', f.m].join(' ')) }));
+}
+/** Les fiches où tous les mots se retrouvent, celles dont le titre répond d'abord. */
+export function cherche(texte) {
+  fiches ??= toutes();
+  const l = plat(texte).split(/[^a-z0-9]+/).filter((m) => m.length > 1);
+  if (!l.length) return [];
+  const racine = (m) => (m.length > 4 ? m.replace(/(es|s|x)$/, '') : m);
+  const r = l.map(racine);
+  const note = (f) => r.reduce((n, m) => n + (f.titre.startsWith(m) ? 3 : f.titre.includes(m) ? 2 : 0), 0);
+  return fiches.filter((f) => r.every((m) => f.corps.includes(m))).sort((a, z) => note(z) - note(a)).slice(0, 8);
+}
+const el = (tag, cls = '', texte = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = tr(texte); return e; };
+export function ouvreGuide({ ferme }) {
+  fiches = null; // la langue a pu changer
+  const fond = el('div', 'coffre');
+  const boite = el('div', 'coffre-boite');
+  fond.setAttribute('role', 'dialog');
+  fond.setAttribute('aria-label', tr('Chercher dans l’aide'));
+  fond.append(boite);
+  const quitte = () => { fond.remove(); ferme(); };
+  for (const k of ['pointerdown', 'pointerup', 'pointermove', 'click', 'keyup']) fond.addEventListener(k, (e) => e.stopPropagation());
+  fond.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') quitte(); });
+  const champ = el('input', 'coffre-zone');
+  Object.assign(champ, { type: 'search', placeholder: tr('Un mot : essence, éveil, or…'), autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
+  champ.setAttribute('aria-label', tr('Mot à chercher'));
+  fond.style.placeItems = 'start center'; // la liste change de taille : le champ ne bouge pas
+  champ.style.fontFamily = 'inherit'; champ.style.fontSize = '19px'; // en dessous de 16, le téléphone zoome tout seul
+  const liste = el('div', 'guide-liste');
+  liste.setAttribute('aria-live', 'polite');
+  liste.style.cssText = 'display:grid;gap:10px;margin:12px 0;text-align:left';
+  const montre = () => {
+    const l = cherche(champ.value);
+    if (!l.length) {
+      const vide = champ.value.trim().length > 1;
+      const mots = el('div');
+      mots.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+      for (const m of ['Essence', 'Technique', 'Éléments', 'Évolutions', 'Les expéditions', 'L’Éveil', 'Portail trop dur', 'Gagner de l’or']) {
+        const b = el('button', 'coffre-btn', m); b.type = 'button'; b.style.cssText = 'width:auto;flex:1 1 40%;margin:0';
+        b.addEventListener('click', () => { champ.value = tr(m); montre(); });
+        mots.append(b);
+      }
+      return liste.replaceChildren(el('p', 'coffre-date', vide ? 'Rien trouvé. Essaie un autre mot, ou touche un sujet :' : 'Ou touche un sujet :'), mots);
+    }
+    liste.replaceChildren(...l.map((f) => {
+      const c = el('div', 'guide-fiche');
+      c.style.cssText = 'background:#241a45;border-left:4px solid #9a6bff;border-radius:8px;padding:10px 14px';
+      const h = el('h3', '', f.t); h.style.margin = '0 0 4px';
+      const p = el('p', '', f.a); p.style.margin = '0';
+      c.append(h, p);
+      if (f.z) { const q = el('p', '', f.z); q.style.margin = '6px 0 0'; c.append(q); }
+      return c;
+    }));
+    boite.scrollTop = 0;
+  };
+  champ.addEventListener('input', montre);
+  const fin = el('button', 'coffre-btn fin', 'Fermer'); fin.type = 'button'; fin.addEventListener('click', quitte);
+  boite.append(el('h2', '', 'Chercher dans l’aide'), champ, liste, fin);
+  montre();
+  document.body.append(fond);
+  boite.style.pointerEvents = 'none'; // le doigt qui vient d'ouvrir ne doit rien toucher en se relevant
+  setTimeout(() => { boite.style.pointerEvents = ''; }, 350);
+}
