@@ -40,6 +40,7 @@ export function mouvement(type, u, film) {
     if (u < 0) { if (p < 0.38) m.alpha = 1 - p / 0.38; else { m.a = 1; m.alpha = borne((p - 0.45) / 0.3); m.pose = 1; m.rot = 0.12; m.h = 14; } } else if (q < 0.45) { m.a = 1; m.pose = q < 0.3 ? 1 : 0; m.alpha = 1 - borne((q - 0.2) / 0.25); m.rot = 0.12; m.h = 14; } else m.alpha = borne((q - 0.55) / 0.4);
   } else { // à distance : on se cabre, puis on lâche
     if (u < 0) { m.rot = p < 0.5 ? -0.14 * doux(p * 2) : -0.14 + 0.24 * borne((p - 0.5) * 5); m.a = p < 0.5 ? -0.03 * p : 0.04; m.pose = p > 0.48 ? 1 : 0; } else { m.rot = 0.1 * (1 - doux(q)); m.a = 0.04 * (1 - q); m.pose = q < 0.45 ? 1 : 0; }
+    if (film) m.rot *= 0.2;
   }
   return m;
 }

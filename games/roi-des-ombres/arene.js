@@ -6,7 +6,7 @@ import { decor, dessineDecor, precharge, melange } from './decor.js';
 import { eclaire } from './lumiere.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { typeDe, mouvement, ombreSol, effet } from './combat.js';
-import { taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
+import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
 
@@ -155,7 +155,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     const f = ESP[q.id];
     const c = q.coup;
     const u = q.phase === 'attaque' && B.r < 0 ? avancee(c) - 1 : B.r >= 0 ? B.r : null;
-    const v = mouvement(B.type, u);
+    const v = mouvement(B.type, u, enFilm(q.id));
     const k = kB(q.id);
     const pres = clamp(v.a, -0.2, 1);
     const cede = q.phase === 'fin' && q.res.gagne ? B.chute : 0;
@@ -170,10 +170,10 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     ctx.scale(e * v.sx, e * v.sy * (1 - B.ouvert * 0.05 - B.touche * 0.03));
     ctx.rotate(-v.rot * 0.8 + B.ouvert * 0.09 + cede * 0.25);
     ctx.translate(milieu(q.id) * -0.6, 0);
-    o.t = B.t; o.pose = q.phase === 'salut' && q.t < 1 && q.t > 0.4 ? 1 : v.pose; o.ombre = false; o.flash = B.touche * 0.7; o.echelle = 1 / 1.5;
+    o.t = B.t; o.pose = q.phase === 'salut' && q.t < 1 && q.t > 0.4 ? 1 : v.pose; o.u = u; o.court = false; o.ombre = false; o.flash = B.touche * 0.7; o.echelle = 1 / 1.5;
     dessineMonstre(ctx, f, o);
     ctx.restore();
-    if (u !== null) { const [tx, ty] = gueule(q.id); effet(ctx, B.type, u, x + tx * e, B.type === 'seisme' ? SOL_B : y - ty * e, c.zones ? VOIES[c.zones[1] ? 1 : c.zones[0] ? 0 : 2] : B.x, SOL_H - 90, coulB(), B.t, 1.7); }
+    if (u !== null) { const [tx, ty] = gueule(q.id, u); effet(ctx, B.type, u, x + tx * e, B.type === 'seisme' ? SOL_B : y - ty * e, c.zones ? VOIES[c.zones[1] ? 1 : c.zones[0] ? 0 : 2] : B.x, SOL_H - 90, coulB(), B.t, 1.7); }
   }
   function heros(q) {
     const tombe = q.phase === 'fin' && !q.res.gagne ? B.chute : 0;

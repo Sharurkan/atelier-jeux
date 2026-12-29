@@ -1,7 +1,10 @@
 #version 300 es
 precision highp float;precision highp int;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2; // normale et profondeur ; matière, lumière, creux ; trait, reflet, oeil
-uniform vec2 R;uniform vec4 vue;uniform float pose,reine;
+uniform vec2 R;uniform vec4 vue;uniform float reine;
+// pose (poses.mjs) : corps cabré, abdomen, crochets, pattes avant levées (devant, au fond), bras de la Reine ; corps déplacé ; décalage du bout de chaque patte (0 à 3 devant, 4 à 7 au fond)
+uniform float ra,la,mc,le1,le2,bu;uniform vec2 dep;uniform vec3 p0,p1,p2,p3,p4,p5,p6,p7;
+vec3 bout(int i){return i==0?p0:i==1?p1:i==2?p2:i==3?p3:i==4?p4:i==5?p5:i==6?p6:p7;}
 #define sat(x) clamp(x,0.,1.)
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -15,18 +18,20 @@ float gonfle(float d,float z,float T,float w){float i=1.-clamp(-d/w,0.,1.);float
 // repère de la bête : x vers l'arrière, y vers le bas, z vers nous. On la regarde tournée d'un tiers et d'un peu au-dessus.
 const float SOL=150.;
 vec3 enBete(vec3 c){c.yz=rot(-.16)*c.yz;c.xz=rot(-.56)*c.xz;return c;}
-vec3 leve(vec3 p){p.xy=vec2(100,30)+rot((.42)*pose)*(p.xy-vec2(100,30));return p;}   // corps levé vers corps au repos
-vec3 baisse(vec3 p){p.xy=vec2(100,30)+rot(-(.42)*pose)*(p.xy-vec2(100,30));return p;}
+vec3 leve(vec3 p){p.xy-=dep;p.xy=vec2(100,30)+rot(ra)*(p.xy-vec2(100,30));return p;}   // corps levé vers corps au repos
+vec3 baisse(vec3 p){p.xy=vec2(100,30)+rot(-ra)*(p.xy-vec2(100,30));p.xy+=dep;return p;}
+vec3 enVentre(vec3 p){p.xy-=dep;p.xy=vec2(100,30)+rot(la)*(p.xy-vec2(100,30));return p;}
 vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
 float BAGUE;float POIL;
 // segment de patte : poils en dents de scie le long du membre
 float seg3(vec3 p,vec3 a,vec3 b,float r1,float r2,float n,float h,out float t){t=sat(dot(p-a,b-a)/dot(b-a,b-a));vec3 ax=normalize(b-a),w=p-a;w-=ax*dot(w,ax);vec3 e=vec3(0,-1,0);e=normalize(e-ax*dot(e,ax)+vec3(1e-4));float c=dot(w,e)/max(length(w),1e-3);return cone(p,a,b,r1,r2)-h*pow(fract(t*n),2.2)*smoothstep(.86,1.,c)*step(.1,t)*step(t,.95);} // épines de poil sur le dessus
 float pattes(vec3 p,float cote){float d=1e3;
- for(int i=0;i<4;i++){float k=float(i);vec2 v=cote>0.?(i==0?mix(vec2(-.42,.9),vec2(-.86,.5),pose*(1.-reine)):i==1?vec2(-.12,1.):i==2?vec2(.34,.94):vec2(.8,.6)):(i==0?vec2(-.93,-.36):i==1?vec2(-.52,-.85):i==2?vec2(.05,-1.):vec2(.75,-.66));v=normalize(v);
+ for(int i=0;i<4;i++){float k=float(i);vec2 v=cote>0.?(i==0?mix(vec2(-.42,.9),vec2(-.86,.5),le1):i==1?vec2(-.12,1.):i==2?vec2(.34,.94):vec2(.8,.6)):(i==0?vec2(-.93,-.36):i==1?vec2(-.52,-.85):i==2?vec2(.05,-1.):vec2(.75,-.66));v=normalize(v);
   vec3 D=vec3(v.x,0,v.y),A=baisse(vec3(-34.+k*27.,4.,cote*44.));
   float L=i==0?1.1:i==3?1.08:.92,ha=i==0?-128.:cote>0.?(i==1?-74.:-62.):-112.;
   vec3 K=A+D*(108.*L)+vec3(0,ha-6.,0),J=A+D*(178.*L)+vec3(0,16.,0),T=A+D*(214.*L);T.y=SOL;J.y=mix(J.y,SOL-112.,.6);
-  if(i==0){vec3 K2=A+D*(cote>0.?40.:70.)+vec3(0,cote>0.?-104.:-120.,0),J2=A+D*(cote>0.?112.:168.)+vec3(0,cote>0.?-190.:-168.,0),T2=A+D*(cote>0.?226.:262.)+vec3(0,cote>0.?-178.:-92.,0);float le=cote>0.?pose*(1.-reine):pose;K=mix(K,K2,le);J=mix(J,J2,le);T=mix(T,T2,le);}
+  if(i==0){vec3 K2=A+D*(cote>0.?40.:70.)+vec3(0,cote>0.?-104.:-120.,0),J2=A+D*(cote>0.?112.:168.)+vec3(0,cote>0.?-190.:-168.,0),T2=A+D*(cote>0.?226.:262.)+vec3(0,cote>0.?-178.:-92.,0);float le=cote>0.?le1:le2;K=mix(K,K2,le);J=mix(J,J2,le);T=mix(T,T2,le);}
+  {vec3 o=bout(cote>0.?i:i+4);K+=o*vec3(.35,.5,.35);J+=o*vec3(.75,.9,.75);T+=o;}
   float bb=length(p-(A+T)*.5)-length(A-T)*.5-120.;if(bb>30.){d=min(d,bb);continue;}
   float t0,t1,t2;float a=seg3(p,A,K,15.,13.,4.,12.,t0);a=smin(a,ell(p-mix(A,K,.45),vec3(19,24,19)),8.);float b=seg3(p,K,J,14.,9.5,5.,13.,t1),c=seg3(p,J,T,9.5,1.6,4.,8.,t2);
   float x=smin(smin(a,b,4.),c,3.);
@@ -38,7 +43,7 @@ float corne(vec3 q,vec3 a,vec3 m,vec3 b,float w){float d=1e3;vec3 u=a;for(int i=
 // la Reine, du bassin à la couronne. h : corps levé, q : même chose en symétrique. parties : 8 corps 9 visage 10 cheveux
 vec2 reineBuste(vec3 h,vec3 q){float bb=length(h-vec3(-66,-140,0))-128.;if(bb>20.)return vec2(bb,161.);vec2 r=vec2(1e3,0.);
  float d=cone(h,vec3(-50,-26,0),vec3(-56,-88,0),27.,15.);d=smin(d,ell(h-vec3(-58,-122,0),vec3(19,32,26)),14.);d=smin(d,cone(h,vec3(-58,-142,0),vec3(-62,-170,0),9.,7.),8.);d=smin(d,length(q-vec3(-56,-143,29))-12.,9.);
- vec3 c1=mix(vec3(-62,-102,58),vec3(-88,-130,62),pose),c2=mix(vec3(-112,-112,60),vec3(-142,-146,58),pose);
+ vec3 c1=mix(vec3(-62,-102,58),vec3(-88,-130,62),bu),c2=mix(vec3(-112,-112,60),vec3(-142,-146,58),bu);
  d=smin(d,cone(q,vec3(-56,-143,31),c1,11.,8.),4.);float av=cone(q,c1,c2,9.,6.5);d=smin(d,av,3.);d=smin(d,ell(q-c2-vec3(-5,0,0),vec3(11,8,9)),3.);
  r=vec2(d,161.);
  // or : plastron, ceinture, brassards, épaulières à pointes, griffes
@@ -61,7 +66,7 @@ vec2 reineBuste(vec3 h,vec3 q){float bb=length(h-vec3(-66,-140,0))-128.;if(bb>20
 vec4 OE; // centre et rayon de l'oeil touché
 vec2 map(vec3 c){vec3 p=enBete(c),h=leve(p),q=vec3(h.xy,abs(h.z));vec2 r=vec2(1e3,0.);
  // abdomen : une goutte, dressée quand elle se cabre
- vec3 e=p;float ab=ell(e-AB,RA);ab=smin(ab,cone(e,vec3(232,-52,0),vec3(288,-26,0),44.,7.),34.);
+ vec3 e=enVentre(p);float ab=ell(e-AB,RA);ab=smin(ab,cone(e,vec3(232,-52,0),vec3(288,-26,0),44.,7.),34.);
  r=vec2(ab,21.);
  float th=ell(h-vec3(4,0,0),vec3(76,42,58));th=smin(th,ell(h-vec3(-74,-6,0),vec3(54,50,54)),18.);th=smin(th,cone(h,vec3(60,-8,0),vec3(96,-34,0),20.,20.),12.);
  th=smin(th,ell(q-vec3(-108,-32,19),vec3(22,9,20)),8.); // arcades
@@ -69,11 +74,11 @@ vec2 map(vec3 c){vec3 p=enBete(c),h=leve(p),q=vec3(h.xy,abs(h.z));vec2 r=vec2(1e
  // yeux : deux grands, puis trois paires
  for(int i=0;i<4;i++){vec4 o=i==0?vec4(-119,-8,20,17.):i==1?vec4(-104,-44,13,8.5):i==2?vec4(-97,-10,50,10.5):vec4(-80,-46,32,8.);float s=h.z<0.?-1.:1.;float d=length(q-o.xyz)-o.w;if(d<r.x){r=vec2(d,84.);OE=vec4(baisse(vec3(o.xy,o.z*s)),o.w);}}
  // mâchoires et crochets
- vec3 m0=vec3(-108,20,20),m1=vec3(-126,58,23),m2=mix(vec3(-136,90,23),vec3(-154,78,32),pose),m3=mix(vec3(-116,128,15),vec3(-166,130,26),pose);
+ vec3 m0=vec3(-108,20,20),m1=vec3(-126,58,23),m2=mix(vec3(-136,90,23),vec3(-154,78,32),mc),m3=mix(vec3(-116,128,15),vec3(-166,130,26),mc);
  float t;float ch=seg3(q,m0,m1,21.,18.,3.,4.,t);r=U(r,vec2(ch,41.));
  float cr=1e3;{vec3 g0=m1+vec3(-3,9,0),g1=m2+(m2-(g0+m3)*.5)*.9,u=g0;for(int i=1;i<=6;i++){float w=float(i)/6.;vec3 v=mix(mix(g0,g1,w),mix(g1,m3,w),w);cr=min(cr,cone(q,u,v,mix(12.5,.6,(w-.1667)),mix(12.5,.6,w)));u=v;}}r=U(r,vec2(cr,103.));
  // palpes
- vec3 a0=vec3(-76,20,40),a1=mix(vec3(-122,14,60),vec3(-116,44,74),pose),a2=mix(vec3(-132,66,58),vec3(-158,66,92),pose);float pa=smin(seg3(q,a0,a1,10.,8.5,5.,2.5,t),seg3(q,a1,a2,8.5,5.,5.,2.5,t),3.);r=U(r,vec2(pa,t>.55?48.:41.));
+ vec3 a0=vec3(-76,20,40),a1=mix(vec3(-122,14,60),vec3(-116,44,74),mc),a2=mix(vec3(-132,66,58),vec3(-158,66,92),mc);float pa=smin(seg3(q,a0,a1,10.,8.5,5.,2.5,t),seg3(q,a1,a2,8.5,5.,5.,2.5,t),3.);r=U(r,vec2(pa,t>.55?48.:41.));
  // épines du dos
  float ep=1e3;for(int i=0;i<5;i++){float k=float(i),x=-.62+k*.33;vec3 b=AB+RA*vec3(x,-sqrt(1.-x*x)*.96,0.);vec3 n=normalize(vec3(x*.8+.35,-1,0.));if(reine>.5){float L=74.-abs(k-2.)*9.;ep=min(ep,corne(e,b-n*4.,b+n*L*.6,b+n*L*.9+vec3(L*.45,4.,0),13.));}else ep=min(ep,cone(e,b,b+n*(30.-abs(k-2.)*3.),9.,.5));}
  r=U(r,vec2(ep,reine>.5?149.:147.));
@@ -96,7 +101,7 @@ void main(){vec2 q=vec2(vue.x+gl_FragCoord.x/R.x*vue.z,vue.y+(1.-gl_FragCoord.y/
  vec3 p=vec3(q,330.)+rd*t;float pt=floor(h.y/20.),m=h.y-20.*pt;vec4 oe=OE;vec3 n=norm(p,pt==1.?2.:1.);
  vec3 l=normalize(vec3(-.5,-.85,.62));float key=dot(n,l),sh=key>0.?ombre(p+n*1.2,l):0.,A=ao(p,n),li=0.;vec2 ey=vec2(0);vec3 b=enBete(p);
  if(pt==4.){vec3 o=p-vec3(0);vec3 d=enBete(p)-oe.xyz;vec3 dx=enBete(vec3(1,0,0)),dy=enBete(vec3(0,1,0));ey=vec2(dot(d,dx),dot(d,dy))/oe.w;}
- if(pt==1.){vec3 v=normalize((b-AB)/RA);vec3 C=normalize(vec3(-.30,-.60,.74)),X=normalize(vec3(C.z,0,-C.x)),Y=normalize(vec3(0,1,0)-C*C.y);vec2 a=vec2(dot(v,X),dot(v,Y));if(dot(v,C)>-.2){float k=crane(reine>.5?a*1.5+vec2(0,-.06):a);if(k==1.)m=8.;else if(k==2.)m=7.;
+ if(pt==1.){vec3 v=normalize((enVentre(b)-AB)/RA);vec3 C=normalize(vec3(-.30,-.60,.74)),X=normalize(vec3(C.z,0,-C.x)),Y=normalize(vec3(0,1,0)-C*C.y);vec2 a=vec2(dot(v,X),dot(v,Y));if(dot(v,C)>-.2){float k=crane(reine>.5?a*1.5+vec2(0,-.06):a);if(k==1.)m=8.;else if(k==2.)m=7.;
    else if(reine>.5){vec2 g=a*1.5+vec2(0,-.06);float cy=-.40-.16*abs(1.-2.*fract(g.x*3.3+.5)); // couronne du crâne, puis toile
     if(abs(g.x)<.30&&g.y<-.34&&g.y>cy-.06)m=9.;
     else{float an=atan(a.y,a.x)/6.28318*10.,f=abs(fract(an)-.5),d=length(a)*(1.+.10*(1.-4.*f*f));float ra=abs(fract(d*5.2)-.5)/5.2;

@@ -980,7 +980,7 @@ function dessineOmbre(i) {
   dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
   ctx.restore();
   if (u !== null) {
-    const [tx, ty] = gueule(e.id);
+    const [tx, ty] = gueule(e.id, u);
     const sol = type === 'seisme';
     const bx = px - (tx - milieu(e.id)) * kk;
     const by = sol ? PIED : type === 'charge' ? py - 70 * kk : py - h - ty * kk;
@@ -1120,7 +1120,7 @@ function scene() {
     dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: anim.ue, court: anim.entree > 0.04, flash: anim.touche, echelle: echelle(e) });
     ctx.restore();
     if (anim.ue !== null) {
-      const t = gueule(e.id);
+      const t = gueule(e.id, anim.ue);
       const s0 = type === 'seisme';
       const loin = deLoin(type) && !s0;
       effet(ctx, type, anim.ue, loin ? x + t[0] * kE : s0 ? x - 30 : x, loin ? PIED - h - t[1] * kE : s0 ? PIED : PIED - 80, TUNING.herosX + 10, SOL - 110, f.oeil ?? '#ff5a6e', anim.t, 0.7 + (hautE() / HEROS) * 0.5);

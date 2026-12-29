@@ -1,8 +1,8 @@
 // Range les images d'un monstre qui bouge dans une planche. node film.mjs <dossier des rendus> <id>
 // Lit <id>-film.json (écrit par sculpteur.mjs), écrit assets/monstres/films/<id>.webp et la ligne « film » de sa fiche.
-import sharp from 'sharp'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { FICHES_MONSTRES as F } from '../../fiches.js'; import { BETES as LOUPS } from '../loup/betes.mjs'; import { PANTINS } from './pantins.mjs';
-const [, , S, id] = process.argv, J = new URL('../../', import.meta.url).pathname, b = { ...PANTINS, ...LOUPS }[id], j = JSON.parse(readFileSync(`${S}/${id}.json`)), film = JSON.parse(readFileSync(`${S}/${id}-film.json`));
-const DENS = (F[id].k < .4 ? .65 : .785) / F[id].k, COL = 5, // un peu moins fin que l'image fixe, pour la mémoire de la tablette
+import sharp from 'sharp'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { FICHES_MONSTRES as F } from '../../fiches.js'; import { BETES as LOUPS } from '../loup/betes.mjs'; import { PANTINS } from './pantins.mjs'; import { BETES as ARAIGNEES } from '../araignee/betes.mjs'; import { BETES as PILLEUR } from '../pilleur/betes.mjs';
+const [, , S, id] = process.argv, J = new URL('../../', import.meta.url).pathname, b = { ...PANTINS, ...LOUPS, ...ARAIGNEES, ...PILLEUR }[id], j = JSON.parse(readFileSync(`${S}/${id}.json`)), film = JSON.parse(readFileSync(`${S}/${id}-film.json`));
+const DENS = (F[id].k < .42 ? .65 : .785) / F[id].k, COL = 5, // un peu moins fin que l'image fixe, pour la mémoire de la tablette
   r = b.u * DENS / j.ech, im = [], suites = {};
 for (const [nom, L] of Object.entries(film)) { suites[nom] = [im.length, L.length]; L.forEach((q, i) => im.push({ ...q, f: `${S}/${id}-${nom}${i}.png` })); }
 let B = [1e9, 1e9, 0, 0];
@@ -12,7 +12,7 @@ const cases = await Promise.all(im.map(async (q, i) => ({ input: await sharp(q.f
 mkdirSync(J + 'assets/monstres/films', { recursive: true });
 const m = await sharp({ create: { width: w * COL, height: h * Math.ceil(im.length / COL), channels: 4, background: '#0000' } }).composite(cases).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(`${J}assets/monstres/films/${id}.webp`);
 const P = ([x, y]) => [Math.round((W - (x - L)) * r), Math.round((y - T) * r)], k = +(1 / DENS).toFixed(4), pied = P(j.pied), G = (q) => { const a = P(q); return [Math.round((a[0] - pied[0]) * k), Math.round((pied[1] - a[1]) * k)]; }, dos0 = G(j.dos);
-// une image : yeux [x, y, rayon], tête [x, hauteur, penchant], et de combien le dos a bougé
-F[id].film = { k, pied, w, h, col: COL, suites, im: im.map((q) => { const d = G(q.dos); return [q.yeux.map(([x, y, e]) => [...P([x, y]), Math.max(3, Math.round(e * r * .55))]), [...G(q.tete), +q.tour.toFixed(2)], [d[0] - dos0[0], d[1] - dos0[1]]]; }) };
+// une image : yeux [x, y, rayon], tête [x, hauteur, penchant], de combien le dos a bougé, et d'où part ce qu'elle crache
+F[id].film = { k, pied, w, h, col: COL, suites, im: im.map((q) => { const d = G(q.dos); return [q.yeux.map(([x, y, e]) => [...P([x, y]), Math.max(3, Math.round(e * r * .55))]), [...G(q.tete), +q.tour.toFixed(2)], [d[0] - dos0[0], d[1] - dos0[1]], ...(q.bouche ? [G(q.bouche)] : [])]; }) };
 writeFileSync(J + 'fiches.js', '// Écrit par outils/bestiaire/exporter.mjs (et film.mjs pour « film »), ne pas modifier à la main.\nexport const FICHES_MONSTRES = {\n' + Object.entries(F).map(([i, f]) => `  ${i}: ${JSON.stringify(f)},`).join('\n') + '\n};\n');
 console.log(id, im.length, 'images', w, 'x', h, Math.round(m.size / 1000), 'ko');
