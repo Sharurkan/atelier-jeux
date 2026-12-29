@@ -6,6 +6,7 @@ import { FORMES_OMBRE } from './formes.js';
 import urlNeant from './assets/neant.webp';
 import urlNeantAttaque from './assets/neant-attaque.webp';
 import { FICHES_MONSTRES } from './fiches.js';
+import { FILM_NEANT } from './fiche-neant.js';
 import { TAILLES, HEROS } from './tailles.js';
 
 export { HEROS };
@@ -16,7 +17,7 @@ const URLS = import.meta.glob('./assets/monstres/*.webp', { eager: true, query: 
 // k : échelle ; pied : point posé au sol sous l'origine ; yeux ; souple : [début, fin] de la partie qui ondule ;
 // bond : pixels parcourus vers le héros quand il attaque ; attaque : seconde pose (même cadre) ; clair : éclaircit l'image avant d'en faire une ombre ; net : œil déjà dessiné, on ne fait que l'entourer d'une lueur.
 const FICHES = {
-  neant: { url: urlNeant, attaque: urlNeantAttaque, k: 0.3, pied: [370, 864], yeux: [[171, 304, 8]], yeuxA: [[88, 376, 8]], oeil: '#ff4df0', souple: [600, 900], onde: 9, bond: 70, clair: 1.5, gueule: [-84, 134], net: 1 },
+  neant: { id: 'neant', film: FILM_NEANT, url: urlNeant, attaque: urlNeantAttaque, k: 0.3, pied: [370, 864], yeux: [[171, 304, 8]], yeuxA: [[88, 376, 8]], oeil: '#ff4df0', souple: [600, 900], onde: 9, bond: 70, clair: 1.5, gueule: [-84, 134], net: 1 },
 };
 
 for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, id, clair: 1.3, url: URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
@@ -84,7 +85,8 @@ function recule(img, force) {
 // Monstres qui bougent pour de vrai : une planche d'images par monstre (repos, course, attaque), chargée quand il entre en scène.
 const VITE = { repos: 7, course: 16 }; // images par seconde
 const COUPE = [[-0.84, 0], [-0.62, 1], [-0.42, 2], [-0.1, 3], [0.14, 4], [0.7, 5], [0.92, 6]]; // attaque : jusqu'à quel moment du coup dure chaque image (0 : les dégâts tombent)
-const imageCoup = (u) => { for (const q of COUPE) if (u < q[0]) return q[1]; return 6; };
+const COUPE_SOUFFLE = [...COUPE.slice(0, 4), [0.5, 4], [0.78, 5], [0.92, 6]]; // un dragon garde la gueule ouverte tant que le feu sort
+const imageCoup = (u, f) => { for (const q of f.id === 'ver' || f.id === 'neant' ? COUPE_SOUFFLE : COUPE) if (u < q[0]) return q[1]; return 6; };
 export const enFilm = (id) => !!FICHES[id]?.film;
 /** Numéro de l'image du film à montrer, ou -1 (portrait, planche pas encore chargée). */
 function numero(f, o) {
@@ -94,9 +96,9 @@ function numero(f, o) {
     if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.cases = []; F.cases.n = F.cases.suivante = 0; F.ombres = new Map(); }, () => { F.demande = false; }); }
     return -1;
   }
-  if (cases(F, o).n < F.im.length) { prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
+  if (cases(F, o).n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
   const u = o.u ?? null;
-  if (u !== null && u < 0.92) return F.suites.attaque[0] + imageCoup(u);
+  if (u !== null && u < 0.92) return F.suites.attaque[0] + imageCoup(u, f);
   const [debut, n] = o.court ? F.suites.course : F.suites.repos;
   return debut + (Math.floor(Math.max(0, o.t) * (o.court ? VITE.course : VITE.repos)) % n);
 }
@@ -115,6 +117,7 @@ function cases(F, o) {
   return L;
 }
 let dernier = 0;
+let attente = -1e9; // dernière fois qu'un monstre pas encore prêt a demandé son tour : il passe avant ceux qui bougent déjà
 /** Prépare une seule image à la fois, tous monstres confondus : pas d'à-coup quand une troupe entre en scène. */
 function prepare(f, o) {
   if (performance.now() - dernier < 10) return;
@@ -133,7 +136,7 @@ function dessineFilm(c, f, id, i, o) {
   const F = f.film;
   let img = vignette(f, i, o);
   F.vu = true;
-  prepare(f, o); // après un changement de monde, la lumière des autres images se refait une à une
+  if (performance.now() - attente > 100) prepare(f, o); // après un changement de monde, la lumière des autres images se refait une à une
   if (o.calme) img = recule(img, TAILLES[id] > 1.05 ? 0.85 : 0.35);
   c.save();
   c.scale(F.k, F.k);
@@ -165,7 +168,7 @@ export const largeur = (id) => { const f = FICHES[id]; return f ? f.img.width * 
 
 /** Gueule du monstre quand il attaque, depuis le point posé au sol : [x (négatif = devant), hauteur]. */
 const GUEULE = [-20, 90];
-export const gueule = (id, u = null) => { const f = FICHES[id]; const q = u !== null && f?.film?.vu && f.film.im[f.film.suites.attaque[0] + imageCoup(u)][3]; return q || gueuleFixe(id); }; // u : moment du coup, pour suivre le mouvement
+export const gueule = (id, u = null) => { const f = FICHES[id]; const q = u !== null && f?.film?.vu && f.film.im[f.film.suites.attaque[0] + imageCoup(u, f)][3]; return q || gueuleFixe(id); }; // u : moment du coup, pour suivre le mouvement
 const gueuleFixe = (id) => { const f = FICHES[id]; return f ? f.gueule ??= [(f.yeux[0][0] - f.pied[0]) * f.k - f.haut * 0.05, (f.pied[1] - f.yeux[0][1]) * f.k - f.haut * 0.05] : GUEULE; };
 
 /** Même chose au repos, pour les portraits. */

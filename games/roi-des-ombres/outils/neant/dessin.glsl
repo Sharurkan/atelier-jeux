@@ -1,5 +1,5 @@
 #version 300 es
-precision highp float;out vec4 o;uniform sampler2D G0,G1,G2;uniform vec2 R;
+precision highp float;out vec4 o;uniform sampler2D G0,G1,G2;uniform vec2 R;uniform float zoom;
 #define sat(x) clamp(x,0.,1.)
 float px;
 vec4 T0(vec2 p){return texelFetch(G0,ivec2(clamp(p,vec2(0),R-1.)),0);}vec4 T1(vec2 p){return texelFetch(G1,ivec2(clamp(p,vec2(0),R-1.)),0);}vec4 T2(vec2 p){return texelFetch(G2,ivec2(clamp(p,vec2(0),R-1.)),0);}
@@ -10,8 +10,8 @@ bool memeM(float a,float b){return a==b||(a==5.&&b==6.)||(a==6.&&b==5.);}
 vec2 trait(vec2 p,float e){vec4 c=T0(p);float m=T1(p).x;vec2 a=vec2(0);for(int i=0;i<16;i++){float t=float(i)*.3927;vec2 q=p+vec2(cos(t),sin(t))*e;vec4 d=T0(q);float mm=T1(q).x;if(abs(d.w-c.w)>.16)a.x=1.;if(!memeM(m,mm))a.y=1.;if(mm==m&&dot(d.xyz,c.xyz)<(m==1.?.74:.45))a.y=1.;}return a;}
 vec3 H(int x){return vec3(x>>16&255,x>>8&255,x&255)/255.;}
 vec3 ton(float v,vec3 om,vec3 ba,vec3 cl){vec3 k=mix(om,ba,smoothstep(.10,.125,v));return mix(k,cl,smoothstep(.9,.92,v));}
-void main(){px=R.y/2600.;vec2 p=gl_FragCoord.xy;vec4 a=T0(p),b=T1(p),c=T2(p);float m=b.x;vec3 k=vec3(.02,.01,.06);float al=0.;
- float v=max(b.y,0.)-.32*(1.-b.z);float y=p.y/R.y;
+void main(){px=R.y/2600.*zoom/8.3;vec2 p=gl_FragCoord.xy;vec4 a=T0(p),b=T1(p),c=T2(p);float m=b.x;vec3 k=vec3(.02,.01,.06);float al=0.;
+ float v=max(b.y,0.)-.32*(1.-b.z);float y=.5+(p.y/R.y-.5)*8.3/zoom;
  if(m>0.){al=1.;
   if(m==1.){k=ton(v,H(0x14152c),H(0x333e6c),H(0x4c5a92));k=mix(k,H(0x0c0c1e),smoothstep(.34,.3,b.z)*.8);}
   else if(m==2.)k=ton(v+.05,H(0xa3988f),H(0xe9e0d2),H(0xfaf5ea));

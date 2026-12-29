@@ -12,3 +12,17 @@ export const boucle = (n, f) => Array.from({ length: n }, (_, i) => f(i / n, i))
 const unite = (v) => { const n = Math.hypot(...v); return v.map((x) => x / n); };
 /** Bras : départ, deux directions, deux longueurs → coude et main. */
 export const bras = (e, d1, d2, l1, l2) => { const a = unite(d1), b = unite(d2), c = e.map((x, i) => x + a[i] * l1); return [c, c.map((x, i) => x + b[i] * l2)]; };
+/** Mélange deux gestes (listes de points ou de directions). */
+export const mele = (a, b, k) => a.map((v, i) => v.map((x, j) => x + (b[i][j] - x) * k));
+/** Course à deux jambes : cuisse, tibia, pied (angles), un temps sur huit. */
+export const FOULEE = [[.95, .25, .2], [.6, -.1, 0], [.15, -.35, 0], [-.3, -.75, -.35], [-.55, -1.15, -.95], [-.05, -1.5, -1.05], [.75, -.95, -.5], [1.1, -.2, .05]];
+/** Deux jambes. p : { dx, dy, j1, j2 : [cuisse, tibia, pied] ou { au: [x, y], f } pour un pied posé, leve : hauteur au-dessus du sol }. H hanche, L longueurs, bout : pointe du pied, semelle : cheville → sol. Rend dx, dy et, par jambe, genou, cheville, pied. */
+export function jambes(p, H, L, bout, semelle) {
+  const { dx = 0 } = p, J = {}; let dy = p.dy ?? 0;
+  for (const n of [1, 2]) { const j = p['j' + n]; if (Array.isArray(j)) { const k = vers(H, j[0], L[0]); J[n] = { k, c: vers(k, j[1], L[1]), f: j[2] }; } }
+  if (p.leve !== undefined) dy = -p.leve - Math.max(...Object.values(J).map(({ c, f }) => c[1] + Math.max(semelle, tourne(bout, [0, 0], f)[1])));
+  for (const n of [1, 2]) if (J[n]) { for (const q of [J[n].k, J[n].c]) { q[0] += dx; q[1] += dy; } } else { const { au, f = 0 } = p['j' + n]; J[n] = { k: genou([H[0] + dx, H[1] + dy], au, L[0], L[1]), c: au, f }; }
+  return { dx, dy, J };
+}
+/** Patte à trois os (bouc, taureau) : hanche, pied [x, y, penchant du canon], longueurs → genou et jarret. */
+export function patte(h, [x, y, m], L) { const j = [x + Math.sin(m) * L[2], y - Math.cos(m) * L[2]]; return [genou(h, j, L[0], L[1]), j]; }

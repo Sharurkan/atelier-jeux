@@ -5,7 +5,7 @@ import { DUEL, TITRES, aideDuel } from './duel.js';
 import { decor, dessineDecor, precharge, melange } from './decor.js';
 import { eclaire } from './lumiere.js';
 import { halo, ligne, dur, TAU } from './trait.js';
-import { typeDe, mouvement, ombreSol, effet } from './combat.js';
+import { typeDe, mouvement, ombreSol, effet, embrase } from './combat.js';
 import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
@@ -22,7 +22,7 @@ const ROUGE = '#ff3048';
 const OR = '#ffd84d';
 
 export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, jauge, vue, annonce, coulArme, coulRang }) {
-  const B = { t: 0, x: 270, y: SOL_H, coup: -1, combo: 0, r: -1, touche: 0, blesse: 0, vie: 1, garde: 0, posture: 0, ouvert: 0, eclat: 0, mot: '', motT: 0, motC: '#fff', type: 'charge', x0: null, chute: 0, recul: 0, zone: null, zoneT: 0 };
+  const B = { t: 0, x: 270, y: SOL_H, coup: -1, combo: 0, r: -1, touche: 0, blesse: 0, vie: 1, garde: 0, posture: 0, ouvert: 0, eclat: 0, mot: '', motT: 0, motC: '#fff', type: 'charge', x0: null, chute: 0, recul: 0, zone: null, zoneT: 0, feu: 0 };
   const o = { t: 0, a: 0, pose: 0, ombre: false, forme: 0, echelle: 1 / 1.5, flash: 0 };
   // Tous les gardiens remplissent le cadre, le dragon un peu plus que les autres.
   const kB = (id) => { const k = echelleVraie(id) ?? 1.4; return Math.min((400 + 34 * taille(id)) / (taille(id) * 283), 560 / (largeur(id) * k)) * k; };
@@ -32,7 +32,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
 
   const EMET = {
     duelCommence(q) {
-      Object.assign(B, { x: 270, y: SOL_H, coup: -1, r: -1, touche: 0, blesse: 0, vie: 1, garde: 0, posture: 0, ouvert: 0, motT: 0, x0: null, chute: 0, recul: 0, zoneT: 0, type: typeDe(ESP[q.id]) });
+      Object.assign(B, { x: 270, y: SOL_H, coup: -1, r: -1, touche: 0, blesse: 0, vie: 1, garde: 0, posture: 0, ouvert: 0, motT: 0, x0: null, chute: 0, recul: 0, zoneT: 0, feu: 0, type: typeDe(ESP[q.id]) });
       fx2d.clear();
       annonce(ESP[q.id].nom, `DUEL  ·  RANG ${q.rang}`, PAL.danger, 1.5);
       tone({ type: 'sawtooth', freq: 80, to: 40, dur: 1.1, vol: 0.26 });
@@ -42,7 +42,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     duelGarde() { B.garde = 1; tone({ noise: true, freq: 2600, to: 1400, dur: 0.05, vol: 0.05 }); },
     duelGlisse(v) { eclats(B.x, SOL_H - 6, 8, '#cfc4ff', 220); tone({ noise: true, freq: 900, to: 2400, dur: 0.12, vol: 0.09 }); B.x0 = null; B.sens = v; },
     duelParade({ parfaite }) {
-      B.r = 0; B.eclat = 1;
+      B.r = 0; B.eclat = 1; B.zone = null;
       eclats(CIBLE[0] + 26, CIBLE[1], parfaite ? 34 : 14, parfaite ? OR : '#9fd8ff', parfaite ? 760 : 460);
       tone({ type: 'square', freq: parfaite ? 1500 : 980, to: parfaite ? 2100 : 700, dur: parfaite ? 0.22 : 0.1, vol: 0.13 });
       tone({ noise: true, freq: 5200, to: 1800, dur: 0.12, vol: 0.12 });
@@ -75,8 +75,8 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
   };
   function frappeZone(c) {
     B.r = 0;
-    if (!c.zones) return;
-    B.zone = c.zones; B.zoneT = 1;
+    if (!c.zones) { B.zone = null; return; }
+    B.zone = c.zones; B.zoneT = 1; B.feu = B.type === 'souffle' ? 1 : 0;
     for (let i = 0; i < 3; i++) if (c.zones[i]) eclats(VOIES[i], SOL_H - 20, 12, coulB(), 520);
     juice.shake(c.k === 'L' ? 0.7 : 0.35);
     tone({ noise: true, freq: c.k === 'L' ? 260 : 520, to: 60, dur: 0.24, vol: 0.18 });
@@ -109,8 +109,9 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     B.posture = damp(B.posture, q.posture, 10, dt);
     if (B.motT > 0) B.motT -= dt;
     if (B.zoneT > 0) B.zoneT -= dt * 3;
+    if (B.feu > 0) B.feu -= dt * 1.15; // les cases touchées brûlent un moment
     if (B.coup >= 0 && (B.coup += dt / 0.2) >= 1) B.coup = -1;
-    if (B.r >= 0 && (B.r += dt / 0.4) >= 1) B.r = -1;
+    if (B.r >= 0 && (B.r += dt / (B.type === 'souffle' ? 0.7 : 0.4)) >= 1) B.r = -1;
     if (q.phase === 'fin') B.chute = Math.min(1, B.chute + dt * (q.res.gagne ? 0.8 : 1.6));
   }
 
@@ -147,6 +148,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
         halo(ctx, 0, -10, 90, '#46ff9a', 0.55 + 0.25 * Math.sin(B.t * 14), 34);
         ctx.beginPath(); ctx.ellipse(0, 0, 70, 21, 0, 0, TAU); ctx.lineWidth = 4; ctx.strokeStyle = '#8dffb0'; ctx.stroke();
       }
+      if (B.feu > 0 && B.zone?.[i]) embrase(ctx, (1 - B.feu) * 0.95, 0, 0, ESP[q.id].feu, B.t + i, 1.3);
       if (B.zoneT > 0 && B.zone?.[i]) { halo(ctx, 0, -130, 130, coulB(), B.zoneT, 330); halo(ctx, 0, -60, 60, '#ffffff', B.zoneT, 220); }
       ctx.restore();
     }
@@ -159,7 +161,9 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     const k = kB(q.id);
     const pres = clamp(v.a, -0.2, 1);
     const cede = q.phase === 'fin' && q.res.gagne ? B.chute : 0;
-    const x = 300 - pres * 44 + B.ouvert * 26 + Math.sin(B.t * 40) * B.touche * 5;
+    const x = 300 + pres * (enFilm(q.id) ? 84 : -44) + // dans les images, il se jette déjà en avant : on recule pour garder son arme à l'écran
+      (B.type === 'feu' && u !== null && enFilm(q.id) ? 74 * clamp(u < 0 ? (u + 0.95) * 2.2 : 1 - u * 1.1, 0, 1) : 0) + // le grand marteau aussi
+      B.ouvert * 26 + Math.sin(B.t * 40) * B.touche * 5;
     const y = SOL_B + pres * 62 - v.h * 1.4;
     const e = k * (1 + pres * 0.16);
     ctx.save();
@@ -173,7 +177,8 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     o.t = B.t; o.pose = q.phase === 'salut' && q.t < 1 && q.t > 0.4 ? 1 : v.pose; o.u = u; o.court = false; o.ombre = false; o.flash = B.touche * 0.7; o.echelle = 1 / 1.5;
     dessineMonstre(ctx, f, o);
     ctx.restore();
-    if (u !== null) { const [tx, ty] = gueule(q.id, u); effet(ctx, B.type, u, x + tx * e, B.type === 'seisme' ? SOL_B : y - ty * e, c.zones ? VOIES[c.zones[1] ? 1 : c.zones[0] ? 0 : 2] : B.x, SOL_H - 90, coulB(), B.t, 1.7); }
+    const zo = u !== null && u >= 0 ? B.zone : c.zones; // après le coup, le souffle reste sur les cases touchées
+    if (u !== null) { const [tx, ty] = gueule(q.id, u); effet(ctx, B.type, u, x + tx * e, B.type === 'seisme' ? SOL_B : y - ty * e, zo ? VOIES[zo[1] ? 1 : zo[0] ? 0 : 2] : B.x, SOL_H - 90, B.type === 'souffle' ? f.feu : coulB(), B.t, 1.7, SOL_B + 16, SOL_H); }
   }
   function heros(q) {
     const tombe = q.phase === 'fin' && !q.res.gagne ? B.chute : 0;

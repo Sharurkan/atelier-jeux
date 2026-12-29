@@ -57,8 +57,8 @@ export const ESPECES = [
   { id: 'cendre', nom: 'Démon de cendre', corps: 'demon', p: ['#e8785a', '#a83a34', '#5a1a26', '#ffcf5a'], oeil: '#ffe14d', don: ['attaque', 0.1], att: 0.13, vit: 1.0, crit: 0.1 },
   { id: 'seigneur', nom: 'Seigneur du brasier', corps: 'demon', boss: 1, p: ['#ff9a4d', '#c8301f', '#5f0d1c', '#ffe27a'], oeil: '#fff2a0', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12 },
   { id: 'vide', nom: 'Rôdeur du vide', corps: 'demon', p: ['#8f8cff', '#4b43b8', '#241d66', '#6ffff0'], oeil: '#6ffff0', don: ['ombre', 0.15], att: 0.11, vit: 1.3, crit: 0.15 },
-  { id: 'ver', nom: 'Jeune dragon', corps: 'dragon', p: ['#8fe0e8', '#3a8fae', '#1c4a6e', '#ffd36b'], oeil: '#ffe14d', don: ['attaque', 0.12], att: 0.22, vit: 0.7, crit: 0.08 },
-  { id: 'neant', nom: 'Dragon du néant', corps: 'dragon', boss: 1, p: ['#d58cff', '#6a2fb8', '#2c1060', '#ff7ae0'], oeil: '#ff9af0', don: ['ombre', 0.5], att: 0.45, vit: 0.65, crit: 0.15 },
+  { id: 'ver', nom: 'Jeune dragon', corps: 'dragon', p: ['#8fe0e8', '#3a8fae', '#1c4a6e', '#ffd36b'], oeil: '#ffe14d', feu: '#ff6418', don: ['attaque', 0.12], att: 0.22, vit: 0.7, crit: 0.08 },
+  { id: 'neant', nom: 'Dragon du néant', corps: 'dragon', boss: 1, p: ['#d58cff', '#6a2fb8', '#2c1060', '#ff7ae0'], oeil: '#ff9af0', feu: '#ff3fd0', don: ['ombre', 0.5], att: 0.45, vit: 0.65, crit: 0.15 },
 ];
 const EPIQUES = ['garde', 'veilleur', 'scorie', 'cendre', 'vide', 'ver'];
 for (const e of ESPECES) e.rar = e.boss ? 2 : EPIQUES.includes(e.id) ? 1 : 0;

@@ -209,7 +209,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     o.t = B.t + i; o.pose = v.pose; o.u = b.u; o.court = b.entree > 0.04; o.ombre = false; o.forme = 0; o.echelle = k; o.flash = b.touche * 0.8;
     dessineMonstre(ctx, f, o);
     ctx.restore();
-    if (b.u !== null) { const [tx, ty] = gueule(e.id, b.u); const kk = k * (f.boss ? 1.5 : 1); effet(ctx, type, b.u, deLoin(type) && type !== 'seisme' ? x + tx * kk : x, type === 'seisme' ? PIED : y - v.h - ty * kk, HEROS_X - 60, PIED - 110, f.oeil, B.t, e.chef ? 2 : 0.9); }
+    if (b.u !== null) { const [tx, ty] = gueule(e.id, b.u); const kk = k * (f.boss ? 1.5 : 1); effet(ctx, type, b.u, deLoin(type) && type !== 'seisme' ? x + tx * kk : x, type === 'seisme' ? PIED : y - v.h - ty * kk, HEROS_X - 60, PIED - 110, f.feu ?? f.oeil, B.t, e.chef ? 2 : 0.9); }
     if (e.chef && q.piege?.k === 'glace') { halo(ctx, x, y - 220, 380, '#7fe3ff', 0.8); for (let j = 0; j < 9; j++) { const a = (j / 9) * TAU; const gx = x + Math.cos(a) * 210; const gy = y - 230 + Math.sin(a) * 240; dur(ctx, [gx, gy - 60, gx + 28, gy, gx, gy + 56, gx - 28, gy]); ctx.fillStyle = j % 2 ? '#d8f6ffb0' : '#8fdcffa0'; ctx.fill(); } }
     if (!e.chef && b.entree < 0.3 && e.vie < e.max) jauge(x - 50, y - hautE(e) - 34, 100, 11, e.vie / e.max, '#ff6a6a');
   }

@@ -13,7 +13,7 @@ import { FORMES_OMBRE } from './formes.js';
 import { bossPrets, enFilm, milieu, assise, taille, largeur, echelleVraie, gueule, HEROS } from './boss.js';
 import { PLACES } from './places.js';
 import { eclaire } from './lumiere.js';
-import { PIED, typeDe, deLoin, solY, solK, mouvement, ombreSol, effet, dissipe } from './combat.js';
+import { PIED, typeDe, deLoin, solY, solK, mouvement, ombreSol, effet, embrase, dissipe } from './combat.js';
 import { decor, dessineDecor, dessineAvant, precharge, decorPret, SOL, HAUT, melange } from './decor.js';
 import { halo, rond, ligne, dur, flammes, TAU } from './trait.js';
 import { creerBataille } from './bataille.js';
@@ -29,6 +29,7 @@ import { meteoFond, meteoDevant, eclair } from './meteo.js';
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 const TUNING = {
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
+  souffle: { elan: 0.62, retour: 0.85 }, // durées du souffle d'un dragon ennemi, avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss)
   camera: [0.74, 0.74, 0.74, 0.72, 0.69, 0.66, 0.64], // recul selon le nombre d'ombres sorties : plus petit = plus loin (repris par outils/formation)
   courseVitesse: 330,
   cine: 0.8, // plan sur les yeux avant la technique
@@ -741,8 +742,16 @@ function majAttaques(dt) {
     if (u === 0.45 && anim.ombres[i] < 0) anim.ombres[i] = u;
     anim.uo[i] = u;
   }
-  if (anim.ennemi >= 0) { anim.ennemi += dt / 0.5; if (anim.ennemi >= 1) anim.ennemi = -1; }
-  anim.ue = combat ? avance(null, anim.ennemi, R.attE, 0.45, true) : null;
+  const crache = combat && typeDe(ESP[R.ennemi.id]) === 'souffle'; // le feu dure plus longtemps qu'un coup de griffe ; les dégâts tombent au même moment
+  if (anim.ennemi >= 0) { anim.ennemi += dt / (crache ? TUNING.souffle.retour : 0.5); if (anim.ennemi >= 1) anim.ennemi = -1; }
+  const avant = anim.ue;
+  anim.ue = combat ? avance(null, anim.ennemi, R.attE, crache ? TUNING.souffle.elan : 0.45, true) : null;
+  if (crache && avant !== null && avant < -0.44 && anim.ue >= -0.44) { // le feu part
+    const b = R.ennemi.boss ? 1 : 0.6;
+    tone({ noise: true, freq: 1500, to: 130, dur: 0.95, vol: 0.2 * b, attack: 0.08 });
+    tone({ type: 'sawtooth', freq: 105, to: 48, dur: 0.8, vol: 0.15 * b, attack: 0.05 });
+    juice.shake(0.35 * b);
+  }
 }
 
 /** Un pas de combat : règles et animations ensemble. */
@@ -1109,7 +1118,8 @@ function scene() {
     const chef = e.boss || e.elite;
     const kE = echelle(e) * (e.boss ? 1.5 : 1);
     const recul = anim.recul * (chef ? 15 : 30);
-    const x = ex() + anim.entree * 320 + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
+    const place = type === 'souffle' && anim.ue !== null ? (anim.ue < 0 ? clamp((anim.ue + 0.6) * 4, 0, 1) : clamp((1 - anim.ue) * 3, 0, 1)) * (e.boss ? 92 : 34) : 0; // il recule pour laisser de la place au jet
+    const x = ex() + place + anim.entree * 320 + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
     const h = v.h * (chef ? 1.2 : 1);
     ombreSol(ctx, x, PIED, assise(e.id) * kE, v.alpha, h);
     ctx.globalAlpha = v.alpha;
@@ -1123,7 +1133,7 @@ function scene() {
       const t = gueule(e.id, anim.ue);
       const s0 = type === 'seisme';
       const loin = deLoin(type) && !s0;
-      effet(ctx, type, anim.ue, loin ? x + t[0] * kE : s0 ? x - 30 : x, loin ? PIED - h - t[1] * kE : s0 ? PIED : PIED - 80, TUNING.herosX + 10, SOL - 110, f.oeil ?? '#ff5a6e', anim.t, 0.7 + (hautE() / HEROS) * 0.5);
+      effet(ctx, type, anim.ue, loin ? x + t[0] * kE : s0 ? x - 30 : x, loin ? PIED - h - t[1] * kE : s0 ? PIED : PIED - 80, TUNING.herosX + 10, SOL - 110, f.feu ?? f.oeil ?? '#ff5a6e', anim.t, 0.7 + (hautE() / HEROS) * 0.5);
     }
     if (anim.touche > 0.3) halo(ctx, ex(), ey(), 70, '#ffffff', anim.touche * 0.4);
   }
@@ -1177,6 +1187,7 @@ function scene() {
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
   dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || R.phase === 'repli' ? 1 : 0, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : null, tenue: S.tenue, scene: true });
   ctx.restore();
+  if (anim.ue !== null && R.ennemi && typeDe(ESP[R.ennemi.id]) === 'souffle') embrase(ctx, anim.ue, TUNING.herosX, PIED, ESP[R.ennemi.id].feu ?? ESP[R.ennemi.id].oeil, anim.t, R.ennemi.boss ? 1.35 : 1);
   for (const i of rangs) if (places[i].z < 0) dessineOmbre(i); // devant le héros
   for (const s of tranches) dessineTranche(s);
   ctx.restore(); // fin de la caméra
