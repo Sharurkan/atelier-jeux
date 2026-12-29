@@ -3,6 +3,7 @@ import { fx2d, fxRng, juice, sfx, tone, clamp, damp } from '@kit/index.js';
 import { ESP, MONDES } from './donnees.js';
 import { SIEGE } from './siege.js';
 import { SOL, HAUT, melange, decor, dessineDecor } from './decor.js';
+import { creeChiffres } from './chiffres.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { PIED, typeDe, deLoin, mouvement, ombreSol, effet, dissipe, solY, solK } from './combat.js';
 import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
@@ -48,7 +49,8 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
   const kE = (e) => echelle({ id: e.id }) * solK(e.z) * (e.chef ? CHEF : 1);
   const hautE = (e) => Math.min(300, taille(e.id) * 283 * (e.chef ? CHEF : 1) * solK(e.z));
   const yE = (e) => solY(e.z) - hautE(e) * 0.5;
-  const chiffre = (e, n, coul, t) => fx2d.text(Math.min(e.x + fxRng.range(-50, 40), 790), yE(e) + fxRng.range(-60, 20), court(n), { color: coul, size: t / Z, life: 0.7, rise: 60 });
+  const chiffres = creeChiffres(ctx, (b) => { b.k = 1 / Z; b.g = W / 2 - (W / 2 - 8) * b.k; b.d = W / 2 + (W / 2 - 8) * b.k; b.h = PIED + (130 - PIED) * b.k; b.b = PIED + (520 - PIED) * b.k; });
+  const chiffre = (e, n, coul, t) => chiffres.ajoute(e.x + fxRng.range(-50, 40), yE(e) + fxRng.range(-60, 20), court(n), { color: coul, size: t, life: 0.7 });
   const eclat = (x, y, n, coul, v = 420) => fx2d.burst({ x, y, count: n, colors: [coul, '#ffffff'], speed: [90, v], size: [4, 11], life: [0.25, 0.6] });
 
   const EMET = {
@@ -110,6 +112,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
 
   /** Renvoie vrai quand les règles doivent avancer. */
   function maj(dt) {
+    chiffres.maj(dt);
     const q = R.siege;
     B.t += dt;
     B.chaud -= dt;
@@ -284,6 +287,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       for (let i = 0; i < 7; i++) { const x = -230 + i * 92; const y = PIED - 560 + k * (380 + (i % 3) * 50); halo(ctx, x + 60, y - 70, 60, '#ff7a3a', 0.6); halo(ctx, x, y, 74, '#ff7a3a', 1); halo(ctx, x, y, 34, '#fff0b8', 1); }
     }
     fx2d.draw(ctx);
+    chiffres.dessine(ctx);
     ctx.restore();
     if (B.blesse > 0.05) { ctx.globalAlpha = B.blesse * 0.16; ctx.fillStyle = PAL.danger; ctx.fillRect(-20, -20, W + 40, HAUT + 40); ctx.globalAlpha = 1; }
   }

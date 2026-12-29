@@ -47,6 +47,8 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Il est droitier sur les 8 tenues. Prise (`PRISE`, `articule.js`) : à deux mains pour les tenues 0 et 1 (il débute) et 6 et 7 (lames énormes), une main pour 2, 3 et 5, une dague par main pour 4 : la gauche frappe juste après la droite. Aucun coup ne descend racler le sol.
 - Bras gauche : le coude ne plie que dans un sens (celui de l'anatomie), jamais choisi selon la position de la main. Petite lame à deux mains : les mains restent loin devant le buste, sinon le bras gauche disparaît et on croit qu'il n'en a qu'une.
 - **Monstres vivants** : les trois loups, le Gobelin, le Pilleur, la Tisseuse, la Reine, la Plainte, le Colosse, le Garde, le Veilleur, le Chevalier noir, le Golem de scorie, le Démon de cendre, le Seigneur, le Rôdeur du vide, le Jeune dragon, le Dragon du néant et le Roi creux bougent pour de vrai (25 images : 10 de repos, 8 de galop, 7 d'attaque), en ennemi comme en ombre ; couronne et cape suivent son corps. Une planche par monstre dans `assets/monstres/films/`, chargée quand il entre en scène. Le moment du coup ne change pas (`COUPE` dans `boss.js`).
+- **Chiffres de dégâts** (`chiffres.js`) : chacun cherche une place libre et ils montent à la même vitesse, donc jamais l'un sur l'autre ; un gros chiffre fait céder les petits. Un créateur par caméra (combat, siège).
+- **Droite de la scène libre** : la tête des grands monstres s'y trouve. « Auto » est dans l'onglet Héros à côté de ×1, « Quêtes » dans la colonne de gauche.
 - **Souffle des dragons** : étincelles aspirées, jet de flammes en aplats qui dépasse la cible, héros pris dans le feu (`jet` et `embrase` dans `combat.js`), grondement. Couleur `feu` dans `donnees.js` : orange pour le Jeune dragon, rose magique pour le Dragon du néant ; les ombres gardent la couleur de leur aura. Durées dans `TUNING.souffle`, dégâts au même moment qu'avant.
 - Le coup : `poseCoup` pour le corps, `elan` (`roi.js`) pour l'avancée, impact à k = 0,38 (calé sur `logique.js`). Au critique, la pose tient 0,07 s à l'image seulement, les règles ne s'arrêtent pas pour ça.
 
@@ -131,7 +133,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 
 ## Achats groupés et âmes automatiques (28/12/2026)
 - ×1, ×10, Max (Héros et Armes) : `S.reglages.lot`, calcul dans `M.lot` / `M.lotArme`. Même prix total que les achats un par un. ×10 exige l'or des dix ; Max achète tout ce que l'or permet.
-- Âmes automatiques, par espèce : `S.reglages.ames[id]` = `ame` (lever ou nourrir, corrompre si l'âme l'est), `absorbe`, ou rien (demander). Liste : bouton Auto ou Réglages. « Toujours prendre / absorber » sur l'écran de choix règle l'espèce en cours.
+- Âmes automatiques, par espèce : `S.reglages.ames[id]` = `ame` (lever ou nourrir, corrompre si l'âme l'est), `absorbe`, ou rien (demander). Liste : bouton Auto (onglet Héros) ou Réglages. « Toujours prendre / absorber » sur l'écran de choix règle l'espèce en cours.
 - Jamais d'absorption automatique d'une ombre nouvelle ou d'une corruption (`M.auto`). Une âme sortie de la réserve à la main est toujours demandée.
 - Tests d'écran : `&lot=10`, `&lot=max`, `&montre=ames&auto=croc:ame,loup:absorbe`.
 
