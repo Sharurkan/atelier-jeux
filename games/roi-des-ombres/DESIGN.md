@@ -245,3 +245,12 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - « Chiffres de dégâts » (`S.reglages.degats` : 0 tous, 1 critiques et Technique, 2 aucun), dans « Affichage et confort ». Vaut aussi pour les sièges. Or, XP et messages restent affichés.
 - Astuces du chargement : 15, dans `index.html` (français et anglais). Elles défilent dans l'ordre, clé `roi:astuce`, et changent toutes les 4,5 s si c'est long.
 - Tests : `?degats=1`, `.snaps/passe/clin.mjs`, `.snaps/passe/film-c.mjs`.
+
+## Expéditions revues, fresque, bords, nom de la Technique, sources des stats (30/12/2026)
+
+- Expéditions : avant, 1 h valait 2 à 5 min de combat. Maintenant 15 min, 1 h ou 4 h, et chaque lieu donne ce que le combat ne donne pas (`TUNING.expe`). Mine : or de 50 à 75 % de la durée en combat (`M.rythme`). Sanctuaire : bénédiction, ombres +25 % (`S.benie`, en secondes de jeu, 3 h au plus, ne s'use pas en absence). Champ des morts : elles comblent une part de l'écart de niveau avec l'équipe, et l'âme est de préférence une nouvelle (`M.manquantes`). Le niveau des ombres envoyées ne compte plus : toutes servent.
+- « Récupérer et renvoyer » (`toutEnvoyer`, `A.relance`, `S.relances`) ; « Tout récupérer » du menu renvoie aussi les mêmes.
+- Équilibre : `EXPE=1 node outils/equilibre.mjs 3 auto` (à comparer avec `EXPE=0`) : de −2 à +4 portails de record en 2 h 30.
+- `tableaux.js` : nom de la Technique (un par arme, 1 s, ne rallonge pas le coup), bords du monde (poussent du 1er au 5e portail du monde, image gardée), fresque (dans l'album, repeinte seulement quand l'armée change).
+- « Mes stats » : toucher une stat ouvre ses sources, la plus forte en premier, avec où l'améliorer. Armes : tri par rang, force ou étoiles.
+- Tests : `?montre=fresque`, `?benie=42`, `.snaps/passe/tech.mjs`.

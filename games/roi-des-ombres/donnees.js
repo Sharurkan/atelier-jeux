@@ -176,11 +176,11 @@ ESP.marchand = { id: 'marchand', nom: 'Marchand des limbes', corps: 'spectre', p
 
 // Expéditions : dons = les bonus d'ombre qui y sont à l'aise (×1,5).
 export const LIEUX = [
-  { nom: 'La mine d’or', gain: 'or', dons: ['or', 'vitesse'], coul: '#ffc65c' },
-  { nom: 'Le sanctuaire', gain: 'essence', dons: ['crit', 'ombre'], coul: '#5fe3ff' },
-  { nom: 'Le champ des morts', gain: 'ames', dons: ['attaque', 'vie'], coul: '#a56bff' },
+  { nom: 'La mine d’or', gain: 'or', but: 'De l’or, comme si tu combattais à deux endroits', dons: ['or', 'vitesse'], coul: '#ffc65c' },
+  { nom: 'Le sanctuaire', gain: 'benir', but: 'Une bénédiction pour toutes tes ombres', dons: ['crit', 'ombre'], coul: '#5fe3ff' },
+  { nom: 'Le champ des morts', gain: 'ames', but: 'Elles rattrapent ton équipe et ramènent une âme', dons: ['attaque', 'vie'], coul: '#a56bff' },
 ];
-export const DUREES = [1, 4, 8];
+export const DUREES = [0.25, 1, 4]; // heures
 
 // Cauchemars : après le portail 30, chaque tour des six mondes a sa malédiction.
 export const MALEDICTIONS = [

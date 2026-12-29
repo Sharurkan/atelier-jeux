@@ -33,7 +33,7 @@ export function creerJournal({ ctx, S, M, o }) {
     absorbe: ({ a }) => ['vide', `Âme absorbée : ${ESP[a.id].nom}`],
     evolue: ({ id, forme }) => ['ombres', `${ESP[id].nom} évolue : ${FORMES[forme]}`],
     palier: ({ id }) => ['ombres', `${ESP[id].nom} devient ${titreOmbre(S.ombres[id].niv)}`],
-    rentre: ({ or, essence, ames }) => ['carte', `Expédition rentrée : ${or ? `+${court(or)} or` : essence ? `+${essence} essence` : `Âmes : ${ames.length}`}`],
+    rentre: ({ or, benir, ames }) => ['carte', `Expédition rentrée : ${or ? `+${court(or)} or` : benir ? 'Bénédiction' : `Âmes : ${ames.length}`}`],
     tourGagne: ({ n }) => ['tour', `La Tour : étage ${n} gagné`],
     quetePrise: () => ['quetes', 'Quête terminée'],
     coffreOuvert: () => ['quetes', 'Coffre du Système ouvert'],

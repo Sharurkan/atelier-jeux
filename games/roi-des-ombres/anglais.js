@@ -165,6 +165,60 @@ Toutes tes ombres se battent ensemble : trois vagues, puis un chef.|All your sha
 Remplis la jauge et lance l’assaut au bon moment.|Fill the gauge and charge at the right moment.
 Enregistre jusqu’à quatre équipes et sors-les d’un seul toucher.|Save up to four teams and send them out with one tap.
 Deux ombres d’un duo sorties ensemble donnent un bonus en plus.|Two shadows of a duo sent out together give an extra bonus.
+Tes ombres au repos partent pour toi, même jeu fermé : or, bénédiction ou niveaux et âmes.|Your resting shadows leave for you, even with the game closed: gold, a blessing, or levels and souls.
+Celles qui sont à l’aise dans un lieu rapportent moitié plus. « Récupérer et renvoyer » fait repartir les mêmes.|Those at ease in a place bring back half as much again. “Collect and resend” sends the same ones out again.
+De l’or, comme si tu combattais à deux endroits|Gold, as if you were fighting in two places
+Une bénédiction pour toutes tes ombres|A blessing for all your shadows
+Elles rattrapent ton équipe et ramènent une âme|They catch up with your team and bring back a soul
+Récupérer et renvoyer|Collect and resend
+Tout envoyer|Send them all
+Bénédiction : ombres +25 % encore @|Blessing: shadows +25% for @ more
+Ombres +25 % pendant @|Shadows +25% for @
+Bénédiction|Blessing
+TES OMBRES FRAPPENT 25 % PLUS FORT|YOUR SHADOWS HIT 25% HARDER
+Autant que @ de tes combats|As much as @ of your fights
+@ passe du niveau # au #|@ goes from level # to #
+# âme(s), # % d’en avoir une nouvelle|# soul~, #% chance of a new one
+À l’aise : @ ou @|At ease: @ or @
+@ niv. # → #, et # autres|@ lv. # → #, and # more
+@ niv. # → #, et # autre|@ lv. # → #, and # more
+@ niv. # → #|@ lv. # → #
+Voir la fresque|See the mural
+La fresque|The mural
+Ton armée est au complet !|Your army is complete!
+Chaque ombre levée s’allume à sa place|Each shadow you raise lights up in its place
+Technique : @|Skill: @
+Étoiles|Stars
+Touche une stat pour voir d’où elle vient, ailleurs pour fermer|Tap a stat to see where it comes from, elsewhere to close
+Ce qui compte le plus en premier|What matters most comes first
+Onglet Héros : améliore la Force|Hero tab: upgrade Strength
+Onglet Héros : améliore la Vitalité|Hero tab: upgrade Vitality
+Onglet Héros : améliore l’Agilité|Hero tab: upgrade Agility
+Onglet Héros : améliore l’Instinct|Hero tab: upgrade Instinct
+Onglet Armes : forge et étoiles|Weapons tab: forging and stars
+Monte tout seul en battant des monstres|Rises by itself as you beat monsters
+Absorbe des âmes|Absorb souls
+Le bonus des ombres que tu sors|The bonus of the shadows you bring out
+Une tenue par rang d’arme|One outfit per weapon rank
+Talents achetés avec des éclats|Talents bought with shards
+Reliques, tous les dix étages|Relics, every ten floors
+Expédition au sanctuaire|Expedition to the sanctuary
+Ce que tu as depuis le début|What you have from the start
+Dernier espoir|Last hope
+Lame du devoir|Blade of duty
+Morsure du loup|Wolf’s bite
+Danse jumelle|Twin dance
+Voile coupé|Severed veil
+Fil de la mort|Thread of death
+Zéro absolu|Absolute zero
+Double foudre|Twin lightning
+Parole tranchée|Broken word
+Moisson noire|Black harvest
+Règne de sang|Reign of blood
+Soleil éteint|Dead sun
+Mille coupures|A thousand cuts
+Percée du jour|Daybreak
+Crépuscule final|Final dusk
 Les expéditions|Expeditions
 Tes ombres au repos partent chercher de l’or, de l’essence ou des âmes.|Your resting shadows go looking for gold, essence or souls.
 Celles qui sont à l’aise dans un lieu rapportent davantage.|Those at ease in a place bring back more.

@@ -23,7 +23,8 @@ let t = 0;
 let progres = 0; // dernier portail neuf de cette vie
 let ligne = 0;
 const JOUR = +process.env.JOUR || 0;
-const P = creerPartie({ rng, ...(JOUR && { horloge: () => 1.7e12 + (t * 24000) / JOUR }), emet: (k, d) => {
+const EXPE = +process.env.EXPE || 0; // EXPE=1 : relance les trois expéditions, de tant d'heures
+const P = creerPartie({ rng, ...(EXPE && { horloge: () => 1.7e12 + t * 1000 }), ...(JOUR && { horloge: () => 1.7e12 + (t * 24000) / JOUR }), emet: (k, d) => {
   if (k === 'repli') replis++;
   if (k === 'tourGagne' && d.n % 10 === 0) dire(`   ${(t / 60).toFixed(1)} min  TOUR ${d.n}  (portail ${P.S.portail})`);
   if (k === 'arme') dire(`   ${(t / 60).toFixed(1)} min  arme ${d.id}`);
@@ -36,6 +37,7 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
   pas++;
   if (BILAN && t >= ligne) { ligne += +process.env.BILAN * 1800; const S = P.S; console.log(`${(t / 3600).toFixed(1).padStart(5)} h  record ${S.meilleur}  tour ${S.tour}  éveils ${S.eveils}  rangs ${Object.values(S.talents).reduce((x, y) => x + y, 0)}  ombres ${S.equipe.map((i) => S.ombres[i].niv).join(' ')}  attaque ${P.M.attaque().toExponential(1)}${process.env.GUILDE ? `  guilde niv ${P.M.guilde.niveau()} ${Object.values(S.guilde.membres).map((m) => 'EDCBAS'[m.r]).join('')}` : ''}`); }
   P.maj(1 / 20);
+  if (EXPE && pas % 200 === 0) for (let l = 0; l < 3; l++) { if (P.S.missions[l] && P.M.reste(l) <= 0) P.A.rentre(l); if (!P.S.missions[l]) { const L = Object.keys(P.S.ombres).filter((id) => !P.S.equipe.includes(id) && !P.M.enMission(id)).sort((a, z) => P.M.force([z], l) - P.M.force([a], l)).slice(0, 3); if (L.length) P.A.part(l, EXPE, L); } }
   if (JOUR && pas % 200 === 0) { for (let i = 0; i < 3; i++) if (P.S.quetes.liste[i]?.fait >= P.S.quetes.liste[i]?.but && !P.S.quetes.liste[i].prise) P.A.prendQuete(i); if (P.S.quetes.prets) P.A.ouvreCoffre(); }
   if (process.env.GUILDE && pas % 200 === 0) { // GUILDE=1 : recrute et fait passer les examens dès que l'or le permet
     const G = P.S.guilde;
