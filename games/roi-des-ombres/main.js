@@ -575,7 +575,10 @@ function listeBoutons() {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
     b('fermer', 24, 868, 492, 60, () => { ouvreEcran(null); sfx.click(); }, { genre: 'fin', texte: 'Fermer' });
-    if (game.ecran === 'reglages') REGLAGES.forEach((q, i) => b(q.id, 24, 130 + i * 112, 492, 96, q.agir, { genre: 'reglage', q }));
+    if (game.ecran === 'reglages') {
+      REGLAGES.forEach((q, i) => b(q.id, 24, 116 + i * 108, 492, 96, q.agir, { genre: 'reglage', q }));
+      b('atelier', 24, 782, 492, 56, () => { sauver(); location.href = '../../'; }, { genre: 'fin', texte: 'Retour à l’atelier' });
+    }
     else if (game.ecran === 'donjon') descente.boutonsEntree(b);
     else if (game.ecran === 'guilde') hall.boutons(b);
     else if (game.ecran === 'quetes') {
@@ -651,7 +654,7 @@ function listeBoutons() {
   }
   if (!tour()) b('stats', 12, 64, 92, 40, () => { ouvreStats(true); sfx.click(); }, { genre: 'contour', texte: 'Mes stats' });
   if (eveilVisible() && !tour()) b('eveil', 110, 64, 82, 40, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'contour', texte: 'Éveil', point: utile });
-  if (!tour()) b('reglages', 448, 95, 36, 36, () => { ouvreEcran('reglages'); sfx.click(); }, { genre: 'roue' });
+  if (!tour()) b('reglages', 454, 90, 72, 52, () => { ouvreEcran('reglages'); sfx.click(); }, { genre: 'roue' });
   if (M.connu() && !tour()) b('vite', 452, 46, 74, 38, bascule, { genre: 'vite' });
   if (tour()) b('quitte', 12, 64, 80, 40, A.descend, { genre: 'contour', texte: 'Quitter' });
   else if (!R.piege) { // les lieux s'empilent sous « Mes stats »
@@ -1541,8 +1544,8 @@ function bouton(q) {
   if (q.genre === 'roue') {
     const cx = x + w / 2; const cy = y + h / 2;
     cadre(x, y, w, h, '#0b0814c0', '#ffffff70', 8);
-    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; ligne(ctx, '#ffffff', 4, cx + Math.cos(a) * 7, cy + Math.sin(a) * 7, cx + Math.cos(a) * 11.5, cy + Math.sin(a) * 11.5); }
-    rond(ctx, cx, cy, 6.5); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; ligne(ctx, '#ffffff', 5, cx + Math.cos(a) * 10, cy + Math.sin(a) * 10, cx + Math.cos(a) * 16, cy + Math.sin(a) * 16); }
+    rond(ctx, cx, cy, 9); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
     return;
   }
   if (q.genre === 'lot') {
@@ -2401,6 +2404,7 @@ const loop = startGame({
 function commencer() {
   if (game.mode === 'play') return;
   game.mode = 'play';
+  document.body.classList.add('joue'); // en jeu, la sortie est dans les réglages : la maison se touchait par erreur
   veille.maj();
   anim.or = S.or;
   ui.hide();

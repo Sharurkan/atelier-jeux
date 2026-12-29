@@ -5,9 +5,9 @@ body .panel { padding: 0 20px; }
 body .panel h1 { font: 900 clamp(38px, 7.2vh, 66px) / 1 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif; color: var(--fg); text-shadow: 0 0 26px var(--primary), 0 3px 0 rgba(0, 0, 0, 0.45); }
 body .panel p { font-size: clamp(15px, 2.1vh, 20px); margin-bottom: 2.4vh; line-height: 1.4; }
 body .btn { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); color: #fff; box-shadow: none; padding: 14px 44px; }
-/* La maison se cale sur le jeu (9:16 centré), sous le compteur d'or. */
+/* La maison, sur l'écran titre seulement. En jeu, elle était collée à la roue et se touchait par erreur. */
 body .back { --h: min(100dvh, 100vw * 16 / 9); top: calc((100dvh - var(--h)) / 2 + var(--h) * 0.1); bottom: auto; width: 30px; height: 30px; line-height: 30px; text-align: center; right: calc((100vw - var(--h) * 9 / 16) / 2 + 10px); color: #fff; opacity: 0.6; }
-body.fiche .back { visibility: hidden; }
+body.fiche .back, body.joue .back { visibility: hidden; }
 /* Panneau Sauvegarde */
 body .coffre { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0a0718; font-family: 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; color: #f1ecff; }
 body .coffre-boite { width: min(100vw, 520px); max-height: 100dvh; overflow-y: auto; padding: max(18px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 12px; }

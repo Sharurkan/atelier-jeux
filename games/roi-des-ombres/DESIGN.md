@@ -173,5 +173,6 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 ## Sauvegarde : exporter, importer
 - Réglages → Sauvegarde. `sauvegarde.js` : le code (`ROI1.longueur.contrôle.base64`), le même dans le fichier et dans un message. `coffre.js` : le panneau, en vraie page.
 - À l'import : contrôle, essai de la partie sur une copie, comparaison, puis confirmation. La partie remplacée est gardée (`partie-avant`) et peut être reprise.
+- La maison (retour à l'atelier) n'apparaît que sur l'écran titre. En jeu : Réglages → Retour à l'atelier. Ne rien remettre à côté de la roue (`.snaps/heros/touchroue.mjs`).
 - **Nouvelle partie** (Réglages) : même panneau, deux confirmations, puis une partie neuve. L'ancienne va dans `partie-avant` (une seule place) et se reprend dans Sauvegarde.
 - Si un nouveau contenu change la forme de la partie, garder la lecture des anciennes dans `creerPartie` : les fichiers exportés restent chez les joueurs.
