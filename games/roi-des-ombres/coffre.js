@@ -5,8 +5,9 @@ import { encode, decode, nomFichier, resume } from './sauvegarde.js';
 const el = (tag, cls = '', texte = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = texte; return e; };
 const jour = (d) => (d ? new Date(d).toLocaleString('fr-BE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'date inconnue');
 
-/** lire() : partie en cours. avant() : { partie, date } remplacée au dernier import, ou null. remplace(partie) : vrai si enregistrée. */
-export function ouvreCoffre({ lire, avant, remplace, ferme }) {
+/** lire() : partie en cours. avant() : { partie, date } remplacée au dernier import, ou null. remplace(partie) : vrai si enregistrée.
+ *  nouvelle() : une partie neuve ; si elle est donnée, le panneau s'ouvre sur « Nouvelle partie ». */
+export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
   const fond = el('div', 'coffre');
   const boite = el('div', 'coffre-boite');
   fond.setAttribute('role', 'dialog');
@@ -88,7 +89,34 @@ export function ouvreCoffre({ lire, avant, remplace, ferme }) {
     boite.scrollTop = 0;
   }
 
-  accueil();
+  // Nouvelle partie : deux écrans, et le second bouton attend un peu, pour qu'un double toucher n'efface rien.
+  function recommence() {
+    const p = lire();
+    const v = avant();
+    const t = el('table', 'coffre-table');
+    for (const [nom, val] of resume(p)) { const r = el('tr'); r.append(el('th', '', nom), el('td', '', String(val))); t.append(r); }
+    dis('');
+    boite.replaceChildren(el('h2', '', 'Nouvelle partie ?'), el('p', 'coffre-date', 'Tout repart de zéro : portail, or, armes, tenues, ombres, palais et guilde. Voici ta partie en ce moment :'), t,
+      el('p', 'coffre-date', 'Elle est gardée de côté : tu pourras la reprendre dans Réglages, Sauvegarde.'));
+    if (v) boite.append(el('p', 'coffre-info mal', `Une seule partie est gardée. Celle du portail ${v.partie.portail}, déjà de côté, sera perdue.`));
+    boite.append(bouton('Garder ma partie', 'fort', quitte), bouton('Continuer', 'fin', certain));
+    boite.scrollTop = 0;
+  }
+  function certain() {
+    dis('');
+    const oui = bouton('Oui, tout recommencer', '', () => {
+      oui.disabled = true;
+      if (remplace(nouvelle(), 'Nouvelle partie')) return;
+      oui.disabled = false;
+      dis('Pas assez de place sur l’appareil. Ta partie n’a pas changé.', true);
+    });
+    oui.disabled = true;
+    setTimeout(() => { oui.disabled = false; }, 900);
+    boite.replaceChildren(el('h2', '', 'Vraiment tout recommencer ?'), el('p', 'coffre-date', `Tu es au portail ${lire().portail}. Tu vas revenir au portail 1, sans rien.`), info, oui, bouton('Non, garder ma partie', 'fort', quitte));
+    boite.scrollTop = 0;
+  }
+
+  if (nouvelle) recommence(); else accueil();
   document.body.append(fond);
   boite.style.pointerEvents = 'none'; // le doigt qui vient d'ouvrir le panneau ne doit rien toucher dedans en se relevant
   setTimeout(() => { boite.style.pointerEvents = ''; }, 350);

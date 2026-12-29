@@ -3,7 +3,7 @@ import { startGame, createCanvas2D, createUI, input, juice, fx2d, sfx, tone, rng
 import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
-import { creerPartie, court, ARME, FORMES, TUNING as REGLES, paliers, nivPalier, titre } from './logique.js';
+import { neuf, creerPartie, court, ARME, FORMES, TUNING as REGLES, paliers, nivPalier, titre } from './logique.js';
 import { DIFFICULTES, QUETES } from './quetes.js';
 import { RANGS, COUL_RANG, ARMES, TENUES, ESPECES, ESP, MONDES, RARETES, VOIES, TALENTS, ELEMENTS, DUOS, LIEUX, DUREES, REGLES_TOUR, RELIQUES, GRACES, relique as laRelique } from './donnees.js';
 import { dessineArme } from './heros.js';
@@ -419,20 +419,22 @@ const REGLAGES = [
   { id: 'vite', get nom() { return `Vitesse ×${M.vite()}`; }, aide: () => (S.explore ? `Jusqu’au portail ${S.explore}, déjà exploré` : 'Après un Éveil, sur les portails déjà explorés'), val: () => S.reglages.vite, agir: bascule },
   { id: 'ecran', nom: 'Garder l’écran allumé', aide: () => (veille.possible ? 'Tant que le jeu est ouvert' : 'Pas disponible sur cet appareil'), val: () => S.reglages.ecran && veille.possible, agir: () => { if (!veille.possible) return emet('refus'); S.reglages.ecran = !S.reglages.ecran; veille.maj(); sfx.click(); sauver(); } },
   { id: 'son', nom: 'Son', aide: () => 'Bruitages du jeu', val: () => !isMuted(), agir: () => { toggleMute(); sfx.click(); } },
-  { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: ouvreSauvegarde },
+  { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: () => ouvreSauvegarde() },
   { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes après un boss, et les achats', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); sfx.click(); } },
+  { id: 'nouvelle', nom: 'Nouvelle partie', aide: () => 'Tout recommencer depuis le début', ouvre: true, val: () => false, agir: () => ouvreSauvegarde(true) },
 ];
 // Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
-function ouvreSauvegarde() {
+function ouvreSauvegarde(nouvelle = false) {
   sfx.click();
   if (game.coffre) return;
   sauver();
   game.coffre = true;
   ouvreCoffre({
+    nouvelle: nouvelle && neuf,
     lire: () => S,
     avant: () => store.get(`${CLE}-avant`),
     ferme: () => { game.coffre = false; },
-    remplace(neuve) {
+    remplace(neuve, message = 'Partie importée') {
       const garde = JSON.stringify({ partie: S, date: Date.now() });
       const copie = JSON.stringify(neuve);
       const vieux = store.get(`${CLE}-avant`);
@@ -441,7 +443,7 @@ function ouvreSauvegarde() {
       store.set(CLE, JSON.parse(copie));
       if (JSON.stringify(store.get(CLE)) !== copie) { store.set(CLE, S); store.set(`${CLE}-avant`, vieux); return false; }
       importe = true;
-      try { sessionStorage.setItem('roi:importe', '1'); } catch { /* juste un message en moins */ }
+      try { sessionStorage.setItem('roi:importe', message); } catch { /* juste un message en moins */ }
       location.reload();
       return true;
     },
@@ -2405,7 +2407,7 @@ function commencer() {
   sfx.select();
   retour();
   if (!R.siege && !R.duel && !R.donjon) annonce(`Portail ${S.portail}`, M.monde().nom.toUpperCase(), PAL.primary, 1.8);
-  try { if (sessionStorage.getItem('roi:importe')) { sessionStorage.removeItem('roi:importe'); annonce('Partie importée', `PORTAIL ${S.portail}`, PAL.secondary, 2.4); } } catch { /* rien à dire */ }
+  try { const message = sessionStorage.getItem('roi:importe'); if (message) { sessionStorage.removeItem('roi:importe'); annonce(message, `PORTAIL ${S.portail}`, PAL.secondary, 2.4); } } catch { /* rien à dire */ }
 }
 
 // Raccourcis de test : ?test&portail=12&onglet=1&montre=tenue|choix|yeux|absence
