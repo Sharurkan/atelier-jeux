@@ -22,6 +22,8 @@ import { ecranEveil, ecranPlan } from './eveil.js';
 import { spectacle, dessineSpectacle, dessineRideau } from './mise-en-scene.js';
 import { ecranTitre, ecranAbsence } from './accueil.js';
 import { recits, arene, salle_, tableaux, vitrines, descente, hall, cartes, journal, bataille } from './lieux.js';
+import { ecranHorizon, ecranSurprise } from './horizon.js';
+import { ecranRenait } from './faveurs.js';
 
 export function render() {
   if (endormi()) {
@@ -108,10 +110,12 @@ function compose() {
   if (juice.flashAlpha > 0) { ctx.globalAlpha = juice.flashAlpha; ctx.fillStyle = juice.flashColor; ctx.fillRect(0, 0, W, HAUT); ctx.globalAlpha = 1; }
   panneau();
   if (game.tenue) ecranTenue();
+  else if (game.absent?.cadeau && !game.absent.vu) ecranSurprise();
   else if (game.absent) ecranAbsence();
   else if (game.reveil) ecranReveil();
   else if (game.eveil === 'confirme') ecranConfirme();
   else if (game.eveil === 'plan') ecranPlan();
+  else if (game.eveil === 'renait') ecranRenait();
   else if (game.eveil) ecranEveil();
   else if (game.ecran === 'equipes') ecranEquipes();
   else if (game.ecran === 'quetes') ecranQuetes();
@@ -129,6 +133,7 @@ function compose() {
   else if (game.ecran === 'carte') { cartes.carte(anim.t); boutonsDessus(); }
   else if (game.ecran === 'fiche') { cartes.ombre(ombreVue(), anim.t); boutonsDessus(); const l = cartes.suite(); if (l.length > 1) txt(`${l.indexOf(ombreVue()) + 1} / ${l.length}`, W / 2, 857, 15, DOUX, 'center', 800); }
   else if (game.ecran === 'album') { cartes.album(game.page); boutonsDessus(); }
+  else if (game.ecran === 'horizon') { ecranHorizon(anim.t); boutonsDessus(); }
   else if (game.ecran === 'fresque') { tableaux.fresque(anim.t); boutonsDessus(); }
   else if (game.ecran === 'comparer') { vitrines.comparer(ombreVue(), game.autre, anim.t); boutonsDessus(); }
   else if (game.ecran === 'trouver') { vitrines.trouver(game.cherche, anim.t); boutonsDessus(); }

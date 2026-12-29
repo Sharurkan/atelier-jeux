@@ -305,6 +305,72 @@ Protégé : @ or sur @|Protected: @ gold out of @
 Dans Automatique, « Réserve » garde une somme que les achats automatiques ne touchent jamais.|Under Automatic, “Reserve” keeps a sum that automatic purchases never touch.
 Avant de t’éveiller, le jeu te dit s’il vaut mieux le faire maintenant ou pousser encore, et pourquoi.|Before you awaken, the game tells you whether to do it now or push further, and why.
 Tu peux mettre de côté une part de ton or, ou une somme fixe que le jeu ne touche pas.|You can set aside a share of your gold, or a fixed sum the game never touches.
+Ce qui t’attend|What awaits you
+Record : portail #|Best: gate #
+Avance encore pour le découvrir|Go further to discover it
+Des étages de plus en plus durs|Harder and harder floors
+D’autres chasseurs te rejoignent|Other hunters join you
+Tout recommencer, en plus fort|Start over, but stronger
+Un nouveau monde et son gardien|A new world and its guardian
+Son gardien revient, plus fort|Its guardian returns, stronger
+Les mondes changent de visage|The worlds change their look
+Voyage #|Journey #
+Cauchemar : @|Nightmare: @
+Éveil n° #|Awakening no. #
+Étage #|Floor #
+Les Quêtes|Quests
+Les Duels|Duels
+Le Palais|The Palace
+La Guilde|The Guild
+Le Donjon|The Dungeon
+@ t’attendait|@ was waiting for you
+Pendant ton absence, cette ombre a trouvé quelque chose|While you were away, this shadow found something
+Un sac oublié|A forgotten bag
+Une fiole d’essence|A vial of essence
+Une prière ancienne|An ancient prayer
+# min de bénédiction|# min of blessing
+Merci !|Thank you!
+Il se souvient de toi|It remembers you
+Encore blessé de ta dernière vie : −# %|Still wounded from your last life: −# %
+Gardien blessé|Wounded guardian
+Le gardien qui arrête ta vie garde ses blessures après l’Éveil : il revient plus faible, jusqu’à 60 % en moins.|The guardian that ends your run keeps its wounds after the Awakening: it comes back weaker, by up to 60 %.
+Jeu fermé, tes ombres continuent : 70 % des gains, pendant 12 heures au plus. Après une demi-heure, l’une d’elles t’attend avec une surprise.|With the game closed, your shadows carry on: 70 % of the gains, for up to 12 hours. After half an hour, one of them awaits you with a surprise.
+Dans la Carte des mondes : les prochaines nouveautés, dans l’ordre.|In the World map: the next new things, in order.
+Ta nouvelle vie|Your new life
+Ta vie en cours|Your current life
+Ta Faveur|Your Favour
+Faveur|Favour
+La Faveur|The Favour
+Vœu|Vow
+Le Vœu|The Vow
+Un Vœu ?|A Vow?
+Un bonus jusqu’au prochain Éveil|A bonus until your next Awakening
+Un bonus gratuit jusqu’au prochain Éveil|A free bonus until your next Awakening
+Un bonus à choisir pour ta nouvelle vie|A bonus to pick for your new life
+Une contrainte, contre plus d’éclats|A constraint, for more shards
+Une contrainte à accepter, contre plus d’éclats|A constraint to accept, for more shards
+À choisir au début d’une vie|Chosen at the start of a life
+À l’Éveil n° #|At Awakening no. #
+Tes coups à toi|Your own hits
+Dégâts des ombres|Shadow damage
+Vœu du trio|Vow of the trio
+Trois ombres sorties au plus|Three shadows out at most
+Vœu de verre|Vow of glass
+Ta vie est réduite de moitié|Your health is halved
+Vœu de pauvreté|Vow of poverty
+Tu gagnes un tiers d’or en moins|You earn a third less gold
+Aucun vœu|No vow
+Une vie sans contrainte|A life without constraint
+Renoncer au vœu|Give up the vow
+Touche encore pour renoncer|Tap again to give up
+Valider|Confirm
+Plus tard|Later
+Choisir ma Faveur|Pick my Favour
+Touche pour choisir ta Faveur|Tap to pick your Favour
+À chaque Éveil, choisis un bonus gratuit : tes coups, tes ombres ou ton or. Il dure jusqu’au prochain Éveil. Tes talents restent tous ouverts.|At each Awakening, pick a free bonus: your hits, your shadows or your gold. It lasts until the next Awakening. All your talents stay open.
+Dès le 3e Éveil : accepte une contrainte au début d’une vie pour gagner plus d’éclats. Tu peux y renoncer à tout moment.|From the 3rd Awakening: accept a constraint at the start of a life to earn more shards. You can give it up at any time.
+Le bonus choisi à ton dernier Éveil|The bonus picked at your last Awakening
+La contrainte que tu as acceptée pour cette vie|The constraint you accepted for this life
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.
@@ -610,7 +676,6 @@ Battre en retraite|Retreat
 Retraite|Retreat
 
 Carte des mondes|World map
-Voyage #|Journey #
 les gardiens sont revenus plus forts|the guardians are back, stronger
 Six mondes, six gardiens|Six worlds, six guardians
 Monde inconnu|Unknown world
@@ -843,10 +908,8 @@ Ombre jumelle|Twin shadow
 La première ombre de l’équipe frappe deux fois|The team’s first shadow strikes twice
 Chaque ombre frappe une fois|Each shadow strikes once
 Légion éternelle|Eternal legion
-Dégâts des ombres|Shadow damage
 Butin|Loot
 Pillage|Plunder
-Or gagné|Gold earned
 Marchandage|Haggling
 Améliorations et forge : prix −# %|Upgrades and forge: price −# %
 Primes|Bounties
@@ -1352,7 +1415,6 @@ Un combat par étage, une règle par combat|One fight per floor, one rule per fi
 Sommet atteint|Summit reached
 La Tour est à toi|The Tower is yours
 grand gardien|great guardian
-Étage #|Floor #
 Gain|Reward
 Relique et @ : @|Relic and @: @
 Relique : @|Relic: @
@@ -1392,7 +1454,6 @@ Tes autres armes, l’essence|Your other weapons, essence
 Tes armes et l’essence|Your weapons and essence
 Tes # âmes en attente : perdues|Your # waiting souls: lost
 Les places d’ombre, à rouvrir|Shadow slots, to reopen
-Éveil n° #|Awakening no. #
 Tu renais plus fort|You are reborn stronger
 Touche pour choisir tes talents|Tap to choose your talents
 Tes ombres ont veillé|Your shadows kept watch

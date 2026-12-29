@@ -14,7 +14,7 @@ export const LIGNES = [['force', 'Force', 'Attaque'], ['vita', 'Vitalité', 'Vie
 // Les écrans pleins couvrent l'icône maison.
 export const couvre = () => document.body.classList.toggle('fiche', !!(game.stats || game.eveil || game.reveil || game.ecran || R.duel));
 export function ouvreStats(v) { game.stats = v; couvre(); }
-export function ouvreEveil(v) { game.eveil = v; game.curseur = null; couvre(); } // null, 'arbre' ou 'confirme'
+export function ouvreEveil(v) { game.eveil = v; game.curseur = null; couvre(); } // null, 'arbre', 'renait', 'plan' ou 'confirme'
 export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   game.ecran = v;
   game.curseur = null;
@@ -25,7 +25,7 @@ export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   if (v !== 'siege') game.siegeRes = null;
   if (v === 'palais') salle_.ouvre();
   if (v === 'guilde') hall.ouvre();
-  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver', 'jour'].includes(v)) cartes.ouvre();
+  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver', 'jour', 'horizon'].includes(v)) cartes.ouvre();
   if (v === 'heros') game.pose = S.tenue;
   game.feuille = 0;
   game.album = false;
@@ -72,7 +72,7 @@ export const nbVides = () => S.missions.filter((m) => !m).length;
 export const missionPrete = () => S.missions.some((m, l) => m && M.reste(l) <= 0);
 export const eveilVisible = () => S.eveils > 0 || S.meilleur >= 15;
 // À dépenser ou à faire : pastille sur le bouton.
-export const eveilUtile = () => (!S.eveils && M.eclats() > 0) || Object.keys(TALENTS).some((id) => M.ouvert(id) && M.prixTalent(id) !== null && M.prixTalent(id) <= S.eclats);
+export const eveilUtile = () => S.renait > 0 || (!S.eveils && M.eclats() > 0) || Object.keys(TALENTS).some((id) => M.ouvert(id) && M.prixTalent(id) !== null && M.prixTalent(id) <= S.eclats);
 // Le menu : les lieux ouverts, puis tout ce qui se récupère d'un coup.
 export const version = creerVersion();
 export const DEMI = ['carte', 'album', 'journal', 'chasseur']; // à regarder : deux par ligne, sous les lieux

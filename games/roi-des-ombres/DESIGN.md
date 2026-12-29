@@ -26,7 +26,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Expéditions : 3 lieux, 1, 4 ou 8 h, avec les ombres au repos (`LIEUX`), même jeu fermé.
 - La Tour : dès le portail 8, 500 étages, un combat et une règle par étage (`REGLES_TOUR`), 45 s. Un gardien tous les 10 étages donne une relique permanente (`RELIQUES`). Perdre ne coûte rien, l'Éveil la garde.
 - Cauchemars : après le portail 30, une malédiction par tour de 30 portails (`MALEDICTIONS`). Leurs boss sont parfois corrompus : l'ombre levée ou corrompue fait ×1,5 dégâts, pour toujours.
-- Absence : or et XP des ombres, 8 h au plus.
+- Absence : 70 % de l'or et de l'XP des ombres, 12 h au plus ; une surprise après une demi-heure.
 
 ## Direction artistique
 - Style en 3 mots : anime, sombre, lumineux.
@@ -291,6 +291,8 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 | `journee.js` | « Ma journée » : compte du jour et d'hier |
 | `verrou.js` | verrou d'écran : seul le cadenas répond |
 | `moment.js` | conseil : le bon moment pour l'Éveil |
+| `faveurs.js` | Écran « Ta nouvelle vie » : Faveur et Vœu |
+| `horizon.js` | « Ce qui t'attend » et la surprise du retour |
 | `visages.js` | le visage des mondes après chaque Éveil |
 | `plan.js` | plan de talents, acheté tout seul |
 | `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
@@ -335,3 +337,20 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 
 - **Visages** (`visages.js`) : le vrai monde à la première vie, puis lune rouge, grand hiver, monde brisé, nuit d'étoiles, à tour de rôle. Les images du décor sont repeintes une fois au chargement, pièce par pièce (`habille`), un monde à l'avance ; la lumière des personnages suit. La Tour ne change pas. Voir : `?eveils=2&portail=12`.
 - **Plan** (`plan.js`, `S.plan`) : neuf lignes au plus, suivies strictement dans l'ordre ; un talent fermé fait d'abord acheter celui d'avant. Acheté à l'Éveil puis chaque seconde de combat. Arrêté par défaut. Voir : `?montre=plan&plan=on&eclats=30`.
+
+## D'après les joueurs : murs, absence, suite du voyage (30/12/2026)
+
+- **Gardien blessé** (`S.bute`, `TUNING.blessure`) : le chef du portail record revient plus faible à chaque Éveil fait sans l'avoir battu. Les longues attentes de la simulation étaient presque toutes des gardiens de fin de monde.
+- **Traque** : jusqu'à 2 monstres avant le boss (6 rangs).
+- **Absence** : 70 % des gains pendant 12 h (avant : 50 %, 8 h) ; Dormeur complet reste à 100 %. **Surprise du retour** : or, essence ou bénédiction. Voir : `?montre=surprise&quoi=essence&equipe=croc:30`.
+- **Ce qui t'attend** (`horizon.js`) : depuis la Carte des mondes, trois nouveautés claires puis des silhouettes, plus le prochain Éveil et la prochaine grâce de la Tour. Voir : `?montre=horizon&portail=7`.
+- **Montant d'or** : chiffres à largeur fixe (`txtFixe`).
+
+## Un Éveil, une nouveauté : la Faveur et le Vœu
+
+Liste proposée : 1 la Faveur, 2 l'arme de réserve, 3 le Vœu, 4 la Constellation, 5 deux Faveurs. **Faits : 1 et 3.** Les autres attendent l'accord de Bryan.
+
+- **Faveur** (`S.faveur`, `TUNING.faveur`) : +30 % sur les coups du héros, les ombres ou l'or, jusqu'au prochain Éveil. Aucun talent n'est bloqué.
+- **Vœu** (`S.voeu`, `TUNING.voeu`), dès le 3e Éveil : trois ombres au plus (+20 % d'éclats), vie divisée par deux (+15 %), un tiers d'or en moins (+20 %). Choix ouvert jusqu'au portail 5 d'une nouvelle vie ; on peut y renoncer, pas le reprendre.
+- `S.renait` : 2 au début d'une vie, 1 pour une ancienne partie déjà éveillée (Faveur seulement), 0 une fois validé.
+- Voir : `?montre=renait&eveils=4&faveur=ombres&voeu=trio`. Simuler : `FAVEUR=lame VOEU=trio node outils/equilibre.mjs 12 auto`.

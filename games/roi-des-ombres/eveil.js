@@ -28,7 +28,7 @@ export function ecranEveil() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
   halo(ctx, W / 2, 380, 420, '#5a2fc0', 0.35 + 0.05 * Math.sin(anim.t));
-  txt('L’Éveil', 26, 48, 38, PAL.fg, 'left', 900);
+  txt('L’Éveil', 26, 48, 38, PAL.fg, 'left', 900, 126);
   if (journal.moment.conseil()?.v === 'oui') txt('C’est le bon moment pour t’éveiller', 26, 84, 17, '#5fe39a', 'left', 800);
   else txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}` : 'Recommence plus fort, garde tes ombres', 26, 84, 17, DOUX, 'left', 600);
   txt(String(S.eclats), 510, 48, 36, '#8ff0ff', 'right', 900);

@@ -19,6 +19,7 @@ import { spectacle } from './mise-en-scene.js';
 import { conseil } from './accueil.js';
 import { salle_, cartes, journal, vitrines, tableaux, descente, hall, arene, bataille } from './lieux.js';
 import { verrouille } from './verrou.js';
+import { boutonsRenait } from './faveurs.js';
 
 export let boutons = [];
 const aide = () => { game.aide = game.eveil === 'plan' ? 'plan' : game.eveil ? 'eveil' : game.ecran; sfx.click(); };
@@ -33,6 +34,7 @@ const ongletsAuto = () => [['ames', 'Âmes'], ['achats', 'Achats']].forEach(([id
 export function listeBoutons() {
   boutons = [];
   if (game.onglet !== 2) tri.cle = '';
+  if (game.absent?.cadeau && !game.absent.vu) return b('ok', 62, 800, 416, 70, () => { game.absent.vu = true; game.absent.t = 0; sfx.coin(); listeBoutons(); }, { genre: 'plein', texte: 'Merci !', coul: '#7a3dff', taille: 26 });
   if (game.absent) {
     const c = game.absent.conseil ??= conseil();
     b('ok', 62, 748, 416, 58, () => { game.absent = null; sfx.coin(); }, { genre: 'fin', texte: 'Continuer' });
@@ -40,7 +42,7 @@ export function listeBoutons() {
     return;
   }
   if (game.tenue) return b('ok', 0, 0, W, H, () => { if (game.tenue.t > 0.8) game.tenue = null; }, { genre: 'rien' });
-  if (game.reveil) return b('ok', 0, 0, W, H, () => { if (game.reveil.t > 1.2) { game.reveil = null; ouvreEveil('arbre'); sfx.click(); } }, { genre: 'rien' });
+  if (game.reveil) return b('ok', 0, 0, W, H, () => { if (game.reveil.t > 1.2) { game.reveil = null; ouvreEveil('renait'); sfx.click(); } }, { genre: 'rien' });
   if (game.recit) return b('ok', 0, 0, W, H, () => { if (game.recit.t > 0.5) game.recit.t = Math.max(game.recit.t, game.recit.fin - 0.3); }, { genre: 'rien' });
   if (game.aide) b('cherche', 36, 646, 468, 60, guide, { genre: 'plein', texte: 'Chercher dans l’aide', taille: 23 });
   if (game.aide) return b('ok', 0, 0, W, H, () => { game.aide = null; sfx.click(); }, { genre: 'rien' });
@@ -49,6 +51,7 @@ export function listeBoutons() {
     b('oui', 280, 806, 216, 64, A.eveille, { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
     return;
   }
+  if (game.eveil === 'renait') return boutonsRenait(b);
   if (game.eveil === 'plan') {
     const ok = (f) => () => { f(); sfx.click(); sauver(); };
     b('planon', 366, 26, 150, 50, ok(A.plan.active), { genre: 'plein', texte: S.plan.on ? 'Actif' : 'Arrêté', coul: S.plan.on ? '#2f8f5b' : '#4a4668', taille: 21 });
@@ -64,7 +67,8 @@ export function listeBoutons() {
     return;
   }
   if (game.eveil) {
-    b('plan', 246, 24, 146, 46, () => { ouvreEveil('plan'); sfx.click(); }, { genre: 'contour', texte: 'Mon plan', taille: 20, vert: S.plan.on });
+    if (S.eveils) b('renait', 160, 24, 106, 46, () => { ouvreEveil('renait'); sfx.click(); }, { genre: 'contour', texte: 'Faveur', taille: 20, point: !!S.renait });
+    b('plan', 276, 24, 112, 46, () => { ouvreEveil('plan'); sfx.click(); }, { genre: 'contour', texte: 'Mon plan', taille: 20, vert: S.plan.on });
     if (A.plan.prevu(game.talent) < TALENTS[game.talent].max) b('auplan', 350, 786, 152, 48, () => { const av = JSON.stringify(S.plan.l); A.plan.ajoute(game.talent); if (av !== JSON.stringify(S.plan.l)) { sfx.coin(); sauver(); } }, { genre: 'lot', texte: `Au plan : rang ${A.plan.prevu(game.talent) + 1}` });
     VOIES.forEach((v, j) => b(`voie${j}`, 20 + j * 101, 104, 96, 46, () => { game.voie = j; game.talent = v.talents[0].id; sfx.click(); }, { genre: 'voie', v, j }));
     for (const t of VOIES[game.voie].talents) { const [x, y, w] = placeTalent(t); b(t.id, x, y, w, 84, () => { game.talent = t.id; sfx.click(); }, { genre: 'talent', t }); }
@@ -79,7 +83,7 @@ export function listeBoutons() {
   if (game.ecran) {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); if (!salle_.B.decore) b('aide', 456, 858, 60, 68, aide, { genre: 'fin', texte: '?', taille: 30 }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
-    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
+    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'horizon' ? 'carte' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
     b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; sfx.click(); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     if (game.ecran === 'reglages') b('verrou', 306, 30, 210, 50, verrouille, { genre: 'plein', texte: 'Verrouiller', taille: 21 });
@@ -142,7 +146,8 @@ export function listeBoutons() {
       if (l.length > 1) { b('avant', 24, 784, 100, 68, va(-1), { genre: 'fleche', s: -1 }); b('apres', 416, 784, 100, 68, va(1), { genre: 'fleche', s: 1 }); }
       const on = game.pose === S.tenue;
       b('porter', 136, 784, 268, 68, () => { if (!on) { A.habille(game.pose); sauver(); } }, { genre: 'plein', texte: on ? 'Tenue portée' : 'Porter cette tenue', coul: on ? PAL.muted : PAL.primary, taille: 23 });
-    } else if (game.ecran === 'carte') { /* seulement « Fermer » */ }
+    } else if (game.ecran === 'horizon') { /* seulement « Retour » */ }
+    else if (game.ecran === 'carte') b('horizon', 330, 18, 186, 48, () => { ouvreEcran('horizon'); sfx.click(); }, { genre: 'plein', texte: 'Ce qui t’attend', taille: 20 });
     else if (game.ecran === 'donjon') descente.boutonsEntree(b);
     else if (game.ecran === 'guilde') hall.boutons(b);
     else if (game.ecran === 'quetes') {

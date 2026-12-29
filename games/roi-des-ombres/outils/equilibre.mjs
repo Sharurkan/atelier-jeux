@@ -53,6 +53,9 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
       progres = t;
       eveils.shift();
       P.A.eveille();
+      if (process.env.FAVEUR) P.A.faveur(process.env.FAVEUR); // FAVEUR=lame VOEU=trio
+      if (process.env.VOEU) P.A.voeu(process.env.VOEU);
+      P.A.repart();
       for (let ok = true; ok;) { // achète toujours le talent accessible le moins cher
         const [id] = Object.keys(TALENTS).filter((i) => P.M.ouvert(i) && (P.M.prixTalent(i) ?? 1e9) <= P.S.eclats).sort((a, b) => P.M.prixTalent(a) - P.M.prixTalent(b));
         ok = !!id;

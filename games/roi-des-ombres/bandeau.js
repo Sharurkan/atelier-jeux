@@ -13,7 +13,7 @@ import { prochain } from './navigation.js';
 import { place } from './suivi.js';
 import { pointe } from './comparaisons.js';
 import { mondeVu, texteScene } from './action.js';
-import { vue, cadre, txt, jauge, txtBord, largeurTexte, vueArme } from './outils.js';
+import { vue, cadre, txt, jauge, txtBord, largeurTexte, vueArme, txtFixe } from './outils.js';
 import { tour } from './scene.js';
 import { NOM_COURT } from './panneau.js';
 import { duree } from './ecrans-lieux.js';
@@ -67,8 +67,7 @@ export function haut() {
   ctx.translate(W - 16, 28);
   ctx.scale(anim.orPop.s, anim.orPop.s);
   const montant = OR_INFINI ? 'Infini' : court(anim.or);
-  txt(montant, 0, 0, 26, '#ffd36b', 'right', 900);
-  const l = ctx.measureText(montant).width;
+  const l = Math.max(OR_INFINI ? 0 : 58, txtFixe(montant, 0, 0, 26, '#ffd36b')); // la pièce garde sa place, même pour un petit montant
   rond(ctx, -l - 15, -1, 9); ctx.fillStyle = '#ffc03a'; ctx.fill();
   rond(ctx, -l - 15, -1, 5.5); ctx.fillStyle = '#fff0b8'; ctx.fill();
   ctx.restore();

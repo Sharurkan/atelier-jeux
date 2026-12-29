@@ -40,6 +40,7 @@ export function bouton(q) {
 function marqueNeuf(x, y) { cadre(x, y, 52, 15, '#ffd84d', '#0b0814', 4, 1.4); txt('Nouveau', x + 26, y + 8, 12, '#2a1a08', 'center', 900, 48); }
 function dessineBouton(q) {
   const { x, y, w, h } = q;
+  if (q.genre === 'zone') return; // dessiné par son écran
   if (q.genre === 'assaut') return bataille.boutonAssaut(q);
   if (q.genre === 'style') return salle_.carte(q);
   if (q.genre === 'membre' || q.genre === 'vide') return hall.bouton(q);

@@ -20,6 +20,23 @@ export function txt(s, x, y, t, coul = PAL.fg, al = 'left', gras = 700, large = 
   ctx.fillStyle = coul;
   ctx.fillText(s, x, y, large);
 }
+// Un montant qui ne tremble pas : chaque chiffre a la même place. Aligné à droite ; rend la largeur.
+const cases = {};
+export function txtFixe(s, x, y, t, coul) {
+  ctx.font = fontes[900000 + t] ??= `900 ${t}px ${FONTE}`;
+  const c = cases[t] ??= { chiffre: Math.max(...'0123456789'.split('').map((q) => ctx.measureText(q).width)) };
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = coul;
+  let l = 0;
+  for (let i = s.length - 1; i >= 0; i--) {
+    const q = s[i];
+    const w = q >= '0' && q <= '9' ? c.chiffre : (c[q] ??= ctx.measureText(q).width);
+    ctx.fillText(q, x - l - w / 2, y);
+    l += w;
+  }
+  return l;
+}
 export function largeurTexte(s, t) { ctx.font = `900 ${t}px ${FONTE}`; return ctx.measureText(s).width; }
 export function txtBord(s, x, y, t, coul, al = 'center') {
   ctx.font = fontes[900000 + t] ??= `900 ${t}px ${FONTE}`;

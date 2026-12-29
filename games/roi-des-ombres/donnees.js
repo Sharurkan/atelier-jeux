@@ -81,6 +81,17 @@ const p = (x) => `${Math.round(x * 100)}\u00a0%`; // espace insécable
 const fois = (x) => `×${(x < 10 ? x.toFixed(2) : x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString('fr-FR')).replace('.', ',')}`;
 const cher = (r) => Math.round(5 + 2 * r ** 1.3); // prix d'un talent sans limite
 const infini = (id, nom, avant, pas, quoi) => ({ id, nom, avant, place: [1, 3], max: Infinity, pas, cout: cher, effet: (r, t) => `${quoi} ${fois((1 + t.pas) ** r)}` });
+// Choisis à chaque Éveil : un bonus pour cette vie, et une contrainte facultative (valeurs dans TUNING.faveur et TUNING.voeu).
+export const FAVEURS = [
+  { k: 'lame', nom: 'Lame', aide: 'Tes coups à toi', coul: '#ff4f6d' },
+  { k: 'ombres', nom: 'Ombres', aide: 'Dégâts des ombres', coul: '#a56bff' },
+  { k: 'or', nom: 'Or', aide: 'Or gagné', coul: '#ffc65c' },
+];
+export const VOEUX = [
+  { k: 'trio', nom: 'Vœu du trio', aide: 'Trois ombres sorties au plus' },
+  { k: 'fragile', nom: 'Vœu de verre', aide: 'Ta vie est réduite de moitié' },
+  { k: 'pauvre', nom: 'Vœu de pauvreté', aide: 'Tu gagnes un tiers d’or en moins' },
+];
 export const VOIES = [
   { nom: 'Lame', coul: '#ff4f6d', talents: [
     { id: 'lame', nom: 'Tranchant', place: [1, 0], max: 10, pas: 0.2, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Attaque +${p(r * t.pas)}` },
@@ -106,9 +117,9 @@ export const VOIES = [
     { id: 'butin', nom: 'Pillage', place: [1, 0], max: 10, pas: 0.3, cout: (r) => 1 + Math.floor(r / 2), effet: (r, t) => `Or gagné +${p(r * t.pas)}` },
     { id: 'rabais', nom: 'Marchandage', avant: 'butin', place: [0, 1], max: 5, pas: 0.06, cout: (r) => 2 + Math.floor(r / 2), effet: (r, t) => `Améliorations et forge : prix −${p(r * t.pas)}` },
     { id: 'primes', nom: 'Primes', avant: 'butin', place: [1, 1], max: 5, pas: 0.25, cout: (r) => 2 + r, effet: (r, t) => `Or des chefs et des gardiens +${p(r * t.pas)}` },
-    { id: 'traque', nom: 'Traque', avant: 'butin', place: [2, 1], max: 3, pas: 1, cout: (r) => 3 + r, effet: (r) => `${8 - r} monstres avant le boss d’un portail` },
+    { id: 'traque', nom: 'Traque', avant: 'butin', place: [2, 1], max: 6, pas: 1, cout: (r) => 3 + r, effet: (r) => `${8 - r} monstres avant le boss d’un portail` },
     { id: 'flair', nom: 'Flair', avant: 'rabais', place: [0, 2], max: 5, pas: 0.01, cout: (r) => 2 + r, effet: (r, t) => `${p(0.03 + r * t.pas)} de chance de trouver une arme sur un monstre` },
-    { id: 'dormeur', nom: 'Dormeur', avant: 'primes', place: [1, 2], max: 5, pas: 0.1, cout: (r) => 2 + r, effet: (r, t) => `Gains pendant ton absence : ${p(0.5 + r * t.pas)} du rythme normal` },
+    { id: 'dormeur', nom: 'Dormeur', avant: 'primes', place: [1, 2], max: 5, pas: 0.06, cout: (r) => 2 + r, effet: (r, t) => `Gains pendant ton absence : ${p(0.7 + r * t.pas)} du rythme normal` },
     { id: 'heritage', nom: 'Héritage', avant: 'traque', place: [2, 2], max: 1, pas: 1, cout: () => 7, effet: (r) => (r ? 'Tu gardes ton arme équipée à chaque Éveil' : 'Tu repars avec le couteau rouillé') },
     infini('orSF', 'Trésor sans fond', 'dormeur', 0.15, 'Or gagné'),
   ] },

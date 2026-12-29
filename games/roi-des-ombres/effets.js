@@ -350,6 +350,7 @@ export const EMET = {
   refus() { tone({ type: 'square', freq: 160, to: 110, dur: 0.09, vol: 0.12 }); },
   technique() { anim.nomTech = 0.0001; },
   eveilPret() { systeme('L’Éveil', 'NOUVEAU POUVOIR DÉBLOQUÉ', PAL.secondary, 2.8); sfx.powerup(); },
+  cicatrice(k) { systeme('Il se souvient de toi', `Encore blessé de ta dernière vie : −${Math.round(k * 100)} %`, '#ff9db0'); },
   plan(n) {
     systeme('Plan de talents', n > 1 ? `${n} talents appris` : 'Un talent appris', '#8ff0ff');
     tone({ type: 'triangle', freq: 330, to: 990, dur: 0.35, vol: 0.14 });

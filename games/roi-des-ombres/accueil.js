@@ -21,6 +21,7 @@ import { veille } from './reglages.js';
 export function conseil() {
   const n = nbPrets();
   if (n) return { texte: `Tout récupérer (${n})`, aide: 'Des récompenses t’attendent', agir: recupere };
+  if (eveilVisible() && S.renait) return { texte: 'Choisir ma Faveur', aide: 'Un bonus gratuit jusqu’au prochain Éveil', agir: () => ouvreEveil('renait') };
   if (eveilVisible() && eveilUtile()) return { texte: 'Voir l’Éveil', aide: S.eveils ? 'Tes éclats peuvent acheter un talent' : 'Tu peux t’éveiller et repartir plus fort', agir: () => ouvreEveil('arbre') };
   if (M.guilde.attend()) return { texte: 'Aller à la guilde', aide: 'On t’attend à la guilde', agir: () => ouvreEcran('guilde') };
   if (S.ames.length) return { texte: 'Trier tes âmes', aide: `Âmes en attente : ${S.ames.length}`, agir: () => { game.onglet = 2; A.sort(0); } };

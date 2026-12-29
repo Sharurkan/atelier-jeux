@@ -92,6 +92,7 @@ const detail = (k) => M.sources(k).filter(([, v, g]) => (g === 'x' ? v > 1 : v >
 export const SOURCES = ['attaque', 'vie', 'vitesse', 'crit', null, null, 'ombre', 'or', null];
 const TITRES_STATS = { attaque: 'Attaque', vie: 'Vie', vitesse: 'Coups par seconde', crit: 'Chance de critique', ombre: 'Dégâts des ombres', or: 'Or gagné' };
 const CONSEILS = {
+  Faveur: 'Le bonus choisi à ton dernier Éveil', 'Vœu': 'La contrainte que tu as acceptée pour cette vie',
   Force: 'Onglet Héros : améliore la Force', Vitalité: 'Onglet Héros : améliore la Vitalité', Agilité: 'Onglet Héros : améliore l’Agilité', Instinct: 'Onglet Héros : améliore l’Instinct', Arme: 'Onglet Armes : forge et étoiles', Niveau: 'Monte tout seul en battant des monstres',
   Essence: 'Absorbe des âmes', Ombres: 'Le bonus des ombres que tu sors', Tenue: 'Une tenue par rang d’arme', Éveil: 'Talents achetés avec des éclats', Tour: 'Reliques, tous les dix étages', Bénédiction: 'Expédition au sanctuaire', Base: 'Ce que tu as depuis le début',
 };
@@ -107,13 +108,14 @@ export function ecranSource(k) {
   txt('Ce qui compte le plus en premier', 44, 132, 17, DOUX, 'left', 600);
   l.forEach((q, i) => {
     const y = 156 + i * 84;
-    const on = q.p > 0.0005;
-    const c = on ? ['#ffc65c', '#c59aff', '#5fe3ff', '#8dffb0', '#ff9ab8', '#9fb8ff', '#ffb27a', '#d9d2f0'][i % 8] : '#6a6390';
+    const moins = q.v < 0; // la contrainte d'un vœu
+    const on = q.p > 0.0005 || moins;
+    const c = moins ? '#ff6d8a' : on ? ['#ffc65c', '#c59aff', '#5fe3ff', '#8dffb0', '#ff9ab8', '#9fb8ff', '#ffb27a', '#d9d2f0'][i % 8] : '#6a6390';
     cadre(36, y, 468, 78, CARTE, on ? c : '#ffffff20', 10, 1.8);
     txt(q.n, 52, y + 23, 21, on ? PAL.fg : DOUX, 'left', 800);
-    txt(on ? (q.g === 'x' ? `×${q.v < 100 ? q.v.toFixed(1).replace('.', ',') : court(q.v)}` : `+${pct(q.v)}`) : 'Rien pour l’instant', 488, y + 23, on ? 22 : 17, c, 'right', 900);
+    txt(on ? (q.g === 'x' ? `×${q.v < 100 ? q.v.toFixed(1).replace('.', ',') : court(q.v)}` : moins ? `−${pct(-q.v)}` : `+${pct(q.v)}`) : 'Rien pour l’instant', 488, y + 23, on ? 22 : 17, c, 'right', 900);
     jauge(52, y + 38, 380, 9, q.p / total, c, '#00000080');
-    txt(on ? `${Math.max(1, Math.round((100 * q.p) / total))} %` : '', 488, y + 43, 16, DOUX, 'right', 800);
+    txt(on && !moins ? `${Math.max(1, Math.round((100 * q.p) / total))} %` : '', 488, y + 43, 16, DOUX, 'right', 800);
     txt(CONSEILS[q.n] ?? '', 52, y + 63, 15, DOUX, 'left', 600, 436);
   });
   txt('Touche pour revenir', W / 2, 874, 18, DOUX, 'center', 600);
@@ -278,7 +280,7 @@ export function ecranReveil() {
   if (game.reveil.plan) txt(game.reveil.plan > 1 ? `Ton plan : ${game.reveil.plan} talents appris` : 'Ton plan : un talent appris', W / 2, 856, 19, '#8ff0ff', 'center', 800);
   txt(`+${n} éclat${n > 1 ? 's' : ''}`, W / 2, 808, 28, '#ffffff', 'center', 900);
   if (t < 0.6) { ctx.fillStyle = `rgba(255,255,255,${1 - t / 0.6})`; ctx.fillRect(0, 0, W, H); }
-  if (t > 1.2) txt('Touche pour choisir tes talents', W / 2, 888, 18, `rgba(255,255,255,${0.55 + 0.35 * Math.sin(t * 4)})`, 'center', 600);
+  if (t > 1.2) txt('Touche pour choisir ta Faveur', W / 2, 888, 18, `rgba(255,255,255,${0.55 + 0.35 * Math.sin(t * 4)})`, 'center', 600);
 }
 
 /** Au retour : ce qui s'est passé, puis la chose la plus utile à faire. */

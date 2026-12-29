@@ -46,7 +46,7 @@ export async function raccourcis() {
   if (params.get('achats')) for (const k of params.get('achats').split(',')) A.regleAchat(k); // ?achats=force,arme&garde=0.25
   if (params.get('garde')) A.regleGarde(+params.get('garde'));
   if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
-  if (['menu', 'carte', 'fiche', 'album', 'fresque', 'mur', 'journal', 'jour', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (['menu', 'carte', 'horizon', 'fiche', 'album', 'fresque', 'mur', 'journal', 'jour', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
   if (params.get('bourse')) S.or = params.num('bourse', 0);
   if (params.get('meilleur')) S.meilleur = params.num('meilleur', 1); // comme dans une vraie partie : le bouton Menu est là
   for (const id of (params.get('sans') ?? '').split(',').filter(Boolean)) { delete S.ombres[id]; S.equipe = S.equipe.filter((x) => x !== id); } // ?sans=colosse : une ombre à chercher
@@ -139,10 +139,14 @@ export async function raccourcis() {
   if (params.get('eclats')) S.eclats = params.num('eclats', 0);
   if (params.get('plan')) { A.plan.conseille(); if (params.get('plan') === 'on') A.plan.active(); } // ?plan=on&eclats=30
   if (m === 'plan') ouvreEveil('plan');
+  if (params.get('faveur')) S.faveur = params.get('faveur');
+  if (params.get('voeu')) S.voeu = params.get('voeu');
+  if (m === 'renait') { S.renait = params.num('renait', 2); ouvreEveil('renait'); }
   if (m === 'verrou') verrouille();
   if (m === 'porte') { game.annonce = game.bandeau = null; anim.vu = S.portail - 1; traverse(S.portail); } // ?portail=11&montre=porte : la traversée vers ce monde
   if (m === 'neuf') { S.neufs = ['o:croc', 'o:blanc', `a:${ARMES[5].id}`, `a:${ARMES[9].id}`, 't:2']; S.or = 200; }
   if (m === 'voyage') { S.voyage = 0; await recits.prepare(S.portail); }
   if (m === 'journal') for (const [k, d] of [['portail', 11], ['arme', { id: ARMES[4].id }], ['leve', { id: 'blanc' }], ['niveau', 40], ['repli', null], ['repli', null], ['evolue', { id: 'croc', forme: 2 }], ['absorbe', { a: { id: 'gobelin' } }], ['absorbe', { a: { id: 'gobelin' } }], ['nourrit', { id: 'loup' }], ['tourGagne', { n: 12 }], ['duelFini', { gagne: true, id: 'croc' }], ['rentre', { or: 0, benir: 1800, ames: [], niveaux: [] }], ['quetePrise'], ['eveil', 2], ['tenue', 3]]) journal.note(k, d);
+  if (m === 'surprise') { const k = params.get('quoi') ?? 'or'; game.absent = { s: 7260, n: 1240, or: 54200, t: 0, montees: [], cadeau: { id: S.equipe[0], k, v: { or: 16260, essence: 9, benie: 20 }[k] } }; listeBoutons(); }
   if (m === 'absence') { game.absent = { s: 7260, n: 1240, or: 54200, t: 0, montees: S.equipe.map((id, i) => ({ id, de: S.ombres[id].niv - 1 - i, a: S.ombres[id].niv })) }; listeBoutons(); }
 }
