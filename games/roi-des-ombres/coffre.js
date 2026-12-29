@@ -1,9 +1,10 @@
 // Panneau « Sauvegarde » : exporter, importer, revenir en arrière.
 // En vraie page (pas en canvas) : partage, presse-papiers et choix de fichier demandent un vrai bouton.
+import { tr, enAnglais } from './anglais.js';
 import { encode, decode, nomFichier, resume } from './sauvegarde.js';
 
-const el = (tag, cls = '', texte = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = texte; return e; };
-const jour = (d) => (d ? new Date(d).toLocaleString('fr-BE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'date inconnue');
+const el = (tag, cls = '', texte = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = tr(texte); return e; };
+const jour = (d) => (d ? new Date(d).toLocaleString(enAnglais() ? 'en-GB' : 'fr-BE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'date inconnue');
 
 /** lire() : partie en cours. avant() : { partie, date } remplacée au dernier import, ou null. remplace(partie) : vrai si enregistrée.
  *  nouvelle() : une partie neuve ; si elle est donnée, le panneau s'ouvre sur « Nouvelle partie ». */
@@ -11,7 +12,7 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
   const fond = el('div', 'coffre');
   const boite = el('div', 'coffre-boite');
   fond.setAttribute('role', 'dialog');
-  fond.setAttribute('aria-label', 'Sauvegarde');
+  fond.setAttribute('aria-label', tr('Sauvegarde'));
   fond.append(boite);
   // Rien ne passe au jeu derrière : ni doigt, ni touche.
   for (const k of ['pointerdown', 'pointerup', 'pointermove', 'click', 'keyup']) fond.addEventListener(k, (e) => e.stopPropagation());
@@ -20,7 +21,7 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
   const bouton = (texte, cls, agir) => { const b = el('button', `coffre-btn ${cls}`, texte); b.type = 'button'; b.addEventListener('click', agir); return b; };
   const info = el('p', 'coffre-info');
   info.setAttribute('role', 'status');
-  const dis = (texte, mal = false) => { info.textContent = texte; info.classList.toggle('mal', mal); };
+  const dis = (texte, mal = false) => { info.textContent = tr(texte); info.classList.toggle('mal', mal); };
 
   function accueil() {
     const p = lire();
@@ -31,7 +32,7 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
     const actions = el('div', 'coffre-actions');
     if (navigator.canShare?.({ files: [fichier] })) {
       actions.append(bouton('Partager', 'fort', async () => {
-        try { await navigator.share({ files: [fichier], title: 'Le Roi des ombres' }); dis('Sauvegarde partagée.'); } catch (e) { if (e.name !== 'AbortError') dis('Le partage n’a pas marché. Enregistre plutôt le fichier.', true); }
+        try { await navigator.share({ files: [fichier], title: tr('Le Roi des ombres') }); dis('Sauvegarde partagée.'); } catch (e) { if (e.name !== 'AbortError') dis('Le partage n’a pas marché. Enregistre plutôt le fichier.', true); }
       }));
     }
     actions.append(bouton('Enregistrer le fichier', actions.children.length ? '' : 'fort', () => {
@@ -49,8 +50,8 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
     }));
 
     const zone = el('textarea', 'coffre-zone');
-    Object.assign(zone, { placeholder: 'Colle le code ici', rows: 3, spellcheck: false, autocomplete: 'off' });
-    zone.setAttribute('aria-label', 'Code de sauvegarde');
+    Object.assign(zone, { placeholder: tr('Colle le code ici'), rows: 3, spellcheck: false, autocomplete: 'off' });
+    zone.setAttribute('aria-label', tr('Code de sauvegarde'));
     const lis = (texte) => { const r = decode(texte); if (r.erreur) dis(r.erreur, true); else compare(r); };
     const choix = el('input');
     Object.assign(choix, { type: 'file', hidden: true }); // sans filtre : certaines tablettes grisent les .txt reçus par message
@@ -84,7 +85,7 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
       oui.disabled = false;
       dis('Pas assez de place sur l’appareil. Ta partie n’a pas changé.', true);
     });
-    boite.replaceChildren(el('h2', '', 'Remplacer ta partie ?'), el('p', 'coffre-date', `Sauvegarde du ${jour(date)}`), t,
+    boite.replaceChildren(el('h2', '', 'Remplacer ta partie ?'), el('p', 'coffre-date', `${tr('Sauvegarde du')} ${jour(date)}`), t,
       el('p', 'coffre-date', 'Ta partie actuelle est gardée de côté : tu pourras la reprendre depuis cet écran.'), info, oui, bouton('Annuler', 'fin', accueil));
     boite.scrollTop = 0;
   }

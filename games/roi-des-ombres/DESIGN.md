@@ -180,3 +180,12 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - La maison (retour à l'atelier) n'apparaît que sur l'écran titre. En jeu : Réglages → Retour à l'atelier. Ne rien remettre à côté de la roue (`.snaps/heros/touchroue.mjs`).
 - **Nouvelle partie** (Réglages) : même panneau, deux confirmations, puis une partie neuve. L'ancienne va dans `partie-avant` (une seule place) et se reprend dans Sauvegarde.
 - Si un nouveau contenu change la forme de la partie, garder la lecture des anciennes dans `creerPartie` : les fichiers exportés restent chez les joueurs.
+
+## Habillage, carte, cartes d'ombre, anglais (29/12/2026)
+
+- `parure.js` : relief et ferrures ajoutés par `cadre()` à tout cadre rempli d'au moins 28 px de haut, icônes en `Path2D` (onglets, menu). Le bouton touché s'enfonce 0,14 s (`anim.appui`).
+- `cartes.js` : la carte des mondes (Menu) et l'ombre en carte à collectionner (toucher la fiche du bas de l'onglet Ombres, ou l'ombre déjà choisie). La carte penche sous le doigt, les reflets suivent la rareté. Les décors sont chargés un par un, celui du monde en cours en dernier.
+- Écran titre : le héros avec sa tenue et ses six ombres les plus fortes. Au tout début : le roi et deux géants.
+- `prochain()` : la ligne en bas du combat annonce le prochain lieu ou monde.
+- Réglages : « Moins d'effets » (`reglages.calme`) coupe `juice.shake`, `juice.flash` et l'éclair. Langue, effets et batterie sont gardés dans une nouvelle partie.
+- `anglais.js` : le code reste en français, `traduis(ctx)` traduit à l'affichage. **Tout nouveau texte demande sa ligne dans `TABLE`.** Les textes oubliés sont dans `state().oublis`. Test : `?langue=en`.

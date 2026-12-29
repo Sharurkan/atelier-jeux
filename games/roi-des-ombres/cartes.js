@@ -1,0 +1,181 @@
+// Deux écrans à regarder : la carte des mondes et les ombres en cartes à collectionner.
+import { MONDES, ESP, RARETES, ELEMENTS } from './donnees.js';
+import { decor, decorPret, dessineDecor, melange } from './decor.js';
+import { dessineMonstre } from './monstres.js';
+import { halo, ligne, dur, TAU } from './trait.js';
+import { taille, largeur, milieu, echelleVraie, HEROS } from './boss.js';
+
+const HB = 124; // hauteur d'un monde sur la carte
+const Y0 = 92;
+
+export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBord, vue, court, pct, nomForme, DONS }) {
+  // ---------- Carte des mondes ----------
+  const vignettes = new Map();
+  let charge = false;
+  /** Les décors sont chargés un par un, le monde en cours en dernier pour qu'il reste prêt à jouer. */
+  async function ouvre() {
+    if (charge) return;
+    charge = true;
+    const ici = M.monde(S.portail);
+    for (const m of [...MONDES.filter((x) => x !== ici), ici]) {
+      if (vignettes.has(m)) continue;
+      await decorPret(m.fond);
+      const v = Object.assign(document.createElement('canvas'), { width: W, height: 560 });
+      const g = v.getContext('2d');
+      dessineDecor(g, decor(m, LOOK), 0);
+      vignettes.set(m, v);
+    }
+    await decorPret(ici.fond);
+    charge = false;
+  }
+  function carte(t) {
+    ctx.fillStyle = '#0a0718';
+    ctx.fillRect(0, 0, W, H);
+    const base = M.cycle(S.portail) * 30;
+    const loin = Math.max(S.meilleur, S.portail);
+    txt('Carte des mondes', 26, 40, 36, PAL.fg, 'left', 900);
+    txt(base ? `Voyage ${base / 30 + 1}  ·  les gardiens sont revenus plus forts` : 'Six mondes, six gardiens', 26, 72, 17, '#b9b0d8', 'left', 600);
+    let hx = 0; let hy = 0;
+    for (let i = 0; i < 6; i++) { // le premier monde en bas, on grimpe
+      const m = MONDES[i];
+      const y = Y0 + (5 - i) * HB;
+      const p0 = base + i * 5 + 1;
+      const vu = loin >= p0;
+      const ici = S.portail >= p0 && S.portail < p0 + 5;
+      const fini = loin >= p0 + 5;
+      ctx.save();
+      dur(ctx, [0, y + 18, W, y - 10, W, y + HB - 14, 0, y + HB + 14]);
+      ctx.clip();
+      const v = vignettes.get(m);
+      ctx.fillStyle = m.plans[2];
+      ctx.fillRect(0, y - 20, W, HB + 40);
+      if (v) ctx.drawImage(v, 0, 250, W, HB + 40, 0, y - 20, W, HB + 40);
+      ctx.fillStyle = vu ? (ici ? '#0a071838' : '#0a071870') : '#0a0718e0';
+      ctx.fillRect(0, y - 20, W, HB + 40);
+      if (!vu) for (let k = 0; k < 5; k++) halo(ctx, 60 + k * 110 + Math.sin(t * 0.4 + k + i) * 30, y + 60 + 20 * Math.sin(k * 2 + t * 0.3), 90, '#4a3d80', 0.5, 34); // brume
+      if (vu) halo(ctx, 440, y + 58, 86, fini ? '#7a3dff' : m.lueur, 0.55);
+      ctx.drawImage(gardien(m.boss, vu), 350, y - 14, 180, 128);
+      ctx.restore();
+      ligne(ctx, ici ? m.lueur : '#0a0718', ici ? 4 : 6, 0, y + 18, W, y - 10);
+      if (ici) ligne(ctx, m.lueur, 4, 0, y + HB + 14, W, y + HB - 14);
+      txtBord(vu ? m.nom : 'Monde inconnu', 24, y + 48, vu ? 26 : 23, vu ? '#ffffff' : '#8a80b0', 'left');
+      txt(`Portails ${p0} à ${p0 + 4}`, 25, y + 74, 16, vu ? '#ffffffd0' : '#8a80b0', 'left', 700);
+      for (let k = 0; k < 5; k++) { // cinq portails, le dernier au gardien
+        const x = 34 + k * 40;
+        const f = loin > p0 + k;
+        const n = S.portail === p0 + k;
+        ctx.beginPath(); ctx.arc(x, y + 98, n ? 9 : 6, 0, TAU);
+        ctx.fillStyle = n ? '#ffffff' : f ? '#ffc65c' : '#ffffff30'; ctx.fill();
+        if (k < 4) ligne(ctx, f ? '#ffc65c' : '#ffffff30', 2.5, x + 9, y + 98, x + 31, y + 98);
+        if (n) { hx = x; hy = y + 98; }
+      }
+      const e = ESP[m.boss];
+      if (vu) txtBord(e.nom, 440, y + 106, 16, '#ffffff');
+      if (fini) { cadreVaincu(500, y + 26); }
+    }
+    if (hx) { const r = 14 + 5 * Math.sin(t * 4); ctx.beginPath(); ctx.arc(hx, hy, r, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = PAL.secondary; ctx.stroke(); }
+  }
+  /** Dessine l'ombre entière dans une case, les pieds en (0, 0). */
+  function pose1(c, id, w, h, o) {
+    const e = ESP[id];
+    const v = echelleVraie(id) || 1;
+    const k = Math.min(w / (largeur(id) * v), h / (HEROS * taille(id)));
+    c.save();
+    c.scale(-k, k);
+    c.translate(-milieu(id) * v, 0);
+    dessineMonstre(c, e, { t: 1, a: 0, ombre: true, forme: 0, ...o, echelle: v / (e.boss ? 1.5 : 1) });
+    c.restore();
+  }
+  const gardien = (id, vu) => vue(`carte${id}${vu}`, 180, 128, (g) => {
+    g.translate(90, 124);
+    pose1(g, id, 168, 112);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (!vu) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#4a4170'; g.fillRect(0, 0, 400, 300); }
+  });
+  function cadreVaincu(x, y) {
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, TAU); ctx.fillStyle = '#2f8f5b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ligne(ctx, '#ffffff', 3.5, x - 6, y, x - 1, y + 5, x + 6, y - 5);
+  }
+
+  // ---------- Une ombre en carte ----------
+  const CW = 400; const CH = 610; const CX = W / 2; const CY = 402;
+  const pose = { x: 0, y: 0 };
+  /** Le doigt penche la carte ; sans lui, elle respire. */
+  function maj(dt, p, t) {
+    const v = p.down && p.y < 760;
+    const x = v ? Math.max(-1, Math.min(1, (p.x - CX) / 200)) : Math.sin(t * 0.9) * 0.28;
+    const y = v ? Math.max(-1, Math.min(1, (p.y - CY) / 300)) : Math.cos(t * 0.7) * 0.2;
+    const k = 1 - Math.exp(-dt * 9);
+    pose.x += (x - pose.x) * k;
+    pose.y += (y - pose.y) * k;
+  }
+  function chemin(m) { const x = -CW / 2 + m; const y = -CH / 2 + m; const w = CW - 2 * m; const h = CH - 2 * m; const c = 30 - m * 0.6; dur(ctx, [x + c, y, x + w, y, x + w, y + h - c, x + w - c, y + h, x, y + h, x, y + c]); }
+  function ombre(id, t) {
+    const e = ESP[id];
+    const o = S.ombres[id];
+    const r = RARETES[e.rar];
+    const a = AURA[look(id)];
+    const monde = MONDES.find((m) => m.boss === id || m.monstres.includes(id));
+    const v = vignettes.get(monde);
+    ctx.fillStyle = '#0a0718';
+    ctx.fillRect(0, 0, W, H);
+    halo(ctx, CX, CY, 420, r.coul, 0.4);
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.transform(1 - Math.abs(pose.x) * 0.07, pose.x * 0.05, -pose.y * pose.x * 0.05, 1 - Math.abs(pose.y) * 0.05, 0, 0);
+    ctx.save(); ctx.translate(-pose.x * 16, 16 - pose.y * 12); chemin(-3); ctx.fillStyle = '#00000080'; ctx.fill(); ctx.restore();
+    chemin(0); ctx.fillStyle = r.coul; ctx.fill();
+    chemin(5); ctx.fillStyle = melange(r.coul, '#0b0814', 0.55); ctx.fill();
+    chemin(10); ctx.fillStyle = melange(r.coul, '#ffffff', 0.45); ctx.fill();
+    ctx.save();
+    chemin(13);
+    ctx.clip();
+    ctx.fillStyle = melange(monde.plans[2], '#0b0814', 0.3);
+    ctx.fillRect(-CW / 2, -CH / 2, CW, CH);
+    if (v) ctx.drawImage(v, 60, 60, 420, 450, -CW / 2 - 20 - pose.x * 14, -CH / 2 - 10 - pose.y * 8, CW + 40, 471); // le fond glisse moins vite que l'ombre
+    ctx.fillStyle = '#0a071860';
+    ctx.fillRect(-CW / 2, -CH / 2, CW, CH);
+    halo(ctx, 0, -40, 230, a, 0.75);
+    ctx.save();
+    ctx.translate(pose.x * 16, 128 + pose.y * 10);
+    pose1(ctx, id, 372, 350, { t, forme: look(id) });
+    ctx.restore();
+    // Bandeau du bas
+    dur(ctx, [-CW / 2, 142, CW / 2, 122, CW / 2, CH / 2, -CW / 2, CH / 2]); ctx.fillStyle = '#0d0920f0'; ctx.fill();
+    ligne(ctx, r.coul, 4, -CW / 2, 142, CW / 2, 122);
+    // Reflets : des bandes qui balaient la carte quand elle penche, plus vives avec la rareté.
+    ctx.globalCompositeOperation = 'lighter';
+    const b = pose.x * 260 + pose.y * 120;
+    for (let i = 0; i < 2 + e.rar * 2; i++) {
+      const x = ((b + i * 170 + 1200) % 760) - 380;
+      ctx.globalAlpha = (0.07 + 0.05 * e.rar) * (i % 2 ? 0.7 : 1);
+      ctx.fillStyle = e.rar === 2 ? ['#ffb04a', '#ff5fa8', '#7fd4ff', '#b98cff', '#8dffb0', '#ffd84d'][i] : i % 2 ? '#ffffff' : r.coul;
+      dur(ctx, [x, -CH / 2, x + 46 + i * 8, -CH / 2, x - 130 + i * 8, CH / 2, x - 190, CH / 2]); ctx.fill();
+    }
+    if (e.rar) for (let i = 0; i < 9 * e.rar; i++) { // paillettes
+      const s = Math.max(0, Math.sin(b * 0.03 + i * 2.1 + t * 1.6)) ** 6;
+      if (s < 0.05) continue;
+      const x = ((i * 137) % (CW - 60)) - CW / 2 + 30; const y = ((i * 211) % 400) - CH / 2 + 30; const z = 9 * s;
+      ctx.globalAlpha = s; ctx.fillStyle = '#ffffff';
+      dur(ctx, [x, y - z, x + z * 0.2, y - z * 0.2, x + z, y, x + z * 0.2, y + z * 0.2, x, y + z, x - z * 0.2, y + z * 0.2, x - z, y, x - z * 0.2, y - z * 0.2]); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+    // Textes
+    txtBord(e.nom, -CW / 2 + 32, 168, 31, '#ffffff', 'left');
+    txt(`${r.nom}  ·  ${ELEMENTS[e.el].nom}`, -CW / 2 + 33, 196, 17, melange(r.coul, '#ffffff', 0.35), 'left', 800);
+    txt(nomForme(id), CW / 2 - 28, 196, 17, melange(a, '#ffffff', 0.35), 'right', 800);
+    ctx.beginPath(); ctx.arc(CW / 2 - 52, -CH / 2 + 54, 31, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = r.coul; ctx.stroke();
+    txt(String(o.niv), CW / 2 - 52, -CH / 2 + 56, 27, '#ffffff', 'center', 900, 50);
+    [['Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, val], i) => {
+      const x = -CW / 2 + 68 + i * 90;
+      txt(n, x, 232, 15, '#b9b0d8', 'center', 700, 84);
+      txt(val, x, 260, 24, i === 3 ? '#ffc65c' : '#ffffff', 'center', 900, 84);
+    });
+    ctx.restore();
+  }
+  /** Les ombres possédées, les plus rares d'abord. */
+  const suite = () => Object.keys(S.ombres).filter((id) => ESP[id]).sort((a, z) => ESP[z].rar - ESP[a].rar || S.ombres[z].niv - S.ombres[a].niv);
+  return { ouvre, carte, maj, ombre, suite };
+}

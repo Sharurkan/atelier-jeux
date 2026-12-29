@@ -1,4 +1,5 @@
 // La guilde, à l'écran : la grille des chasseurs, la porte où l'on frappe, la fiche de chacun.
+import { mots, tr } from './anglais.js';
 import { fx2d, juice, sfx, tone, clamp } from '@kit/index.js';
 import { GUILDE, RANGS_G, RECRUES, RECRUE } from './guilde.js';
 import { melange } from './decor.js';
@@ -145,12 +146,12 @@ export function creerHall({ ctx, S, M, A, o }) {
   }
   const coupes = new Map();
   function deuxLignes(s, x, y, large) { // coupé une seule fois
-    let l = coupes.get(s);
+    let l = coupes.get(tr(s));
     if (!l) {
       l = [''];
       txt('', x, y, 17, '#ffffff', 'center', 700);
-      for (const mot of s.replace(/ (?=[%!?:])/g, '\u00a0').split(' ')) { const e = l.at(-1) ? `${l.at(-1)} ${mot}` : mot; if (ctx.measureText(e).width > large) l.push(mot); else l[l.length - 1] = e; }
-      coupes.set(s, l);
+      for (const mot of mots(s)) { const e = l.at(-1) ? `${l.at(-1)} ${mot}` : mot; if (ctx.measureText(e).width > large) l.push(mot); else l[l.length - 1] = e; }
+      coupes.set(tr(s), l);
     }
     for (let i = 0; i < l.length; i++) txt(l[i], x, y + i * 21, 17, '#ffffff', 'center', 700);
   }

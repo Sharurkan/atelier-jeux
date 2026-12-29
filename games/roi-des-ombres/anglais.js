@@ -1,0 +1,1156 @@
+// Le jeu en anglais. Le code reste écrit en français : les textes sont traduits au moment de les afficher.
+// Une ligne : français|anglais. # : un nombre. @ : un morceau, traduit à son tour. (s) : pluriel, réglé sur le premier nombre.
+// La casse suit celle du français. Les lignes précises avant les générales.
+const TABLE = `
+Le Roi des ombres|The Shadow King
+Commencer|Start
+Reprendre|Resume
+Pause|Paused
+Continuer|Continue
+Fermer|Close
+Annuler|Cancel
+Oui|Yes
+Non|No
+Ouvrir|Open
+Langue|Language
+Français|French
+Anglais|English
+Vitesse ×#|Speed ×#
+Jusqu’au portail #, déjà exploré|Up to gate #, already explored
+Après un Éveil, sur les portails déjà explorés|After an Awakening, on explored gates
+Garder l’écran allumé|Keep screen on
+Tant que le jeu est ouvert|While the game is open
+Pas disponible sur cet appareil|Not available on this device
+Économie de batterie|Battery saver
+S’assombrit après une minute sans toucher|Dims after a minute without a touch
+Moins d’effets|Fewer effects
+Sans flash ni secousse|No flashes, no shaking
+Son|Sound
+Bruitages du jeu|Game sound effects
+Sauvegarde|Save
+Exporter ou importer ta partie|Export or import your game
+Automatique|Automation
+Les âmes après un boss, et les achats|Souls after a boss, and purchases
+Nouvelle partie|New game
+Tout recommencer depuis le début|Start all over again
+Retour à l’atelier|Back to the arcade
+Réglages|Settings
+Menu|Menu
+Mettre à jour|Update
+Mes stats|My stats
+Quitter|Leave
+Partie importée|Game imported
+
+Sauvegarde partagée.|Save shared.
+Partager|Share
+Le partage n’a pas marché. Enregistre plutôt le fichier.|Sharing failed. Save the file instead.
+Enregistrer le fichier|Save the file
+Fichier « @ » envoyé dans tes téléchargements.|File “@” sent to your downloads.
+Copier le code|Copy the code
+Code copié. Colle-le dans un message ou une note.|Code copied. Paste it in a message or a note.
+Copie impossible ici : le code est affiché en bas, copie-le à la main.|Copying is blocked here: the code is shown below, copy it by hand.
+Colle le code ici|Paste the code here
+Code de sauvegarde|Save code
+Ce fichier est trop gros pour être une sauvegarde.|This file is too big to be a save.
+Impossible de lire ce fichier.|This file can’t be read.
+Choisir un fichier|Choose a file
+Lire le code|Read the code
+Exporter ta partie|Export your game
+Importer une partie|Import a game
+Reprendre la partie d’avant (portail #)|Restore the previous game (gate #)
+En ce moment|Right now
+À importer|To import
+Remplacer ma partie|Replace my game
+Pas assez de place sur l’appareil. Ta partie n’a pas changé.|Not enough space on the device. Your game has not changed.
+Remplacer ta partie ?|Replace your game?
+Sauvegarde du|Save from
+date inconnue|unknown date
+Ta partie actuelle est gardée de côté : tu pourras la reprendre depuis cet écran.|Your current game is set aside: you can restore it from this screen.
+Nouvelle partie ?|New game?
+Tout repart de zéro : portail, or, armes, tenues, ombres, palais et guilde. Voici ta partie en ce moment :|Everything restarts from zero: gate, gold, weapons, outfits, shadows, palace and guild. Here is your game right now:
+Elle est gardée de côté : tu pourras la reprendre dans Réglages, Sauvegarde.|It is set aside: you can restore it in Settings, Save.
+Une seule partie est gardée. Celle du portail #, déjà de côté, sera perdue.|Only one game is kept. The one from gate #, already set aside, will be lost.
+Garder ma partie|Keep my game
+Oui, tout recommencer|Yes, start over
+Vraiment tout recommencer ?|Really start over?
+Tu es au portail #. Tu vas revenir au portail 1, sans rien.|You are at gate #. You will go back to gate 1 with nothing.
+Non, garder ma partie|No, keep my game
+Rien à lire : colle le code ou choisis un fichier.|Nothing to read: paste the code or choose a file.
+Ce n’est pas une sauvegarde du Roi des ombres.|This is not a Shadow King save.
+Le code est incomplet ou abîmé. Exporte-le une nouvelle fois.|The code is incomplete or damaged. Export it again.
+Le code est abîmé.|The code is damaged.
+Cette sauvegarde est abîmée.|This save is damaged.
+Cette sauvegarde vient d’une version plus récente. Recharge le jeu puis réessaie.|This save comes from a newer version. Reload the game and try again.
+Cette sauvegarde contient des choses inconnues ici. Recharge le jeu puis réessaie.|This save contains things unknown here. Reload the game and try again.
+Portail|Gate
+Record|Best
+Niveau du héros|Hero level
+Meilleure ombre|Best shadow
+Éveils|Awakenings
+Étage de la Tour|Tower floor
+
+DUEL|DUEL
+Parfait !|Perfect!
+Paré !|Parried!
+Esquivé !|Dodged!
+−# vies|−# lives
+Touché|Hit
+Garde brisée !|Guard broken!
+Vaincu !|Defeated!
+Tu tombes|You fall
+Tu ne perds rien|You lose nothing
+Rang #|Rank #
+Rang @|Rank @
+Remplis la jauge jaune pour briser sa garde|Fill the yellow gauge to break the guard
+Frappe !|Strike!
+Touche quand l’anneau se ferme|Tap when the ring closes
+Glisse à droite|Swipe right
+Glisse à gauche|Swipe left
+Glisse sur le côté|Swipe sideways
+Reprendre le duel|Retry the duel
+Défier|Challenge
+Duel gagné !|Duel won!
+Il t’a eu|You were beaten
+@ · rang #|@ · rank #
+Déjà gagné : pour le plaisir|Already won: just for fun
+Nouveau titre : @|New title: @
+# s · # parade(s) parfaite(s) · # vie(s) en reste|# s · # perfect parries · # lives left
+# parade(s) parfaite(s)|# perfect parry
+# vie(s) en reste|# life left
+Il lui restait # % de vie|# % health was left
+Tu n’as rien perdu.|You lost nothing.
+Duels|Duels
+Seul face à un gardien. Ta force ne compte pas, seule ton adresse.|Alone against a guardian. Your power doesn’t count, only your skill.
+à vaincre d’abord|beat it first
+Déjà gagné à ce rang|Already won at this rank
+Gain : 1 éclat d’Éveil et le titre « @ »|Reward: 1 Awakening shard and the title “@”
+Gain : @|Reward: @
+# vies. Coups lents, gestes expliqués.|# lives. Slow attacks, moves explained.
+# vies. Plus rapide, nouveaux enchaînements.|# lives. Faster, new combos.
+# vies. Très rapide. Pour les meilleurs.|# lives. Very fast. For the best.
+Coups lents, gestes expliqués.|Slow attacks, moves explained.
+Plus rapide, nouveaux enchaînements.|Faster, new combos.
+Très rapide. Pour les meilleurs.|Very fast. For the best.
+Glisse pour esquiver, touche pour parer et frapper.|Swipe to dodge, tap to parry and strike.
+Dompteur de loups|Wolf tamer
+Coupe-fils|Threadcutter
+Brise-glace|Icebreaker
+Lame d’honneur|Blade of honour
+Marche-braise|Emberwalker
+Tueur de dragons|Dragon slayer
+Il mord en rafale|Bites in bursts
+Ses fils ferment les côtés|Webs close off the sides
+Lent, mais il écrase|Slow, but crushing
+Il feinte : attends le vrai coup|Feints: wait for the real blow
+Ses flammes tombent en série|Flames fall in series
+Son souffle balaie l’arène|Breath sweeps the arena
+
+Siège n° #|Siege no. #
+Toute ton armée se lève|Your whole army rises
+Vague # sur 3|Wave # of 3
+Vague #|Wave #
+# ennemis|# enemies
+Le chef du siège|The siege chief
+Siège brisé !|Siege broken!
+Ton armée triomphe|Your army triumphs
+L’armée recule|The army falls back
+L’armée a reculé|The army fell back
+Ton armée|Your army
+# ombre(s)|# shadow(s)
+À l’assaut !|Charge!
+toute l’armée frappe d’un coup|the whole army strikes at once
+# ombre a gagné au moins un niveau|# shadow gained at least one level
+# ombres ont gagné au moins un niveau|# shadows gained at least one level
+XP pour toutes tes ombres|XP for all your shadows
+Une nouvelle bannière flotte dans ton armée|A new banner flies in your army
+Il restait # % de vie au chef|The chief had # % health left
+Tombée à la vague #|Fell at wave #
+Fais monter tes ombres, puis retente quand tu veux.|Level up your shadows, then retry anytime.
+Ton armée est prête|Your army is ready
+Ce sera serré|It will be close
+Trop tôt, renforce tes ombres|Too soon, strengthen your shadows
+Prochain siège : passe le portail #|Next siege: clear gate #
+Tes # ombres se battent toutes ensemble|Your # shadows all fight together
+3 vagues, puis un chef géant. Rien à perdre.|3 waves, then a giant chief. Nothing to lose.
+Gains : or, XP pour toutes, une bannière|Rewards: gold, XP for all, a banner
+Bannières|Banners
+La meute|The pack
+Tes ombres chassent les loups d’abord|Your shadows hunt the wolves first
+Pluie de cocons|Cocoon rain
+Tape pour libérer tes ombres|Tap to free your shadows
+Mur de glace|Ice wall
+Tape ou lance l’assaut pour le briser|Tap or charge to break it
+Défi du chevalier|Knight’s challenge
+Toi seul : tes coups font ×4|You alone: your hits deal ×4
+Pluie de feu|Rain of fire
+Tape ou lance l’assaut pour l’arrêter|Tap or charge to stop it
+Ombres volées|Stolen shadows
+Tape pour les reprendre|Tap to take them back
+Siège en vue !|Siege ahead!
+Toute ton armée est attendue|Your whole army is needed
+Voir le siège suivant|See the next siege
+Livrer bataille|Go to battle
+Battre en retraite|Retreat
+Retraite|Retreat
+
+Carte des mondes|World map
+Voyage #|Journey #
+les gardiens sont revenus plus forts|the guardians are back, stronger
+Six mondes, six gardiens|Six worlds, six guardians
+Monde inconnu|Unknown world
+Portails # à #|Gates # to #
+Attaque|Attack
+Coups/s|Hits/s
+Critique|Critical
+Bonus critique|Crit bonus
+Bonus @|@ bonus
+
+Le donjon|The dungeon
+Difficulté # vaincue|Difficulty # cleared
+Difficulté #|Difficulty #
+# salles|# rooms
+Pacte : @|Pact: @
++# vie|+# health
+Donjon vaincu !|Dungeon cleared!
+Fin de la descente|End of the descent
+Tu gardes tout ce que tu as gagné|You keep everything you earned
+Arrêter la descente ?|Stop the descent?
+Arrêter|Stop
+Accepter|Accept
+Refuser|Refuse
+Revenir à l’aventure|Back to the adventure
+Recommencer|Start again
+Descendre|Descend
+Déclenche le pacte !|Triggers the pact!
+Tu en as #|You have #
+Famille @|@ family
+Vie # %|Health # %
+Pacte actif|Pact active
+Bats ce monstre pour gagner ton premier pouvoir.|Beat this monster to earn your first power.
+Tape sur l’ennemi et garde ta technique pour les durs.|Tap the enemy and save your skill for tough ones.
+Choisis un pouvoir|Choose a power
+L’autel de sang|The blood altar
+Prix : # % de la vie qu’il te reste|Price: # % of your remaining health
+La dernière porte|The last door
+Un gardien t’attend|A guardian awaits you
+Salle # : choisis une porte|Room #: choose a door
+Salle # atteinte|Reached room #
+Salle # sur #|Room # of #
+Première victoire en difficulté # : la suivante est ouverte|First win at difficulty #: the next one is open
+Première victoire du jour|First win of the day
+Les éclats du jour sont déjà pris|Today’s shards are already claimed
+Tout ce que tu as gagné est à toi|Everything you earned is yours
+Tes pouvoirs|Your powers
+Aucun pouvoir cette fois|No powers this time
+difficulté #|difficulty #
+Jamais vaincu|Never cleared
+Pas encore vaincue|Not cleared yet
+Déjà vaincue|Already cleared
+Dix salles. Ta vie ne remonte pas entre elles.|Ten rooms. Your health doesn’t refill between them.
+Chaque combat gagné : un pouvoir au choix parmi trois.|Each fight won: pick one of three powers.
+Trois pouvoirs d’une même famille scellent un pacte.|Three powers of one family seal a pact.
+Les monstres sont à ta force : ce sont tes choix qui comptent.|Monsters match your power: your choices are what count.
+Victoire : +# éclats|Win: +# shards
+Éclats du jour déjà pris|Today’s shards already claimed
+De l’or et de l’essence à chaque salle, gardés même si tu perds|Gold and essence in every room, kept even if you lose
+Sang|Blood
+Chaque ennemi vaincu rend 15 % de vie|Each enemy beaten restores 15 % health
+Foudre|Lightning
+Un éclair frappe toutes les 3 secondes|A bolt strikes every 3 seconds
+Ombre|Shadow
+Tes ombres font +60 % de dégâts|Your shadows deal +60 % damage
+Attaque +40 %, or des salles ×2|Attack +40 %, room gold ×2
+Commun|Common
+Rare|Rare
+Légendaire|Legendary
+Soif de sang|Bloodthirst
+Un coup critique rend 0,4 % de vie, une fois par seconde|A critical hit restores 0,4 % health, once per second
+Peau de fer|Iron skin
+Grand cœur|Big heart
+Vie maximum +25 %|Max health +25 %
+Fiole de sang|Blood vial
+Rend 25 % de vie tout de suite|Restores 25 % health right away
+Sang vif|Quick blood
+Rend 0,3 % de vie par seconde|Restores 0,3 % health per second
+Rage|Rage
+Plus ta vie est basse, plus tu frappes fort (jusqu’à ×2)|The lower your health, the harder you hit (up to ×2)
+Ronces|Brambles
+Chaque coup reçu est rendu : 250 % de ton attaque|Every hit taken is returned: 250 % of your attack
+Dernier souffle|Last breath
+Sous 30 % de vie, tes dégâts sont triplés|Below 30 % health, your damage is tripled
+Lame vive|Swift blade
+Œil d’orage|Storm eye
+Coup critique +10 %|Critical hit +10 %
+Vif-argent|Quicksilver
+Vitesse d’attaque +25 %|Attack speed +25 %
+Condensateur|Capacitor
+La technique se charge deux fois plus vite|Your skill charges twice as fast
+Surtension|Overload
+Dégâts de la technique +80 %|Skill damage +80 %
+Point faible|Weak spot
+Les coups critiques font +70 % de dégâts|Critical hits deal +70 % damage
+Arc électrique|Electric arc
+Un coup sur cinq déclenche un éclair à 400 %|One hit in five triggers a 400 % bolt
+Tonnerre|Thunder
+Technique ×2, et prête au début de chaque salle|Skill ×2, and ready at the start of each room
+Appel de la meute|Call of the pack
+Griffes noires|Black claws
+Coup critique des ombres +20 %|Shadow critical hits +20 %
+Voile d’ombre|Shadow veil
+12 % de chance d’éviter un coup|12 % chance to dodge a hit
+Frappe double|Double strike
+Une fois sur deux, tes ombres frappent deux fois|Half the time, your shadows strike twice
+Serment|Oath
+Attaque +15 % par ombre sortie|Attack +15 % per active shadow
+Moisson|Harvest
+Dégâts des ombres +15 % par combat gagné ici|Shadow damage +15 % per fight won here
+Embuscade|Ambush
+Dégâts des ombres ×2 pendant les 6 premières secondes|Shadow damage ×2 for the first 6 seconds
+Armée fantôme|Ghost army
+Une copie de ta meilleure ombre combat aussi|A copy of your best shadow fights too
+Main d’or|Golden hand
+Attaque +12 %, or des salles +80 %|Attack +12 %, room gold +80 %
+Bouclier doré|Golden shield
+Annule un coup au début de chaque salle|Blocks one hit at the start of each room
+Poing d’or|Golden fist
+Tes frappes au doigt font ×3|Your taps deal ×3
+Bonne route|Safe travels
+Chaque porte franchie rend 8 % de vie|Each door passed restores 8 % health
+Fortune|Fortune
+Attaque +10 % par combat gagné ici|Attack +10 % per fight won here
+Bonne étoile|Lucky star
+Les pouvoirs rares sortent bien plus souvent|Rare powers appear far more often
+Midas|Midas
+Attaque +70 %, or des salles ×3|Attack +70 %, room gold ×3
+Combat|Fight
+Un monstre, puis un pouvoir|A monster, then a power
+Élite|Elite
+Plus dur, pouvoir rare garanti|Harder, rare power guaranteed
+Repos|Rest
+Rend 30 % de vie|Restores 30 % health
+Autel|Altar
+Un pouvoir fort contre 30 % de ta vie|A strong power for 30 % of your health
+Trésor|Treasure
+Beaucoup d’or… ou une Mimique|Lots of gold… or a Mimic
+Gardien|Guardian
+Un gardien barre la route|A guardian blocks the way
+Le Roi creux|The Hollow King
+Le maître du donjon|The dungeon master
+Bloqué|Blocked
+Évité|Dodged
+Maître du donjon|Dungeon master
+Gardien du donjon|Dungeon guardian
+
+Couteau rouillé|Rusty knife
+Dague de service|Service dagger
+Croc du loup|Wolf fang
+Les Jumelles|The Twins
+Katana de brume|Mist katana
+Lance de soie|Silk spear
+Fendeur de givre|Frost cleaver
+Crocs de l’orage|Storm fangs
+Serment brisé|Broken oath
+Faux de la veuve|Widow’s scythe
+Katana de braise|Ember katana
+Croc du tyran|Tyrant’s fang
+Éclipse|Eclipse
+Les Mille nuits|Thousand Nights
+Lance de l’aube|Dawn spear
+Dernier soleil|Last sun
+Sans-grade|Nobody
+Un début à tout|A first step
+SS|SS
+FR|FR
+EN|EN
+Éclaireur|Scout
+Lame de brume|Mist blade
+Critique +5 %|Critical +5 %
+Loup de givre|Frost wolf
+Chasseur nocturne|Night hunter
+Duelliste écarlate|Scarlet duelist
+Général des ombres|Shadow general
+Roi des ombres|Shadow king
+Presque tout +50 %|Almost everything +50 %
+Épique|Epic
+Gobelin du tunnel|Tunnel goblin
+Loup de fer|Iron wolf
+Vieux Croc|Old Fang
+Tisseuse|Weaver
+Pilleur des bois|Woods raider
+Reine des fils|Queen of Threads
+Loup des neiges|Snow wolf
+Plainte gelée|Frozen wail
+Colosse de givre|Frost colossus
+Garde creux|Hollow guard
+Veilleur blême|Pale watcher
+Le Chevalier noir|The Black Knight
+Golem de scorie|Slag golem
+Démon de cendre|Ash demon
+Seigneur du brasier|Lord of the Blaze
+Rôdeur du vide|Void prowler
+Jeune dragon|Young dragon
+Dragon du néant|Void Dragon
+Le métro englouti|The sunken subway
+La forêt pourpre|The crimson forest
+Le col blanc|The white pass
+Le château vide|The empty castle
+La gorge de braise|The ember gorge
+La faille|The rift
+Lame|Blade
+Tranchant|Sharpness
+Précision|Precision
+Coups critiques ×#, pour toi et tes ombres|Critical hits ×#, for you and your shadows
+Rafale|Flurry
+Tu frappes # % plus vite|You strike # % faster
+Concentration|Focus
+La Technique charge # % plus vite|Your Skill charges # % faster
+Œil vif|Keen eye
+Chance de critique +# %|Critical chance +# %
+Bourreau|Executioner
+Tes coups contre les chefs et les gardiens +# %|Your hits on chiefs and guardians +# %
+Déferlante|Surge
+Dégâts de la Technique +# %|Skill damage +# %
+Lame éternelle|Eternal blade
+Ombres|Shadows
+Mémoire|Memory
+Meute|Pack
+Dégâts des ombres +# % par ombre possédée|Shadow damage +# % per shadow owned
+La cour|The court
+# place d’ombre en plus, dès le départ (6 au plus)|# extra shadow slot from the start (6 at most)
+# places d’ombre en plus, dès le départ (6 au plus)|# extra shadow slots from the start (6 at most)
+Une place d’ombre au départ|One shadow slot at the start
+Veillée|Vigil
+Au palais, les ombres au repos gagnent # % de l’XP|In the palace, resting shadows earn # % of the XP
+Lien du sang|Blood bond
+Ombres de l’élément craint : dégâts ×#|Shadows of the feared element: damage ×#
+Ombre jumelle|Twin shadow
+La première ombre de l’équipe frappe deux fois|The team’s first shadow strikes twice
+Chaque ombre frappe une fois|Each shadow strikes once
+Légion éternelle|Eternal legion
+Dégâts des ombres|Shadow damage
+Butin|Loot
+Pillage|Plunder
+Or gagné|Gold earned
+Marchandage|Haggling
+Améliorations et forge : prix −# %|Upgrades and forge: price −# %
+Primes|Bounties
+Or des chefs et des gardiens +# %|Gold from chiefs and guardians +# %
+Traque|Hunt
+# monstres avant le boss d’un portail|# monsters before a gate boss
+Flair|Flair
+# % de chance de trouver une arme sur un monstre|# % chance to find a weapon on a monster
+Dormeur|Sleeper
+Gains pendant ton absence : # % du rythme normal|Earnings while away: # % of the normal rate
+Héritage|Legacy
+Tu gardes ton arme équipée à chaque Éveil|You keep your equipped weapon at each Awakening
+Tu repars avec le couteau rouillé|You restart with the rusty knife
+Trésor sans fond|Bottomless treasure
+Survie|Survival
+Cuir épais|Thick hide
+Garde haute|High guard
+Dégâts reçus|Damage taken
+Sève|Sap
+Chaque monstre vaincu te rend # % de ta vie|Each monster beaten restores # % of your health
+Second souffle|Second wind
+Une fois par portail, tu te relèves avec # % de ta vie|Once per gate, you rise again with # % of your health
+Tomber, c’est se replier|Falling means retreating
+Épines|Thorns
+Quand on te touche, tu renvoies # % de ton attaque|When hit, you return # % of your attack
+Sang-froid|Cool head
+Pièges des gardiens : dégâts −# %|Guardian traps: damage −# %
+Revanche|Revenge
+Après une défaite, # monstres avant de revoir le chef|After a defeat, # monsters before the chief returns
+Cœur éternel|Eternal heart
+Vie|Health
+Éveil|Awakening
+Éclats gagnés à chaque Éveil +# %|Shards earned at each Awakening +# %
+Élan|Momentum
+Tu repars avec # niveaux de Force et de Vitalité|You restart with # levels of Strength and Vitality
+Savoir ancien|Ancient lore
+XP du héros|Hero XP
+XP des ombres|Shadow XP
+Sillage|Wake
+À l’Éveil, tu gardes # % de ton essence|At the Awakening, you keep # % of your essence
+Grimpeur|Climber
+La Tour : # secondes de plus par étage|The Tower: # more seconds per floor
+Corrupteur|Corruptor
+Âmes corrompues dans les Cauchemars : +# % de chance|Corrupted souls in Nightmares: +# % chance
+Absorber une âme rapporte # essence(s) de plus|Absorbing a soul gives # more essence
+Destin|Fate
+Attaque, vie et or|Attack, health and gold
+Bête|Beast
+Toile|Web
+Givre|Frost
+Acier|Steel
+Feu|Fire
+Vide|Void
+Le nid|The nest
+Grand hiver|Deep winter
+Garde royale|Royal guard
+Le brasier|The blaze
+Sang de dragon|Dragon blood
+Les voleurs|The thieves
+Voix des morts|Voices of the dead
+Tape pour chasser les loups|Tap to drive off the wolves
+Cocon|Cocoon
+Tape pour libérer ton ombre|Tap to free your shadow
+Armure de glace|Ice armour
+Brise-la avec la Technique|Break it with your Skill
+Toi seul : tes coups font ×1,5|You alone: your hits deal ×1,5
+Explosion|Explosion
+Tape ou lance la Technique pour l’arrêter|Tap or use your Skill to stop it
+Sceau du vide|Void seal
+Tape pour garder ton pouvoir|Tap to keep your power
+Ombre volée|Stolen shadow
+Tape pour la reprendre|Tap to take it back
+Mimique|Mimic
+Le Rival|The Rival
+Marchand des limbes|Limbo merchant
+La mine d’or|The gold mine
+Le sanctuaire|The sanctuary
+Le champ des morts|The field of the dead
+Nuit noire|Pitch dark
+Tape pour éclairer, sinon tu rates|Tap for light, or you miss
+Gardiens jumeaux|Twin guardians
+Un second boss suit le premier|A second boss follows the first
+Lune de sang|Blood moon
+Les monstres se soignent|Monsters heal
+Tempête noire|Black storm
+La foudre endort tes ombres|Lightning puts your shadows to sleep
+Tes critiques te blessent|Your criticals hurt you
+Orage|Storm
+La foudre frappe les monstres|Lightning strikes monsters
+Tes ombres et les monstres enragent|Your shadows and the monsters rage
+Pluie de cendres|Ash rain
+Les monstres brûlent|Monsters burn
+Aurore|Aurora
+Brouillard|Fog
+Monstres coriaces, or ×2|Tough monsters, gold ×2
+Silence|Silence
+Pas de Technique|No Skill
+Petit comité|Small party
+Seules tes 2 premières ombres combattent|Only your first 2 shadows fight
+À la main|By hand
+Tape : tes touches font ×5, le reste moitié moins|Tap: your taps deal ×5, the rest half as much
+Sablier|Hourglass
+Deux fois moins de temps|Half the time
+Tout ou rien|All or nothing
+Seuls les coups critiques blessent vraiment|Only critical hits really hurt
+Face à face|Face to face
+Toi seul, sans tes ombres|You alone, without your shadows
+Peau de verre|Glass skin
+Tu reçois deux fois plus de dégâts|You take twice the damage
+Marionnettiste|Puppeteer
+Seules tes ombres blessent l’ennemi|Only your shadows hurt the enemy
+L’ennemi se soigne sans arrêt|The enemy keeps healing
+Anneau du veilleur|Watcher’s ring
+Cœur de pierre|Stone heart
+Bourse sans fond|Bottomless purse
+Masque des ombres|Shadow mask
+Œil du faucon|Falcon eye
+Dégâts critiques|Critical damage
+Sablier fêlé|Cracked hourglass
+Technique 25 % plus rapide|Skill 25 % faster
+Lanterne des âmes|Soul lantern
+Griffe du dragon|Dragon claw
+Sceau royal|Royal seal
+Couronne brisée|Broken crown
+Grâce du guerrier|Warrior’s grace
+Grâce des ombres|Shadows’ grace
+Grâce du temps|Grace of time
+Vitesse ×4 au lieu de ×3|Speed ×4 instead of ×3
+Grâce du dragon|Dragon’s grace
+Grâce des âmes|Souls’ grace
+Grâce du géant|Giant’s grace
+Grâce du trésor|Treasure’s grace
+Grâce de la nuit|Night’s grace
+Grâce du roi|King’s grace
+Couronne du sommet|Summit crown
+Attaque, vie, or et ombres ×2|Attack, health, gold and shadows ×2
+
+Dégâts|Damage
+Brann|Brann
+Ysée|Ysée
+Tamo|Tamo
+Odile|Odile
+Garen|Garen
+Lira|Lira
+Nox|Nox
+Séla|Séla
+Doran|Doran
+Célène|Célène
+Forgeron|Blacksmith
+Forger coûte # % de moins|Forging costs # % less
+Guérisseuse|Healer
++# % de vie après chaque monstre|+# % health after each monster
+Expéditions # % plus courtes|Expeditions # % shorter
+Marchande|Merchant
++# % d’or en ton absence|+# % gold while you are away
+Maître d’armes|Weapon master
+Tu gagnes # % d’XP en plus|You earn # % more XP
+Dresseuse|Tamer
+Tes ombres gagnent # % d’XP en plus|Your shadows earn # % more XP
+Alchimiste|Alchemist
+# % de chance de doubler l’essence d’une âme|# % chance to double a soul’s essence
+Cartographe|Cartographer
++# s à chaque étage de la Tour|+# s on each Tower floor
+Graveur de runes|Rune carver
+Ta technique se charge # % plus vite|Your skill charges # % faster
+Astrologue|Astrologer
++# % d’éclats à chaque Éveil|+# % shards at each Awakening
+Sans-Nom|Nameless
+Lame errante|Wandering blade
++# % de dégâts contre les gardiens|+# % damage against guardians
+On frappe à la porte|A knock at the door
+Un chasseur légendaire !|A legendary hunter!
+La guilde a une place libre|The guild has a free slot
+Recruter|Recruit
+Passer le rang @|Reach rank @
+Toc toc !|Knock knock!
+Libre|Free
+Prêt pour l’examen !|Ready for the exam!
+Son travail|Work done
+Chaque monstre vaincu le fait avancer, même en ton absence.|Every monster beaten counts, even while you are away.
+Un chef compte pour dix.|A chief counts for ten.
+Rang S : le sommet.|Rank S: the top.
+Son bonus est au maximum, pour toujours.|This bonus is at its maximum, forever.
+La guilde est au complet !|The guild is full!
+Plus de place pour l’instant|No more room for now
+Personne à la porte|Nobody at the door
+Tous les chasseurs t’ont rejoint.|All the hunters have joined you.
+Fais monter tes chasseurs de rang : niveau # à # points.|Raise your hunters’ ranks: level # at # points.
+On frappera quand tu auras franchi un portail.|Someone will knock once you clear a gate.
+Qui entre d’abord ? L’autre reviendra.|Who comes in first? The other will return.
+Un légendaire frappe à ta porte !|A legendary hunter is at your door!
+On frappe à ta porte|Someone is at your door
+Au rang S : @|At rank S: @
+Rang @ : @|Rank @: @
+La guilde|The guild
+# chasseur(s) · encore # rang pour une place de plus|# hunter(s) · # more rank for a new slot
+# chasseur(s) · encore # rangs pour une place de plus|# hunter(s) · # more ranks for a new slot
+encore # rang(s) pour une place de plus|# more rank(s) for a new slot
+# chasseurs sur #|# hunters out of #
+# chasseur(s)|# hunter(s)
+
+Général|General
+Maréchal|Marshal
+Monarque|Monarch
+Éternel #|Eternal #
+Éternel|Eternal
+Force|Strength
+Arme|Weapon
+Essence|Essence
+Tenue|Outfit
+Tour|Tower
+Vitalité|Vitality
+Agilité|Agility
+Base|Base
+Instinct|Instinct
+Niveau #|Level #
+Niveau|Level
+Or|Gold
+Puissance +# %|Power +# %
+Puissance #|Power #
+Cauchemar #|Nightmare #
+@ : +1 étoile|@: +1 star
+Évolution : @|Evolution: @
+Elle résiste…|It resists…
+L’ombre s’échappe|The shadow escapes
+Bien joué !|Well done!
+Portail rouge|Red gate
+Un coffre…|A chest…
+Le marchand|The merchant
+Ton rival · tu mènes # à 0|Your rival · you lead # to 0
+tu mènes # à 0|you lead # to 0
+Ton rival|Your rival
+Rencontre|Encounter
+Monstres plus forts, butin ×#|Stronger monsters, loot ×#
+Il se referme|It closes
+Tu continues par le portail normal|You carry on through the normal gate
+Mimique vaincue|Mimic defeated
++# or et une étoile|+# gold and a star
+Trésor !|Treasure!
+Rival battu|Rival beaten
++1 éclat et une étoile|+1 shard and a star
+Portail rouge conquis|Red gate conquered
+Arme en plus, +# essence|Extra weapon, +# essence
+Équipe # enregistrée|Team # saved
++# XP chacune|+# XP each
+Ombre corrompue : dégâts ×1,5|Corrupted shadow: damage ×1,5
+Raté|Missed
+Foudroyée|Struck
+Étage perdu|Floor lost
+Il s’en va|It leaves
+Elle s’échappe|It escapes
+Repli !|Fall back!
+Deviens plus fort et reviens|Get stronger and come back
+L’Éveil|The Awakening
+Nouveau pouvoir débloqué|New power unlocked
+Tu te relèves|You rise again
+Jamais exploré|Never explored
+vitesse normale|normal speed
+Max|Max
+Demander|Ask
+Âme|Soul
+Absorber|Absorb
+Âme toujours prise|Soul always taken
+Toujours absorbée|Always absorbed
+prochaine à #|next at #
+prochain à #|next at #
+Au maximum|At maximum
+Forge|Forge
+@, forge #|@, forge #
+Rien|Nothing
+Un quart|A quarter
+La moitié|Half
+Le Système|The System
+Trois nouvelles quêtes|Three new quests
+Coffre prêt !|Chest ready!
+Quête terminée|Quest complete
+Héros|Hero
+Armes|Weapons
+Tenues|Outfits
+Coups par seconde|Hits per second
+Coup critique|Critical hit
+Quêtes|Quests
+Une récompense est prête|A reward is ready
+Trois quêtes et un coffre par jour|Three quests and a chest every day
+Guilde|Guild
+On t’attend à la guilde|The guild is waiting for you
+Palais|Palace
+Tes ombres ont un cadeau pour toi|Your shadows have a gift for you
+Tes ombres s’y reposent|Your shadows rest there
+La Tour|The Tower
+Étage # à tenter|Floor # to try
+Donjon|Dungeon
+Dix salles à la suite|Ten rooms in a row
+Toi seul contre un gardien|You alone against a guardian
+Portail #, record #|Gate #, best #
+Siège|Siege
+les Quêtes s’ouvrent|Quests open
+les Duels s’ouvrent|Duels open
+la Tour s’ouvre|the Tower opens
+le Palais s’ouvre|the Palace opens
+la Guilde s’ouvre|the Guild opens
+le Donjon s’ouvre|the Dungeon opens
+l’Éveil t’attend|the Awakening awaits
+Un nouveau monde|A new world
+quête|quest
+expédition|expedition
+expéditions|expeditions
+or|gold
+éclat|shard
+éclats|shards
+essence|essence
+essences|essence
+étoile|star
+étoiles|stars
+âme|soul
+âmes|souls
+étage|floor
+monstres|monsters
++# âme(s) à lever|+# soul(s) to raise
++# étoile(s) pour ton arme|+# star(s) for your weapon
++1 éclat d’Éveil|+1 Awakening shard
+1 éclat d’Éveil|1 Awakening shard
+Âmes : #|Souls: #
+Âmes|Souls
+Achats|Purchases
+Pas encore|Not yet
+M’éveiller|Awaken
+Apprendre|Learn
+S’éveiller : portail #|Awaken: gate #
+S’éveiller : +# éclat(s)|Awaken: +# shard(s)
+Tout récupérer (#)|Claim all (#)
+Rien à récupérer|Nothing to claim
+Prendre|Take
+Changer|Change
+Ouvrir (# coffres)|Open (# chests)
+Ouvrir le coffre|Open the chest
+Monter à l’étage #|Climb to floor #
+Retenter|Try again
+Enregistrer|Save
+Sortie|Out
+Sortir|Send out
+Récupérer|Claim
+Rappeler|Recall
+Envoyer|Send
+Abandonner|Give up
+Entrer|Enter
+Se battre|Fight
+Contourner|Go around
+Laisser|Leave it
+L’ignorer|Ignore
+Non merci|No thanks
+Toujours prendre|Always take
+Toujours absorber|Always absorb
+Garder pour plus tard (#)|Keep for later (#)
+Défier le boss|Fight the boss
+Auto|Auto
+Équiper|Equip
+En mission|On a mission
+Ranger|Put away
+Équipe #/#|Team #/#
+Équipe #|Team #
+Expéditions|Expeditions
+La Tour, étage #|The Tower, floor #
+C’était un piège|It was a trap
+Le jumeau arrive|The twin arrives
+Âme corrompue|Corrupted soul
+Gardien du monde|World guardian
+Boss du portail|Gate boss
+Lève-toi|Arise
+Nouvelle ombre corrompue|New corrupted shadow
+Nouvelle ombre|New shadow
+@ corrompu|Corrupted @
+Craint : @|Weak to: @
+Tape pour reprendre : @|Tap to take back: @
+Il scelle « @ » : tape !|Sealing “@”: tap!
+Tape ! #|Tap! #
+Infini|Infinite
+Arme trouvée|Weapon found
+Équipée|Equipped
+Rangée dans tes armes|Stored with your weapons
+Gobelin|Goblin
+Pilleur|Raider
+Reine|Queen
+Loup neiges|Snow wolf
+Plainte|Wail
+Colosse|Colossus
+Garde|Guard
+Veilleur|Watcher
+Chevalier|Knight
+Scorie|Slag
+Démon|Demon
+Seigneur|Lord
+Rôdeur|Prowler
+J. dragon|Y. dragon
+Dragon|Dragon
+Vitesse|Speed
+Niv. # : évolue en @|Lv. #: evolves into @
+Niv. # : +# niveaux, dégâts ×#|Lv. #: +# levels, damage ×#
++# niveaux, dégâts ×#|+# levels, damage ×#
+Niv. # → #|Lv. # → #
+Niv. #, et continue de monter|Lv. #, and still climbing
+Niv. #|Lv. #
+à lever|to raise
+Une âme|A soul
+Une étoile|A star
+Nouvelle, à capturer|New, to capture
+Déjà à toi : niv. # → #|Already yours: lv. # → #
+Déjà à toi : la nourrit|Already yours: feeds it
+pour toujours, sans risque|forever, no risk
+pour toujours|forever
+Dégâts/s en moyenne|Average damage/s
+Dégâts/s|Damage/s
+Toi|You
+Maximum|Maximum
+Améliorer|Upgrade
+Technique|Skill
+Arme de rang @|Rank @ weapon
+à trouver|to be found
+Corrompre la tienne|Corrupt yours
+Plus forte, pour toujours|Stronger, forever
+Son bonus @ ×#|Its @ bonus ×#
+Nourrir la tienne|Feed yours
++# XP, sans risque|+# XP, no risk
+Devient @ !|Becomes @!
+Évolue en @ !|Evolves into @!
+En faire une ombre|Make it a shadow
+# % de chance|# % chance
+Corrompue : dégâts ×1,5|Corrupted: damage ×1,5
+Elle combat avec toi|It fights by your side
+@ +# % dans l’équipe|Team @ +# %
+Un portail rouge|A red gate
+Des monstres bien plus forts jusqu’au bout de ce portail.|Much stronger monsters until the end of this gate.
+Or ×2,5, XP des ombres ×2, une arme et 3 essences au boss.|Gold ×2,5, shadow XP ×2, a weapon and 3 essence at the boss.
+Si tu tombes, il se referme et tu ne perds rien.|If you fall, it closes and you lose nothing.
+Un coffre abandonné|An abandoned chest
+Le plus souvent, il déborde d’or.|Most of the time, it overflows with gold.
+Mais une fois sur trois, c’est une Mimique…|But one time in three, it’s a Mimic…
+Bats-la et elle laisse de l’or et une étoile.|Beat it and it drops gold and a star.
+Il veut un duel, sans tes ombres.|Your rival wants a duel, without your shadows.
+Gagne : 1 éclat et une étoile d’arme.|Win: 1 shard and a weapon star.
+Perds : il s’en va, rien de plus.|Lose: your rival leaves, nothing more.
+Le marchand des limbes|The limbo merchant
+Un seul achat, puis il disparaît.|One purchase only, then the merchant vanishes.
+Tu l’as déjà, et corrompue|You already have it, corrupted
+Une âme corrompue !|A corrupted soul!
+Tu as déjà cette ombre|You already have this shadow
+Une âme à capturer|A soul to capture
+Que fais-tu de cette âme en plus ?|What will you do with this extra soul?
+Que fais-tu de son pouvoir ?|What will you do with its power?
+Bats un gardien pour lever ta première ombre|Beat a guardian to raise your first shadow
+Nouvelle tenue|New outfit
+Touche pour continuer|Tap to continue
+Aucun bonus pour l’instant|No bonus yet
+Tenue : @|Outfit: @
+Chance de critique|Critical chance
+Dégâts d’un critique|Critical hit damage
+soit # par coup critique|that’s # per critical hit
+# fois ton attaque, en un seul coup|# times your attack, in a single blow
+Touche pour fermer|Tap to close
+# min|# min
+Dès que tu as l’or, le jeu achète la moins chère|As soon as you have the gold, the game buys the cheapest
+des améliorations cochées. Tes choix restent après un Éveil.|of the ticked upgrades. Your choices survive an Awakening.
+Or mis de côté, pour le marchand|Gold set aside, for the merchant
+Une part de tout l’or gagné. Tu peux le dépenser à la main.|A share of all gold earned. You can spend it by hand.
+De côté : # or sur #|Set aside: # gold of #
+Tu as # or|You have # gold
+Quêtes du jour|Daily quests
+nouvelles dans @|new ones in @
+Quête déjà changée aujourd’hui|Quest already changed today
+Tu peux en changer une par jour|You can change one per day
+Prise|Claimed
+Coffre doré : tout en double|Golden chest: everything doubled
+Coffre du Système|System chest
+Prêt !|Ready!
+# / 3 quêtes|# / 3 quests
+Une âme corrompue, et une surprise :|A corrupted soul, and a surprise:
+Et une surprise :|And a surprise:
+étoile d’arme # %|weapon star # %
+âme de gardien # %|guardian soul # %
+âme corrompue # %|corrupted soul # %
+pluie d’éclats # %|shard shower # %
+Le doré !|Golden!
+Doré dans #|Golden in #
+Coffre doré|Golden chest
+@ : +# étoile(s)|@: +# star(s)
+Pluie d’éclats : +# !|Shard shower: +#!
+Âme corrompue, dans ta réserve|Corrupted soul, in your reserve
+Âme, dans ta réserve|Soul, in your reserve
+Mes équipes|My teams
+@ craint l’élément @ : dégâts ×#|@ is weak to @: damage ×#
+Vide. Enregistre ici ton équipe du moment.|Empty. Save your current team here.
+Duos : sors les deux ensemble|Duos: send both out together
+Envoie tes ombres au repos, même quand tu ne joues pas|Send out resting shadows, even while you’re not playing
+À l’aise : bonus @|At ease: @ bonus
+@ ou @|@ or @
+Elles sont revenues !|They are back!
+Encore @|@ left
+# âme(s), # % de légendaire|# soul(s), # % legendary
+# % de légendaire|# % legendary
++# XP pour chaque ombre|+# XP for each shadow
+Aucune ombre au repos disponible|No resting shadow available
+Un combat par étage, une règle par combat|One fight per floor, one rule per fight
+Sommet atteint|Summit reached
+La Tour est à toi|The Tower is yours
+grand gardien|great guardian
+Étage #|Floor #
+Gain|Reward
+Relique et @ : @|Relic and @: @
+Relique : @|Relic: @
+XP pour tes ombres|XP for your shadows
+Ton équipe|Your team
+Aucune ombre sortie|No shadow out
+Reliques #|Relics #
+étage # : @|floor #: @
+toutes trouvées|all found
+Étage # conquis !|Floor # conquered!
+Temps écoulé, retente !|Time’s up, try again!
+Tu es tombé, retente !|You fell, try again!
+Éveillé # fois|Awakened # times
+record : portail #|best: gate #
+Recommence plus fort, garde tes ombres|Start again stronger, keep your shadows
+Rang #, sans limite|Rank #, no limit
+# h #|# h #
+Rang # / #|Rank # / #
+sans limite|no limit
+Maintenant|Now
+Au prochain rang|At the next rank
+Demande : @|Requires: @
+Il manque # éclat(s)|# more shard(s) needed
+Complet|Complete
+Tout est à toi !|Everything is yours!
+T’éveiller ?|Awaken?
+Portail #. Plus tu vas loin, plus tu gagnes d’éclats.|Gate #. The further you go, the more shards you earn.
+Tu gardes|You keep
+Tes ombres et leurs niveaux|Your shadows and their levels
+Tes tenues|Your outfits
+Tes éclats et tes talents|Your shards and talents
+Ton arme : @|Your weapon: @
+Tu recommences|You restart
+Portail 1, niveau 1|Gate 1, level 1
+L’or et les améliorations|Gold and upgrades
+Tes autres armes, l’essence|Your other weapons, essence
+Tes armes et l’essence|Your weapons and essence
+Tes # âmes en attente : perdues|Your # waiting souls: lost
+Les places d’ombre, à rouvrir|Shadow slots, to reopen
+Éveil n° #|Awakening no. #
+Tu renais plus fort|You are reborn stronger
+Touche pour choisir tes talents|Tap to choose your talents
+Tes ombres ont veillé|Your shadows kept watch
+# h # min d’absence|# h # min away
+# min d’absence|# min away
+# monstres vaincus|# monsters beaten
+Touche une âme pour changer. Une ombre nouvelle ou une corruption|Tap a soul to change it. A new shadow or a corruption
+n’est jamais absorbée sans te demander.|is never absorbed without asking you.
+Toutes :|All:
+Ton héros se bat tout seul.|Your hero fights alone.
+Rends-le plus fort, trouve ses armes|Make your hero stronger, find weapons
+et lève ton armée d’ombres.|and raise your army of shadows.
+
+Ruine|Ruin
+Vieille salle|Old hall
+Grand hall|Great hall
+Palais des ombres|Shadow palace
+Nuit|Night
+Royal|Royal
+Cristal|Crystal
+Le trône|The throne
+Le tapis|The rug
+Le vitrail|The stained glass
+Les statues|The statues
+Les tentures|The drapes
+Les lustres|The chandeliers
+La cheminée|The fireplace
+Le grand coussin|The big cushion
+Le râtelier d’armes|The weapon rack
+La bibliothèque|The library
+La table du conseil|The council table
+La fontaine|The fountain
+Facile|Easy
+Moyenne|Medium
+Longue|Long
+Vaincs # monstres|Beat # monsters
+Vaincs # boss de portail|Beat # gate bosses
+Porte # coups critiques|Land # critical hits
+Gagne # niveaux d’amélioration|Gain # upgrade levels
+Forge ton arme # fois|Forge your weapon # times
+Prends ou absorbe # âmes|Take or absorb # souls
+Lance ta technique # fois|Use your skill # times
+Frappe # fois du doigt|Strike # times by tapping
+Fais # rencontre(s)|Have # encounter~
+Envoie # expédition(s)|Send # expedition~
+Tente # étage(s) de la Tour|Try # Tower floor~
+Gagne # duel(s)|Win # duel~
+Caresse # ombre(s) au palais|Pet # shadow~ in the palace
+Fais une descente au donjon|Descend into the dungeon
+Livre un siège|Fight a siege
+Le palais est achevé|The palace is complete
+Le palais se relève|The palace rises again
+# meuble(s) sur #|# furnishing(s) of #
+Tout est posé|Everything is in place
+# siège(s) gagné(s)|# siege(s) won
+# étoiles de duel|# duel stars
+étage # de la Tour|Tower floor #
+# ombre a un cadeau pour toi|# shadow has a gift for you
+# ombres ont un cadeau pour toi|# shadows have a gift for you
+Touche une ombre, elle te répondra|Touch a shadow, it will answer
+Toute ta troupe est au combat|Your whole troop is fighting
+Aucune ombre ici pour l’instant|No shadow here yet
+Glisse pour visiter. Celles au repos gagnent un peu d’XP.|Swipe to look around. Resting shadows earn a little XP.
+Encore # meuble(s) pour devenir « @ »|# more furnishing(s) to become “@”
+Ton palais est achevé|Your palace is complete
+Posé|Placed
+À toi|Yours
+Gagné !|Won!
+Décorer|Decorate
+Terminé|Done
+Touche un style pour changer quand tu veux|Tap a style to change anytime
+Cristal : @, puis c’est gratuit|Crystal: @, then it’s free
+
+Portail # : @|Gate #: @
+Portail #|Gate #
+@ #/#|@ #/#
+@ : @|@: @
+@ + @|@ + @
+@, @|@, @
+@ niv. #|@ lv. #
+@ +# %|@ +# %
+@ −# %|@ −# %
+@ +#|@ +#
+@ ×#|@ ×#
+@ #|@ #
+@ II|@ II
+@ III|@ III
+@ IV|@ IV
++# @|+# @
+# @|# @
+@ !|@!
+@ ?|@?`;
+
+const NOMBRE = '[\\d.,/]+(?:[a-zA-Z]{1,2}(?![a-zà-ÿ]))?';
+const exact = new Map();
+const motifs = [];
+for (const l of TABLE.split('\n')) {
+  const [fr, en] = l.split('|');
+  if (!en) continue;
+  if (!/[#@]/.test(fr)) { if (!exact.has(fr.toLowerCase())) exact.set(fr.toLowerCase(), en); continue; }
+  const jetons = fr.match(/[#@]/g);
+  const source = fr.replace(/\(s\)/g, '\u0001').replace(/[.*+?^${}()[\]\\]/g, '\\$&').replace(/\u0001/g, 's?').replace(/#/g, `(${NOMBRE})`).replace(/@/g, '(.+?)').replace(/ +/g, '\\s+');
+  motifs.push([new RegExp(`^${source}$`, 'i'), en, jetons]);
+}
+
+const lettres = /[A-Za-zÀ-ÿŒœ]{2}/;
+const chiffres = (s) => s.replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)Md\b/g, '$1B').replace(/(\d)[ \u00a0]%/g, '$1%').replace(/%\s+%/g, '%');
+/** Rend au texte anglais la casse du texte français. */
+function casse(fr, en) {
+  const l = fr.match(/[A-Za-zÀ-ÿŒœ]/g);
+  if (!l) return en;
+  if (l.length > 2 && fr === fr.toUpperCase()) return en.toUpperCase();
+  if (l[0] !== l[0].toLowerCase()) return /^[a-zà-ÿœ]/i.test(fr) ? en.replace(/^[a-z]/, (c) => c.toUpperCase()) : en;
+  return exact.get(fr.toLowerCase()) === en ? en.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : en;
+}
+/** Traduit, ou rend null si rien ne correspond. */
+function cherche(s, prof = 0) {
+  if (!lettres.test(s) || /^[\d.,+−×/ ]+[a-zA-Z]{1,2}$/.test(s)) return s;
+  const e = exact.get(s.toLowerCase());
+  if (e) return casse(s, e);
+  if (prof > 4) return null;
+  if (/\s·\s|\s{3}/.test(s)) { // d'abord la phrase entière, puis chaque morceau
+    const v = motif(s, prof, true);
+    if (v) return v;
+    let ok = true;
+    const r = s.split(/(\s+·\s+|\s{3,})/).map((m) => { const x = cherche(m, prof + 1); if (x === null) ok = false; return x ?? m; }).join('');
+    return ok ? r : prof ? null : (manque(s), r);
+  }
+  return motif(s, prof, false);
+}
+function motif(s, prof, entier) {
+  for (const [re, en, jetons] of motifs) {
+    if (entier && !re.source.includes('·')) continue;
+    const m = re.exec(s);
+    if (!m) continue;
+    let premier = null;
+    const parts = { '#': [], '@': [] };
+    let ok = true;
+    jetons.forEach((j, i) => {
+      const v = m[i + 1];
+      if (j === '#') { premier ??= v; parts['#'].push(v); } else { const x = cherche(v, prof + 1); if (x === null) ok = false; parts['@'].push(x ?? v); }
+    });
+    if (!ok) continue;
+    const un = premier === '1';
+    return casse(s, en.replace(/\(s\)|~/g, un ? '' : 's').replace(/[#@]/g, (j) => parts[j].shift()));
+  }
+  return null;
+}
+
+const FAIT = '\u2060';
+let actif = false;
+const deja = new Map();
+/** Textes restés en français : lus par les tests. */
+export const oublis = new Set();
+const manque = (s) => { if (oublis.size < 500) oublis.add(s); };
+export const anglais = (v) => { actif = v; if (globalThis.document) document.documentElement.lang = v ? 'en' : 'fr'; };
+export const enAnglais = () => actif;
+export function tr(s) {
+  if (!actif || typeof s !== 'string' || !s) return s;
+  if (s.includes(FAIT)) return s.replaceAll(FAIT, '');
+  let r = deja.get(s);
+  if (r !== undefined) return r;
+  r = s.includes('\n') ? s.split('\n').map(tr).join('\n') : cherche(s.replace(/\u00a0/g, ' '));
+  if (r === null) { manque(s); r = s; }
+  r = chiffres(r);
+  if (deja.size > 3000) deja.clear();
+  deja.set(s, r);
+  return r;
+}
+/** Mots d'un texte à couper en lignes : déjà traduits, et marqués pour ne pas l'être deux fois. */
+export const mots = (s) => { const l = tr(s).replace(/ (?=[%!?:×])/g, '\u00a0').split(' '); return actif ? l.map((m) => FAIT + m) : l; };
+/** Tout ce qui s'écrit sur ce canvas passe par la traduction. */
+export function traduis(c) {
+  for (const k of ['fillText', 'strokeText']) { const f = c[k].bind(c); c[k] = (s, x, y, l) => (l === undefined ? f(tr(s), x, y) : f(tr(s), x, y, l)); }
+  const m = c.measureText.bind(c);
+  c.measureText = (s) => m(tr(s));
+}

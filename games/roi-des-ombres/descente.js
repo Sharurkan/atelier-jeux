@@ -1,4 +1,5 @@
 // Le donjon à étapes, à l'écran : cartes de pouvoirs, portes, panneau de combat, écran d'entrée et de fin.
+import { mots, enAnglais } from './anglais.js';
 import { fx2d, juice, sfx, tone, clamp } from '@kit/index.js';
 import { ESP, MONDES } from './donnees.js';
 import { DONJON, FAMILLES, RARES, POUVOIR, PORTES } from './donjon.js';
@@ -15,12 +16,12 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
   // Texte sur plusieurs lignes, coupé une seule fois.
   const coupes = new Map();
   function lignes(s, x, y, large, t, coul, pas = t + 4, gras = 600) {
-    const cle = `${s}|${large}|${t}`;
+    const cle = `${enAnglais()}${s}|${large}|${t}`;
     let l = coupes.get(cle);
     if (!l) {
       l = [''];
       txt('', x, y, t, coul, 'center', gras);
-      for (const mot of s.replace(/ (?=[%!?:×])/g, '\u00a0').split(' ')) { const e = l.at(-1) ? `${l.at(-1)} ${mot}` : mot; if (ctx.measureText(e).width > large) l.push(mot); else l[l.length - 1] = e; }
+      for (const mot of mots(s)) { const e = l.at(-1) ? `${l.at(-1)} ${mot}` : mot; if (ctx.measureText(e).width > large) l.push(mot); else l[l.length - 1] = e; }
       coupes.set(cle, l);
     }
     for (let i = 0; i < l.length; i++) txt(l[i], x, y + i * pas, t, coul, 'center', gras);
