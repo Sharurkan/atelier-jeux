@@ -279,6 +279,10 @@ et son bonus grandit|and its bonus grows
 Ombre → Élite|Shadow → Elite
 Élite → Général|Elite → General
 
+Tes ombres te ramènent|Your shadows carry you back
+Prendre la meilleure équipe|Use the best team
+Une équipe plus forte t’attend|A stronger team is waiting
+
 DUEL|DUEL
 Parfait !|Perfect!
 Paré !|Parried!

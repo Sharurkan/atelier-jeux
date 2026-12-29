@@ -718,9 +718,10 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       emet('equipe', i);
     },
     /** Sort les ombres les plus utiles ici : les dégâts d'abord, mais sans oublier la vie. Rend { pareil, gain de dégâts }. */
-    meilleure() {
+    /** essai : dit seulement ce qu'on y gagnerait, sans toucher à l'équipe. */
+    meilleure(essai = false) {
       const libres = Object.keys(S.ombres).filter((id) => ESP[id]?.don && !M.enMission(id));
-      if (!libres.length) { emet('refus'); return null; }
+      if (!libres.length) { if (!essai) emet('refus'); return null; }
       const avant = S.equipe;
       const degats = (ids) => { S.equipe = ids; return M.dpsHeros() + ids.reduce((s, id, i) => s + M.dpsOmbre(id) + (i === 0 && tal('jumelle') ? M.degatOmbre(id) * ESP[id].vit : 0), 0); };
       const total = (ids) => degats(ids) * M.vieMax() ** 0.4;
@@ -746,6 +747,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       v = total(choix);
       if (v <= base * 1.0001 && avant.length >= n) { S.equipe = avant; return { pareil: true, gain: 0 }; }
       const gain = degats(choix) / degats(avant) - 1;
+      if (essai) { S.equipe = avant; return { pareil: false, gain: v / base - 1 }; }
       S.equipe = choix;
       R.vie = Math.min(R.vie, M.vieMax());
       if (R.piege && R.piege.cible >= 0) R.piege = null;

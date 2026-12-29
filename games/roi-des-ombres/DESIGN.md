@@ -222,3 +222,10 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Temps avant achat (`attente`) : or par seconde lissé sur 20 s de combat, affiché à la place de « Améliorer » quand l'or manque.
 - « Nouveau » (`S.neufs`) : arme, tenue ou ombre jamais touchée. Point jaune sur l'onglet.
 - Tests : `?montre=evolution&id=croc&forme=1`, `?montre=neuf`.
+
+## Mieux disponible, barres de gardien, rideau d'ombre (29/12/2026)
+
+- `majMieux` : pointe verte sur l'onglet quand une arme (+2 %), une tenue (+2 % de puissance) ou une équipe (+5 %) plus forte est déjà à toi. L'équipe se cherche avec `A.meilleure(true)`, au plus toutes les 5 s et seulement si quelque chose a changé. Le bilan de retour la propose aussi.
+- `barres.js` : une barre par gardien (mâchoire, toile, glace, lame, cornes, ailes). Le cadre est une image gardée, seul le remplissage bouge.
+- Rideau (`dessineRideau`, 2,3 s) : remplace la fuite quand au moins une ombre est sortie. Le repli dure toujours 1,8 s, le rideau s'ouvre pendant la marche.
+- Tests : `?montre=boss`, `?montre=tombe`, `.snaps/passe/barres.mjs`.
