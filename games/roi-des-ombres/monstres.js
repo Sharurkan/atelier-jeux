@@ -524,7 +524,7 @@ export function dessineMonstre(c, e, o) {
     derriere(c, e, o.t, forme);
   } else if (e.boss) halo(c, 0, -80, 150, e.oeil, 0.22);
   c.save();
-  if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f' }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
+  if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f', argent: true }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
   else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
   if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o));

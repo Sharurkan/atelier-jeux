@@ -1,5 +1,5 @@
 // Sculpte le palais. node rendre.mjs [noms,séparés | tout] : écrit assets/palais/*.webp. Moteur : ../decors/volume.glsl et peinture.glsl
-import { chromium } from 'playwright'; import sharp from 'sharp'; import { readFileSync, mkdirSync } from 'node:fs'; import { dirname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { MEUBLES, STYLES, SALLE, JAMBES } from './pieces.mjs'; import { vitrail, tapis } from './plats.mjs';
+import { chromium } from 'playwright'; import sharp from 'sharp'; import { readFileSync, mkdirSync } from 'node:fs'; import { dirname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { MEUBLES, STYLES, SALLE } from './pieces.mjs'; import { vitrail, tapis } from './plats.mjs';
 const D = dirname(fileURLToPath(import.meta.url)); const lis = (f) => readFileSync(`${D}/${f}`, 'utf8'); const quoi = (process.argv[2] ?? 'tout').split(','); const SORT = `${D}/../../assets/palais`; mkdirSync(SORT, { recursive: true });
 setTimeout(() => { console.log('délai dépassé'); process.exit(1); }, 110000); const E = 1.5, S = 2; let total = 0;
 const V = lis('../decors/volume.glsl').replace(' return vec2(1e3,1.);}\nvec2 sol', `${lis('meubles.glsl')} return vec2(1e3,1.);}\nvec2 sol`).replace('||m==5.)ch=lu;', '||m==5.)ch=m==5.?lu:0.;'); // seuls les feux, les gemmes et l'eau éclairent
@@ -27,6 +27,6 @@ const sort = async (nom, q) => {
 const veut = (n) => quoi[0] === 'tout' || quoi.includes(n);
 for (const [n, q] of Object.entries(SALLE)) if (veut(n)) await sort(n, q);
 for (const [n, [genre, l, h, t]] of Object.entries(MEUBLES)) if (veut(n)) for (let s = 0; s < 3; s++) await sort(`${n}-${s}`, { larg: l, haut: h, roches: [[[l / 2, 0, 0, 7 + s], [...t, 0], [genre, s, 0, 0]]], coul: STYLES[s] });
-if (veut('jambes')) for (const [i, [Cs, C3, C4, Cl]] of JAMBES.entries()) await sort(`jambes-${i}`, { larg: 1.4, haut: 1.5, roches: [[[0.7, 0, 0, 5], [1, 1.4, 0.5, 0], [31, i, 0, 0]]], coul: { Cs, C3, C4, Cb: C3, Cl, Ck: i === 7 || i === 6 ? '#c89a4c' : '#a89cc4', Cn: '#0c0816' }, opt: { facettes: 0.02 } });
+// Les jambes assises du héros sont faites par outils/heros/assis.mjs
 for (const [n, f, w, h] of [['vitrail', vitrail, 230, 330], ['tapis', tapis, 620, 190]]) if (veut(n)) for (let s = 0; s < 3; s++) await ecris(`${n}-${s}`, Buffer.from(f(s)), w * E, h * E);
 console.log((total / 1e6).toFixed(2), 'Mo'); process.exit(0);

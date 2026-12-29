@@ -1,0 +1,7 @@
+# Descriptions données à Qwen-Image-Fast (format 2:3, 8 étapes)
+
+Une par tenue. L'assurance grandit d'une tenue à l'autre : la posture compte autant que les habits.
+
+**0 Sans-grade** (à générer) : Premium Korean manhwa webtoon illustration, modern dark fantasy style, full body character design of an original young adult man, the weakest rookie hunter, skinny and frail, narrow hunched shoulders, head lowered, worried frightened eyes looking to the left, nervous sweat drop, small white bandage plaster on his cheek, flat messy black hair falling over his forehead. He wears an oversized faded grey hoodie much too big for him with long loose sleeves, baggy worn blue jeans, old dirty sneakers. Timid defensive stance, knees slightly bent inward, body in three-quarter view turned to the left, both hands held together away from the chest gripping one small rusty chipped knife, the short blade pointing to the left, fully visible against the background. Soft cold light, deep shadows, painterly cel shading, crisp fine line art, highly detailed fabric folds. Whole body visible from head to feet with wide margins, isolated on a plain flat solid light green background, no glow, no ground, no shadow, no text, no border
+
+**2 Lame de brume** (faite, sources/2.webp) : même style ; handsome sharp face, narrow piercing dark grey eyes, cold determined look, worn charcoal grey hoodie over a black t-shirt, dark torn jeans, bandaged knuckles, confident relaxed stance, old short sword pointing down toward the lower left, other hand in his pocket.

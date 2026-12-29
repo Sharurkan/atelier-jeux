@@ -39,10 +39,9 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - `node games/roi-des-ombres/outils/equilibre.mjs 3` : simulation du rythme ; `6 25,30,35` ajoute des Éveils à ces portails.
 
 ## Assets externes
-Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 dérivées du roi par `outils/tenues.mjs`, provisoires.
+Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 : `outils/heros/` (`LISEZMOI.md`). La progression reste sombre et monte vers le roi, l'assurance aussi : le Sans-grade a l'air faible.
 
 ## Reste à faire
-- Vraies illustrations : tenues, 5 gardiens, petits monstres, décors.
 - Idées en attente : pouvoirs d'armes, quêtes du jour.
 
 ## Avancement
@@ -97,7 +96,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Étapes : 0, 3, 6, 12 meubles (Ruine, Vieille salle, Grand hall, Palais). Tout posé : +3 éclats, une fois.
 - Un cadeau par ombre au repos et par jour (or, parfois une essence). XP au repos : 15 % de celle de l'équipe. Rien ne se perd, l'Éveil garde tout.
 - Bannières des 6 sièges et médailles des 6 gardiens (points = rang de duel).
-- Images : `outils/palais/` (`node rendre.mjs tout|nom,nom`, `planche.mjs`). Jambes assises sculptées par tenue.
+- Images : `outils/palais/` (`node rendre.mjs tout|nom,nom`, `planche.mjs`). Jambes assises : `outils/heros/assis.mjs`.
 - Test : `?test&portail=31&niv=36&palais=7&style=0..3&cam=600&decore=1&trophees=1`.
 
 ## La météo
