@@ -89,11 +89,13 @@ export function derriere(c, e, t, forme) {
 }
 
 /** Devant le corps : veines lumineuses, couronne. */
-export function devant(c, e, t, forme, attaque, calme) {
+export function devant(c, e, t, forme, attaque, calme, film) {
   if (!forme) return;
   const r = rep(e);
   const F = FORMES_OMBRE[forme];
-  const [vx, vy, vr] = r.v;
+  const vx = r.v[0] + (film ? film[2][0] : 0);
+  const vy = r.v[1] + (film ? film[2][1] : 0);
+  const vr = r.v[2];
   const a = c.globalAlpha;
   c.globalAlpha = a * (calme ? 0.35 : 1) * (0.65 + 0.3 * Math.sin(t * 3.2));
   for (let i = 0; i < 3; i++) {
@@ -105,8 +107,7 @@ export function devant(c, e, t, forme, attaque, calme) {
   if (forme % 3 < 2) return;
   const [x, y, l, inc] = (attaque && r.tA) || r.t;
   c.save();
-  c.translate(x, -y);
-  c.rotate(inc);
+  if (film) { c.translate(film[1][0], -film[1][1]); c.rotate(0.08 + film[1][2]); } else { c.translate(x, -y); c.rotate(inc); }
   const h = l * 1.25;
   dur(c, [-l, 4, -l * 1.15, -h * 0.75, -l * 0.55, -h * 0.35, 0, -h * 1.15, l * 0.55, -h * 0.35, l * 1.15, -h * 0.75, l, 4]);
   c.fillStyle = '#ffe14a'; c.fill();

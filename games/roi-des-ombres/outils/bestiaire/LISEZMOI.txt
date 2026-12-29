@@ -10,5 +10,6 @@ Ici :
 Refaire un monstre :
   node ../sculpteur.mjs <dossier> <id,id> <dossier temporaire> 4      (Gobelin : node pantin.mjs gobelin <dossier temporaire>)
   node exporter.mjs <dossier temporaire> <id>                         écrit assets/monstres et fiches.js
+  node film.mjs <dossier temporaire> <id>                             écrit assets/monstres/films et la ligne « film », pour ceux qui bougent (loups : ../loup/poses.mjs, Gobelin : poses-gobelin.mjs)
 Sa taille en combat se règle dans ../../tailles.js.
 Les décors ont leur propre atelier : ../decors/ (mondes.mjs = composition, rendre.mjs = rendu).

@@ -1,7 +1,8 @@
 #version 300 es
 precision highp float;precision highp int;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2; // normale et profondeur ; matière, lumière, creux ; trait, reflet, oeil
-uniform vec2 R;uniform vec4 vue;uniform float pose,jaw,givre,croc;
+uniform vec2 R;uniform vec4 vue;uniform float jaw,givre,croc;
+uniform float rc,rt,rq,rb;uniform vec2 dep,pA1,pA2,pA3,pAF,pB1,pB2,pB3,pBF,pD1,pD2,pD3,pDF,pG1,pG2,pG3,pGF; // pose (poses.mjs) : corps, tête, queue, dos rond ou creux, déplacement ; pattes avant A (devant) et B (au fond), arrière D et G : deux articulations, le pied, la direction des doigts
 #define sat(x) clamp(x,0.,1.)
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -14,14 +15,13 @@ float gonfle(float d,float z,float T,float w){float i=1.-clamp(-d/w,0.,1.);float
 //CONTOURS
 // articulations : le corps bascule autour de la hanche, la tête autour de la nuque
 const vec2 H=vec2(510,215),N=vec2(186,150),PV=vec2(114,172);
-vec2 enCorps(vec2 p){return H+rot(-(ROTC)*pose)*(p-H);}
-vec2 enTete(vec2 p){return N+rot(-mix(ROTT0,ROTT1,pose))*(p-N);}
+vec2 enCorps(vec2 p){p=H+rot(-rc)*(p-H);p.y+=rb*smoothstep(290.,395.,p.x)*(1.-smoothstep(405.,520.,p.x));return p;}
+vec2 enTete(vec2 p){return N+rot(-rt)*(p-N);}
 vec2 enMach(vec2 p){return PV+rot(jaw)*(p-PV);}vec2 deMach(vec2 p){return PV+rot(-jaw)*(p-PV);}
-vec3 M(vec3 a,vec3 b){return mix(a,b,pose);}
 // matière + 20 × partie. parties : 1 corps 2 membres 3 crinière 4 tête 5 queue 6 membres du fond 7 joue
 vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
 // patte : talon, trois doigts bombés et leurs griffes. f = direction des doigts
-float patte(vec3 q,vec3 a,float r,vec2 f,inout float g){vec3 F=vec3(f,0.);float x=ell(q-a-F*r*.35,vec3(r*1.35,r*.9,r*.95)),d=1e3;
+float patte(vec3 q,vec3 a,float r,vec2 f,inout float g){vec2 w=q.xy-a.xy;f=normalize(f);{vec2 f0=vec2(-.994,.109);float co=dot(f0,f),si=f0.x*f.y-f0.y*f.x;q.xy=a.xy+vec2(co*w.x+si*w.y,co*w.y-si*w.x);f=f0;}vec3 F=vec3(f,0.);float x=ell(q-a-F*r*.35,vec3(r*1.35,r*.9,r*.95)),d=1e3;
  for(int i=0;i<3;i++){float k=float(i);vec3 b=a+F*r*(1.95-.72*k)+vec3(0,r*(.3+.05*k),r*(-.5+.62*k));d=min(d,smin(ell(q-b,vec3(r*.6,r*.52,r*.46)),cone(q,b,a+vec3(-r*.1*k,-r*.2,r*(-.3+.4*k)),r*.42,r*.5),3.));g=min(g,cone(q,b+F*r*.4+vec3(0,r*.02,r*.12),b+F*r*.98+vec3(0,r*.5,r*.12),r*.21,.4));}
  return max(smin(x,d,1.),q.y-a.y-r*.86);}
 vec2 tete(vec3 q){vec2 p=q.xy,m=enMach(p);float z=q.z;
@@ -37,7 +37,7 @@ vec2 tete(vec3 q){vec2 p=q.xy,m=enMach(p);float z=q.z;
  t=dent(m,vec2(72,225),vec2(83,221),vec2(72,199));t=min(t,dent(m,vec2(85,219),vec2(90,212),vec2(82,207)));t=min(t,dent(m,vec2(91,211),vec2(96,204),vec2(88,200)));t=min(t,dent(m,vec2(97,203),vec2(101,196),vec2(94,193)));t=min(t,dent(m,vec2(102,195),vec2(106,188),vec2(99,186)));
  return U(r,vec2(gonfle(t,z-26.,3.,2.),83.));}
 // l'avant-bras, de l'attaque vers le repos : l'armure le suit
-vec2 enBras(vec2 p){vec2 a0=vec2(336,262),b0=vec2(270,336),a=mix(a0,vec2(268,252),pose),b=mix(b0,vec2(184,300),pose),u=b0-a0,v=b-a;return a0+rot(atan(v.y,v.x)-atan(u.y,u.x))*(p-a);}
+vec2 enBras(vec2 p){vec2 a0=vec2(336,262),b0=vec2(270,336),a=pA1,b=pA2,u=b0-a0,v=b-a;return a0+rot(atan(v.y,v.x)-atan(u.y,u.x))*(p-a);}
 float pic(vec3 q,vec2 a,vec2 b,vec2 t){float r=length(a-b)*.5;return cone(q,vec3((a+b)*.5,74.),vec3(t,84.),r,.5);}
 vec2 armure(vec3 c){vec2 r=vec2(1e3,0.);vec2 p=c.xy,f=enBras(p);float z=c.z;
  r=U(r,vec2(gonfle(PLASTRON(p),z,69.,40.),169.));r=U(r,vec2(gonfle(SANGLE(p),z,63.,40.),170.));r=U(r,vec2(gonfle(SANGLE2(p),z,62.,9.),170.));
@@ -56,28 +56,28 @@ float glace(vec3 c,vec3 h,vec3 u){float d=1e3;
  vec3 g=vec3(h.xy,abs(h.z)),a=vec3(170,100,44),m=vec3(196,2,88),b=vec3(300,-2,84),v=a;for(int i=1;i<=6;i++){float t=float(i)/6.;vec3 w=mix(mix(a,m,t),mix(m,b,t),t);d=min(d,cone(g,v,w,mix(15.,.6,t-.1667),mix(15.,.6,t)));v=w;}
  d=min(d,crist(u,vec3(606,232,6),vec3(634,304,8),11.));d=min(d,crist(u,vec3(642,236,0),vec3(700,300,0),14.));d=min(d,crist(u,vec3(664,214,0),vec3(734,238,4),12.));d=min(d,crist(u,vec3(670,178,0),vec3(730,160,0),11.));d=min(d,crist(u,vec3(656,156,0),vec3(676,96,0),9.));
  return d;}
-vec2 map(vec3 p){
+vec2 map(vec3 p){p.xy-=dep;
  vec3 c=vec3(enCorps(p.xy),p.z),h=vec3(enTete(c.xy),p.z);vec2 r=vec2(1e3,0.);float g=1e3,x;
  // tronc : contour relevé, puis cage, épaule et cuisse en volume
  float d=gonfle(CORPS(c.xy),c.z,58.,62.);d=smin(d,ell(c-vec3(282,196,0),vec3(66,84,60)),16.);
  float cr=gonfle(CRIN(c.xy),c.z,66.,46.),dos=gonfle(DOS(c.xy),c.z,26.,22.);
  // devant, côté spectateur
- vec3 e0=vec3(286,196,44),e1=M(vec3(336,262,56),vec3(268,252,58)),e2=M(vec3(270,336,58),vec3(184,300,60)),e3=M(vec3(246,364,58),vec3(150,312,60));
+ vec3 e0=vec3(286,196,44),e1=vec3(pA1,57.),e2=vec3(pA2,59.),e3=vec3(pA3,59.);
  float ep=smin(ell(c-vec3(292,200,38),vec3(44,62,32)),cone(c,e0,e1,34.,25.),14.);ep=smin(ep,cone(c,e1,e2,22.,15.5),10.);ep=smin(ep,ell(c-mix(e1,e2,.22),vec3(24,24,20)),10.);
- float pa=patte(c,e3,18.,normalize(mix(vec2(-1,.12),vec2(-1,.1),pose)),g);pa=smin(pa,cone(c,e2,e3,15.,16.),7.);ep=smin(ep,pa,8.);
+ float pa=patte(c,e3,18.,pAF,g);pa=smin(pa,cone(c,e2,e3,15.,16.),7.);ep=smin(ep,pa,8.);
  // derrière, côté spectateur : la cuisse suit le corps, le bas reste au sol
- vec3 f0=vec3(506,206,36),f1=M(vec3(520,276,46),vec3(540,282,46)),f2=M(vec3(584,290,46),vec3(612,300,46)),f3=M(vec3(596,352,48),vec3(640,356,48));
- float cu=smin(ell(p-vec3(508,212,34),vec3(52,62,34)),cone(p,f0,f1,46.,27.),16.);cu=smin(cu,cone(p,f1,f2,24.,13.),12.);cu=smin(cu,cone(p,f2,f3,13.,12.),6.);cu=smin(cu,patte(p,f3+vec3(-3,8,0),15.5,normalize(vec2(-1,.1)),g),7.);
+ vec3 f0=vec3(506,206,36),f1=vec3(pD1,46.),f2=vec3(pD2,46.),f3=vec3(pD3,48.);
+ float cu=smin(ell(p-vec3(508,212,34),vec3(52,62,34)),cone(p,f0,f1,46.,27.),16.);cu=smin(cu,cone(p,f1,f2,24.,13.),12.);cu=smin(cu,cone(p,f2,f3,13.,12.),6.);cu=smin(cu,patte(p,f3+vec3(-3,8,0),15.5,pDF,g),7.);
  r=vec2(smin(d,min(ep,cu),7.),21.);if(min(ep,cu)<d)r.y=41.;
  r=U(r,vec2(dos,27.));
  // au fond
- vec3 k1=M(vec3(238,280,-46),vec3(206,238,-46)),k2=M(vec3(166,326,-48),vec3(128,268,-48)),k3=M(vec3(120,346,-48),vec3(94,272,-48));float gf=1e3;
- x=cone(c,vec3(246,216,-34),k1,34.,20.);x=smin(x,cone(c,k1,k2,20.,13.),9.);x=smin(x,cone(c,k2,k3,13.,13.),6.);x=smin(x,patte(c,k3,15.5,normalize(vec2(-1,.12)),gf),7.);
- vec3 j1=M(vec3(424,272,-42),vec3(470,284,-42)),j2=M(vec3(466,304,-44),vec3(534,322,-44)),j3=M(vec3(436,352,-46),vec3(548,366,-46));
- float y=cone(p,vec3(476,214,-32),j1,42.,23.);y=smin(y,cone(p,j1,j2,21.,12.),9.);y=smin(y,cone(p,j2,j3,12.,11.5),6.);y=smin(y,patte(p,j3,14.5,normalize(vec2(-1,.1)),gf),7.);
+ vec3 k1=vec3(pB1,-46.),k2=vec3(pB2,-48.),k3=vec3(pB3,-48.);float gf=1e3;
+ x=cone(c,vec3(246,216,-34),k1,34.,20.);x=smin(x,cone(c,k1,k2,20.,13.),9.);x=smin(x,cone(c,k2,k3,13.,13.),6.);x=smin(x,patte(c,k3,15.5,pBF,gf),7.);
+ vec3 j1=vec3(pG1,-42.),j2=vec3(pG2,-44.),j3=vec3(pG3,-46.);
+ float y=cone(p,vec3(476,214,-32),j1,42.,23.);y=smin(y,cone(p,j1,j2,21.,12.),9.);y=smin(y,cone(p,j2,j3,12.,11.5),6.);y=smin(y,patte(p,j3,14.5,pGF,gf),7.);
  r=U(r,vec2(min(x,y),127.));g=min(g,gf);
  // queue, crinière, tête
- vec2 u=vec2(545,190)+rot(-.16*pose)*(p.xy-vec2(545,190));r=U(r,vec2(gonfle(QUEUE(u),p.z,26.,24.),101.));
+ vec2 u=vec2(545,190)+rot(-rq)*(p.xy-vec2(545,190));r=U(r,vec2(gonfle(QUEUE(u),p.z,26.,24.),101.));
  vec2 t=tete(h);
  if(t.y==87.&&t.x<cr+14.){float s=smin(t.x,cr,12.);if(cr<t.x)t.y=67.;t.x=s;r=U(r,t);}else{r=U(r,vec2(cr,67.));r=U(r,t);}
  // lames de fer du dos
@@ -92,7 +92,7 @@ void main(){vec2 q=vec2(vue.x+gl_FragCoord.x/R.x*vue.z,vue.y+(1.-gl_FragCoord.y/
  o0=vec4(0,0,0,99.);o1=vec4(0);o2=vec4(0);if(!ok)return;
  vec3 p=vec3(q,130.)+rd*t;float pt=floor(h.y/20.),m=h.y-20.*pt;vec3 n=norm(p,pt==1.||pt==2.?2.:1.);
  vec3 l=normalize(vec3(-.5,-.85,.62));float key=dot(n,l),sh=key>0.?ombre(p+n*1.2,l):0.,A=ao(p,n),li=0.;vec2 ey=vec2(0);
- vec2 c=enCorps(p.xy),e=enTete(c);
+ p.xy-=dep;vec2 c=enCorps(p.xy),e=enTete(c);
  if(pt==3.&&p.z>0.&&min(C_JOUE(e),C_OREILLE(e))<0.)pt=4.;
  if(m==2.)m=croc>.5?7.:8.;
  if(pt==4.){bool ma=C_MACH(enMach(e))<1.&&e.y>168.;
@@ -103,9 +103,9 @@ void main(){vec2 q=vec2(vue.x+gl_FragCoord.x/R.x*vue.z,vue.y+(1.-gl_FragCoord.y/
  if(pt==3.&&TR_crin(c)<0.)li=1.;
  if(pt==1.){if(m==1.&&VENTRE(c)<0.)m=8.;if(m==1.&&TR_corps(c)<0.)li=1.;}
  if(pt==2.&&TR_cuisse(p.xy)<0.&&p.x>450.)li=1.;
- if(pt==5.){vec2 u=vec2(545,190)+rot(-.16*pose)*(p.xy-vec2(545,190));if(FRANGE(u)<0.)m=8.;if(TR_queue(u)<0.)li=1.;}
+ if(pt==5.){vec2 u=vec2(545,190)+rot(-rq)*(p.xy-vec2(545,190));if(FRANGE(u)<0.)m=8.;if(TR_queue(u)<0.)li=1.;}
  if(pt==10.)key/=.84;if(pt==6.){key*=1.;sh=1.;A=max(A,.8);}key*=.84;
- if(pt==2.){vec3 a=M(vec3(246,364,58),vec3(150,312,60)),b=M(vec3(596,352,48),vec3(640,356,48))+vec3(-3,8,0);float e4=min(length(c-a.xy-vec2(4,0)),length(p.xy-b.xy));if(e4<37.+3.*sin(p.x*.55+p.y*.3))m=8.;}
+ if(pt==2.){vec3 a=vec3(pA3,58.),b=vec3(pD3,48.)+vec3(-3,8,0);float e4=min(length(c-a.xy-vec2(4,0)),length(p.xy-b.xy));if(e4<37.+3.*sin(p.x*.55+p.y*.3))m=8.;}
  if(croc>.5){
   if(pt==8.){if(TR_joint(c)<0.)li=1.;if(TR_fente(c)<.5)li=1.;if(m==9.&&TR_braise(c)<1.)m=5.;for(int i=0;i<NR1;i++)if(length(c-RV1[i])<3.)m=8.;}
   if(pt==9.){vec2 f=enBras(c);for(int i=0;i<NR2;i++)if(length(f-RV2[i])<3.)m=8.;}

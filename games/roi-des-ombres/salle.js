@@ -6,7 +6,7 @@ import { SIEGE } from './siege.js';
 import { melange } from './decor.js';
 import { halo, ligne, dur, flammes, TAU } from './trait.js';
 import { typeDe, mouvement, ombreSol, effet, dissipe } from './combat.js';
-import { taille, echelleVraie, largeur, gueule, visage, assise, milieu } from './boss.js';
+import { enFilm, taille, echelleVraie, largeur, gueule, visage, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
 
@@ -114,7 +114,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     const e = ESP[id];
     const type = typeDe(e);
     const u = B.reac[id] === undefined ? null : B.reac[id] * 2 - 1;
-    const v = mouvement(type, u);
+    const v = mouvement(type, u, enFilm(id));
     const k = kO(id, VIE[id][1]);
     const dort = h === 'dort' && u === null;
     const souffle = Math.sin(B.t * (dort ? 1.3 : 2.1) + x) * (dort ? 0.025 : 0.012);
@@ -131,7 +131,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     ctx.scale(-k * r * v.sx, k * v.sy * ((dort ? 0.94 : 1) + souffle));
     ctx.rotate(-v.rot);
     ctx.translate(-milieu(id), 0);
-    o.t = B.t + x; o.pose = u === null ? undefined : v.pose; o.forme = f; o.echelle = 1 / (e.boss ? 1.5 : 1);
+    o.t = B.t + x; o.pose = u === null ? undefined : v.pose; o.u = u; o.forme = f; o.echelle = 1 / (e.boss ? 1.5 : 1);
     dessineMonstre(ctx, e, o);
     ctx.restore();
     if (u !== null && (type === 'feu' || type === 'souffle')) { const [tx, ty] = gueule(id); effet(ctx, type, u, sx - (tx - milieu(id)) * k * r, y - ty * k, sx + r * 170, y - haut(id) * 0.9, AURA[f], B.t, 0.5 + taille(id) * 0.2); }

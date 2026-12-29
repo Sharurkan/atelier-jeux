@@ -46,6 +46,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Le corps est articulé (`articule.js`) : l'illustration est tirée par des os (bassin, buste, tête, jambes, épaule, coude). Trois coups (`GESTES`) et une course, calculés une fois en images puis réutilisés. Ne jamais incliner l'image entière : ça fait « bout de carton ».
 - Il est droitier sur les 8 tenues. Prise (`PRISE`, `articule.js`) : à deux mains pour les tenues 0 et 1 (il débute) et 6 et 7 (lames énormes), une main pour 2, 3 et 5, une dague par main pour 4 : la gauche frappe juste après la droite. Aucun coup ne descend racler le sol.
 - Bras gauche : le coude ne plie que dans un sens (celui de l'anatomie), jamais choisi selon la position de la main. Petite lame à deux mains : les mains restent loin devant le buste, sinon le bras gauche disparaît et on croit qu'il n'en a qu'une.
+- **Monstres vivants** : les trois loups et le Gobelin bougent pour de vrai (25 images : 10 de repos, 8 de galop, 7 d'attaque), en ennemi comme en ombre ; couronne et cape suivent son corps. Une planche par monstre dans `assets/monstres/films/`, chargée quand il entre en scène. Le moment du coup ne change pas (`COUPE` dans `boss.js`). Les autres monstres gardent leurs deux poses en attendant leur tour.
 - Le coup : `poseCoup` pour le corps, `elan` (`roi.js`) pour l'avancée, impact à k = 0,38 (calé sur `logique.js`). Au critique, la pose tient 0,07 s à l'image seulement, les règles ne s'arrêtent pas pour ça.
 
 ## Reste à faire

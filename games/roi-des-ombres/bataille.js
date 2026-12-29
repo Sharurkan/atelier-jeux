@@ -5,7 +5,7 @@ import { SIEGE } from './siege.js';
 import { SOL, HAUT, melange, decor, dessineDecor } from './decor.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { PIED, typeDe, deLoin, mouvement, ombreSol, effet, dissipe, solY, solK } from './combat.js';
-import { taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
+import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi, elan } from './roi.js';
 
@@ -154,7 +154,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     if (b.app <= 0) return;
     const e = ESP[s.id];
     const type = typeDe(e);
-    const v = mouvement(type, b.u);
+    const v = mouvement(type, b.u, enFilm(s.id));
     const but = B.elan > 0 || !s.cible || s.cible < 0 ? q.ennemis[i % 6] : q.ennemis[s.cible];
     const vole = s.pris && q.piege?.k === 'vol';
     const contact = vole ? HEROS_X - 80 : but.x - 40 - Math.min(150, largeur(s.id) * b.k * 0.34);
@@ -174,7 +174,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     ctx.scale(-k * v.sx, k * v.sy * (0.3 + 0.7 * b.app));
     ctx.rotate(-v.rot);
     ctx.translate(-milieu(s.id), 0);
-    o.t = B.t + i * 1.7; o.pose = v.pose; o.ombre = true; o.forme = look(s.id); o.echelle = 1 / (e.boss ? 1.5 : 1); o.flash = 0;
+    o.t = B.t + i * 1.7; o.pose = v.pose; o.u = b.u; o.court = b.app < 1; o.ombre = true; o.forme = look(s.id); o.echelle = 1 / (e.boss ? 1.5 : 1); o.flash = 0;
     dessineMonstre(ctx, e, o);
     ctx.restore();
     if (b.u !== null) {
@@ -195,7 +195,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     if (!e.vivant || e.ne > 0) return;
     const f = ESP[e.id];
     const type = typeDe(f);
-    const v = mouvement(type, b.u);
+    const v = mouvement(type, b.u, enFilm(e.id));
     const x = e.x + b.entree * 420 - v.a * (e.x - HEROS_X - 60) * 0.85;
     const y = solY(e.z);
     const k = kE(e);
@@ -206,7 +206,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     ctx.translate(x, y - v.h);
     ctx.scale(v.sx, v.sy * (1 - b.touche * 0.04));
     ctx.rotate(-v.rot + b.touche * 0.04);
-    o.t = B.t + i; o.pose = v.pose; o.ombre = false; o.forme = 0; o.echelle = k; o.flash = b.touche * 0.8;
+    o.t = B.t + i; o.pose = v.pose; o.u = b.u; o.court = b.entree > 0.04; o.ombre = false; o.forme = 0; o.echelle = k; o.flash = b.touche * 0.8;
     dessineMonstre(ctx, f, o);
     ctx.restore();
     if (b.u !== null) { const [tx, ty] = gueule(e.id); const kk = k * (f.boss ? 1.5 : 1); effet(ctx, type, b.u, deLoin(type) && type !== 'seisme' ? x + tx * kk : x, type === 'seisme' ? PIED : y - v.h - ty * kk, HEROS_X - 60, PIED - 110, f.oeil, B.t, e.chef ? 2 : 0.9); }
@@ -221,7 +221,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     ctx.globalAlpha = Math.max(0, 1 - m.t * 1.5);
     ctx.translate(m.x + m.t * 40, PIED);
     ctx.rotate(m.t * 0.5);
-    o.t = B.t; o.pose = 0; o.ombre = false; o.echelle = m.k; o.flash = 0;
+    o.t = B.t; o.pose = 0; o.u = null; o.court = false; o.ombre = false; o.echelle = m.k; o.flash = 0;
     dessineMonstre(ctx, ESP[m.id], o);
     ctx.restore();
     dissipe(ctx, m.x, m.t, 70 * m.k * (m.chef ? 2.4 : 1));

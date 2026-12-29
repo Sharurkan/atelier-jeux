@@ -1,7 +1,7 @@
 // node sculpteur.mjs loup loup,blanc,croc <dossier> [finesse] : premier mot = le dossier de la sculpture (loup, araignee). Sort <id>-0.png (repos), <id>-1.png (attaque) et <id>.json, comme pantin.mjs
 import { chromium } from 'playwright'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import sharp from 'sharp';
 import { lisse } from './bestiaire/lisse.mjs';
-const [,, quoi, ids, dos = 's', E = '4'] = process.argv, ech = +E, D = new URL('.', import.meta.url).pathname; const { BETES, CONTOURS = {}, TRAITS = {}, vue, plus = () => '', remplace, lieu } = await import(`./${quoi}/betes.mjs`); mkdirSync(dos, { recursive: true });
+const [,, quoi, ids, dos = 's', E = '4'] = process.argv, ech = +E, D = new URL('.', import.meta.url).pathname; const { BETES, CONTOURS = {}, TRAITS = {}, vue, plus = () => '', remplace, lieu, os, film } = await import(`./${quoi}/betes.mjs`); mkdirSync(dos, { recursive: true });
 const minuteur = setTimeout(() => { console.log('délai dépassé'); process.exit(1); }, 110000);
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), f = (x) => x.toFixed(2), V = (q) => `vec2(${f(q[0])},${f(q[1])})`;
 const poly = (nom, P) => { const Q = lisse(P), n = Q.length, xs = Q.map((q) => q[0]), ys = Q.map((q) => q[1]), a = [Math.min(...xs), Math.min(...ys)], b = [Math.max(...xs), Math.max(...ys)];
@@ -27,8 +27,10 @@ for (const id of ids.split(',')) {
       g.bindFramebuffer(g.FRAMEBUFFER, null); uni(S, par); T.forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(g.getUniformLocation(S, 'G' + i), i); }); g.drawArrays(g.TRIANGLES, 0, 3); g.finish(); const e = g.getError(); if (e) console.log('gl', e); };
   }, { sc, st: style, W, H: Ha });
   const sur = (q) => [W - (q[0] - vue[0]) * ech, (q[1] - vue[1]) * ech], yeux = [];
-  for (const pose of [0, 1]) { await p.evaluate((q) => window.dessine(q), { ...par, pose, jaw: B.jaw?.[pose] ?? 0 }); await sharp(await p.screenshot({ omitBackground: true })).flop().png().toFile(`${dos}/${id}-${pose}.png`); yeux[pose] = pose && B.yeuxA ? B.yeuxA.map(([x, y, r]) => [...sur([x, y]), r * ech * 2]) : B.yeux.map(([x, y, r]) => [...sur(lieu(B, [x, y], pose, 1)), r * ech * 2]); }
+  for (const pose of [0, 1]) { await p.evaluate((q) => window.dessine(q), { ...par, pose, jaw: B.jaw?.[pose] ?? 0, ...os?.(B, pose) }); await sharp(await p.screenshot({ omitBackground: true })).flop().png().toFile(`${dos}/${id}-${pose}.png`); yeux[pose] = pose && B.yeuxA ? B.yeuxA.map(([x, y, r]) => [...sur([x, y]), r * ech * 2]) : B.yeux.map(([x, y, r]) => [...sur(lieu(B, [x, y], pose, 1)), r * ech * 2]); }
   writeFileSync(`${dos}/${id}.json`, JSON.stringify({ pied: sur(B.pied), yeux, w: W, h: Ha, tete: sur(lieu(B, B.tete, 0, 1)), teteA: sur(lieu(B, B.tete, 1, 1)), torse: sur(B.torse), dos: sur(B.dos), ech }));
+  // le film : toutes les images des mouvements (poses.mjs du dossier), nommées <id>-<mouvement><n>.png, et où sont l'œil et la tête
+  if (film && process.argv[6] !== 'sans') { const J = {}; for (const [nom, poses] of Object.entries(film(B))) { J[nom] = []; for (const [i, q] of poses.entries()) { await p.evaluate((u) => window.dessine(u), { ...par, ...q.uni }); await sharp(await p.screenshot({ omitBackground: true })).flop().png().toFile(`${dos}/${id}-${nom}${i}.png`); J[nom].push({ yeux: B.yeux.map(([x, y, r]) => [...sur(q.tete([x, y])), r * ech * 2]), tete: sur(q.tete(B.tete)), dos: sur(q.corps(B.dos)), tour: q.tour }); } } writeFileSync(`${dos}/${id}-film.json`, JSON.stringify(J)); }
   await p.close();
 }
 clearTimeout(minuteur); process.exit(0);

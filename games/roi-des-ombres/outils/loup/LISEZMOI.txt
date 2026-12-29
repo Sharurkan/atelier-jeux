@@ -4,3 +4,5 @@ Les trois loups (Loup de fer, Loup blanc, Vieux Croc) : une seule sculpture en v
   sculpt.glsl   volumes, pattes articulées, armure, matières
   betes.mjs     couleurs et réglages de chaque loup
 Refaire : dans ce dossier parent (outils) : node sculpteur.mjs loup loup,blanc,croc <dossier>   puis, dans bestiaire : node exporter.mjs <dossier> loup (puis blanc, puis croc)
+  poses.mjs     le squelette (quatre pattes, dos, tête, gueule, queue) et les images de chaque mouvement : repos, course, attaque
+Refaire le film : même commande sculpteur, puis, dans bestiaire : node film.mjs <dossier> loup   (pour les seules images fixes : ajouter « 4 sans » à la commande sculpteur)

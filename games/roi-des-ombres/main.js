@@ -10,7 +10,7 @@ import { dessineArme } from './heros.js';
 import { dessineRoi, roiPret, elan } from './roi.js';
 import { dessineMonstre } from './monstres.js';
 import { FORMES_OMBRE } from './formes.js';
-import { bossPrets, milieu, assise, taille, largeur, echelleVraie, gueule, HEROS } from './boss.js';
+import { bossPrets, enFilm, milieu, assise, taille, largeur, echelleVraie, gueule, HEROS } from './boss.js';
 import { PLACES } from './places.js';
 import { eclaire } from './lumiere.js';
 import { PIED, typeDe, deLoin, solY, solK, mouvement, ombreSol, effet, dissipe } from './combat.js';
@@ -955,7 +955,7 @@ function dessineOmbre(i) {
   const { x, y, k, z } = places[i];
   const type = typeDe(e);
   const u = anim.uo[i];
-  const v = mouvement(type, u);
+  const v = mouvement(type, u, enFilm(e.id));
   const pris = R.piege?.cible === i;
   const dort = R.foudre.i === i && R.phase === 'combat';
   const vole = pris && R.piege.k === 'vol';
@@ -964,7 +964,8 @@ function dessineOmbre(i) {
   const proche = Math.max(0, v.a); // en allant au contact, elle rejoint la ligne de combat
   const py = SOL + y + (PIED - 4 - SOL - y) * proche;
   const kk = k * (1 + (1 / solK(z) - 1) * proche);
-  const pas = R.phase === 'marche' ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * 7 : 0;
+  const court = R.phase === 'marche';
+  const pas = R.phase === 'marche' && !enFilm(e.id) ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * 7 : 0;
   const h = v.h * (e.boss ? 1.25 : 1) + pas;
   ctx.save();
   if (R.phase === 'combat' && absente(i)) ctx.globalAlpha = 0.45;
@@ -976,7 +977,7 @@ function dessineOmbre(i) {
   ctx.scale(-kk * v.sx, kk * v.sy);
   ctx.rotate(-v.rot);
   ctx.translate(-milieu(e.id), 0);
-  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
+  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
   ctx.restore();
   if (u !== null) {
     const [tx, ty] = gueule(e.id);
@@ -1104,7 +1105,7 @@ function scene() {
     ctx.save();
     const f = ESP[e.id];
     const type = typeDe(f);
-    const v = mouvement(type, anim.ue);
+    const v = mouvement(type, anim.ue, enFilm(e.id));
     const chef = e.boss || e.elite;
     const kE = echelle(e) * (e.boss ? 1.5 : 1);
     const recul = anim.recul * (chef ? 15 : 30);
@@ -1116,7 +1117,7 @@ function scene() {
     ctx.scale(v.sx * (1 + anim.touche * 0.04), v.sy * (1 - anim.touche * 0.05));
     ctx.rotate(anim.recul * (chef ? 0.05 : 0.11) - v.rot);
     if (e.corrompu) { halo(ctx, 0, -90, 210, '#ff1f45', 0.75 + 0.15 * Math.sin(anim.t * 4)); flammes(ctx, anim.t, 90, 230, '#ff1f45', 0.6, 9); }
-    dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, flash: anim.touche, echelle: echelle(e) });
+    dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: anim.ue, court: anim.entree > 0.04, flash: anim.touche, echelle: echelle(e) });
     ctx.restore();
     if (anim.ue !== null) {
       const t = gueule(e.id);

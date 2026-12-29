@@ -6,7 +6,8 @@ const D = dirname(fileURLToPath(import.meta.url)) + '/'; const [,, ids, dos = 's
 setTimeout(() => { console.log('délai dépassé'); process.exit(1); }, 110000);
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 // os : { nom: { p: parent, c: [x, y], r: [repos, attaque] en degrés, d: [[dx, dy], [dx, dy]], k: [1, 1] } }
-function place(B, os, pose, P) { let q = [...P]; while (os) { const o = B.os[os]; const a = (o.r?.[pose] ?? 0) * Math.PI / 180, k = o.k?.[pose] ?? 1, [dx, dy] = o.d?.[pose] ?? [0, 0]; const x = (q[0] - o.c[0]) * k, y = (q[1] - o.c[1]) * k; q[0] = o.c[0] + x * Math.cos(a) - y * Math.sin(a) + dx; q[1] = o.c[1] + x * Math.sin(a) + y * Math.cos(a) + dy; os = o.p; } return q; }
+function place(B, os, pose, P) { if (typeof os === 'function') return os(P).reduce((s, [n, k]) => { const q = place(B, n, pose, P); return [s[0] + q[0] * k, s[1] + q[1] * k]; }, [0, 0]); // une peau tendue entre plusieurs os
+  let q = [...P]; while (os) { const o = B.os[os]; const a = (o.r?.[pose] ?? 0) * Math.PI / 180, k = o.k?.[pose] ?? 1, [dx, dy] = o.d?.[pose] ?? [0, 0]; const x = (q[0] - o.c[0]) * k, y = (q[1] - o.c[1]) * k; q[0] = o.c[0] + x * Math.cos(a) - y * Math.sin(a) + dx; q[1] = o.c[1] + x * Math.sin(a) + y * Math.cos(a) + dy; os = o.p; } return q; }
 const f1 = (x) => x.toFixed(2);
 function glsl(B, pose) {
   let G = '', H = 'float H(int i,vec2 p){', id = 0, mats = [], peint = '', traits = '', omb = '';
@@ -69,6 +70,9 @@ await Promise.all(ids.split(',').map(async (id) => {
   for (const pose of [0, 1]) { await p.evaluate((s) => window.dessine(s), glsl(B, pose).s); const o = await p.screenshot({ omitBackground: true }); await sharp(o).flop().png().toFile(`${dos}/${id}-${pose}.png`); yeux[pose] = B.yeux.map(([x, y, r, os]) => [...M(place(B, os, pose, [x, y])), r * ech * 2]); }
   const R = (q, os, pose = 0) => M(place(B, os, pose, q));
   writeFileSync(`${dos}/${id}.json`, JSON.stringify({ pied: M(B.pied), yeux, w: W, h: Ha, tete: R(B.tete, B.osTete), teteA: R(B.tete, B.osTete, 1), torse: M(B.torse), dos: M(B.dos), ech }));
+  // le film (poses-<id>.mjs) : mêmes fichiers que sculpteur.mjs
+  const film = await import(`./poses-${id}.mjs`).then((m) => m.film(B), () => null);
+  if (film) { const J = {}; for (const [nom, poses] of Object.entries(film)) { J[nom] = []; for (const [i, os] of poses.entries()) { const A = { ...B, os }; await p.evaluate((s) => window.dessine(s), glsl(A, 0).s); await sharp(await p.screenshot({ omitBackground: true })).flop().png().toFile(`${dos}/${id}-${nom}${i}.png`); let t = 0; for (let o = B.osTete; o; o = os[o].p) t += os[o].r?.[0] ?? 0; J[nom].push({ yeux: B.yeux.map(([x, y, r, o]) => [...M(place(A, o, 0, [x, y])), r * ech * 2]), tete: M(place(A, B.osTete, 0, B.tete)), dos: M(place(A, 'corps', 0, B.dos)), tour: t * Math.PI / 180 }); } } writeFileSync(`${dos}/${id}-film.json`, JSON.stringify(J)); }
   await p.close();
 }));
 process.exit(0);

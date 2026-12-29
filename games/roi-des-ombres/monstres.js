@@ -1,7 +1,7 @@
 // Les monstres et leurs ombres. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
 // p : [clair, base, ombre, détail]. a : élan de l'attaque 0..1.
 import { dessineRoi } from './roi.js';
-import { enImage, enAttaque, dessineBoss } from './boss.js';
+import { enImage, enAttaque, reperes, dessineBoss } from './boss.js';
 import { FORMES_OMBRE, derriere, devant, fumee } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
 
@@ -509,6 +509,7 @@ export function dessineMonstre(c, e, o) {
   const k = (e.boss ? 1.5 : 1) * (o.echelle ?? 1);
   const forme = o.ombre ? o.forme ?? 0 : 0;
   const F = FORMES_OMBRE[forme];
+  const film = o.ombre && forme ? reperes(e.id, o) : null; // la parure suit le corps
   c.save();
   c.scale(k, k);
   if (o.ombre) {
@@ -521,12 +522,14 @@ export function dessineMonstre(c, e, o) {
       halo(c, 0, -60, 100, F.aura, 0.42);
       flammes(c, o.t, 46, 120, F.aura, 0.4, 5);
     }
+    if (film) { c.save(); c.translate(film[2][0], -film[2][1]); }
     derriere(c, e, o.t, forme);
+    if (film) c.restore();
   } else if (e.boss) halo(c, 0, -80, 150, e.oeil, 0.22);
   c.save();
   if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f', argent: true }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
   else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
-  if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o), o.calme);
+  if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o), o.calme, film);
   c.restore();
 }

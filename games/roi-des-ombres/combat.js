@@ -18,9 +18,10 @@ const borne = (k) => Math.max(0, Math.min(1, k));
 
 const m = { a: 0, h: 0, rot: 0, sx: 1, sy: 1, alpha: 1, pose: 0 };
 /** Renvoie toujours le même objet : a (0 place, 1 au contact), h hauteur, rot penché vers la cible, écrasement, alpha, pose d'attaque. */
-export function mouvement(type, u) {
+export function mouvement(type, u, film) {
   m.a = m.h = m.rot = m.pose = 0;
   m.sx = m.sy = m.alpha = 1;
+  m.u = u;
   if (u === null) return m;
   const p = 1 + u; // élan 0..1
   const q = u; // retour 0..1
@@ -28,6 +29,7 @@ export function mouvement(type, u) {
     if (u < 0) {
       if (p < 0.38) { const s = doux(p / 0.38); m.sy = 1 - 0.13 * s; m.sx = 1 + 0.07 * s; m.a = -0.07 * s; } else { const k = (p - 0.38) / 0.62; m.a = -0.07 + 1.07 * k; m.h = Math.sin(k * Math.PI * 0.86) * 66; m.rot = 0.28 - 0.42 * k; m.sx = 1.06; m.pose = 1; }
     } else { m.a = 1 - doux(q); m.h = Math.sin(q * Math.PI) * 40 + 28 * (1 - borne(q * 4)); m.rot = 0.14 * (1 - q); m.pose = q < 0.3 ? 1 : 0; }
+    if (film) { m.sx = m.sy = 1; m.rot *= 0.2; } // son corps bouge déjà dans les images
   } else if (type === 'charge') {
     if (u < 0) {
       if (p < 0.45) { const s = doux(p / 0.45); m.a = -0.1 * s; m.rot = -0.1 * s; } else { const k = (p - 0.45) / 0.55; m.a = -0.1 + 1.1 * k * k; m.rot = -0.1 + 0.26 * k; m.pose = 1; }
