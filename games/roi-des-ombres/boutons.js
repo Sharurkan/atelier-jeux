@@ -62,7 +62,7 @@ export function listeBoutons() {
   if (game.ecran) {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); sfx.click(); }); if (!salle_.B.decore) b('aide', 456, 858, 60, 68, aide, { genre: 'fin', texte: '?', taille: 30 }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; sfx.click(); } }, { genre: 'rien' }); return; }
-    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
+    const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
     b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; sfx.click(); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i) => b(q.id, 24, 96 + i * 94, 492, 84, q.agir, { genre: 'reglage', q }));
@@ -92,7 +92,9 @@ export function listeBoutons() {
       cartes.page(game.page).forEach((e, i) => { const [x, y] = cartes.place(i); b(`m${e.id}`, x, y, cartes.MW, cartes.MH, () => { if (!S.ombres[e.id]) return trouve(e.id, 'album'); game.ombre = e.id; ouvreEcran('fiche'); game.album = true; sfx.click(); }, { genre: 'rien' }); });
       const va = (d) => () => { game.page = (game.page + d + 3) % 3; sfx.click(); };
       b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 });
+    } else if (game.ecran === 'jour') { /* seulement « Retour » */
     } else if (game.ecran === 'journal') {
+      b('jour', 326, 26, 190, 48, () => { ouvreEcran('jour'); sfx.click(); }, { genre: 'plein', texte: 'Ma journée', taille: 21 });
       const n = journal.pages();
       const va = (d) => () => { game.feuille = (game.feuille + d + n) % n; sfx.click(); };
       if (n > 1) { b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 }); }

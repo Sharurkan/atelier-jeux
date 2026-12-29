@@ -287,6 +287,8 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 | `raccourcis.js` | paramètres de test |
 | `chasse.js` | aller chercher une ombre manquante, puis revenir |
 | `trone.js` | dessin du trône qui grandit avec les Éveils |
+| `portes.js` | une porte par monde, pour la traversée |
+| `journee.js` | « Ma journée » : compte du jour et d'hier |
 | `marges.js` | téléphones allongés : ciel prolongé au-dessus du jeu |
 
 Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importent en rond), sauf dans `main.js`, chargé en dernier. Vérifier un rangement : `.snaps/passe/ref.mjs <dossier>` avant et après, puis `.snaps/passe/ecart.mjs`.
@@ -308,3 +310,8 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 
 - **Trône** (`trone.js`) : fendu, puis éveillé (1 Éveil), d'épines (3), ailé (6), des ombres (10), dans la couleur du style posé. `S.palais.trone` garde le rang déjà vu : au retour au palais après un Éveil, le nouveau morceau pousse sous nos yeux. Décor seulement, aucun bonus.
 - **Maintenir** : tenir « Améliorer » (stats ou arme) enchaîne les achats, de 0,16 s à 0,035 s (`TUNING.maintien`), avec un compteur à gauche du doigt. Le lot choisi (×1, ×10, Max) est respecté ; glisser change toujours d'onglet.
+
+## Une porte par monde, ma journée (30/12/2026)
+
+- **Portes** (`portes.js`) : tunnel du métro, racines et toiles, couronne de glace, porte du château, gueule de lave, déchirure de la faille. C'est toujours la porte du monde où l'on arrive. Cadre dessiné une fois (toile en cache), durée de traversée inchangée (`TUNING.portail`). Voir : `?portail=11&montre=porte`.
+- **Ma journée** (`journee.js`, bouton du Journal) : `S.jour` et `S.hier`, de minuit à minuit (heure du téléphone). L'or compté est celui qui entre, pas ce qui reste. « Plus beau moment » : l'événement au plus gros poids (`POIDS`).

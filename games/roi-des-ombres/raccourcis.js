@@ -1,4 +1,5 @@
 // Raccourcis de test : ?test&portail=12&onglet=1&montre=tenue|choix|yeux|absence
+import { traverse } from './action.js';
 import { params } from '@kit/index.js';
 import { ARMES, TENUES, ESPECES, TALENTS } from './donnees.js';
 import { DUREE_OUVERTURE, DUREE_EVOLUTION } from './recits.js';
@@ -44,7 +45,7 @@ export async function raccourcis() {
   if (params.get('achats')) for (const k of params.get('achats').split(',')) A.regleAchat(k); // ?achats=force,arme&garde=0.25
   if (params.get('garde')) A.regleGarde(+params.get('garde'));
   if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
-  if (['menu', 'carte', 'fiche', 'album', 'fresque', 'mur', 'journal', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (['menu', 'carte', 'fiche', 'album', 'fresque', 'mur', 'journal', 'jour', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
   if (params.get('bourse')) S.or = params.num('bourse', 0);
   if (params.get('meilleur')) S.meilleur = params.num('meilleur', 1); // comme dans une vraie partie : le bouton Menu est là
   for (const id of (params.get('sans') ?? '').split(',').filter(Boolean)) { delete S.ombres[id]; S.equipe = S.equipe.filter((x) => x !== id); } // ?sans=colosse : une ombre à chercher
@@ -128,6 +129,13 @@ export async function raccourcis() {
   if (params.get('rentree')) ['gobelin', 'loup', 'plainte'].slice(0, params.num('rentree', 1)).forEach((id, l) => { if (S.ombres[id] && !S.equipe.includes(id)) { S.missions[l] = { ids: [id], h: 1, fin: Date.now() - 1000 }; S.relances[l] = { ids: [id], h: 1 }; } }); // ?rentree=2 : expéditions finies
   if (params.get('rangde')) { rangVu.nb = 0; rangVu.r = params.num('rangde', 0); } // ?rangde=1 : le rang monte tout de suite
   if (params.get('benie')) S.benie = params.num('benie', 0) * 60; // ?benie=42 minutes
+  if (params.get('journee')) { // ?journee=1&montre=jour : une journée bien remplie, et hier
+    const j = journal.journee.ici().j;
+    S.hier = { j: j - 1, portails: 9, tues: 412, gardiens: 2, niveaux: 6, armes: 3, or: 84000, joue: 2500, ombres: ['loup'], top: null };
+    Object.assign(S.jour, { portails: 14, tues: 655, gardiens: 3, niveaux: 5, armes: 4, or: 1.2e6, joue: 4380 });
+    journal.note('leve', { id: 'blanc' }); journal.note('leve', { id: 'pilleur' }); journal.note('leve', { id: 'reine' });
+  }
+  if (m === 'porte') { game.annonce = game.bandeau = null; anim.vu = S.portail - 1; traverse(S.portail); } // ?portail=11&montre=porte : la traversée vers ce monde
   if (m === 'neuf') { S.neufs = ['o:croc', 'o:blanc', `a:${ARMES[5].id}`, `a:${ARMES[9].id}`, 't:2']; S.or = 200; }
   if (m === 'voyage') { S.voyage = 0; await recits.prepare(S.portail); }
   if (m === 'journal') for (const [k, d] of [['portail', 11], ['arme', { id: ARMES[4].id }], ['leve', { id: 'blanc' }], ['niveau', 40], ['repli', null], ['repli', null], ['evolue', { id: 'croc', forme: 2 }], ['absorbe', { a: { id: 'gobelin' } }], ['absorbe', { a: { id: 'gobelin' } }], ['nourrit', { id: 'loup' }], ['tourGagne', { n: 12 }], ['duelFini', { gagne: true, id: 'croc' }], ['rentre', { or: 0, benir: 1800, ames: [], niveaux: [] }], ['quetePrise'], ['eveil', 2], ['tenue', 3]]) journal.note(k, d);

@@ -141,6 +141,7 @@ function compose() {
   }
   else if (game.ecran === 'heros') { ecranHeros(); boutonsDessus(); }
   else if (game.ecran === 'journal') { journal.ecran(Math.min(game.feuille, journal.pages() - 1)); boutonsDessus(); }
+  else if (game.ecran === 'jour') { journal.journee.ecran(anim.t); boutonsDessus(); }
   else if (game.ecran === 'chasseur') { journal.carte(); boutonsDessus(); }
   else if (game.ecran === 'confort') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Affichage et confort', 26, 60, 36, PAL.fg, 'left', 900); boutonsDessus(); }
   else if (game.ecran === 'recu') ecranRecu();

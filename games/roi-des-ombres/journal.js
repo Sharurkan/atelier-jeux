@@ -6,6 +6,7 @@ import { dessineRoi } from './roi.js';
 import { icone } from './parure.js';
 import { melange } from './decor.js';
 import { halo, ligne } from './trait.js';
+import { creerJournee } from './journee.js';
 
 const MAX = 60; // lignes gardées
 const PAR_PAGE = 12;
@@ -45,7 +46,8 @@ export function creerJournal({ ctx, S, M, o }) {
     eveil: (n) => ['heros', `Tu t’éveilles : +${n} éclat${n > 1 ? 's' : ''}`],
     absence: (a) => ['ombres', `Tes ombres ont veillé : +${court(a.or)} or`],
   };
-  function note(k, d) { const l = NOTES[k]?.(d); if (l) ecrit(...l); }
+  const journee = creerJournee({ ctx, S, M, o: { ...o, notes: NOTES } });
+  function note(k, d) { const l = NOTES[k]?.(d); if (l) ecrit(...l); journee.note(k, d); }
 
   // ---------- Lire ----------
   const pages = () => Math.max(1, Math.ceil(S.journal.length / PAR_PAGE));
@@ -122,5 +124,5 @@ export function creerJournal({ ctx, S, M, o }) {
       txt(v, x + 14, y + 45, 24, '#ffffff', 'left', 900, 190);
     });
   }
-  return { note, ecris: ecrit, ecran, pages, dernier, carte, titres, titre, titreSuivant, rang };
+  return { journee, note, ecris: ecrit, ecran, pages, dernier, carte, titres, titre, titreSuivant, rang };
 }

@@ -235,6 +235,25 @@ Acheter vite|Buy fast
 Garde le doigt sur « Améliorer » : les niveaux s’enchaînent, de plus en plus vite. Lâche pour arrêter.|Hold your finger on “Upgrade”: levels keep coming, faster and faster. Let go to stop.
 Trône|Throne
 Une fois posé au palais, il grandit avec tes Éveils : au 1er, au 3e, au 6e et au 10e.|Once placed in the palace, it grows with your Awakenings: at 1, 3, 6 and 10.
+Ma journée|My day
+Et ta journée|And your day
+En vert : mieux qu’hier|In green: better than yesterday
+Reviens demain pour comparer avec aujourd’hui|Come back tomorrow to compare with today
+Portails passés|Gates cleared
+Gardiens vaincus|Guardians beaten
+Niveaux gagnés|Levels gained
+Armes trouvées|Weapons found
+Or gagné|Gold earned
+Ombres levées|Shadows raised
+hier : @|yesterday: @
+Ton plus beau moment|Your best moment
+Il est encore à écrire|Still to be written
+Ombres levées aujourd’hui|Shadows raised today
+Aucune pour l’instant. L’album te dit où chercher.|None yet. The album tells you where to look.
+et # de plus|and # more
+Tout ce que tu as fait depuis minuit : portails, monstres, ombres et or.|All you have done since midnight: gates, monsters, shadows and gold.
+En vert, ce qui dépasse déjà ta journée d’hier.|In green, what already beats yesterday.
+Dans le menu, ouvre le Journal puis « Ma journée » : tout ce que tu as fait aujourd’hui, comparé à hier.|In the menu, open the Journal then “My day”: all you did today, compared with yesterday.
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.

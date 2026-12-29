@@ -12,6 +12,7 @@ export const AIDES = {
   album: ['Album des ombres', 'Une carte par ombre capturée. Touche une carte pour la voir en grand.', 'Touche une case vide : le jeu te dit où chercher, et peut t’y emmener.'],
   fiche: ['Une ombre', 'Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.', 'Une ombre gagne de l’XP au combat et change d’allure aux niveaux 10 et 25.'],
   heros: ['Ton héros', 'Regarde tes tenues en grand, et porte celle que tu veux.', 'Chaque tenue donne son bonus seulement quand tu la portes.'],
+  jour: ['Ma journée', 'Tout ce que tu as fait depuis minuit : portails, monstres, ombres et or.', 'En vert, ce qui dépasse déjà ta journée d’hier.'],
   journal: ['Le journal', 'Tout ce qui s’est passé, le plus récent en haut, même quand le jeu tournait seul.', 'Il garde les soixante dernières lignes.'],
   chasseur: ['Ta carte de chasseur', 'Ton rang, ton parcours et ton titre.', 'Les titres se gagnent en duel, à la Tour, au donjon… « Changer de titre » passe au suivant.'],
   guilde: ['La guilde', 'Des chasseurs frappent à la porte quand tu avances. Chacun donne un bonus permanent.', 'Ils montent de rang en travaillant, même quand tu ne joues pas.'],

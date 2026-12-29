@@ -348,36 +348,6 @@ export function dessineMort(c, corps, s, d, x, large, coul, t) {
   c.restore();
 }
 
-// ---- Portail entre deux mondes ----
-/** Un portail debout en (x, PIED). q : ouverture 0..1. dedans(c) dessine le monde qu'on voit au travers. */
-export function portail(c, x, q, coul, t, dedans) {
-  if (q <= 0.02) return;
-  const rx = 104 * q;
-  const ry = 196 * (0.35 + 0.65 * q);
-  const y = PIED - 178;
-  halo(c, x, y, 330 * q, coul, 0.9);
-  c.save();
-  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.clip();
-  dedans(c);
-  c.restore();
-  for (let n = 0; n < 3; n++) { // l'anneau : encre, couleur, blanc
-    c.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * TAU;
-      const r = 1 + 0.05 * Math.sin(a * 7 + t * 11) + 0.035 * Math.sin(a * 12 - t * 17);
-      c.lineTo(x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r);
-    }
-    c.closePath();
-    c.lineWidth = [26, 17, 6][n] * q; c.strokeStyle = ['#0a0618', coul, '#ffffff'][n]; c.stroke();
-  }
-  for (let i = 0; i < 12; i++) { // éclats aspirés vers le bord
-    const g = (t * 1.6 + i * 0.31) % 1;
-    const a = i * 2.4 + t * 2;
-    const r = 1.75 - 0.72 * g;
-    ligne(c, i % 2 ? '#ffffff' : coul, 3.5 * g, x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r, x + Math.cos(a + 0.12) * rx * (r + 0.12), y + Math.sin(a + 0.12) * ry * (r + 0.12));
-  }
-}
-
 // ---- « Lève-toi » ----
 /** Flaque d'ombre d'où l'on sort. l : demi-largeur. */
 export function flaque(c, x, y, l, coul, t) {

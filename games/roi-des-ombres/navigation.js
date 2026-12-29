@@ -25,7 +25,7 @@ export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   if (v !== 'siege') game.siegeRes = null;
   if (v === 'palais') salle_.ouvre();
   if (v === 'guilde') hall.ouvre();
-  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver'].includes(v)) cartes.ouvre();
+  if (['carte', 'fiche', 'album', 'heros', 'fresque', 'comparer', 'trouver', 'jour'].includes(v)) cartes.ouvre();
   if (v === 'heros') game.pose = S.tenue;
   game.feuille = 0;
   game.album = false;
@@ -85,7 +85,7 @@ export const MENU = [
   { id: 'duel', nom: 'Duels', ouvert: () => M.duelOuvert(), point: () => !Object.keys(S.duels).length && !S.vus.includes('duel'), aide: () => 'Toi seul contre un gardien' },
   { id: 'carte', nom: 'Carte des mondes', ouvert: () => true, point: () => false, aide: () => `Portail ${S.portail}, record ${Math.max(S.meilleur, S.portail)}` },
   { id: 'album', nom: 'Album des ombres', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${ESPECES.filter((e) => S.ombres[e.id]).length} / ${ESPECES.length} cartes` },
-  { id: 'journal', nom: 'Journal', ouvert: () => true, point: () => false, aide: () => 'Ce qui s’est passé' },
+  { id: 'journal', nom: 'Journal', ouvert: () => true, point: () => false, aide: () => 'Et ta journée' },
   { id: 'chasseur', nom: 'Carte de chasseur', ouvert: () => true, point: () => false, aide: () => journal.titre() },
   { id: 'siege', nom: 'Siège', ouvert: () => !R.ennemi?.special && M.siegeOuvert(), point: () => true, aide: () => 'Toute ton armée est attendue' },
 ];

@@ -2,11 +2,12 @@
 import { tone, juice, fx2d, sfx, clamp, damp, input } from '@kit/index.js';
 import { ESP } from './donnees.js';
 import { typeDe, PIED } from './combat.js';
-import { effaceMarques, portail, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
+import { effaceMarques, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
 import { decor, dessineDecor, SOL } from './decor.js';
 import { assise, taille, HEROS } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { halo } from './trait.js';
+import { porte, preparePorte } from './portes.js';
 import { parole } from './paroles.js';
 import { DUREE_EVOLUTION, DUREE_VOYAGE } from './recits.js';
 import { DUREE_NOM } from './tableaux.js';
@@ -20,7 +21,7 @@ import { echelle, txtBord, txt } from './outils.js';
 import { tour, look } from './scene.js';
 import { RIDEAU } from './ecrans.js';
 import { majSpectacle } from './mise-en-scene.js';
-import { arene, bataille, recits, cartes, salle_, descente, hall } from './lieux.js';
+import { arene, bataille, recits, cartes, salle_, descente, hall, journal } from './lieux.js';
 import { commencer, salue } from './accueil.js';
 
 // ---------- Logique ----------
@@ -69,6 +70,7 @@ export const mondeVu = () => (anim.vu && (anim.saut || S.portail === anim.vu + 1
 export function traverse(p) {
   anim.apres = 0;
   if (tour() || R.siege || R.donjon || !anim.vu || (!anim.saut && p !== anim.vu + 1) || M.monde(anim.vu) === M.monde(p)) { anim.vu = 0; anim.saut = false; EMET.arrive(p); return; }
+  preparePorte(M.monde(p));
   anim.passe = { t: 0, p, de: anim.vu };
   tone({ type: 'sine', freq: 140, to: 520, dur: 0.7, vol: 0.16 });
 }
@@ -89,7 +91,7 @@ const passeX = () => { const q = anim.passe.t / TUNING.portail; return q < 0.5 ?
 export function dessinePasse() {
   const q = anim.passe.t / TUNING.portail;
   const autre = decor(q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de), LOOK);
-  portail(ctx, passeX(), q < 0.5 ? Math.min(1, q / 0.2) : 1 - Math.max(0, (q - 0.8) / 0.2), (q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de)).lueur, anim.t, (c) => {
+  porte(ctx, passeX(), PIED - 178, q < 0.5 ? Math.min(1, q / 0.2) : 1 - Math.max(0, (q - 0.8) / 0.2), M.monde(anim.passe.p), (q < 0.5 ? M.monde(anim.passe.p) : M.monde(anim.passe.de)).lueur, anim.t, (c) => {
     c.translate(W / 2, PIED); c.scale(1 / cam(), 1 / cam()); c.translate(-W / 2, -PIED);
     dessineDecor(c, autre, anim.defile);
   });
@@ -250,6 +252,7 @@ export function update(dt) {
     return;
   }
   S.joue += dt;
+  journal.journee.maj(dt);
   majSpectacle(dt);
   listeBoutons();
   commandes(dt);
