@@ -166,6 +166,22 @@ Décore le palais avec ton or pour le faire grandir.|Decorate the palace with yo
 Tu repars du portail 1, mais tu gardes tes ombres et tu gagnes des éclats.|You restart from gate 1, but you keep your shadows and earn shards.
 Les éclats achètent des talents permanents : tu vas plus loin à chaque fois.|Shards buy permanent talents: you go further each time.
 
+Des récompenses t’attendent|Rewards are waiting
+Voir l’Éveil|See the Awakening
+Tes éclats peuvent acheter un talent|Your shards can buy a talent
+Tu peux t’éveiller et repartir plus fort|You can awaken and restart stronger
+Aller à la guilde|Go to the guild
+Trier tes âmes|Sort your souls
+Âmes en attente : #|Souls waiting: #
+Améliorer ton héros|Upgrade your hero
+Ton or peut le rendre plus fort|Your gold can make your hero stronger
+Elles ont gagné des niveaux|They gained levels
+et # de plus|and # more
+Tes ombres ont gagné de l’XP|Your shadows earned XP
+# expéditions terminées|# expeditions finished
+1 expédition terminée|1 expedition finished
+À faire en premier|Do this first
+
 DUEL|DUEL
 Parfait !|Perfect!
 Paré !|Parried!

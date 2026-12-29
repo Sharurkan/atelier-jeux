@@ -198,3 +198,9 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - `A.meilleure()` : les ombres qui font le plus de dégâts dans ce monde, en comptant aussi la vie. Test : `.snaps/meilleure.mjs`.
 - `aide.js` : le « ? » de chaque écran. Un nouvel écran demande son texte ici, puis en anglais.
 - Réglages en deux pages : Réglages, puis « Affichage et confort » (écran, batterie, effets, `symboles`, `main` : 0, 1 gauche, 2 droite).
+
+## Chargement, glissements, bilan de retour (29/12/2026)
+
+- `index.html` : silhouette du dragon qui se remplit à mesure que les fichiers arrivent, avec une astuce (français ou anglais). `main.js` l'efface à la fin.
+- `prendsAvant()` / `glisseAvant()` : l'image d'avant s'en va en 0,17 s par-dessus le nouvel écran, déjà touchable. Coupé par « Moins d'effets ».
+- Bilan de retour (`ecranAbsence`, `conseil()`) : or, niveaux gagnés (`absence().montees`), expéditions finies, et un bouton vers la chose la plus utile. Test : `?montre=absence`.

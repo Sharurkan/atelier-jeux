@@ -964,6 +964,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   // Or gagné pendant l'absence : seulement des monstres ordinaires du portail en cours.
   function absence(secondes) {
     const s = Math.min(secondes, T.absence.max);
+    const avant = Object.fromEntries(Object.entries(S.ombres).map(([id, o]) => [id, o.niv]));
     const vie = T.monstreVie * T.monstreVieX ** (S.portail - 1);
     const dps = M.dpsHeros() + S.equipe.reduce((x, id) => x + M.dpsOmbre(id), 0);
     const n = Math.floor((s / (1.4 + vie / dps)) * (T.absence.part + tal('dormeur')));
@@ -972,7 +973,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     guilde.travaille(n);
     for (const id of S.equipe) xpOmbre(id, n * M.xpMonstre(null));
     palais.repos(n * M.xpMonstre(null));
-    return { s, n, or };
+    const montees = Object.keys(avant).filter((id) => ESP[id] && S.ombres[id].niv > avant[id]).map((id) => ({ id, de: avant[id], a: S.ombres[id].niv })).sort((x, z) => z.a - z.de - x.a + x.de);
+    return { s, n, or, montees };
   }
 
   return { S, R, M, A, maj, absence };

@@ -633,7 +633,12 @@ const ombreVue = () => (game.ombre && S.ombres[game.ombre] ? game.ombre : S.equi
 const ongletsAuto = () => [['ames', 'Âmes'], ['achats', 'Achats']].forEach(([id, texte], i) => b(`va${id}`, 24 + i * 250, 18, 242, 50, () => { ouvreEcran(id); sfx.click(); }, { genre: 'lot', texte, on: game.ecran === id }));
 function listeBoutons() {
   boutons = [];
-  if (game.absent) return b('ok', 150, 600, 240, 64, () => { game.absent = null; sfx.coin(); }, { genre: 'plein', texte: 'Continuer' });
+  if (game.absent) {
+    const c = game.absent.conseil ??= conseil();
+    b('ok', 62, 748, 416, 58, () => { game.absent = null; sfx.coin(); }, { genre: 'fin', texte: 'Continuer' });
+    b('conseil', 62, 656, 416, 76, () => { game.absent = null; sfx.coin(); c.agir(); }, { genre: 'plein', texte: c.texte, coul: '#2f8f5b', taille: 25 });
+    return;
+  }
   if (game.tenue) return b('ok', 0, 0, W, H, () => { if (game.tenue.t > 0.8) game.tenue = null; }, { genre: 'rien' });
   if (game.reveil) return b('ok', 0, 0, W, H, () => { if (game.reveil.t > 1.2) { game.reveil = null; ouvreEveil('arbre'); sfx.click(); } }, { genre: 'rien' });
   if (game.recit) return b('ok', 0, 0, W, H, () => { if (game.recit.t > 0.5) game.recit.t = Math.max(game.recit.t, game.recit.fin - 0.3); }, { genre: 'rien' });
@@ -2531,16 +2536,41 @@ function ecranReveil() {
   if (t > 1.2) txt('Touche pour choisir tes talents', W / 2, 888, 18, `rgba(255,255,255,${0.55 + 0.35 * Math.sin(t * 4)})`, 'center', 600);
 }
 
+/** Au retour : ce qui s'est passé, puis la chose la plus utile à faire. */
+function conseil() {
+  const n = nbPrets();
+  if (n) return { texte: `Tout récupérer (${n})`, aide: 'Des récompenses t’attendent', agir: recupere };
+  if (eveilVisible() && eveilUtile()) return { texte: 'Voir l’Éveil', aide: S.eveils ? 'Tes éclats peuvent acheter un talent' : 'Tu peux t’éveiller et repartir plus fort', agir: () => ouvreEveil('arbre') };
+  if (M.guilde.attend()) return { texte: 'Aller à la guilde', aide: 'On t’attend à la guilde', agir: () => ouvreEcran('guilde') };
+  if (S.ames.length) return { texte: 'Trier tes âmes', aide: `Âmes en attente : ${S.ames.length}`, agir: () => { game.onglet = 2; A.sort(0); } };
+  return { texte: 'Améliorer ton héros', aide: 'Ton or peut le rendre plus fort', agir: () => { game.onglet = 0; } };
+}
 function ecranAbsence() {
   const a = game.absent;
+  const l = (a.montees ?? []).slice(0, 4);
+  const pret = S.missions.filter((m, i) => m && M.reste(i) <= 0).length;
   ctx.fillStyle = '#0b0814c8';
   ctx.fillRect(0, 0, W, H);
-  cadre(50, 330, 440, 360, PAL.bg, PAL.primary, 18, 2.6);
-  txt('Tes ombres ont veillé', W / 2, 378, 32, PAL.fg, 'center', 900);
+  cadre(36, 150, 468, 680, PAL.bg, PAL.primary, 18, 2.6);
+  txt('Tes ombres ont veillé', W / 2, 198, 33, PAL.fg, 'center', 900);
   const h = Math.floor(a.s / 3600);
-  txt(`${h ? `${h} h ` : ''}${Math.floor((a.s % 3600) / 60)} min d’absence`, W / 2, 418, 19, DOUX, 'center', 600);
-  txt(`+${court(a.or * Math.min(1, a.t / 0.8))} or`, W / 2, 490, 52, PAL.secondary, 'center', 900);
-  txt(`${a.n} monstres vaincus`, W / 2, 544, 20, PAL.fg, 'center', 700);
+  txt(`${h ? `${h} h ` : ''}${Math.floor((a.s % 3600) / 60)} min d’absence`, W / 2, 234, 19, DOUX, 'center', 600);
+  txt(`+${court(a.or * Math.min(1, a.t / 0.8))} or`, W / 2, 292, 52, PAL.secondary, 'center', 900);
+  txt(`${a.n} monstres vaincus`, W / 2, 338, 20, PAL.fg, 'center', 700);
+  if (l.length) {
+    txt('Elles ont gagné des niveaux', 62, 384, 18, '#c5a8ff', 'left', 800);
+    l.forEach((m, i) => {
+      const x = 62 + (i % 2) * 212;
+      const y = 402 + Math.floor(i / 2) * 68;
+      vignette(m.id, x, y, 58);
+      txt(ESP[m.id].nom, x + 68, y + 18, 17, PAL.fg, 'left', 800, 138);
+      txt(`Niv. ${m.de} → ${m.a}`, x + 68, y + 41, 17, '#8dffb0', 'left', 800);
+    });
+    if (a.montees.length > 4) txt(`et ${a.montees.length - 4} de plus`, 478, 384, 16, DOUX, 'right', 700);
+  } else txt('Tes ombres ont gagné de l’XP', W / 2, 440, 19, DOUX, 'center', 600);
+  if (pret) txt(pret > 1 ? `${pret} expéditions terminées` : '1 expédition terminée', W / 2, 562, 20, '#8dffb0', 'center', 800);
+  txt('À faire en premier', W / 2, 604, 17, '#c5a8ff', 'center', 800);
+  txt(a.conseil.aide, W / 2, 630, 20, PAL.fg, 'center', 700, 430);
   for (const q of boutons) bouton(q);
 }
 
@@ -2596,7 +2626,38 @@ function render() {
   ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = 1;
 }
+// Passage d'un écran à l'autre : l'image d'avant s'en va par-dessus le nouvel écran, déjà prêt et déjà touchable.
+const glisse = { cle: '', t0: -9, sens: 'zoom', im: null };
+const DUREE_GLISSE = 0.17;
+function prendsAvant() {
+  const cle = `${game.ecran}|${game.eveil}|${game.stats}|${game.ecran === 'album' ? game.page : game.ecran === 'fiche' ? game.ombre : game.ecran === 'heros' ? game.pose : ''}`;
+  if (cle === glisse.cle) return;
+  const premier = !glisse.cle;
+  glisse.cle = cle;
+  if (premier || S.reglages.calme || game.recit || game.mode !== 'play') return;
+  const c = ctx.canvas;
+  const im = glisse.im ??= document.createElement('canvas');
+  if (im.width !== c.width || im.height !== c.height) { im.width = c.width; im.height = c.height; }
+  im.getContext('2d').drawImage(c, 0, 0);
+  glisse.t0 = anim.t;
+  const b0 = anim.t - anim.tAppui < 0.1 ? anim.appui : '';
+  glisse.sens = b0 === 'apres' ? 'gauche' : b0 === 'avant' ? 'droite' : b0 === 'fermer' || (!game.ecran && !game.eveil && !game.stats) ? 'bas' : 'zoom';
+}
+function glisseAvant() {
+  const u = (anim.t - glisse.t0) / DUREE_GLISSE;
+  if (u >= 1 || u < 0 || !glisse.im) return;
+  const e = 1 - (1 - u) * (1 - u);
+  const k = glisse.sens === 'zoom' ? 1 + 0.07 * e : 1;
+  ctx.globalAlpha = 1 - e;
+  ctx.drawImage(glisse.im, W / 2 * (1 - k) + (glisse.sens === 'gauche' ? -90 : glisse.sens === 'droite' ? 90 : 0) * e, H / 2 * (1 - k) + (glisse.sens === 'bas' ? 90 * e : 0), W * k, H * k);
+  ctx.globalAlpha = 1;
+}
 function image() {
+  prendsAvant();
+  compose();
+  glisseAvant();
+}
+function compose() {
   view.begin(PAL.bg);
   if (game.mode === 'title') return ecranTitre();
   if (game.recit) return game.recit.p ? recits.voyage(game.recit.t, game.recit.p) : recits.ouverture(game.recit.t);
@@ -2807,7 +2868,7 @@ if (params.test) {
   if (params.get('symboles')) S.reglages.symboles = true;
   if (m === 'ouverture') game.recit = { t: 0, p: 0, fin: DUREE_OUVERTURE };
   if (m === 'voyage') { S.voyage = 0; await recits.prepare(S.portail); }
-  if (m === 'absence') game.absent = { s: 7260, n: 1240, or: 54200, t: 0 };
+  if (m === 'absence') { game.absent = { s: 7260, n: 1240, or: 54200, t: 0, montees: S.equipe.map((id, i) => ({ id, de: S.ombres[id].niv - 1 - i, a: S.ombres[id].niv })) }; listeBoutons(); }
 }
 
 if (params.test && params.get('langue')) S.reglages.langue = params.get('langue');
@@ -2820,3 +2881,6 @@ ui.show({
   onClick: commencer,
 });
 if (params.test && params.get('screen') !== 'title') commencer();
+// L'écran de chargement (index.html) s'efface quand tout est prêt.
+const chargement = document.getElementById('charge');
+if (chargement) { chargement.classList.add('fini'); setTimeout(() => chargement.remove(), 450); }

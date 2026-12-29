@@ -13,8 +13,36 @@
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/roi-48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/roi-192.png" />
     <link rel="apple-touch-icon" href="/icons/roi-apple-180.png" />
+    <style>
+      #charge { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; background: #0b0814; color: #f1ecff; font: 700 18px/1.4 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; text-align: center; transition: opacity 0.35s; }
+      #charge.fini { opacity: 0; pointer-events: none; }
+      #charge .ombre { position: relative; width: min(66vw, 300px); aspect-ratio: 480 / 400; }
+      #charge img { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #charge img:first-child { filter: brightness(0.32) saturate(0.6); }
+      #charge img:last-child { clip-path: inset(calc(100% - var(--p, 4%)) 0 0 0); transition: clip-path 0.3s ease-out; }
+      #charge.fini img:last-child { clip-path: inset(0); }
+      #charge p { margin: 0; max-width: 320px; min-height: 3em; color: #c9bdf0; }
+    </style>
   </head>
   <body>
+    <div id="charge" role="status">
+      <div class="ombre"><img src="./assets/chargement.webp" alt="" /><img src="./assets/chargement.webp" alt="" /></div>
+      <p></p>
+    </div>
+    <script>
+      // Astuce au hasard, dans la langue de la partie, et silhouette qui se remplit à mesure que les images arrivent.
+      (function () {
+        var en = false;
+        try { for (var i = 0; i < localStorage.length; i++) if (/"langue":"en"/.test(localStorage.getItem(localStorage.key(i)))) en = true; } catch (e) { /* stockage fermé */ }
+        var astuces = en
+          ? ['Tap the enemy: every touch is a hit.', 'Each world fears one element. Shadows of that element hit harder.', 'Two shadows of a duo give an extra bonus together.', 'A shadow changes its look at levels 10 and 25.', 'Your shadows keep fighting while you are away.', 'In the Shadows tab, “Best” picks your team for you.']
+          : ['Tape l’ennemi : chaque touche est un coup.', 'Chaque monde craint un élément. Les ombres de cet élément y frappent plus fort.', 'Deux ombres d’un duo donnent un bonus en plus, ensemble.', 'Une ombre change d’allure aux niveaux 10 et 25.', 'Tes ombres se battent encore quand tu n’es pas là.', 'Dans l’onglet Ombres, « Meilleure » choisit ton équipe pour toi.'];
+        var c = document.getElementById('charge');
+        c.querySelector('p').textContent = astuces[Math.floor(Math.random() * astuces.length)];
+        var n = 0;
+        try { new PerformanceObserver(function (l) { n += l.getEntries().length; c.style.setProperty('--p', Math.round(96 * (1 - Math.exp(-n / 28))) + '%'); }).observe({ type: 'resource', buffered: true }); } catch (e) { c.style.setProperty('--p', '60%'); }
+      })();
+    </script>
     <div id="app"></div>
     <a class="back" href="../../" title="Galerie">⌂</a>
     <script type="module" src="./main.js"></script>
