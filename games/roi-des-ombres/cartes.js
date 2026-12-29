@@ -234,5 +234,5 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
   }
   /** Les ombres possédées, les plus rares d'abord. */
   const suite = () => Object.keys(S.ombres).filter((id) => ESP[id]).sort((a, z) => ESP[z].rar - ESP[a].rar || S.ombres[z].niv - S.ombres[a].niv);
-  return { ouvre, vignette, fond: (m) => vignettes.get(m), gardien, carte, maj, pose, ombre, suite, album, page, place, MW, MH };
+  return { ouvre, vignette, fond: (m) => vignettes.get(m), gardien, debout: pose1, carte, maj, pose, ombre, suite, album, page, place, MW, MH };
 }

@@ -122,5 +122,5 @@ export function creerJournal({ ctx, S, M, o }) {
       txt(v, x + 14, y + 45, 24, '#ffffff', 'left', 900, 190);
     });
   }
-  return { note, ecran, pages, dernier, carte, titres, titre, titreSuivant, rang };
+  return { note, ecris: ecrit, ecran, pages, dernier, carte, titres, titre, titreSuivant, rang };
 }

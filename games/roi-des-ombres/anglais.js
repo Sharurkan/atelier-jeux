@@ -265,6 +265,20 @@ Le vide te rappelle.|The void calls you back.
 Deux ombres. Un seul trône.|Two shadows. One throne.
 J’ai dévoré des mondes, depuis.|I have devoured worlds since.
 
+Nouveau|New
+Une place de plus !|One more slot!
+TU PEUX SORTIR # OMBRES|YOU CAN BRING # SHADOWS
+Nouvelle place dans l’équipe : #|New team slot: #
+Touche une ombre, puis Sortir|Tap a shadow, then Send out
+# places libres : sors tes ombres|# free slots: bring your shadows
+Place libre : sors une ombre|Free slot: bring a shadow
+dans @|in @
+# s|# s
+ÉVOLUTION|EVOLUTION
+et son bonus grandit|and its bonus grows
+Ombre → Élite|Shadow → Elite
+Élite → Général|Elite → General
+
 DUEL|DUEL
 Parfait !|Perfect!
 Paré !|Parried!

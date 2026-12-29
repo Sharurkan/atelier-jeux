@@ -4,13 +4,15 @@ import { decor, dessineDecor, decorPret, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
 import { flaque } from './theatre.js';
+import { FORMES } from './logique.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 
 export const DUREE_OUVERTURE = 5.4;
 export const DUREE_VOYAGE = 2.1;
+export const DUREE_EVOLUTION = 2;
 const lisse = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
-export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fonduBas }) {
+export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fonduBas, rayons, AURA }) {
   const voile = (a, c = '#05030c') => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
   const parole = (s, y, a, t = 30) => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); txtBord(s, W / 2, y, t, '#ffffff'); ctx.globalAlpha = 1; };
   const entre = (t, a, z, f = 0.3) => Math.min(lisse((t - a) / f), lisse((z - t) / f));
@@ -96,5 +98,39 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     ctx.globalAlpha = 1;
     voile(1 - t / 0.2); voile((t - DUREE_VOYAGE + 0.25) / 0.25);
   }
-  return { ouverture, voyage, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
+  /** L'ombre tremble, éclate en lumière et réapparaît dans sa nouvelle forme. r : id, forme (0 à 2), corrompue. */
+  function evolution(t, r) {
+    const plus = r.corrompue ? 3 : 0;
+    const c = AURA[r.forme + plus];
+    const u = Math.min(1, t / 0.75);
+    const apres = t >= 0.75;
+    const e = apres ? 1 + 0.22 * Math.max(0, 1 - (t - 0.75) / 0.3) ** 2 : 0.9 + 0.06 * u;
+    ctx.fillStyle = melange(c, '#0a0718', 0.86); ctx.fillRect(0, 0, W, H);
+    if (apres) rayons(W / 2, 470, 22, c, 0.2, 120, t * 0.25);
+    halo(ctx, W / 2, 470, 260 + 160 * (apres ? 1 : u), c, apres ? 0.7 : 0.25 + 0.5 * u);
+    flaque(ctx, W / 2, 690, 220, c, t);
+    if (!apres) for (let i = 0; i < 14; i++) { // la lumière est aspirée vers elle
+      const k = (t * 1.7 + i * 0.37) % 1; const a = i * 2.4; const d = 360 * (1 - k);
+      halo(ctx, W / 2 + Math.cos(a) * d, 480 + Math.sin(a) * d, 9, c, k);
+    }
+    ctx.save();
+    ctx.translate(W / 2 + (apres || S.reglages.calme ? 0 : Math.sin(t * 74) * 7 * u), 690);
+    ctx.scale(e, e);
+    cartes.debout(ctx, r.id, 470, 440, { t, forme: (apres ? r.forme : r.forme - 1) + plus });
+    ctx.restore();
+    if (!apres) voile(u * u * 0.5, c);
+    else if (!S.reglages.calme) voile(1 - (t - 0.75) / 0.3, '#ffffff');
+    if (apres) {
+      const a = lisse((t - 0.85) / 0.2);
+      ctx.globalAlpha = a;
+      txt('ÉVOLUTION', W / 2, 96, 22, c, 'center', 800);
+      txtBord(ESP[r.id].nom, W / 2, 142, 44, '#ffffff');
+      txt(`${FORMES[r.forme - 1]} → ${FORMES[r.forme]}`, W / 2, 190, 25, c, 'center', 900);
+      txtBord('Dégâts ×1,3', W / 2, 772, 32, '#ffffff');
+      txt('et son bonus grandit', W / 2, 808, 19, '#ffffffc0', 'center', 700);
+      ctx.globalAlpha = 1;
+    }
+    voile(1 - t / 0.15); voile((t - DUREE_EVOLUTION + 0.2) / 0.2);
+  }
+  return { ouverture, voyage, evolution, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
 }

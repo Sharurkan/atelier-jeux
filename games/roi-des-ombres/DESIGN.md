@@ -214,3 +214,11 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Avant / après : arme (phrase et pointe verte sur les plus fortes), tenue (puissance sur la vignette, détail dans le héros en grand).
 - `paroles.js` : une phrase par gardien selon le moment (première fois, après une défaite, son ombre est à toi, autre voyage). Bulle de 2,2 s qui n'arrête rien.
 - Tests : `?montre=journal`, `?montre=chasseur`, `.snaps/passe/gardiens.mjs`.
+
+## Évolution en scène, places libres, temps avant achat, « Nouveau » (29/12/2026)
+
+- Évolution (`recits.evolution`, 2 s, on touche pour passer) : deux fois au plus par ombre. Elle attend dans `evolutions` que le combat soit libre. Pas de scène au siège, en duel, au donjon ou à la Tour (simple annonce), ni après une absence (le bilan le dit).
+- Places d'ombre (`majPlaces`) : annonce quand une place s'ouvre ; tant qu'une place reste vide et qu'une ombre est au repos, bouton vert dans la scène, « +1 » sur l'onglet Ombres et contour vert sur les ombres à sortir.
+- Temps avant achat (`attente`) : or par seconde lissé sur 20 s de combat, affiché à la place de « Améliorer » quand l'or manque.
+- « Nouveau » (`S.neufs`) : arme, tenue ou ombre jamais touchée. Point jaune sur l'onglet.
+- Tests : `?montre=evolution&id=croc&forme=1`, `?montre=neuf`.
