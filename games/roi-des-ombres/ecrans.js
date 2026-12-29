@@ -13,7 +13,7 @@ import { txt, txtBord, cadre, jauge, FONTE, vueArme } from './outils.js';
 import { pct, bouton } from './panneau.js';
 import { lignes, dessineTalent, dessineVoie, eclat } from './eveil.js';
 import { fonduBas } from './accueil.js';
-import { cartes } from './lieux.js';
+import { cartes, journal } from './lieux.js';
 
 // Traits de vitesse qui partent d'un point.
 export function rayons(x, y, n, coul, alpha, r0, tourne) {
@@ -230,6 +230,7 @@ export function ecranRecu() {
   });
   boutonsDessus();
 }
+const COUL_MOMENT = { oui: '#5fe39a', libre: '#8ff0ff', non: '#ffc65c' };
 export function ecranConfirme() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
@@ -239,10 +240,17 @@ export function ecranConfirme() {
   txt(`+${n}`, W / 2 + 12, 212, 70, '#8ff0ff', 'left', 900);
   eclat(W / 2 - 24, 210, 34);
   txt(`Portail ${S.portail}. Plus tu vas loin, plus tu gagnes d’éclats.`, W / 2, 278, 18, DOUX, 'center', 600);
+  const m = journal.moment.conseil();
+  if (m) {
+    const c = COUL_MOMENT[m.v];
+    cadre(44, 302, 452, 74, melange(c, '#0a0718', 0.82), c, 12, 2.2);
+    txt(m.titre, 62, 322, 20, c, 'left', 900);
+    lignes(m.raison, 62, 344, 420, 16, PAL.fg, 19);
+  }
   [['Tu gardes', '#46d08a', ['Tes ombres et leurs niveaux', 'Tes tenues', 'Tes éclats et tes talents', ...(S.talents.heritage ? [`Ton arme : ${ARME[S.arme].nom}`] : [])]],
     ['Tu recommences', PAL.danger, ['Portail 1, niveau 1', 'L’or et les améliorations', S.talents.heritage ? 'Tes autres armes, l’essence' : 'Tes armes et l’essence', ...(S.ames.length ? [`Tes ${S.ames.length} âmes en attente : perdues`] : []), ...(S.equipe.length > 1 ? ['Les places d’ombre, à rouvrir'] : [])]]].forEach(([titre, c, l], i) => {
-    const y = 316 + i * 218;
-    cadre(44, y, 452, 200, CARTE, c, 14, 2.2);
+    const y = 384 + i * 208;
+    cadre(44, y, 452, 198, CARTE, c, 14, 2.2);
     txt(titre, 66, y + 32, 24, c, 'left', 900);
     l.forEach((s, j) => { rond(ctx, 72, y + 68 + j * 27, 4); ctx.fillStyle = c; ctx.fill(); txt(s, 88, y + 68 + j * 27, 19, PAL.fg, 'left', 600); });
   });

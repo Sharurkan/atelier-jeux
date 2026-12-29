@@ -127,7 +127,35 @@ function trainee(c, n, combo, k, mainDe, coul, debut = 0.28, arme = null, t = 0)
   c.globalAlpha = alpha; c.globalCompositeOperation = mode;
 }
 
-/** o : { tenue (0..7), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage), argent (cheveux du rival), assis (sur son trône, épée plantée devant lui), jambes (image des jambes pliées) } */
+// Son regard s'allume avec la jauge de Technique. Pleine : une traînée de lumière flotte derrière ses yeux.
+const REGARD = { 0: [[359, 223, 17]], 1: [[357, 200, 17]] }; // tenues sans lueur au départ
+function regard(c, charge, n, p, coul, t, course) {
+  const q = Math.min(1, (charge - 0.25) / 0.75);
+  const plein = charge >= 1;
+  const mode = c.globalCompositeOperation, alpha = c.globalAlpha;
+  c.globalCompositeOperation = 'lighter';
+  (REGARD[n] ?? ROIS[n].yeux).forEach(([x0, z0, l], i) => {
+    const [x, z] = p ? attache(p, n, [x0, z0]) : [x0, z0];
+    const a = i ? 0.7 : 1;
+    halo(c, x, z, l * (1 + q * 1.3), coul, a * q * (0.75 + 0.2 * Math.sin(t * 5)), l * (0.6 + q * 0.5));
+    halo(c, x, z, l * 0.55, '#ffffff', a * q * 0.9, l * 0.3);
+    const L = (plein ? 175 : 85 * Math.max(0, q - 0.35)) * (1 + course * 0.4) * a; // l'image regarde à gauche : la traînée part à droite
+    if (L < 6) return;
+    const onde = (u) => z - 46 * u * u + Math.sin(t * 7 - u * 5.5 + i) * 17 * u;
+    for (let k = 0; k < 3; k++) { // deux voiles de couleur, puis un cœur blanc plus court
+      const e = [13, 7, 3][k] * (plein ? 1.2 : 0.85), l2 = L * [0.72, 1, 0.42][k];
+      c.globalAlpha = alpha * a * [0.28, 0.6, 0.9][k];
+      c.fillStyle = k === 2 ? '#ffffff' : coul;
+      c.beginPath(); c.moveTo(x - e * 0.8, z);
+      for (let m = 0; m <= 10; m++) { const u = m / 10; c.lineTo(x + l2 * u, onde(u * l2 / L) - e * (1 - u) ** 0.7); }
+      for (let m = 9; m >= 0; m--) { const u = m / 10; c.lineTo(x + l2 * u, onde(u * l2 / L) + e * 0.7 * (1 - u) ** 1.3); }
+      c.closePath(); c.fill();
+    }
+  });
+  c.globalAlpha = alpha; c.globalCompositeOperation = mode;
+}
+
+/** o : { tenue (0..7), charge (jauge de Technique, 0..1), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage), argent (cheveux du rival), assis (sur son trône, épée plantée devant lui), jambes (image des jambes pliées) } */
 export function dessineRoi(c, o) {
   const { t, k, course = 0, aura = null } = o;
   const { feu, f, lame, souple: SOUPLE, main: MAIN, poing, main2, poing2, lueurs, yeux, ...im } = ROIS[o.tenue ?? 7];
@@ -209,6 +237,7 @@ export function dessineRoi(c, o) {
   }
 
   // regard
+  if (o.charge > 0.25) regard(c, o.charge, n, p, n ? feu : '#dfe8ff', t, course);
   const y = f * (0.6 + 0.2 * Math.sin(t * 1.9) + frappe * 0.5 + (o.lueur ?? 0));
   if (f > 0.3) yeux.forEach(([x0, z0, l], i) => { const [x, z] = p ? attache(p, n, [x0, z0]) : [x0, z0]; halo(c, x, z, l, feu, i ? y * 0.8 : y, l * 0.54); });
   c.restore();

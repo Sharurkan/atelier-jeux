@@ -36,6 +36,7 @@ const loop = startGame({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
     jour: S.jour && { ...S.jour, or: Math.round(S.jour.or), joue: Math.round(S.jour.joue) }, hier: S.hier, or0: S.or,
+    moment: journal.moment.conseil(), vie: S.vie, reserve: S.reglages.reserve, orJuste: S.or, cote: S.cote,
     verrou: game.verrou ? game.verrou.k : null, spectacle: !!game.spectacle,
     force: S.force, serie: serie.n, trone: S.palais.trone ?? null,
     chasse: S.chasse && { id: S.chasse.id, de: S.chasse.de }, cherche: game.cherche ?? null, amesVues: S.amesVues, vus: S.vus,

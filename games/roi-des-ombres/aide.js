@@ -4,7 +4,7 @@ export const AIDES = {
   reglages: ['Comment jouer', 'Ton héros se bat tout seul. Dépense ton or dans Force et Vitalité, et tape l’ennemi pour aider. Garde le doigt sur « Améliorer » pour acheter vite.', 'Quand la Technique est pleine, touche-la. Après un gardien, prends son âme pour en faire une ombre.'],
   confort: ['Affichage et confort', 'Change ici ce que tu vois et comment tu tiens l’appareil.', 'Rien de tout cela ne change la difficulté.'],
   ames: ['Automatique', 'Choisis ce que devient chaque âme gagnée : demander, garder ou absorber.', 'Pratique quand tu laisses le jeu tourner.'],
-  achats: ['Achats automatiques', 'Le jeu achète pour toi ce que tu coches, la moins chère d’abord.', 'Tu peux mettre une part de ton or de côté pour le marchand.'],
+  achats: ['Achats automatiques', 'Le jeu achète pour toi ce que tu coches, la moins chère d’abord.', 'Tu peux mettre de côté une part de ton or, ou une somme fixe que le jeu ne touche pas.'],
   carte: ['Carte des mondes', 'Chaque monde a cinq portails, et un gardien au cinquième.', 'Après le sixième monde, le voyage recommence avec des monstres plus forts.'],
   mur: ['Mur d’armes', 'Tes seize armes. Un creux dans la pierre attend celle qu’il te manque.', 'Touche une arme pour voir sa force et sa Technique, puis porte-la si tu veux.'],
   comparer: ['Comparer', 'Deux ombres face à face. Le vert montre la meilleure des deux.', 'Si l’une est sortie et l’autre au repos, tu peux les échanger d’un doigt.'],

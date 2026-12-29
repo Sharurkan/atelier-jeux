@@ -6,6 +6,7 @@ import { melange } from './decor.js';
 import { ctx, W, H, anim, PAL, S, DOUX, game, M, CARTE } from './etat.js';
 import { FONTE, txt, cadre, jauge } from './outils.js';
 import { boutonsDessus } from './ecrans.js';
+import { journal } from './lieux.js';
 
 // ---------- L'Éveil ----------
 export function eclat(x, y, t, c = '#8ff0ff') {
@@ -28,7 +29,8 @@ export function ecranEveil() {
   ctx.fillRect(0, 0, W, H);
   halo(ctx, W / 2, 380, 420, '#5a2fc0', 0.35 + 0.05 * Math.sin(anim.t));
   txt('L’Éveil', 26, 48, 38, PAL.fg, 'left', 900);
-  txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}` : 'Recommence plus fort, garde tes ombres', 26, 84, 17, DOUX, 'left', 600);
+  if (journal.moment.conseil()?.v === 'oui') txt('C’est le bon moment pour t’éveiller', 26, 84, 17, '#5fe39a', 'left', 800);
+  else txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}` : 'Recommence plus fort, garde tes ombres', 26, 84, 17, DOUX, 'left', 600);
   txt(String(S.eclats), 510, 48, 36, '#8ff0ff', 'right', 900);
   eclat(510 - ctx.measureText(String(S.eclats)).width - 20, 46, 16);
   txt(S.eclats > 1 ? 'éclats' : 'éclat', 510, 80, 16, '#8ff0ff', 'right', 700);

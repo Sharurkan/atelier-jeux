@@ -30,10 +30,15 @@ export function ecranAchats() {
   ctx.fillRect(0, 0, W, H);
   txt('Dès que tu as l’or, le jeu achète la moins chère', 26, 92, 17, DOUX, 'left', 600);
   txt('des améliorations cochées. Tes choix restent après un Éveil.', 26, 116, 17, DOUX, 'left', 600);
-  txt('Or mis de côté, pour le marchand', 26, 696, 21, PAL.fg, 'left', 900);
-  txt('Une part de tout l’or gagné. Tu peux le dépenser à la main.', 26, 720, 15, DOUX, 'left', 600);
-  if (S.reglages.garde) txt(`De côté : ${court(Math.min(S.cote, S.or))} or sur ${court(S.or)}`, W / 2, 822, 21, PAL.secondary, 'center', 800);
-  else txt(`Tu as ${court(S.or)} or`, W / 2, 822, 19, DOUX, 'center', 600);
+  txt('Or mis de côté, pour le marchand', 26, 590, 20, PAL.fg, 'left', 900);
+  txt('Une part de tout l’or gagné. Tu peux le dépenser à la main.', 26, 613, 15, DOUX, 'left', 600);
+  const r = S.reglages.reserve;
+  txt('Réserve : l’or que le jeu ne touche jamais', 26, 722, 20, PAL.fg, 'left', 900);
+  txt('Il n’achète qu’avec le reste. Revient à zéro après un Éveil.', 26, 746, 15, DOUX, 'left', 600);
+  cadre(92, 772, 188, 50, '#0b0814', r ? PAL.secondary : '#ffffff30', 9, 2);
+  txt(r ? court(r) : 'Aucune', 186, 798, 24, r ? PAL.secondary : DOUX, 'center', 900, 170);
+  const garde = Math.min(S.or, Math.max(S.cote, r)); // la plus grande des deux compte
+  txt(garde ? `Protégé : ${court(garde)} or sur ${court(S.or)}` : `Tu as ${court(S.or)} or`, W / 2, 846, 18, garde ? PAL.secondary : DOUX, 'center', 800);
   boutonsDessus();
 }
 

@@ -45,8 +45,8 @@ export function listeBoutons() {
   if (game.aide) b('cherche', 36, 646, 468, 60, guide, { genre: 'plein', texte: 'Chercher dans l’aide', taille: 23 });
   if (game.aide) return b('ok', 0, 0, W, H, () => { game.aide = null; sfx.click(); }, { genre: 'rien' });
   if (game.eveil === 'confirme') {
-    b('non', 44, 776, 216, 64, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'fin', texte: 'Pas encore' });
-    b('oui', 280, 776, 216, 64, A.eveille, { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
+    b('non', 44, 806, 216, 64, () => { ouvreEveil('arbre'); sfx.click(); }, { genre: 'fin', texte: 'Pas encore' });
+    b('oui', 280, 806, 216, 64, A.eveille, { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
     return;
   }
   if (game.eveil) {
@@ -139,8 +139,9 @@ export function listeBoutons() {
       b('coffre', 176, 770, 324, 64, () => A.ouvreCoffre(), { genre: 'plein', texte: n > 1 ? `Ouvrir (${n} coffres)` : 'Ouvrir le coffre', coul: n ? (M.quetes.dore() ? '#b8801a' : '#2f8f5b') : PAL.muted, taille: 23 });
     } else if (game.ecran === 'achats') {
       ongletsAuto();
-      CASES.forEach(([k, q], i) => b(`auto${k}`, 24, 146 + i * 104, 492, 92, q.agir, { genre: 'reglage', q }));
-      GARDES.forEach((texte, i) => { const v = REGLES.achat.gardes[i]; b(`garde${i}`, 24 + i * 167, 736, 158, 50, () => { A.regleGarde(v); sfx.click(); sauver(); }, { genre: 'lot', texte, on: S.reglages.garde === v }); });
+      CASES.forEach(([k, q], i) => b(`auto${k}`, 24, 136 + i * 86, 492, 80, q.agir, { genre: 'reglage', q }));
+      GARDES.forEach((texte, i) => { const v = REGLES.achat.gardes[i]; b(`garde${i}`, 24 + i * 167, 634, 158, 46, () => { A.regleGarde(v); sfx.click(); sauver(); }, { genre: 'lot', texte, on: S.reglages.garde === v }); });
+      [['moins', 24, 62, '−', -1], ['plus', 286, 62, '+', 1], ['tout', 356, 160, 'Tout mon or', 0]].forEach(([id, x, w, texte, sens]) => b(`reserve${id}`, x, 772, w, 50, () => { A.regleReserve(sens); sfx.click(); sauver(); }, { genre: 'lot', texte, on: false }));
     } else if (game.ecran === 'ames') {
       ongletsAuto();
       AUTOS.forEach(([v, nom, coul], i) => b(`tout${i}`, 108 + i * 138, 126, 132, 42, () => { for (const e of ESPECES) A.regleAme(e.id, v); sfx.click(); sauver(); }, { genre: 'plein', texte: nom, coul, taille: 19 }));

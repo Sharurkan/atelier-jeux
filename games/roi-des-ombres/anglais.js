@@ -259,6 +259,25 @@ Verrou d’écran|Screen lock
 Une âme attend ton choix|A soul awaits your choice
 Garde le doigt sur le cadenas pour déverrouiller|Keep your finger on the padlock to unlock
 Dans les réglages, « Verrouiller » laisse le jeu tourner seul sans que les touches comptent. Garde le doigt sur le cadenas pour revenir.|In settings, “Lock” lets the game run on its own while touches do nothing. Keep your finger on the padlock to come back.
+Bon moment pour l’Éveil|Right time to awaken
+Réserve d’or|Gold reserve
+Aucune|None
+C’est le bon moment|Now is the right time
+C’est le bon moment pour t’éveiller|Now is the right time to awaken
+Comme tu veux|Up to you
+Pousse encore un peu|Push a little further
+Tu es tombé # fois au portail # : des talents t’aideront à passer.|You fell # times at gate #: talents will help you through.
+Tes portails ralentissent : recommencer te rendra plus fort, plus vite.|Your gates are slowing down: starting over will make you stronger, faster.
+Encore +# éclat(s) au portail #. Passe quelques portails pour un avis plus précis.|+# more shard(s) at gate #. Clear a few gates for better advice.
+Encore +# éclat(s) au portail #, dans environ # min. Les deux se valent.|+# more shard(s) at gate #, in about # min. Both are fine.
+Tu avances vite. Encore +# éclat(s) au portail #, dans environ # min.|You move fast. +# more shard(s) at gate #, in about # min.
+Réserve : l’or que le jeu ne touche jamais|Reserve: gold the game never touches
+Il n’achète qu’avec le reste. Revient à zéro après un Éveil.|It only buys with the rest. Resets to zero after an Awakening.
+Tout mon or|All my gold
+Protégé : @ or sur @|Protected: @ gold out of @
+Dans Automatique, « Réserve » garde une somme que les achats automatiques ne touchent jamais.|Under Automatic, “Reserve” keeps a sum that automatic purchases never touch.
+Avant de t’éveiller, le jeu te dit s’il vaut mieux le faire maintenant ou pousser encore, et pourquoi.|Before you awaken, the game tells you whether to do it now or push further, and why.
+Tu peux mettre de côté une part de ton or, ou une somme fixe que le jeu ne touche pas.|You can set aside a share of your gold, or a fixed sum the game never touches.
 Où la trouver|Where to find it
 Tu affrontes directement son maître.|You face its master right away.
 Ensuite, tu reviens à ton portail, au même point.|Then you return to your gate, right where you left.

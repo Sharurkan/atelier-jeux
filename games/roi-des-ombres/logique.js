@@ -33,6 +33,7 @@ export const TUNING = {
   mesure: { pas: 0.5, cases: 11 }, // compteur : 5 s de combat, par tranches d'une demi-seconde
   attenteChoix: 20, autoAme: 0.9, lotMax: 1000, achat: { pas: 0.5, max: 200, gardes: [0, 0.25, 0.5] }, reserveAmes: 12, retourBoss: 12,
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
+  moment: { portails: 5, chutes: 3 }, // conseil d'Éveil : portails regardés, défaites d'affilée
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
   piege: { meute: 0.35, glace: 0.25, duel: 1.5, explosion: 0.3, vol: 0.03 }, // dégâts reçus par le gardien, force du héros en duel, parts de vie perdues
@@ -67,7 +68,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -105,6 +106,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   S.reglages.achats = Object.fromEntries(ACHATS.filter((k) => S.reglages.achats?.[k] === true).map((k) => [k, true]));
   if (!T.achat.gardes.includes(S.reglages.garde)) S.reglages.garde = 0;
   if (!(S.cote >= 0)) S.cote = 0;
+  if (!(S.reglages.reserve >= 0 && S.reglages.reserve < Infinity)) S.reglages.reserve = 0;
   // Ancienne partie déjà éveillée : son record vient d'une vie passée s'il dépasse celui de cette vie.
   if (sauve && sauve.explore === undefined && S.eveils && S.meilleur > S.record) S.explore = S.meilleur;
   const R = {
@@ -274,7 +276,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     vite: () => T.vite + (S.tour >= 150 ? 1 : 0), // Grâce du temps
     affinite: () => T.affinite + tal('lien'),
     occupe: () => !!(R.choix || R.rencontre || R.siege || R.duel || R.donjon),
-    eclats: () => (S.portail < T.eveil.portail ? 0 : Math.floor(((S.portail - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')) * (1 + gu('astre')))),
+    eclats: (p = S.portail) => (p < T.eveil.portail ? 0 : Math.floor(((p - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')) * (1 + gu('astre')))),
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
     orMonstre: (p = S.portail) => T.monstreOr * T.monstreOrX ** (p - 1),
@@ -613,7 +615,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         const c = x === 'arme' ? M.coutArme(S.arme) : M.cout(x);
         if (c < prix) { prix = c; k = x; }
       }
-      if (!k || prix > S.or - S.cote) break;
+      if (!k || prix > S.or - Math.max(S.cote, S.reglages.reserve)) break;
       achete(k, 1, prix);
     }
     orVu = S.or;
@@ -623,6 +625,13 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     // Achat automatique : cocher une amélioration, choisir la part d'or mise de côté.
     regleAchat(k) { if (S.reglages.achats[k]) delete S.reglages.achats[k]; else S.reglages.achats[k] = true; },
     regleGarde(v) { S.reglages.garde = v; S.cote = S.or * v; orVu = S.or; },
+    /** Somme que les achats automatiques ne touchent jamais. sens : 1 ou -1, d'un cran (1, 2, 5, 10…) ; 0 : tout l'or d'aujourd'hui. */
+    regleReserve(sens) {
+      const r = S.reglages.reserve;
+      if (!sens) { S.reglages.reserve = Math.floor(S.or); return; }
+      const l = []; for (let x = 100; l.length < 3 * 60; x *= 10) l.push(x, 2 * x, 5 * x);
+      S.reglages.reserve = sens > 0 ? l.find((x) => x > r * 1.001) ?? r : l.findLast((x) => x < r * 0.999) ?? 0;
+    },
     ameliore(k, lot = 1) {
       const { n, cout } = M.lot(k, lot);
       if (!n || S.or < cout) return emet('refus');
@@ -838,6 +847,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       const force = tal('elan');
       const essence = Math.floor(S.essence * tal('sillage'));
       Object.assign(S, { or, xp, niv, force, vita: force, agi, crit, portail, record, essence, armes, arme, ames: [], eclats: S.eclats + n, eveils: S.eveils + 1, explore: S.meilleur });
+      S.reglages.reserve = 0; // sinon plus aucun achat automatique au début de la nouvelle vie
       S.equipe.length = Math.min(S.equipe.length, M.places());
       Object.assign(R, { phase: 'marche', t: 1.2, vague: 0, ennemi: null, attH: 0, impact: -1, attE: 0, charge: 0, bossOk: true, retour: 0, souffle: false, piege: null, evt: null, rouge: false, vie: M.vieMax() });
       mes.cases.fill(0);
