@@ -12,12 +12,23 @@ const LOIN = {
 for (const n of [0, 1, 2]) {
   const T = TENUES[n], q = (x, y) => (T.pose ? T.pose(x, y) : [x, y]), S = (d) => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => q(+x, +y).map((v) => v.toFixed(1)).join(' ')), t = `tenues/${n}`;
   const c = await P.charge(`${t}-corps.webp`), AVANT = S('M470 428 L486 420 L545 446 L512 474 L484 506 L466 524 L452 520 L430 494 L436 478Z');
-  await ecrit(await garde(c, LOIN[n][0]), `${t}-loin`);
   // la main droite sort de la poche : celle de gauche, éclaircie, au bout du bandage
   const w0 = q(291, 556), w1 = q(449, 509), m = tourne(30, 1.14, w0, w1), va = ([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]].map(Math.round);
   const main = await piece(eclaire(c, 1.22), S('M266 548 L300 544 L305 562 L296 580 L304 576 L316 567 L320 585 L312 616 L296 622 L262 598Z'), m);
   const PAN = 'M509 290 L604 290 L604 398 L527 390 L525 362 L517 332Z', membre = await garde(c, S(MANCHE_PRES)); if (n === 1) await efface(membre, PAN); // le pan de l'écharpe reste au corps
   await pose(membre, await garde(c, S('M480 426 L500 434 L522 446 L512 474 L486 506 L466 521 L434 490 L452 468 L470 447Z')), 0); await pose(membre, main, 0); await ecrit(membre, `${t}-membre`);
+  // le bras gauche, caché aux trois quarts sur le dessin : c'est le droit, dans l'ombre, posé sur les mêmes articulations
+  const E = q(512, 436), M = va(q(290, 591)), E2 = [[320, 478], [300, 458], [302, 432]][n], M2 = q(290, 591), angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const m2 = tourne((angle(E2, M2) - angle(E, M)) * 180 / Math.PI, long(E2, M2) / long(E, M), E, E2), sombre = eclaire(membre, .76);
+  let gauche = await piece(await garde(sombre, S('M480 388 L548 388 L556 430 L560 470 L560 640 L380 640 L380 500 L440 474Z')), TOUT, m2);
+  // sans le coin de manche qui dépassait du coude comme un os, et sans vide entre la manche et la peau
+  gauche = await efface(gauche, S('M180 340 L296 340 L290 372 L268 408 L262 446 L180 452Z'));
+  const trait = 'fill="none" stroke="#141320" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+  const peau = await peint(`<path d="${S('M267 420 L322 414 L317 448 L266 450Z')}" fill="#a08473"/><path d="${S('M296 540 L305 541 L322 556 L304 588 L288 566Z')}" fill="#85696f"/><path d="${S('M305 541 L323 556')}" ${trait}/>`);
+  await pose(peau, gauche, 0); gauche = peau;
+  await pose(gauche, await peint(`<path d="${S('M291 370 L268 408 L262 444')}" ${trait}/>`), 0);
+  if (n === 1) await pose(gauche, await garde(c, 'M255 462 L286 466 L332 508 L324 574 L300 584 L262 586Z'), 0); // son brassard
+  await pose(gauche, await piece(await garde(sombre, S(MANCHE_PRES)), TOUT, tourne(9, 1, q(508, 268), q(334, 266))), .3, 0, 4, 4); await ecrit(gauche, `${t}-loin`);
   // le corps sans ses bras : ce que l'avant-bras cachait revient, avec la toile du sweat et du jean d'à côté
   let z = await efface(await efface(Buffer.from(c), LOIN[n][1]), AVANT);
   const fond = await garde(await piece(c, TOUT, [1, 0, 0, 1, 2, -58]), S('M424 470 L480 470 L483 540 L424 540Z')), sweat = await garde(await piece(c, TOUT, [1, 0, 0, 1, 10, 58]), S('M424 410 L482 410 L481 472 L440 486 L424 492Z'));
@@ -30,7 +41,7 @@ for (const n of [0, 1, 2]) {
   await pose(c, main, .4, 2, 4, 5); await ecrit(c, `${t}-corps`);
   const g = q(290, 591), p = va(g); await ecrit(await piece(await P.charge(`${t}-epee.webp`), TOUT, [1, 0, 0, 1, p[0] - g[0], p[1] - g[1]]), `${t}-epee`);
   const doigts = [[262, 560], [280, 581], [284, 592], [290, 604], [292, 616], [312, 612], [320, 585], [317, 570], [302, 582], [294, 580], [296, 560]];
-  console.log(n, 'bras droit :', JSON.stringify({ main: p, poing: doigts.map(([x, y]) => va(q(x, y))), dec: [p[0] - g[0], p[1] - g[1]].map(Math.round), coude: q(512, 436).map(Math.round), epaule: q(508, 268).map(Math.round) }));
+  console.log(n, 'bras droit :', JSON.stringify({ main: p, poing: doigts.map(([x, y]) => va(q(x, y))), poing2: doigts.map(([x, y]) => va(q(x, y))).map(([x, y]) => [m2[0] * x + m2[2] * y + m2[4], m2[1] * x + m2[3] * y + m2[5]].map(Math.round)), dec: [p[0] - g[0], p[1] - g[1]].map(Math.round), coude: q(512, 436).map(Math.round), epaule: q(508, 268).map(Math.round) }));
 }
 const BRAS = 'M448 312 L522 318 L532 342 L556 366 L556 440 L532 470 L532 512 L526 550 L508 572 L478 580 L446 548 L454 495 L468 470 L463 400 L452 350Z', VIDE = 'M448 326 L532 326 L600 340 L600 480 L540 500 L532 560 L508 574 L478 582 L446 548 L454 495 L468 470 L463 400 L452 350Z';
 for (const f of ['tenues/6', 'roi']) {

@@ -13,9 +13,9 @@ const EPAULIERE = 'M463 149 L440 157 L420 179 L405 208 L397 246 L402 264 L415 27
 const os = (S, E, M, S2, E2, M2, cou, devant) => ({ pres: { S, E, M }, loin: { S: S2, E: E2, M: M2 }, cou, devant });
 const plaque = (dx, dy, k) => EPAULIERE.replace(/(-?\d+) (-?\d+)/g, (_, x, y) => `${Math.round(dx + (x - 465) * k - (y - 235) * k * 0.07)} ${Math.round(dy + (y - 235) * k + (x - 465) * k * 0.07)}`);
 const OS = [
-  os([496, 350], [496, 491], [431, 585], [340, 345], [320, 478], [302, 622], [395, 265]),
-  os([486, 325], [505, 481], [428, 574], [326, 335], [300, 458], [290, 616], [390, 240]),
-  os([508, 268], [512, 436], [428, 543], [328, 272], [302, 432], [290, 591], [400, 192]),
+  os([496, 350], [496, 491], [431, 585], [350, 347], [320, 478], [302, 622], [395, 265]),
+  os([486, 325], [505, 481], [428, 574], [338, 332], [300, 458], [290, 616], [390, 240]),
+  os([508, 268], [512, 436], [428, 543], [336, 270], [302, 432], [290, 591], [400, 192]),
   os([514, 256], [516, 421], [509, 565], [322, 285], [296, 415], [287, 583], [398, 172], plaque(502, 247, 0.94)),
   os([507, 250], [517, 415], [510, 561], [322, 256], [294, 408], [286, 579], [395, 162]),
   os([514, 246], [518, 410], [511, 557], [320, 250], [292, 402], [285, 575], [395, 155], plaque(503, 233, 1.06)),
@@ -35,7 +35,7 @@ const CLES = ['bx', 'by', 'bu', 'tw', 'te', 'ep', 'co', 'la', 'pg', 'pd', 'tg', 
 const P = (o) => ({ bx: 0, by: 0, bu: 0, tw: 1, te: 0, ep: 0, co: 0, la: 0, pg: 0, pd: 0, tg: 0, td: 0, ge: 0, ca: 0, pl: 0, e2: 0, c2: 0, l2: 0, dm: 0, ...o });
 const REPOS = OS.map(({ pres: a, loin: b }) => P({ ep: a.t1, co: a.t2 - a.t1, e2: b.t1, c2: b.t2 - b.t1 }));
 // Débutant : en combat, il garde sa petite lame à deux mains devant lui
-export const GARDE = P({ bx: 6, by: 20, bu: -0.05, te: 0.04, ep: 0.3, co: 1.05, la: 1.3, e2: 0.6, c2: 0.8, dm: 1, pg: -44, pd: 26, ge: 20 });
+export const GARDE = P({ bx: 6, by: 20, bu: -0.05, te: 0.04, ep: 1.3, co: 0.35, la: 2.1, e2: 0.6, c2: 0.8, dm: 1, pg: -44, pd: 26, ge: 20 });
 const debut = (n) => (n < 2 ? GARDE : REPOS[n]);
 // armé, frappe, suite
 const GESTES = [
@@ -51,7 +51,7 @@ const GESTES = [
 ];
 // Le bras gauche, selon la prise. Une main : il fait balancier. Deux mains : il suit la poignée. Dagues : il frappe juste après le droit.
 const avec = (f) => GESTES.map((g, c) => g.map((p, m) => ({ ...p, ...f(c, m, p) })));
-const GAUCHE = [{ e2: 0.55, c2: 0.5 }, { e2: -0.75, c2: 0.45 }, { e2: -0.6, c2: 0.5 }];
+const GAUCHE = [{ e2: 0.15, c2: 0.6 }, { e2: -0.4, c2: 0.55 }, { e2: -0.3, c2: 0.55 }];
 const DAGUES = [
   [{ e2: -0.2, c2: 0.9, l2: 0.5 }, { e2: 2.5, c2: 0.8, l2: 3.1 }, { ep: 0.2, co: 1, la: 0.5, e2: 1.15, c2: 0.15, l2: 0.6, bu: -0.3 }],
   [{ e2: -0.3, c2: 1, l2: 0.4 }, { e2: -0.7, c2: 2, l2: 1.1 }, { ep: 0.1, co: 1.3, la: 0.9, e2: 1.6, c2: 0.1, l2: 1.05, bu: -0.3 }],
@@ -64,6 +64,8 @@ const COUPS = {
 };
 // Les très grandes lames pèsent : plus d'élan, et il finit plus bas
 COUPS.lourd = COUPS.deux.map((g) => g.map((p, m) => ({ ...p, bu: p.bu * (m ? 1.15 : 1.5), by: p.by + (m ? 14 : 4), ge: p.ge + 10, ca: p.ca * 1.2 })));
+// Petite lame à deux mains : les mains restent loin devant, sinon le bras gauche disparaît derrière le buste et on croit qu'il n'en a qu'une
+[[0, 2, { ep: 1.2, co: 0.2, la: 0.7 }], [1, 0, { ep: 1.05, co: 1 }], [2, 0, { ep: 0.95, co: 0.8, la: 1.5 }]].forEach(([c, m, p]) => Object.assign(COUPS.deux[c][m], p));
 const doux = (q) => q * q * (3 - 2 * q);
 const entre = (a, b, q, r = {}) => { for (const c of CLES) r[c] = a[c] + (b[c] - a[c]) * q; return r; };
 /** Pose à l'instant k (0..1) du coup. L'impact des règles tombe à 0,38. */
@@ -78,8 +80,8 @@ export function poseCoup(combo, k, n = 0) {
 }
 /** Pose de course, q : place dans la foulée (0..1). */
 function poseCourse(q, n) {
-  const a = q * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
-  return P({ bx: -14, by: 16 + 12 * Math.cos(a * 2), bu: -0.24, tw: 1 + 0.05 * s, te: 0.14, ep: -0.15 - 0.3 * s, co: 1.1, la: 0.75 - 0.12 * s, pg: -26 - 112 * s, pd: 26 + 112 * s, tg: 74 * Math.max(0, c), td: 74 * Math.max(0, -c), ge: 34, ca: 78 + 16 * s, e2: -0.1 + 0.55 * s, c2: 1, l2: PRISE[n] === 'dagues' ? 0.7 : 0, dm: PRISE[n] === 'deux' ? 1 : 0 });
+  const a = q * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), deux = PRISE[n] === 'deux' && n < 2; // petite lame à deux mains : elle reste devant lui
+  return P({ bx: -14, by: 16 + 12 * Math.cos(a * 2), bu: -0.24, tw: 1 + 0.05 * s, te: 0.14, ep: deux ? 1.25 - 0.1 * s : -0.15 - 0.3 * s, co: deux ? 0.4 : 1.1, la: (deux ? 1.9 : 0.75) - 0.12 * s, pg: -26 - 112 * s, pd: 26 + 112 * s, tg: 74 * Math.max(0, c), td: 74 * Math.max(0, -c), ge: 34, ca: 78 + 16 * s, e2: -0.1 + 0.55 * s, c2: 1, l2: PRISE[n] === 'dagues' ? 0.7 : 0, dm: PRISE[n] === 'deux' ? 1 : 0 });
 }
 
 const pas = (a, b, v) => { const q = (v - a) / (b - a); return q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q); };
@@ -117,11 +119,11 @@ function brasLoin(p, n) {
   const o = OS[n].loin, u = p.bu * haut(o.S[1]), s = corps(o.S[0], o.S[1], p, n), a = p.e2 - o.t1 + u;
   const l = { o, s, a, e: tour(o.E[0] - o.S[0] + s[0], o.E[1] - o.S[1] + s[1], s[0], s[1], a), b: p.e2 + p.c2 - o.t2 + u, k: 1 };
   if (p.dm < 0.01) return l;
-  // deux mains : la gauche va chercher la poignée, le coude se place tout seul
-  const m = main(p, n), libre = bout(l), r = (n > 5 ? 46 : 17) / Math.hypot(m.X, m.Y), x = libre[0] + (m.x - m.X * r - libre[0]) * p.dm, y = libre[1] + (m.y - m.Y * r - libre[1]) * p.dm;
-  const dx = x - s[0], dy = y - s[1], d = Math.max(Math.hypot(dx, dy), Math.abs(o.l1 - o.l2) + 6), k = Math.min(1.3, Math.max(1, d / ((o.l1 + o.l2) * 0.985))), A = o.l1 * k, B = o.l2 * k;
+  // deux mains : la gauche va chercher la poignée, le coude se place tout seul. Poignée proche : le bras est vu un peu en raccourci (k < 1)
+  const m = main(p, n), libre = bout(l), r = (n > 5 ? 46 : 25) / Math.hypot(m.X, m.Y), x = libre[0] + (m.x - m.X * r - libre[0]) * p.dm, y = libre[1] + (m.y - m.Y * r - libre[1]) * p.dm;
+  const dx = x - s[0], dy = y - s[1], d = Math.max(Math.hypot(dx, dy), Math.abs(o.l1 - o.l2) + 6), k = Math.min(1.3, Math.max(0.85, d / ((o.l1 + o.l2) * 0.9))), A = o.l1 * k, B = o.l2 * k;
   const c = Math.acos(Math.max(-1, Math.min(1, (A * A + d * d - B * B) / (2 * A * d)))), t = Math.atan2(dy, dx);
-  const [e1, e2] = [t + c, t - c].map((q) => [s[0] + Math.cos(q) * A, s[1] + Math.sin(q) * A]), e = e1[1] - e1[0] * 0.4 > e2[1] - e2[0] * 0.4 ? e1 : e2; // coude vers le bas et l'avant
+  const e = [s[0] + Math.cos(t - c) * A, s[1] + Math.sin(t - c) * A]; // un coude ne plie que dans un sens : main basse, il est en arrière, caché par le buste ; main haute, il est devant
   const vers = (P0, P1, Q0, Q1) => Math.atan2(Q1[1] - Q0[1], Q1[0] - Q0[0]) - Math.atan2(P1[1] - P0[1], P1[0] - P0[0]);
   return { o, s, a: vers(o.S, o.E, s, e), e, b: vers(o.E, o.M, e, [x, y]), k };
 }
@@ -207,12 +209,15 @@ function calcule(n, sources, p, cerne) {
       const t = (x0 - S[0]) * ux + (y0 - S[1]) * uy, g = (gros - 1) * (1 - 0.65 * pas(E[1] - 20, E[1] + 90, y0)), x = x0 + ux * t * g, y = y0 + uy * t * g;
       const q = pas(-26, 26, ((x - E[0]) * lx + (y - E[1]) * ly) / l1);
       const A = tour((x - S[0]) * k + s[0], (y - S[1]) * k + s[1], s[0], s[1], a), B = tour((x - E[0]) * k + e[0], (y - E[1]) * k + e[1], e[0], e[1], b);
-      return [A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q];
+      const r = [A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q];
+      if (src !== loin || a >= 0 || a < -1.6) return r; // sous -1,6, c'est un bras levé
+      const z = 1 - pas(0, 90, ((x - S[0]) * lx + (y - S[1]) * ly) / l1), c = ici(x, y); // bras en arrière : le haut de la manche reste cousu à l'épaule
+      return [r[0] + (c[0] - r[0]) * z, r[1] + (c[1] - r[1]) * z];
     });
   };
   const bg = brasLoin(p, n), dessus = n > 4 && bout(bg)[1] > bg.s[1] + 50; // le bras gauche est derrière le corps ; baissé, il passe devant la cape
   // sa manche, à demi cachée sur l'illustration, retrouve sa largeur quand il bouge
-  const gauche = () => bras(loin, bg, 1 + (n < 3 ? 0.42 : n < 6 ? 0.22 : 0) * Math.min(1, Math.abs(bg.a) + Math.abs(bg.b - bg.a) * 0.5));
+  const gauche = () => bras(loin, bg, 1 + (n > 2 && n < 6 ? 0.22 : 0) * Math.min(1, Math.abs(bg.a) + Math.abs(bg.b - bg.a) * 0.5));
   if (!dessus) gauche();
   if (tronc.jambes) tronc.jambes.forEach((j, i) => couche(tampon, j, (x, y) => corps(x, y, p, n, 1 - i))); // la droite, puis la gauche devant
   couche(tampon, tronc, ici);
