@@ -31,7 +31,7 @@ export const P = {
   monture: '#1c1622',
 };
 
-// D'après l'image de référence du couple : cheveux roux cuivré ; loup tout roux, barbe et chignon plus foncés. Bout de queue sombre : en blanc, il fait renard.
+// Bout de queue sombre : en blanc, il fait renard.
 const CHEVEUX = { base: '#cf5424', ombre: '#8f3319', clair: '#f58a3c' };
 const PELAGE = {
   base: '#cb8044', ombre: '#8f4d27', clair: '#f8ddb6', patte: '#e9b47c', oreille: '#e7a98a', boutQueue: '#8a431f',
