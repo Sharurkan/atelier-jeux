@@ -43,6 +43,39 @@ export function sceauSol(c, l, t, force = 1) {
   c.restore();
   c.globalAlpha = a;
 }
+/** Le sceau se trace en traits de feu. p : 0 (rien) à 1 (complet, il ressemble alors à sceauSol). */
+export function graveSceau(c, l, t, p) {
+  if (p <= 0) return;
+  halo(c, 0, 0, l * 1.2, '#ff8a1a', 0.7 * p, l * 0.35);
+  c.save();
+  c.translate(0, 2); c.scale(1, 0.24); c.rotate(t * 0.35);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const a1 = Math.min(1, p / 0.55) * 6.2832;
+  const a2 = Math.max(0, Math.min(1, (p - 0.15) / 0.5)) * 6.2832;
+  const n = Math.max(0, Math.min(1, (p - 0.4) / 0.6)) * 5; // les cinq branches, l'une après l'autre
+  let px = 0; let py = -l * 0.8;
+  for (let k = 0; k < 3; k++) {
+    c.lineWidth = l * (k === 0 ? 0.16 : k === 1 ? 0.07 : 0.025);
+    c.strokeStyle = k === 0 ? '#ff5a1080' : k === 1 ? CORROMPU.vif : '#fffbe0';
+    c.beginPath(); c.arc(0, 0, l, -1.571, -1.571 + a1); c.stroke();
+    if (a2) { c.beginPath(); c.arc(0, 0, l * 0.8, -1.571 - a2, -1.571); c.stroke(); }
+    if (!n) continue;
+    c.beginPath(); c.moveTo(0, -l * 0.8);
+    for (let i = 0; i < 5 && i < n; i++) {
+      const u = Math.min(1, n - i);
+      const b = i * 2.513 - 1.571;
+      px = (Math.cos(b) * (1 - u) + Math.cos(b + 2.513) * u) * l * 0.8;
+      py = (Math.sin(b) * (1 - u) + Math.sin(b + 2.513) * u) * l * 0.8;
+      c.lineTo(px, py);
+    }
+    c.stroke();
+  }
+  if (p < 1) { // la pointe de feu qui trace
+    if (a1 < 6.28) halo(c, Math.cos(a1 - 1.571) * l, Math.sin(a1 - 1.571) * l, l * 0.4, '#fff0b0', 1);
+    if (n) halo(c, px, py, l * 0.4, '#fff0b0', 1);
+  }
+  c.restore();
+}
 /** Les étincelles qui montent du sceau, devant le corps. */
 export function etincelles(c, l, t, force = 1) {
   const a = c.globalAlpha;

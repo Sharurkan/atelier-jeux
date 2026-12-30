@@ -349,8 +349,8 @@ export const EMET = {
     game.ombre = id;
     annonce(ESP[id].nom, 'OMBRE CORROMPUE : DÉGÂTS ×1,5', CORROMPU.vif, 2.4);
     juice.shake(0.8);
-    juice.flash('#ff1f45', 0.4, 0.6);
-    fx2d.burst({ x: ex(), y: SOL - 40, count: 80, colors: ['#ff1f45', '#ffb0a6', '#4a0a18'], speed: [60, 460], life: [0.5, 1.4], size: [2, 7] });
+    juice.flash(CORROMPU.vif, 0.3, 0.5);
+    fx2d.burst({ x: ex(), y: SOL - 40, count: 80, colors: [CORROMPU.vif, CORROMPU.clair, '#6a3a08'], angle: -Math.PI / 2, speed: [60, 460], life: [0.5, 1.4], size: [2, 7] });
     sfx.powerup();
     tone({ type: 'sawtooth', freq: 70, to: 210, dur: 1, vol: 0.22 });
   },

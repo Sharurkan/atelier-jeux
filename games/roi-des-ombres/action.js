@@ -5,7 +5,7 @@ import { typeDe, PIED } from './combat.js';
 import { effaceMarques, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
 import { decor, dessineDecor, precharge, SOL } from './decor.js';
 import { devance } from './lumiere.js';
-import { assise, taille, HEROS } from './boss.js';
+import { assise, taille, HEROS, largeur } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { halo } from './trait.js';
 import { porte, preparePorte } from './portes.js';
@@ -26,7 +26,7 @@ import { arene, bataille, recits, cartes, salle_, descente, hall, journal, table
 import { commencer, salue } from './accueil.js';
 import { enMain } from './objets.js';
 import { ETOILES_EVEIL } from './auras.js';
-import { CORROMPU } from './formes.js';
+import { CORROMPU, sceauSol, graveSceau } from './formes.js';
 
 // ---------- Logique ----------
 export const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
@@ -128,7 +128,7 @@ function majScene(dt) {
   a.t += dt;
   const passe = (q) => avant < q * TUNING.leveToi && a.t >= q * TUNING.leveToi;
   if (passe(0.16)) { juice.shake(0.6); tone({ type: 'sawtooth', freq: 52, to: 44, dur: 1.2, vol: 0.26 }); tone({ noise: true, freq: 300, to: 60, dur: 0.8, vol: 0.16 }); }
-  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.2 }); }
+  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: a.corrompu ? [CORROMPU.vif, CORROMPU.clair, '#7a3dff'] : ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.2 }); }
   chiffres.maj(dt);
   if (a.t >= TUNING.leveToi) { anim.scene = null; if (anim.apres) traverse(anim.apres); }
 }
@@ -145,6 +145,13 @@ export function dessineScene() {
   const l = Math.max(70, assise(a.id) * echelle({ id: a.id }) * (ESP[a.id].boss ? 1.5 : 1) * 1.25);
   flaque(ctx, x, PIED + 4, l * clamp((q - 0.1) / 0.18, 0, 1) * (1 - fin), coul, anim.t);
   brasOmbre(ctx, x, PIED, l, (q - 0.18) / 0.4, coul, anim.t);
+  if (a.corrompu && !fin) { // le sceau se grave, puis elle en sort
+    const p = (q - 0.08) / (TUNING.grave / TUNING.leveToi);
+    const r = largeur(a.id) * 0.42 * echelle({ id: a.id }) * (ESP[a.id].boss ? 1.5 : 1);
+    ctx.save(); ctx.translate(x, PIED + 2);
+    if (p < 1) graveSceau(ctx, r, anim.t, p); else sceauSol(ctx, r, anim.t);
+    ctx.restore();
+  }
   const sort = clamp((q - 0.34) / 0.26, 0, 1);
   if (sort > 0) {
     const s = 1 - (1 - sort) ** 2;
@@ -155,7 +162,7 @@ export function dessineScene() {
     ctx.translate(x, PIED + 2 + (1 - s + fin) * haut);
     ctx.rotate(-0.13 * genou); // il s'incline devant son roi
     ctx.scale(1, 1 - 0.13 * genou);
-    dessineMonstre(ctx, ESP[a.id], { t: anim.t, a: 0, ombre: true, forme: a.corrompu ? 3 : look(a.id), echelle: echelle({ id: a.id }) });
+    dessineMonstre(ctx, ESP[a.id], { t: anim.t, a: 0, ombre: true, forme: a.corrompu ? 3 : look(a.id), sansSceau: true, echelle: echelle({ id: a.id }) });
     ctx.restore();
     if (!fin) halo(ctx, x, PIED - haut * 0.55, haut * 0.7, coul, 0.35 * (1 - s) + 0.2);
   }

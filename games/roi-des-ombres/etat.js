@@ -20,6 +20,7 @@ export const TUNING = {
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
   // Mises en scène. Règle : ne pas allonger les étages.
   entree: 1.5, entreeCourte: 0.5, dejaVue: 1.7, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu. dejaVue : vitesse d'une scène déjà vue
+  grave: 0.95, // le sceau d'or se trace, sans allonger la scène
   leveToi: 2.4, // une seule fois par nouvelle ombre, et un toucher la passe
   verrou: 1.2, verrouMot: 4, // secondes à tenir le cadenas, et durée de la consigne
   plante: 6, // secondes sans toucher (accueil, écran du héros) avant qu'il plante son arme

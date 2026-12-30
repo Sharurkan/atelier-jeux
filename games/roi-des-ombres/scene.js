@@ -1,7 +1,7 @@
 // Le combat dessiné : héros, ombres, monstres, pièges et rencontres.
 import { clamp, juice, fx2d } from '@kit/index.js';
 import { taille, HEROS, echelleVraie, milieu, enFilm, largeur, assise, gueule } from './boss.js';
-import { FORMES_OMBRE, CORROMPU, sceauSol } from './formes.js';
+import { FORMES_OMBRE, CORROMPU, sceauSol, graveSceau } from './formes.js';
 import { titre } from './logique.js';
 import { PLACES } from './places.js';
 import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './combat.js';
@@ -100,7 +100,7 @@ function dessineMonstreOmbre(e, i, px, y, kk, v, court, u) {
   ctx.scale(-kk * v.sx, kk * v.sy);
   ctx.rotate(-v.rot);
   ctx.translate(-milieu(e.id), 0);
-  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
+  dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), grave: anim.leve?.id === e.id ? anim.leve.t / TUNING.grave : 1, echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
 }
 function dessineOmbre(i) {
   const e = ESP[S.equipe[i]];
@@ -327,16 +327,23 @@ export function scene() {
     dessineMonstre(ctx, ESP[id], { t: 0.5, ombre: true, forme: R.choix.corrompu ? 3 : 0, echelle: mort?.k ?? echelle({ id }) });
     ctx.restore();
   }
-  if (anim.leve) {
-    const k = Math.min(1, anim.leve.t / 0.6);
+  if (anim.leve && !S.equipe.includes(anim.leve.id)) { // au repos : elle vient montrer son sceau, puis repart. Dans l'équipe, il se grave sous elle.
+    const { id, t } = anim.leve;
+    const k = Math.min(1, t / 0.6);
+    const l = largeur(id) * 0.42 * echelle({ id }) * (ESP[id].boss ? 1.5 : 1);
+    const x = ex() - Math.max(0, t - TUNING.grave) * 560;
+    halo(ctx, ex(), SOL, 200, CORROMPU.vif, 1.2 - t * 0.7, 70);
+    ctx.save();
+    ctx.translate(x, SOL + 10);
+    if (t < TUNING.grave) graveSceau(ctx, l, anim.t, t / TUNING.grave); else sceauSol(ctx, l, anim.t);
+    ctx.restore();
     ctx.save();
     ctx.beginPath();
     ctx.rect(-W, -W, W * 3, W + SOL + 12);
     ctx.clip();
-    halo(ctx, ex(), SOL, 200, '#7a3dff', 1.2 - anim.leve.t * 0.7, 70);
-    ctx.translate(ex() - Math.max(0, anim.leve.t - 0.9) * 560, SOL + 10 + (1 - k) * (40 + taille(anim.leve.id) * HEROS));
+    ctx.translate(x, SOL + 10 + (1 - k) * (40 + taille(id) * HEROS));
     ctx.scale(-1, 1);
-    dessineMonstre(ctx, ESP[anim.leve.id], { t: anim.t, ombre: true, forme: look(anim.leve.id), a: k < 1 ? 0.5 : 0, echelle: echelle({ id: anim.leve.id }) });
+    dessineMonstre(ctx, ESP[id], { t: anim.t, ombre: true, forme: look(id), sansSceau: true, a: k < 1 ? 0.5 : 0, echelle: echelle({ id }) });
     ctx.restore();
   }
   if (anim.scene) dessineScene();
