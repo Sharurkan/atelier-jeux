@@ -1,8 +1,8 @@
 // Les monstres et leurs ombres. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
 // p : [clair, base, ombre, détail]. a : élan de l'attaque 0..1.
 import { dessineRoi } from './roi.js';
-import { enImage, enAttaque, reperes, dessineBoss } from './boss.js';
-import { FORMES_OMBRE, derriere, devant, fumee } from './formes.js';
+import { enImage, enAttaque, reperes, dessineBoss, largeur } from './boss.js';
+import { FORMES_OMBRE, derriere, devant, fumee, sceauSol, etincelles } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
 
 
@@ -504,14 +504,17 @@ const CORPS = {
   },
 };
 
-/** o : { t, a (attaque 0..1), ombre, forme (0..2, ombres), echelle } */
+/** o : { t, a (attaque 0..1), ombre, forme (0..2, ombres ; 3..5 corrompues), echelle } */
 export function dessineMonstre(c, e, o) {
   const k = (e.boss ? 1.5 : 1) * (o.echelle ?? 1);
-  const forme = o.ombre ? o.forme ?? 0 : 0;
+  const forme = o.ombre ? (o.forme ?? 0) % 3 : 0;
+  const marque = o.ombre && o.forme > 2 && !o.sansSceau ? largeur(e.id) * 0.42 : 0;
+  const force = o.u == null ? 1 : 0.65 + 0.35 * Math.abs(o.u); // le sceau pâlit quand elle bondit
   const F = FORMES_OMBRE[forme];
   const film = o.ombre && forme ? reperes(e.id, o) : null; // la parure suit le corps
   c.save();
   c.scale(k, k);
+  if (marque) sceauSol(c, marque, o.t, force);
   if (o.ombre) {
     if (o.leger) halo(c, 0, e.boss ? -86 : -60, e.boss ? 150 : 100, F.aura, 0.42); // armée entière : pas de flammes
     else if (e.boss) {
@@ -531,5 +534,6 @@ export function dessineMonstre(c, e, o) {
   else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
   c.restore();
   if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o), o.calme, film);
+  if (marque && !o.leger) etincelles(c, marque, o.t, force);
   c.restore();
 }

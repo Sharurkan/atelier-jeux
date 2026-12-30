@@ -18,7 +18,7 @@ import { largeurTexte, txt, echelle } from './outils.js';
 import { tour, AURA, look, places, hautO } from './scene.js';
 import { NOM_COURT } from './panneau.js';
 import { duree } from './ecrans-lieux.js';
-import { habit } from './formes.js';
+import { CORROMPU } from './formes.js';
 import { plaie, effacePlaies } from './marques.js';
 import { ETOILES_EVEIL } from './auras.js';
 
@@ -259,7 +259,7 @@ export const EMET = {
   },
   evolue({ id, forme }) {
     if (!(R.siege || R.duel || R.donjon || tour())) { evolutions.push({ id, forme, corrompue: !!S.ombres[id].corrompue }); return; } // une scène, dès que le combat souffle
-    const c = AURA[habit(id, forme)];
+    const c = AURA[forme];
     annonce(ESP[id].nom, `ÉVOLUTION : ${FORMES[forme].toUpperCase()}`, c, 2.4);
     juice.shake(0.7);
     juice.flash(c, 0.35, 0.5);
@@ -347,7 +347,7 @@ export const EMET = {
     anim.leve = { id, t: 0 };
     anim.mort = null;
     game.ombre = id;
-    annonce(ESP[id].nom, 'OMBRE CORROMPUE : DÉGÂTS ×1,5', '#ff5a6e', 2.4);
+    annonce(ESP[id].nom, 'OMBRE CORROMPUE : DÉGÂTS ×1,5', CORROMPU.vif, 2.4);
     juice.shake(0.8);
     juice.flash('#ff1f45', 0.4, 0.6);
     fx2d.burst({ x: ex(), y: SOL - 40, count: 80, colors: ['#ff1f45', '#ffb0a6', '#4a0a18'], speed: [60, 460], life: [0.5, 1.4], size: [2, 7] });

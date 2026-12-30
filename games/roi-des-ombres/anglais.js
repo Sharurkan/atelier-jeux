@@ -221,7 +221,7 @@ S’ÉVEILLE : SON ŒIL S’OUVRE|AWAKENS: ITS EYE OPENS
 Une ombre change d’allure aux niveaux 10 et 25. Elle devient bien plus forte à chaque fois.|A shadow changes its look at levels 10 and 25. It gets much stronger each time.
 Une ombre en double|A duplicate shadow
 Reprendre une âme que tu as déjà nourrit ton ombre : elle gagne beaucoup d’XP.|Taking a soul you already have feeds your shadow: it gains a lot of XP.
-Une âme rouge, plus rare. L’ombre qui en sort frappe plus fort que la normale.|A red, rarer soul. Its shadow hits harder than a normal one.
+Une âme marquée d’un sceau d’or, plus rare. L’ombre qui en sort frappe plus fort que la normale.|A rarer soul, marked with a golden seal. Its shadow hits harder than a normal one.
 Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne la rangent jamais.|The heart on a shadow’s card. “Best” and automatic mode never put it away.
 Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.|Open a shadow’s card, then “Compare”. Green shows the better one.
 Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.|The sanctuary gives it: all your shadows hit 25% harder. It only runs down while you play.

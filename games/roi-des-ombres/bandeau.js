@@ -18,6 +18,7 @@ import { tour } from './scene.js';
 import { NOM_COURT } from './panneau.js';
 import { duree } from './ecrans-lieux.js';
 import { bataille, descente } from './lieux.js';
+import { CORROMPU } from './formes.js';
 
 export function haut() {
   // Bandeau du haut
@@ -80,7 +81,7 @@ export function haut() {
     if (e.boss && barreStylee(e.id)) barreGardien(ctx, vue, e.id, x, y, e.vie / e.max, anim.vieE, anim.t);
     else jauge(x, y, w, chef ? 13 : 8, anim.vieE, '#ffffff');
     if (!(e.boss && barreStylee(e.id))) jauge(x, y, w, chef ? 13 : 8, Math.min(anim.vieE, e.vie / e.max), chef ? PAL.danger : '#ff6a6a', '#00000000');
-    if (chef) txtBord(`${ESP[e.id].nom}${e.corrompu ? ' corrompu' : ''}`, W / 2, e.boss ? 82 : 90, 18, e.corrompu ? '#ff8a96' : '#ffffff');
+    if (chef) txtBord(`${ESP[e.id].nom}${e.corrompu ? ' corrompu' : ''}`, W / 2, e.boss ? 82 : 90, 18, e.corrompu ? CORROMPU.clair : '#ffffff');
   }
   ctx.save(); // les chiffres passent devant la barre de vie, dans le repère du combat
   ctx.translate(W / 2, PIED);

@@ -22,6 +22,7 @@ export const TUNING = {
   entree: 1.5, entreeCourte: 0.5, dejaVue: 1.7, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu. dejaVue : vitesse d'une scène déjà vue
   leveToi: 2.4, // une seule fois par nouvelle ombre, et un toucher la passe
   verrou: 1.2, verrouMot: 4, // secondes à tenir le cadenas, et durée de la consigne
+  plante: 6, // secondes sans toucher (accueil, écran du héros) avant qu'il plante son arme
   eco: 60, ecoImages: 20, // économie de batterie : après tant de secondes sans toucher, tant d'images par seconde
   portail: 1.4, // changement de monde : pendant la marche, rien n'attend
   // Grosses attaques d'un ennemi : durées avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss), recul pour leur laisser la place, son du départ
@@ -62,6 +63,7 @@ input.bindPointer(view.canvas, view.toLocal);
 
 // ---------- Partie ----------
 export const anim = {
+  repos: 0, plante: 0, ailes: 0, // arme plantée quand personne ne touche l'écran ; ailes du roi quand la Technique est prête
   t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, introD: 1, scene: null, passe: null, apres: 0, vu: 0, recul: 0,
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
   objectif: 0, objectifDe: -1, or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, rideau: 0, nomTech: 0, rang: 0, rangDe: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,

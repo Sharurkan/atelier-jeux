@@ -26,6 +26,7 @@ import { arene, bataille, recits, cartes, salle_, descente, hall, journal, table
 import { commencer, salue } from './accueil.js';
 import { enMain } from './objets.js';
 import { ETOILES_EVEIL } from './auras.js';
+import { CORROMPU } from './formes.js';
 
 // ---------- Logique ----------
 export const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
@@ -78,7 +79,6 @@ function prepareSuite() {
   if (suite.pour !== m) { suite.pour = m; suite.n = 0; }
   if (++suite.n % 2) return;
   if (suite.n === 2) return preparePorte(m);
-  if (suite.n === 4) return tableaux.prepareBords(m);
   devance(precharge(m.fond)?.lumiere);
 }
 /** Portail suivant. Si le monde change, on traverse, sans que rien n'attende. */
@@ -136,7 +136,7 @@ export function dessineScene() {
   const a = anim.scene;
   const q = a.t / TUNING.leveToi;
   const fin = clamp((q - 0.88) / 0.12, 0, 1);
-  const coul = a.corrompu ? '#ff3a5a' : '#8a4dff';
+  const coul = a.corrompu ? CORROMPU.vif : '#8a4dff';
   ctx.globalAlpha = 0.8 * Math.min(1, q / 0.12) * (1 - fin); // tout s'assombrit, sauf eux
   ctx.fillStyle = '#05020e';
   ctx.fillRect(-W, -W, W * 3, W * 3);
@@ -175,10 +175,10 @@ export function texteScene() {
   ctx.translate(W / 2, 150);
   const k = 1 + 0.7 * (1 - e) ** 2;
   ctx.scale(k, k);
-  halo(ctx, 0, 0, 230, a.corrompu ? '#ff3a5a' : '#7a3dff', 0.7, 60);
+  halo(ctx, 0, 0, 230, a.corrompu ? CORROMPU.vif : '#7a3dff', 0.7, 60);
   txtBord('LÈVE-TOI', 0, 0, 62, '#ffffff');
   ctx.restore();
-  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? '#ff8a96' : '#d9bcff'); txt(a.corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
+  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? CORROMPU.clair : '#d9bcff'); txt(a.corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
 }
 
 function majMort(dt) {
@@ -209,6 +209,7 @@ function majEntree(dt) {
 
 /** Un pas de combat : règles et animations ensemble. */
 function avanceCombat(dt) {
+  anim.ailes = damp(anim.ailes, S.tenue === 7 && R.charge >= 1 ? 1 : 0, 6, dt);
   if (anim.cine > 0) {
     anim.cine -= dt;
     if (anim.cine <= 0) { anim.cine = 0; anim.coup = 0.3; anim.coupDur = 0.5; anim.combo = 0; A.technique(); }
@@ -266,6 +267,8 @@ function decouvre() {
 export function update(dt) {
   enMain.id = S.arme; enMain.calme = S.reglages.calme; enMain.eveil = S.armes[S.arme]?.et >= ETOILES_EVEIL;
   anim.t += dt;
+  anim.repos = (game.mode === 'play' && game.ecran !== 'heros') || input.pointer.down || input.anyPressed() ? 0 : anim.repos + dt;
+  anim.plante = damp(anim.plante, anim.repos > TUNING.plante ? 1 : 0, 5, dt);
   if (game.mode !== 'play') {
     anim.defile += dt * 60;
     if (input.pressed('action')) commencer();

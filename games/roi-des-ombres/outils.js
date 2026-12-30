@@ -9,6 +9,7 @@ import { COUL_RANG, ESP } from './donnees.js';
 import { echelleVraie } from './boss.js';
 import { PAL, ctx } from './etat.js';
 import { vignetteArme } from './objets.js';
+import { medaille } from './formes.js';
 
 // ---------- Dessin : outils ----------
 export const FONTE = "'Avenir Next Condensed','Roboto Condensed','sans-serif-condensed','Arial Narrow',system-ui,sans-serif";
@@ -100,8 +101,9 @@ export const vueOmbre = (e, etat, forme = 0) => vue(`o${e.id}${etat}${forme}`, 8
   g.translate(41, 68);
   const k = { dragon: 0.38, araignee: 0.42, loup: 0.42 }[e.corps] ?? 0.4;
   g.scale(-k, k);
-  dessineMonstre(g, e, { t: 1, ombre: etat, forme, echelle: 1 / (e.boss ? 1.5 : 1) });
+  dessineMonstre(g, e, { t: 1, ombre: etat, forme, sansSceau: true, echelle: 1 / (e.boss ? 1.5 : 1) });
   g.setTransform(2, 0, 0, 2, 0, 0);
+  if (forme > 2) medaille(g, 14, 60, 13);
   if (!etat) silhouette(g, 82, 74, melange(PAL.muted, PAL.fg, 0.14));
 });
 export const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {

@@ -16,6 +16,7 @@ import { DONS, pct, NOM_COURT } from './panneau.js';
 import { boutonsDessus, rayons } from './ecrans.js';
 import { lignes } from './eveil.js';
 import { objet } from './objets.js';
+import { CORROMPU } from './formes.js';
 
 // ---------- Équipes et expéditions ----------
 export const duree = (s) => (s >= 5400 ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(s / 60))} min`);
@@ -111,10 +112,10 @@ function ecranButin(g) {
   ames.forEach(([id, co], i) => {
     const y = 594 + i * 100;
     ctx.globalAlpha = clamp((g.t - 0.9 - i * 0.2) * 5, 0, 1);
-    cadre(70, y, 400, 90, '#12264f', co ? '#ff5a6e' : '#c59aff', 12, 2.4);
+    cadre(70, y, 400, 90, '#12264f', co ? CORROMPU.vif : '#c59aff', 12, 2.4);
     ctx.drawImage(vueOmbre(ESP[id], true, co ? 3 : 0), 82, y + 8, 82, 74);
     txt(ESP[id].nom, 180, y + 32, 23, '#ffffff', 'left', 900, 280);
-    txt(co ? 'Âme corrompue, dans ta réserve' : 'Âme, dans ta réserve', 180, y + 62, 17, co ? '#ff9aa6' : '#d9c2ff', 'left', 700);
+    txt(co ? 'Âme corrompue, dans ta réserve' : 'Âme, dans ta réserve', 180, y + 62, 17, co ? CORROMPU.clair : '#d9c2ff', 'left', 700);
   });
   ctx.globalAlpha = g.t > 0.9 ? 0.6 + 0.4 * Math.sin(anim.t * 5) : 0;
   txt('Touche pour continuer', W / 2, 880, 20, '#ffffff', 'center', 700);

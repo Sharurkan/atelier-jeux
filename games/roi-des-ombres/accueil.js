@@ -92,7 +92,7 @@ export function ecranTitre() {
   ctx.save();
   ctx.translate(W / 2 - 6, 640);
   ctx.scale(1.55, 1.55);
-  dessineRoi(ctx, { t: anim.t, k: -1, fin: true, aura: S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : commence() ? '#7fb8ff' : '#ff4f5e', ...(commence() && { tenue: S.tenue }) });
+  dessineRoi(ctx, { t: anim.t, k: -1, fin: true, plante: anim.plante, aura: S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : commence() ? '#7fb8ff' : '#ff4f5e', ...(commence() && { tenue: S.tenue }) });
   ctx.restore();
   const g = fonduBas();
   ctx.drawImage(g, 0, 570, W, 390);

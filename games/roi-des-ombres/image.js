@@ -11,7 +11,6 @@ import { signe, VERT, ROUGE } from './comparaisons.js';
 import { endormi, eco } from './commandes.js';
 import { dessineVerrou } from './verrou.js';
 import { marges } from './marges.js';
-import { mondeVu } from './action.js';
 import { txt, cadre } from './outils.js';
 import { scene, tour } from './scene.js';
 import { annonces, haut } from './bandeau.js';
@@ -100,7 +99,6 @@ function compose() {
   }
   if (spectacle()) return dessineSpectacle();
   scene();
-  if (!R.siege && !R.donjon && !tour()) { const m = mondeVu(); tableaux.bords(m, anim.passe ? 0 : (S.portail - 1) % 5, anim.t); }
   if (anim.rideau) dessineRideau();
   haut();
   if (anim.cine > 0) planYeux();

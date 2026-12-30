@@ -1,36 +1,68 @@
-// Skins des ombres : 0 Ombre, 1 Élite (cristaux bleus), 2 Général (or, couronne, cape de fumée).
+// Skins des ombres : 0 Ombre, 1 Élite (rouge sombre, cristaux), 2 Général (argent, couronne, cape de fumée). Les mêmes pour toutes les ombres.
 import { halo, dur, ligne } from './trait.js';
 import { FICHES_MONSTRES } from './fiches.js';
 
 // p : [clair, base, ombre, détail], comme dans monstres.js. rampe : même chose pour les illustrations (creux → lumières).
 export const FORMES_OMBRE = [
   { aura: '#7a3dff', oeil: '#d9a8ff', p: ['#5b3fa8', '#2a1c5c', '#150c34', '#a36bff'], rampe: [[7, 4, 18], [30, 18, 66], [92, 58, 190], [214, 176, 255]] },
-  { aura: '#2f9dff', oeil: '#a8f0ff', p: ['#2c5fae', '#122250', '#080f2b', '#4fc8ff'], rampe: [[4, 6, 20], [14, 30, 78], [40, 118, 214], [178, 238, 255]] },
-  { aura: '#ffd21f', oeil: '#fffbe0', p: ['#7a6a2c', '#1b1630', '#0b0816', '#ffe14a'], rampe: [[8, 5, 14], [34, 26, 46], [196, 158, 30], [255, 246, 170]] },
+  { aura: '#ff1f38', oeil: '#ffb8a8', p: ['#8c1a2e', '#30080f', '#120308', '#ff3a4a'], rampe: [[8, 2, 5], [40, 6, 16], [158, 18, 38], [255, 120, 104]] },
+  { aura: '#eceaff', oeil: '#ffffff', p: ['#9694be', '#2e2c48', '#0a0914', '#eceaff'], rampe: [[10, 9, 20], [46, 44, 72], [150, 148, 190], [255, 255, 255]] },
 ];
-// 3 à 5 : les mêmes formes, corrompues (rouge sang).
-const SANG = [[10, 2, 6], [62, 8, 24], [206, 24, 58], [255, 176, 166]];
-for (const p of [['#8a1f3a', '#2e0a1a', '#150409', '#ff4a66'], ['#a3203f', '#2a0816', '#120308', '#ff5f6e'], ['#8c2436', '#210712', '#0d0206', '#ff6a4a']]) FORMES_OMBRE.push({ aura: '#ff1f45', oeil: '#ffd0c0', p, rampe: SANG });
+// 3 à 5 : les mêmes, corrompues. Le corps garde la couleur de son niveau, c'est le sceau d'or qui le dit.
+FORMES_OMBRE.push(...FORMES_OMBRE);
+/** La couleur de la corruption, partout dans le jeu. */
+export const CORROMPU = { vif: '#ffc02e', clair: '#ffe07a' };
 
-// 8, 11, 14… : un Général de légende garde le noir et la couronne, mais luit de sa propre couleur. Vieux Croc reste en or.
-const LUEURS = {
-  reine: ['#ff5ec4', '#ffe0f4', [26, 6, 26], [70, 20, 62], [214, 62, 158], [255, 208, 240]],
-  colosse: ['#4fe6ff', '#e6fdff', [5, 14, 26], [18, 48, 76], [52, 170, 206], [214, 252, 255]],
-  rouge: ['#a86bff', '#f0e2ff', [12, 5, 26], [44, 24, 84], [132, 78, 226], [232, 214, 255]],
-  seigneur: ['#ff8a2a', '#fff0d0', [20, 7, 8], [66, 26, 20], [226, 104, 30], [255, 226, 160]],
-  neant: ['#eceaff', '#ffffff', [10, 9, 20], [46, 44, 72], [150, 148, 190], [255, 255, 255]],
-  creux: ['#6dffa0', '#e6ffee', [5, 16, 14], [18, 54, 44], [54, 178, 110], [212, 255, 224]],
-};
-const RANG_LUEUR = {};
-const hexa = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-Object.entries(LUEURS).forEach(([id, [aura, oeil, ...rampe]], i) => {
-  const n = 8 + i * 3; // reste 2 quand on divise par trois, comme tous les Généraux
-  FORMES_OMBRE[n - 2] = FORMES_OMBRE[0]; FORMES_OMBRE[n - 1] = FORMES_OMBRE[1];
-  FORMES_OMBRE[n] = { aura, oeil, p: [hexa(rampe[2]), hexa(rampe[1]), hexa(rampe[0]), aura], rampe };
-  RANG_LUEUR[id] = n;
-});
-/** L'habit d'une ombre : la forme demandée, ou celle, unique, d'un Général de légende. */
-export const habit = (id, forme) => (forme === 2 ? RANG_LUEUR[id] ?? 2 : forme);
+const sceaux = {};
+/** Le sceau de la corruption, peint une fois. simple : sans les graduations, pour la médaille. */
+function sceau(simple) {
+  if (sceaux[simple]) return sceaux[simple];
+  const m = document.createElement('canvas'); m.width = m.height = simple ? 96 : 384;
+  const c = m.getContext('2d');
+  c.translate(m.width / 2, m.width / 2);
+  c.scale(m.width / 2.3, m.width / 2.3); // l'unité : le rayon du grand cercle
+  c.lineJoin = 'round';
+  for (const [l, coul] of simple ? [[0.24, '#1a0b02'], [0.12, CORROMPU.vif]] : [[0.1, '#1a0b02d0'], [0.05, CORROMPU.vif], [0.016, '#fff6cc']]) {
+    c.lineWidth = l; c.strokeStyle = coul;
+    for (const r of simple ? [0.98] : [1, 0.8]) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+    c.beginPath();
+    for (let i = 0; i < 5; i++) { const a = i * 2.513 - 1.571; const r = simple ? 0.86 : 0.8; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    c.closePath(); c.stroke();
+    if (!simple) for (let i = 0; i < 14; i++) { const a = i * 0.449; c.beginPath(); c.moveTo(Math.cos(a) * 0.86, Math.sin(a) * 0.86); c.lineTo(Math.cos(a + 0.1) * 0.95, Math.sin(a + 0.1) * 0.95); c.stroke(); }
+  }
+  return (sceaux[simple] = m);
+}
+/** Sous les pattes d'une ombre corrompue, avant le corps. l : demi-largeur. */
+export function sceauSol(c, l, t, force = 1) {
+  const a = c.globalAlpha;
+  c.globalAlpha = a * force;
+  halo(c, 0, 0, l * 1.2, CORROMPU.vif, 0.55 + 0.12 * Math.sin(t * 2.4), l * 0.35);
+  c.save();
+  c.translate(0, 2); c.scale(1, 0.24); c.rotate(t * 0.35);
+  c.drawImage(sceau(false), -l * 1.15, -l * 1.15, l * 2.3, l * 2.3);
+  c.restore();
+  c.globalAlpha = a;
+}
+/** Les étincelles qui montent du sceau, devant le corps. */
+export function etincelles(c, l, t, force = 1) {
+  const a = c.globalAlpha;
+  c.fillStyle = CORROMPU.clair;
+  for (let i = 0; i < 9; i++) {
+    const u = (t * (0.22 + (i % 3) * 0.05) + i * 0.381) % 1;
+    const x = Math.sin(i * 2.4 + 1) * l * 0.95 + Math.sin(t * 1.4 + i) * 5;
+    const y = 4 - u * l * 1.05;
+    const r = 2 + (i % 3) * 0.9;
+    c.globalAlpha = a * force * Math.min(1, u * 8) * (1 - u);
+    c.beginPath(); c.moveTo(x, y - r * 1.9); c.lineTo(x + r, y); c.lineTo(x, y + r * 1.9); c.lineTo(x - r, y); c.fill();
+  }
+  c.globalAlpha = a;
+}
+/** La même marque en petit, sur un portrait. */
+export function medaille(c, x, y, r) {
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#1a0b02'; c.fill();
+  const q = r * 0.98;
+  c.drawImage(sceau(true), x - q, y - q, q * 2, q * 2);
+}
 
 // Repères par corps : t sommet de la tête [x, y, demi-largeur, inclinaison], d dos (cape), e pointes [x, y, angle, taille], v centre du torse.
 const REPERES = {

@@ -63,7 +63,7 @@ export const bossPrets = Promise.all(Object.values(FICHES).map(async (f) => {
 /** Image recolorée d'une ombre, faite à la demande : on ne garde en mémoire que les formes vues. */
 function ombre(f, forme, mord) {
   const { rampe } = FORMES_OMBRE[forme];
-  const cle = (mord ? 'a' : 'r') + rampe[2]; // les trois formes corrompues partagent la même image
+  const cle = (mord ? 'a' : 'r') + rampe[2];
   let img = f.ombres.get(cle);
   if (!img) f.ombres.set(cle, img = enOmbre(mord ? f.imgA : f.img, rampe, f.clair));
   return img;
@@ -166,7 +166,7 @@ function dessineFilm(c, f, id, i, o) {
   }
   const dessine = f.net && !o.ombre;
   const v = (0.75 + 0.2 * Math.sin(o.t * 2.4) + (o.pose ?? 0) * 0.5) * (dessine ? 0.45 : 1);
-  const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : f.oeil;
+  const oeil = o.ombre && o.forme % 3 ? FORMES_OMBRE[o.forme].oeil : f.oeil;
   if (o.clin > 0) paupiere(c, F.im[i][0], o);
   const vif = o.clin > 0.5 ? 0 : v;
   if (vif) for (const [x, y, r] of F.im[i][0]) { halo(c, x, y, r * 2.4, oeil, vif, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, '#ffffff', vif); }
@@ -235,7 +235,7 @@ export function dessineBoss(c, id, o) {
   }
   const dessine = f.net && !o.ombre;
   const v = (0.75 + 0.2 * Math.sin(t * 2.4) + (a + (o.pose ?? 0)) * 0.5) * (dessine ? 0.45 : 1);
-  const oeil = o.ombre && o.forme ? FORMES_OMBRE[o.forme].oeil : f.oeil ?? '#ff2a2a';
+  const oeil = o.ombre && o.forme % 3 ? FORMES_OMBRE[o.forme].oeil : f.oeil ?? '#ff2a2a';
   const yeux = (mord && f.yeuxA) || f.yeux;
   if (o.clin > 0) paupiere(c, yeux, o);
   if (!(o.clin > 0.5)) for (const [x, y, r] of yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }

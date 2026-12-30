@@ -17,6 +17,7 @@ import { look, AURA, nomForme } from './scene.js';
 import { boutonsDessus } from './ecrans.js';
 import { bataille, salle_, hall, descente } from './lieux.js';
 import { ETOILES_EVEIL } from './auras.js';
+import { CORROMPU, medaille } from './formes.js';
 
 // ---------- Dessin : panneau du bas ----------
 export const NOM_COURT = { gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Démon', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
@@ -241,7 +242,7 @@ function dessineBouton(q) {
     cadre(x, y, w, h, null, null, 8);
     ctx.clip();
     const k = leg ? 0.78 : 0.62;
-    ctx.drawImage(vueOmbre(e, !!o, o ? look(e.id) : 0), x + (o ? 26 : 41) - 41 * k, y - 1, 82 * k, 74 * k);
+    ctx.drawImage(vueOmbre(e, !!o, f), x + (o ? 26 : 41) - 41 * k, y - 1, 82 * k, 74 * k);
     ctx.restore();
     if (leg && o) { // coins pleins
       dur(ctx, [x + w - 15, y - 1.5, x + w + 1.5, y - 1.5, x + w + 1.5, y + 15]); ctx.fillStyle = c; ctx.fill();
@@ -252,7 +253,8 @@ function dessineBouton(q) {
       jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[look(e.id)]);
       if (M.affin(e.id)) { dur(ctx, [x + w - 14, y + h / 2 + 8, x + w - 8, y + h / 2 + 16, x + w - 20, y + h / 2 + 16]); ctx.fillStyle = '#8dffb0'; ctx.fill(); }
       if (M.enMission(e.id)) { cadre(x, y, w, h, '#0b0814b0', null, 8); txt('en mission', x + w / 2, y + h / 2, 14, '#ffe2a0', 'center', 800); }
-      if (S.reglages.symboles) { rond(ctx, x + 11, y + h - 11, 9); ctx.fillStyle = '#0b0814d0'; ctx.fill(); icone(ctx, e.el, x + 11, y + h - 11, 14, ELEMENTS[e.el].coul); }
+      if (o.corrompue) medaille(ctx, x + 11, y + h - 11, leg ? 12 : 10);
+      if (S.reglages.symboles) { const sx = x + (o.corrompue ? 32 : 11); rond(ctx, sx, y + h - 11, 9); ctx.fillStyle = '#0b0814d0'; ctx.fill(); icone(ctx, e.el, sx, y + h - 11, 14, ELEMENTS[e.el].coul); }
       if (S.equipe.includes(e.id)) { // sortie : pastille cochée
         rond(ctx, x + 10, y + 10, 8); ctx.fillStyle = PAL.accent; ctx.fill();
         ligne(ctx, '#06222b', 2.4, x + 6.5, y + 10, x + 9.2, y + 13, x + 14, y + 7);
@@ -284,14 +286,15 @@ function dessineBouton(q) {
   } else if (q.genre === 'leve' || q.genre === 'absorbe') {
     const l = q.genre === 'leve';
     const mute = l && q.a.corrompu && !S.ombres[q.a.id]?.corrompue; // corrompre ou lever une ombre corrompue
-    const c = l ? (mute ? '#c4163a' : S.ombres[q.a.id] ? '#c9781a' : '#7a3dff') : melange(PAL.accent, '#0b2a40', 0.35); // or : nourrir, violet : capturer
+    const c = l ? (S.ombres[q.a.id] && !mute ? '#c9781a' : '#7a3dff') : melange(PAL.accent, '#0b2a40', 0.35); // or : nourrir, violet : capturer
     halo(ctx, x + w / 2, y + h / 2, 170, c, 0.4);
-    cadre(x, y, w, h, melange(c, '#0b0814', 0.35), melange(c, '#ffffff', 0.45), 16, 2.4);
+    cadre(x, y, w, h, melange(c, '#0b0814', 0.35), mute ? CORROMPU.vif : melange(c, '#ffffff', 0.45), 16, mute ? 3.6 : 2.4);
+    if (mute) medaille(ctx, x + w - 8, y + 6, 17);
     if (l) {
       const o = S.ombres[q.a.id];
       if (o && mute) {
         txt('Corrompre la tienne', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
-        txt('Plus forte, pour toujours', x + w / 2, y + 60, 18, '#ffc9c0', 'center', 800);
+        txt('Plus forte, pour toujours', x + w / 2, y + 60, 18, CORROMPU.clair, 'center', 800);
         txt('Dégâts ×1,5', x + w / 2, y + 96, 27, '#ffffff', 'center', 900);
         txt(`Son bonus ${DONS[ESP[q.a.id].don[0]].toLowerCase()} ×1,25`, x + w / 2, y + 126, 17, '#ffffff', 'center', 700);
         txt(`Niv. ${o.niv}, et continue de monter`, x + w / 2, y + 152, 16, '#ffffffd0', 'center', 600, w - 20);
@@ -342,7 +345,7 @@ export function panneau() {
   } else if (aChoisir()) {
     const deja = !!S.ombres[R.choix.id];
     const co = R.choix.corrompu;
-    txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et corrompue' : 'Une âme corrompue !') : deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, co ? '#ff6a7e' : deja ? PAL.secondary : '#c59aff', 'center', 800);
+    txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et corrompue' : 'Une âme corrompue !') : deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, co ? CORROMPU.clair : deja ? PAL.secondary : '#c59aff', 'center', 800);
     txt(ESP[R.choix.id].nom, W / 2, 616, 34, PAL.fg, 'center', 900);
     const v = avisAme();
     if (v) txt(v.texte, W / 2, 648, 18, v.coul ?? DOUX, 'center', v.coul ? 800 : 600, 500);

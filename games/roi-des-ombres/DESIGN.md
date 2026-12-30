@@ -251,7 +251,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Expéditions : avant, 1 h valait 2 à 5 min de combat. Maintenant 15 min, 1 h ou 4 h, et chaque lieu donne ce que le combat ne donne pas (`TUNING.expe`). Mine : or de 50 à 75 % de la durée en combat (`M.rythme`). Sanctuaire : bénédiction, ombres +25 % (`S.benie`, en secondes de jeu, 3 h au plus, ne s'use pas en absence). Champ des morts : elles comblent une part de l'écart de niveau avec l'équipe, et l'âme est de préférence une nouvelle (`M.manquantes`). Le niveau des ombres envoyées ne compte plus : toutes servent.
 - « Récupérer et renvoyer » (`toutEnvoyer`, `A.relance`, `S.relances`) ; « Tout récupérer » du menu renvoie aussi les mêmes.
 - Équilibre : `EXPE=1 node outils/equilibre.mjs 3 auto` (à comparer avec `EXPE=0`) : de −2 à +4 portails de record en 2 h 30.
-- `tableaux.js` : nom de la Technique (un par arme, 1 s, ne rallonge pas le coup), bords du monde (poussent du 1er au 5e portail du monde, image gardée), fresque (dans l'album, repeinte seulement quand l'armée change).
+- `tableaux.js` : nom de la Technique (un par arme, 1 s, ne rallonge pas le coup), bords du monde (enlevés : ils cachaient jusqu'à 15 % de la largeur), fresque (dans l'album, repeinte seulement quand l'armée change).
 - « Mes stats » : toucher une stat ouvre ses sources, la plus forte en premier, avec où l'améliorer. Armes : tri par rang, force ou étoiles.
 - Tests : `?montre=fresque`, `?benie=42`, `.snaps/passe/tech.mjs`.
 
@@ -324,7 +324,7 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 
 ## Passages sans à-coup, verrou d'écran (30/12/2026)
 
-- **Passages** : `prepareSuite` (action.js) dessine d'avance la porte, les bords et les personnages accordés au monde suivant (`devance`, lumiere.js), une petite tâche une image sur deux, dès l'avant-dernière vague d'un monde. Au changement de monde, l'image la plus longue passe de 155 à 53 ms (mesuré sur ordinateur, fenêtre 540×960).
+- **Passages** : `prepareSuite` (action.js) dessine d'avance la porte et les personnages accordés au monde suivant (`devance`, lumiere.js), une petite tâche une image sur deux, dès l'avant-dernière vague d'un monde. Au changement de monde, l'image la plus longue passe de 155 à 53 ms (mesuré sur ordinateur, fenêtre 540×960).
 - **Verrou** (`verrou.js`) : bouton « Verrouiller » des réglages, ou tiroir « une main ». Lance le mode spectacle et bloque toutes les touches ; tenir le cadenas `TUNING.verrou` s pour revenir. L'économie de batterie reste active. Non gardé si on ferme le jeu. Voir : `?montre=verrou`.
 
 ## Yeux qui s'allument, bon moment pour l'Éveil, réserve d'or (30/12/2026)
@@ -372,7 +372,7 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Consignes** : `chiffres.reserve()` garde libre la place de « Tape ! ». Une annonce attend la fin du nom de la Technique. Le bandeau d'un piège porte le nom du gardien, la consigne n'est écrite qu'une fois.
 - **Morts** : un loup s'envole vers le centre et garde ses couleurs plus longtemps. La durée ne change pas, les étages non plus.
 - **Loups** (`outils/loup`) : `tenue`, `appuis`, `mus`, `bosse` et `svelte` donnent à chacun sa silhouette. L'attaque compte 14 images, reliées par une courbe continue (`continu` dans `poses.mjs`).
-- **Gardiens distincts** (`LUEURS` et `habit()` dans `formes.js`) : un Général de légende garde le noir et la couronne, mais luit de sa couleur : or pour Vieux Croc, rose, cyan, violet, orange, blanc, vert. Les corrompues restent rouges. La couronne est peinte une fois par couleur.
+- **Mêmes couleurs pour toutes les ombres** (`FORMES_OMBRE` dans `formes.js`) : violette, Élite rouge sombre dès le niveau 10, Général noir et argent dès le niveau 25. La couronne est peinte une fois.
 - **Ennemis entiers** (`TUNING.bordEnnemi`, `ecartEnnemi`, `ex()` dans `etat.js`) : un grand avance pour tenir dans l'écran, sans jamais couvrir le héros. Pour un géant, c'est le dos qui sort.
 - **Dégâts/s** : replié, le total et les trois plus forts en grand. Un toucher montre toute l'équipe.
 - **Prochain objectif** (`TUNING.objectif`) : affiché quelques secondes à chaque portail, puis il s'efface.
@@ -382,6 +382,9 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Arme éveillée** (`ETOILES_EVEIL`, 8 étoiles) : aura bien plus forte et un œil qui cligne sur la lame. Visuel seulement.
 - **Marques d'armes** (`marques.js`, table `TYPES`) : chaque arme laisse sa trace sur l'ennemi pendant une seconde (entaille, brûlure, givre, foudre, griffes, toile, plaie d'âme, sceau du démon).
 - **Voie sombre** : aura du roi noire et rouge (`AURA_ROI`, `auraTenue`), couronnes des ombres en fer noir, trône et gardes du style Royal en pierre noire (`outils/palais`, `DEMON`), lame d'os pour le Rival (`arme-rival`).
+- **Corruption** (`CORROMPU`, `sceauSol`, `medaille` dans `formes.js`) : le corps garde la couleur de son niveau. Un sceau d'or tourne sous ses pattes, avec des étincelles, et une médaille au même sceau marque ses portraits. L'or est réservé à la corruption chez les ombres.
+- **Voie sombre, suite** : flammes violettes du Général, style Royal du palais en fer noir et braises, ailes du roi quand la Technique est prête (`anim.ailes`).
+- **Arme plantée** (`TUNING.plante`, 6 s sans toucher) : sur l'accueil et l'écran du héros, il plante son arme, le sol se fend et les flammes grandissent. En combat il continue de se battre.
 - **Tenue et bonus séparés** (`S.tenue`, `S.bonus`, `S.choix`, `TUNING.tenues` dans `logique.js`) : on porte l'une, on garde le bonus d'une autre. Un bonus grandit avec chaque tenue trouvée après la sienne (or : de +10 % à +80 %). Le Roi reste le meilleur au total, chaque autre le bat dans son domaine. Une tenue neuve ne change ni un choix fait exprès, ni un bonus plus fort.
 - **Siège** (`xE` dans `bataille.js`) : le chef et sa horde s'avancent pour tenir dans l'écran.
 - **Donjon** (`descente.js`) : pendant le combat, le chemin des dix salles et l'effet total des pouvoirs, mesuré par les vraies formules.

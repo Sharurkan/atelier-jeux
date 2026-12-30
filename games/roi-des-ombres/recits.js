@@ -6,7 +6,6 @@ import { dessineRoi } from './roi.js';
 import { flaque } from './theatre.js';
 import { FORMES } from './logique.js';
 import { halo, ligne, dur, TAU } from './trait.js';
-import { habit } from './formes.js';
 
 export const DUREE_OUVERTURE = 5.4;
 export const DUREE_VOYAGE = 2.1;
@@ -102,7 +101,7 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
   /** L'ombre tremble, éclate en lumière et réapparaît dans sa nouvelle forme. r : id, forme (0 à 2), corrompue. */
   function evolution(t, r) {
     const plus = r.corrompue ? 3 : 0;
-    const c = AURA[plus ? r.forme + plus : habit(r.id, r.forme)];
+    const c = AURA[r.forme];
     const u = Math.min(1, t / 0.75);
     const apres = t >= 0.75;
     const e = apres ? 1 + 0.22 * Math.max(0, 1 - (t - 0.75) / 0.3) ** 2 : 0.9 + 0.06 * u;
@@ -117,7 +116,7 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     ctx.save();
     ctx.translate(W / 2 + (apres || S.reglages.calme ? 0 : Math.sin(t * 74) * 7 * u), 690);
     ctx.scale(e, e);
-    cartes.debout(ctx, r.id, 470, 440, { t, forme: plus ? (apres ? r.forme : r.forme - 1) + plus : habit(r.id, apres ? r.forme : r.forme - 1) });
+    cartes.debout(ctx, r.id, 470, 440, { t, forme: (apres ? r.forme : r.forme - 1) + plus });
     ctx.restore();
     if (!apres) voile(u * u * 0.5, c);
     else if (!S.reglages.calme) voile(1 - (t - 0.75) / 0.3, '#ffffff');

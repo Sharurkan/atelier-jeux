@@ -185,7 +185,7 @@ export function ecranHeros() {
   ctx.save();
   ctx.translate(W / 2 - 6 + x * 14, 668);
   ctx.scale(2.15, 2.15);
-  dessineRoi(ctx, { tenue: i, t: anim.t, k: -1, fin: true, aura: feu });
+  dessineRoi(ctx, { tenue: i, t: anim.t, k: -1, fin: true, aura: feu, plante: i === S.tenue ? anim.plante : 0 });
   ctx.restore();
   const g = fonduBas();
   ctx.drawImage(g, 0, 610, W, 350);

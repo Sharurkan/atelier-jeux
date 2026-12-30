@@ -4,7 +4,7 @@ const roche = (x, h, w, f, z = 0) => [[x, -0.3, z, r(1, 90)], [w, h + 0.3, w * r
 const F = (genre, x, y, z, w, h, d, a = 0, b = 0) => [[x, y, z, r(1, 90)], [w, h, d, 0], [genre, a, b, 0]];
 export const STYLES = [
   { Cs: '#5a4c92', C3: '#7433e0', C4: '#1a1430', Cb: '#5a48a8', Cl: '#b78cff', Ck: '#d6c8ff', Cn: '#241c4a' }, // nuit
-  { Cs: '#c08a34', C3: '#a81f38', C4: '#4a221c', Cb: '#8a4a2a', Cl: '#ffb24a', Ck: '#ffe9b0', Cn: '#3a1a20' }, // royal
+  { Cs: '#4a3a4c', C3: '#7d0d22', C4: '#160a14', Cb: '#4a2030', Cl: '#ff3c1c', Ck: '#ff8a5a', Cn: '#180a16' }, // royal : fer noir, sang et braises
   { Cs: '#6a9cc4', C3: '#1c7f9e', C4: '#12304a', Cb: '#3aa0c0', Cl: '#8ff5ff', Ck: '#efffff', Cn: '#143048' }, // cristal
 ];
 // Le trône et les gardes du style Royal : pierre noire et braises

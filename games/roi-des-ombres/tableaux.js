@@ -1,5 +1,5 @@
-// Trois habillages : le nom de la Technique au pinceau, les bords du combat selon le monde, et la fresque de l'armée.
-import { MONDES, ESPECES } from './donnees.js';
+// Deux habillages : le nom de la Technique au pinceau et la fresque de l'armée.
+import { ESPECES } from './donnees.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { dessineRoi } from './roi.js';
 
@@ -11,7 +11,7 @@ export const DUREE_NOM = 1;
 const HAUT = 560;
 const alea = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
-export function creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes, FONTE }) {
+export function creerTableaux({ ctx, S, W, H, PAL, txt, look, AURA, cartes, FONTE }) {
   // ---------- Le nom de la Technique ----------
   /** t : secondes depuis le coup. Le trait de pinceau file, le nom suit, puis l'encre s'efface. */
   function nomTechnique(t, s, coul, y) {
@@ -43,79 +43,6 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes,
     txt(s, 3, 5, taille, coul, 'center', 900, 520);
     txt(s, 0, 0, taille, '#ffffff', 'center', 900, 520);
     ctx.restore();
-  }
-
-  // ---------- Les bords du monde ----------
-  const forme = (g, pts, fond, trait = '#07040f', l = 3) => { dur(g, pts); g.fillStyle = fond; g.fill(); if (l) { g.lineWidth = l; g.lineJoin = 'round'; g.strokeStyle = trait; g.stroke(); } };
-  /** Chaque thème dessine le bord gauche, k de 0,45 à 1 : il pousse à mesure qu'on approche du gardien. Le bord droit est son miroir. */
-  const THEMES = {
-    metro(g, k, d) { // des câbles arrachés et de la mousse qui goutte
-      for (let i = 0; i < 4; i++) {
-        const x = 4 + i * 11; const y = (150 + 190 * alea(i + d)) * k + 60;
-        for (const [c, l] of [['#07040f', 9], ['#2f3b5e', 5], ['#6d83b8', 1.6]]) { g.lineCap = 'round'; g.lineWidth = l; g.strokeStyle = c; g.beginPath(); g.moveTo(x, -10); g.bezierCurveTo(x + 26 * k, y * 0.4, x - 16, y * 0.7, x + 9, y); g.stroke(); }
-        forme(g, [x + 5, y - 4, x + 14, y - 4, x + 12, y + 14, x + 7, y + 14], '#c98a3c', '#07040f', 2);
-      }
-      for (let i = 0; i < 9; i++) { const y = 210 + i * 34; const l = (14 + 26 * alea(i * 3 + d)) * k; forme(g, [-6, y - 16, l * 0.7, y - 9, l, y + 3, l * 0.6, y + 15, -6, y + 20], i % 2 ? '#27566a' : '#1b3f55'); }
-    },
-    foret(g, k, d) { // une toile dans le coin, des ronces le long du bord
-      g.lineCap = 'round';
-      const R = 150 * k;
-      for (let i = 0; i <= 5; i++) { const a = i / 5 * 1.57; ligne(g, '#ffd9f0a0', 1.6, 0, 92, Math.cos(a) * R, 92 + Math.sin(a) * R); }
-      for (let n = 1; n < 6; n++) { g.beginPath(); for (let i = 0; i <= 5; i++) { const a = i / 5 * 1.57; const r = R * n / 6; const x = Math.cos(a) * r; const y = 92 + Math.sin(a) * r; if (!i) g.moveTo(x, y); else { const b = a - 0.157; g.quadraticCurveTo(Math.cos(b) * r * 0.86, 92 + Math.sin(b) * r * 0.86, x, y); } } g.lineWidth = 1.4; g.strokeStyle = '#ffd9f090'; g.stroke(); }
-      for (const [c, l] of [['#0d0414', 15], ['#4a1c58', 9], ['#7d3a8c', 3]]) { g.lineWidth = l * (0.6 + 0.4 * k); g.strokeStyle = c; g.beginPath(); g.moveTo(-6, HAUT); for (let i = 0; i < 6; i++) g.quadraticCurveTo((i % 2 ? -8 : 34) * k, HAUT - 40 - i * 58 * k, 8, HAUT - 62 - i * 58 * k); g.stroke(); }
-      for (let i = 0; i < 11; i++) { const y = HAUT - 30 - i * 31 * k; const s = i % 2 ? 1 : -0.4; forme(g, [10, y - 6, 10 + 25 * s * k + 6 * alea(i + d), y - 16, 12, y + 5], '#a04fae', '#0d0414', 2); }
-    },
-    col(g, k, d) { // des cristaux de givre poussent depuis le bord, des glaçons pendent
-      for (let i = 0; i < 11; i++) {
-        const y = 150 + i * 38; const l = (26 + 46 * alea(i * 7 + d)) * k; const h = 13 + 9 * alea(i + 2); const p = (alea(i + 5) - 0.5) * 40;
-        forme(g, [-8, y - h, l * 0.7, y + p - h * 0.5, l, y + p, l * 0.6, y + p + h * 0.5, -8, y + h], i % 3 ? '#9fd4f7' : '#d8f2ff', '#1c4478', 2.4);
-        dur(g, [-8, y - h * 0.2, l * 0.66, y + p - h * 0.2, l, y + p, -8, y + h * 0.4]); g.fillStyle = '#ffffff80'; g.fill();
-      }
-      for (let i = 0; i < 5; i++) { const x = i * 17 - 4; const l = (70 + 70 * alea(i + 9 + d)) * k * (1 - i * 0.13); forme(g, [x, -8, x + 17, -8, x + 9, l], '#bfe6ff', '#1c4478', 2.4); ligne(g, '#ffffffc0', 2, x + 6, 0, x + 8, l * 0.6); }
-    },
-    chateau(g, k, d) { // une tenture déchirée et une chaîne
-      const y = 380 * k + 60;
-      forme(g, [-6, 60, 40 * k, 66, 44 * k, y * 0.55, 33 * k, y * 0.62, 40 * k, y * 0.8, 22 * k, y * 0.77, 24 * k, y, 8, y * 0.86, -6, y * 0.95], '#4a1f7a', '#0a0616', 3);
-      dur(g, [-6, 60, 14 * k, 63, 17 * k, y * 0.7, -6, y * 0.8]); g.fillStyle = '#6b35a8'; g.fill();
-      ligne(g, '#d9a23e', 3, -6, 78, 40 * k, 84);
-      ligne(g, '#d9a23e', 2, 34 * k, 86, 36 * k, y * 0.5);
-      for (let i = 0; i < 13 * k; i++) { g.save(); g.translate(52 * k + 4, i * 19 - 6); g.rotate(i % 2 ? 0.1 : 0); g.lineWidth = 6; g.strokeStyle = '#0a0616'; g.beginPath(); g.ellipse(0, 0, i % 2 ? 2.4 : 6, 9, 0, 0, TAU); g.stroke(); g.lineWidth = 3; g.strokeStyle = '#8f86ad'; g.stroke(); g.restore(); }
-      for (let i = 0; i < 4; i++) { const h = (46 + 40 * alea(i + d)) * k; const x = i * 16 - 5; forme(g, [x, HAUT, x + 3, HAUT - 46 - h * 0.7, x + 7, HAUT - 60 - h, x + 11, HAUT - 46 - h * 0.7, x + 14, HAUT], '#241540', '#0a0616', 2.4); }
-    },
-    braise(g, k, d) { // de la roche fendue, la lave dedans
-      for (let i = 0; i < 9; i++) {
-        const y = 128 + i * 50; const l = (30 + 40 * alea(i * 5 + d)) * k;
-        forme(g, [-8, y - 30, l * 0.55, y - 24, l, y - 4, l * 0.8, y + 16, l * 0.3, y + 26, -8, y + 28], i % 2 ? '#3d1420' : '#2c0d18', '#0b0308', 3);
-        g.lineCap = 'round';
-        for (const [c, w] of [['#ff5a1f', 5], ['#ffd27a', 2]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(-6, y - 8); g.lineTo(l * 0.3, y - 2); g.lineTo(l * 0.42, y + 9); g.lineTo(l * 0.7, y + 4); g.stroke(); }
-      }
-    },
-    faille(g, k, d) { // l'espace se brise : des éclats violets et le vide derrière
-      for (let i = 0; i < 10; i++) {
-        const y = 120 + i * 46; const l = (24 + 50 * alea(i * 9 + d)) * k; const h = 26 + 16 * alea(i + 1);
-        forme(g, [-8, y - h, l, y - h * 0.2, l * 0.45, y + h * 0.4, -8, y + h], i % 2 ? '#1a0b40' : '#0d0626', '#a97bff', 2.2);
-        if (i % 2) forme(g, [l + 8, y - 12, l + 18, y - 4, l + 13, y + 9, l + 5, y + 3], '#5b34c0', '#d5b8ff', 1.8);
-      }
-    },
-  };
-  const FIN = 0.56; // étroits : ils ne cachent ni les monstres ni les chiffres
-  const LUEUR = { braise: '#ff6a2a', faille: '#8f5cff', col: '#bfe8ff' };
-  const bordsDe = (monde, n, pas, f) => vue(`bords${n}-${pas}`, W, HAUT, (g) => {
-    const k = 0.45 + 0.55 * pas / 4;
-    g.save(); g.scale(FIN, 1); f(g, k, 3); g.restore();
-    g.save(); g.translate(W, 0); g.scale(-FIN, 1); f(g, k, 17); g.restore();
-  });
-  /** Dessine d'avance les bords d'un monde, pour son arrivée. */
-  const prepareBords = (monde) => { const n = MONDES.indexOf(monde); if (THEMES[monde.fond]) bordsDe(monde, n, 0, THEMES[monde.fond]); };
-  /** pas : portail dans le monde, de 0 à 4. */
-  function bords(monde, pas, t) {
-    const n = MONDES.indexOf(monde);
-    const f = THEMES[monde.fond];
-    if (n < 0 || !f) return;
-    const im = bordsDe(monde, n, pas, f);
-    const c = LUEUR[monde.fond];
-    if (c) for (const x of [0, W]) for (let i = 0; i < 3; i++) halo(ctx, x, 210 + i * 120, 90, c, (0.28 + 0.12 * Math.sin(t * 1.8 + i * 2 + x)) * (0.5 + pas / 8));
-    ctx.drawImage(im, 0, 0, W, HAUT);
   }
 
   // ---------- La fresque ----------
@@ -180,5 +107,5 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes,
   }
   /** L'ombre sous le doigt, celle de devant d'abord. */
   const sous = (x, y) => [...ORDRE].reverse().find(({ q: [a, b, w, h] }) => Math.abs(x - a) < w * 0.36 && y - Y < b && y - Y > b - h * 0.85)?.id ?? null;
-  return { nomTechnique, bords, prepareBords, fresque, sous };
+  return { nomTechnique, fresque, sous };
 }

@@ -1,7 +1,7 @@
 // Le combat dessiné : héros, ombres, monstres, pièges et rencontres.
 import { clamp, juice, fx2d } from '@kit/index.js';
 import { taille, HEROS, echelleVraie, milieu, enFilm, largeur, assise, gueule } from './boss.js';
-import { FORMES_OMBRE, habit } from './formes.js';
+import { FORMES_OMBRE, CORROMPU, sceauSol } from './formes.js';
 import { titre } from './logique.js';
 import { PLACES } from './places.js';
 import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './combat.js';
@@ -55,7 +55,7 @@ const RETRAIT = [1, 1, 0.94, 0.87, 0.79, 0.72]; // plusieurs géants : un peu pl
 const classe = (id) => (taille(id) > 1.05 ? 0 : taille(id) > 0.7 ? 1 : 2);
 export const hautO = (i) => taille(S.equipe[i]) * HEROS * 0.85;
 export const AURA = FORMES_OMBRE.map((f) => f.aura);
-export const look = (id) => (S.ombres[id]?.corrompue ? M.forme(id) + 3 : habit(id, M.forme(id))); // habillage : 3 à 5 pour une ombre corrompue
+export const look = (id) => M.forme(id) + (S.ombres[id]?.corrompue ? 3 : 0); // habillage : 3 à 5 pour une ombre corrompue
 export const nomForme = (id) => `${titre(S.ombres[id]?.niv ?? 1)}${S.ombres[id]?.corrompue ? ' corrompu' : ''}`;
 export const tour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
 export const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1, z: 0 }));
@@ -299,7 +299,7 @@ export function scene() {
     if (E) { ctx.rotate(E.rot); ctx.scale(E.sx, E.sy); }
     ctx.scale(v.sx * (1 + anim.touche * 0.04), v.sy * (1 - anim.touche * 0.05));
     ctx.rotate(anim.recul * (chef ? 0.05 : 0.11) - v.rot);
-    if (e.corrompu) { halo(ctx, 0, -90, 210, '#ff1f45', 0.75 + 0.15 * Math.sin(anim.t * 4)); flammes(ctx, anim.t, 90, 230, '#ff1f45', 0.6, 9); }
+    if (e.corrompu) { sceauSol(ctx, largeur(e.id) * kE * 0.42, anim.t); halo(ctx, 0, -90, 210, CORROMPU.vif, 0.75 + 0.15 * Math.sin(anim.t * 4)); flammes(ctx, anim.t, 90, 230, CORROMPU.vif, 0.6, 9); }
     dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: E ? E.u : anim.ue, court: anim.entree > 0.04, flash: anim.touche, echelle: echelle(e) });
     ctx.restore();
     if (E) entreeDevant(ctx, f.corps, q, ex(), hautE(), f.feu ?? f.oeil, anim.t);
@@ -355,7 +355,7 @@ export function scene() {
   if (fuit) ctx.scale(-1, 1);
   ctx.rotate(-anim.blesse * 0.06);
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
-  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || fuit ? 1 : 0, aura: COUL_FAVEUR[S.faveur] ?? (S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : null), aura2: COUL_FAVEUR[S.faveur2], tenue: S.tenue, scene: true, charge: R.charge, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
+  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || fuit ? 1 : 0, aura: COUL_FAVEUR[S.faveur] ?? (S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : null), aura2: COUL_FAVEUR[S.faveur2], tenue: S.tenue, scene: true, ailes: anim.ailes, charge: R.charge, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
   ctx.restore();
   if (anim.ue !== null && R.ennemi) { // par-dessus lui ; la toile et la glace le suivent quand il frappe
     const f = ESP[R.ennemi.id];

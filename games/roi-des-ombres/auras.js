@@ -78,9 +78,9 @@ function sur(pts, u) { // un point de la ligne, u de 0 à 1
 
 /**
  * Aura d'une arme, main en (0,0), lame vers +x. angle : rotation de la lame, pour que tout monte vers le haut de l'écran.
- * devant : false avant de dessiner l'arme, true après. o : { t, frappe (0..1), calme (moins d'effets) }
+ * devant : false avant de dessiner l'arme, true après. o : { t, frappe (0..1), calme (moins d'effets), feu (0..1 : elle grandit au repos) }
  */
-export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false, eveil = false }) {
+export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false, eveil = false, feu = 0 }) {
   const file = eveil ? eveils : pretes;
   const e = file[a.id] === undefined ? (file[a.id] = prepare(a, eveil)) : file[a.id];
   if (!e) return;
@@ -98,7 +98,7 @@ export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false, ev
     if (!devant && i % 3 === 1) continue;
     const vie = t * (0.85 + 0.5 * hasard(i)) + hasard(i, 2), f = vie - Math.floor(vie), tour = Math.floor(vie);
     sur(pts, (i + hasard(i + tour, 3)) / n);
-    const g = Math.sin(Math.min(1, f * 1.6 + 0.12) * Math.PI * 0.5) * (1 - f * f), L = q.l * k * (0.6 + 0.6 * hasard(i, 4)) * (0.5 + 0.5 * g), H = q.h * k * (0.55 + 0.6 * hasard(i, 5)) * g;
+    const g = Math.sin(Math.min(1, f * 1.6 + 0.12) * Math.PI * 0.5) * (1 - f * f), L = q.l * k * (0.6 + 0.6 * hasard(i, 4)) * (0.5 + 0.5 * g), H = q.h * k * (1 + 0.45 * feu) * (0.55 + 0.6 * hasard(i, 5)) * g;
     c.save();
     c.translate(P[0], P[1]); c.rotate(-angle); // debout, quel que soit le geste
     c.translate(Math.sin(t * 5 + i * 2) * 5, -f * q.h * k * 0.35);

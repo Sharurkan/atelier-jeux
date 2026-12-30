@@ -162,25 +162,80 @@ function regard(c, charge, n, p, coul, t, course) {
 /** L'arme choisie, à la lumière du lieu. */
 const lameDe = (c, a, scene) => poseArme(c, a, a.taille, scene ? accorde(a.img, true, 0.5) : a.img);
 
-/** Les flammes du roi sont rouges, et des langues noires montent derrière lui. */
-export const AURA_ROI = '#ff1f38';
+/** La voie sombre : le Général brûle en violet, le roi en rouge, et des langues noires montent derrière eux. */
+const AURAS_SOMBRES = { 6: '#8a35ff', 7: '#ff1f38' };
+export const AURA_ROI = AURAS_SOMBRES[7];
+let fumeeNoire = null; // langue vaporeuse, peinte une fois : large et douce en bas, effilée en haut
+function langueNoire() {
+  if (fumeeNoire) return fumeeNoire;
+  fumeeNoire = toile(80, 200);
+  const g = fumeeNoire.getContext('2d');
+  for (let i = 0; i < 70; i++) {
+    const k = i / 69, r = 4 + 27 * (1 - k) ** 1.2 * Math.min(1, k * 6 + 0.3), x = 40 + Math.sin(k * 6.2) * 11 * k, y = 164 - k * 156, d = g.createRadialGradient(x, y, 0, x, y, r);
+    d.addColorStop(0, '#07020a'); d.addColorStop(1, '#07020a00');
+    g.globalAlpha = 0.2 * (1.1 - k * 0.6); g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  return fumeeNoire;
+}
 function noires(c, t) {
-  const a = c.globalAlpha;
-  c.fillStyle = '#0a0308';
-  for (let i = 0; i < 7; i++) {
-    const k = (t * (0.42 + (i % 3) * 0.1) + i * 0.377) % 1, x = (i - 3) * 23 + Math.sin(t * 2.4 + i) * 6, y = -k * 130, h = 120 * Math.sin(k * Math.PI), l = (13 + (i % 3) * 5) * (1 - k * 0.5);
-    c.globalAlpha = a * 0.62 * Math.sin(k * Math.PI);
-    c.beginPath(); c.moveTo(x + 6, y - h); c.bezierCurveTo(x - 4, y - h * 0.6, x + l * 1.2, y - h * 0.5, x + l, y - h * 0.18); c.quadraticCurveTo(x, y + 8, x - l, y - h * 0.18); c.bezierCurveTo(x - l * 1.2, y - h * 0.5, x - 6, y - h * 0.62, x + 6, y - h); c.fill();
+  const a = c.globalAlpha, s = langueNoire();
+  for (let i = 0; i < 11; i++) {
+    const k = (t * (0.5 + (i % 3) * 0.12) + i * 0.377) % 1, v = Math.sin(k * Math.PI), l = (20 + (i % 3) * 6) * (0.6 + 0.4 * v) * (i % 2 ? 1 : -1), h = (95 + (i * 37) % 50) * (0.5 + 0.5 * v);
+    c.globalAlpha = a * 0.75 * v;
+    c.save(); c.translate(Math.sin(i * 2.4) * 74 * (1 - k * 0.3) + Math.sin(t * 2.4 + i) * 5, -k * 135); c.scale(l / 40, 1);
+    c.drawImage(s, -40, -h * 0.84, 80, h); c.restore();
   }
   c.globalAlpha = a;
 }
-/** Couleur d'aura d'une tenue : celle de son rang, sauf le roi. */
-export const auraTenue = (i, rang) => (i === 7 ? AURA_ROI : rang[i]);
+/** Couleur d'aura d'une tenue : celle de son rang, sauf pour les deux dernières. */
+export const auraTenue = (i, rang) => AURAS_SOMBRES[i] ?? rang[i];
+
+// Les ailes du roi : peintes une fois, elles s'ouvrent quand sa Technique est prête.
+let voile = null;
+function aile() {
+  if (voile) return voile;
+  voile = toile(470, 520);
+  const g = voile.getContext('2d'); g.translate(20, 370); g.lineJoin = g.lineCap = 'round';
+  const poignet = [128, -196], bouts = [[250, -350], [392, -262], [432, -120], [386, 16], [270, 112]];
+  g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(26, -140, ...poignet); g.quadraticCurveTo(176, -300, ...bouts[0]);
+  for (let i = 1; i < bouts.length; i++) { const [a, b] = bouts[i - 1], [x, y] = bouts[i]; g.quadraticCurveTo((a + x) / 2 + (poignet[0] - (a + x) / 2) * 0.34, (b + y) / 2 + (poignet[1] - (b + y) / 2) * 0.34, x, y); }
+  g.quadraticCurveTo(120, 60, 0, 60); g.closePath();
+  const d = g.createRadialGradient(...poignet, 30, ...poignet, 330);
+  d.addColorStop(0, '#0a0308'); d.addColorStop(0.55, '#1f040c'); d.addColorStop(1, '#7a0a1c');
+  g.shadowColor = AURA_ROI; g.shadowBlur = 16; g.fillStyle = d; g.fill(); g.shadowBlur = 0;
+  g.lineWidth = 9; g.strokeStyle = '#0a0308'; g.stroke(); g.lineWidth = 3; g.strokeStyle = AURA_ROI; g.stroke();
+  const os = (l, coul) => { g.strokeStyle = coul; for (const [x, y] of bouts) { g.lineWidth = l * 0.6; g.beginPath(); g.moveTo(...poignet); g.quadraticCurveTo((poignet[0] + x) / 2 + 12, (poignet[1] + y) / 2 - 22, x, y); g.stroke(); } g.lineWidth = l; g.beginPath(); g.moveTo(0, 14); g.quadraticCurveTo(26, -120, ...poignet); g.stroke(); };
+  os(20, '#0a0308'); os(5, '#a3162c');
+  g.beginPath(); g.moveTo(112, -190); g.quadraticCurveTo(96, -238, 126, -262); g.quadraticCurveTo(128, -226, 144, -200); g.closePath(); g.fillStyle = '#0a0308'; g.fill(); g.lineWidth = 3; g.strokeStyle = AURA_ROI; g.stroke(); // la griffe
+  return voile;
+}
+/** e : ouverture, 0 à 1. (x, y) : entre ses épaules, dans l'image. */
+function ailes(c, x, y, e, t) {
+  const alpha = c.globalAlpha, bat = Math.sin(t * 2.6) * 0.07;
+  c.globalAlpha = alpha * Math.min(1, e * 2.5);
+  for (const s of [-1, 1]) {
+    c.save(); c.translate(x + s * 14, y); c.scale(s * (0.3 + 1.35 * e) * (s > 0 ? 1 : 0.88), 0.8 + 0.8 * e); c.rotate((1 - e) * 1.1 + bat);
+    c.drawImage(aile(), -20, -370); c.restore();
+  }
+  c.globalAlpha = alpha;
+}
+/** L'arme plantée fend le sol : des fissures rougeoient autour de la pointe. */
+function fissures(c, x, y, k, coul, t) {
+  const alpha = c.globalAlpha;
+  halo(c, x, y, 190 * k, coul, 0.75 + 0.15 * Math.sin(t * 3), 50 * k);
+  c.lineJoin = 'bevel';
+  for (const [l, q, a] of [[13, '#07030a', 0.8], [6, coul, 0.95], [2, '#ffffff', 0.7]]) {
+    c.lineWidth = l; c.strokeStyle = q; c.globalAlpha = alpha * a * k; c.beginPath();
+    for (let i = 0; i < 7; i++) { const b = i * 0.9 + 0.35, r = (90 + (i * 53) % 80) * k; c.moveTo(x, y); c.lineTo(x + Math.cos(b + 0.22) * r * 0.45, y + Math.sin(b + 0.22) * r * 0.13); c.lineTo(x + Math.cos(b - 0.1) * r * 0.7, y + Math.sin(b - 0.1) * r * 0.2); c.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r * 0.29); }
+    c.stroke();
+  }
+  c.globalAlpha = alpha;
+}
 
 /** L'arme et son aura : une part derrière la lame, une part devant. angle : celui de la lame à l'écran. */
-const vie = { t: 0, frappe: 0, calme: false, eveil: false };
+const vie = { t: 0, frappe: 0, calme: false, eveil: false, feu: 0 };
 function armee(c, a, o, angle, frappe) {
-  vie.t = o.t; vie.frappe = frappe; vie.calme = enMain.calme; vie.eveil = !o.argent && enMain.eveil;
+  vie.t = o.t; vie.frappe = frappe; vie.calme = enMain.calme; vie.eveil = !o.argent && o.tenue !== undefined && enMain.eveil; vie.feu = o.plante ?? 0;
   auraArme(c, a, angle, false, vie);
   lameDe(c, a, o.scene);
   auraArme(c, a, angle, true, vie);
@@ -193,8 +248,8 @@ export function dessineRoi(c, o) {
   const nu = o.scene ? accorde(im.corps, true) : o.argent ? argente(im.corps) : im.corps; // en combat, il prend la lumière du lieu
   const corps = o.scene ? cerne(nu, CERNES[o.tenue ?? 7]) : nu;
   const n = o.tenue ?? 7;
-  // Il tient l'arme choisie, le rival la sienne. Le roi des légendes et les vignettes de tenue gardent celle de l'illustration.
-  const porte = o.argent ? armeDe('rival') : o.sienne || o.tenue === undefined ? null : armeDe(enMain.id);
+  // Il tient l'arme choisie, le rival la sienne. Le roi des légendes porte l'épée du seigneur démon ; les vignettes de tenue gardent celle de l'illustration.
+  const porte = o.argent ? armeDe('rival') : o.sienne ? null : armeDe(o.tenue === undefined ? 'dernier' : enMain.id);
   tient(porte);
   const paire = porte ? porte.prise === 'dagues' : !!im.dague;
   // En mouvement, le corps articulé remplace l'illustration : buste, jambes, épaule et coude jouent (articule.js)
@@ -208,16 +263,18 @@ export function dessineRoi(c, o) {
     if (k < 0 && !course && !o.argent) prepare(...q);
   }
   const p = geste?.p, prise = p ? mainDe(p, n) : null;
+  const plante = !p && !o.assis && porte && porte.long > 340 ? o.plante ?? 0 : 0; // une dague ne touche pas le sol : seules ses flammes grandissent
   const epee = porte ? null : o.scene ? accorde(im.epee, true, 0.5) : im.epee;
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
   if (aura) {
     halo(c, 0, -120, 125, aura, 0.4 + 0.06 * Math.sin(t * 2.2), 160);
-    c.save(); c.translate(-4, 6); if (n === 7 && aura === AURA_ROI) noires(c, t); flammes(c, t, 62, 190, aura, 0.3, 9); if (o.aura2) { c.translate(10, 0); flammes(c, t + 1.7, 52, 160, o.aura2, 0.34, 7); } c.restore();
+    c.save(); c.translate(-4, 6); if (aura === AURAS_SOMBRES[n]) noires(c, t); flammes(c, t, 62 + 34 * (o.plante ?? 0), 190 + 110 * (o.plante ?? 0), aura, 0.3 + 0.12 * (o.plante ?? 0), 9); if (o.aura2) { c.translate(10, 0); flammes(c, t + 1.7, 52, 160, o.aura2, 0.34, 7); } c.restore();
   }
   c.save();
   c.scale(-K, K * (1 + Math.sin(t * 2.4) * (p ? 0 : 0.006))); // l'image regarde à gauche
   c.translate(-PX, o.assis ? -869 : -PY);
 
+  if (o.ailes > 0.02) { const [x, y] = p ? attache(p, n, [430, 330]) : [430, 330]; ailes(c, x, y, o.ailes, t); }
   // cape et cheveux par colonnes : l'onde grandit vers l'extérieur
   const vent = 1 + course * 1.1 + frappe * 1.2;
   const pas = o.fin ? 2 : 4; // colonnes : plus fines sur les grands écrans du héros
@@ -254,15 +311,18 @@ export function dessineRoi(c, o) {
   }
   if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainDe, o.arme?.type ? o.arme.coul : porte ? porte.lueur ?? '#dfe8ff' : f ? feu : '#dfe8ff', 0.28, o.arme, t);
   // épée, puis la main par-dessus
+  if (plante > 0.02) fissures(c, MAIN[0], PY - 6, plante, aura ?? porte.lueur ?? '#dfe8ff', t);
   c.save();
+  if (plante > 0.5) { c.beginPath(); c.rect(-900, -900, 2700, 900 + PY - 4); c.clip(); } // la pointe s'enfonce
   c.translate(prise ? prise.x : MAIN[0], prise ? prise.y : MAIN[1]);
   if (prise) { c.rotate(prise.axe); c.scale(prise.long, 1); c.rotate(-prise.repos); } else c.rotate(o.assis ? -0.62 : Math.sin(t * 2.4) * 0.008);
   c.scale(o.assis ? lame * 0.8 : lame, o.assis ? lame * 0.8 : lame);
   if (porte) {
     const [px, py] = pointe(n);
     const a = Math.atan2(py - MAIN[1], px - MAIN[0]);
-    c.rotate(a);
-    armee(c, porte, o, a + (prise ? prise.axe - prise.repos : o.assis ? -0.62 : 0), frappe);
+    const droit = (Math.PI / 2 - a) * plante;
+    c.rotate(a + droit);
+    armee(c, porte, o, a + droit + (prise ? prise.axe - prise.repos : o.assis ? -0.62 : 0), frappe);
     if (porte.lueur) halo(c, porte.long * (porte.ecart > 60 ? 0.85 : 0.55), 0, porte.long * 0.3, porte.lueur, 0.3 + 0.12 * Math.sin(t * 3.1) + frappe * 0.3);
   } else {
   c.translate(-MAIN[0], -MAIN[1]);
