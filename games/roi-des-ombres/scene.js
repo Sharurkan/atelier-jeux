@@ -21,6 +21,8 @@ import { doux } from './mise-en-scene.js';
 import { bataille } from './lieux.js';
 import { FAVEURS } from './donnees.js';
 import { dessinePlaies } from './marques.js';
+import { porteRouge } from './portes.js';
+import { marchand } from './objets.js';
 
 const COUL_FAVEUR = Object.fromEntries(FAVEURS.map((f) => [f.k, f.coul])); // en combat, il porte la couleur de sa Faveur
 
@@ -191,17 +193,13 @@ function dessineRencontre() {
   ctx.save();
   ctx.translate(ex() - 10, SOL + 10);
   if (q.type === 'rouge') {
-    halo(ctx, 0, -130, 230, '#ff1838', 0.9);
-    for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(0, -130); ctx.rotate(Math.sin(anim.t * 1.3 + i) * 0.12); rond(ctx, 0, 0, 84 - i * 15, 140 - i * 24); ctx.fillStyle = ['#5a0014', '#8f0a24', '#c91a38', '#ff4a5e', '#ffd0d0'][i]; ctx.fill(); ctx.restore(); }
+    ombreSol(ctx, 0, PIED - SOL - 10, 74, 1, 0);
+    porteRouge(ctx, -6, -146 + 4 * Math.sin(anim.t * 1.6), 0.66, anim.t);
   } else if (q.type === 'rival') dessineMonstre(ctx, ESP.rival, { t: anim.t, echelle: 1.15 });
-  else if (q.type === 'marchand') { ctx.scale(-1, 1); ctx.scale(-1, 1); dessineMonstre(ctx, ESP.marchand, { t: anim.t, echelle: 1.45 }); halo(ctx, -50, -70, 60, '#ffc65c', 0.8); } else { // coffre fermé
+  else if (q.type === 'marchand') { ombreSol(ctx, -16, PIED - SOL - 10, 80, 1, 6); ctx.translate(-16, PIED - SOL - 10); marchand(ctx, anim.t); } else { // coffre fermé
     halo(ctx, 0, -50, 170, '#ffc65c', 0.6 + 0.15 * Math.sin(anim.t * 3));
-    const p = ESP.mimique.p;
-    ctx.scale(1.35, 1.35);
-    dur(ctx, [-52, -44, 52, -44, 46, 0, -46, 0]); ctx.fillStyle = p[1]; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = '#0b0814'; ctx.stroke();
-    dur(ctx, [-52, -46, -48, -76, -28, -90, 28, -90, 48, -76, 52, -46]); ctx.fillStyle = p[0]; ctx.fill(); ctx.stroke();
-    ctx.fillStyle = p[3]; ctx.fillRect(-52, -52, 104, 9); ctx.fillRect(-10, -60, 20, 26);
-    ctx.fillStyle = '#4f2d18'; rond(ctx, 0, -48, 4); ctx.fill();
+    ctx.translate(10, PIED - SOL - 10); // même place et même taille que la Mimique : rien ne la trahit
+    dessineMonstre(ctx, ESP.mimique, { t: anim.t, ferme: true, echelle: echelle({ id: 'mimique', special: 'mimique' }) });
   }
   ctx.restore();
 }
@@ -282,11 +280,12 @@ export function scene() {
     const chef = e.boss || e.elite;
     const kE = echelle(e) * (e.boss ? 1.5 : 1);
     const recul = anim.recul * (chef ? 15 : 30);
+    const piege = e.id === 'mimique'; // elle était déjà là : elle s'ouvre sur place
     const place = TUNING.attaques[type] && anim.ue !== null ? (anim.ue < 0 ? clamp((anim.ue + 0.6) * 4, 0, 1) : clamp((1 - anim.ue) * 3, 0, 1)) * TUNING.attaques[type].place * (e.boss ? 1 : 0.37) : 0; // il recule pour laisser de la place
     const q = anim.intro > 0 ? 1 - anim.intro / anim.introD : -1;
     const E = q >= 0 ? entree(f.corps, q, hautE(), anim.t) : null;
     if (E) { ctx.restore(); entreeFond(ctx, f.corps, q, ex(), hautE(), E.h, f.feu ?? f.oeil, anim.t); ctx.save(); }
-    const x = ex() + (E ? E.x : 0) + place + anim.entree * 320 + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
+    const x = ex() + (E ? E.x : 0) + place + (piege ? 0 : anim.entree * 320) + recul - v.a * (ex() - TUNING.herosX - 60 - Math.min(130, largeur(e.id) * kE * 0.32));
     const h = v.h * (chef ? 1.2 : 1) + (E ? E.h : 0);
     if (!E?.sous) ombreSol(ctx, x, PIED, assise(e.id) * kE, v.alpha * (E ? E.alpha : 1), h);
     if (E?.sous) { ctx.beginPath(); ctx.rect(-W, -W, W * 3, W + PIED + 6); ctx.clip(); } // il sort du sol
@@ -296,7 +295,7 @@ export function scene() {
     ctx.scale(v.sx * (1 + anim.touche * 0.04), v.sy * (1 - anim.touche * 0.05));
     ctx.rotate(anim.recul * (chef ? 0.05 : 0.11) - v.rot);
     if (e.corrompu) { sceauSol(ctx, largeur(e.id) * kE * 0.42, anim.t); halo(ctx, 0, -90, 210, CORROMPU.vif, 0.75 + 0.15 * Math.sin(anim.t * 4)); flammes(ctx, anim.t, 90, 230, CORROMPU.vif, 0.6, 9); }
-    dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: E ? E.u : anim.ue, court: anim.entree > 0.04, flash: anim.touche, echelle: echelle(e) });
+    dessineMonstre(ctx, f, { t: anim.t, a: anim.ue !== null && anim.ue >= 0 ? 0.5 + anim.ue / 2 : anim.ue !== null ? (1 + anim.ue) / 2 : 0, pose: v.pose, u: E ? E.u : anim.ue, court: anim.entree > 0.04, ferme: piege && anim.entree > 0.3, flash: anim.touche, echelle: echelle(e) });
     ctx.restore();
     if (E) entreeDevant(ctx, f.corps, q, ex(), hautE(), f.feu ?? f.oeil, anim.t);
     if (anim.ue !== null) {

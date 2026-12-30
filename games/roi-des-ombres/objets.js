@@ -1,5 +1,6 @@
-// Les objets sculptés (outils/arme, outils/armes, outils/coffre) : armes et coffres.
+// Les objets sculptés (outils/arme, outils/armes, outils/coffre, outils/mimique, outils/marchand) : armes, coffres, marchand.
 import { ARMES } from './donnees.js';
+import { halo } from './trait.js';
 const URLS = import.meta.glob('./assets/objets/*.webp', { eager: true, query: '?url', import: 'default' });
 const imgs = {};
 export const objetsPrets = Promise.all(Object.entries(URLS).map(([u, url]) => {
@@ -8,6 +9,27 @@ export const objetsPrets = Promise.all(Object.entries(URLS).map(([u, url]) => {
   return i.decode().then(() => { imgs[u.match(/([^/]+)\.webp$/)[1]] = i; }, () => {});
 }));
 export const objet = (nom) => imgs[nom];
+/** Le marchand des limbes, sol en (0,0), tourné vers la gauche : il flotte, sa lanterne vacille, ses yeux aussi. */
+export function marchand(c, t) {
+  const img = imgs.marchand;
+  if (!img) return;
+  const h = 296, l = (h * img.width) / img.height, y = -h - 5 + 5 * Math.sin(t * 1.8);
+  c.save();
+  c.rotate(0.012 * Math.sin(t * 1.3));
+  c.scale(-1, 1);
+  c.drawImage(img, -l / 2, y, l, h);
+  c.restore();
+  const f = 0.75 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 17.3);
+  halo(c, -l * 0.18, y + h * 0.7, 74, '#4fd8ff', f);
+  halo(c, -l * 0.135, y + h * 0.305, 26, '#8ff0ff', 0.5 + 0.2 * Math.sin(t * 2.6));
+}
+/** La Mimique, pieds en (0,0). i : 0 fermée (le coffre abandonné) … 5 gueule grande ouverte. */
+export function mimique(c, i) {
+  const img = imgs.mimique;
+  if (!img) return;
+  const l = img.width / 3, h = img.height / 2; // planche de 3 × 2
+  c.drawImage(img, (i % 3) * l, (i / 3 | 0) * h, l, h, -84, -144, 168, 156);
+}
 
 // L'image d'une arme couvre 320 sur 640, pointe en haut, garde en (160, 450). Tout est donné depuis la garde.
 // main : où la main la tient. taille : dans l'illustration du héros. bout : la pointe. cadre : centre et hauteur, pour les vignettes.

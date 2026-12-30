@@ -8,7 +8,10 @@ const RX = 104; const RY = 196; // demi-largeur et demi-hauteur de l'ouverture
 const PL = 460; const PH = 580; // la toile du cadre, centrée sur l'ouverture
 const ENCRE = '#0a0618';
 const alea = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
-const bosses = { col: [12, 0.1, 9], braise: [16, 0.09, 4], foret: [18, 0.05, 2], faille: [14, 0.05, 6] };
+const bosses = { col: [12, 0.1, 9], braise: [16, 0.09, 4], foret: [18, 0.05, 2], faille: [14, 0.05, 6], rouge: [36, 0.035, 11] };
+/** L'étroitesse du tour à l'angle a : amande pour la faille, déchirure pointue pour le portail rouge. */
+const serre = (nom, a) => (nom === 'faille' ? 0.5 + 0.32 * Math.abs(Math.cos(a)) : nom === 'rouge' ? 0.12 + 0.86 * Math.abs(Math.cos(a)) ** 0.75 : 1);
+
 
 /** Le tour de l'ouverture, agrandi de k pixels. */
 function trace(c, nom, k = 0) {
@@ -19,7 +22,7 @@ function trace(c, nom, k = 0) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU - TAU / 4;
       const r = 1 + f * (alea(i + g) - 0.5) * 2;
-      const e = nom === 'faille' ? 0.5 + 0.32 * Math.abs(Math.cos(a)) : 1; // une amande
+      const e = serre(nom, a);
       c.lineTo(Math.cos(a) * w * r * e, Math.sin(a) * h * r);
     }
   }
@@ -121,6 +124,22 @@ const CADRES = {
       ligne(g, ENCRE, 6, ...L); ligne(g, '#ffffff', 2, ...L);
     }
   },
+  rouge(g, l) { // la rencontre : une plaie dans l'air, cerclée d'éclats noirs
+    for (const [k, coul] of [[46, `${l}30`], [26, `${l}66`]]) { trace(g, 'rouge', k); g.fillStyle = coul; g.fill(); }
+    for (const rang of [0, 1]) for (let i = 0; i < 15; i++) { // de grands éclats, tous entraînés dans le même sens
+      const a = ((i + rang * 0.5) / 15) * TAU + 0.12; const z = (rang ? 22 : 40) + (rang ? 16 : 34) * alea(i + rang * 40 + 7); const o = 0.17 + 0.05 * alea(i + 9); const f = 0.2 + 0.1 * alea(i + 3);
+      const [x, y] = bord(a - o, -6, serre('rouge', a - o)); const [p, q] = bord(a + o, -6, serre('rouge', a + o)); const [u, v] = bord(a + f, z, serre('rouge', a + f)); const [m, n] = bord(a + 0.02, 3, serre('rouge', a + 0.02));
+      dur(g, [x, y, u, v, p, q]); g.fillStyle = '#22091c'; g.fill();
+      dur(g, [x, y, u, v, m, n]); g.fillStyle = rang ? '#a3284a' : '#64183c'; g.fill();
+      dur(g, [x, y, u, v, p, q]); g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = ENCRE; g.stroke();
+      ligne(g, rang ? '#ffb0ba' : '#ff4f6a', 2.2, x + (u - x) * 0.12, y + (v - y) * 0.12, x + (u - x) * 0.82, y + (v - y) * 0.82);
+    }
+    for (let i = 0; i < 7; i++) { // l'air se fend autour
+      const a = (i / 7) * TAU + 0.5; const e = serre('rouge', a); const L = [];
+      for (let j = 0; j < 4; j++) L.push(...bord(a + (alea(i * 4 + j) - 0.5) * 0.16, 26 + j * 15, e));
+      ligne(g, ENCRE, 6, ...L); ligne(g, '#ff6a7e', 2.2, ...L);
+    }
+  },
 };
 const cadreDe = (nom, l) => vue(`porte${nom}`, PL, PH, (g) => {
   g.translate(PL / 2, PH / 2);
@@ -157,6 +176,45 @@ export function porte(c, x, y, q, m, lueur, t, dedans) {
   trace(c, nom); c.lineJoin = 'round'; c.lineWidth = 15 + 3 * v; c.strokeStyle = lueur; c.stroke();
   trace(c, nom, -3); c.lineWidth = 4 + 1.5 * v; c.strokeStyle = '#ffffff'; c.stroke();
   c.drawImage(cadreDe(nom, m.lueur), -PL / 2, -PH / 2, PL, PH);
-  VIVANT[nom](c, t, m.lueur);
+  VIVANT[nom]?.(c, t, m.lueur);
+  c.restore();
+}
+
+const YEUX = [[-6, -58, 1.35, 0.6], [24, -4, 1, 2.2], [-22, 46, 0.85, 3.6]]; // ce qui attend derrière : x, y, taille, décalage
+/** Le portail rouge des rencontres : un tourbillon de sang, des crocs sur le bord, et des yeux qui guettent. (x, y) : son centre. */
+export function porteRouge(c, x, y, k, t) {
+  c.save();
+  c.translate(x, y); c.scale(k, k); c.translate(-x, -y);
+  porte(c, x, y, 1, { fond: 'rouge', lueur: '#ff1f42' }, '#ff2a4a', t, (d) => {
+    d.translate(x, y);
+    d.fillStyle = '#5e0a22'; d.fillRect(-RX - 20, -RY - 20, RX * 2 + 40, RY * 2 + 40);
+    d.save();
+    d.scale(0.6, 1);
+    d.lineCap = 'round';
+    for (const [n, coul, ep, vit] of [[5, '#a3112f', 40, 0.45], [5, '#e8304c', 15, 0.62], [4, '#ff8a7a', 5, 0.8]]) for (let j = 0; j < n; j++) { // les bras du tourbillon s'enroulent vers le fond
+      const a = t * vit + (j / n) * TAU + ep;
+      d.beginPath();
+      for (let k = 0; k <= 14; k++) { const q = k / 14; const rr = 215 * (1 - q) ** 1.25 + 46; const w = a + q * 3.1; d.lineTo(Math.cos(w) * rr, Math.sin(w) * rr); }
+      d.lineWidth = ep; d.strokeStyle = coul; d.stroke();
+    }
+    const fond = d.createRadialGradient(0, 0, 40, 0, 0, 150); fond.addColorStop(0, '#0d020b'); fond.addColorStop(0.55, '#1c0412e6'); fond.addColorStop(1, '#1c041200');
+    d.fillStyle = fond; d.fillRect(-220, -220, 440, 440);
+    d.restore();
+    for (const [u, v, z, o] of YEUX) {
+      const ouvert = Math.min(1, Math.max(0, Math.sin(t * 0.9 + o) * 3 + 1.6)) * (Math.sin(t * 2.3 + o * 5) > 0.97 ? 0.1 : 1); // ils apparaissent, clignent, s'effacent
+      if (ouvert < 0.05) continue;
+      halo(d, u, v, 34 * z, '#ff5a3a', 0.6 * ouvert);
+      for (const s of [-1, 1]) { const X = u + s * 11 * z; dur(d, [X - s * 7 * z, v + 3 * z * ouvert, X + s * 8 * z, v - 7 * z * ouvert, X + s * 5 * z, v + 4 * z * ouvert]); d.fillStyle = '#ffe08a'; d.fill(); }
+    }
+  });
+  c.translate(x, y);
+  for (let i = 0; i < 14; i++) { // les crocs, tournés vers le dedans
+    const a = ((i + 0.5) / 14) * TAU; const z = 20 + 16 * alea(i + 21);
+    const [m, n] = bord(a - 0.09, 5, serre('rouge', a - 0.09)); const [u, v] = bord(a + 0.06, -z, serre('rouge', a + 0.06)); const [p, q] = bord(a + 0.09, 5, serre('rouge', a + 0.09));
+    dur(c, [m, n, u, v, p, q]); c.fillStyle = '#2a0c1e'; c.fill(); c.lineWidth = 3; c.strokeStyle = ENCRE; c.stroke();
+    ligne(c, '#ff6a7e', 1.8, m, n, u, v);
+  }
+  for (let i = 0; i < 12; i++) { const f = (t * 0.6 + i * 0.29) % 1; const a = i * 2.4 + t * 0.6; const r = 1.6 - 0.85 * f; c.globalAlpha = Math.sin(f * Math.PI); c.fillStyle = i % 2 ? '#ff5a5e' : '#ffd0a0'; const z = 3 + (i % 3); c.fillRect(Math.cos(a) * RX * r, Math.sin(a) * RY * r, z, z); } // les braises sont aspirées
+  c.globalAlpha = 1;
   c.restore();
 }

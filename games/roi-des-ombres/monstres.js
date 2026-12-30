@@ -4,6 +4,7 @@ import { dessineRoi } from './roi.js';
 import { enImage, enAttaque, reperes, dessineBoss, largeur } from './boss.js';
 import { FORMES_OMBRE, derriere, devant, fumee, sceauSol, graveSceau, etincelles } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
+import { mimique } from './objets.js';
 
 
 function oeil(c, x, y, l, coul, h = l * 0.5) {
@@ -14,22 +15,13 @@ function oeil(c, x, y, l, coul, h = l * 0.5) {
 }
 
 const CORPS = {
-  coffre(c, t, p, o, a) {
-    const g = 0.25 + 0.12 * Math.sin(t * 5) + a * 0.5; // gueule
-    c.translate(-a * 26, -Math.abs(Math.sin(t * 5)) * 4);
-    dur(c, [-52, -44, 52, -44, 46, 0, -46, 0]); plein(c, p[1]);
-    dur(c, [10, -44, 52, -44, 46, 0, 10, 0]); c.fillStyle = p[2]; c.fill();
-    dur(c, [-50, -26, 50, -26, 49, -18, -49, -18]); c.fillStyle = p[3]; c.fill();
-    dur(c, [-50, -46, 50, -46, 46, -58, -46, -58]); c.fillStyle = '#2a0610'; c.fill();
-    c.save(); c.translate(52, -46); c.rotate(g);
-    dur(c, [-104, 0, -100, -30, -78, -44, -26, -44, -4, -30, 0, 0]); plein(c, p[0]);
-    dur(c, [-40, 0, -38, -44, -26, -44, -4, -30, 0, 0]); c.fillStyle = p[1]; c.fill();
-    dur(c, [-102, -10, -2, -10, 0, 0, -104, 0]); c.fillStyle = p[3]; c.fill();
-    for (let i = 0; i < 7; i++) { dur(c, [-98 + i * 14, 0, -86 + i * 14, 0, -92 + i * 14, 15]); c.fillStyle = '#fff4dc'; c.fill(); }
-    oeil(c, -74, -24, 11, o); oeil(c, -46, -24, 11, o);
-    c.restore();
-    for (let i = 0; i < 6; i++) { dur(c, [-46 + i * 15, -44, -34 + i * 15, -44, -40 + i * 15, -57]); c.fillStyle = '#fff4dc'; c.fill(); }
-    halo(c, 0, -50, 70, p[3], 0.3);
+  coffre(c, t, p, o, a, ferme) { // la Mimique : fermée, c'est le coffre abandonné ; elle ouvre grand, claque, puis se remet à mâcher
+    if (ferme) { mimique(c, 0); return; }
+    const m = Math.sin(t * 5);
+    c.translate(-a * 26, -Math.abs(m) * 4 * (a ? 0 : 1));
+    c.scale(1 - m * 0.012, 1 + m * 0.02);
+    halo(c, 0, -62, 96, o, 0.3 + 0.08 * m);
+    mimique(c, !a ? 2 + Math.round(m) : a < 0.5 ? Math.min(5, 3 + Math.floor(a * 7)) : a < 0.64 ? 1 : 2);
   },
   loup(c, t, p, o, a) {
     const s = Math.sin(t * 3) * 1.5;
@@ -532,7 +524,7 @@ export function dessineMonstre(c, e, o) {
   } else if (e.boss) halo(c, 0, -80, 150, e.oeil, 0.22);
   c.save();
   if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f', argent: true }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
-  else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0);
+  else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0, o.ferme);
   c.restore();
   if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o), o.calme, film);
   if (marque && !o.leger && !(o.grave < 1)) etincelles(c, marque, o.t, force);

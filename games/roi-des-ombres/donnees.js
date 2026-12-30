@@ -188,10 +188,9 @@ export const PIEGES = {
 };
 
 // Rencontres : hors de la liste des ombres, elles ne se capturent pas.
-ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#d99a4e', '#8f5a2c', '#4f2d18', '#ffd257'], oeil: '#ff4a3d' };
+ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#824a56', '#54303f', '#2c1828', '#dca03a'], oeil: '#ff4a3d' };
 ESP.creux = { id: 'creux', nom: 'Le Roi creux', corps: 'spectre', boss: 1, p: ['#e8dcc0', '#7d6a4a', '#2a2018', '#8dffb0'], oeil: '#8dffb0' };
 ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2036', '#3d0d1a', '#ff5a6e'], oeil: '#ff4a5e' };
-ESP.marchand = { id: 'marchand', nom: 'Marchand des limbes', corps: 'spectre', p: ['#ffe2a0', '#b07a2c', '#5e3a16', '#8ff0ff'], oeil: '#fff3c0' };
 
 // Expéditions : dons = les bonus d'ombre qui y sont à l'aise (×1,5).
 export const LIEUX = [

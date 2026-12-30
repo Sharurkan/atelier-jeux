@@ -1414,6 +1414,10 @@ Des monstres bien plus forts jusqu’au bout de ce portail.|Much stronger monste
 Or ×2,5, XP des ombres ×2, une arme et 3 essences au boss.|Gold ×2,5, shadow XP ×2, a weapon and 3 essence at the boss.
 Si tu tombes, il se referme et tu ne perds rien.|If you fall, it closes and you lose nothing.
 Un coffre abandonné|An abandoned chest
+Laisser (#)|Leave it (#)
+Contourner (#)|Go around (#)
+L’ignorer (#)|Ignore them (#)
+Non merci (#)|No thanks (#)
 Le plus souvent, il déborde d’or.|Most of the time, it overflows with gold.
 Mais une fois sur trois, c’est une Mimique…|But one time in three, it’s a Mimic…
 Bats-la et elle laisse de l’or et une étoile.|Beat it and it drops gold and a star.
