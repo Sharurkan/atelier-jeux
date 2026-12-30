@@ -3,6 +3,7 @@
 // Le temps affiché est le temps réel du joueur : la vitesse ×3 le raccourcit. BILAN=1 : une ligne par demi-heure seulement.
 const D = process.env.VERSION ?? '..'; // dossier d'une autre version à comparer
 const { creerPartie, TUNING } = await import(`${D}/logique.js`);
+const { MEUBLES } = await import(`${D}/palais.js`);
 const { TALENTS } = await import(`${D}/donnees.js`);
 // Essayer d'autres réglages sans toucher au jeu : REGLAGE='{"tour":{"pasDoux":0.4},"sf":[5,3]}' (sf : coût des talents sans limite)
 const { sf, ...reglage } = JSON.parse(process.env.REGLAGE ?? '{}');
@@ -17,6 +18,7 @@ let g = +process.env.GRAINE || 7;
 const next = () => { g = (g + 0x6d2b79f5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const rng = { next, range: (a, b) => a + (b - a) * next(), pick: (a) => a[Math.floor(next() * a.length)], chance: (p) => next() < p };
 let replis = 0;
+let meuble = null; // le prochain meuble du palais
 let essaiTour = 0; // la Tour : un essai toutes les 90 s, dit quand chaque dizaine tombe
 const TOUR = process.argv[4] === 'tour';
 let t = 0;
@@ -44,6 +46,10 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
     if (G.porte && P.M.guilde.libre() && P.S.or >= P.M.guilde.prix(G.porte[0])) P.A.recrute(0);
     for (const id in G.membres) if (P.M.guilde.pretExamen(id) && P.S.or >= P.M.guilde.prixExamen(id)) P.A.examen(id);
   }
+  if (process.env.PALAIS && pas % 200 === 0 && P.M.palais.ouvert()) { // PALAIS=1 : achète les meubles Nuit et Royal, du moins cher au plus cher
+    meuble = MEUBLES.flatMap((m) => [0, 1].filter((s) => !P.M.palais.eu(m.id, s)).map((s) => [m.id, s, P.M.palais.prix(m.id, s)])).sort((a, b) => a[2] - b[2])[0];
+    if (meuble && P.S.or >= meuble[2]) { P.A.pose(meuble[0], meuble[1]); dire(`   ${(t / 3600).toFixed(2)} h  portail ${P.S.portail}  palais ${meuble.join(' ')}`); meuble = null; }
+  }
   if (P.R.choix && !(P.R.choix.pause > 0)) P.S.ombres[P.R.choix.id] ? (P.S.portail % 2 ? P.A.nourrit() : P.A.absorbe()) : P.A.leve();
   if (P.R.rencontre) P.A.repond(P.R.rencontre.type === 'marchand' ? -1 : 0);
   if (TOUR && P.S.meilleur >= 8 && t > essaiTour && P.R.phase === 'combat' && !P.R.ennemi.special) { P.A.monte(); essaiTour = t + 90; }
@@ -67,7 +73,8 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
     if (P.R.charge >= 1) P.A.technique();
     const c = ['force', 'vita', 'agi', 'crit'].filter((k) => P.S[k] < 50 || k === 'force' || k === 'vita').map((k) => [P.M.cout(k), () => P.A.ameliore(k)]);
     c.push([P.M.coutArme(P.S.arme), () => P.A.forge()]);
-    const garde = process.env.GUILDE && P.M.guilde.moinsCher() < 400 * P.M.orMonstre() * P.M.multOr(); // il économise pour la guilde, si c'est à sa portée
+    const portee = 400 * P.M.orMonstre() * P.M.multOr();
+    const garde = (meuble && meuble[2] < portee / 4) || (process.env.GUILDE && P.M.guilde.moinsCher() < portee); // il économise pour la guilde ou un meuble, si c'est à sa portée
     for (let i = 0; i < 5 && !garde; i++) { c.sort((a, b) => a[0] - b[0]); if (P.S.or >= c[0][0]) { c[0][1](); c[0][0] *= 1.15; } }
   }
 }

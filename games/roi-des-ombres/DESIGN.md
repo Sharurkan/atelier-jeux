@@ -116,7 +116,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 ## Le palais des ombres (`palais.js`, `salle.js`)
 
 - S'ouvre après le portail 8. Salle de 1440 points de large, visitée au doigt. Les ombres hors équipe et hors expédition y vivent, chacune à sa place (`VIE`). Le héros s'assoit dès que le trône est posé.
-- 12 meubles × 3 styles. Nuit et Royal s'achètent (prix en monstres vaincus), Cristal s'obtient par les sièges, duels, étages de Tour ou ombres. Un style acquis se remet gratuitement.
+- 12 meubles × 3 styles. Nuit et Royal s'achètent (un prix en or par meuble, le même à tous les portails, choix de Bryan du 30/12/2026 : Nuit se paie des portails 9 à 32, Royal de 38 à 72), Cristal s'obtient par les sièges, duels, étages de Tour ou ombres. Un style acquis se remet gratuitement.
 - Étapes : 0, 3, 6, 12 meubles (Ruine, Vieille salle, Grand hall, Palais). Tout posé : +3 éclats, une fois.
 - Un cadeau par ombre au repos et par jour (or, parfois une essence). XP au repos : 15 % de celle de l'équipe. Rien ne se perd, l'Éveil garde tout.
 - Bannières des 6 sièges et médailles des 6 gardiens (points = rang de duel).
