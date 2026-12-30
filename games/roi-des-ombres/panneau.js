@@ -16,6 +16,7 @@ import { cadre, txt, vueOmbre, vueArme, jauge, vueTenue } from './outils.js';
 import { look, AURA, nomForme } from './scene.js';
 import { boutonsDessus } from './ecrans.js';
 import { bataille, salle_, hall, descente } from './lieux.js';
+import { ETOILES_EVEIL } from './auras.js';
 
 // ---------- Dessin : panneau du bas ----------
 export const NOM_COURT = { gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Démon', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
@@ -356,7 +357,7 @@ export function panneau() {
       const w = S.armes[a.id];
       cadre(14, 762, 512, 122, CARTE, COUL_RANG[a.rang], 12);
       txt(a.nom, 30, 786, 25, PAL.fg, 'left', 900);
-      txt(`Rang ${RANGS[a.rang]}  ·  ${'★'.repeat(Math.min(w.et, 8))}`, 510, 786, 18, COUL_RANG[a.rang], 'right', 800);
+      txt(`Rang ${RANGS[a.rang]}  ·  ${w.et > 4 ? `${w.et} ★` : '★'.repeat(w.et)}`, 510, 786, 18, COUL_RANG[a.rang], 'right', 800);
       if (S.arme === a.id) txt(`Technique : ${TECHNIQUES[a.id]}`, 30, 812, 17, '#d9c8ff', 'left', 800);
       else {
         const d = M.multArme(a.id) / M.multArme(S.arme) - 1;
@@ -364,7 +365,7 @@ export function panneau() {
         txt(M.reserve() === a.id ? `En réserve  ·  si tu l’équipes : attaque ${signe(d)}` : `Si tu l’équipes : attaque ${signe(d)}`, 50, 812, 17, d >= 0 ? VERT : ROUGE, 'left', 800);
       }
       txt(`Attaque ×${court(M.multArme(a.id))}`, 30, 837, 21, PAL.fg, 'left', 800);
-      txt(`Forge ${w.niv}${S.reglages.achats.arme && S.arme === a.id ? ' · auto' : ''}`, 30, 860, 17, S.reglages.achats.arme && S.arme === a.id ? '#8dffb0' : DOUX, 'left', 600);
+      txt(`Forge ${w.niv}${S.reglages.achats.arme && S.arme === a.id ? ' · auto' : ''}  ·  ${w.et >= ETOILES_EVEIL ? 'Éveillée' : `Éveil à ${ETOILES_EVEIL} ★`}`, 30, 860, 17, S.reglages.achats.arme && S.arme === a.id ? '#8dffb0' : DOUX, 'left', 600);
     } else if (game.onglet === 2) {
       const id = ombreVue();
       cadre(14, 780, 512, 104, CARTE, id ? RARETES[ESP[id].rar].coul : PAL.muted, 12, 2.2);

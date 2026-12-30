@@ -25,6 +25,7 @@ import { majSpectacle } from './mise-en-scene.js';
 import { arene, bataille, recits, cartes, salle_, descente, hall, journal, tableaux } from './lieux.js';
 import { commencer, salue } from './accueil.js';
 import { enMain } from './objets.js';
+import { ETOILES_EVEIL } from './auras.js';
 
 // ---------- Logique ----------
 export const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
@@ -263,7 +264,7 @@ function decouvre() {
   sauver();
 }
 export function update(dt) {
-  enMain.id = S.arme; enMain.calme = S.reglages.calme;
+  enMain.id = S.arme; enMain.calme = S.reglages.calme; enMain.eveil = S.armes[S.arme]?.et >= ETOILES_EVEIL;
   anim.t += dt;
   if (game.mode !== 'play') {
     anim.defile += dt * 60;

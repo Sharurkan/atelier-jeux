@@ -4,6 +4,7 @@
 const base = { pied: [0, 0], tete: [0, 0], torse: [0, 0], dos: [0, 0], yeux: [], par: {} };
 const sym = (D) => [...D, ...D.filter((q) => q[0] > 0.5).reverse().map(([x, y, n]) => (n ? [-x, y, n] : [-x, y]))];
 export const CONTOURS = {
+  RI: [[-30, -440, 1], [4, -392], [20, -330], [22, -262, 1], [50, -290, 1], [40, -232], [26, -196, 1], [27, -120, 1], [56, -150, 1], [46, -84], [28, -48, 1], [28, -16, 1], [-24, -16, 1], [-23, -120], [-26, -220], [-34, -320], [-42, -390]],
   RO: [[6, -300, 1], [22, -250], [28, -206, 1], [18, -194, 1], [28, -178, 1], [31, -120], [30, -76, 1], [20, -66, 1], [31, -52, 1], [30, -16, 1], [-24, -16, 1], [-27, -120], [-24, -200], [-12, -262]],
   SE: sym([[0, -334, 1], [20, -270], [28, -200], [25, -110], [28, -16, 1]]),
   CR: [[-52, -336, 1], [-6, -296], [26, -222], [38, -130], [34, -16, 1], [-30, -16, 1], [-24, -110], [-14, -190], [-22, -266]],
@@ -43,6 +44,9 @@ const os = (x, y, k) => `if(pt==7.||pt==5.){vec2 q=(p.xy-vec2(${x.toFixed(1)},${
 // fissures qui brûlent, et runes gravées de part et d'autre du cœur
 const fissure = (d, l = 0.03, e = 3) => `{float v=abs(no2(p.xy*vec2(.075,.036)+3.)-.5);float w=${l}*(1.+${e.toFixed(1)}*smoothstep(-300.,-20.,p.y));if(d>${d.toFixed(1)}&&v<w)m=v<w*.42?11.:8.;}`;
 const FORMES = {
+  // la lame du Rival : os blanc et sang, l'inverse de celles du héros
+  rival: [F('RI', 13, .65) + `r=U(r,vec2(ell(p-vec3(0,-8,4),vec3(24,20,18)),27.));r=U(r,vec2(ell(p-vec3(0,-8,17),vec3(12,12,8)),111.));` + corne([[12, -8, 2], [48, -24, 4], [84, -66, 2], [98, -124, 0]], 15, 42) + corne([[14, 0, 2], [48, 4, 2], [78, -18, 0]], 10, 42) + corne([[10, 6, 4], [34, 26, 4], [40, 58, 2]], 8, 42) + manche(10, 112, 13) + bague(116, 17) + corne([[4, 120, 0], [16, 140, 0], [6, 170, 0]], 9, 42),
+    'if(pt==0.){float d=-RI(p.xy);float x=p.x+3.+max(0.,-p.y-250.)*.11,c=5.5*smoothstep(-425.,-290.,p.y);if(d<6.)m=8.;else if(d<7.3)li=1.;else if(abs(x-2.5*sin(p.y*.05))<c)m=11.;else if(abs(x-2.5*sin(p.y*.05))<c+1.8)li=1.;else if(x>0.)m=1.;}if(pt==5.&&abs(p.x)<2.6*(1.-abs(p.y+8.)/13.))m=1.;' + cuir],
   rouille: [F('RO', 9) + `r=U(r,vec2(bte(p-vec3(2,-8,0),vec3(33,8,11),2.),27.));` + manche(0, 104, 14) + `r=U(r,vec2(bte(p-vec3(0,110,0),vec3(17,9,15),3.),87.));`,
     lame('RO', 7, 'float q=no2(p.xy*.055)+.5*no2(p.xy*.14);if(q>.98)m=10.;else if(q>.93)li=1.;') + 'if(pt==3.){float k=fract(p.y/15.);if(k<.12)li=1.;}'],
   service: [F('SE', 11) + barre(52, 9) + `r=U(r,vec2(ell(vec3(abs(p.x)-54.,p.y+8.,p.z),vec3(11,11,10)),87.));` + manche(2, 100) + bague(8) + boule(114, 17),
@@ -76,6 +80,7 @@ const FORMES = {
 };
 const C = (C9, C8, C1, C7, C2, C10, Cg, Cr) => ({ C1, C2, C7, C8, C9, C10, Cg, Ce: Cg, Cr });
 const COUL = {
+  rival: C('#b9bdd2', '#ffffff', '#7c8099', '#4a1024', '#dcd6e2', '#5a1024', '#ff2448', '#ffb0bc'),
   rouille: C('#94877c', '#c4b8aa', '#6a5c52', '#5a4236', '#7c6a5c', '#7a4a30', '#c08a5a', '#d8c4b0'),
   service: C('#93a5bd', '#e6eff8', '#5c6c84', '#3a4a62', '#7f93ae', '#5a3d30', '#9fc4e8', '#d4e6f8'),
   croc: C('#cfd9c4', '#ffffff', '#4a6a50', '#3f6b4c', '#c0a878', '#4a3626', '#6ff0a0', '#c8ffd8'),

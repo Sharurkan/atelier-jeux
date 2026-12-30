@@ -23,6 +23,7 @@ export async function raccourcis() {
     S.arme = game.arme = params.get('arme') ?? ARMES.filter((a) => a.rang <= r).pop().id;
     const nb = Math.min(18, Math.floor(p * 0.6));
     ESPECES.slice(0, nb).forEach((e, i) => { S.ombres[e.id] = { niv: [3, 12, 27][i % 3], xp: 3 }; });
+    if (params.get('etoiles')) S.armes[S.arme].et = params.num('etoiles', 1); // &etoiles=8 : arme éveillée
     S.niv = params.num('niv', p);
     S.equipe = ESPECES.slice(0, nb).reverse().sort((a, x) => (x.boss ?? 0) - (a.boss ?? 0)).slice(0, M.places()).map((e) => e.id);
     S.force = S.vita = Math.floor(p * 3.6);

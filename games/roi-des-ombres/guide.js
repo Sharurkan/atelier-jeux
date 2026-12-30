@@ -7,7 +7,7 @@ export const LEXIQUE = [
   ['Essence', 'Absorber une âme donne de l’essence, et chaque essence rend ton attaque plus forte pour toujours.', 'absorber attaque bleu'],
   ['Âmes', 'Un gardien vaincu laisse son âme. Garde-la pour lever son ombre, ou absorbe-la pour gagner de l’essence.', 'capturer boss gardien lever'],
   ['Technique', 'La jauge se remplit au combat. Quand elle est pleine, touche le bouton : un énorme coup, avec un nom différent pour chaque arme.', 'coup special jauge bouton'],
-  ['Forge et étoiles', 'La forge s’achète avec de l’or. Une étoile se gagne en trouvant une arme que tu as déjà.', 'arme ameliorer double'],
+  ['Forge et étoiles', 'La forge s’achète avec de l’or. Une étoile se gagne en trouvant une arme que tu as déjà. À 8 étoiles, l’arme s’éveille : son aura double et un œil s’ouvre.', 'arme ameliorer double'],
   ['Éléments', '« Craint » en haut de l’écran dit quel élément fait plus de dégâts dans ce monde. Sors une ombre de cet élément.', 'craint faiblesse feu givre acier vide toile bete'],
   ['Évolutions', 'Une ombre change d’allure aux niveaux 10 et 25. Elle devient bien plus forte à chaque fois.', 'niveau general soldat xp'],
   ['Une ombre en double', 'Reprendre une âme que tu as déjà nourrit ton ombre : elle gagne beaucoup d’XP.', 'deja nourrir doublon'],

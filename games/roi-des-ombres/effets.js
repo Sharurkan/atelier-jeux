@@ -19,6 +19,8 @@ import { tour, AURA, look, places, hautO } from './scene.js';
 import { NOM_COURT } from './panneau.js';
 import { duree } from './ecrans-lieux.js';
 import { habit } from './formes.js';
+import { plaie, effacePlaies } from './marques.js';
+import { ETOILES_EVEIL } from './auras.js';
 
 function tranche(x, y, coul, angle, taille, dur0 = 0.26) {
   if (tranches.length > 14) tranches.shift();
@@ -138,6 +140,7 @@ export const EMET = {
       return;
     }
     if (technique) {
+      for (const a of [0.7, -0.7]) plaie(S.arme, coulArme(), anim.t, a, true);
       for (let i = 0; i < 6; i++) tranche(ex() + fxRng.range(-30, 30), ey() + fxRng.range(-40, 30), i % 2 ? '#ffffff' : coulArme(), fxRng.range(0, TAU), 1.7, 0.3 + i * 0.05);
       juice.shake(TUNING.secousse.technique);
       juice.flash(TENUES[S.tenue].aura ?? '#ffffff', 0.3, 0.55);
@@ -160,6 +163,7 @@ export const EMET = {
       tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 });
       return;
     }
+    plaie(S.arme, coulArme(), anim.t, [0.5, -0.5, 0][anim.combo], crit);
     tranche(ex() - 12, ey(), coulArme(), [0.5, -0.5, 0][anim.combo], crit ? 1.35 : 1);
     fx2d.burst({ x: ex() - 10, y: ey(), count: crit ? 22 : 9, colors: [coulArme(), '#ffffff'], speed: [90, crit ? 420 : 260], size: [1.5, crit ? 5 : 3.5] });
     chiffreCoup(crit, ex() + [-14, 46, 14][anim.combo], ey() - [18, 44, -6][anim.combo], crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
@@ -179,6 +183,7 @@ export const EMET = {
   },
   apparait(e) {
     if (game.piegeTest && e.boss) { e.max *= 1e6; e.vie = e.max * 0.58; e.pt = 99; }
+    effacePlaies();
     const corps = ESP[e.id].corps;
     const connu = S.ombres[e.id] || S.portail < S.meilleur || S.portail > 30;
     anim.introD = connu ? TUNING.entreeCourte : TUNING.entree;
@@ -190,6 +195,7 @@ export const EMET = {
     if (anim.intro <= 0) presente(e);
   },
   mort({ e, or }) {
+    effacePlaies();
     revenu.gagne += or;
     if (e.boss) { anim.tombe = null; game.parole = null; }
     if ((e.boss || e.elite) && !e.special) anim.vu = S.portail; // le décor reste jusqu'à la traversée
@@ -230,7 +236,10 @@ export const EMET = {
     if (M.siegeOuvert() && p % 10 === 1) systeme('Siège en vue !', 'TOUTE TON ARMÉE EST ATTENDUE', PAL.secondary);
   },
   arme({ id, mieux }) { game.arme = id; game.bandeau = { id, mieux, t: 0 }; sfx.powerup(); },
-  etoile(id) { texte(270, 165, `${ARME[id].nom} : +1 étoile`, { color: COUL_RANG[ARME[id].rang], size: 22, life: 1.6 }); sfx.coin(); },
+  etoile(id) {
+    if (S.armes[id].et === ETOILES_EVEIL) { annonce(ARME[id].nom, 'S’ÉVEILLE : SON ŒIL S’OUVRE', ARME[id].lueur ?? '#dfe8ff', 2.6); sfx.powerup(); return; }
+    texte(270, 165, `${ARME[id].nom} : +1 étoile`, { color: COUL_RANG[ARME[id].rang], size: 22, life: 1.6 }); sfx.coin();
+  },
   tenue(i) { game.tenue = { i, t: 0 }; },
   choix() { tone({ type: 'sine', freq: 140, to: 210, dur: 0.9, vol: 0.25 }); },
   ombreNiveau({ id, niv }) {

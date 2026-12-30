@@ -4,7 +4,7 @@ import { TAU, dur, ligne, halo, rond } from './trait.js';
 import { TENUES, COUL_RANG, RANGS, ARMES } from './donnees.js';
 import { HAUT, melange, visage } from './decor.js';
 import { VISAGES } from './visages.js';
-import { dessineRoi } from './roi.js';
+import { dessineRoi, auraTenue } from './roi.js';
 import { court, ARME } from './logique.js';
 import { AIDES } from './aide.js';
 import { ctx, anim, TUNING, S, coulArme, W, game, H, M, PAL, DOUX, CARTE } from './etat.js';
@@ -63,7 +63,7 @@ export function planYeux() {
 export function ecranTenue() {
   const { i, t } = game.tenue;
   const T = TENUES[i];
-  const c = COUL_RANG[i];
+  const c = auraTenue(i, COUL_RANG);
   const e = juice.ease.outBack(clamp(t / 0.5, 0, 1));
   ctx.fillStyle = melange(c, '#0b0814', 0.82);
   ctx.fillRect(0, 0, W, H);
@@ -171,6 +171,7 @@ export function ecranAide() {
 export function ecranHeros() {
   const i = game.pose;
   const c = COUL_RANG[i];
+  const feu = auraTenue(i, COUL_RANG);
   const { x, y } = cartes.pose;
   const v = cartes.fond(M.monde());
   ctx.fillStyle = '#0a0718';
@@ -178,13 +179,13 @@ export function ecranHeros() {
   if (v) ctx.drawImage(v, -190 - x * 26, -30 - y * 10, 916, 950);
   ctx.fillStyle = '#0a071890';
   ctx.fillRect(0, 0, W, H);
-  halo(ctx, W / 2, 400, 360 + 14 * Math.sin(anim.t * 2), i > 1 ? c : '#7fb8ff', 0.7);
-  if (i > 3) rayons(W / 2, 400, 16, c, 0.1, 170, anim.t * 0.08);
+  halo(ctx, W / 2, 400, 360 + 14 * Math.sin(anim.t * 2), i > 1 ? feu : '#7fb8ff', 0.7);
+  if (i > 3) rayons(W / 2, 400, 16, feu, 0.1, 170, anim.t * 0.08);
   socle(W / 2, 664);
   ctx.save();
   ctx.translate(W / 2 - 6 + x * 14, 668);
   ctx.scale(2.15, 2.15);
-  dessineRoi(ctx, { tenue: i, t: anim.t, k: -1, fin: true, aura: c });
+  dessineRoi(ctx, { tenue: i, t: anim.t, k: -1, fin: true, aura: feu });
   ctx.restore();
   const g = fonduBas();
   ctx.drawImage(g, 0, 610, W, 350);

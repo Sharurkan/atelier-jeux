@@ -19,6 +19,7 @@ const MUR = 504; // pied du mur
 const K = 0.52; // taille des ombres
 const URLS = import.meta.glob(['./assets/palais/*.webp', './assets/decors/chateau-ciel.webp'], { eager: true, query: '?url', import: 'default' });
 const LUEUR = ['#a56bff', '#ffa040', '#7ff0ff'];
+const BRAISE = ['#a56bff', '#ff3a22', '#7ff0ff']; // le trône royal est celui du démon
 // Places : [centre x, pied y, largeur, hauteur] ; un meuble peut être en deux exemplaires. z : ordre de dessin (0 au mur, 1 au sol).
 const PLACES = {
   vitrail: { p: [[720, 332, 212, 268]], z: 0, m: [720, 190] },
@@ -178,7 +179,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
       const e = 1 + 0.12 * Math.sin(n * n * Math.PI);
       if (id === 'lustre') halo(ctx, sx, y - 40, 150, LUEUR[s], 0.42 + 0.05 * Math.sin(B.t * 5 + i));
       if (id === 'vitrail') halo(ctx, sx, y - h * 0.55, 210, LUEUR[s], 0.4);
-      if (id === 'trone') trone.derriere(sx, y, TR.r, TR.g, B.t, LUEUR[s]);
+      if (id === 'trone') trone.derriere(sx, y, TR.r, TR.g, B.t, BRAISE[s]);
       if (q.z === 1) ombreSol(ctx, sx, y - 5, w * 0.42, 0.9);
       ctx.save();
       ctx.translate(sx, y - n * n * 60);
@@ -186,7 +187,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
       ctx.scale(i && id === 'statues' ? -e : e, 2 - e);
       ctx.drawImage(m, -w / 2, -h, w, h + (q.z === 1 ? 6 : 0));
       ctx.restore();
-      if (id === 'trone') { trone.devant(sx, y, TR.r, TR.g, B.t, LUEUR[s], m, s); trone.onde(sx, y, TR.g, LUEUR[s]); }
+      if (id === 'trone') { trone.devant(sx, y, TR.r, TR.g, B.t, BRAISE[s], m, s); trone.onde(sx, y, TR.g, BRAISE[s]); }
       if (id === 'cheminee') { ctx.save(); ctx.beginPath(); ctx.rect(sx - 49, y - 132, 98, 118); ctx.clip(); ctx.translate(sx, y - 22); flammes(ctx, B.t, 30, 58, LUEUR[s], 0.75, 7); ctx.scale(0.6, 0.6); flammes(ctx, B.t + 3, 34, 50, '#fff0c8', 0.55, 5); ctx.restore(); halo(ctx, sx, y - 50, 150 + 6 * Math.sin(B.t * 9), LUEUR[s], 0.42); halo(ctx, sx, y + 30, 190, LUEUR[s], 0.35, 50); }
       if (id === 'fontaine') for (let j = 0; j < 7; j++) { const p = (B.t * 0.9 + j * 0.143) % 1; halo(ctx, sx + Math.sin(j * 2.6) * 72, y - 42 - Math.sin(p * Math.PI) * 26, 7, LUEUR[s], Math.sin(p * Math.PI)); }
     }

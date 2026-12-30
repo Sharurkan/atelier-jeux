@@ -21,6 +21,7 @@ import { AURA, look, nomForme } from './scene.js';
 import { pct, DONS } from './panneau.js';
 import { rayons } from './ecrans.js';
 import { fonduBas } from './accueil.js';
+import { auraTenue } from './roi.js';
 
 export let journal; // créé avec les autres écrans, plus bas
 
@@ -33,8 +34,8 @@ export let vitrines;
 export let recits;
 
 export function creeLieux() {
-  bataille = creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avance, txt, txtBord, cadre, jauge, vueOmbre, court, annonce, coulArme, LOOK, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
-  salle_ = creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre, vue, court, annonce, sauver, orInfini: OR_INFINI, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
+  bataille = creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avance, txt, txtBord, cadre, jauge, vueOmbre, court, annonce, coulArme, LOOK, coulRang: () => (S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : null) });
+  salle_ = creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre, vue, court, annonce, sauver, orInfini: OR_INFINI, coulRang: () => (S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : null) });
   hall = creerHall({ ctx, S, M, A, o: { txt, cadre, jauge, annonce: (a, z, c) => systeme(a, z, c), court, sauver, W, H, PAL, CARTE, DOUX, COUL_RANG, anim, calme: () => game.mode === 'play' && !M.occupe() } });
   descente = creerDescente({ ctx, S, R, M, A, o: { txt, cadre, jauge, annonce, texte, court, sauver, ouvreEcran, ex, ey, herosX: TUNING.herosX, W, PAL, CARTE, DOUX, pct, anim } });
   journal = creerJournal({ ctx, S, M, o: { txt, txtBord, cadre, court, W, H, PAL, CARTE, DOUX, anim, cartes: () => cartes } });
@@ -42,5 +43,5 @@ export function creeLieux() {
   tableaux = creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes, FONTE });
   vitrines = creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord, cadre, vueArme, cartes, look, AURA, court, pct, DONS, pointe });
   recits = creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fonduBas, rayons, AURA });
-  arene = creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, jauge, vue, annonce, coulArme, coulRang: () => (S.tenue > 1 ? COUL_RANG[S.tenue] : null) });
+  arene = creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, jauge, vue, annonce, coulArme, coulRang: () => (S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : null) });
 }

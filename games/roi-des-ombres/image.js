@@ -143,7 +143,7 @@ function compose() {
     const a = ARME[game.arme]; const w = S.armes[a.id];
     cadre(20, 716, 500, 132, CARTE, COUL_RANG[a.rang], 12, 2.4);
     txt(a.nom, 38, 744, 27, PAL.fg, 'left', 900, 310);
-    txt(`Rang ${RANGS[a.rang]}  ·  ${'★'.repeat(Math.min(w.et, 8))}`, 506, 744, 18, COUL_RANG[a.rang], 'right', 800, 170);
+    txt(`Rang ${RANGS[a.rang]}  ·  ${w.et > 4 ? `${w.et} ★` : '★'.repeat(w.et)}`, 506, 744, 18, COUL_RANG[a.rang], 'right', 800, 170);
     txt(`Technique : ${TECHNIQUES[a.id]}`, 38, 774, 18, '#d9c8ff', 'left', 800, 320);
     txt(`Attaque ×${court(M.multArme(a.id))}`, 38, 801, 21, PAL.fg, 'left', 800);
     const d = M.multArme(a.id) / M.multArme(S.arme) - 1;

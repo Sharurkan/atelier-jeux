@@ -103,7 +103,7 @@ function cerne(img, coul) {
   cernes.set(img, s);
   return s;
 }
-const CERNES = ['#c9d6f2', '#b9f0d2', '#b5dcff', '#cfe4ff', '#cf9dff', '#ff9aa6', '#c79bff', '#ffb09a'];
+const CERNES = ['#c9d6f2', '#b9f0d2', '#b5dcff', '#cfe4ff', '#cf9dff', '#ff9aa6', '#c79bff', '#ff7a7a'];
 
 // La cape ondule par colonnes. Chacune déborde sur la suivante : bord à bord, les colonnes réduites laissaient des rayures.
 function cape(c, img, L, pas, dy) {
@@ -162,10 +162,25 @@ function regard(c, charge, n, p, coul, t, course) {
 /** L'arme choisie, à la lumière du lieu. */
 const lameDe = (c, a, scene) => poseArme(c, a, a.taille, scene ? accorde(a.img, true, 0.5) : a.img);
 
+/** Les flammes du roi sont rouges, et des langues noires montent derrière lui. */
+export const AURA_ROI = '#ff1f38';
+function noires(c, t) {
+  const a = c.globalAlpha;
+  c.fillStyle = '#0a0308';
+  for (let i = 0; i < 7; i++) {
+    const k = (t * (0.42 + (i % 3) * 0.1) + i * 0.377) % 1, x = (i - 3) * 23 + Math.sin(t * 2.4 + i) * 6, y = -k * 130, h = 120 * Math.sin(k * Math.PI), l = (13 + (i % 3) * 5) * (1 - k * 0.5);
+    c.globalAlpha = a * 0.62 * Math.sin(k * Math.PI);
+    c.beginPath(); c.moveTo(x + 6, y - h); c.bezierCurveTo(x - 4, y - h * 0.6, x + l * 1.2, y - h * 0.5, x + l, y - h * 0.18); c.quadraticCurveTo(x, y + 8, x - l, y - h * 0.18); c.bezierCurveTo(x - l * 1.2, y - h * 0.5, x - 6, y - h * 0.62, x + 6, y - h); c.fill();
+  }
+  c.globalAlpha = a;
+}
+/** Couleur d'aura d'une tenue : celle de son rang, sauf le roi. */
+export const auraTenue = (i, rang) => (i === 7 ? AURA_ROI : rang[i]);
+
 /** L'arme et son aura : une part derrière la lame, une part devant. angle : celui de la lame à l'écran. */
-const vie = { t: 0, frappe: 0, calme: false };
+const vie = { t: 0, frappe: 0, calme: false, eveil: false };
 function armee(c, a, o, angle, frappe) {
-  vie.t = o.t; vie.frappe = frappe; vie.calme = enMain.calme;
+  vie.t = o.t; vie.frappe = frappe; vie.calme = enMain.calme; vie.eveil = !o.argent && enMain.eveil;
   auraArme(c, a, angle, false, vie);
   lameDe(c, a, o.scene);
   auraArme(c, a, angle, true, vie);
@@ -178,8 +193,8 @@ export function dessineRoi(c, o) {
   const nu = o.scene ? accorde(im.corps, true) : o.argent ? argente(im.corps) : im.corps; // en combat, il prend la lumière du lieu
   const corps = o.scene ? cerne(nu, CERNES[o.tenue ?? 7]) : nu;
   const n = o.tenue ?? 7;
-  // Il tient l'arme choisie. Le rival, le roi des légendes et les vignettes de tenue gardent celle de l'illustration.
-  const porte = o.argent || o.sienne || o.tenue === undefined ? null : armeDe(enMain.id);
+  // Il tient l'arme choisie, le rival la sienne. Le roi des légendes et les vignettes de tenue gardent celle de l'illustration.
+  const porte = o.argent ? armeDe('rival') : o.sienne || o.tenue === undefined ? null : armeDe(enMain.id);
   tient(porte);
   const paire = porte ? porte.prise === 'dagues' : !!im.dague;
   // En mouvement, le corps articulé remplace l'illustration : buste, jambes, épaule et coude jouent (articule.js)
@@ -197,7 +212,7 @@ export function dessineRoi(c, o) {
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
   if (aura) {
     halo(c, 0, -120, 125, aura, 0.4 + 0.06 * Math.sin(t * 2.2), 160);
-    c.save(); c.translate(-4, 6); flammes(c, t, 62, 190, aura, 0.3, 9); if (o.aura2) { c.translate(10, 0); flammes(c, t + 1.7, 52, 160, o.aura2, 0.34, 7); } c.restore();
+    c.save(); c.translate(-4, 6); if (n === 7 && aura === AURA_ROI) noires(c, t); flammes(c, t, 62, 190, aura, 0.3, 9); if (o.aura2) { c.translate(10, 0); flammes(c, t + 1.7, 52, 160, o.aura2, 0.34, 7); } c.restore();
   }
   c.save();
   c.scale(-K, K * (1 + Math.sin(t * 2.4) * (p ? 0 : 0.006))); // l'image regarde à gauche

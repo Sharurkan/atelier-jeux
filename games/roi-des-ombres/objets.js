@@ -22,15 +22,18 @@ const FORMES = {
 };
 const GEANTES = { tyran: 1, dernier: 1.12 }; // plus grandes que leur forme : elles doivent impressionner
 const FORME = Object.fromEntries(ARMES.map((a) => [a.id, { ...FORMES[a.forme], ...(GEANTES[a.id] && { taille: GEANTES[a.id] }) }]));
+/** La lame du Rival : elle n'est pas à gagner. */
+const RIVALE = { id: 'rival', forme: 'epee', lueur: '#ff2f52' };
+FORME.rival = FORMES.epee;
 /** Ce que le héros tient en ce moment : mis à jour par le jeu, lu par tous les dessins du héros. */
-export const enMain = { id: null, calme: false }; // calme : « Moins d'effets », l'aura se réduit à une lueur
+export const enMain = { id: null, calme: false, eveil: false }; // calme : « Moins d'effets », l'aura se réduit à une lueur
 /** Prise et image d'une arme, ou null si elle n'est pas chargée. */
 const tenues = {};
 export function arme(id) {
   const img = imgs[`arme-${id}`];
   if (!img) return null;
   const f = FORME[id];
-  return tenues[id] ??= { id, img, ...f, lueur: ARMES.find((a) => a.id === id).lueur, long: (f.bout + f.main[1]) * f.taille };
+  return tenues[id] ??= { id, img, ...f, lueur: (ARMES.find((a) => a.id === id) ?? RIVALE).lueur, long: (f.bout + f.main[1]) * f.taille };
 }
 /** Dessine l'arme, main en (0,0), lame vers +x. k : taille. */
 export function poseArme(c, a, k, img = a.img) {

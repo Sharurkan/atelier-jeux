@@ -7,6 +7,9 @@ export const STYLES = [
   { Cs: '#c08a34', C3: '#a81f38', C4: '#4a221c', Cb: '#8a4a2a', Cl: '#ffb24a', Ck: '#ffe9b0', Cn: '#3a1a20' }, // royal
   { Cs: '#6a9cc4', C3: '#1c7f9e', C4: '#12304a', Cb: '#3aa0c0', Cl: '#8ff5ff', Ck: '#efffff', Cn: '#143048' }, // cristal
 ];
+// Le trône et les gardes du style Royal : pierre noire et braises
+export const DEMON = { Cs: '#2b2636', C3: '#8a0f26', C4: '#120a14', Cb: '#2c2038', Cl: '#ff2c14', Ck: '#ff6a58', Cn: '#120a18' };
+export const DEMONS = ['trone', 'statues'];
 // meuble : genre, taille de l'image (unités), taille de la forme
 export const MEUBLES = {
   trone: [21, 2.7, 3.9, [1, 3, 0.5]], statues: [22, 1.8, 3.2, [0.8, 3, 0.5]], lustre: [23, 2.4, 2.2, [1, 2.1, 1]], tentures: [24, 1.7, 3.5, [0.6, 3.3, 0.2]],

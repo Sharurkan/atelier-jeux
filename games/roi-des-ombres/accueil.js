@@ -4,7 +4,7 @@ import { ESP, MONDES, COUL_RANG } from './donnees.js';
 import { halo } from './trait.js';
 import { dessineDecor, decor, HAUT } from './decor.js';
 import { dessineMonstre } from './monstres.js';
-import { dessineRoi } from './roi.js';
+import { dessineRoi, auraTenue } from './roi.js';
 import { S, M, game, A, ctx, W, H, PAL, DOUX, anim, LOOK, R, ui, retour } from './etat.js';
 import { nbPrets, recupere, eveilVisible, eveilUtile, ouvreEveil, ouvreEcran } from './navigation.js';
 import { boutons } from './boutons.js';
@@ -92,7 +92,7 @@ export function ecranTitre() {
   ctx.save();
   ctx.translate(W / 2 - 6, 640);
   ctx.scale(1.55, 1.55);
-  dessineRoi(ctx, { t: anim.t, k: -1, fin: true, aura: S.tenue > 1 ? COUL_RANG[S.tenue] : commence() ? '#7fb8ff' : '#ff4f5e', ...(commence() && { tenue: S.tenue }) });
+  dessineRoi(ctx, { t: anim.t, k: -1, fin: true, aura: S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : commence() ? '#7fb8ff' : '#ff4f5e', ...(commence() && { tenue: S.tenue }) });
   ctx.restore();
   const g = fonduBas();
   ctx.drawImage(g, 0, 570, W, 390);

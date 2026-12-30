@@ -12,6 +12,7 @@ const AURAS = {
   braise: { halo: 0.55, n: 11, h: 260, l: 58, a: 0.9, eclats: 8 }, tyran: { halo: 0.6, n: 11, h: 290, l: 72, a: 0.92, noir: true, eclats: 6 },
   eclipse: { halo: 0.62, n: 10, h: 230, l: 58, a: 0.8, noir: true, ames: 5 }, nuits: { halo: 0.62, n: 9, h: 300, l: 72, a: 0.9, noir: true, eclats: 5 },
   aube: { halo: 0.66, n: 12, h: 290, l: 66, a: 0.92, noir: true, eclats: 8 }, dernier: { halo: 0.75, n: 16, h: 380, l: 86, a: 0.95, noir: true, eclats: 12, foudre: 1 },
+  rival: { halo: 0.6, n: 9, h: 250, l: 62, a: 0.85, eclats: 6 },
 };
 // D'où part l'aura, le long de la lame (repère de l'image : garde en 0,0, pointe en haut).
 const LIGNES = { droite: (b) => [[0, -b * 0.06], [0, -b * 0.95]], lance: (b) => [[0, -b * 0.5], [0, -b * 0.98]], faux: () => [[-96, -396], [-20, -416], [66, -384], [124, -300], [150, -196]] };
@@ -56,14 +57,18 @@ function esprit(coul) {
   return s;
 }
 
-const pretes = {};
-function prepare(a) {
-  const q = AURAS[a.id];
-  if (!q || !a.lueur) return null;
+const pretes = {}, eveils = {};
+// Une arme éveillée (étoiles au maximum) brûle deux fois plus fort, et un œil s'ouvre sur sa lame.
+export const ETOILES_EVEIL = 8;
+const eveillee = (q) => ({ ...q, halo: Math.min(1, q.halo * 1.5), n: Math.round((q.n ?? 4) * 1.6), h: (q.h ?? 150) * 1.12, l: (q.l ?? 46) * 1.15, a: Math.min(1, (q.a ?? 0.55) * 1.1), eclats: Math.max(6, (q.eclats ?? 0) * 2) });
+function prepare(a, eveil) {
+  const coul = a.lueur ?? '#dfe8ff'; // éveillées, même les deux premières brûlent
+  if (!AURAS[a.id] && !eveil) return null;
+  const q = eveil ? eveillee(AURAS[a.id] ?? { halo: 0.3 }) : AURAS[a.id];
   const type = a.prise === 'lourd' && a.miroir ? 'faux' : a.prise === 'deux' ? 'lance' : 'droite';
   // du repère de l'image à celui de la main : la lame part vers +x
   const pts = LIGNES[type](a.bout).map(([x, y]) => [(a.main[1] - y) * a.taille, (x - a.main[0]) * a.taille * (a.miroir ? -1 : 1)]);
-  return { q, pts, lueur: lueur(a.img, a.lueur), langue: q.n ? langue(a.lueur, q.noir) : null, esprit: q.ames ? esprit(a.lueur) : null };
+  return { q, pts, coul, oeil: eveil ? [(a.main[1] + (type === 'droite' ? a.bout * 0.24 : a.bout * 0.62)) * a.taille, type === 'faux' ? -(20 - a.main[0]) * a.taille : 0] : null, lueur: lueur(a.img, coul), langue: q.n ? langue(coul, q.noir) : null, esprit: q.ames ? esprit(coul) : null };
 }
 const P = [0, 0];
 function sur(pts, u) { // un point de la ligne, u de 0 à 1
@@ -75,8 +80,9 @@ function sur(pts, u) { // un point de la ligne, u de 0 à 1
  * Aura d'une arme, main en (0,0), lame vers +x. angle : rotation de la lame, pour que tout monte vers le haut de l'écran.
  * devant : false avant de dessiner l'arme, true après. o : { t, frappe (0..1), calme (moins d'effets) }
  */
-export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false }) {
-  const e = pretes[a.id] === undefined ? (pretes[a.id] = prepare(a)) : pretes[a.id];
+export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false, eveil = false }) {
+  const file = eveil ? eveils : pretes;
+  const e = file[a.id] === undefined ? (file[a.id] = prepare(a, eveil)) : file[a.id];
   if (!e) return;
   const { q, pts } = e, k = a.taille, mode = c.globalCompositeOperation, alpha = c.globalAlpha;
   if (!devant) {
@@ -105,7 +111,7 @@ export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false }) 
     c.save(); c.rotate(-angle);
     const ca = Math.cos(angle), sa = Math.sin(angle);
     c.globalCompositeOperation = 'lighter';
-    c.fillStyle = a.lueur;
+    c.fillStyle = e.coul;
     for (let i = 0; i < (q.eclats ?? 0); i++) { // étincelles, ou neige
       const vie = t * (0.5 + 0.5 * hasard(i, 6)) + hasard(i, 7), f = vie - Math.floor(vie);
       sur(pts, hasard(i + Math.floor(vie), 8));
@@ -129,9 +135,23 @@ export function auraArme(c, a, angle, devant, { t, frappe = 0, calme = false }) 
       for (let p = 0; p < 2; p++) {
         c.beginPath();
         for (let j = 0; j <= 6; j++) { sur(pts, v * 1.2 + j * 0.07); c.lineTo(P[0], P[1] + (hasard(top + j, 30 + i) - 0.5) * 86 * k); }
-        c.globalAlpha = alpha * (p ? 0.95 : 0.5); c.strokeStyle = p ? '#ffffff' : a.lueur; c.lineWidth = p ? 3 : 10; c.lineJoin = 'bevel'; c.stroke();
+        c.globalAlpha = alpha * (p ? 0.95 : 0.5); c.strokeStyle = p ? '#ffffff' : e.coul; c.lineWidth = p ? 3 : 10; c.lineJoin = 'bevel'; c.stroke();
       }
     }
   }
+  if (devant && e.oeil) oeil(c, e.oeil[0], e.oeil[1], angle, 34 * Math.max(0.7, k), e.coul, t, alpha);
   c.globalAlpha = alpha; c.globalCompositeOperation = mode;
+}
+/** L'œil d'une arme éveillée : il cligne, et suit l'ennemi. */
+function oeil(c, x, y, angle, r, coul, t, alpha) {
+  const f = (t * 0.31) % 1, ouvert = f > 0.95 ? Math.abs(f - 0.975) / 0.025 : 1;
+  c.save(); c.translate(x, y); c.rotate(-angle * 0.35);
+  c.globalAlpha = alpha; c.globalCompositeOperation = 'source-over';
+  const amande = (k) => { c.beginPath(); c.moveTo(-r * k, 0); c.quadraticCurveTo(0, -r * 1.15 * k * ouvert, r * k, 0); c.quadraticCurveTo(0, r * 1.15 * k * ouvert, -r * k, 0); };
+  amande(1.32); c.fillStyle = '#07030a'; c.fill();
+  amande(1); c.fillStyle = coul; c.fill();
+  amande(0.62); c.fillStyle = '#ffffff'; c.globalAlpha = alpha * 0.75; c.fill();
+  c.globalAlpha = alpha;
+  c.beginPath(); c.ellipse(Math.sin(t * 1.3) * r * 0.16, 0, r * 0.13, r * 0.5 * ouvert, 0, 0, TAU); c.fillStyle = '#07030a'; c.fill();
+  c.restore();
 }

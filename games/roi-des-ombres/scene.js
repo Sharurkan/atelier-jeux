@@ -12,7 +12,7 @@ import { flaque, TRAINEES, dessineMarques, entree, entreeFond, entreeDevant, des
 import { halo, ligne, rond, TAU, dur, flammes } from './trait.js';
 import { eclaire } from './lumiere.js';
 import { meteoFond, meteoDevant, eclair } from './meteo.js';
-import { elan, dessineRoi } from './roi.js';
+import { elan, dessineRoi, auraTenue } from './roi.js';
 import { devant } from './attaques.js';
 import { ctx, S, M, R, anim, TUNING, ex, W, ey, coulArme, LOOK, cam, hautE, tranches, enX, enY } from './etat.js';
 import { absente, mondeVu, dessinePasse, groupe, dessineScene } from './action.js';
@@ -20,6 +20,7 @@ import { vue, echelle } from './outils.js';
 import { doux } from './mise-en-scene.js';
 import { bataille } from './lieux.js';
 import { FAVEURS } from './donnees.js';
+import { dessinePlaies } from './marques.js';
 
 const COUL_FAVEUR = Object.fromEntries(FAVEURS.map((f) => [f.k, f.coul])); // en combat, il porte la couleur de sa Faveur
 
@@ -308,6 +309,7 @@ export function scene() {
       const loin = deLoin(type) && !s0;
       effet(ctx, type, anim.ue, loin ? x + t[0] * kE : s0 ? x - 30 : x, loin ? PIED - h - t[1] * kE : s0 ? PIED : PIED - 80, TUNING.herosX + 10, SOL - 110, f.feu ?? f.oeil ?? '#ff5a6e', anim.t, 0.7 + (hautE() / HEROS) * 0.5);
     }
+    if (R.ennemi) dessinePlaies(ctx, ex(), ey(), 0.7 + (hautE() / HEROS) * 0.35, anim.t);
     if (anim.touche > 0.3) halo(ctx, ex(), ey(), 70, '#ffffff', anim.touche * 0.4);
   }
   dessinePiege();
@@ -353,7 +355,7 @@ export function scene() {
   if (fuit) ctx.scale(-1, 1);
   ctx.rotate(-anim.blesse * 0.06);
   ctx.scale(TUNING.herosEchelle, TUNING.herosEchelle);
-  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || fuit ? 1 : 0, aura: COUL_FAVEUR[S.faveur] ?? (S.tenue > 1 ? COUL_RANG[S.tenue] : null), aura2: COUL_FAVEUR[S.faveur2], tenue: S.tenue, scene: true, charge: R.charge, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
+  dessineRoi(ctx, { t: anim.t, k: coup, combo: anim.combo, course: R.phase === 'marche' || fuit ? 1 : 0, aura: COUL_FAVEUR[S.faveur] ?? (S.tenue > 1 ? auraTenue(S.tenue, COUL_RANG) : null), aura2: COUL_FAVEUR[S.faveur2], tenue: S.tenue, scene: true, charge: R.charge, arme: armeVue(), appel: !!anim.scene && anim.scene.t < TUNING.leveToi * 0.9 });
   ctx.restore();
   if (anim.ue !== null && R.ennemi) { // par-dessus lui ; la toile et la glace le suivent quand il frappe
     const f = ESP[R.ennemi.id];

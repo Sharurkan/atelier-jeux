@@ -213,7 +213,8 @@ Absorber une âme donne de l’essence, et chaque essence rend ton attaque plus 
 Un gardien vaincu laisse son âme. Garde-la pour lever son ombre, ou absorbe-la pour gagner de l’essence.|A beaten guardian leaves its soul. Keep it to raise its shadow, or absorb it for essence.
 La jauge se remplit au combat. Quand elle est pleine, touche le bouton : un énorme coup, avec un nom différent pour chaque arme.|The gauge fills as you fight. When it’s full, tap the button: a huge blow, with a different name for each weapon.
 Forge et étoiles|Forging and stars
-La forge s’achète avec de l’or. Une étoile se gagne en trouvant une arme que tu as déjà.|Forging costs gold. You earn a star by finding a weapon you already own.
+La forge s’achète avec de l’or. Une étoile se gagne en trouvant une arme que tu as déjà. À 8 étoiles, l’arme s’éveille : son aura double et un œil s’ouvre.|Forging costs gold. You earn a star by finding a weapon you already own. At 8 stars the weapon awakens: its aura doubles and an eye opens.
+S’ÉVEILLE : SON ŒIL S’OUVRE|AWAKENS: ITS EYE OPENS
 Éléments|Elements
 « Craint » en haut de l’écran dit quel élément fait plus de dégâts dans ce monde. Sors une ombre de cet élément.|“Weak to” at the top tells which element deals more damage in this world. Bring out a shadow of that element.
 Évolutions|Evolutions
@@ -1244,6 +1245,8 @@ prochaine à #|next at #
 prochain à #|next at #
 Au maximum|At maximum
 Forge|Forge
+Éveillée|Awakened
+Éveil à # ★|Awakens at # ★
 @, forge #|@, forge #
 Rien|Nothing
 Un quart|A quarter
