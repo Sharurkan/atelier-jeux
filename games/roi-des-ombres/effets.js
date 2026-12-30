@@ -278,6 +278,7 @@ export const EMET = {
     sfx.powerup();
   },
   leve({ id, corrompu }) {
+    chiffres.vide(); // « Elle résiste… » ne traîne pas sur la nouvelle ombre
     anim.scene = { id, corrompu, t: 0, v: allure(ESP[id].boss ? `leve:${id}${corrompu ? '!' : ''}` : corrompu ? 'corrompu' : 'leve') };
     anim.mort = null;
     game.ombre = id;

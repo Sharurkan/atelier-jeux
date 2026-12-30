@@ -12,7 +12,7 @@ import { place, compteur, attente, mieux, auRepos } from './suivi.js';
 import { ombreVue, boutons } from './boutons.js';
 import { pointe, ecart, signe, VERT, ROUGE, avisAme } from './comparaisons.js';
 import { memeEquipe, serie } from './commandes.js';
-import { cadre, txt, vueOmbre, vueArme, jauge, vueTenue } from './outils.js';
+import { cadre, txt, vueOmbre, vuePortrait, vueArme, jauge, vueTenue } from './outils.js';
 import { look, AURA, nomForme } from './scene.js';
 import { boutonsDessus } from './ecrans.js';
 import { bataille, salle_, hall, descente } from './lieux.js';
@@ -242,7 +242,8 @@ function dessineBouton(q) {
     cadre(x, y, w, h, null, null, 8);
     ctx.clip();
     const k = leg ? 0.78 : 0.62;
-    ctx.drawImage(vueOmbre(e, !!o, f), x + (o ? 26 : 41) - 41 * k, y - 1, 82 * k, 74 * k);
+    if (o) ctx.drawImage(vuePortrait(e, f, w, h), x, y, w, h);
+    else ctx.drawImage(vueOmbre(e, false), x + 41 - 41 * k, y - 1, 82 * k, 74 * k);
     ctx.restore();
     if (leg && o) { // coins pleins
       dur(ctx, [x + w - 15, y - 1.5, x + w + 1.5, y - 1.5, x + w + 1.5, y + 15]); ctx.fillStyle = c; ctx.fill();
@@ -252,10 +253,13 @@ function dessineBouton(q) {
       txt(String(o.niv), x + w - (leg ? 14 : 8), y + h / 2 - 2, leg ? 21 : 18, '#ffffff', 'right', 900);
       jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[look(e.id)]);
       if (M.affin(e.id)) { dur(ctx, [x + w - 14, y + h / 2 + 8, x + w - 8, y + h / 2 + 16, x + w - 20, y + h / 2 + 16]); ctx.fillStyle = '#8dffb0'; ctx.fill(); }
+      const sortie = S.equipe.includes(e.id);
+      if (!sortie && !M.enMission(e.id) && ombreVue() !== e.id) cadre(x, y, w, h, '#0b081490', null, 8); // au repos : dans l'ombre, sauf celle qu'on regarde
       if (M.enMission(e.id)) { cadre(x, y, w, h, '#0b0814b0', null, 8); txt('en mission', x + w / 2, y + h / 2, 14, '#ffe2a0', 'center', 800); }
       if (o.corrompue) medaille(ctx, x + 11, y + h - 11, leg ? 12 : 10);
       if (S.reglages.symboles) { const sx = x + (o.corrompue ? 32 : 11); rond(ctx, sx, y + h - 11, 9); ctx.fillStyle = '#0b0814d0'; ctx.fill(); icone(ctx, e.el, sx, y + h - 11, 14, ELEMENTS[e.el].coul); }
-      if (S.equipe.includes(e.id)) { // sortie : pastille cochée
+      if (sortie) { // cadre clair et pastille cochée
+        cadre(x + 1, y + 1, w - 2, h - 2, null, PAL.accent, 8, 3.6);
         rond(ctx, x + 10, y + 10, 8); ctx.fillStyle = PAL.accent; ctx.fill();
         ligne(ctx, '#06222b', 2.4, x + 6.5, y + 10, x + 9.2, y + 13, x + 14, y + 7);
       }

@@ -6,7 +6,7 @@ import { melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi, auraTenue } from './roi.js';
 import { COUL_RANG, ESP } from './donnees.js';
-import { echelleVraie } from './boss.js';
+import { echelleVraie, visage, hauteur } from './boss.js';
 import { PAL, ctx } from './etat.js';
 import { vignetteArme } from './objets.js';
 import { medaille } from './formes.js';
@@ -105,6 +105,16 @@ export const vueOmbre = (e, etat, forme = 0) => vue(`o${e.id}${etat}${forme}`, 8
   g.setTransform(2, 0, 0, 2, 0, 0);
   if (forme > 2) medaille(g, 14, 60, 13);
   if (!etat) silhouette(g, 82, 74, melange(PAL.muted, PAL.fg, 0.14));
+});
+// Portrait serré sur la tête, pour une petite case : le visage à gauche, la droite libre pour le niveau.
+const SERRE = { loup: 0.95, araignee: 0.8, dragon: 0.62, reine: 0.55, neant: 0.46 };
+export const vuePortrait = (e, forme, w, h) => vue(`p${e.id}${forme}${w}x${h}`, w, h, (g) => {
+  const k = h / (hauteur(e.id) * (SERRE[e.id] ?? SERRE[e.corps] ?? 0.55));
+  const [x, y] = visage(e.id);
+  g.translate(w * 0.4, h * 0.5);
+  g.scale(-k, k);
+  g.translate(-x, y);
+  dessineMonstre(g, e, { t: 1, ombre: true, forme, sansSceau: true, leger: true, echelle: 1 / (e.boss ? 1.5 : 1) });
 });
 export const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {
   g.translate(60, 178);

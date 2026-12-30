@@ -7,7 +7,7 @@ import { Worker, isMainThread, workerData, parentPort } from 'node:worker_thread
 const ICI = dirname(fileURLToPath(import.meta.url)); const JEU = join(ICI, '../..');
 // Mêmes classes que classe() dans main.js : géant au-dessus de 1,05, moyen au-dessus de 0,7.
 export const CLASSES = [['neant', 'colosse', 'seigneur', 'rouge', 'scorie', 'reine'], ['vide', 'cendre', 'veilleur', 'ver', 'croc', 'garde', 'plainte'], ['pilleur', 'blanc', 'gobelin', 'loup', 'tisseuse']];
-const C = 9, NX = 60, NY = 53, PIED = 484, HEROS = 283, HX = 226, EX = 520;
+const C = 9, NX = 60, NY = 53, PIED = 484, HEROS = 283, HX = 278, EX = 520;
 const RETRAIT = [1, 1, 0.94, 0.87, 0.79, 0.72];
 const solY = (z) => PIED - z * (z > 0 ? 80 : 70), solK = (z) => 1 - 0.14 * z;
 const CAM = [0.74, 0.74, 0.74, 0.72, 0.69, 0.66, 0.64];
@@ -37,7 +37,7 @@ function moteur({ M, T }) {
     for (const i of ordre) {
       if (!scene && places[i][1] >= 0) poseScene();
       const m = M[equipe[i]]; let v = 0; for (const j of c[i].out) if (!grille[j]) v++;
-      const [tx, ty, l] = m.t; const hx = 270 + (places[i][0] - (tx - m.milieu) * kk[i] - 270) * cam, hy = PIED + (solY(places[i][1]) - ty * kk[i] - PIED) * cam, r = Math.max(8, l * 1.1 * kk[i] * cam);
+      const [tx, ty, l] = m.t; const hx = 270 + (places[i][0] - (tx - m.milieu) * kk[i] - 270) * cam, hy = PIED + (solY(places[i][1]) - ty * kk[i] - PIED) * cam, r = Math.max(8, l * 1.7 * kk[i] * cam);
       let a = 0, b = 0; for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { a++; const cx = (hx + p * r / 2) / C | 0, cy = (hy + q * r / 2) / C | 0; if (hx + p * r / 2 >= 0 && cx < NX && cy >= 0 && cy < NY && !grille[cy * NX + cx]) b++; }
       res[i] = [v / Math.max(1, c[i].tot), b / a]; marque(c[i]);
     }
@@ -45,20 +45,25 @@ function moteur({ M, T }) {
   };
   return voir;
 }
-const note = ({ res, gene }) => { let min = 9, s = 0; for (const [c, t] of res) { const v = 0.5 * (res.length < 4 ? c * 1.6 : Math.min(1, c / 0.7)) + 0.5 * t; s += v; min = Math.min(min, v); } return min * 3 + s / res.length - gene * 0.02; };
+const note = ({ res, gene }) => { let min = 9, s = 0; for (const [c, t] of res) { const v = 0.35 * (res.length < 4 ? c * 1.6 : Math.min(1, c / 0.7)) + 0.65 * t; s += v; min = Math.min(min, v); } return min * 3 + s / res.length - gene * 0.05; };
 if (!isMainThread) {
   const { donnees, lots } = workerData; const voir = moteur(donnees); const T = donnees.T; const sortie = {};
   let g = 7; const r = () => { g = (g + 0x6d2b79f5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const bornes = [[-90, 370, 0.4, 1.9], [-100, 420, 0.05, 1.8], [-90, 400, -0.3, 1.2]];
+  // la plus grande au fond, la plus petite devant : les profondeurs descendent toujours
+  const range = (p) => { const z = p.map((q) => q[1]).sort((x, y) => y - x); return p.map((q, i) => [q[0], Math.max(z[i], 1.9 - 2.2 * (i + 1) / p.length - 0.6)]); };
+  const HAUTS = [ // une équipe sur deux prend d'abord les gardiens de légende
+    'neant', 'colosse', 'seigneur', 'rouge', 'reine', 'croc'];
+  const bornes = [[-90, 330, 0.4, 1.9], [-100, 420, 0.05, 1.8], [-90, 400, -0.3, 1.2]];
   for (const [a, b, c] of lots) {
+    const large = a > 2; bornes[0][0] = bornes[1][0] = large ? -135 : -90; bornes[0][1] = large ? 430 : 330; // beaucoup de géants : ils s'étalent jusque derrière le héros
     const cl = [...Array(a).fill(0), ...Array(b).fill(1), ...Array(c).fill(2)];
-    const equipes = Array.from({ length: workerData.essais }, () => cl.length && [0, 1, 2].flatMap((q) => { const l = [...CLASSES[q]].map((x) => [r(), x]).sort().map((x) => x[1]); const n = [a, b, c][q]; while (l.length < n) l.push(l[0]); return l.slice(0, n).sort((x, y) => T[y] - T[x]); }));
-    const eval_ = (p) => { let s = 0, m = 9; equipes.forEach((e, i) => { const t = note(voir(e, p, ['neant', 'garde', 'loup'][i % 3])); s += t; m = Math.min(m, t); }); return s / equipes.length * 0.4 + m * 3 - p.reduce((q, [x]) => q + Math.max(0, x - 310) * 0.004, 0); };
+    const equipes = Array.from({ length: workerData.essais }, (_, essai) => cl.length && [0, 1, 2].flatMap((q) => { const l = [...CLASSES[q]].map((x) => [r() - (essai % 2 && HAUTS.includes(x) ? 1 : 0), x]).sort().map((x) => x[1]); const n = [a, b, c][q]; while (l.length < n) l.push(l[0]); return l.slice(0, n).sort((x, y) => T[y] - T[x]); }));
+    const eval_ = (p) => { let s = 0, m = 9; equipes.forEach((e, i) => { const t = note(voir(e, p, ['neant', 'garde', 'loup'][i % 3])); s += t; m = Math.min(m, t); }); return s / equipes.length * 0.4 + m * 3 - p.reduce((q, [x]) => q + Math.max(0, x - (large ? 430 : 310)) * 0.004, 0); };
     let best = null, bs = -99; const t0 = Date.now(), duree = workerData.ms * cl.length / 6;
     for (let tour = 0; !tour || Date.now() - t0 < duree; tour++) {
       const depart = tour % 3 ? null : best ?? donnees.avant[`${a}${b}${c}`]; // on repart du meilleur connu une fois sur trois
-      let p = depart ? depart.map((q) => [...q]) : cl.map((q) => { const [x0, x1, z0, z1] = bornes[q]; return [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)]; }); let s = eval_(p);
-      for (let i = 0, T0 = 1; i < 260; i++, T0 *= 0.985) { const j = r() * p.length | 0; const [x0, x1, z0, z1] = bornes[cl[j]]; const n = p.map((v) => v); n[j] = [Math.max(x0, Math.min(x1, p[j][0] + (r() - 0.5) * 260 * T0)), Math.max(z0, Math.min(z1, p[j][1] + (r() - 0.5) * 1.2 * T0))]; const t = eval_(n); if (t > s) { p = n; s = t; } }
+      let p = depart ? depart.map((q) => [...q]) : cl.map((q) => { const [x0, x1, z0, z1] = bornes[q]; return [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)]; }); p = range(p); let s = eval_(p);
+      for (let i = 0, T0 = 1; i < 260; i++, T0 *= 0.985) { const j = r() * p.length | 0; const [x0, x1, z0, z1] = bornes[cl[j]]; const n = p.map((v) => v); n[j] = [Math.max(x0, Math.min(x1, p[j][0] + (r() - 0.5) * 260 * T0)), Math.max(z0, Math.min(z1, p[j][1] + (r() - 0.5) * 1.2 * T0))]; const rn = range(n); const t = eval_(rn); if (t > s) { p = rn; s = t; } }
       if (s > bs) { bs = s; best = p; }
     }
     sortie[`${a}${b}${c}`] = best.map(([x, z]) => [Math.round(x), +z.toFixed(2)]);

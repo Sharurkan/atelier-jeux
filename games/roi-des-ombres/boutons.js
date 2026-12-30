@@ -249,8 +249,9 @@ export function listeBoutons() {
   b('compteur', 8, 511, 524, 44, () => { game.compteur = !game.compteur; store.set('compteurTout', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });
   if (!R.bossOk && !pouce) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
-  if (place.rentrees > 0 && !anim.rideau && !tour() && !R.siege && !R.donjon && !R.piege && R.phase !== 'choix') b('retour', W / 2 - 160, 472, 320, 38, () => { const n = place.rentrees; toutEnvoyer(true); place.rentrees = 0; const l = game.butins; game.butins = []; systeme(l.length > 1 ? `${n} équipes rentrées` : LIEUX[l[0].l].nom, l.length > 1 ? 'TOUT EST RÉCUPÉRÉ, ELLES REPARTENT' : l[0].s, '#8dffb0', 2.8); sauver(); }, { genre: 'retour' });
-  else if (place.libres > 0 && !anim.rideau && !tour() && !R.piege && R.phase !== 'choix') b('place', W / 2 - 132, 474, 264, 36, () => { game.onglet = 2; sfx.click(); }, { genre: 'place1' });
+  const libre = !anim.rideau && !anim.scene && !anim.leve && !anim.cine; // rien par-dessus une scène
+  if (place.rentrees > 0 && libre && !tour() && !R.siege && !R.donjon && !R.piege && R.phase !== 'choix') b('retour', W / 2 - 160, 472, 320, 38, () => { const n = place.rentrees; toutEnvoyer(true); place.rentrees = 0; const l = game.butins; game.butins = []; systeme(l.length > 1 ? `${n} équipes rentrées` : LIEUX[l[0].l].nom, l.length > 1 ? 'TOUT EST RÉCUPÉRÉ, ELLES REPARTENT' : l[0].s, '#8dffb0', 2.8); sauver(); }, { genre: 'retour' });
+  else if (place.libres > 0 && libre && !tour() && !R.piege && R.phase !== 'choix') b('place', W / 2 - 132, 474, 264, 36, () => { game.onglet = 2; sfx.click(); }, { genre: 'place1' });
   for (let i = 0; i < 4; i++) b(`o${i}`, 8 + i * 131, 894, 131, 58, () => { game.onglet = i; triArme.tour = anim.t; sfx.click(); }, { genre: 'onglet', i });
   if (game.onglet === 0) {
     if (S.record > 1) b('ames', 290, 618, 74, 34, () => { ouvreEcran('ames'); sfx.click(); }, { genre: 'contour', texte: 'Auto' }); // à côté des achats : la droite de la scène reste aux monstres

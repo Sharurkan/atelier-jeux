@@ -4,7 +4,7 @@ import { TAU, dur, ligne, halo, rond } from './trait.js';
 import { TENUES, COUL_RANG, RANGS, ARMES } from './donnees.js';
 import { HAUT, melange, visage } from './decor.js';
 import { VISAGES } from './visages.js';
-import { dessineRoi, auraTenue } from './roi.js';
+import { dessineRoi, auraTenue, yeuxDe } from './roi.js';
 import { court, ARME } from './logique.js';
 import { AIDES } from './aide.js';
 import { ctx, anim, TUNING, S, coulArme, W, game, H, M, PAL, DOUX, CARTE } from './etat.js';
@@ -37,7 +37,8 @@ export function planYeux() {
   const k = 1 - anim.cine / TUNING.cine;
   const o = juice.ease.outCubic(Math.min(1, k / 0.22)) * (1 - Math.max(0, (k - 0.85) / 0.15));
   const T = TENUES[S.tenue];
-  const c = T.aura ?? coulArme();
+  const c = T.aura ? auraTenue(S.tenue, COUL_RANG) : coulArme();
+  const [ox, oy] = yeuxDe(S.tenue);
   ctx.fillStyle = `rgba(8,5,18,${0.6 * o})`;
   ctx.fillRect(0, 0, W, HAUT);
   ctx.save();
@@ -50,9 +51,9 @@ export function planYeux() {
   ctx.fillRect(0, 0, W, HAUT);
   for (let i = 0; i < 22; i++) { const x = ((i * 131 + anim.t * 1900 * (1 + (i % 3) * 0.3)) % 900) - 200; ctx.fillStyle = i % 3 ? c : '#ffffff'; ctx.globalAlpha = 0.35; ctx.fillRect(W - x, y - 120 + ((i * 53) % 240), 180, 2 + (i % 3) * 2); }
   ctx.globalAlpha = 1;
-  ctx.translate(W / 2 - 60 + k * 36, y + 4);
-  ctx.scale(5, 5);
-  ctx.translate(-14, 205);
+  ctx.translate(W / 2 - 20 + k * 36, y + 14); // les yeux toujours au milieu du bandeau
+  ctx.scale(4.7, 4.7);
+  ctx.translate(-ox, -oy);
   dessineRoi(ctx, { tenue: S.tenue, t: 1.1, k: -1, fin: true, lueur: 0.3 });
   ctx.restore();
   ligne(ctx, '#ffffff', 5, 0, y - h + 26, W, y - h - 26);

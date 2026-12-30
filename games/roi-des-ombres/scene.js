@@ -50,7 +50,7 @@ function dessineTranche(s) {
   ctx.restore();
 }
 
-// Formation calculée par outils/formation pour qu'aucune ombre n'en cache une autre : géants derrière, petits devant.
+// Formation calculée par outils/formation : la plus grande au fond, la plus petite devant, et la tête de chacune visible.
 const RETRAIT = [1, 1, 0.94, 0.87, 0.79, 0.72]; // plusieurs géants : un peu plus petits pour tous les voir
 const classe = (id) => (taille(id) > 1.05 ? 0 : taille(id) > 0.7 ? 1 : 2);
 export const hautO = (i) => taille(S.equipe[i]) * HEROS * 0.85;
@@ -77,10 +77,6 @@ function placer() {
     places[i].z = q[1];
     places[i].y = solY(q[1]) - SOL;
     places[i].k = (echelleVraie(id) ?? 1) * (c ? 1 : RETRAIT[geants - 1]) * (1 + M.forme(id) * 0.04) * solK(q[1]);
-    if (q[1] > 0.3) { // une grande ombre ne passe pas la tête derrière le héros : elle recule, sans sortir de l'écran
-      const trop = places[i].x + largeur(id) * places[i].k * 0.5 - TUNING.herosX + TUNING.degage.marge;
-      if (trop > 0) places[i].x -= Math.min(trop, TUNING.degage.recul);
-    }
   }
   rangs.length = 0;
   for (let i = 0; i < S.equipe.length; i++) { let j = rangs.length; while (j > 0 && places[rangs[j - 1]].z < places[i].z) { rangs[j] = rangs[j - 1]; j--; } rangs[j] = i; }
@@ -92,7 +88,7 @@ function voileHeros(m) {
   ctx.save();
   ctx.globalAlpha = TUNING.degage.voile;
   const x = TUNING.herosX + elan(anim.coup) * 98;
-  ctx.drawImage(img, x - 190, PIED - 400, 380, 470);
+  ctx.drawImage(img, x - 140, PIED - 330, 280, 390);
   ctx.restore();
 }
 function dessineMonstreOmbre(e, i, px, y, kk, v, court, u) {

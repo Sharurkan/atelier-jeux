@@ -133,6 +133,8 @@ function trainee(c, n, combo, k, mainDe, coul, debut = 0.28, arme = null, t = 0)
 
 // Son regard s'allume avec la jauge de Technique. Pleine : une traînée de lumière flotte derrière ses yeux.
 const REGARD = { 0: [[359, 223, 17]], 1: [[357, 200, 17]] }; // tenues sans lueur au départ
+/** Où sont ses yeux, dans le repère du héros : [x, y]. Chaque tenue a sa hauteur. */
+export const yeuxDe = (n) => { const [x, z] = (REGARD[n] ?? ROIS[n].yeux)[0]; return [(PX - x) * K, (z - PY) * K]; };
 function regard(c, charge, n, p, coul, t, course) {
   const q = Math.min(1, (charge - 0.25) / 0.75);
   const plein = charge >= 1;

@@ -42,6 +42,9 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 : `outils/heros/` (`LISEZMOI.md`). La progression reste sombre et monte vers le roi, l'assurance aussi : le Sans-grade a l'air faible.
 
 ## Lisibilité du combat
+
+- **Portraits serrés** (`vuePortrait` dans `outils.js`) : dans l'onglet Ombres, chaque case montre le visage, le niveau reste à droite. Une ombre sortie a un cadre clair, les autres sont dans l'ombre.
+- **Bandeau de Technique** (`planYeux`, `yeuxDe` dans `roi.js`) : les yeux sont toujours au milieu, quelle que soit la tenue.
 - Le héros passe avant tout : cerné de lumière (`cerne`, `roi.js`), et ses ombres au repos sont assombries (`calme`) ; elles s'allument quand elles frappent.
 - Le corps est articulé (`articule.js`) : l'illustration est tirée par des os (bassin, buste, tête, jambes, épaule, coude). Trois coups (`GESTES`) et une course, calculés une fois en images puis réutilisés. Ne jamais incliner l'image entière : ça fait « bout de carton ».
 - Il est droitier sur les 8 tenues. Prise (`PRISE`, `articule.js`) : à deux mains pour les tenues 0 et 1 (il débute) et 6 et 7 (lames énormes), une main pour 2, 3 et 5, une dague par main pour 4 : la gauche frappe juste après la droite. Aucun coup ne descend racler le sol.
@@ -97,7 +100,8 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - Tailles par espèce dans `tailles.js` (en parts du héros) : dragon 1,8, colosse 1,6, seigneur 1,5, araignée 0,38… Même taille en ennemi et en ombre. Au-dessus de 1,05 c'est un géant, au-dessus de 0,7 un moyen : si un monstre change de classe, changer aussi `CLASSES` dans `outils/formation/calculer.mjs` et relancer le calcul (`mesure` prévient).
 - Formations dans `places.js`, calculées par `outils/formation/calculer.mjs` pour que chaque ombre reste visible. À relancer si on change une taille, la caméra ou la place du héros ou de l'ennemi (`… mesure` affiche ce qu'on voit).
 - Le tableau des dégâts est dans la tranche du sol, sous la scène : rien ne cache les combattants.
-- Dans `places.js`, `020` et `111` sont posées à la main : à remettre après un calcul complet.
+- Règles : la plus grande au fond, la plus petite devant, la tête compte plus que le corps, et les gardiens de légende passent d'abord dans les essais. Lancer depuis la racine du dépôt.
+- Dans `places.js`, `200` et `310` sont posées à la main : à remettre après un calcul complet.
 
 ## Le siège
 - Tous les 10 portails (`siege.js` : règles et `SIEGE` pour l'équilibre, `bataille.js` : dessin et écrans). Toutes les ombres possédées se battent, 3 vagues puis le gardien géant d'un monde différent à chaque fois, avec un piège propre à chaque chef.
@@ -368,7 +372,7 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 
 ## Lisibilité du combat
 
-- **Héros bien visible** (`TUNING.degage`, `voileHeros` dans `scene.js`) : les grandes ombres reculent pour ne pas passer la tête derrière lui, et un voile sombre le sépare de l'armée.
+- **Héros et ombres bien visibles** (`TUNING.herosX`, `TUNING.degage`, `voileHeros` dans `scene.js`) : il se tient un peu à droite pour laisser la place à l'armée, et un voile léger le détache des grandes ombres derrière lui.
 - **Consignes** : `chiffres.reserve()` garde libre la place de « Tape ! ». Une annonce attend la fin du nom de la Technique. Le bandeau d'un piège porte le nom du gardien, la consigne n'est écrite qu'une fois.
 - **Morts** : un loup s'envole vers le centre et garde ses couleurs plus longtemps. La durée ne change pas, les étages non plus.
 - **Loups** (`outils/loup`) : `tenue`, `appuis`, `mus`, `bosse` et `svelte` donnent à chacun sa silhouette. L'attaque compte 14 images, reliées par une courbe continue (`continu` dans `poses.mjs`).

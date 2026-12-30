@@ -188,6 +188,8 @@ export const gueule = (id, u = null) => { const f = FICHES[id]; const q = u !== 
 const gueuleFixe = (id) => { const f = FICHES[id]; return f ? f.gueule ??= [(f.yeux[0][0] - f.pied[0]) * f.k - f.haut * 0.05, (f.pied[1] - f.yeux[0][1]) * f.k - f.haut * 0.05] : GUEULE; };
 
 /** Même chose au repos, pour les portraits. */
+/** Hauteur du corps, dans le même repère que visage(). */
+export const hauteur = (id) => FICHES[id]?.haut ?? 150;
 export const visage = (id) => { const f = FICHES[id]; return f ? [(f.yeux[0][0] - f.pied[0]) * f.k - f.haut * 0.05, (f.pied[1] - f.yeux[0][1]) * f.k - f.haut * 0.05] : GUEULE; };
 
 /** Le monstre montre-t-il sa pose d'attaque ? */

@@ -14,10 +14,10 @@ import { journal } from './lieux.js';
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 export const TUNING = {
   maintien: [0.16, 0.035, 0.9], // achat au doigt maintenu : premier délai, délai le plus court, accélération
-  degage: { marge: 64, recul: 140, voile: 0.7 }, // autour du héros : les grandes ombres reculent, un voile les assombrit
+  degage: { voile: 0.4 }, // un voile sombre détache le héros des ombres derrière lui
   bordEnnemi: 16, ecartEnnemi: 64, // place gardée au bord de l'écran, vide minimal entre le héros et la gueule
   objectif: 6, // secondes d'affichage du prochain objectif, à chaque portail
-  herosX: 226, herosEchelle: 1.2, ennemiX: 520,
+  herosX: 278, herosEchelle: 1.2, ennemiX: 520,
   // Mises en scène. Règle : ne pas allonger les étages.
   entree: 1.5, entreeCourte: 0.5, dejaVue: 1.7, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu. dejaVue : vitesse d'une scène déjà vue
   grave: 0.95, // le sceau d'or se trace, sans allonger la scène
