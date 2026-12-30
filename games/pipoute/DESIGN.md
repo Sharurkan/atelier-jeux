@@ -159,9 +159,7 @@ Rythme simulé pour les 15 lunes, oracle compris : environ 18 h pour une joueuse
 
 ## Personnages (`personnages.js`)
 - Pipoute, poses : repos, salut, magie, panier, potion, marche, balai, dodo
-  - ressemblance (image de Bryan, non copiée dans le dépôt public) : longues boucles rousses, lunettes noires, yeux brun doré à reflets, taches de rousseur, anneau au nez, deux billes sous la lèvre, broche et col de fourrure, tenue entre bleu canard et vert abysse
-- Le loup (c'est Bryan), poses : assis, joie, marche, aide, dodo
-  - ressemblance : barbe et chignon roux, marteau de Thor, sangle en cuir, cape de fourrure, broche argent, yeux bleus ; pelage tout roux, bout de queue sombre pour ne pas faire renard
+- Le loup, poses : assis, joie, marche, aide, dodo
 - `?planche` affiche toutes les poses.
 
 ## Moments de juice
@@ -197,9 +195,8 @@ Aucun. Tout est dessiné et joué en code.
 ## Retours de test
 | Date | Testeur | Retour | Décision |
 |---|---|---|---|
-| 2026-12-16 | Bryan | « Tu peux pas faire plus ressemblant ? » | Personnages refaits d'après leur image |
-| 2026-12-16 | Bryan | Sorcière en bleu canard, puis un peu plus vert abysse ; loup aux yeux bleus | Fait |
-| 2026-12-16 | Bryan | Yeux de Pipoute brun doré ; barbe rousse sur loup gris bizarre, essayer tout roux | Fait |
+| 2026-12-16 | Bryan | Dessin des personnages à refaire | Fait |
+| 2026-12-16 | Bryan | Couleurs des personnages à ajuster | Fait |
 | 2026-12-16 | Bryan | Choix de l'arbre-maison : « ensemble, allons décrocher la lune », tout autour de cette histoire | Jeu construit là-dessus |
 | 2026-12-16 | Pipoute (par Bryan) | Elle a adoré, mais fini en 27 min : trop court. Elle veut un jeu comme ça, presque infini, toujours quelque chose à faire, sans énergie | L'arbre ne repart plus de zéro, vœux, étoiles filantes, album, constellations. Anciennes parties reprises |
 | 2026-12-16 | Bryan | « 14 lunes à aller chercher, de plus en plus long pour chaque lune » | 14 sœurs, un étage de plus à chaque monde |
