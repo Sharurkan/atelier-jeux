@@ -33,9 +33,9 @@ Automatique|Automation
 Les âmes, les achats et les rencontres|Souls, purchases and encounters
 Rencontres|Encounters
 Rencontres automatiques|Automatic encounters
-Choisis une fois ce que tu réponds au marchand, aux portails rouges et aux coffres : le jeu le fera tout seul.|Choose once how you answer the merchant, red gates and chests: the game will do it for you.
+Choisis une fois ce que tu réponds au marchand, aux portails rouges, aux coffres et au rival : le jeu le fera tout seul.|Choose once how you answer the merchant, red gates, chests and your rival: the game will do it for you.
 « Demander » : tu choisis à chaque fois, comme avant.|“Ask”: you choose every time, as before.
-Dans Automatique, « Rencontres » répond pour toi au marchand, aux portails rouges et aux coffres abandonnés.|Under Automatic, “Encounters” answers the merchant, red gates and abandoned chests for you.
+Dans Automatique, « Rencontres » répond pour toi au marchand, aux portails rouges, aux coffres abandonnés et au rival.|Under Automatic, “Encounters” answers the merchant, red gates, abandoned chests and your rival for you.
 Le jeu répond à ta place aux rencontres d’un portail.|The game answers a gate’s encounters for you.
 Tes choix restent après un Éveil.|Your choices stay after an Awakening.
 Le jeu achète avec ton or, sauf ta réserve.|The game buys with your gold, except your reserve.
@@ -47,6 +47,8 @@ Les coffres abandonnés|Abandoned chests
 Un sur trois est une Mimique : le combat se lance tout seul.|One in three is a Mimic: the fight starts by itself.
 Si tu perds contre elle, tu ne perds rien.|If you lose to it, you lose nothing.
 Si je suis prêt|If I’m ready
+Un duel sans tes ombres : 1 éclat et une étoile si tu gagnes.|A duel without your shadows: 1 shard and a star if you win.
+Si tu perds, il s’en va, rien de plus.|If you lose, he leaves, nothing more.
 Étoile|Star
 Répondre tout seul|Answer automatically
 Nouvelle partie|New game

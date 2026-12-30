@@ -412,12 +412,13 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Pour refaire la banque de zéro : `telecharger.mjs`, `decode.mjs`, puis `fabriquer.mjs tout`.
 - Écoute validée par Bryan (30/12/2026). À faire : essai sur la tablette. Pas de musique ni d'ambiance pour l'instant.
 
-## Rencontres automatiques, La cour jusqu'à 5, Traque jusqu'à 7 (v1.5, 30/12/2026)
-- Demandé par Bryan. `S.reglages.rencontres` = `{ marchand, rouge, coffre }`, réponses permises dans `REPONSES` (logique.js). Rien de réglé : le jeu demande, comme avant. Écran : Automatique, onglet « Rencontres » (`RENCONTRES`, reglages.js), aussi ouvert par le bouton « Auto » de chaque rencontre.
+## Rencontres automatiques, La cour jusqu'à 5, Traque jusqu'à 7 (v1.5 et v1.6, 30/12/2026)
+- Demandé par Bryan. `S.reglages.rencontres` = `{ marchand, rouge, coffre, rival }`, réponses permises dans `REPONSES` (logique.js). Rien de réglé : le jeu demande, comme avant. Écran : Automatique, onglet « Rencontres » (`RENCONTRES`, reglages.js), aussi ouvert par le bouton « Auto » de chaque rencontre.
 - `M.autoRencontre()` donne la réponse, jouée après `TUNING.autoAme` s, le temps de voir ce que c'est. `aRepondre()` : il faut montrer les boutons.
 - Marchand : un seul objet choisi (étoile, âme ou essence). Il dépense l'or mis de côté, jamais la réserve. Pas assez d'or : il passe.
 - Portail rouge, « Si je suis prêt » (`M.pretRouge`) : temps pour abattre le chef contre temps qu'on tient, marge `TUNING.surprise.marge`. Simulation, 6 graines, 5 h : 149 entrées conseillées, 0 perdue ; 68 déconseillées, dont 27 auraient été gagnées.
-- Coffre : celui abandonné dans un portail (Mimique comprise). Le coffre des quêtes s'ouvre toujours à la main. Le rival est toujours demandé.
+- Coffre : celui abandonné dans un portail (Mimique comprise). Le coffre des quêtes s'ouvre toujours à la main.
+- Rival (v1.6) : se battre ou l'ignorer. Perdre ne coûte rien.
 - Talent La cour : 5 rangs (4, 7, 10, 13, 16 éclats), donc 6 places dès le niveau 1. Le vœu du trio garde sa limite de 3.
 - Talent Traque : 7 rangs (le dernier coûte 9 éclats), 1 seul monstre avant le boss. Les rencontres arrivent alors avant ce monstre.
-- Tests d'écran : `&montre=rencontres&rencontres=marchand:etoile,rouge:pret,coffre:ouvre`, `&evt=marchand` (rouge, coffre, rival).
+- Tests d'écran : `&montre=rencontres&rencontres=marchand:etoile,rouge:pret,coffre:ouvre,rival:bat`, `&evt=marchand` (rouge, coffre, rival).

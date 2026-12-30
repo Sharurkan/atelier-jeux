@@ -168,7 +168,7 @@ export function listeBoutons() {
       [['moins', 24, 62, '−', -1], ['plus', 286, 62, '+', 1], ['tout', 356, 160, 'Tout mon or', 0]].forEach(([id, x, w, texte, sens]) => b(`reserve${id}`, x, 772, w, 50, () => { A.regleReserve(sens); son('clic'); sauver(); }, { genre: 'lot', texte, on: false }));
     } else if (game.ecran === 'rencontres') {
       ongletsAuto();
-      RENCONTRES.forEach(([k, , , l], i) => { const w = (500 - 8 * l.length) / l.length; l.forEach(([v, texte], j) => b(`${k}${j}`, 24 + j * (w + 8), 262 + i * 220, w, 56, () => { A.regleRencontre(k, v); son('clic'); sauver(); }, { genre: 'lot', texte, on: (S.reglages.rencontres[k] ?? null) === v })); });
+      RENCONTRES.forEach(([k, , , l], i) => { const w = (500 - 8 * l.length) / l.length; l.forEach(([v, texte], j) => b(`${k}${j}`, 24 + j * (w + 8), 246 + i * 170, w, 56, () => { A.regleRencontre(k, v); son('clic'); sauver(); }, { genre: 'lot', texte, on: (S.reglages.rencontres[k] ?? null) === v })); });
     } else if (game.ecran === 'ames') {
       ongletsAuto();
       AUTOS.forEach(([v, nom, coul], i) => b(`tout${i}`, 108 + i * 138, 126, 132, 42, () => { for (const e of ESPECES) A.regleAme(e.id, v); son('clic'); sauver(); }, { genre: 'plein', texte: nom, coul, taille: 19 }));
@@ -225,7 +225,7 @@ export function listeBoutons() {
     if (q.offres) q.offres.forEach((x, i) => b(`r${i}`, 20 + i * 169, 676, 162, 190, () => A.repond(i), { genre: 'offre', offre: x }));
     else b('r0', 276, 780, 240, 76, () => A.repond(0), { genre: 'plein', texte: { rouge: 'Entrer', coffre: 'Ouvrir', rival: 'Se battre' }[q.type], coul: '#c9402a', taille: 24 });
     passe({ rouge: 'Contourner', coffre: 'Laisser', rival: 'L’ignorer', marchand: 'Non merci' }[q.type]);
-    if (q.type !== 'rival') b('auto', q.offres ? 404 : 150, 878, q.offres ? 112 : 240, 50, () => { ouvreEcran('rencontres'); son('clic'); }, { genre: 'contour', texte: q.offres ? 'Auto' : 'Répondre tout seul' });
+    b('auto', q.offres ? 404 : 150, 878, q.offres ? 112 : 240, 50, () => { ouvreEcran('rencontres'); son('clic'); }, { genre: 'contour', texte: q.offres ? 'Auto' : 'Répondre tout seul' });
     return;
   }
   if (aChoisir()) {

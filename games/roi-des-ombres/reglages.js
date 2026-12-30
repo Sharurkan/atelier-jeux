@@ -87,6 +87,7 @@ export const RENCONTRES = [
   ['marchand', 'Le marchand des limbes', ['Le jeu achète avec ton or, sauf ta réserve.', 'Pas assez d’or : rien n’est acheté.'], [[null, 'Demander'], ['etoile', 'Étoile'], ['ame', 'Âme'], ['essence', 'Essence'], ['passe', 'Non merci']]],
   ['rouge', 'Les portails rouges', ['« Si je suis prêt » : seulement si tu peux battre le chef.', 'Si tu tombes, tu ne perds rien.'], [[null, 'Demander'], ['pret', 'Si je suis prêt'], ['entre', 'Entrer'], ['passe', 'Contourner']]],
   ['coffre', 'Les coffres abandonnés', ['Un sur trois est une Mimique : le combat se lance tout seul.', 'Si tu perds contre elle, tu ne perds rien.'], [[null, 'Demander'], ['ouvre', 'Ouvrir'], ['passe', 'Laisser']]],
+  ['rival', 'Ton rival', ['Un duel sans tes ombres : 1 éclat et une étoile si tu gagnes.', 'Si tu perds, il s’en va, rien de plus.'], [[null, 'Demander'], ['bat', 'Se battre'], ['passe', 'L’ignorer']]],
 ];
 export const aRepondre = () => !!R.rencontre && M.autoRencontre() === null;
 export const GARDES = ['Rien', 'Un quart', 'La moitié'];

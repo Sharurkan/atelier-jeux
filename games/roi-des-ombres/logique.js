@@ -72,7 +72,7 @@ export const nivPalier = (k) => T.palier.premier + (k - 1) * T.palier.pas;
 export const titre = (niv) => { const k = paliers(niv); return k ? (k <= TITRES.length ? TITRES[k - 1] : `Éternel ${k - TITRES.length + 1}`) : FORMES[T.evolutions.filter((x) => niv >= x).length]; };
 
 // Réponses automatiques aux rencontres. Sans réponse choisie, le jeu demande.
-export const REPONSES = { marchand: ['etoile', 'ame', 'essence', 'passe'], rouge: ['pret', 'entre', 'passe'], coffre: ['ouvre', 'passe'] };
+export const REPONSES = { marchand: ['etoile', 'ame', 'essence', 'passe'], rouge: ['pret', 'entre', 'passe'], coffre: ['ouvre', 'passe'], rival: ['bat', 'passe'] };
 export const ACHATS = ['force', 'vita', 'agi', 'crit', 'arme'];
 export const neuf = () => ({
   v: 2, or: 0, xp: 0, niv: 1, force: 0, vita: 0, agi: 0, crit: 0, portail: 1, record: 1,

@@ -44,16 +44,16 @@ export function ecranAchats() {
   boutonsDessus();
 }
 
-// Ce que le jeu répond tout seul au marchand, aux portails rouges et aux coffres.
+// Ce que le jeu répond tout seul au marchand, aux portails rouges, aux coffres et au rival.
 export function ecranRencontres() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
-  txt('Le jeu répond à ta place aux rencontres d’un portail.', 26, 104, 17, DOUX, 'left', 600);
-  txt('Tes choix restent après un Éveil.', 26, 128, 17, DOUX, 'left', 600);
+  txt('Le jeu répond à ta place aux rencontres d’un portail.', 26, 92, 17, DOUX, 'left', 600);
+  txt('Tes choix restent après un Éveil.', 26, 116, 17, DOUX, 'left', 600);
   RENCONTRES.forEach(([, nom, l], i) => {
-    const y = 182 + i * 220;
+    const y = 166 + i * 170;
     txt(nom, 26, y, 24, PAL.fg, 'left', 900);
-    l.forEach((x, j) => txt(x, 26, y + 28 + j * 22, 16, DOUX, 'left', 600, 490));
+    l.forEach((x, j) => txt(x, 26, y + 27 + j * 21, 16, DOUX, 'left', 600, 490));
   });
   boutonsDessus();
 }
