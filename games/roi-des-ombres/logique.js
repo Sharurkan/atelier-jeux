@@ -92,7 +92,6 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     quetes?.note(k, d);
     dehors(k, d);
     if (k === 'portail') guilde?.visite();
-    if (k === 'eveil') guilde?.eveil();
   };
   // Anciennes parties : les étoiles deviennent des niveaux.
   for (const o of Object.values(S.ombres)) if (!o.niv) { o.niv = 1 + 3 * ((o.et ?? 1) - 1); o.xp = 0; delete o.et; }
@@ -1017,7 +1016,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   quetes = creerQuetes({ S, M, rng, emet, horloge, rangeAme, eclatsRecord });
   Object.assign(M, { quetes, portailTour: T.tour.portail });
   Object.assign(A, { prendQuete: quetes.prend, changeQuete: quetes.change, ouvreCoffre: quetes.ouvre });
-  guilde = creerGuilde({ S, M, rng, emet });
+  guilde = creerGuilde({ S, rng, emet });
   M.guilde = guilde;
   Object.assign(A, { recrute: guilde.recrute, examen: guilde.examen });
   dj = creerDonjon({ S, R, M, rng, emet, horloge, combat, blesse, eclatsRecord });

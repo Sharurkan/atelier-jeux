@@ -42,7 +42,7 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
   if (process.env.GUILDE && pas % 200 === 0) { // GUILDE=1 : recrute et fait passer les examens dès que l'or le permet
     const G = P.S.guilde;
     if (G.porte && P.M.guilde.libre() && P.S.or >= P.M.guilde.prix(G.porte[0])) P.A.recrute(0);
-    for (const id in G.membres) if (P.M.guilde.pretExamen(id) && P.S.or >= P.M.guilde.prix(id)) P.A.examen(id);
+    for (const id in G.membres) if (P.M.guilde.pretExamen(id) && P.S.or >= P.M.guilde.prixExamen(id)) P.A.examen(id);
   }
   if (P.R.choix && !(P.R.choix.pause > 0)) P.S.ombres[P.R.choix.id] ? (P.S.portail % 2 ? P.A.nourrit() : P.A.absorbe()) : P.A.leve();
   if (P.R.rencontre) P.A.repond(P.R.rencontre.type === 'marchand' ? -1 : 0);
