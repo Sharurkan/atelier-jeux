@@ -41,7 +41,7 @@ export const TUNING = {
   mesure: { pas: 0.5, cases: 11 }, // compteur : 5 s de combat, par tranches d'une demi-seconde
   attenteChoix: 20, autoAme: 0.9, lotMax: 1000, achat: { pas: 0.5, max: 200, gardes: [0, 0.25, 0.5] }, reserveAmes: 12, retourBoss: 12,
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
-  moment: { portails: 5, chutes: 3 }, // conseil d'Éveil : portails regardés, défaites d'affilée
+  moment: { portails: 5, chutes: 1, bloque: 90, loin: 2 }, // conseil d'Éveil : portails gardés, défaites, secondes sans nouveau portail, portails après le record où l'on tombe d'habitude
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
   piege: { meute: 0.35, glace: 0.25, duel: 1.5, explosion: 0.3, vol: 0.03 }, // dégâts reçus par le gardien, force du héros en duel, parts de vie perdues

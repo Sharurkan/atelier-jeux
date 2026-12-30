@@ -2,6 +2,7 @@
 import { dur, halo, ligne, rond } from './trait.js';
 import { mots } from './anglais.js';
 import { VOIES, TALENTS } from './donnees.js';
+import { TUNING } from './logique.js';
 import { melange } from './decor.js';
 import { ctx, W, H, anim, PAL, S, DOUX, game, M, A, CARTE } from './etat.js';
 import { FONTE, txt, cadre, jauge } from './outils.js';
@@ -66,15 +67,19 @@ export function ecranPlan() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
   halo(ctx, W / 2, 380, 420, '#1f7f9c', 0.3);
-  txt('Mon plan', 26, 50, 36, PAL.fg, 'left', 900);
-  txt('Tes éclats achètent ces talents tout seuls, de haut en bas.', 26, 96, 17, DOUX, 'left', 600);
   const l = S.plan.l;
+  txt('Mon plan', 26, 50, 36, PAL.fg, 'left', 900);
+  txt(l.length ? `Tu as ${S.eclats} éclat${S.eclats > 1 ? 's' : ''}. Ils achètent la suite tout seuls, de haut en bas.` : 'Tes éclats achètent ces talents tout seuls, de haut en bas.', 26, 96, 17, DOUX, 'left', 600);
   const { VUES } = A.plan;
   const long = l.length > VUES;
   const de = Math.min(game.pagePlan ?? 0, Math.max(0, Math.ceil(l.length / VUES) - 1)) * VUES;
-  const prix = long ? A.plan.prix(l[0], 0) : l.reduce((a, e, i) => a + A.plan.prix(e, i), 0);
   if (long) txt(`${de + 1} à ${Math.min(de + VUES, l.length)} sur ${l.length}`, 346, 52, 17, DOUX, 'right', 700);
-  txt(l.length ? `Tu as ${S.eclats} éclat${S.eclats > 1 ? 's' : ''}, ${long ? 'la prochaine ligne' : 'tout le plan'} en demande ${prix}` : 'Touche « Au plan » sous un talent pour l’ajouter ici.', 26, 124, 17, '#8ff0ff', 'left', 700);
+  const n = M.eclats(); // ce que donnerait l'Éveil maintenant, et le bon moment pour le faire
+  const m = journal.moment.conseil();
+  if (!l.length) txt('Touche « Au plan » sous un talent pour l’ajouter ici.', 26, 124, 17, '#8ff0ff', 'left', 700);
+  else if (!m) txt(`L’Éveil s’ouvre au portail ${TUNING.eveil.portail}`, 26, 124, 17, '#8ff0ff', 'left', 700);
+  else if (m.v === 'oui') txt(`C’est le moment : l’Éveil te donne +${n} éclat${n > 1 ? 's' : ''}`, 26, 124, 17, '#5fe39a', 'left', 800);
+  else txt(m.reste ? `Encore environ ${m.reste} éclat${m.reste > 1 ? 's' : ''} avant le bon moment  ·  Éveil : +${n}` : `Continue jusqu’à ta première défaite  ·  Éveil : +${n}`, 26, 124, 17, '#8ff0ff', 'left', 700, 490);
   l.slice(de, de + VUES).forEach((e, k) => {
     const i = de + k;
     const t = TALENTS[e.id];

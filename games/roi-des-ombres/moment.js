@@ -1,4 +1,4 @@
-// Le bon moment pour l'Éveil : on compare ce que rapportent les prochains portails à ce que cette vie a rapporté jusqu'ici.
+// Le bon moment pour l'Éveil : la première défaite au portail le plus haut. Règle choisie en simulant des parties entières (DESIGN.md, « Quand s'éveiller »).
 /** S.vie : début de cette vie et derniers portails passés, en temps joué ; h : portail le plus haut ; chutes : défaites au portail en cours. */
 export function creerMoment({ S, M, T }) {
   const bon = (x) => Number.isFinite(x) && x >= 0;
@@ -11,25 +11,16 @@ export function creerMoment({ S, M, T }) {
     else if (k === 'repli' && !d?.special && S.portail >= w.h) w.chutes++;
     else if (k === 'portail' && d > w.h) { w.h = d; w.chutes = 0; w.p.push(S.joue); if (w.p.length > T.moment.portails) w.p.shift(); }
   }
-  const brut = (p) => Math.max(0, (p - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance;
-  /** { v: 'oui' | 'libre' | 'non', titre, raison }, ou null si l'Éveil n'est pas encore ouvert. */
+  /** { v: 'oui' | 'non', titre, raison, reste }, ou null si l'Éveil n'est pas encore ouvert. reste : éclats estimés avant le bon moment (0 : on ne sait plus, tu dépasses ton record). */
   function conseil() {
     const n = M.eclats();
     if (!n) return null;
-    const { d, p, chutes } = S.vie;
-    const base = p.length > 1 ? (p.at(-1) - p[0]) / (p.length - 1) : 0;
-    const pas = Math.max(base, p.length ? S.joue - p.at(-1) : 0); // bloqué depuis longtemps : le portail en cours compte
-    if (chutes >= T.moment.chutes) return { v: 'oui', titre: 'C’est le bon moment', raison: `Tu es tombé ${chutes} fois au portail ${S.portail} : des talents t’aideront à passer.` };
-    let but = S.portail + 1;
-    while (M.eclats(but) <= n) but++;
-    const e = M.eclats(but) - n;
-    const gain = `Encore +${e} éclat${e > 1 ? 's' : ''} au portail ${but}`;
-    if (p.length < 2) return { v: 'libre', titre: 'Comme tu veux', raison: `${gain}. Passe quelques portails pour un avis plus précis.` };
-    const vecu = Math.max(1, d === null ? base * S.portail * 0.7 : S.joue - d);
-    const rapport = (brut(S.portail + 5) - brut(S.portail)) / 5 / Math.max(0.1, pas) / (brut(S.portail) / vecu);
-    if (rapport < 0.85) return { v: 'oui', titre: 'C’est le bon moment', raison: 'Tes portails ralentissent : recommencer te rendra plus fort, plus vite.' };
-    const min = Math.max(1, Math.round(((but - S.portail) * pas) / 60));
-    return rapport < 1.2 ? { v: 'libre', titre: 'Comme tu veux', raison: `${gain}, dans environ ${min} min. Les deux se valent.` } : { v: 'non', titre: 'Pousse encore un peu', raison: `Tu avances vite. ${gain}, dans environ ${min} min.` };
+    const { p, chutes } = S.vie;
+    if (chutes >= T.moment.chutes) return { v: 'oui', titre: 'C’est le bon moment', raison: `Tu es tombé au portail ${S.portail} : t’éveiller maintenant te fait avancer plus vite.`, reste: 0 };
+    if (p.length && S.joue - p.at(-1) > T.moment.bloque) return { v: 'oui', titre: 'C’est le bon moment', raison: 'Tes portails ralentissent : recommencer te rendra plus fort, plus vite.', reste: 0 };
+    const but = S.explore + T.moment.loin; // on tombe d'habitude un peu après le record des vies d'avant
+    const reste = S.explore ? Math.max(0, M.eclats(but) - n) : 0;
+    return { v: 'non', titre: 'Pousse encore un peu', raison: reste ? `Encore environ ${reste} éclat${reste > 1 ? 's' : ''} à gagner, vers le portail ${but}.` : 'Continue jusqu’à ta première défaite : c’est là que l’Éveil rapporte le plus.', reste };
   }
   return { note, conseil };
 }

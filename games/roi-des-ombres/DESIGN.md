@@ -336,7 +336,7 @@ Règle : pas de valeur d'un autre fichier utilisée au chargement (ils s'importe
 ## Yeux qui s'allument, bon moment pour l'Éveil, réserve d'or (30/12/2026)
 
 - **Yeux** (`regard`, roi.js) : à partir d'un quart de jauge de Technique, le regard s'allume ; jauge pleine, une flamme flotte derrière. Seulement en combat (`charge` passé par scene.js). Voir : `?charge=1&tenue=2`.
-- **Bon moment** (`moment.js`, `S.vie`) : compare les éclats par minute des prochains portails à la moyenne de cette vie. Moins de 0,85 : oui. De 0,85 à 1,2 : comme tu veux. Au-delà : pousse encore. Trois défaites au même portail : oui. Une ancienne partie n'a pas l'heure de début : elle est estimée.
+- **Bon moment** (`moment.js`, `S.vie`, `TUNING.moment`) : règle refaite en v1.8, voir « Quand s'éveiller ».
 - **Réserve** (`S.reglages.reserve`) : les achats automatiques laissent le plus grand des deux montants, réserve ou part du marchand. Remise à zéro à l'Éveil, sinon la vie suivante n'achèterait plus rien.
 
 ## Mondes après l'Éveil, plan de talents (30/12/2026)
@@ -431,3 +431,9 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Ordre cherché en simulant des parties entières (Éveil après 1 min sans nouveau portail, plusieurs graines). Depuis zéro, 5 h : portail 160 environ contre 105 avec l'ancien conseil. Depuis une partie au portail 140, 7 h : 240 contre 184.
 - Mémoire tôt (XP des ombres) compte beaucoup. Les bons ordres se valent à quelques portails près ; La cour 5 en tout premier est mauvais.
 - Tout le conseil tient dans la liste (90 lignes, 9 par page, flèches en bas) : plus besoin d'y revenir. Demande de Bryan.
+
+### Quand s'éveiller (v1.8, 30/12/2026)
+
+- Demande de Bryan : dire combien d'éclats il reste avant le meilleur Éveil, à la place du prix du plan.
+- Règle : à la première défaite au portail le plus haut (secours : 90 s sans nouveau portail). Simulée contre d'autres (délais, 2 ou 3 défaites, rendement par minute) : la meilleure depuis zéro (note 119 contre 112 pour l'ancien conseil) et depuis le portail 140 (199 contre 194).
+- « Encore environ N éclats » est une estimation : on tombe d'habitude au record des vies d'avant, ou jusqu'à 5 portails plus loin. Repère : record + 2 (`loin`).

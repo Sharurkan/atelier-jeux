@@ -237,7 +237,7 @@ export function ecranRecu() {
   });
   boutonsDessus();
 }
-const COUL_MOMENT = { oui: '#5fe39a', libre: '#8ff0ff', non: '#ffc65c' };
+const COUL_MOMENT = { oui: '#5fe39a', non: '#ffc65c' };
 export function ecranConfirme() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);

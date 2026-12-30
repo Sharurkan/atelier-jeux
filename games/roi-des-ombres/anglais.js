@@ -297,8 +297,6 @@ Plan conseillé|Suggested plan
 Remplacer par le plan conseillé|Replace with the suggested plan
 Au plan : rang #|To plan: rank #
 Tes éclats achètent ces talents tout seuls, de haut en bas.|Your shards buy these talents by themselves, top to bottom.
-Tu as # éclat(s), tout le plan en demande #|You have # shard(s), the whole plan needs #
-Tu as # éclat(s), la prochaine ligne en demande #|You have # shard(s), the next line needs #
 # à # sur #|# to # of #
 Touche « Au plan » sous un talent pour l’ajouter ici.|Tap “To plan” under a talent to add it here.
 Jusqu’au rang #  ·  # éclat(s)|Up to rank #  ·  # shards
@@ -320,14 +318,18 @@ Choisis l’ordre une fois : tes éclats achètent ces talents tout seuls, dès 
 Dans l’Éveil, « Mon plan » achète tes talents tout seul, dans l’ordre que tu as choisi.|In the Awakening, “My plan” buys your talents by itself, in the order you chose.
 Après chaque Éveil, les mondes prennent un autre visage : lune rouge, grand hiver, monde brisé, nuit d’étoiles.|After each Awakening, the worlds change: red moon, great winter, broken world, starry night.
 C’est le bon moment|Now is the right time
+Tu es tombé au portail # : t’éveiller maintenant te fait avancer plus vite.|You fell at gate #: awakening now moves you forward faster.
+Encore environ # éclat(s) à gagner, vers le portail #.|About # more shard(s) to earn, around gate #.
+Continue jusqu’à ta première défaite : c’est là que l’Éveil rapporte le plus.|Keep going until your first defeat: that is when awakening pays most.
+Tu as # éclat(s). Ils achètent la suite tout seuls, de haut en bas.|You have # shard(s). They buy the rest by themselves, top to bottom.
+L’Éveil s’ouvre au portail #|Awakening opens at gate #
+C’est le moment : l’Éveil te donne +# éclat(s)|Now is the time: awakening gives you +# shard(s)
+Encore environ # éclat(s) avant le bon moment  ·  Éveil : +#|About # more shard(s) before the right time  ·  Awakening: +#
+Continue jusqu’à ta première défaite  ·  Éveil : +#|Keep going until your first defeat  ·  Awakening: +#
 C’est le bon moment pour t’éveiller|Now is the right time to awaken
 Comme tu veux|Up to you
 Pousse encore un peu|Push a little further
-Tu es tombé # fois au portail # : des talents t’aideront à passer.|You fell # times at gate #: talents will help you through.
 Tes portails ralentissent : recommencer te rendra plus fort, plus vite.|Your gates are slowing down: starting over will make you stronger, faster.
-Encore +# éclat(s) au portail #. Passe quelques portails pour un avis plus précis.|+# more shard(s) at gate #. Clear a few gates for better advice.
-Encore +# éclat(s) au portail #, dans environ # min. Les deux se valent.|+# more shard(s) at gate #, in about # min. Both are fine.
-Tu avances vite. Encore +# éclat(s) au portail #, dans environ # min.|You move fast. +# more shard(s) at gate #, in about # min.
 Réserve : l’or que le jeu ne touche jamais|Reserve: gold the game never touches
 Il n’achète qu’avec le reste. Revient à zéro après un Éveil.|It only buys with the rest. Resets to zero after an Awakening.
 Tout mon or|All my gold
