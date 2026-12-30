@@ -26,13 +26,13 @@ export const TUNING = {
   plante: 6, // secondes sans toucher (accueil, écran du héros) avant qu'il plante son arme
   eco: 60, ecoImages: 20, // économie de batterie : après tant de secondes sans toucher, tant d'images par seconde
   portail: 1.4, // changement de monde : pendant la marche, rien n'attend
-  // Grosses attaques d'un ennemi : durées avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss), recul pour leur laisser la place, son du départ
+  // Grosses attaques d'un ennemi : durées avant et après les dégâts (moins de 1,5 s en tout : l'écart entre deux coups d'un boss), recul pour leur laisser la place
   attaques: {
-    souffle: { elan: 0.62, retour: 0.85, place: 92, son: [1500, 130, 0.95, 105, 48] },
-    feu: { elan: 0.6, retour: 0.8, place: 70, son: [900, 90, 0.8, 80, 40] },
-    fil: { elan: 0.55, retour: 0.85, place: 60, son: [3200, 900, 0.3, 420, 160] },
-    seisme: { elan: 0.5, retour: 0.85, place: 60, son: [240, 60, 0.4, 60, 38] },
-    spectre: { elan: 0.55, retour: 0.8, place: 0, son: [5200, 1800, 0.6, 640, 210] },
+    souffle: { elan: 0.62, retour: 0.85, place: 92 },
+    feu: { elan: 0.6, retour: 0.8, place: 70 },
+    fil: { elan: 0.55, retour: 0.85, place: 60 },
+    seisme: { elan: 0.5, retour: 0.85, place: 60 },
+    spectre: { elan: 0.55, retour: 0.8, place: 0 },
   },
   camera: [0.74, 0.74, 0.74, 0.72, 0.69, 0.66, 0.64], // recul selon le nombre d'ombres sorties : plus petit = plus loin (repris par outils/formation)
   courseVitesse: 330,

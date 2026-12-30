@@ -1,5 +1,5 @@
 // Avant / après : ce que change une tenue, et la meilleure équipe.
-import { sfx } from '@kit/index.js';
+import { son } from './sons.js';
 import { court } from './logique.js';
 import { TENUES } from './donnees.js';
 import { dur } from './trait.js';
@@ -54,6 +54,6 @@ export function meilleure() {
   if (!g) return;
   sauver();
   mieux.equipe = 0;
-  if (g.pareil) sfx.click();
+  if (g.pareil) son('clic');
   annonce(g.pareil ? 'Déjà la meilleure !' : 'Meilleure équipe', g.gain > 0.005 ? `DÉGÂTS +${pct(g.gain)}` : `POUR ${M.monde().nom.toUpperCase()}`, PAL.accent, 1.6);
 }

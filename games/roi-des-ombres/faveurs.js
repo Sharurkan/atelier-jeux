@@ -1,5 +1,5 @@
 // À l'Éveil : la Faveur (un bonus au choix, jusqu'au prochain Éveil) et le Vœu (une contrainte contre plus d'éclats).
-import { sfx } from '@kit/index.js';
+import { son } from './sons.js';
 import { FAVEURS, VOEUX, ESP } from './donnees.js';
 import { TUNING } from './logique.js';
 import { halo, rond } from './trait.js';
@@ -18,19 +18,19 @@ const rang = (i) => [24, 474 + i * 82, 492, 74];
 
 export function boutonsRenait(b) {
   const libre = M.voeuLibre();
-  if (S.renait) FAVEURS.forEach((f, i) => b(`faveur${i}`, ...place(i), () => { A.faveur(f.k); sfx.coin(); }, { genre: 'zone' }));
-  if (libre) [null, ...VOEUX].forEach((v, i) => b(`voeu${i}`, ...rang(i), () => { A.voeu(v?.k ?? null); sfx.click(); }, { genre: 'zone' }));
+  if (S.renait) FAVEURS.forEach((f, i) => b(`faveur${i}`, ...place(i), () => { A.faveur(f.k); son('talent'); }, { genre: 'zone' }));
+  if (libre) [null, ...VOEUX].forEach((v, i) => b(`voeu${i}`, ...rang(i), () => { A.voeu(v?.k ?? null); son('clic'); }, { genre: 'zone' }));
   const place2 = S.voeu && !libre;
   if (M.debutVie() && M.placees()) b('redis', place2 ? 276 : 24, 808, place2 ? 240 : 492, 46, () => {
-    if (!game.redis) { game.redis = true; sfx.click(); return; }
+    if (!game.redis) { game.redis = true; son('clic'); return; }
     A.redistribue();
   }, { genre: 'contour', texte: game.redis ? 'Touche encore pour valider' : place2 ? `Reprendre ${M.placees()} éclats` : `Reprendre mes ${M.placees()} éclats placés`, taille: 19 });
   if (place2) b('renonce', 24, 808, M.debutVie() && M.placees() ? 240 : 492, 46, () => {
-    if (!game.renonce) { game.renonce = true; sfx.click(); return; }
-    game.renonce = false; A.voeu(null); sfx.lose(); sauver();
+    if (!game.renonce) { game.renonce = true; son('clic'); return; }
+    game.renonce = false; A.voeu(null); son('refus'); sauver();
   }, { genre: 'contour', texte: game.renonce ? 'Touche encore pour renoncer' : 'Renoncer au vœu', taille: 19 });
   const pret = S.renait && S.faveur;
-  b('fermer', 24, 868, 492, 60, () => { game.renonce = game.redis = false; if (pret) { A.repart(); sfx.powerup(); sauver(); } else sfx.click(); ouvreEveil('arbre'); },
+  b('fermer', 24, 868, 492, 60, () => { game.renonce = game.redis = false; if (pret) { A.repart(); son('talent'); sauver(); } else son('clic'); ouvreEveil('arbre'); },
     pret ? { genre: 'plein', texte: 'Valider', coul: '#7a3dff', taille: 24 } : { genre: 'fin', texte: S.renait ? 'Plus tard' : 'Retour' });
 }
 

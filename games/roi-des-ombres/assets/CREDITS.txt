@@ -28,3 +28,9 @@ guilde/*.webp : portraits originaux générés par IA le 29/12/2026 avec Qwen-Im
 chargement.webp : silhouette du dragon du néant (neant.webp), recolorée par le jeu. Même origine et même licence que neant.webp.
 
 objets/*.webp : armes, coffres, marchand, portes, autel, étages de la Tour, étendards et lieux d'expédition créés pour ce jeu, sculptés et dessinés en code (outils/arme, outils/armes, outils/coffre, outils/mimique, outils/marchand, outils/lieux). Aucun modèle ni image externe.
+
+sons.bin, sons.json : sons faits en code pour ce jeu (outils/sons), certains mélangés à ces enregistrements, modifiés :
+  Interface Sounds et Impact Sounds, Kenney (kenney.nl), CC0.
+  T-rex Calls, CaveboyTup, CC0, https://opengameart.org/content/t-rex-calls
+  Tonnerre : « Rhumphries - rbh-thunder-storm », RHumphries, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), découpé, filtré et mélangé,
+  https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg

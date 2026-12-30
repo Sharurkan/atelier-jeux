@@ -1,5 +1,6 @@
 // Passer d’un écran à l’autre : menu, expéditions, tris, tout ce qu’un bouton déclenche hors combat.
-import { sfx, juice } from '@kit/index.js';
+import { juice } from '@kit/index.js';
+import { son } from './sons.js';
 import { LIEUX, ESP, TALENTS, ESPECES, ARMES, ELEMENTS } from './donnees.js';
 import { creerVersion } from './version.js';
 import { TUNING as REGLES, court } from './logique.js';
@@ -46,12 +47,12 @@ export function change(l, i) { // passe à l'ombre libre suivante, puis à une p
   p.ids[i] = null;
   const v = libres(l);
   p.ids[i] = avant ? v[v.indexOf(avant) + 1] ?? null : v[0] ?? null;
-  sfx.click();
+  son('clic');
 }
 /** Une ombre manquante : où la trouver. « d’où » : l'écran où revenir. */
 /** Une arme manquante : quel boss la donne. « d » : l'écran où revenir. */
-export function vise(id, d) { ouvreEcran('arme'); game.cherche = id; game.albumAvant = d; sfx.click(); }
-export function trouve(id, d) { ouvreEcran('trouver'); game.cherche = id; game.albumAvant = d; sfx.click(); }
+export function vise(id, d) { ouvreEcran('arme'); game.cherche = id; game.albumAvant = d; son('clic'); }
+export function trouve(id, d) { ouvreEcran('trouver'); game.cherche = id; game.albumAvant = d; son('clic'); }
 /** Face à face : l'autre est par défaut la moins forte de l'équipe, sinon la meilleure du reste. */
 export function compare(id) {
   const force = (x) => M.dpsOmbre(x);
@@ -61,7 +62,7 @@ export function compare(id) {
   const al = game.album;
   ouvreEcran('comparer');
   game.ombre = id; game.autre = autre; game.albumAvant = al;
-  sfx.click();
+  son('clic');
 }
 /** Un seul bouton : prend tout ce qui est rentré, et renvoie les mêmes ombres. Sans rien à prendre, envoie les équipes proposées. */
 export function toutEnvoyer(seules = false) {
@@ -108,7 +109,7 @@ const quetesPretes = () => (M.quetes.ouvertes() ? S.quetes.liste.filter((q) => M
 const JAMAIS = ['tour', 'donjon', 'duel'];
 const aVoir = () => MENU.filter((q) => JAMAIS.includes(q.id) && q.ouvert() && q.point());
 export const nbMarques = () => S.neufs.length + aVoir().length + Math.max(0, S.ames.length - S.amesVues);
-export function toutVu() { S.vus.push(...aVoir().map((q) => q.id)); S.neufs.length = 0; S.amesVues = S.ames.length; sfx.select(); sauver(); }
+export function toutVu() { S.vus.push(...aVoir().map((q) => q.id)); S.neufs.length = 0; S.amesVues = S.ames.length; son('valide'); sauver(); }
 export const nbPrets = () => quetesPretes() + S.quetes.prets + cadeaux().length + S.missions.filter((m, l) => m && M.reste(l) <= 0).length;
 /** Prend tout d'un coup. Les annonces de chaque récompense se taisent : un seul écran les résume. */
 export function recupere() {
@@ -130,7 +131,7 @@ export function recupere() {
       [S.ames.length - avant.ames, (x) => `+${x} âme${x > 1 ? 's' : ''} à lever`, '#c59aff'], [S.armes[S.arme].et - avant.et, (x) => `+${x} étoile${x > 1 ? 's' : ''} pour ton arme`, '#ffffff']].filter(([x]) => x > 0).map(([x, f, c]) => [f(x), c]),
   };
   juice.flash(PAL.secondary, 0.3, 0.4);
-  sfx.powerup();
+  son('tresor');
   sauver();
 }
 // Ombres rangées par rareté : une ligne chacune, les légendaires en premier et en plus grand.

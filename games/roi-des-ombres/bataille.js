@@ -1,5 +1,6 @@
 // Le siège à l'écran : l'armée en rangs, la horde, le chef géant. Les règles sont dans siege.js.
-import { fx2d, fxRng, juice, sfx, tone, clamp, damp } from '@kit/index.js';
+import { fx2d, fxRng, juice, clamp, damp } from '@kit/index.js';
+import { son, sonEntree } from './sons.js';
 import { ESP, MONDES } from './donnees.js';
 import { SIEGE } from './siege.js';
 import { SOL, HAUT, melange, decor, dessineDecor } from './decor.js';
@@ -60,20 +61,18 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
   const eclat = (x, y, n, coul, v = 420) => fx2d.burst({ x, y, count: n, colors: [coul, '#ffffff'], speed: [90, v], size: [4, 11], life: [0.25, 0.6] });
 
   const EMET = {
-    siegeCommence(q) { range(q); annonce(`Siège n° ${q.n}`, 'TOUTE TON ARMÉE SE LÈVE', PAL.secondary, 1.8); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 130, dur: 1.6, vol: 0.2 }); },
+    siegeCommence(q) { range(q); annonce(`Siège n° ${q.n}`, 'TOUTE TON ARMÉE SE LÈVE', PAL.secondary, 1.8); son('cor'); },
     siegeVague(v) {
       for (const e of B.ennemis) e.entree = 1;
       B.arrive = v < 3 ? -1 : 0; // le chef fait son entrée pendant que la bataille continue
-      if (v < 3) annonce(`Vague ${v + 1}`, `${SIEGE.vagues[v]} ENNEMIS`, PAL.danger, 1.1);
-      else { annonce(ESP[R.siege.chef].nom, 'LE CHEF DU SIÈGE', PAL.danger, 1.8); juice.shake(0.8); tone({ type: 'sawtooth', freq: 90, to: 38, dur: 1.2, vol: 0.28 }); }
-      tone({ type: 'sawtooth', freq: 150, to: 220, dur: 0.5, vol: 0.13 });
+      if (v < 3) { son('vague'); annonce(`Vague ${v + 1}`, `${SIEGE.vagues[v]} ENNEMIS`, PAL.danger, 1.1); } else { annonce(ESP[R.siege.chef].nom, 'LE CHEF DU SIÈGE', PAL.danger, 1.8); juice.shake(0.8); son('chef'); }
     },
     siegeFrappe({ duree, combo }) { B.coup = 0; B.coupDur = duree; B.combo = combo; },
     siegeDegats({ e, n, crit, gros }) {
       B.ennemis[e.i].touche = 1;
       chiffre(gros || crit, e, n, gros ? '#ffffff' : crit ? '#ffd84d' : '#ffffff', gros ? 34 : crit ? 26 : 18);
       eclat(xE(e), yE(e), gros ? 26 : crit ? 12 : 5, coulArme(), gros ? 800 : 420);
-      if (!gros) tone({ noise: true, freq: 1700, to: 220, dur: 0.08, vol: crit ? 0.14 : 0.07 });
+      if (!gros) son(crit ? 'critique' : 'coup', { vol: crit ? 0.7 : 0.8 });
     },
     siegeCoup({ s, e, n, crit }) {
       B.soldats[s.i].r = 0;
@@ -81,9 +80,9 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       eclat(xE(e), yE(e), crit ? 9 : 4, AURA[look(s.id)]);
       if (crit || fxRng.next() < 0.3) chiffre(crit, e, n, crit ? '#ff9af0' : '#d3b4ff', crit ? 19 : 14);
       if (typeDe(ESP[s.id]) === 'seisme') juice.shake(0.12);
-      if (B.chaud <= 0) { B.chaud = 0.09; tone({ noise: true, freq: fxRng.range(700, 1500), to: 200, dur: 0.07, vol: 0.06 }); }
+      if (B.chaud <= 0) { B.chaud = 0.09; son('melee'); }
     },
-    siegeTape({ e, n }) { B.ennemis[e.i].touche = 1; chiffre(false, e, n, '#ffffff', 15); eclat(xE(e), yE(e), 5, '#ffffff'); tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 }); },
+    siegeTape({ e, n }) { B.ennemis[e.i].touche = 1; chiffre(false, e, n, '#ffffff', 15); eclat(xE(e), yE(e), 5, '#ffffff'); son('tape'); },
     siegeVole(s) { B.soldats[s.i].r = 0; B.blesse = 1; },
     siegeBlesse(e) { B.ennemis[e.i].r = 0; B.blesse = 1; if (e.chef) juice.shake(0.3); },
     siegeMort(e) {
@@ -92,30 +91,30 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       B.morts.push({ id: e.id, x: xE(e), z: e.z, k: kE(e), chef: e.chef, t: 0 });
       Object.assign(B.ennemis[e.i], { entree: 1, r: -1, u: null, touche: 0 });
       eclat(xE(e), yE(e), e.chef ? 90 : 10, '#a56bff', e.chef ? 900 : 380);
-      tone({ noise: true, freq: 500, to: 80, dur: 0.18, vol: 0.1 });
+      if (e.chef) son('ecroule'); else son('mort', { vol: 0.8 });
     },
-    siegePiege(g) { for (const e of B.ennemis) if (g.k === 'meute') e.entree = 1; juice.shake(0.5); tone({ type: 'square', freq: 190, to: 90, dur: 0.5, vol: 0.14 }); },
+    siegePiege(g) { for (const e of B.ennemis) if (g.k === 'meute') e.entree = 1; juice.shake(0.5); son('piege'); },
     siegeFinPiege({ k, brise }) {
-      if (brise) { sfx.powerup(); juice.flash('#ffffff', 0.25, 0.3); } else if (k === 'explosion') { juice.flash('#ff7a3a', 0.6, 0.6); juice.shake(1); sfx.explode(); }
+      if (brise) { son('bravo'); juice.flash('#ffffff', 0.25, 0.3); } else if (k === 'explosion') { juice.flash('#ff7a3a', 0.6, 0.6); juice.shake(1); son('explosion'); }
     },
     siegeAssaut() {
       for (const s of B.soldats) s.r = 0;
       juice.flash('#c59aff', 0.55, 0.6);
       juice.shake(1);
       juice.hitstop(0.14);
-      sfx.explode();
+      son('techCoup');
       for (let i = 0; i < 5; i++) eclat(520 + i * 80, PIED - 60 - (i % 2) * 120, 16, i % 2 ? '#c59aff' : '#5fe3ff', 900);
     },
-    siegeGagne() { annonce('Siège brisé !', 'TON ARMÉE TRIOMPHE', PAL.secondary, 2.6); juice.flash('#ffe2a0', 0.7, 0.9); juice.shake(1); sfx.powerup(); tone({ type: 'triangle', freq: 260, to: 1040, dur: 1, vol: 0.2 }); },
-    siegePerdu() { annonce('L’armée recule', 'TU NE PERDS RIEN', PAL.danger, 1.9); sfx.lose(); },
+    siegeGagne() { annonce('Siège brisé !', 'TON ARMÉE TRIOMPHE', PAL.secondary, 2.6); juice.flash('#ffe2a0', 0.7, 0.9); juice.shake(1); son('victoire'); },
+    siegePerdu() { annonce('L’armée recule', 'TU NE PERDS RIEN', PAL.danger, 1.9); son('defaite'); },
   };
 
   /** Bouton « À l'assaut ! » : l'armée s'élance, puis les règles donnent le coup. */
   function lance() {
     const q = R.siege;
-    if (!q || q.phase !== 'combat' || q.charge < 1 || B.elan > 0) return tone({ type: 'square', freq: 160, to: 110, dur: 0.09, vol: 0.12 });
+    if (!q || q.phase !== 'combat' || q.charge < 1 || B.elan > 0) return son('refus');
     B.elan = ELAN;
-    tone({ type: 'sawtooth', freq: 120, to: 700, dur: 0.45, vol: 0.2 });
+    son('assaut');
   }
 
   /** Renvoie vrai quand les règles doivent avancer. */
@@ -140,10 +139,11 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       b.u = B.elan > 0 && !arret ? Math.max(-1, -B.elan / ELAN) : u;
     }
     if (B.arrive >= 0 && q.ennemis[0].chef && q.ennemis[0].ne <= 0) {
-      const { choc, son } = ENTREES[ESP[q.ennemis[0].id].corps];
+      const { corps } = ESP[q.ennemis[0].id];
+      const { choc } = ENTREES[corps];
       const avant = B.arrive;
       B.arrive += dt / 1.2;
-      if (avant < choc && B.arrive >= choc) { juice.shake(1); tone({ noise: true, freq: son[0], to: son[1], dur: son[2], vol: 0.24 }); }
+      if (avant < choc && B.arrive >= choc) { juice.shake(1); sonEntree(corps); }
       if (B.arrive >= 1) B.arrive = -1;
     }
     for (const e of q.ennemis) {

@@ -1,5 +1,6 @@
 // Le duel à l'écran : gardien en gros plan, zones au sol, anneau de parade, gestes au doigt. Les règles sont dans duel.js.
-import { fx2d, fxRng, juice, sfx, tone, clamp, damp, input } from '@kit/index.js';
+import { fx2d, fxRng, juice, clamp, damp, input } from '@kit/index.js';
+import { son } from './sons.js';
 import { ESP, MONDES } from './donnees.js';
 import { DUEL, TITRES, aideDuel } from './duel.js';
 import { decor, dessineDecor, precharge, melange } from './decor.js';
@@ -36,18 +37,17 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
       Object.assign(B, { x: 270, y: SOL_H, coup: -1, r: -1, touche: 0, blesse: 0, vie: 1, garde: 0, posture: 0, ouvert: 0, motT: 0, x0: null, chute: 0, recul: 0, zoneT: 0, feu: 0, type: typeDe(ESP[q.id]) });
       fx2d.clear();
       annonce(ESP[q.id].nom, `DUEL  ·  RANG ${q.rang}`, PAL.danger, 1.5);
-      tone({ type: 'sawtooth', freq: 80, to: 40, dur: 1.1, vol: 0.26 });
+      son('chef');
       juice.shake(0.5);
     },
-    duelPrepare(c) { B.r = -1; tone({ type: 'triangle', freq: c.zones ? 210 : 520, to: c.zones ? 150 : 620, dur: 0.12, vol: 0.12 }); },
-    duelGarde() { B.garde = 1; tone({ noise: true, freq: 2600, to: 1400, dur: 0.05, vol: 0.05 }); },
-    duelGlisse(v) { eclats(B.x, SOL_H - 6, 8, '#cfc4ff', 220); tone({ noise: true, freq: 900, to: 2400, dur: 0.12, vol: 0.09 }); B.x0 = null; B.sens = v; },
+    duelPrepare(c) { B.r = -1; son(c.zones ? 'duelBas' : 'duelHaut'); },
+    duelGarde() { B.garde = 1; son('garde'); },
+    duelGlisse(v) { eclats(B.x, SOL_H - 6, 8, '#cfc4ff', 220); son('glisse'); B.x0 = null; B.sens = v; },
     duelParade({ parfaite }) {
       B.r = 0; B.eclat = 1; B.zone = null;
       eclats(CIBLE[0] + 26, CIBLE[1], parfaite ? 34 : 14, parfaite ? OR : '#9fd8ff', parfaite ? 760 : 460);
-      tone({ type: 'square', freq: parfaite ? 1500 : 980, to: parfaite ? 2100 : 700, dur: parfaite ? 0.22 : 0.1, vol: 0.13 });
-      tone({ noise: true, freq: 5200, to: 1800, dur: 0.12, vol: 0.12 });
       mot(parfaite ? 'Parfait !' : 'Paré !', parfaite ? OR : '#bfe6ff');
+      son(parfaite ? 'parfait' : 'pare');
       juice.hitstop(parfaite ? 0.13 : 0.05);
       juice.shake(parfaite ? 0.5 : 0.25);
       if (parfaite) juice.flash('#fff3c0', 0.35, 0.25);
@@ -60,18 +60,18 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
       mot(c.k === 'L' ? '−2 vies' : 'Touché', '#ff8a96');
       juice.hitstop(0.08);
       juice.shake(c.k === 'L' ? 1 : 0.65);
-      sfx.hit();
+      son('duelTouche', { vol: c.k === 'L' ? 1.2 : 0.9 });
     },
-    duelOuvert({ parfaite }) { B.ouvert = 1; B.coupN = 0; if (!parfaite) { mot('Garde brisée !', OR); juice.flash('#ffffff', 0.4, 0.3); juice.shake(0.7); sfx.powerup(); } },
+    duelOuvert({ parfaite }) { B.ouvert = 1; B.coupN = 0; if (!parfaite) { mot('Garde brisée !', OR); juice.flash('#ffffff', 0.4, 0.3); juice.shake(0.7); son('bravo'); } },
     duelFrappe() {
       B.coup = 0; B.combo = (B.combo + 1) % 3; B.touche = 1;
       const y = SOL_B - 190 + fxRng.range(-70, 60);
       eclats(290 + fxRng.range(-60, 60), y, 9, coulArme(), 520);
-      tone({ noise: true, freq: 2100, to: 260, dur: 0.09, vol: 0.13 });
+      son('coup', { vol: 1.2 });
       juice.shake(0.12);
     },
     duelFini(r) {
-      if (r.gagne) { annonce('Vaincu !', TITRES[r.id].toUpperCase(), PAL.secondary, 2.2); juice.flash('#ffe2a0', 0.7, 0.8); juice.shake(1); juice.hitstop(0.25); sfx.powerup(); eclats(290, SOL_B - 180, 80, '#a56bff', 900); } else { annonce('Tu tombes', 'TU NE PERDS RIEN', PAL.danger, 1.7); sfx.lose(); }
+      if (r.gagne) { annonce('Vaincu !', TITRES[r.id].toUpperCase(), PAL.secondary, 2.2); juice.flash('#ffe2a0', 0.7, 0.8); juice.shake(1); juice.hitstop(0.25); son('victoire'); eclats(290, SOL_B - 180, 80, '#a56bff', 900); } else { annonce('Tu tombes', 'TU NE PERDS RIEN', PAL.danger, 1.7); son('defaite'); }
     },
   };
   function frappeZone(c) {
@@ -80,7 +80,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     B.zone = c.zones; B.zoneT = 1; B.feu = 1;
     for (let i = 0; i < 3; i++) if (c.zones[i]) eclats(VOIES[i], SOL_H - 20, 12, coulB(), 520);
     juice.shake(c.k === 'L' ? 0.7 : 0.35);
-    tone({ noise: true, freq: c.k === 'L' ? 260 : 520, to: 60, dur: 0.24, vol: 0.18 });
+    if (c.k === 'L') son('ecroule', { vol: 0.8 }); else son('blesse');
   }
 
   /** Doigt et clavier. surBouton : le toucher est déjà pris. */
@@ -290,10 +290,10 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     if (choisi) { rang = M.duelRang(choisi); precharge(MONDES[M.gardiens.indexOf(choisi)].fond); }
   }
   function boutons(b, res, vu, lance) {
-    if (res) { b('encore', 24, 776, 492, 78, () => { if (res.gagne) { vu(); ouvre(res.id); sfx.click(); } else lance(res.id, res.rang); }, { genre: 'plein', texte: res.gagne ? 'Continuer' : 'Reprendre le duel', coul: res.gagne ? '#2f8f5b' : '#c9402a', taille: 26 }); return; }
-    M.gardiens.forEach((id, i) => { if (M.gardienVaincu(id)) b(`g${i}`, 24 + (i % 3) * 168, 112 + Math.floor(i / 3) * 214, 156, 200, () => { ouvre(id); sfx.click(); }, { genre: 'rien' }); });
+    if (res) { b('encore', 24, 776, 492, 78, () => { if (res.gagne) { vu(); ouvre(res.id); son('clic'); } else lance(res.id, res.rang); }, { genre: 'plein', texte: res.gagne ? 'Continuer' : 'Reprendre le duel', coul: res.gagne ? '#2f8f5b' : '#c9402a', taille: 26 }); return; }
+    M.gardiens.forEach((id, i) => { if (M.gardienVaincu(id)) b(`g${i}`, 24 + (i % 3) * 168, 112 + Math.floor(i / 3) * 214, 156, 200, () => { ouvre(id); son('clic'); }, { genre: 'rien' }); });
     if (!choisi) return;
-    for (let r = 1; r <= M.duelRang(choisi); r++) b(`rang${r}`, 24 + (r - 1) * 168, 690, 156, 54, () => { rang = r; sfx.click(); }, { genre: 'plein', texte: `Rang ${r}`, coul: rang === r ? PAL.primary : PAL.muted, taille: 20 });
+    for (let r = 1; r <= M.duelRang(choisi); r++) b(`rang${r}`, 24 + (r - 1) * 168, 690, 156, 54, () => { rang = r; son('clic'); }, { genre: 'plein', texte: `Rang ${r}`, coul: rang === r ? PAL.primary : PAL.muted, taille: 20 });
     b('defie', 24, 776, 492, 78, () => lance(choisi, rang), { genre: 'plein', texte: 'Défier', coul: '#c9402a', taille: 28 });
   }
   const etoile = (x, y, r, plein) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const l = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); } ctx.closePath(); ctx.fillStyle = plein ? OR : '#ffffff22'; ctx.fill(); };

@@ -1,5 +1,6 @@
 // Ce qui se recalcule en jouant : dégâts par seconde, or par seconde, places libres, « mieux disponible ».
-import { juice, sfx } from '@kit/index.js';
+import { juice } from '@kit/index.js';
+import { son } from './sons.js';
 import { ESP } from './donnees.js';
 import { S, M, R, A } from './etat.js';
 import { systeme } from './effets.js';
@@ -36,7 +37,7 @@ function majPlaces() {
     journal.ecris('ombres', `Nouvelle place dans l’équipe : ${n}`);
     systeme('Une place de plus !', `TU PEUX SORTIR ${n} OMBRES`, '#8dffb0', 2.6);
     juice.flash('#8dffb0', 0.3, 0.5);
-    sfx.powerup();
+    son('succes');
   }
   place.nb = n;
 }

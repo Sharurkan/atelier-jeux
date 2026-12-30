@@ -1,6 +1,7 @@
 // La guilde, à l'écran : les chasseurs à table, la porte où l'on frappe, la fiche de chacun.
 import { mots, tr } from './anglais.js';
-import { fx2d, juice, sfx, tone, clamp } from '@kit/index.js';
+import { fx2d, juice, clamp } from '@kit/index.js';
+import { son } from './sons.js';
 import { GUILDE, RANGS_G, RECRUES, RECRUE } from './guilde.js';
 import { melange } from './decor.js';
 import { halo, dur, rond } from './trait.js';
@@ -36,13 +37,13 @@ export function creerHall({ ctx, S, M, A, o }) {
   const EMET = {
     guildePorte({ legende }) {
       precharge();
-      juice.after(2.2, () => { if (o.calme()) { annonce('On frappe à la porte', legende ? 'UN CHASSEUR LÉGENDAIRE !' : 'LA GUILDE A UNE PLACE LIBRE', legende ? '#ffe27a' : '#ffb27a', 2.2); tone({ type: 'square', freq: 150, to: 110, dur: 0.09, vol: 0.16 }); juice.after(0.22, () => tone({ type: 'square', freq: 150, to: 110, dur: 0.09, vol: 0.16 })); } });
+      juice.after(2.2, () => { if (o.calme()) { annonce('On frappe à la porte', legende ? 'UN CHASSEUR LÉGENDAIRE !' : 'LA GUILDE A UNE PLACE LIBRE', legende ? '#ffe27a' : '#ffb27a', 2.2); son('toc'); } });
       sauver();
     },
-    guildeRecrue(id) { B.sel = id; fete(id, RECRUE[id].legende ? 80 : 45); sfx.powerup(); sauver(); },
-    guildeRang({ id, r }) { fete(id, 40 + r * 12); sfx.powerup(); if (r === 5) { juice.shake(0.5); juice.flash('#ffd84d', 0.35, 0.5); } sauver(); },
-    guildeNiveau() { juice.after(0.4, () => tone({ type: 'sine', freq: 520, to: 1040, dur: 0.4, vol: 0.14 })); },
-    guildeExamen() { tone({ type: 'sine', freq: 700, to: 900, dur: 0.18, vol: 0.08 }); },
+    guildeRecrue(id) { B.sel = id; fete(id, RECRUE[id].legende ? 80 : 45); son(RECRUE[id].legende ? 'victoire' : 'butin'); sauver(); },
+    guildeRang({ id, r }) { fete(id, 40 + r * 12); son(r === 5 ? 'victoire' : 'butin'); if (r === 5) { juice.shake(0.5); juice.flash('#ffd84d', 0.35, 0.5); } sauver(); },
+    guildeNiveau() { juice.after(0.4, () => son('niveau')); },
+    guildeExamen() { son('valide'); },
   };
   function fete(id, n) { B.fete = 1; fx2d.burst({ x: 104, y: 650, count: n, colors: [RECRUE[id].coul, '#ffffff', '#ffe27a'], speed: [60, 380], life: [0.4, 1.1] }); }
 
@@ -52,12 +53,12 @@ export function creerHall({ ctx, S, M, A, o }) {
     for (let i = 0; i < RECRUES.length; i++) {
       const [x, y] = place(i);
       const id = l[i];
-      if (id) b(`m${id}`, x, y, CASE, PASY - 8, () => { B.sel = id; sfx.click(); }, { genre: 'membre', id });
-      else b(`v${i}`, x, y, CASE, PASY - 8, () => { B.sel = null; sfx.click(); }, { genre: 'vide', i, libre: i < G.places() });
+      if (id) b(`m${id}`, x, y, CASE, PASY - 8, () => { B.sel = id; son('clic'); }, { genre: 'membre', id });
+      else b(`v${i}`, x, y, CASE, PASY - 8, () => { B.sel = null; son('clic'); }, { genre: 'vide', i, libre: i < G.places() });
     }
     const p = B.sel === null && G.libre() ? S.guilde.porte : null;
     if (p) p.forEach((id, i) => { const c = G.prix(id); b(`r${i}`, p.length > 1 ? 36 + i * 238 : 150, 792, p.length > 1 ? 230 : 240, 50, () => A.recrute(i), { genre: 'plein', texte: `Recruter · ${court(c)}`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 20 }); });
-    if (p && B.sel) b('porte', 398, 400, 132, 146, () => { B.sel = null; sfx.click(); }, { genre: 'porte' }); // la porte où l'on frappe
+    if (p && B.sel) b('porte', 398, 400, 132, 146, () => { B.sel = null; son('clic'); }, { genre: 'porte' }); // la porte où l'on frappe
     if (B.sel && G.pretExamen(B.sel)) { const c = G.prixExamen(B.sel); b('examen', 40, 786, 460, 56, () => A.examen(B.sel), { genre: 'plein', texte: `Passer le rang ${RANGS_G[membres()[B.sel].r + 1]} · ${court(c)} or`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 23 }); }
   }
   function portrait(id, x, y, w, coul, gris) {

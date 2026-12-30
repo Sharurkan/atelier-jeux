@@ -1,5 +1,6 @@
 // La logique de chaque pas : attaques, portails, entrées, morts. update() est ici.
-import { tone, juice, fx2d, sfx, clamp, damp, input } from '@kit/index.js';
+import { juice, fx2d, clamp, damp, input } from '@kit/index.js';
+import { son, sonAttaque, sonEntree, sonCri, surveilleSon } from './sons.js';
 import { ESP } from './donnees.js';
 import { typeDe, PIED } from './combat.js';
 import { effaceMarques, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
@@ -52,19 +53,17 @@ function majAttaques(dt) {
   anim.ue = combat ? avance(null, anim.ennemi, R.attE, gros ? gros.elan : 0.45, true) : null;
   if (gros && avant !== null && avant < -0.44 && anim.ue >= -0.44) { // l'attaque part
     const b = R.ennemi.boss ? 1 : 0.6;
-    const [f1, f2, d, g1, g2] = gros.son;
-    tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.2 * b, attack: 0.08 });
-    tone({ type: 'sawtooth', freq: g1, to: g2, dur: d * 0.85, vol: 0.12 * b, attack: 0.05 });
+    sonAttaque(typeDe(ESP[R.ennemi.id]), { vol: b });
     juice.shake(0.35 * b);
   }
 }
 
 /** Le nom d'un chef s'affiche, le sol tremble. */
-export function presente(e) {
+export function presente(e, vol = 1) {
   if (e.boss || e.elite) {
     annonce(ESP[e.id].nom, e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
     juice.shake(0.5);
-    tone({ type: 'sawtooth', freq: 90, to: 45, dur: 0.8, vol: 0.28 });
+    son('chef', { vol });
   }
 }
 
@@ -87,7 +86,7 @@ export function traverse(p) {
   if (tour() || R.siege || R.donjon || !anim.vu || (!anim.saut && p !== anim.vu + 1) || M.monde(anim.vu) === M.monde(p)) { anim.vu = 0; anim.saut = false; EMET.arrive(p); return; }
   preparePorte(M.monde(p));
   anim.passe = { t: 0, p, de: anim.vu };
-  tone({ type: 'sine', freq: 140, to: 520, dur: 0.7, vol: 0.16 });
+  son('portail');
 }
 function majPasse(dt) {
   const a = anim.passe;
@@ -97,7 +96,7 @@ function majPasse(dt) {
   if (avant < mi && a.t >= mi) {
     effaceMarques();
     juice.flash(M.monde().lueur, 0.45, 0.35);
-    tone({ noise: true, freq: 2600, to: 300, dur: 0.4, vol: 0.16 });
+    son('portailSort');
     EMET.arrive(a.p);
   }
   if (a.t >= TUNING.portail || R.siege || tour()) { if (a.t < mi) EMET.arrive(a.p); anim.passe = null; anim.vu = 0; anim.saut = false; }
@@ -127,8 +126,8 @@ function majScene(dt) {
   const avant = a.t;
   a.t += dt;
   const passe = (q) => avant < q * TUNING.leveToi && a.t >= q * TUNING.leveToi;
-  if (passe(0.16)) { juice.shake(0.6); tone({ type: 'sawtooth', freq: 52, to: 44, dur: 1.2, vol: 0.26 }); tone({ noise: true, freq: 300, to: 60, dur: 0.8, vol: 0.16 }); }
-  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: a.corrompu ? [CORROMPU.vif, CORROMPU.clair, '#7a3dff'] : ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); sfx.powerup(); tone({ type: 'sawtooth', freq: 60, to: 240, dur: 0.9, vol: 0.2 }); }
+  if (passe(0.16)) { juice.shake(0.6); son('leveAppel'); }
+  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: a.corrompu ? [CORROMPU.vif, CORROMPU.clair, '#7a3dff'] : ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); son('leveSort'); }
   chiffres.maj(dt);
   if (a.t >= TUNING.leveToi) { anim.scene = null; if (anim.apres) traverse(anim.apres); }
 }
@@ -196,22 +195,22 @@ function majMort(dt) {
 function majEntree(dt) {
   const e = R.ennemi;
   if (!e) { anim.intro = 0; return; }
-  const { choc, son } = ENTREES[ESP[e.id].corps];
+  const { corps } = ESP[e.id];
+  const { choc } = ENTREES[corps];
+  const fort = anim.introD < TUNING.entree ? 0.75 : 1; // déjà connu : plus discret
   const avant = 1 - anim.intro / anim.introD;
   anim.intro = Math.max(0, anim.intro - dt);
   const q = 1 - anim.intro / anim.introD;
   if (avant < choc && q >= choc) {
     if (ESP[e.id].corps === 'dragon') marque('seisme', solX(ex()), '#ff9a5a', 170);
-    presente(e);
+    presente(e, 0.6);
     game.annonce.d = Math.max(1.1, anim.intro + 0.3); game.annonce.y = 134; // au-dessus de sa tête, à la place de sa barre de vie
     const s = e.special ? null : parole(e.id, { encore: anim.tombe === e.id, retour: M.cycle() > 0, ombre: !!S.ombres[e.id] });
     if (s) game.parole = { s, t: 0, d: 2.2 };
-    const [f1, f2, d, g1, g2] = son;
     juice.shake(1);
-    tone({ noise: true, freq: f1, to: f2, dur: d, vol: 0.24 });
-    tone({ type: 'sawtooth', freq: g1, to: g2, dur: d, vol: 0.16 });
+    sonEntree(corps, { vol: fort });
   }
-  if (avant < 0.72 && q >= 0.72) { juice.shake(0.7); tone({ type: 'sawtooth', freq: 150, to: 52, dur: 0.6, vol: 0.18, attack: 0.05 }); } // il rugit
+  if (avant < 0.72 && q >= 0.72) { juice.shake(0.7); sonCri(corps, { vol: fort }); } // il rugit
 }
 
 /** Un pas de combat : règles et animations ensemble. */
@@ -275,6 +274,7 @@ function decouvre() {
 export function update(dt) {
   enMain.id = S.arme; enMain.calme = S.reglages.calme; enMain.eveil = S.armes[S.arme]?.et >= ETOILES_EVEIL;
   anim.t += dt;
+  surveilleSon(dt);
   anim.repos = (game.mode === 'play' && game.ecran !== 'heros') || input.pointer.down || input.anyPressed() ? 0 : anim.repos + dt;
   anim.plante = damp(anim.plante, anim.repos > TUNING.plante ? 1 : 0, 5, dt);
   if (game.mode !== 'play') {
@@ -291,7 +291,7 @@ export function update(dt) {
     const r = game.recit;
     const t0 = r.t;
     r.t += dt * (r.v ?? 1);
-    if (r.p < 0) { if (!t0) tone({ type: 'sawtooth', freq: 70, to: 420, dur: 0.75, vol: 0.18 }); if (t0 < 0.75 && r.t >= 0.75) { sfx.powerup(); juice.shake(0.7); tone({ noise: true, freq: 900, to: 90, dur: 0.5, vol: 0.16 }); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) tone({ type: 'sine', freq: 60, to: 180, dur: 1.4, vol: 0.2 }); if (t0 < 3.7 && r.t >= 3.7) { sfx.powerup(); tone({ type: 'sawtooth', freq: 180, to: 60, dur: 0.8, vol: 0.14 }); } } else if (t0 < 0.3 && r.t >= 0.3) tone({ type: 'triangle', freq: 220, to: 660, dur: 1.1, vol: 0.14 });
+    if (r.p < 0) { if (!t0) son('evolueMonte'); if (t0 < 0.75 && r.t >= 0.75) { son('leveSort'); juice.shake(0.7); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) son('leveAppel', { vol: 0.8 }); if (t0 < 3.7 && r.t >= 3.7) { son('leveSort', { vol: 0.8 }); } } else if (t0 < 0.3 && r.t >= 0.3) son('portailSort', { vol: 0.8 });
     if (r.t >= r.fin) { game.recit = null; if (!r.p) salue(); }
     return;
   }
@@ -299,14 +299,14 @@ export function update(dt) {
   if ((S.portail > S.voyage || evolutions.length) && !anim.passe && !anim.scene && !game.ecran && !game.eveil && !game.stats && !game.tenue && !game.absent && !game.reveil && !M.occupe() && !tour() && R.phase !== 'choix') { if (evolutions.length) montreEvolution(); else decouvre(); }
   if (game.tenue) {
     const x = game.tenue;
-    if (x.t === 0) { sfx.powerup(); tone({ type: 'triangle', freq: 220, to: 880, dur: 1, vol: 0.2 }); }
+    if (x.t === 0) { son('tenue'); }
     x.t += dt;
     if (x.t > TUNING.tenue) game.tenue = null;
     return;
   }
   if (game.recu) game.recu.t += dt;
   if (game.ecran === 'fiche' || game.ecran === 'heros') cartes.maj(dt, input.pointer, anim.t);
-  if (game.ecran === 'fiche' && !game.aide && cartes.anime(dt, input.pointer, ombreVue())) { const g = ESP[ombreVue()].boss; tone({ type: 'sawtooth', freq: g ? 120 : 210, to: g ? 46 : 90, dur: g ? 0.6 : 0.35, vol: 0.12 }); }
+  if (game.ecran === 'fiche' && !game.aide && cartes.anime(dt, input.pointer, ombreVue())) sonCri(ESP[ombreVue()].corps, { vol: ESP[ombreVue()].boss ? 0.8 : 0.6 });
   if (game.absent) { game.absent.t += dt; return; }
   if (game.reveil) { game.reveil.t += dt; return; }
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;

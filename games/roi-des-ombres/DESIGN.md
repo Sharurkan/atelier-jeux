@@ -402,3 +402,10 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Siège** (`xE` dans `bataille.js`) : le chef et sa horde s'avancent pour tenir dans l'écran.
 - **Donjon** (`descente.js`) : pendant le combat, le chemin des dix salles et l'effet total des pouvoirs, mesuré par les vraies formules.
 - **Guilde** (`hall.js`, `hall-decor.js`) : une salle de banquet. Chaise éclairée : place libre. Chaise sous un drap : place à débloquer. Toucher la porte où l'on frappe montre qui attend.
+
+## Les sons (v1.4, 30/12/2026)
+- Bryan trouvait les bips horribles. Le jeu n'utilise plus `sfx` ni `tone` : 96 sons propres au jeu (145 avec les variantes), tous en ré mineur.
+- `sons.js` : `son(nom, { vol, hauteur, delai })`, réglages dans `REGLAGE`. Jamais deux fois la même variante de suite. Les petits sons baissent sous les gros. Les sons fréquents baissent en vitesse ×3.
+- Outils dans `outils/sons/` : `recettes.mjs` (un son = une recette), `fabriquer.mjs` (refait la banque, `tout` pour tout refaire), `partie.mjs` (mesure de vraies scènes, avant et après), `page.mjs` (page d'écoute `.snaps/sons-ombres/ecoute.html`).
+- Format Ogg Opus : muet sur iPhone et iPad avant iOS 18.4. Sans effet sur la tablette Android.
+- À faire : écoute par Bryan, essai sur la tablette. Pas de musique ni d'ambiance pour l'instant.

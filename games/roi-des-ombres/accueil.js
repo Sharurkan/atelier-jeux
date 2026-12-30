@@ -13,7 +13,8 @@ import { cadre, txt, vue } from './outils.js';
 import { look } from './scene.js';
 import { bouton } from './panneau.js';
 import { vignette } from './ecrans-lieux.js';
-import { params, sfx } from '@kit/index.js';
+import { params } from '@kit/index.js';
+import { son } from './sons.js';
 import { DUREE_OUVERTURE } from './recits.js';
 import { annonce, nouveautes } from './effets.js';
 import { veille } from './reglages.js';
@@ -106,7 +107,7 @@ export function commencer() {
   veille.maj();
   anim.or = S.or;
   ui.hide();
-  sfx.select();
+  son('portailSort');
   retour();
   nouveautes();
   if (!game.recit) salue();

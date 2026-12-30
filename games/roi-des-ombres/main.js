@@ -23,6 +23,7 @@ import { render } from './image.js';
 import { raccourcis } from './raccourcis.js';
 import { creeLieux, hall, salle_, journal, cartes } from './lieux.js';
 import { commencer } from './accueil.js';
+import { joues } from './sons.js';
 
 // Installé seul, sans passer par la galerie : la copie hors ligne se prépare ici aussi.
 if ('serviceWorker' in navigator && !import.meta.env.DEV) navigator.serviceWorker.register('../../sw.js').catch(() => {});
@@ -34,7 +35,7 @@ const loop = startGame({
   update,
   render,
   state: () => ({
-    mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
+    sons: joues.slice(-40), mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
     puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, bonus: S.bonus, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
     jour: S.jour && { ...S.jour, or: Math.round(S.jour.or), joue: Math.round(S.jour.joue) }, hier: S.hier, or0: S.or,
     moment: journal.moment.conseil(), vie: S.vie, reserve: S.reglages.reserve, orJuste: S.or, cote: S.cote,

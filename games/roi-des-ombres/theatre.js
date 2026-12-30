@@ -6,15 +6,15 @@ import { melange } from './decor.js';
 import { doux, borne, hasard, froid, pousse, matiere, pic, debris, mur, filet, ames, braise, langueFeu } from './attaques.js';
 
 // ---- Entrées ----
-/** Par corps : l'instant où il touche terre (secousse, nom à l'écran) et le son. */
+/** Par corps : l'instant où il touche terre (secousse, nom à l'écran, son). */
 export const ENTREES = {
-  loup: { choc: 0.44, son: [420, 80, 0.4, 190, 70] },
-  araignee: { choc: 0.6, son: [2600, 500, 0.4, 330, 90] },
-  golem: { choc: 0.14, son: [260, 50, 1, 58, 36] },
-  chevalier: { choc: 0.36, son: [1400, 160, 0.7, 130, 55] },
-  demon: { choc: 0.16, son: [900, 70, 1, 85, 40] },
-  dragon: { choc: 0.42, son: [300, 40, 0.9, 72, 30] },
-  spectre: { choc: 0.5, son: [4200, 700, 0.8, 520, 90] },
+  loup: { choc: 0.44 },
+  araignee: { choc: 0.6 },
+  golem: { choc: 0.14 },
+  chevalier: { choc: 0.36 },
+  demon: { choc: 0.16 },
+  dragon: { choc: 0.42 },
+  spectre: { choc: 0.5 },
 };
 const P = { x: 0, h: 0, rot: 0, sx: 1, sy: 1, alpha: 1, sous: 0, u: null };
 /** Où est le gardien à l'instant q. haut : sa taille à l'écran ; sous : caché sous le sol de tant de pixels. */

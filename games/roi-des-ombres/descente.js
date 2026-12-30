@@ -1,6 +1,7 @@
 // Le donjon à étapes, à l'écran : cartes de pouvoirs, portes, panneau de combat, écran d'entrée et de fin.
 import { mots, enAnglais } from './anglais.js';
-import { fx2d, juice, sfx, tone, clamp } from '@kit/index.js';
+import { fx2d, juice, clamp } from '@kit/index.js';
+import { son } from './sons.js';
 import { ESP, MONDES } from './donnees.js';
 import { DONJON, FAMILLES, RARES, POUVOIR, PORTES } from './donjon.js';
 import { SOL, melange, precharge } from './decor.js';
@@ -69,37 +70,37 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
   }
 
   const EMET = {
-    donjonCommence() { B.quitte = 0; B.relu = 0; chemin.fill(null); for (const m of R.donjon.mondes) precharge(MONDES[m].fond); annonce('Le donjon', `DIFFICULTÉ ${R.donjon.diff}  ·  ${DONJON.salles} SALLES`, PAL.secondary, 1.8); sfx.explode(); tone({ type: 'sawtooth', freq: 70, to: 40, dur: 1.2, vol: 0.2 }); juice.shake(0.6); },
-    donjonCartes() { B.t = 0; anim.mort = anim.mort && { ...anim.mort, chef: false }; tone({ type: 'sine', freq: 440, to: 660, dur: 0.3, vol: 0.13 }); },
+    donjonCommence() { B.quitte = 0; B.relu = 0; chemin.fill(null); for (const m of R.donjon.mondes) precharge(MONDES[m].fond); annonce('Le donjon', `DIFFICULTÉ ${R.donjon.diff}  ·  ${DONJON.salles} SALLES`, PAL.secondary, 1.8); son('leveAppel'); juice.shake(0.6); },
+    donjonCartes() { B.t = 0; anim.mort = anim.mort && { ...anim.mort, chef: false }; son('cartes'); },
     donjonPortes() { B.t = 0; },
-    donjonAutel() { B.t = 0; tone({ type: 'sawtooth', freq: 120, to: 80, dur: 0.7, vol: 0.14 }); },
+    donjonAutel() { B.t = 0; son('autel'); },
     donjonPouvoir({ id, famille }) {
       const p = POUVOIR[id];
       const c = FAMILLES[p.f].coul;
       if (famille) { annonce(`Pacte : ${FAMILLES[famille].nom}`, FAMILLES[famille].bonus.toUpperCase(), c, 2.6); juice.flash(c, 0.4, 0.6); juice.shake(0.6); } else annonce(p.nom, p.aide.toUpperCase(), c, 1.4);
       fx2d.burst({ x: herosX, y: SOL - 110, count: famille ? 80 : 40, colors: [c, '#ffffff'], speed: [60, famille ? 460 : 320], life: [0.4, 1.1] });
-      sfx.powerup();
+      son(famille ? 'palier' : 'talent');
     },
-    donjonRepos(v) { texte(herosX, SOL - 240, `+${court(v)} vie`, { color: '#8dffb0', size: 30, life: 1.4 }); fx2d.burst({ x: herosX, y: SOL - 90, count: 40, colors: ['#8dffb0', '#ffffff'], speed: [40, 240], gravity: -160, life: [0.6, 1.2] }); sfx.powerup(); },
-    donjonTresor(or) { texte(270, 300, `+${court(or)} or`, { color: '#ffc65c', size: 36, life: 1.5 }); fx2d.burst({ x: ex(), y: ey(), count: 70, colors: ['#ffc65c', '#fff0b8'], speed: [120, 520], gravity: 600, size: [3, 7], life: [0.6, 1.3], shape: 'circle' }); sfx.coin(); },
-    donjonBloque(s) { texte(herosX, SOL - 190, s, { color: '#ffe9a0', size: 21, life: 0.7 }); tone({ type: 'triangle', freq: 900, to: 500, dur: 0.08, vol: 0.09 }); },
+    donjonRepos(v) { texte(herosX, SOL - 240, `+${court(v)} vie`, { color: '#8dffb0', size: 30, life: 1.4 }); fx2d.burst({ x: herosX, y: SOL - 90, count: 40, colors: ['#8dffb0', '#ffffff'], speed: [40, 240], gravity: -160, life: [0.6, 1.2] }); son('soin'); },
+    donjonTresor(or) { texte(270, 300, `+${court(or)} or`, { color: '#ffc65c', size: 36, life: 1.5 }); fx2d.burst({ x: ex(), y: ey(), count: 70, colors: ['#ffc65c', '#fff0b8'], speed: [120, 520], gravity: 600, size: [3, 7], life: [0.6, 1.3], shape: 'circle' }); son('tresor'); },
+    donjonBloque(s) { texte(herosX, SOL - 190, s, { color: '#ffe9a0', size: 21, life: 0.7 }); son('pare', { vol: 0.8 }); },
     donjonFantome() { fx2d.burst({ x: ex(), y: ey(), count: 12, colors: ['#b58aff', '#ffffff'], speed: [60, 260], life: [0.25, 0.5] }); },
     donjonFini(r) {
       B.t = 0;
       anim.mort = anim.mort && { ...anim.mort, chef: false };
       annonce(r.gagne ? 'Donjon vaincu !' : 'Fin de la descente', r.gagne ? `DIFFICULTÉ ${r.diff}` : 'TU GARDES TOUT CE QUE TU AS GAGNÉ', r.gagne ? PAL.secondary : PAL.danger, 2.2);
-      if (r.gagne) { juice.flash('#ffd84d', 0.45, 0.7); sfx.powerup(); } else sfx.lose();
+      if (r.gagne) { juice.flash('#ffd84d', 0.45, 0.7); son('victoire'); } else son('defaite');
       juice.shake(0.7);
       sauver();
     },
-    donjonSort() { sfx.click(); sauver(); },
+    donjonSort() { son('clic'); sauver(); },
   };
 
   // ---------- Boutons ----------
   const pret = () => B.t > 0.35; // le doigt qui finissait de taper ne choisit pas une carte par accident
   function boutons(b, lanceTech) {
     const d = R.donjon;
-    const quitter = () => b('fuite', 150, 912, 240, 40, () => { if (B.quitte > 0) A.donjonQuitte(); else { B.quitte = 2.5; sfx.click(); } }, { genre: 'fin', texte: B.quitte > 0 ? 'Arrêter la descente ?' : 'Arrêter', taille: 17 });
+    const quitter = () => b('fuite', 150, 912, 240, 40, () => { if (B.quitte > 0) A.donjonQuitte(); else { B.quitte = 2.5; son('clic'); } }, { genre: 'fin', texte: B.quitte > 0 ? 'Arrêter la descente ?' : 'Arrêter', taille: 17 });
     if (d.phase === 'combat') { b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' }); quitter(); return; }
     if (d.phase === 'pouvoirs') { d.cartes.forEach((id, i) => b(`p${i}`, 16 + i * 171, 640, 166, 254, () => { if (pret()) A.donjonPouvoir(i); }, { genre: 'pouvoir', carte: id })); quitter(); return; }
     if (d.phase === 'autel') {
@@ -108,7 +109,7 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
       quitter();
       return;
     }
-    if (d.phase === 'portes') { const n = d.portes.length; d.portes.forEach((type, i) => b(`g${i}`, n === 1 ? 151 : 24 + i * 254, 636, 238, 262, () => { if (pret()) { sfx.select(); A.donjonPorte(i); } }, { genre: 'porte', type })); quitter(); return; }
+    if (d.phase === 'portes') { const n = d.portes.length; d.portes.forEach((type, i) => b(`g${i}`, n === 1 ? 151 : 24 + i * 254, 636, 238, 262, () => { if (pret()) { son('valide'); A.donjonPorte(i); } }, { genre: 'porte', type })); quitter(); return; }
     if (d.phase === 'fin') {
       const suivante = d.res.gagne;
       b('sortir', 24, 868, 236, 64, () => { if (pret()) A.donjonQuitte(); }, { genre: 'fin', texte: 'Revenir à l’aventure' });
@@ -118,8 +119,8 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
   function boutonsEntree(b) {
     const max = M.donjonMax();
     if (!B.diff || B.diff > max) B.diff = max;
-    if (B.diff > 1) b('moins', 40, 472, 84, 64, () => { B.diff--; sfx.click(); }, { genre: 'fin', texte: '−', taille: 34 });
-    if (B.diff < max) b('plus', 416, 472, 84, 64, () => { B.diff++; sfx.click(); }, { genre: 'fin', texte: '+', taille: 34 });
+    if (B.diff > 1) b('moins', 40, 472, 84, 64, () => { B.diff--; son('clic'); }, { genre: 'fin', texte: '−', taille: 34 });
+    if (B.diff < max) b('plus', 416, 472, 84, 64, () => { B.diff++; son('clic'); }, { genre: 'fin', texte: '+', taille: 34 });
     b('descendre', 24, 780, 492, 74, () => { A.donjon(B.diff); if (R.donjon) ouvreEcran(null); }, { genre: 'plein', texte: 'Descendre', coul: '#c9402a', taille: 28 });
   }
 

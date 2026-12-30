@@ -1,5 +1,6 @@
 // Verrou d'écran : le jeu continue seul, et les touches ne font plus rien tant qu'on ne tient pas le cadenas.
-import { sfx, input } from '@kit/index.js';
+import { input } from '@kit/index.js';
+import { son } from './sons.js';
 import { game, S, R, ctx, TUNING, W, H, PAL } from './etat.js';
 import { lanceSpectacle } from './commandes.js';
 import { ouvreEcran } from './navigation.js';
@@ -21,7 +22,7 @@ export function commandesVerrou(dt) {
   v.k = Math.max(0, v.k + ((v.prise && dessus) || input.down('action') ? dt / TUNING.verrou : -dt * 3));
   v.mot = Math.max(0, v.mot - dt);
   v.faux = Math.max(0, v.faux - dt * 2.5);
-  if (v.k >= 1) { game.verrou = null; game.spectacle = 0; sfx.powerup(); }
+  if (v.k >= 1) { game.verrou = null; game.spectacle = 0; son('deverrouille'); }
 }
 export function dessineVerrou(t) {
   const { k, mot, faux } = game.verrou;

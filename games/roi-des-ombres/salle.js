@@ -1,5 +1,6 @@
 // Le palais à l'écran : la salle qui défile, les meubles, la vie des ombres. Les règles sont dans palais.js, les images dans outils/palais.
-import { fx2d, fxRng, juice, sfx, tone, clamp, damp, input } from '@kit/index.js';
+import { fx2d, fxRng, juice, clamp, damp, input } from '@kit/index.js';
+import { son, sonCaresse } from './sons.js';
 import { ESP, ESPECES, MONDES } from './donnees.js';
 import { MEUBLES, STYLES, ETAPES, PALAIS } from './palais.js';
 import { SIEGE } from './siege.js';
@@ -68,7 +69,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     if (P.meubles.trone === undefined || TR.r <= (P.trone ?? 0)) return;
     P.trone = TR.r; TR.g = -0.35; B.cam = borne(720 - W / 2);
     annonce(TRONES[TR.r][1], `${S.eveils} ÉVEIL${S.eveils > 1 ? 'S' : ''}  ·  TON TRÔNE GRANDIT`, PAL.secondary, 2.6);
-    tone({ type: 'triangle', freq: 110, to: 440, dur: 1.2, vol: 0.18 }); sfx.powerup();
+    son('palais');
     sauver();
   }
   const borne = (x) => clamp(x, 0, L - W);
@@ -84,26 +85,25 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
       if (id === 'trone') { TR.r = P.trone = rangTrone(S.eveils); TR.g = 1; }
       const q = PLACES[id];
       for (const [x, y, w, h] of q.p) fx2d.burst({ x: x - B.cam, y: y - h * 0.4, count: 26, colors: [LUEUR[s], '#ffffff'], speed: [60, 360], size: [2, 6], life: [0.3, 0.8] });
-      sfx.powerup(); juice.shake(0.2); tone({ noise: true, freq: 300, to: 70, dur: 0.25, vol: 0.16 });
+      son('pose'); juice.shake(0.2);
       sauver();
     },
     palaisEtape({ e, fini }) {
       B.etape = e; B.fondu = 0; precharge();
       annonce(ETAPES[e], fini ? `LE PALAIS EST ACHEVÉ  ·  +${PALAIS.final} ÉCLATS` : 'LE PALAIS SE RELÈVE', PAL.secondary, 2.6);
-      juice.flash('#ffe2a0', 0.3, 0.7); juice.shake(0.8); tone({ type: 'triangle', freq: 220, to: 660, dur: 1.1, vol: 0.18 });
+      juice.flash('#ffe2a0', 0.3, 0.7); juice.shake(0.8); son('palais');
     },
     palaisCaresse({ id, don }) {
       B.reac[id] = 0;
       B.nom = id; B.nomT = 2.2;
       const [x, y] = pos(id);
-      const c = { loup: [240, 420, 0.35], gobelin: [520, 780, 0.14], araignee: [900, 1300, 0.12], spectre: [420, 300, 0.6], golem: [90, 50, 0.4], chevalier: [700, 640, 0.12], demon: [150, 90, 0.4], dragon: [130, 60, 0.6] }[ESP[id].corps];
-      tone({ type: ESP[id].corps === 'spectre' ? 'sine' : 'sawtooth', freq: c[0], to: c[1], dur: c[2], vol: 0.11 });
+      sonCaresse(ESP[id].corps);
       if (typeDe(ESP[id]) === 'seisme') juice.after(0.45, () => juice.shake(0.4));
       if (don) {
         const h = haut(id);
         fx2d.burst({ x: x - B.cam, y: y - h, count: 18, colors: don.or ? ['#ffc65c', '#fff0b8'] : ['#8ff0ff', '#ffffff'], speed: [80, 260], gravity: 500, size: [3, 6], life: [0.5, 0.9], shape: 'circle' });
         fx2d.text(clamp(x - B.cam, 70, W - 70), Math.max(150, y - h - 84), don.or ? `+${court(don.or)} or` : '+1 essence', { color: don.or ? '#ffc65c' : '#8ff0ff', size: 25, life: 1.4, rise: 44 });
-        sfx.coin();
+        son('piece', { vol: 1.3, delai: 0.15 });
         sauver();
       }
     },
@@ -365,12 +365,12 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     b('gauche', 6, 340, 44, 74, () => pas(-1), { genre: 'contour', texte: '‹', taille: 30 });
     b('droite', W - 50, 340, 44, 74, () => pas(1), { genre: 'contour', texte: '›', taille: 30 });
     if (!B.decore) {
-      b('decore', 24, 858, 252, 68, () => { B.decore = true; choisit(MEUBLES.find((m) => P.meubles[m.id] === undefined)?.id ?? B.choisi); sfx.click(); }, { genre: 'plein', texte: 'Décorer', taille: 25 });
+      b('decore', 24, 858, 252, 68, () => { B.decore = true; choisit(MEUBLES.find((m) => P.meubles[m.id] === undefined)?.id ?? B.choisi); son('clic'); }, { genre: 'plein', texte: 'Décorer', taille: 25 });
       b('fermer', 288, 858, 156, 68, ferme, { genre: 'fin', texte: 'Fermer' });
       return;
     }
     for (let s = 0; s < 3; s++) b(`style${s}`, 16 + s * 171, BAS + 40, 166, 76, () => A.pose(B.choisi, s), { genre: 'style', s });
-    b('fini', 150, 896, 240, 50, () => { B.decore = false; sfx.click(); }, { genre: 'plein', texte: 'Terminé', taille: 20 });
+    b('fini', 150, 896, 240, 50, () => { B.decore = false; son('clic'); }, { genre: 'plein', texte: 'Terminé', taille: 20 });
   }
   function exploits() { // sous les cartes : comment obtenir le Cristal
     if (!B.decore) return;
@@ -379,7 +379,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
   }
   function choisit(id) { B.choisi = id; for (let s = 0; s < 3; s++) img(`${id}-${s}`); va(PLACES[id].m[0]); }
   const TOUR = MEUBLES.map((m) => m.id).sort((a, b) => PLACES[a].m[0] - PLACES[b].m[0]);
-  function pas(d) { sfx.click(); if (B.decore) choisit(TOUR[(TOUR.indexOf(B.choisi) + d + TOUR.length) % TOUR.length]); else va((B.but ?? B.cam) + W / 2 + d * 300); }
+  function pas(d) { son('clic'); if (B.decore) choisit(TOUR[(TOUR.indexOf(B.choisi) + d + TOUR.length) % TOUR.length]); else va((B.but ?? B.cam) + W / 2 + d * 300); }
 
   // ---------- Gestes ----------
   function debut(p) { if (p.y < BAS) { B.x0 = p.x; B.cam0 = B.cam; B.bouge = false; B.but = null; B.elan = 0; B.avant = p.x; } }
@@ -396,7 +396,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     if (B.decore) {
       let m = null; let d0 = 62;
       for (const q of MEUBLES) { const [a, b] = PLACES[q.id].m; const d = Math.hypot(a - B.cam - x, b - y); if (d < d0) { d0 = d; m = q.id; } }
-      if (m) { choisit(m); sfx.click(); }
+      if (m) { choisit(m); son('clic'); }
       return;
     }
     for (let i = presentes.length - 1; i >= 0; i--) { // la plus proche de nous d'abord
