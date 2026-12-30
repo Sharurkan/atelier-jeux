@@ -92,6 +92,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     quetes?.note(k, d);
     dehors(k, d);
     if (k === 'portail') guilde?.visite();
+    if (k === 'eveil') guilde?.eveil();
   };
   // Anciennes parties : les étoiles deviennent des niveaux.
   for (const o of Object.values(S.ombres)) if (!o.niv) { o.niv = 1 + 3 * ((o.et ?? 1) - 1); o.xp = 0; delete o.et; }

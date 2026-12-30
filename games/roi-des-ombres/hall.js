@@ -58,7 +58,7 @@ export function creerHall({ ctx, S, M, A, o }) {
     const p = B.sel === null && G.libre() ? S.guilde.porte : null;
     if (p) p.forEach((id, i) => { const c = G.prix(id); b(`r${i}`, p.length > 1 ? 36 + i * 238 : 150, 792, p.length > 1 ? 230 : 240, 50, () => A.recrute(i), { genre: 'plein', texte: `Recruter · ${court(c)}`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 20 }); });
     if (p && B.sel) b('porte', 398, 400, 132, 146, () => { B.sel = null; sfx.click(); }, { genre: 'porte' }); // la porte où l'on frappe
-    if (B.sel && G.pretExamen(B.sel)) { const c = G.prixExamen(B.sel); b('examen', 40, 786, 460, 56, () => A.examen(B.sel), { genre: 'plein', texte: `Passer le rang ${RANGS_G[membres()[B.sel].r + 1]} · ${court(c)} or`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 23 }); }
+    if (B.sel && G.pretExamen(B.sel)) { const c = G.prix(B.sel); b('examen', 40, 786, 460, 56, () => A.examen(B.sel), { genre: 'plein', texte: `Passer le rang ${RANGS_G[membres()[B.sel].r + 1]} · ${court(c)} or`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 23 }); }
   }
   function portrait(id, x, y, w, coul, gris) {
     const i = image(id);

@@ -76,6 +76,7 @@ export async function raccourcis() {
     for (const q of (params.get('membres') ?? '').split(',').filter(Boolean)) { const [id, r] = q.split(':'); S.guilde.membres[id] = { r: +r || 0, t: 120 }; }
     S.guilde.porte = params.get('porte')?.split(',') ?? null;
     if (params.get('pret')) S.guilde.membres[params.get('pret')].t = 99999;
+    M.guilde.fixe();
     ouvreEcran('guilde');
   }
   if (m === 'donjon') { S.meilleur = Math.max(S.meilleur, 12, S.portail); S.donjon.max = params.num('difficulte', 1) - 1; ouvreEcran('donjon'); }
