@@ -8,7 +8,7 @@ import { ARME, court, titre, TUNING as REGLES, FORMES } from './logique.js';
 import { TENUES, ESP, COUL_RANG, PALIERS_EVEIL } from './donnees.js';
 import { SOL } from './decor.js';
 import { dessineMonstre } from './monstres.js';
-import { tranches, anim, S, game, M, R, ctx, W, solX, ex, sauver, PAL, ey, chiffreCoup, coulArme, TUNING, arret, texte } from './etat.js';
+import { tranches, anim, S, game, M, R, ctx, W, solX, ex, sauver, PAL, ey, chiffreCoup, coulArme, TUNING, arret, texte, chiffres } from './etat.js';
 import { BLEU } from './reglages.js';
 import { ouvreEcran, propose, couvre } from './navigation.js';
 import { revenu } from './suivi.js';
