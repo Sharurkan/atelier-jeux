@@ -22,7 +22,8 @@ mkdirSync(outDir, { recursive: true });
 const server = await createServer({ logLevel: 'error', server: { port: 5198, strictPort: false, hmr: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// GPU=1 : vraie carte graphique (bien moins de processeur que le rendu logiciel)
+const browser = await chromium.launch({ args: process.env.GPU ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 // Code exécuté dans la page : une stratégie par mission, appelée à chaque pas.
 function robotInPage() {

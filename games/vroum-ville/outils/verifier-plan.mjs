@@ -9,7 +9,8 @@ const outDir = '.snaps/vroum-ville-plan';
 mkdirSync(outDir, { recursive: true });
 const server = await createServer({ logLevel: 'error', server: { port: 5197, strictPort: false, hmr: false } });
 await server.listen();
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// GPU=1 : vraie carte graphique (bien moins de processeur que le rendu logiciel)
+const browser = await chromium.launch({ args: process.env.GPU ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 1200 } });
 const logs = [];
 page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
