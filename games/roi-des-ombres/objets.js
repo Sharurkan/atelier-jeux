@@ -23,11 +23,11 @@ export function marchand(c, t) {
   halo(c, -l * 0.18, y + h * 0.7, 74, '#4fd8ff', f);
   halo(c, -l * 0.135, y + h * 0.305, 26, '#8ff0ff', 0.5 + 0.2 * Math.sin(t * 2.6));
 }
-/** La Mimique, pieds en (0,0). i : 0 fermée (le coffre abandonné) … 5 gueule grande ouverte. */
+/** La Mimique, pieds en (0,0). i : 0 fermée (le coffre abandonné) … 5 gueule grande ouverte. 6 à 8 : le vrai coffre s'ouvre, plein d'or. */
 export function mimique(c, i) {
   const img = imgs.mimique;
   if (!img) return;
-  const l = img.width / 3, h = img.height / 2; // planche de 3 × 2
+  const l = img.width / 3, h = img.height / 3; // planche de 3 × 3
   c.drawImage(img, (i % 3) * l, (i / 3 | 0) * h, l, h, -84, -144, 168, 156);
 }
 

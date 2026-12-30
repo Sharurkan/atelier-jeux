@@ -1,12 +1,13 @@
 #version 300 es
 precision highp float;precision highp int;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;
-uniform vec2 R;uniform vec4 vue;uniform float pose,jaw,langue;
+uniform vec2 R;uniform vec4 vue;uniform float pose,jaw,langue,tresor;
 #define sat(x) clamp(x,0.,1.)
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float hs(float n){return fract(sin(n*91.7+3.1)*4375.5);}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float bte(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+float ell(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0*(k0-1.)/k1;}
 float cap(vec3 p,vec3 a,vec3 b,float r,float s){vec3 d=b-a;float h=sat(dot(p-a,d)/dot(d,d));return length(p-a-d*h)-mix(r,s,h);}
 vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
 const vec3 L=vec3(118,46,72);
@@ -44,7 +45,16 @@ vec2 map(vec3 w){vec3 p=repere(w);vec2 r=vec2(1e3,0.);bool ouv=jaw>.02;
  vec3 v=vec3(abs(p.x)-70.,abs(p.y-3.)-22.,p.z-76.);r=U(r,vec2(length(v)-4.4,89.));
  // griffes de fer qui servent de pieds
  for(int i=0;i<3;i++){float k=float(i)-1.;vec3 g=vec3(abs(p.x)-104.-k*13.,p.y-44.,p.z-70.);g.xz=rot(-k*.35)*g.xz;r=U(r,vec2(min(cap(g,vec3(0,-6,0),vec3(0,-1,17),9.,7.5),cap(g,vec3(0,-1,17),vec3(0,9,33),7.,1.))*.9,69.));}
- if(ouv){
+ if(tresor>.5){
+  // le vrai coffre : un tas de pièces qui déborde, deux gemmes, une coupe
+  float ha=26.+24.*smoothstep(.4,.9,jaw);float d=ell(p-vec3(0,-34,0),vec3(103,ha,58));r=U(r,vec2(max(d,bte(p-vec3(0,-40,0),vec3(103,80,57),2.)),191.));
+  float e=1e3;for(int i=0;i<26;i++){float k=float(i),x=-94.+188.*hs(k+1.),z=-40.+88.*hs(k+31.);vec3 g=p-vec3(x,-34.-(ha-2.)*sqrt(max(0.,1.-x*x/11000.-z*z/3400.)),z);g.yz=rot(1.1*(hs(k+61.)-.5)*2.)*g.yz;g.xy=rot(1.1*(hs(k+91.)-.5)*2.)*g.xy;e=min(e,max(length(g.xz)-13.5,abs(g.y)-2.4));}
+  // celles qui sont tombées devant
+  for(int i=0;i<7;i++){float k=float(i);vec3 g=p-vec3(-84.+27.*k,-41.+(i%2==0?0.:86.),i%2==0?72.:98.+10.*hs(k+7.));g.yz=rot(i%2==0?.5:-.12)*g.yz;g.xy=rot((hs(k+3.)-.5)*.7)*g.xy;e=min(e,max(length(g.xz)-13.,abs(g.y)-2.4));}
+  r=U(r,vec2(e*.8,189.));
+  for(int i=0;i<3;i++){vec3 g=p-vec3(i==0?-52.:i==1?30.:74.,-40.-ha*(i==1?1.:.84),i==1?30.:22.);g.xz=rot(.6*float(i)+.3)*g.xz;g.y*=.9;vec3 a=abs(g);r=U(r,vec2((max(a.x*.8+a.z*.6,a.z)+a.y*.8-12.)*.7,231.));}
+ }
+ if(ouv&&tresor<.5){
   // gencives, crocs
   float ge=max(bte(p-vec3(0,-47,0),vec3(113,6,67),5.),-bte(p-vec3(0,-47,0),vec3(97,30,51),3.));
   ge=min(ge,max(bte(q-vec3(0,1,0),vec3(113,6,67),5.),-bte(q-vec3(0,1,0),vec3(97,30,51),3.)));r=U(r,vec2(ge,161.));
@@ -69,8 +79,10 @@ void main(){vec2 q=vec2(vue.x+gl_FragCoord.x/R.x*vue.z,vue.y+(1.-gl_FragCoord.y/
  bool ouv=jaw>.02;vec3 c=enCouv(p);
  if(pt==1.){m=1.;float y=mod(p.y+46.,23.);if(abs(y-11.)<.9)li=1.;float g=sin(p.x*.06+floor((p.y+46.)/23.)*2.)*2.;if(abs(y-17.-g)<.5&&sin(p.x*.05)>.1)li=1.;if(abs(y-5.+g)<.4&&sin(p.x*.043+2.)>.4)li=1.;if(ouv&&bte(p-vec3(0,-16,0),vec3(105,51,59),3.)<1.)m=14.;}
  if(pt==2.){m=2.;float a=atan(-c.y,c.z);if(abs(fract(a*2.2)-.5)<.022)li=1.;if(abs(fract(a*2.2+.02*sin(c.x*.07))-.8)<.012&&sin(c.x*.05+1.)>.2)li=1.;if(ouv&&tonneau(c-vec3(0,1.,0),60.,106.)<0.)m=14.;}
- if(pt==3.)m=8.;if(pt==4.)m=9.;if(pt==6.)m=12.;if(pt==7.)m=7.;if(pt==8.){m=10.;key*=.6;}if(pt==9.)m=3.;if(pt==10.)m=10.;
+ if(pt==3.)m=8.;if(pt==4.)m=9.;if(pt==6.)m=12.;if(pt==7.)m=7.;if(pt==8.){m=10.;key*=.6;}if(pt==9.)m=tresor>.5?9.:3.;if(pt==10.)m=10.;if(pt==11.&&tresor>.5)m=11.;
+ if(m==9.&&pt==9.&&h.y>190.){vec2 g=fract(p.xz/15.+vec2(.5*mod(floor(p.z/15.),2.),0.))-.5;if(abs(length(g)-.43)<.045)li=1.;}
  if(pt==3.||pt==4.){if(ouv&&(tonneau(c-vec3(0,1.,0),60.,106.)<0.))m=14.;}
  o2=vec4(li,sp,m==9.?.5-.5*n.y:.5,0.);
- if(pt==11.){m=4.;vec3 y=vec3(abs(c.x)-39.,c.y+36.,c.z-65.);y.yz=rot(.5)*y.yz;y.xy=rot(-.42)*y.xy;o2=vec4(0,y.x/20.,y.y/9.,2.);}
+ if(m==11.){A=1.;key=max(key,0.)*.55+.02;sh=1.;}
+ if(pt==11.&&tresor<.5){m=4.;vec3 y=vec3(abs(c.x)-39.,c.y+36.,c.z-65.);y.yz=rot(.5)*y.yz;y.xy=rot(-.42)*y.xy;o2=vec4(0,y.x/20.,y.y/9.,2.);}
  o0=vec4(n,-w.z/75.);o1=vec4(m,max(key,0.)*sh,A,1.);}

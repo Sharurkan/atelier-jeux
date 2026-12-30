@@ -186,8 +186,34 @@ function dessinePiege() {
   }
   if (g.k === 'duel') { const mx = (ex() + TUNING.herosX) / 2; halo(ctx, mx, SOL, 330, '#ff3f5f', 0.5, 70); rond(ctx, mx, SOL + 10, 270, 30); ctx.lineWidth = 4; ctx.strokeStyle = '#ff5a6e'; ctx.stroke(); }
 }
+// Les pièces qui jaillissent du coffre : elles montent, tournent sur elles-mêmes et rebondissent au sol. Tout vient de t.
+function jaillit(c, t) {
+  c.lineWidth = 2.4; c.strokeStyle = '#3a1c10';
+  for (let i = 0; i < 38; i++) {
+    const u = t - 0.08 - (i % 19) * 0.022; if (u < 0) continue;
+    const h = 0.5 + 0.5 * Math.sin(i * 12.9); const vx = Math.sin(i * 4.7) * (90 + 130 * h); const v0 = 420 + 260 * (0.5 + 0.5 * Math.sin(i * 7.3)); const sol = 4 + (i % 5) * 5;
+    let y = -96 - v0 * u + 900 * u * u; let tombe = 0; // 900 : la moitié de la pesanteur
+    if (y > sol) { const t1 = (v0 + Math.sqrt(v0 * v0 + 3600 * (96 + sol))) / 1800; tombe = u - t1; y = Math.min(sol, sol - 190 * tombe + 900 * tombe * tombe); }
+    const x = vx * (u - Math.max(0, tombe - 0.21)); const pose = tombe > 0.21; const r = 8 + 3 * h;
+    const plat = pose ? 0.35 : 0.25 + 0.75 * Math.abs(Math.sin(u * (9 + i % 5) + i));
+    c.beginPath(); c.ellipse(x, y, r, r * plat, pose ? 0 : Math.sin(i + u * 5) * 0.6, 0, TAU); c.fillStyle = i % 3 ? '#ffc23a' : '#ffe48a'; c.fill(); c.stroke();
+    if (plat > 0.6) { c.beginPath(); c.ellipse(x, y, r * 0.5, r * 0.5 * plat, 0, 0, TAU); c.fillStyle = '#fff3bd'; c.fill(); }
+  }
+}
 // Ce qui attend le héros pendant une rencontre.
 function dessineRencontre() {
+  const o = anim.tresor; // le coffre ouvert reste sur place, le héros le dépasse
+  if (o) {
+    const x = o.x - anim.defile / cam(); const a = Math.min(1, (TUNING.tresor - o.t) / 0.35); const s = 1 + 0.12 * Math.max(0, 1 - o.t / 0.22);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ombreSol(ctx, x, PIED, 86, a, 0);
+    halo(ctx, x, PIED - 90, 190, '#ffc65c', a * Math.min(1, o.t * 6));
+    ctx.translate(x, PIED); ctx.scale(2 - s, s);
+    dessineMonstre(ctx, ESP.mimique, { t: anim.t, ferme: o.t < 0.07 ? 6 : o.t < 0.14 ? 7 : 8, echelle: echelle({ id: 'mimique', special: 'mimique' }) });
+    jaillit(ctx, o.t);
+    ctx.restore();
+  }
   const q = R.rencontre;
   if (!q) return;
   ctx.save();

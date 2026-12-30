@@ -16,7 +16,7 @@ function oeil(c, x, y, l, coul, h = l * 0.5) {
 
 const CORPS = {
   coffre(c, t, p, o, a, ferme) { // la Mimique : fermée, c'est le coffre abandonné ; elle ouvre grand, claque, puis se remet à mâcher
-    if (ferme) { mimique(c, 0); return; }
+    if (ferme) { mimique(c, ferme === true ? 0 : ferme); return; } // ou 6 à 8 : le vrai coffre
     const m = Math.sin(t * 5);
     c.translate(-a * 26, -Math.abs(m) * 4 * (a ? 0 : 1));
     c.scale(1 - m * 0.012, 1 + m * 0.02);

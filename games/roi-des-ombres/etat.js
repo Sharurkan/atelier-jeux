@@ -20,7 +20,7 @@ export const TUNING = {
   herosX: 278, herosEchelle: 1.2, ennemiX: 520,
   // Mises en scène. Règle : ne pas allonger les étages.
   entree: 1.5, entreeCourte: 0.5, dejaVue: 1.7, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu. dejaVue : vitesse d'une scène déjà vue
-  grave: 0.95, // le sceau d'or se trace, sans allonger la scène
+  grave: 0.95, tresor: 1.5, // le sceau d'or se trace, sans allonger la scène
   leveToi: 2.4, // une seule fois par nouvelle ombre, et un toucher la passe
   verrou: 1.2, verrouMot: 4, // secondes à tenir le cadenas, et durée de la consigne
   plante: 6, // secondes sans toucher (accueil, écran du héros) avant qu'il plante son arme
@@ -67,7 +67,7 @@ export const anim = {
   repos: 0, plante: 0, ailes: 0, // arme plantée quand personne ne touche l'écran ; ailes du roi quand la Technique est prête
   t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, introD: 1, scene: null, passe: null, apres: 0, vu: 0, recul: 0,
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
-  objectif: 0, objectifDe: -1, or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, rideau: 0, nomTech: 0, rang: 0, rangDe: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,
+  objectif: 0, objectifDe: -1, or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, tresor: null, cine: 0, repli: 0, rideau: 0, nomTech: 0, rang: 0, rangDe: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,
 };
 export const game = { mode: 'title', page: 0, feuille: 0, garde: false, source: null, autre: null, albumAvant: false, butins: [], parole: null, spectacle: 0, pose: 0, recit: null, aide: null, tiroir: false, album: false, onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', voie: 0, reveil: null, ecran: null, plan: LIEUX.map(() => ({ h: 1, ids: [null, null, null] })), butin: null, compteur: store.get('compteurTout') ?? false };
 export const arret = (t) => { if (M.vitesse() === 1) juice.hitstop(t); }; // en vitesse rapide, pas de pause à l'impact

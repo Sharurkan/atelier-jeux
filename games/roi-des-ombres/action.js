@@ -255,6 +255,7 @@ function avanceCombat(dt) {
   anim.or = damp(anim.or, S.or, 10, dt);
   if (R.ennemi) anim.vieE = damp(anim.vieE, Math.max(0, R.ennemi.vie / R.ennemi.max), 7, dt);
   majMort(dt);
+  if (anim.tresor && (anim.tresor.t += dt) > TUNING.tresor) anim.tresor = null;
   if (anim.leve) { anim.leve.t += dt; if (anim.leve.t > 1.5) anim.leve = null; }
 }
 

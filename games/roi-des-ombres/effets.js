@@ -327,6 +327,13 @@ export const EMET = {
   surprise({ type, or, essence }) {
     const t = { mimique: ['Mimique vaincue', `+${court(or ?? 0)} OR ET UNE ÉTOILE`], coffre: ['Trésor !', `+${court(or ?? 0)} OR`], rival: ['Rival battu', '+1 ÉCLAT ET UNE ÉTOILE'], rouge: ['Portail rouge conquis', `ARME EN PLUS, +${essence} ESSENCE`] }[type];
     annonce(t[0], t[1], PAL.secondary, 2);
+    if (type === 'coffre') { // il s'ouvre et déborde pendant que le héros repart : rien n'est rallongé
+      anim.tresor = { t: 0, x: solX(ex()) };
+      tone({ noise: true, freq: 500, to: 160, dur: 0.16, vol: 0.16 });
+      for (let i = 0; i < 3; i++) juice.after(0.12 + i * 0.14, () => sfx.coin());
+      juice.after(0.12, () => sfx.powerup());
+      return;
+    }
     fx2d.burst({ x: ex(), y: ey(), count: 70, colors: ['#ffc65c', '#fff0b8', '#ffffff'], speed: [120, 520], gravity: 600, size: [3, 7], life: [0.6, 1.3], shape: 'circle' });
     sfx.powerup();
   },
