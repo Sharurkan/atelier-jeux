@@ -13,11 +13,12 @@ export async function loadRealModels() {
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true;
-        // sans carte d'environnement, le métal pur paraît noir : on l'adoucit
+        o.receiveShadow = true;
+        // le ciel se reflète dessus : on garde le vrai métal, sans aller jusqu'au miroir
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if ('metalness' in m) {
-            m.metalness = Math.min(m.metalness, 0.35);
-            m.roughness = Math.max(m.roughness, 0.35);
+            m.metalness = Math.min(m.metalness, 0.85);
+            m.roughness = Math.max(m.roughness, 0.14);
           }
         }
       });
@@ -427,6 +428,8 @@ export function createModels(C, flat = true, real = {}) {
   function realBuild(id) {
     const v = make();
     const m = real[id].clone(true);
+    const turned = id === 'police'; // modèle préparé à l'envers : on le retourne (ses roues avant, soudées ensemble, ne braquent pas)
+    if (turned) m.rotation.y = Math.PI;
     v.body.add(m);
     v.root.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
@@ -444,7 +447,7 @@ export function createModels(C, flat = true, real = {}) {
     m.traverse((o) => { if (/^wheel_[FR]/.test(o.name)) named.push(o); });
     for (const w of named) {
       const r = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()).y / 2;
-      if (w.name[6] === 'F' && id !== 'train' && id !== 'wagon') {
+      if (w.name[6] === 'F' && !turned && id !== 'train' && id !== 'wagon') {
         const steer = new THREE.Group();
         steer.position.copy(w.position);
         w.parent.add(steer);
@@ -452,11 +455,11 @@ export function createModels(C, flat = true, real = {}) {
         w.position.set(0, 0, 0);
         v.steer.push(steer);
       }
-      v.wheels.push({ obj: w, r: Math.max(0.1, r) });
+      v.wheels.push({ obj: w, r: Math.max(0.1, r) * (turned ? -1 : 1) });
     }
     if (id === 'police') {
-      const y = top(-0.2) + 0.1;
-      v.lights.push(lamp(v, C.red, -0.3, y, -0.2, 0.13), lamp(v, C.blue, 0.3, y, -0.2, 0.13));
+      const y = top(0.2) + 0.1;
+      v.lights.push(lamp(v, C.red, -0.3, y, 0.2, 0.13), lamp(v, C.blue, 0.3, y, 0.2, 0.13));
     } else if (id === 'pompier') {
       const z = L / 2 - 1.1;
       const y = top(z) + 0.12;

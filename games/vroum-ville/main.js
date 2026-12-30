@@ -1,13 +1,16 @@
 // Vroum Ville : une petite ville, plein de véhicules, un métier par véhicule.
 import {
   startGame, createUI, createTouchControls, input, juice, sfx, tone, rng, fxRng, createRng, params, pickLook,
-  applyPalette, store, damp, clamp, isTouch,
+  applyPalette, store, damp, clamp, isTouch, createQuality, QUALITY_PROFILES,
 } from '@kit/index.js';
-import { THREE, createThree, createParticles3D } from '@kit/three.js';
+import { THREE, createThree, createParticles3D, createFinish } from '@kit/three.js';
 import '@kit/ui.css';
 import './style.css';
 import meta from './game.json';
 import { buildTown } from './town.js';
+import { chargerMatieres } from './matieres.js';
+import { chargerArbres } from './arbres.js';
+import { creerCiel, reflets, SOLEIL } from './ciel.js';
 import { VEHICLES, VEHICLE, createModels, loadRealModels } from './vehicles.js';
 import { createMissions } from './missions.js';
 import { createMinimap } from './minimap.js';
@@ -16,7 +19,16 @@ import { createSpeedo } from './speedo.js';
 // ---------- Réglages ----------
 const TUNING = {
   gravity: 24,
-  rolling: 3, // freinage naturel (m/s²)
+  releaseStop: 0.7, // pédale lâchée à fond de vitesse : arrêt complet en 0,7 s (tous les véhicules)
+  trainStop: 0.8, // pareil pour le train
+  trainBack: 7, // gare dépassée, pédale lâchée : le train recule tout seul (m/s)
+  trainBackMax: 60, // au-delà de cette distance (m), on refait le tour
+  stuckTime: 0.7, // pédale enfoncée sans avancer : au bout de ce temps, on recule tout seul
+  stuckDist: 0.8, // « sans avancer » = moins que ça (m)
+  backMin: 0.45, // durée du recul automatique (s) : jusqu'à être le long du mur
+  backMax: 1.6,
+  wallAlign: 4, // mur touché de biais : le nez se remet le long du mur (rad/s)
+  backSpeed: 5, // vitesse du recul automatique (m/s)
   brakeMul: 2.2,
   reverseMul: 0.35,
   stepMax: 0.7, // marche plus haute = mur (dos des tremplins)
@@ -26,6 +38,7 @@ const TUNING = {
   camLag: 4,
   fovBase: 60,
   fovSpeed: 14,
+  timeMul: 1.6, // temps donné par les missions x 1,6 : les joueurs sont petits et s'arrêtent souvent
   between: 2.2, // pause entre deux missions (s)
   sprayRate: 3, // particules d'eau par pas
 };
@@ -44,10 +57,10 @@ const BASE = {
   leaves: ['#3f8f3f', '#4fa64a', '#2f7a3a'],
 };
 const LOOKS = {
-  // Jouet : couleurs franches, ciel bleu, facettes nettes
-  jouet: {
+  // Ville réaliste : plein été, soleil franc, vraies matières (bitume, brique, herbe)
+  reel: {
     palette: { bg: '#23314f', fg: '#ffffff', primary: '#ff5a4e', secondary: '#ffc93c', accent: '#4fc3f7', danger: '#ff4d4d', muted: '#3b4a6b' },
-    sky: '#9fd8f5', fog: [90, 260], flat: true, sun: '#fff3dc', sunI: 2.6, hemiSky: '#ffffff', hemiGround: '#6b5a48', hemiI: 1.4,
+    sky: '#b4c9dc', fog: [140, 560], flat: true, sun: '#fff0d6', sunI: 3.3, hemiSky: '#cfe0f5', hemiGround: '#6f6a55', hemiI: 0.7, env: 0.72,
     c: BASE,
   },
 };
@@ -56,7 +69,17 @@ const PAL = applyPalette(LOOK.palette);
 const C = LOOK.c;
 
 // ---------- Mise en place ----------
-const three = createThree({ background: LOOK.sky, fog: LOOK.fog, far: 500, fov: TUNING.fovBase });
+// Captures automatiques sans carte graphique (npm run snap) : version tablette, sinon chaque image prend des secondes
+const logiciel = params.test && (() => {
+  const gl = document.createElement('canvas').getContext('webgl2'), e = gl?.getExtension('WEBGL_debug_renderer_info');
+  const nom = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|software/i.test(nom);
+})();
+const quality = createQuality({ profiles: logiciel ? { haute: { ...QUALITY_PROFILES.tablette, label: 'Haute' } } : {} });
+const low = quality.finish === 'direct'; // tablette : matières plus petites, pas de relief
+const three = createThree({ background: LOOK.sky, fog: LOOK.fog, near: 0.3, far: 900, fov: TUNING.fovBase, quality });
+createFinish(three, { look: 'naturel', contrast: 1.04, saturation: 1.1, warmth: 0.12 });
 const { scene, camera, sun } = three;
 sun.color.set(LOOK.sun);
 sun.intensity = LOOK.sunI;
@@ -65,17 +88,33 @@ three.hemi.groundColor.set(LOOK.hemiGround);
 three.hemi.intensity = LOOK.hemiI;
 sun.shadow.camera.left = sun.shadow.camera.bottom = -45;
 sun.shadow.camera.right = sun.shadow.camera.top = 45;
-sun.shadow.camera.far = 160;
+sun.shadow.camera.far = 200;
 sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.05;
+scene.environment = reflets(three.renderer); // le ciel se reflète dans les carrosseries et les vitres
+scene.environmentIntensity = LOOK.env;
+const ciel = creerCiel(scene, { low });
+// Soleil qui suit le joueur, calé sur les points de la carte d'ombre : les ombres ne tremblent pas en roulant
+const solD = new THREE.Vector3(0, 1, 0).cross(SOLEIL).normalize(), solH = SOLEIL.clone().cross(solD);
+const pasOmbre = 90 / sun.shadow.mapSize.x;
+function suivreSoleil(p) {
+  const u = Math.round(p.dot(solD) / pasOmbre) * pasOmbre, v = Math.round(p.dot(solH) / pasOmbre) * pasOmbre;
+  sun.target.position.copy(solD).multiplyScalar(u).addScaledVector(solH, v).addScaledVector(SOLEIL, p.dot(SOLEIL));
+  sun.position.copy(sun.target.position).addScaledVector(SOLEIL, 100);
+}
 const ui = createUI();
 const particles = createParticles3D(scene, { max: 2500, size: 0.35 });
-const town = buildTown(scene, LOOK, createRng(7)); // même ville à chaque partie
-const realModels = await loadRealModels(); // ~12 Mo de modèles réalistes
+const [realModels, mat, arbres] = await Promise.all([loadRealModels(), chargerMatieres({ low }), chargerArbres()]); // ~12 Mo de modèles, ~3 Mo de matières
+const town = buildTown(scene, LOOK, createRng(7), { mat, arbres, low, aniso: quality.anisotropy }); // même ville à chaque partie
 document.getElementById('vv-load')?.remove();
 const models = createModels(C, LOOK.flat, realModels);
 const minimap = createMinimap({ town, C });
 const speedo = createSpeedo({ C });
-createTouchControls({ left: ['left', 'right'], right: ['down', 'up', 'action'], labels: { up: '▲', down: '▼', action: 'A' } });
+// Une seule pédale : on appuie, ça avance ; on lâche, ça freine. Le clavier garde ↓ en plus.
+const touchEl = createTouchControls({ left: ['left', 'right'], right: ['up', 'action'], labels: { up: '', action: 'A' } });
+touchEl.classList.add('vv-touch');
+touchEl.addEventListener('contextmenu', (e) => e.preventDefault()); // appui long sur Android
+touchEl.querySelector('.touch-right .touch-btn').setAttribute('aria-label', 'Accélérer');
 
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
@@ -83,21 +122,22 @@ const railOut = { x: 0, z: 0, dx: 0, dz: 1 };
 
 // Point de départ de chaque véhicule (devant son bâtiment)
 const HOMES = {
-  pompier: { x: -30, z: -22, a: Math.PI / 2 },
-  police: { x: 50, z: -18, a: -Math.PI / 2 },
-  poubelle: { x: 30, z: 62, a: -Math.PI / 2 },
-  camion: { x: 34, z: 50, a: 0 },
-  tracteur: { x: -66, z: -112, a: Math.PI / 2 },
-  cross: { x: 106, z: -20, a: 0 },
-  f1: { x: -30, z: 62, a: Math.PI / 2 },
-  sportive: { x: -30, z: 62, a: Math.PI / 2 },
-  supercar: { x: -30, z: 62, a: Math.PI / 2 },
-  moto: { x: -30, z: 62, a: Math.PI / 2 },
+  pompier: { x: -38, z: -26, a: Math.PI / 2 },
+  police: { x: 58, z: -21, a: -Math.PI / 2 },
+  poubelle: { x: 36, z: 75, a: -Math.PI / 2 },
+  camion: { x: 42, z: 58, a: 0 },
+  tracteur: { x: -76, z: -135, a: Math.PI / 2 },
+  cross: { x: 129, z: -18, a: 0 },
+  f1: { x: -36, z: 73, a: Math.PI / 2 },
+  sportive: { x: -36, z: 73, a: Math.PI / 2 },
+  supercar: { x: -36, z: 73, a: Math.PI / 2 },
+  moto: { x: -36, z: 73, a: Math.PI / 2 },
 };
 
 const player = {
   veh: VEHICLES[0], id: '', model: null,
   x: 0, z: 0, a: 0, y: 0, vy: 0, air: false, speed: 0, steer: 0, s: 0, lean: 0, squash: 1,
+  stuckT: 0, stuckX: 0, stuckZ: 0, backT: 0, backSide: 1, backAt: -99, wallX: 0, wallZ: 0, wallAt: -99, // recul automatique contre un mur
 };
 const modelCache = {};
 const wagons = [models.build('wagon', C.yellow), models.build('wagon', C.green)];
@@ -121,6 +161,7 @@ const game = {
   spraying: false,
   bumps: 0,
   jumps: 0,
+  backs: 0,
   starPop: 0,
   wasGas: false,
 };
@@ -130,6 +171,11 @@ const creditsEl = document.createElement('div');
 creditsEl.className = 'vv-credits';
 creditsEl.textContent = 'Véhicules 3D (CC-BY 4.0, Sketchfab) : Phobos, Daniel Zhabotinsky, iedalton, le0tard, silentsheri, Mona x Supercars, Arion Digital, e-restrepo1114, Yudha Mfr, yanix, Nikcore';
 document.body.appendChild(creditsEl);
+
+const versionEl = document.createElement('div'); // discret : permet de voir si la nouvelle version est bien chargée
+versionEl.className = 'vv-version';
+versionEl.textContent = `v${meta.version}`;
+document.body.appendChild(versionEl);
 
 // ---------- Messages ----------
 const toastEl = document.createElement('div');
@@ -177,7 +223,7 @@ function level() {
 function startMission() {
   // plusieurs types de mission par véhicule (missions.js) ; ?mission=xxx force un type (tests)
   game.mission = missions.pick(player.id, level(), params.get('mission'));
-  game.mMax = game.mTime = Math.max(15, game.mission.start(level()));
+  game.mMax = game.mTime = Math.max(15, game.mission.start(level())) * TUNING.timeMul;
   game.between = 0;
   pop(game.mission.title);
   tone({ type: 'triangle', freq: 523, dur: 0.1, vol: 0.14 });
@@ -232,6 +278,8 @@ function useVehicle(id) {
   player.model.root.visible = true;
   player.speed = player.vy = player.y = player.steer = player.lean = 0;
   player.air = false;
+  player.stuckT = player.backT = 0;
+  touchEl.classList.toggle('rail', !!v.rail); // le train ne tourne pas : flèches estompées
   game.siren = false;
   for (const w of wagons) w.root.visible = !!v.rail;
   if (v.rail) {
@@ -268,7 +316,8 @@ function makeThumbs() {
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
   const sc = new THREE.Scene();
-  sc.add(new THREE.HemisphereLight('#ffffff', '#6b5a48', 1.6));
+  sc.environment = reflets(r);
+  sc.add(new THREE.HemisphereLight('#ffffff', '#6b5a48', 0.7));
   const sl = new THREE.DirectionalLight('#fff3dc', 2.4);
   sl.position.set(5, 8, 6);
   sc.add(sl);
@@ -371,7 +420,7 @@ scene.add(beacon);
 const WATER_N = 160;
 const water = {
   p: new Float32Array(WATER_N * 3), v: new Float32Array(WATER_N * 3), life: new Float32Array(WATER_N), next: 0,
-  mesh: new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 4), new THREE.MeshStandardMaterial({ color: C.water, emissive: C.water, emissiveIntensity: 0.3, roughness: 0.2 }), WATER_N),
+  mesh: new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 4), new THREE.MeshStandardMaterial({ color: '#dff0fa', roughness: 0.1, transparent: true, opacity: 0.42, depthWrite: false }), WATER_N),
 };
 water.mesh.frustumCulled = false;
 scene.add(water.mesh);
@@ -395,7 +444,7 @@ function updateWater(dt) {
 }
 function drawWater() {
   for (let k = 0; k < WATER_N; k++) {
-    const s = water.life[k] > 0 ? 1 : 0;
+    const s = water.life[k] > 0 ? 0.55 + ((k * 7) % 10) * 0.09 : 0;
     wM.makeScale(s, s, s).setPosition(water.p[k * 3], water.p[k * 3 + 1], water.p[k * 3 + 2]);
     water.mesh.setMatrixAt(k, wM);
   }
@@ -505,11 +554,14 @@ function drive(dt) {
   const surf = town.surfaceAt(player.x, player.z);
   const sf = surf === 'road' ? 1 : surf === 'dirt' ? 0.55 + v.offroad * 0.45 : 0.5 + v.offroad * 0.5;
   const maxS = v.maxSpeed * sf;
-  const steerIn = input.axis('left', 'right');
+  const gas = input.down('up');
+  updateStuck(dt, gas);
+  const backing = player.backT > 0;
+  // recul automatique : le nez tourne du côté demandé, sinon vers l'objectif
+  const steerIn = input.axis('left', 'right') || (backing ? player.backSide : 0);
   player.steer = damp(player.steer, steerIn, 10, dt);
 
   game.starPop -= dt;
-  const gas = input.down('up');
   if (gas && !game.wasGas && player.speed < v.maxSpeed * 0.4) {
     const low = player.id === 'tracteur' || player.id === 'camion' || player.id === 'poubelle' || player.id === 'pompier';
     tone({ type: 'sawtooth', freq: low ? 60 : 95, to: low ? 110 : 210, dur: 0.45, vol: 0.09 });
@@ -517,7 +569,7 @@ function drive(dt) {
     particles.burst({ position: tmpV, count: 6, colors: [C.smoke, C.grey], speed: [0.5, 1.5], lift: 1.5, gravity: 1 });
   }
   game.wasGas = gas;
-  if (!player.air && input.down('down') && player.speed > 12) {
+  if (!player.air && !gas && player.speed > 12) {
     if (fxTick % 2 === 0) {
       for (const sx of [-1, 1]) {
         tmpV.set(player.x - Math.sin(player.a) * v.len * 0.4 + Math.cos(player.a) * sx * v.width * 0.4, 0.2, player.z - Math.cos(player.a) * v.len * 0.4 - Math.sin(player.a) * sx * v.width * 0.4);
@@ -527,18 +579,18 @@ function drive(dt) {
     if (fxTick % 10 === 0) tone({ type: 'sawtooth', freq: 900, to: 700, dur: 0.12, vol: 0.04, noise: 0.6 });
   }
   if (!player.air) {
-    if (gas) {
+    if (backing) {
+      player.speed = Math.max(player.speed - v.accel * TUNING.brakeMul * dt, -TUNING.backSpeed);
+    } else if (gas) {
       player.speed += v.accel * (player.speed < 0 ? TUNING.brakeMul : 1) * dt;
     } else if (input.down('down')) {
-      if (player.speed > 0.5) player.speed -= v.accel * TUNING.brakeMul * dt;
+      if (player.speed > 0.5) releaseBrake(v.maxSpeed / TUNING.releaseStop, dt);
       else player.speed = Math.max(player.speed - v.accel * 0.6 * dt, -v.maxSpeed * TUNING.reverseMul);
-    } else {
-      const r = TUNING.rolling * dt;
-      player.speed = Math.abs(player.speed) < r ? 0 : player.speed - Math.sign(player.speed) * r;
-    }
+    } else releaseBrake(v.maxSpeed / TUNING.releaseStop, dt);
     if (player.speed > maxS) player.speed = damp(player.speed, maxS, 2.5, dt);
-    const grip = clamp(Math.abs(player.speed) / 5, 0, 1) * (1 - 0.35 * clamp(Math.abs(player.speed) / v.maxSpeed, 0, 1));
-    player.a -= player.steer * v.turn * grip * Math.sign(player.speed) * dt;
+    // recul automatique : on pivote même si l'arrière touche aussi quelque chose
+    const grip = (backing ? 1 : clamp(Math.abs(player.speed) / 5, 0, 1)) * (1 - 0.35 * clamp(Math.abs(player.speed) / v.maxSpeed, 0, 1));
+    player.a -= player.steer * v.turn * grip * (backing ? 1 : Math.sign(player.speed)) * dt;
   }
 
   const ox = player.x, oz = player.z;
@@ -552,8 +604,11 @@ function drive(dt) {
     // dos ou côté d'un tremplin : mur
     player.x = ox;
     player.z = oz;
-    bump(Math.abs(player.speed));
-    player.speed *= -0.3;
+    player.wallX = -dx;
+    player.wallZ = -dz;
+    player.wallAt = game.t;
+    if (Math.abs(player.speed) > 3) bump(Math.abs(player.speed));
+    player.speed = player.speed > 3 ? player.speed * -0.3 : 0; // petit rebond, sauf si on pousse déjà contre
   } else if (!player.air) {
     if (gh < player.y - 0.05) {
       player.air = true; // le sol se dérobe : on décolle
@@ -587,7 +642,14 @@ function drive(dt) {
       player.x = tmpV.x - dx * half * k;
       player.z = tmpV.z - dz * half * k;
       const vn = (dx * h.nx + dz * h.nz) * player.speed;
-      if (vn < 0) hit = vn;
+      if (vn < 0) {
+        hit = vn;
+        if (player.speed > 0) {
+          player.wallX = h.nx;
+          player.wallZ = h.nz;
+          player.wallAt = game.t;
+        }
+      }
     }
     // obstacles de la mission (poubelles) : solides aussi
     const obs = game.mission?.obstacles;
@@ -603,6 +665,9 @@ function drive(dt) {
         tmpV.z += nz * (min - d);
         const vn = (dx * nx + dz * nz) * player.speed;
         if (vn < 0) {
+          player.wallX = nx;
+          player.wallZ = nz;
+          player.wallAt = game.t;
           game.mission.bumped?.(o, -vn);
           player.speed *= 0.3;
         }
@@ -611,7 +676,13 @@ function drive(dt) {
   }
   if (hit !== null) {
     if (-hit > TUNING.bumpSpeed) bump(-hit);
-    player.speed *= 0.55;
+    // de face on s'arrête, de biais on glisse le long du mur
+    const face = Math.min(1, -hit / Math.max(0.01, Math.abs(player.speed)));
+    player.speed *= 1 - 0.45 * face;
+    if (player.speed > 0 && face < 0.8) {
+      const turn = Math.cos(player.a) * player.wallX - Math.sin(player.a) * player.wallZ;
+      player.a += Math.sign(turn) * Math.min(face, TUNING.wallAlign * dt);
+    }
   }
 
   // Poussière hors route
@@ -625,17 +696,78 @@ function drive(dt) {
   player.lean = damp(player.lean, player.steer * speedK * (v.moto ? 0.55 : 0.06), 8, dt);
 }
 
+// Pédale lâchée : gros coup de frein, jusqu'à l'arrêt net.
+function releaseBrake(decel, dt) {
+  const r = decel * dt;
+  player.speed = Math.abs(player.speed) < r ? 0 : player.speed - Math.sign(player.speed) * r;
+}
+
+// Sans marche arrière sur la tablette : coincé contre un mur, le véhicule recule et se retourne tout seul.
+function updateStuck(dt, gas) {
+  if (!gas || player.air) {
+    player.stuckT = player.backT = 0;
+    return;
+  }
+  if (player.backT > 0) {
+    player.backT -= dt;
+    player.stuckT = 0;
+    // le nez n'est plus vers le mur : on repart
+    const off = Math.sin(player.a) * player.wallX + Math.cos(player.a) * player.wallZ;
+    if (off > 0.1 && player.backT < TUNING.backMax - TUNING.backMin) player.backT = 0;
+    return;
+  }
+  if (player.speed < -0.5 || game.t - player.wallAt > 1.5) {
+    player.stuckT = 0; // pas de choc récent : on n'est pas coincé, on démarre
+    return;
+  }
+  if (player.stuckT === 0 || Math.hypot(player.x - player.stuckX, player.z - player.stuckZ) > TUNING.stuckDist) {
+    player.stuckX = player.x;
+    player.stuckZ = player.z;
+    player.stuckT = dt;
+    return;
+  }
+  player.stuckT += dt;
+  if (player.stuckT < TUNING.stuckTime) return;
+  // encore coincé juste après : on garde le même côté, pour faire le tour de l'obstacle
+  if (game.t - player.backAt > 4) {
+    let turn = Math.cos(player.a) * player.wallX - Math.sin(player.a) * player.wallZ; // côté le plus court pour longer le mur
+    if (Math.abs(turn) < 0.25) {
+      const tg = game.mission?.target; // de face : du côté de l'objectif
+      turn = tg ? Math.sin(Math.atan2(tg.x - player.x, tg.z - player.z) - player.a) : 1;
+    }
+    player.backSide = turn > 0 ? -1 : 1;
+  }
+  player.backAt = game.t;
+  player.backT = TUNING.backMax;
+  game.backs++;
+  tone({ type: 'square', freq: 880, dur: 0.12, vol: 0.06 }); // bip de recul
+  tone({ type: 'square', freq: 880, dur: 0.12, vol: 0.06, delay: 0.3 });
+}
+
 function driveTrain(dt) {
   const v = player.veh;
   if (input.down('up')) player.speed += v.accel * dt;
   else if (input.down('down')) {
-    if (player.speed > 0.3) player.speed -= v.accel * 2 * dt;
+    if (player.speed > 0.3) releaseBrake(v.maxSpeed / TUNING.trainStop, dt);
     else player.speed = Math.max(player.speed - v.accel * 0.5 * dt, -6);
   } else {
-    const r = 0.8 * dt;
-    player.speed = Math.abs(player.speed) < r ? 0 : player.speed - Math.sign(player.speed) * r;
+    // gare dépassée : une fois arrêté, le train revient doucement au quai
+    const over = game.mission?.st ? -game.mission.gap() : 0;
+    if (player.speed <= 0 && over > (player.speed < 0 ? 1 : 5) && over < TUNING.trainBackMax) {
+      const want = -Math.min(TUNING.trainBack, 1 + over * 1.5);
+      player.speed = Math.max(want, player.speed - v.accel * 2 * dt);
+    } else {
+      if (player.speed > 12) {
+        if (fxTick % 2 === 0) {
+          tmpV.set(player.x, 0.2, player.z);
+          particles.burst({ position: tmpV, count: 2, colors: [C.yellow, C.white], speed: [1, 4], lift: 1, lifeTime: [0.2, 0.4] });
+        }
+        if (fxTick % 10 === 0) tone({ type: 'sawtooth', freq: 1100, to: 800, dur: 0.14, vol: 0.04, noise: 0.6 });
+      }
+      releaseBrake(v.maxSpeed / TUNING.trainStop, dt);
+    }
   }
-  player.speed = clamp(player.speed, -6, v.maxSpeed);
+  player.speed = clamp(player.speed, -TUNING.trainBack, v.maxSpeed);
   player.s += player.speed * dt;
   placeOnRail();
   player.steer = 0;
@@ -779,12 +911,14 @@ function render() {
     beacon.material.opacity = 0.16 + Math.sin(game.t * 3) * 0.06;
   }
 
-  three.followShadow(tmpV.set(player.x, 0, player.z));
+  suivreSoleil(tmpV.set(player.x, 0, player.z));
   if (game.mode === 'play') camera.lookAt(player.x + Math.sin(camA) * 4, player.y + 1.2, player.z + Math.cos(camA) * 4);
   else camera.lookAt(0, 0, 0);
   const o = juice.offset;
   camera.position.x += o.x * 0.03;
   camera.position.y += o.y * 0.03;
+  town.animer(camera, game.t);
+  ciel.suivre(camera, game.t);
   three.render();
   camera.position.x -= o.x * 0.03;
   camera.position.y -= o.y * 0.03;
@@ -794,6 +928,7 @@ function render() {
     shownMode = game.mode; // le DOM ne change qu'au changement d'écran
     garageBtn.classList.toggle('hidden', game.mode !== 'play');
     creditsEl.classList.toggle('hidden', game.mode !== 'title');
+    versionEl.classList.toggle('hidden', game.mode !== 'title');
   }
   mapArgs.visible = game.mode === 'play';
   mapArgs.x = player.x;
@@ -841,6 +976,7 @@ const loop = startGame({
     failed: game.failed,
     bumps: game.bumps,
     jumps: game.jumps,
+    backs: game.backs,
     target: game.mission?.target ? { x: +game.mission.target.x.toFixed(1), z: +game.mission.target.z.toFixed(1) } : null,
   }),
   onPause(paused) {
@@ -864,7 +1000,7 @@ if (params.test && params.get('screen') !== 'title') {
 } else {
   ui.show({
     title: meta.title,
-    text: 'Choisis un véhicule et fais son métier !\n↑ ↓ ← → pour conduire · Espace = action · X = garage',
+    text: 'Choisis un véhicule et fais son métier !\n' + (isTouch ? 'Appuie sur la pédale pour avancer, lâche pour freiner' : '↑ avancer (lâche pour freiner) · ← → tourner · Espace = action · X = garage'),
     button: 'Au garage',
     onClick: openPicker,
   });

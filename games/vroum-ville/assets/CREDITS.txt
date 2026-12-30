@@ -34,3 +34,13 @@ wagon.glb    — "Passenger wagon | low-poly model" par Nikcore (@nikcore76)
 
 Les pilotes des motos, les gyrophares et la lance à eau sont ajoutés en formes simples dans le code.
 Fichiers d'origine (non versionnés) : Téléchargements/assets-libres/vroum-ville/.
+
+=== CC0 : matières et arbres de la ville ===
+matieres-couleur.webp, matieres-relief.webp (pile de matières, outils/matieres.mjs) : textures Poly Haven, CC0
+  (https://polyhaven.com/license), reprises du jeu petit-train :
+    red_bricks_04, brick_wall_001, yellow_brick, brick_wall_09, whitewashed_brick, painted_plaster_wall, white_plaster_02,
+    concrete_wall_004, roof_tiles, roof_07, roof_slates_03, tarred_gravel, white_planks_clean, factory_wall, brown_planks_03,
+    concrete_pavers_02, brown_mud_leaves_01, gravel_stones, concrete_pavement, sparse_grass : https://polyhaven.com/a/<nom>
+  Modifications : 512 px, couleurs et contraste ajustés, WebP. Bitume, vitrines, haies et rideaux fabriqués par le code.
+arbres.webp, arbres.json : arbres originaux de ce projet, fabriqués par outils/arbres_ete.py (Blender), aucun fichier externe.
+Maisons, voitures garées, ciel, mobilier : générés par le code.

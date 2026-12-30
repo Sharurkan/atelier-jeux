@@ -24,7 +24,7 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 | Camion poubelle | lourd | tournée des poubelles ; grand nettoyage |
 | Camion de pompiers | moyen | feu ; chat sur le toit |
 | Voiture de police | rapide | poursuite ; contrôle radar |
-| Train | sur rails : avancer / freiner | gares avec passagers |
+| Train | sur rails : une pédale, freine dès qu'on lâche | gares avec passagers |
 
 Noms génériques, sans marques ni logos.
 
@@ -53,8 +53,10 @@ Personnages (quai, taxi, maître du chat) : pool de 48 figurines jouet en Instan
 Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, textes qui pop, toast de fin propre à la mission.
 
 ## Contrôles
-- Clavier : ↑ accélérer, ↓ freiner / reculer, ← → tourner, Espace = action du véhicule (eau, sirène, klaxon), X = garage (changer de véhicule).
-- Tactile : ◀ ▶ à gauche ; ▼ ▲ et A à droite ; bouton Garage en haut.
+- Principe : une seule pédale. On appuie, ça avance ; on lâche, ça freine très fort (arrêt en moins d'une seconde, train compris). Pas d'inertie : les joueurs sont petits.
+- Clavier : ↑ accélérer, ← → tourner, ↓ reculer (en plus, pour les grands), Espace = action du véhicule (eau, sirène, klaxon), X = garage (changer de véhicule).
+- Tactile : grosses flèches ◀ ▶ à gauche ; une pédale à droite, A au-dessus ; bouton Garage en haut.
+- Sans marche arrière tactile : coincé contre un mur avec la pédale enfoncée, le véhicule recule et se retourne tout seul. Gare dépassée de moins de 60 m : pédale lâchée, le train revient tout seul au quai.
 
 ## Règles
 - Score : étoiles (1 à 3 par mission selon le temps restant), total gardé en mémoire, et record par véhicule (niveau atteint).
@@ -63,9 +65,9 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 - Collisions : on rebondit sur les maisons (pas de dégâts). Tout le monde peut sauter sur les tremplins.
 
 ## Direction artistique
-- Style en 3 mots : jouet, franc, ensoleillé.
-- Look retenu (LOOKS dans main.js) : `jouet` (choisi contre `soir` coucher de soleil et `pastel` doux).
-- Palette : HUD fond `#23314f`, texte `#ffffff`, principal `#ff5a4e`, bonus `#ffc93c`, effets `#4fc3f7`. Ciel `#9fd8f5`. Couleurs des objets dans `BASE` (main.js), toutes tirées de là.
+- Style en 3 mots : réaliste, plein été, lisible. (Avant la v2.0 : style jouet, formes simples.)
+- Look (LOOKS dans main.js) : `reel`. Vraies matières, soleil franc, reflets du ciel. Les objets de mission gardent des couleurs vives pour rester faciles à repérer.
+- Palette : HUD fond `#23314f`, texte `#ffffff`, principal `#ff5a4e`, bonus `#ffc93c`, effets `#4fc3f7`. Brume et horizon `#b4c9dc`. Couleurs des objets dans `BASE` (main.js), toutes tirées de là.
 - Objectif toujours signalé par une flèche jaune au sol devant le véhicule + une colonne de lumière jaune.
 
 ## Moments de juice
@@ -78,20 +80,36 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 | Objet ramassé (poubelle, blé, anneau) | particules, son, +1 flottant |
 
 ## La ville (`town.js`)
-- Monde de 520 m (-260 à 260). Rues de 9 m avec trottoirs, routes de campagne de 8 m, nationale de 14 m (4 voies).
-- Quartiers (pâtés de 40 m, liste `BLOCKS`) :
+- Monde de 624 m (-312 à 312). Rues de 15 m avec trottoirs de 3 m, routes de campagne de 13 m, nationale de 20 m (4 voies). Rues larges exprès : les petits conducteurs débordent.
+- Une rue tous les 48 m. Pâté = 48 - rue - 2 trottoirs = 27 m : si on élargit les rues, il faut aussi les écarter.
+- Peu d'arbres (230 au plus, haies des champs en plus) et aucun arbre planté au hasard à moins de 7 m d'une chaussée.
+- Quartiers (un pâté tous les 48 m, liste `BLOCKS`) :
   - centre : caserne, police, entrepôt, garage, parc à fontaine, mairie, commerces, immeubles, maisons ;
   - ouest : immeubles, commerces, supermarché et son parking, stade ;
   - sud : école, maisons, square (toboggan, bac à sable) ;
   - nord : lotissement.
 - Détails : passages piétons, 3 ronds-points, stops, lampadaires, haies, bancs, voitures garées, auvents des commerces, station-service, ferme, silos, éoliennes, ballots de paille, champs cultivés, rivière.
-- La grande ligne droite : la nationale au nord (z = -190), près de 500 m. Une boucle de campagne la relie à la ville (x = -20, x = 190 et z = 100 à l'est, x = -230 et z = -20 à l'ouest).
-- Train : boucle de 1,3 km (`RAIL_PTS`, coins arrondis), sort de la ville par l'est et fait le tour par la campagne.
+- La grande ligne droite : la nationale au nord (z = -228), près de 600 m. Une boucle de campagne la relie à la ville (x = -24, x = 228 et z = 120 à l'est, x = -276 et z = -24 à l'ouest).
+- Train : boucle d'environ 1,5 km (`RAIL_PTS`, coins arrondis), sort de la ville par l'est et fait le tour par la campagne.
   - 6 passages à niveau (barrières, croix de Saint-André), un pont rouge sur la rivière ;
   - 5 gares : Centrale (départ, index 2), Est, Ferme, Ouest, Prés ;
   - clôtures le long des voies en ville : on traverse aux passages à niveau.
-- Les points de départ (`HOMES` dans main.js), le champ, le cross, le lac et l'entrepôt n'ont pas bougé.
+- Les points de départ sont dans `HOMES` (main.js) : à déplacer avec les rues.
 - Perf : tout le petit décor tient en 2 InstancedMesh (boîtes et cylindres, couleur par instance). Les panneaux sont dans un seul atlas. Les fenêtres gardent leur taille (shader). Les collisions sont rangées dans une grille de 16 m. 30 à 95 draw calls selon le véhicule.
+
+## Le rendu réaliste (v2.0)
+`town.js` garde le plan de la ville ; ces fichiers l'habillent. Aucune largeur de rue n'y est écrite : on peut changer le plan librement.
+| Fichier | Rôle |
+|---|---|
+| `matieres.js` | pile de 25 matières (briques, enduits, tuiles, bitume, herbe...), une seule texture pour toute la ville |
+| `sol.js` | le plan dessiné devient bitume, dalles, terre, herbe ; peinture au sol en géométrie ; touffes d'herbe autour de la caméra |
+| `batiments.js`, `maisons.js` | façades, fenêtres, vitrines, toits ; 2 niveaux de détail par carré de 90 m |
+| `voitures.js`, `mobilier.js` | voitures garées, lampadaires, petit décor, blé, eau |
+| `arbres.js` | arbres photographiés sous 8 angles (Blender), un seul appel de dessin |
+| `ciel.js` | ciel et nuages calculés, carte de reflets, direction du soleil |
+- Pas de lumière peinte avec Blender (`npm run lumiere`) : la ville est construite par le code au chargement. Les ombres de contact sont peintes au chargement.
+- Refaire les images : `node games/vroum-ville/outils/matieres.mjs` ; Blender avec `outils/arbres_ete.py`, puis `node games/vroum-ville/outils/atlas-arbres.mjs`.
+- Numéro de version : `version` dans `game.json`, affiché sur l'écran titre. À changer à chaque publication.
 
 ## Hors périmètre (v1)
 - Circulation libre, feux rouges (seuls piétons et voitures : ceux des missions).
@@ -104,8 +122,11 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 - En mode test, `window.__vv` donne accès au joueur et aux missions (`tp(x, z, a)` pour téléporter). `state().mi` = état de la mission en cours.
 - `node games/vroum-ville/outils/robot-missions.mjs [mission...] [--level 5] [--mobile]` (depuis la racine) : un robot joue chaque type de mission jusqu'à « réussie » (`rival-perd` : le rival doit gagner). Captures dans `.snaps/vroum-ville-robot/`.
 
+- `node games/vroum-ville/outils/verifier-plan.mjs` : vérifie qu'aucun obstacle ne gêne les rues ni les départs, et fait des vues d'en haut (`.snaps/vroum-ville-plan/`). À lancer après tout changement de plan.
+- `node games/vroum-ville/outils/robot-conduite.mjs [mission...]` : un pilote prudent conduit pour de vrai ; compare le temps mis au temps donné (`timeMul` dans main.js : temps des missions x 1,6).
+
 ## Assets externes
 - Véhicules : 12 modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms sur l'écran titre). Préparés avec `outils/pack_vehicules.py` (Blender) : avant = +z, taille réelle, roues séparées (`wheel_F*` / `wheel_R*`, origine sur l'axe : elles tournent, celles de devant braquent), textures WebP 512 px. ~12 Mo. Roues des motos mesurées à la main (`WHEELS` dans le script).
 - Si un fichier manque, le véhicule en formes simples (code) est utilisé.
 - Pilotes des motos, gyrophares, lance à eau : formes simples ajoutées dans le code.
-- La ville reste en formes simples (style jouet), couleurs tirées de `BASE`.
+- Matières de la ville : Poly Haven CC0. Arbres, maisons, voitures garées : faits pour ce projet.

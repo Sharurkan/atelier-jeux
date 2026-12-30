@@ -11,6 +11,8 @@ export { createUI } from './ui.js';
 export { createTouchControls } from './touch.js';
 export { palettes, applyPalette } from './palettes.js';
 export { store } from './storage.js';
+export { createLoading } from './loading.js';
+export { createQuality, QUALITY_PROFILES } from './quality.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;

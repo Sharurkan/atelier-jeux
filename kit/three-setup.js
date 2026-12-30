@@ -2,19 +2,23 @@
 import * as THREE from 'three';
 import { params } from './params.js';
 import { isTouch } from './input.js';
+import { createDynamicResolution } from './quality.js';
 
 export function createThree({
   parent = document.getElementById('app') ?? document.body,
   fov = 55, near = 0.1, far = 400,
   background = '#a9d6e5', fog = [30, 120], shadows = true,
-  maxPixelRatio = isTouch ? 1.5 : 2,
+  quality = null, // profil de createQuality() : netteté, ombres, résolution adaptée
+  maxPixelRatio = quality?.pixelRatio ?? (isTouch ? 1.5 : 2),
+  dynamicResolution = !!quality,
 } = {}) {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     preserveDrawingBuffer: params.test, // pour les captures
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, maxPixelRatio));
+  const sharp = Math.min(devicePixelRatio || 1, maxPixelRatio);
+  renderer.setPixelRatio(sharp);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = shadows;
@@ -33,7 +37,7 @@ export function createThree({
   const sun = new THREE.DirectionalLight('#fff3dc', 2.6);
   sun.position.set(20, 40, 15);
   sun.castShadow = shadows;
-  const size = isTouch ? 1024 : 2048;
+  const size = quality?.shadowMap ?? (isTouch ? 1024 : 2048);
   sun.shadow.mapSize.set(size, size);
   const sc = sun.shadow.camera;
   sc.left = -30;
@@ -62,9 +66,17 @@ export function createThree({
     sun.target.position.copy(target);
   }
 
+  // Résolution adaptée au rythme réel (jamais en test : les captures doivent être identiques)
+  const dyn = dynamicResolution && !params.test ? createDynamicResolution({ min: quality?.minScale ?? 0.6 }) : null;
+  function tick() {
+    const k = dyn?.tick(performance.now());
+    if (k) renderer.setPixelRatio(sharp * k);
+  }
+
   return {
+    quality, tick,
     THREE, renderer, scene, camera, sun, hemi, resize, followShadow,
-    render: () => renderer.render(scene, camera),
-    info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    render: () => { tick(); renderer.render(scene, camera); },
+    info: () => ({ ...(quality ? { image: quality.id, nettete: +renderer.getPixelRatio().toFixed(2) } : null), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
   };
 }

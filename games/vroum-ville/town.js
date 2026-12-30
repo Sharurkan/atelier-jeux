@@ -1,75 +1,78 @@
 // La ville : carte (rues, quartiers, nationale, rails, champ, cross, lac, rivière), décor 3D et requêtes
 // (collisions, hauteur des tremplins, type de sol, graphe des routes pour le voleur et les anneaux).
 import { THREE } from '@kit/three.js';
-import { isTouch } from '@kit/index.js';
+import { creerPinceau, creerSol } from './sol.js';
+import { creerBatiments, COMMERCES } from './batiments.js';
+import { creerArbres } from './arbres.js';
+import { creerProps, creerLampadaires, creerVoitures, touffeBle, matiereEau } from './mobilier.js';
 
-export const WORLD = 520; // carré de -260 à 260 (m)
+export const WORLD = 624; // carré de -312 à 312 (m)
 export const HALF = WORLD / 2;
-export const RW = 9; // largeur d'une rue en ville
-const SW = 2; // trottoir
-const WIDTH = { town: RW, country: 8, nat: 14 }; // ville, route de campagne, nationale
-const FIELD = { x0: -64, x1: -26, z0: -128, z1: -98, cell: 2.5 };
-const CROSS = { x0: 94, x1: 136, z0: -22, z1: 46 };
-const LAKE = { x: -112, z: 112, r: 18 };
-const RIVER = [[-112, 124], [-104, 150], [-113, 182], [-110, 212], [-116, 259.4]]; // sort du lac vers le sud
+export const RW = 15; // largeur d'une rue en ville (large : les petits conducteurs débordent)
+const SW = 3; // trottoir. Pâté de maisons = 48 - RW - 2 SW = 27 m : si on élargit encore, écarter aussi les rues
+const WIDTH = { town: RW, country: 13, nat: 20 }; // ville, route de campagne, nationale
+const FIELD = { x0: -74, x1: -36, z0: -151, z1: -121, cell: 2.5 };
+const CROSS = { x0: 117, x1: 159, z0: -20, z1: 48 };
+const LAKE = { x: -134, z: 134, r: 18 };
+const RIVER = [[-134, 146], [-125, 180], [-136, 218], [-132, 254], [-139, 311.4]]; // sort du lac vers le sud
 const RIVER_W = 11;
 const RAMP = { len: 9, width: 5.5, h: 2.4 };
-const ROUND_R = 10; // rond-point : rayon de la chaussée
-const ISLAND_R = 3.2; // terre-plein central (assez petit pour attraper un anneau posé au centre)
+const ROUND_R = 13; // rond-point : rayon de la chaussée
+const ISLAND_R = 4.5; // terre-plein central (assez petit pour attraper un anneau posé au centre)
 
 // Axes des routes. {x, a, b} = rue nord-sud en x, de z=a à z=b. {z, a, b} = rue est-ouest.
 const LINES = [
-  // ville : centre (-60..60), quartier ouest (-140..-60), quartier sud (60..140), quartier nord (-100..-60)
-  { x: -140, a: -60, b: 60, k: 'town' },
-  { x: -100, a: -60, b: 60, k: 'town' },
-  { x: -60, a: -60, b: 140, k: 'town' },
-  { x: -20, a: -60, b: 140, k: 'town' },
-  { x: 20, a: -100, b: 140, k: 'town' },
-  { x: 60, a: -100, b: 140, k: 'town' },
-  { z: -100, a: -20, b: 60, k: 'town' },
-  { z: -60, a: -140, b: 60, k: 'town' },
-  { z: -20, a: -140, b: 60, k: 'town' },
-  { z: 20, a: -140, b: 60, k: 'town' },
-  { z: 60, a: -140, b: 60, k: 'town' },
-  { z: 100, a: -60, b: 60, k: 'town' },
-  { z: 140, a: -60, b: 60, k: 'town' },
+  // ville (une rue tous les 48 m) : centre (-72..72), quartier ouest (-168..-72), sud (72..168), nord (-120..-72)
+  { x: -168, a: -72, b: 72, k: 'town' },
+  { x: -120, a: -72, b: 72, k: 'town' },
+  { x: -72, a: -72, b: 168, k: 'town' },
+  { x: -24, a: -72, b: 168, k: 'town' },
+  { x: 24, a: -120, b: 168, k: 'town' },
+  { x: 72, a: -120, b: 168, k: 'town' },
+  { z: -120, a: -24, b: 72, k: 'town' },
+  { z: -72, a: -168, b: 72, k: 'town' },
+  { z: -24, a: -168, b: 72, k: 'town' },
+  { z: 24, a: -168, b: 72, k: 'town' },
+  { z: 72, a: -168, b: 72, k: 'town' },
+  { z: 120, a: -72, b: 72, k: 'town' },
+  { z: 168, a: -72, b: 72, k: 'town' },
   // campagne
-  { x: -20, a: -190, b: -60, k: 'country' }, // vers la ferme et la nationale
-  { z: 20, a: 60, b: 96, k: 'country' }, // vers le cross
-  { z: 100, a: 60, b: 190, k: 'country' },
-  { x: 190, a: -190, b: 100, k: 'country' },
-  { x: -230, a: -190, b: -20, k: 'country' },
-  { z: -20, a: -230, b: -140, k: 'country' },
-  // la nationale : la grande ligne droite (près de 500 m)
-  { z: -190, a: -244, b: 244, k: 'nat' },
+  { x: -24, a: -228, b: -72, k: 'country' }, // vers la ferme et la nationale
+  { z: 24, a: 72, b: 114, k: 'country' }, // vers le cross
+  { z: 120, a: 72, b: 228, k: 'country' },
+  { x: 228, a: -228, b: 120, k: 'country' },
+  { x: -276, a: -228, b: -24, k: 'country' },
+  { z: -24, a: -276, b: -168, k: 'country' },
+  // la nationale : la grande ligne droite (près de 600 m)
+  { z: -228, a: -292, b: 292, k: 'nat' },
 ];
-const ROUNDABOUTS = [[-20, 100], [-100, 20], [190, 100]];
+const ROUNDABOUTS = [[-24, 120], [-120, 24], [228, 120]];
 
 // Quartiers : contenu de chaque pâté (centre du pâté -> type)
 const BLOCKS = {
   // centre (les bâtiments spéciaux sont les points de départ des véhicules, voir HOMES dans main.js)
-  '-40,-40': 'caserne', '40,-40': 'police', '40,40': 'entrepot', '-40,40': 'garage', '0,0': 'parc',
-  '0,-40': 'mairie', '-40,0': 'commerces', '40,0': 'immeubles', '0,40': 'maisons',
+  '-48,-48': 'caserne', '48,-48': 'police', '48,48': 'entrepot', '-48,48': 'garage', '0,0': 'parc',
+  '0,-48': 'mairie', '-48,0': 'commerces', '48,0': 'immeubles', '0,48': 'maisons',
   // ouest : immeubles, commerces, supermarché, stade
-  '-80,-40': 'immeubles', '-120,-40': 'maisons', '-80,0': 'commerces', '-120,0': 'immeubles',
-  '-80,40': 'supermarche', '-120,40': 'stade',
+  '-96,-48': 'immeubles', '-144,-48': 'maisons', '-96,0': 'commerces', '-144,0': 'immeubles',
+  '-96,48': 'supermarche', '-144,48': 'stade',
   // sud : école et maisons. nord : lotissement
-  '-40,120': 'ecole', '0,120': 'maisons', '40,120': 'square',
-  '0,-80': 'maisons', '40,-80': 'maisons',
+  '-48,144': 'ecole', '0,144': 'maisons', '48,144': 'square',
+  '0,-96': 'maisons', '48,-96': 'maisons',
 };
 
 // Rails : polygone aux coins arrondis {x, z, rayon}. Sort de la ville par l'est, fait le tour par la campagne.
 const RAIL_PTS = [
-  [-85, 80, 22], [130, 80, 30], [165, 20, 30], [165, -110, 35], [110, -150, 30],
-  [-200, -150, 35], [-200, 170, 35], [-150, 210, 30], [-85, 210, 25],
+  [-102, 96, 22], [156, 96, 30], [198, 24, 30], [198, -132, 35], [132, -180, 30],
+  [-240, -180, 35], [-240, 204, 35], [-180, 252, 30], [-102, 252, 25],
 ];
 // Gares : nom, point sur la voie (sur une ligne droite), côté du quai. L'index 2 (Centrale) sert de départ au train.
 const STATIONS = [
-  ['Gare de l\'Est', 165, -45, -1, 0],
-  ['Gare de la Ferme', -60, -150, 0, 1],
-  ['Gare Centrale', 0, 80, 0, -1],
-  ['Gare de l\'Ouest', -200, 60, 1, 0],
-  ['Gare des Prés', -85, 160, 1, 0],
+  ['Gare de l\'Est', 198, -54, -1, 0],
+  ['Gare de la Ferme', -72, -180, 0, 1],
+  ['Gare Centrale', 0, 96, 0, -1],
+  ['Gare de l\'Ouest', -240, 72, 1, 0],
+  ['Gare des Prés', -102, 192, 1, 0],
 ];
 
 // ---------- Rails : échantillonnés tous les 0,5 m ----------
@@ -149,10 +152,9 @@ function buildRail(corners) {
   return { xs, zs, n, length, sample, nearestS };
 }
 
-export function buildTown(scene, LOOK, rng) {
+// R : { mat (chargerMatieres), arbres (texture), low (tablette), aniso }
+export function buildTown(scene, LOOK, rng, R) {
   const C = LOOK.c;
-  const AWN = [C.red, C.blue, C.yellow, C.green, C.orange];
-  const CAR_COLS = [C.red, C.blue, C.yellow, C.green, C.orange, C.white, C.purple, C.grey];
   const FACADES = [C.white, C.stone, ...C.houses];
 
   // ---------- Collisions (boîtes et cercles, rangés dans une grille) ----------
@@ -189,7 +191,7 @@ export function buildTown(scene, LOOK, rng) {
   };
   const tmp2 = [0, 0];
   const signs = []; // panneaux texte (un seul atlas)
-  const addSign = (text, x, y, z, yaw, w, h = 1.2, double = false) => signs.push({ text, x, y, z, yaw, w, h, double });
+  const addSign = (text, x, y, z, yaw, w, h = 1.2, double = false, fond = null, texte = null) => signs.push({ text, x, y, z, yaw, w, h, double, fond, texte });
   const groundOps = []; // dessins au sol avant les routes
   const markOps = []; // marquages après les routes
   const lots = []; // parkings et aires goudronnées [x0,z0,x1,z1]
@@ -243,9 +245,10 @@ export function buildTown(scene, LOOK, rng) {
     }
   });
   // marge libre autour d'un carrefour (pour lampadaires, poubelles, pointillés)
-  const clr = (n) => (n.round ? ROUND_R + 3 : 8);
-  for (const r of roadRects) occRect(r[0] - 3, r[1] - 3, r[2] + 3, r[3] + 3);
-  for (const [x, z] of ROUNDABOUTS) occCircle(x, z, ROUND_R + 3);
+  const clr = (n) => (n.round ? ROUND_R + 3 : RW / 2 + 4.5);
+  // rien ne pousse à moins de 7 m d'une chaussée : la vue reste dégagée
+  for (const r of roadRects) occRect(r[0] - 7, r[1] - 7, r[2] + 7, r[3] + 7);
+  for (const [x, z] of ROUNDABOUTS) occCircle(x, z, ROUND_R + 7);
 
   // ---------- Rails, passages à niveau, gares ----------
   const rail = buildRail(RAIL_PTS);
@@ -297,16 +300,16 @@ export function buildTown(scene, LOOK, rng) {
     return b;
   }
   const floors = (n) => n * 3.2 + 0.4; // hauteur alignée sur les rangées de fenêtres
-  // porte sur une façade (face : direction de la façade, en lacet)
+  // porte sur une façade (face : direction de la façade, en lacet) : construite par batiments.js
   const door = (b, face, w = 1.6, h = 2.4, col = C.doorDark, off = 0) => {
-    const fx = Math.round(Math.sin(face)), fz = Math.round(Math.cos(face));
-    const half = fx ? b.w / 2 : b.d / 2;
-    pbox(b.x + fx * (half + 0.05) + (fz ? off : 0), h / 2, b.z + fz * (half + 0.05) + (fx ? off : 0), w, h, 0.1, col, face);
+    b.face = face;
+    (b.portes ??= []).push({ w, h, off, verre: col === C.glass });
   };
   const frontSign = (b, text, face = 0, w = b.w * 0.7, y = b.h - 1.6) => {
     const fx = Math.round(Math.sin(face)), fz = Math.round(Math.cos(face));
     const half = fx ? b.w / 2 : b.d / 2;
-    addSign(text, b.x + fx * (half + 0.08), y, b.z + fz * (half + 0.08), face, w, 2.2);
+    b.enseigne = { w, h: 1.5, y };
+    addSign(text, b.x + fx * (half + 0.1), y, b.z + fz * (half + 0.1), face, w, 1.5);
   };
   const hedge = (x0, z0, x1, z1) => {
     if (Math.hypot(x1 - x0, z1 - z0) < 1.5) return;
@@ -325,14 +328,9 @@ export function buildTown(scene, LOOK, rng) {
     }
     solidC(x, z, 0.8, 1);
   };
-  const car = (x, z, yaw, col) => {
-    pbox(x, 0.62, z, 1.8, 0.75, 4, col, yaw);
-    rot(x, z, 0, -0.2, yaw, tmp2);
-    pbox(tmp2[0], 1.28, tmp2[1], 1.6, 0.58, 2.1, C.glass, yaw);
-    for (const [lx, lz] of [[-0.86, 1.3], [0.86, 1.3], [-0.86, -1.3], [0.86, -1.3]]) {
-      rot(x, z, lx, lz, yaw, tmp2);
-      pcyl(tmp2[0], 0.34, tmp2[1], 0.34, 0.3, C.tire, yaw, 0, Math.PI / 2);
-    }
+  const cars = []; // voitures garées [x, z, lacet, modèle 0..1, couleur 0..1]
+  const car = (x, z, yaw) => {
+    cars.push([x, z, yaw, rng.next(), rng.next()]);
     const along = Math.abs(Math.sin(yaw)) > 0.5;
     const hw = along ? 2.05 : 0.95, hd = along ? 0.95 : 2.05;
     solid(x - hw, z - hd, x + hw, z + hd, 1.6);
@@ -344,6 +342,19 @@ export function buildTown(scene, LOOK, rng) {
     solidC(x, z, 0.2, 7);
   };
   const lamps = []; // [x, z, yaw] : la tête pointe vers la chaussée
+
+  // façade tournée vers la rue la plus proche
+  const versRue = (b) => {
+    let best = 0, bd = Infinity;
+    for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const x = b.x + Math.sin(a) * (b.w / 2), z = b.z + Math.cos(a) * (b.d / 2);
+      for (const r of roadRects) {
+        const d = Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - z, 0, z - r[3]));
+        if (d < bd - 0.01) { bd = d; best = a; }
+      }
+    }
+    return best;
+  };
 
   // --- Types de pâtés ---
   function maisons(cx, cz) {
@@ -369,18 +380,19 @@ export function buildTown(scene, LOOK, rng) {
         const w = rng.range(10, 11.5), d = rng.range(10, 11.5);
         const b = B({ x: cx + ox, z: cz + oz, w, d, h: floors(rng.int(3, 6)), color: rng.pick(FACADES), roof: 'flat', kind: 'immeuble' });
         if (!b) continue;
-        pbox(b.x + rng.range(-2, 2), b.h + 1.1, b.z + rng.range(-2, 2), 2.2, 1, 1.6, C.grey); // clim sur le toit
         door(b, oz < 0 ? Math.PI : 0, 2, 2.4, C.glass);
       }
     }
     groundOps.push(() => rectG(cx - 2.5, cz - 13, cx + 2.5, cz + 13, C.path));
   }
+  let nbShops = 0;
   function shop(x, z, w, d, face) {
     const b = B({ x, z, w, d, h: floors(rng.chance(0.5) ? 2 : 1), color: rng.pick(C.houses), roof: 'flat', kind: 'commerce' });
     if (!b) return;
     const fx = Math.round(Math.sin(face)), fz = Math.round(Math.cos(face));
     const half = fx ? w / 2 : d / 2, len = (fx ? d : w) - 1.2;
-    pbox(x + fx * (half + 0.85), 3.0, z + fz * (half + 0.85), len, 0.12, 1.8, rng.pick(AWN), face, 0.35); // auvent
+    b.commerce = COMMERCES[nbShops++ % COMMERCES.length];
+    addSign(b.commerce[0], x + fx * (half + 0.13), 3.24, z + fz * (half + 0.13), face, len, 0.56, false, b.commerce[2], b.commerce[3]);
     door(b, face, 1.6, 2.3, C.glass);
   }
   function commerces(cx, cz) {
@@ -404,9 +416,8 @@ export function buildTown(scene, LOOK, rng) {
     pcyl(cx, 1.2, cz, 0.5, 2.4, C.stone);
     pcyl(cx, 2.3, cz, 0.9, 0.4, C.stone);
     solidC(cx, cz, 3.8);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + 0.3;
-      if (Math.abs(Math.sin(a)) > 0.92 || Math.abs(Math.cos(a)) > 0.92) continue; // allées libres
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4; // un par coin, allées libres
       tree(cx + Math.cos(a) * 11, cz + Math.sin(a) * 11, rng.range(0.8, 1.1));
     }
     for (const [bx, bz, a] of [[4.5, 9, Math.PI / 2], [-4.5, -9, -Math.PI / 2], [9, -4.5, 0], [-9, 4.5, Math.PI]]) bench(cx + bx, cz + bz, a);
@@ -421,7 +432,7 @@ export function buildTown(scene, LOOK, rng) {
     pbox(cx - 7, 1.1, cz + 5.5, 0.9, 2.2, 0.9, C.red);
     pbox(cx - 7, 1.1, cz + 7.4, 0.8, 0.1, 3.6, C.yellow, 0, -0.6);
     solidC(cx - 7, cz + 6.5, 1.6, 2.2);
-    for (const [tx, tz] of [[-8, -8], [8, -8], [-11, 9], [11, -2], [-3, -10], [6, 11]]) tree(cx + tx, cz + tz, rng.range(0.8, 1.15));
+    for (const [tx, tz] of [[-8, -8], [8, -8], [-11, 9]]) tree(cx + tx, cz + tz, rng.range(0.8, 1.15));
     for (const [bx, bz, a] of [[3, -5, Math.PI / 2], [-3, 5, -Math.PI / 2], [5, 3, 0], [-5, -3, Math.PI]]) bench(cx + bx, cz + bz, a);
     for (const s of [-1, 1]) {
       hedge(cx - 12.6, cz + s * 13, cx - 3, cz + s * 13);
@@ -459,13 +470,12 @@ export function buildTown(scene, LOOK, rng) {
   }
   function supermarche(cx, cz) {
     const b = B({ x: cx + 2, z: cz - 6, w: 22, d: 13, h: floors(2), color: C.white, roof: 'flat', kind: 'magasin' });
-    pbox(b.x, 5.6, b.z + b.d / 2 + 0.07, b.w, 1.2, 0.12, C.red);
     frontSign(b, 'SUPERMARCHÉ', 0, 12, 4.2);
     door(b, 0, 4, 2.6, C.glass);
     lots.push([cx - 13, cz + 1.5, cx + 13, cz + 13.5]);
     for (let x = cx - 11; x <= cx + 11.1; x += 2.8) {
       markOps.push(() => rectG(x - 1.4 - 0.06, cz + 7, x - 1.4 + 0.06, cz + 12, C.line));
-      if (rng.chance(0.65)) car(x, cz + 9.6, 0, rng.pick(CAR_COLS));
+      if (rng.chance(0.65)) car(x, cz + 9.6, 0);
     }
   }
   function stade(cx, cz) {
@@ -527,26 +537,26 @@ export function buildTown(scene, LOOK, rng) {
 
   // --- Gare Centrale : bâtiment, second quai, parkings, clôtures le long des voies ---
   {
-    const b = B({ x: 0, z: 89.5, w: 16, d: 7, h: floors(2), color: C.houses[1], roof: C.roofs[1], kind: 'gare' });
+    const b = B({ x: 0, z: 105.5, w: 16, d: 7, h: floors(2), color: C.houses[1], roof: C.roofs[1], kind: 'gare' });
     frontSign(b, 'GARE', 0, 6, 4.6);
     door(b, 0, 2.4, 2.6, C.glass);
-    pbox(0, 0.3, 84, 22, 0.6, 3, C.stone);
-    solid(-11, 82.5, 11, 85.5, 0.6);
-    bench(-6, 84.4, 0);
-    bench(6, 84.4, 0);
-    for (const [x0, x1] of [[-56, -24], [24, 56]]) {
-      lots.push([x0, 86.2, x1, 93.5]);
-      for (let x = x0 + 3.4; x <= x1 - 1.5; x += 2.8) {
-        markOps.push(() => rectG(x - 1.46, 87, x - 1.34, 91.8, C.line));
-        if (rng.chance(0.6)) car(x, 89.6, rng.chance(0.5) ? 0 : Math.PI, rng.pick(CAR_COLS));
+    pbox(0, 0.3, 100, 22, 0.6, 3, C.stone);
+    solid(-11, 98.5, 11, 101.5, 0.6);
+    bench(-6, 100.4, 0);
+    bench(6, 100.4, 0);
+    for (const [x0, x1] of [[-65, -31], [31, 65]]) {
+      lots.push([x0, 102.2, x1, 109.5]);
+      for (let x = x0 + 5; x <= x1 - 5; x += 2.8) {
+        markOps.push(() => rectG(x - 1.46, 103, x - 1.34, 107.8, C.line));
+        if (rng.chance(0.6)) car(x, 105.6, rng.chance(0.5) ? 0 : Math.PI);
       }
     }
-    occRect(-60, 66, 100, 94);
+    occRect(-72, 82, 120, 110);
     // clôtures (on traverse les voies aux passages à niveau)
-    const gaps = [[-67, -53], [-27, -13], [-12, 12], [13, 27], [53, 67]];
-    for (const fz of [74, 86]) {
-      let x = -53;
-      for (const [g0, g1] of [...gaps.slice(1), [100, 100]]) {
+    const gaps = [[-83, -61], [-35, -13], [-12, 12], [13, 35], [61, 83]];
+    for (const fz of [90, 102]) {
+      let x = -61;
+      for (const [g0, g1] of [...gaps.slice(1), [120, 120]]) {
         if (g0 - x > 2) fence(x, fz, g0, fz);
         x = Math.max(x, g1);
       }
@@ -575,22 +585,22 @@ export function buildTown(scene, LOOK, rng) {
   }
 
   // --- Campagne : ferme, maisons isolées, éoliennes, station-service ---
-  B({ x: -78, z: -112, w: 12, d: 14, h: 7, color: C.red, roof: C.roofs[0], kind: 'grange' });
+  B({ x: -88, z: -135, w: 12, d: 14, h: 7, color: C.red, roof: C.roofs[0], kind: 'grange' });
   frontSign(buildings[buildings.length - 1], 'FERME', 0, 8.4, 5.4);
-  B({ x: -97, z: -110, w: 10, d: 9, h: floors(2), color: C.houses[0], roof: C.roofs[3], kind: 'maison' });
-  pcyl(-88, 5, -124, 2.6, 10, C.grey);
-  pcyl(-88, 10.4, -124, 2.7, 0.8, C.red);
-  solidC(-88, -124, 2.7);
-  occRect(-104, -126, -70, -100);
-  B({ x: -2, z: 163, w: 10, d: 9, h: floors(2), color: C.houses[2], roof: C.roofs[0], kind: 'maison' });
-  B({ x: 8, z: 180, w: 12, d: 8, h: 5.5, color: C.red, roof: C.roofs[1], kind: 'hangar' });
-  pcyl(14, 4.5, 162, 2.2, 9, C.grey);
-  solidC(14, 162, 2.3);
-  for (const [x, z, a] of [[178, -140, 0], [178, -95, 0], [203, -60, 1], [203, 55, 1], [178, 62, 0], [-176, -32, 2], [-150, -32, 2]]) {
+  B({ x: -107, z: -133, w: 10, d: 9, h: floors(2), color: C.houses[0], roof: C.roofs[3], kind: 'maison' });
+  pcyl(-98, 5, -147, 2.6, 10, C.grey);
+  pcyl(-98, 10.4, -147, 2.7, 0.8, C.red);
+  solidC(-98, -147, 2.7);
+  occRect(-114, -149, -80, -123);
+  B({ x: -2, z: 191, w: 10, d: 9, h: floors(2), color: C.houses[2], roof: C.roofs[0], kind: 'maison' });
+  B({ x: 8, z: 208, w: 12, d: 8, h: 5.5, color: C.red, roof: C.roofs[1], kind: 'hangar' });
+  pcyl(14, 4.5, 190, 2.2, 9, C.grey);
+  solidC(14, 190, 2.3);
+  for (const [x, z, a] of [[213, -168, 0], [213, -114, 0], [243, -72, 1], [243, 66, 1], [213, 74, 0], [-211, -39, 2], [-182, -39, 2]]) {
     const b = B({ x, z, w: rng.range(8.5, 10), d: rng.range(8.5, 10), h: floors(rng.chance(0.5) ? 2 : 1), color: rng.pick(C.houses), roof: rng.pick(C.roofs), kind: 'maison' });
     if (b) door(b, a === 0 ? Math.PI / 2 : a === 1 ? -Math.PI / 2 : Math.PI, 1.4, 2.3);
   }
-  for (const [x, z] of [[226, -100], [232, -45], [226, 10]]) {
+  for (const [x, z] of [[270, -120], [276, -54], [270, 12]]) {
     pcyl(x, 11, z, 0.55, 22, C.white);
     pbox(x + 0.4, 22.4, z, 2.6, 1.2, 1.2, C.white);
     for (let i = 0; i < 3; i++) {
@@ -602,8 +612,8 @@ export function buildTown(scene, LOOK, rng) {
   }
   {
     // station-service au bord de la nationale
-    const sx = 100, sz = -176;
-    lots.push([sx - 14, -183, sx + 14, sz + 6]);
+    const sx = 120, sz = -211;
+    lots.push([sx - 14, -218, sx + 14, sz + 6]);
     pbox(sx, 4.9, sz, 16, 0.5, 8, C.white);
     pbox(sx, 4.4, sz - 4.05, 16, 0.5, 0.1, C.red);
     for (const [ox, oz] of [[-7, -3], [7, -3], [-7, 3], [7, 3]]) {
@@ -617,7 +627,7 @@ export function buildTown(scene, LOOK, rng) {
     addSign('STATION', sx, 5.6, sz - 4.15, Math.PI, 6, 1.1);
     const b = B({ x: sx, z: sz + 11, w: 12, d: 5, h: floors(1), color: C.white, roof: 'flat', kind: 'boutique' });
     door(b, Math.PI, 2, 2.4, C.glass);
-    occRect(sx - 16, -185, sx + 16, sz + 15);
+    occRect(sx - 16, -220, sx + 16, sz + 15);
   }
   // panneaux d'entrée de ville et de la nationale
   const roadSign = (text, x, z, yaw, w = 7) => {
@@ -629,38 +639,38 @@ export function buildTown(scene, LOOK, rng) {
     solidC(tmp2[0], tmp2[1], 0.15, 3);
     addSign(text, x, 3, z, yaw, w, 1.3, true);
   };
-  roadSign('VROUM VILLE', -12.5, -128, 0);
-  roadSign('VROUM VILLE', 110, 109, Math.PI / 2);
-  roadSign('VROUM VILLE', -180, -29, Math.PI / 2);
-  roadSign('LIGNE DROITE', -240, -178, Math.PI / 2, 7.5);
-  roadSign('LIGNE DROITE', 236, -202, Math.PI / 2, 7.5);
+  roadSign('VROUM VILLE', -13, -156, 0);
+  roadSign('VROUM VILLE', 132, 131.5, Math.PI / 2);
+  roadSign('VROUM VILLE', -228, -35.5, Math.PI / 2);
+  roadSign('LIGNE DROITE', -286, -213, Math.PI / 2, 7.5);
+  roadSign('LIGNE DROITE', 282, -243, Math.PI / 2, 7.5);
   // balises blanches le long de la nationale
-  for (let x = -236; x <= 236; x += 24) for (const s of [-1, 1]) if (roadIndexAt(x, -190 + s * 9.5) < 0) pbox(x, 0.5, -190 + s * 8.6, 0.2, 1, 0.2, C.white);
+  for (let x = -284; x <= 284; x += 24) for (const s of [-1, 1]) if (roadIndexAt(x, -228 + s * 12.5) < 0) pbox(x, 0.5, -228 + s * 11.6, 0.2, 1, 0.2, C.white);
 
   // Ballots de paille dans le pré du sud
-  for (const [x, z] of [[30, 190], [42, 205], [55, 186], [36, 224], [60, 214], [-30, 200], [-45, 222]]) {
+  for (const [x, z] of [[36, 228], [50, 246], [66, 223], [43, 269], [72, 257], [-36, 240], [-54, 266]]) {
     pcyl(x, 0.75, z, 0.75, 1.4, C.wheat, rng.range(0, 3), 0, Math.PI / 2);
     solidC(x, z, 0.9, 1.5);
   }
 
   // ---------- Champs de décor (rangs de cultures) ----------
   const crops = [
-    { x0: -190, z0: -130, x1: -152, z1: -72, a: C.grassLight, b: C.grass2 },
-    { x0: 75, z0: -118, x1: 140, z1: -62, a: C.wheat, b: C.yellow },
-    { x0: -60, z0: 152, x1: -12, z1: 242, a: C.soil, b: C.soilDark },
-    { x0: 22, z0: 152, x1: 75, z1: 242, a: C.grassLight, b: C.grass },
-    { x0: 100, z0: 122, x1: 180, z1: 242, a: C.wheat, b: C.grassLight },
+    { x0: -228, z0: -156, x1: -182, z1: -86, a: C.grassLight, b: C.grass2 },
+    { x0: 90, z0: -142, x1: 168, z1: -74, a: C.wheat, b: C.yellow },
+    { x0: -72, z0: 182, x1: -14, z1: 290, a: C.soil, b: C.soilDark },
+    { x0: 26, z0: 182, x1: 90, z1: 290, a: C.grassLight, b: C.grass },
+    { x0: 120, z0: 146, x1: 216, z1: 290, a: C.wheat, b: C.grassLight },
   ];
   for (const f of crops) occRect(f.x0, f.z0, f.x1, f.z1);
 
   // ---------- Tremplins ----------
   const ramps = [
-    { x: 106, z: -8, a: 0 },
-    { x: 124, z: 6, a: Math.PI },
-    { x: 106, z: 26, a: 0 },
-    { x: 124, z: 38, a: Math.PI },
-    { x: 112, z: 16, a: Math.PI / 2 },
-    { x: -4, z: 60, a: Math.PI / 2 }, // rue du sud, pour s'amuser
+    { x: 129, z: -6, a: 0 },
+    { x: 147, z: 8, a: Math.PI },
+    { x: 129, z: 28, a: 0 },
+    { x: 147, z: 40, a: Math.PI },
+    { x: 135, z: 18, a: Math.PI / 2 },
+    { x: -4, z: 72, a: Math.PI / 2 }, // rue du sud, pour s'amuser
   ];
   for (const r of ramps) {
     r.dx = Math.sin(r.a);
@@ -707,19 +717,19 @@ export function buildTown(scene, LOOK, rng) {
     const nx = dz, nz = -dx; // normale à la rue
     if (e.k === 'town') {
       const off = RW / 2 + 1.2;
-      for (let t = 10; t < L; t += 20) {
+      for (let t = 12; t < L; t += 24) {
         if (t < clr(e.a) || t > L - clr(e.b)) continue;
-        const side = (t / 20) % 2 < 1 ? 1 : -1;
+        const side = (t / 24) % 2 < 1 ? 1 : -1;
         const x = e.a.x + dx * t + nx * off * side, z = e.a.z + dz * t + nz * off * side;
-        if (nearCrossing(x, z, 8)) continue;
+        if (nearCrossing(x, z, RW / 2 + 4)) continue;
         lamps.push([x, z, Math.atan2(-nx * side, -nz * side)]);
       }
-      for (let t = 16; t < L - 12; t += 8) {
-        if (t < clr(e.a) + 4 || t > L - clr(e.b) - 4 || Math.abs((t % 20) - 10) < 3) continue;
+      for (let t = 18; t < L - 12; t += 8) {
+        if (t < clr(e.a) + 4 || t > L - clr(e.b) - 4 || Math.abs((t % 24) - 12) < 3) continue;
         for (const s of [-1, 1]) {
           const tt = t + rng.range(-1.5, 1.5);
           const x = e.a.x + dx * tt + nx * (RW / 2 + 1) * s, z = e.a.z + dz * tt + nz * (RW / 2 + 1) * s;
-          if (nearCrossing(x, z, 8)) continue;
+          if (nearCrossing(x, z, RW / 2 + 4)) continue;
           binSpots.push({ x, z });
         }
       }
@@ -732,7 +742,7 @@ export function buildTown(scene, LOOK, rng) {
       const ax = dx * sgn, az = dz * sgn; // du carrefour vers la rue
       const hx = -ax, hz = -az; // sens de la voiture qui arrive
       const w = e.w / 2;
-      const crossW = edges.some((q) => q.k === 'nat' && (q.a === n || q.b === n)) ? 7.5 : 5;
+      const crossW = edges.some((q) => q.k === 'nat' && (q.a === n || q.b === n)) ? WIDTH.nat / 2 + 0.5 : RW / 2 + 0.5;
       const x = n.x + ax * (crossW + 2.6) + -hz * (w + 1.2), z = n.z + az * (crossW + 2.6) + hx * (w + 1.2);
       stops.push([x, z, Math.atan2(ax, az)]);
     }
@@ -758,7 +768,10 @@ export function buildTown(scene, LOOK, rng) {
       const px = c.x + az * half * s + ax * 5 * s, pz = c.z + ax * half * -s + az * 5 * s;
       pbox(px, 0.6, pz, 0.4, 1.2, 0.4, C.white);
       const armYaw = vertical ? 0 : Math.PI / 2;
-      for (let k = 0; k < 4; k++) pbox(px, 1.6 + k * 1.1, pz, 0.16, 1.1, 0.16, k % 2 ? C.white : C.red, armYaw, 0, 0.12 * s);
+      for (let k = 0; k < 4; k++) {
+        const dec = -Math.sin(0.12 * s) * (0.4 + k * 1.1); // les morceaux suivent l'inclinaison de la barrière
+        pbox(px + Math.cos(armYaw) * dec, 1.6 + k * 1.09, pz - Math.sin(armYaw) * dec, 0.14, 1.1, 0.14, k % 2 ? C.white : C.red, armYaw, 0, 0.12 * s);
+      }
       // croix de Saint-André
       const qx = px + ax * 1.2 * s, qz = pz + az * 1.2 * s;
       pcyl(qx, 1.4, qz, 0.07, 2.8, C.grey);
@@ -774,16 +787,16 @@ export function buildTown(scene, LOOK, rng) {
   // ---------- Arbres ----------
   // bosquets : densité qui varie doucement (bois et haies naturelles en campagne)
   const dens = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 - 0.4) + 0.25 * Math.sin((x + z) * 0.07);
-  for (let i = 0; i < 9000 && trees.length < 760; i++) {
+  for (let i = 0; i < 9000 && trees.length < 230; i++) {
     const x = rng.range(-HALF + 4, HALF - 4), z = rng.range(-HALF + 4, HALF - 4);
     if (!occFree(x, z) || rng.next() > dens(x, z)) continue;
     tree(x, z, rng.range(0.8, 1.45));
   }
   // haies d'arbres en bordure des champs
   for (const f of crops) {
-    for (let x = f.x0; x <= f.x1; x += 7) {
-      if (rng.chance(0.6) && occFree(x, f.z0 - 2.5)) tree(x, f.z0 - 2.5, rng.range(0.8, 1.2));
-      if (rng.chance(0.6) && occFree(x, f.z1 + 2.5)) tree(x, f.z1 + 2.5, rng.range(0.8, 1.2));
+    for (let x = f.x0; x <= f.x1; x += 14) {
+      if (rng.chance(0.4) && occFree(x, f.z0 - 2.5)) tree(x, f.z0 - 2.5, rng.range(0.8, 1.2));
+      if (rng.chance(0.4) && occFree(x, f.z1 + 2.5)) tree(x, f.z1 + 2.5, rng.range(0.8, 1.2));
     }
   }
   for (const t of trees) circles.push({ x: t.x, z: t.z, r: 0.7 * t.k, h: 5 });
@@ -791,11 +804,9 @@ export function buildTown(scene, LOOK, rng) {
   for (const [x, z] of lamps) circles.push({ x, z, r: 0.25, h: 4.6 });
 
   // ---------- Sol : une texture dessinée une fois ----------
-  const TEX = isTouch ? 2048 : 4096;
-  const ppm = TEX / WORLD;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = TEX;
-  const g = cv.getContext('2d');
+  // town.js dessine le plan ; sol.js en fait du bitume, des dalles, de l'herbe et de la peinture
+  const pinceau = creerPinceau({ C, WORLD, low: R.low });
+  const { g, TEX, ppm } = pinceau;
   const P = (v) => (v + HALF) * ppm;
   function rectG(x0, z0, x1, z1, col) {
     g.fillStyle = col;
@@ -869,7 +880,7 @@ export function buildTown(scene, LOOK, rng) {
     if (roadKind[i] === 'town') rectG(x0 - SW, z0 - SW, x1 + SW, z1 + SW, C.sidewalk);
     else rectG(x0 - 0.8, z0 - 0.8, x1 + 0.8, z1 + 0.8, C.gravel); // accotements
   });
-  for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R + (x === 190 ? 0.8 : SW), x === 190 ? C.gravel : C.sidewalk);
+  for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R + (x === 228 ? 0.8 : SW), x === 228 ? C.gravel : C.sidewalk);
   for (const [x0, z0, x1, z1] of roadRects) rectG(x0, z0, x1, z1, C.road);
   for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R, C.road);
   for (const [x0, z0, x1, z1] of lots) rectG(x0, z0, x1, z1, C.road);
@@ -908,7 +919,7 @@ export function buildTown(scene, LOOK, rng) {
       const [ax, az] = at(t0, o), [bx, bz] = at(t1, o);
       line(ax, az, bx, bz, w, C.line);
     };
-    if (e.k === 'town') dashes(0, 2.6, 5, 0.3);
+    if (e.k === 'town') dashes(0, 3, 6, 0.36);
     else if (e.k === 'country') {
       dashes(0, 3, 7, 0.25);
       solidLine(e.w / 2 - 0.45, 0.2);
@@ -916,8 +927,8 @@ export function buildTown(scene, LOOK, rng) {
     } else {
       solidLine(0.22, 0.15);
       solidLine(-0.22, 0.15);
-      dashes(3.5, 3, 10, 0.18);
-      dashes(-3.5, 3, 10, 0.18);
+      dashes(5, 3, 10, 0.18);
+      dashes(-5, 3, 10, 0.18);
       solidLine(e.w / 2 - 0.5, 0.22);
       solidLine(-e.w / 2 + 0.5, 0.22);
     }
@@ -930,7 +941,8 @@ export function buildTown(scene, LOOK, rng) {
       const dx = Math.sign(m.x - n.x), dz = Math.sign(m.z - n.z);
       const d = n.round ? ROUND_R + 1.8 : RW / 2 + 1.6;
       const cx = n.x + dx * d, cz = n.z + dz * d;
-      for (let k = -3; k <= 3; k++) {
+      const half = Math.floor((RW / 2 - 0.9) / 1.2);
+      for (let k = -half; k <= half; k++) {
         if (dx === 0) rectG(cx + k * 1.2 - 0.3, cz - 1.2, cx + k * 1.2 + 0.3, cz + 1.2, C.line);
         else rectG(cx - 1.2, cz + k * 1.2 - 0.3, cx + 1.2, cz + k * 1.2 + 0.3, C.line);
       }
@@ -952,7 +964,8 @@ export function buildTown(scene, LOOK, rng) {
   }
   for (const op of markOps) op();
   // Zone de chargement de l'entrepôt
-  const depot = { x: 40, z: 50 };
+  const depot = { x: 48, z: 58 };
+  rectG(depot.x - 6, depot.z - 4, depot.x + 6, depot.z + 4, C.road);
   g.strokeStyle = C.yellow;
   g.lineWidth = 0.5 * ppm;
   g.strokeRect(P(depot.x - 5), P(depot.z - 3), 10 * ppm, 6 * ppm);
@@ -962,82 +975,30 @@ export function buildTown(scene, LOOK, rng) {
     g.lineTo(P(depot.x + k + 1.5), P(depot.z + 3));
     g.stroke();
   }
-  // Ombres douces au pied des bâtiments
-  g.fillStyle = 'rgba(0,0,0,0.18)';
-  for (const b of buildings) g.fillRect(P(b.x - b.w / 2 - 0.6), P(b.z - b.d / 2 - 0.6), (b.w + 1.2) * ppm, (b.d + 1.2) * ppm);
+  const sol = creerSol(scene, { pinceau, WORLD, buildings, trees, mat: R.mat, low: R.low, aniso: R.aniso });
 
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-  // Herbe au-delà du monde (horizon)
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshStandardMaterial({ color: C.grass, roughness: 1 }));
-  outer.rotation.x = -Math.PI / 2;
-  outer.position.y = -0.05;
-  scene.add(outer);
-
-  // ---------- Bâtiments (instanciés) ----------
+  // ---------- Bâtiments ----------
   const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, ...extra });
-  const winTex = makeWindowTexture(C);
-  const bodyGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const bodies = new THREE.InstancedMesh(bodyGeo, windowMaterial(winTex), buildings.length);
-  const pitched = buildings.filter((b) => b.roof !== 'flat');
-  const roofs = new THREE.InstancedMesh(prismGeometry(), mat('#ffffff'), pitched.length);
-  const flats = buildings.filter((b) => b.roof === 'flat');
-  const flatRoofs = new THREE.InstancedMesh(bodyGeo, mat(C.roofFlat), flats.length);
-  {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
-    buildings.forEach((b, i) => {
-      m.compose(p.set(b.x, 0, b.z), q.identity(), s.set(b.w, b.h, b.d));
-      bodies.setMatrixAt(i, m);
-      bodies.setColorAt(i, col.set(b.color));
-    });
-    pitched.forEach((b, i) => {
-      const along = b.w > b.d;
-      q.setFromAxisAngle(UP, along ? 0 : Math.PI / 2);
-      m.compose(p.set(b.x, b.h, b.z), q, s.set((along ? b.w : b.d) + 0.8, Math.min(b.h, 7) * 0.45, (along ? b.d : b.w) + 0.8));
-      roofs.setMatrixAt(i, m);
-      roofs.setColorAt(i, col.set(b.roof));
-    });
-    flats.forEach((b, i) => {
-      m.compose(p.set(b.x, b.h, b.z), q.identity(), s.set(b.w + 0.6, 0.6, b.d + 0.6));
-      flatRoofs.setMatrixAt(i, m);
-    });
-  }
-  for (const im of [bodies, roofs, flatRoofs]) {
-    im.castShadow = true;
-    im.receiveShadow = true;
-    im.computeBoundingSphere();
-    scene.add(im);
-  }
+  for (const b of buildings) if (b.face === undefined) b.face = versRue(b);
+  const batis = creerBatiments(scene, buildings, R.mat, { low: R.low }); // règle aussi b.h sur les vrais murs
 
   // ---------- Panneaux texte (un atlas, un seul maillage) ----------
   scene.add(makeSigns(signs, C));
 
   // ---------- Arbres ----------
-  {
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6).translate(0, 0.8, 0);
-    const leafGeo = new THREE.IcosahedronGeometry(1.6, 0).translate(0, 2.9, 0);
-    const trunks = new THREE.InstancedMesh(trunkGeo, mat(C.trunk), trees.length);
-    const leaves = new THREE.InstancedMesh(leafGeo, mat('#ffffff'), trees.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
-    trees.forEach((t, i) => {
-      q.setFromAxisAngle(UP, rng.range(0, 6.28));
-      m.compose(p.set(t.x, 0, t.z), q, s.set(t.k, t.k, t.k));
-      trunks.setMatrixAt(i, m);
-      leaves.setMatrixAt(i, m);
-      leaves.setColorAt(i, col.set(rng.pick(C.leaves)));
-    });
-    for (const im of [trunks, leaves]) {
-      im.castShadow = true;
-      im.computeBoundingSphere();
-      scene.add(im);
-    }
+  const LOIN = HALF + 12;
+  const foret = trees.map((t) => {
+    const ville = Math.hypot(t.x + 48, t.z - 24) < 170;
+    return { x: t.x, z: t.z, h: t.k * (ville ? 6.6 : 9.5) * rng.range(0.9, 1.15), nom: ville ? rng.pick(['tilleul', 'tilleul', 'erable', 'bouleau']) : rng.pick(['chene', 'chene', 'erable', 'tilleul', 'bouleau']), rot: rng.range(0, 6.28), clair: rng.range(0.82, 1.08) };
+  });
+  // lisière au loin, hors du monde : ferme l'horizon
+  for (let i = 0; i < (R.low ? 150 : 300); i++) {
+    const a = rng.range(0, 6.283), d = LOIN + rng.range(0, 1) ** 2 * 170, k = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    foret.push({ x: Math.cos(a) * k * d, z: Math.sin(a) * k * d, h: rng.range(10, 17), nom: rng.pick(['chene', 'erable', 'tilleul']), rot: rng.range(0, 6.28), clair: rng.range(0.75, 0.98) });
   }
+  const arbres = creerArbres(scene, foret, R.arbres);
 
+  const eau = matiereEau();
   // ---------- Eau : lac + rivière (un seul maillage) ----------
   {
     const pos = [];
@@ -1058,14 +1019,14 @@ export function buildTown(scene, LOOK, rng) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const water = new THREE.Mesh(geo, mat(C.water, { roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide, flatShading: false }));
+    const water = new THREE.Mesh(geo, eau.m);
     water.position.y = 0.05;
     scene.add(water);
   }
 
   // ---------- Pont du train sur la rivière ----------
   {
-    const bz = 210, bx = riverXAt(bz), span = RIVER_W + 9;
+    const bz = 252, bx = riverXAt(bz), span = RIVER_W + 9;
     pbox(bx, -0.12, bz, span, 0.5, 5, C.stone);
     for (const s of [-1, 1]) {
       pbox(bx, 2.6, bz + s * 2.4, span, 0.35, 0.3, C.red); // poutre haute
@@ -1088,8 +1049,8 @@ export function buildTown(scene, LOOK, rng) {
       rail.sample(i * 1.2, o);
       if (roadIndexAt(o.x, o.z) < 0) keep.push(i);
     }
-    const sleepers = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.18, 0.4), mat(C.trunk), keep.length);
-    const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat(C.rail, { metalness: 0.6, roughness: 0.4 }), count * 2);
+    const sleepers = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 0.2, 0.26), mat('#a9a59b'), keep.length);
+    const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat('#a7a29a', { metalness: 0.85, roughness: 0.32 }), count * 2);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
     keep.forEach((i, j) => {
       rail.sample(i * 1.2, o);
@@ -1105,7 +1066,7 @@ export function buildTown(scene, LOOK, rng) {
       for (const k of [0, 1]) {
         const off = k ? 0.75 : -0.75;
         const nx = -o.dz * off, nz = o.dx * off, nx2 = -o2.dz * off, nz2 = o2.dx * off;
-        m.compose(p.set((o.x + nx + o2.x + nx2) / 2, 0.26, (o.z + nz + o2.z + nz2) / 2), q, s.set(0.14, 0.16, len));
+        m.compose(p.set((o.x + nx + o2.x + nx2) / 2, 0.26, (o.z + nz + o2.z + nz2) / 2), q, s.set(0.08, 0.17, len));
         bars.setMatrixAt(i * 2 + k, m);
       }
     }
@@ -1118,7 +1079,17 @@ export function buildTown(scene, LOOK, rng) {
 
   // ---------- Tremplins (instanciés) ----------
   {
-    const im = new THREE.InstancedMesh(wedgeGeometry(RAMP.width, RAMP.h, RAMP.len), mat(C.ramp), ramps.length);
+    // bois peint : bandes antidérapantes sur la pente, bords blancs
+    const mr = mat(C.ramp, { roughness: 0.6 });
+    mr.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; varying float vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vR = position; vP = step( 0.1, normal.y );');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; varying float vP;').replace('#include <map_fragment>', `
+  float bandes = step( 0.62, fract( vR.z / 0.9 ) ) * step( abs( vR.x ), ${(RAMP.width / 2 - 0.55).toFixed(2)} ), bords = step( ${(RAMP.width / 2 - 0.3).toFixed(2)}, abs( vR.x ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.035 ), bandes * vP * 0.85 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), bords * vP );
+  diffuseColor.rgb *= mix( 0.75 + 0.2 * step( 0.04, fract( vR.y / 0.45 ) ), 1.0, vP );`);
+    };
+    const im = new THREE.InstancedMesh(wedgeGeometry(RAMP.width, RAMP.h, RAMP.len), mr, ramps.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
     ramps.forEach((r, i) => {
       q.setFromAxisAngle(UP, r.a);
@@ -1131,8 +1102,8 @@ export function buildTown(scene, LOOK, rng) {
   }
 
   // ---------- Blé (instancié, une touffe par cellule) ----------
-  const wheatGeo = new THREE.BoxGeometry(2.45, 1.3, 2.45).translate(0, 0.65, 0);
-  const wheat = new THREE.InstancedMesh(wheatGeo, mat(C.wheat), fieldCells.length);
+  const ble = touffeBle(FIELD.cell);
+  const wheat = new THREE.InstancedMesh(ble.geo, ble.mat, fieldCells.length);
   const wm = new THREE.Matrix4(), wq = new THREE.Quaternion(), wp = new THREE.Vector3(), ws = new THREE.Vector3();
   function setWheat(i, k) {
     const c = fieldCells[i];
@@ -1144,55 +1115,18 @@ export function buildTown(scene, LOOK, rng) {
     const col = new THREE.Color();
     fieldCells.forEach((c, i) => {
       setWheat(i, 1);
-      wheat.setColorAt(i, col.set(rng.pick([C.wheat, C.wheat, C.yellow])));
+      wheat.setColorAt(i, col.set(rng.pick(['#ffffff', '#f3e6cc', '#e9dcc0'])));
     });
   }
-  wheat.castShadow = true;
+  wheat.receiveShadow = true;
   wheat.computeBoundingSphere();
   scene.add(wheat);
 
-  // ---------- Lampadaires (instanciés) ----------
-  {
-    const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 4.6, 6).translate(0, 2.3, 0), mat(C.black), lamps.length);
-    const heads = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.5, 0.25, 1.2).translate(0, 4.6, 0.45),
-      new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light, emissiveIntensity: 0.35 }),
-      lamps.length,
-    );
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
-    lamps.forEach(([x, z, yaw], i) => {
-      q.setFromAxisAngle(UP, yaw);
-      m.compose(p.set(x, 0, z), q, s);
-      poles.setMatrixAt(i, m);
-      heads.setMatrixAt(i, m);
-    });
-    poles.castShadow = true;
-    for (const im of [poles, heads]) {
-      im.computeBoundingSphere();
-      scene.add(im);
-    }
-  }
-
-  // ---------- Petit décor : boîtes et cylindres (deux maillages pour tout) ----------
-  scene.add(instancedProps(new THREE.BoxGeometry(1, 1, 1), propBoxes, mat('#ffffff')));
-  scene.add(instancedProps(new THREE.CylinderGeometry(0.5, 0.5, 1, 8), propCyls, mat('#ffffff')));
-
-  // ---------- Nuages ----------
-  {
-    const puffs = [];
-    for (let k = 0; k < 26; k++) {
-      const cx = rng.range(-380, 380), cz = rng.range(-380, 380), cy = rng.range(48, 72);
-      for (let j = 0; j < 5; j++) puffs.push([cx + rng.range(-9, 9), cy + rng.range(-1.5, 2), cz + rng.range(-5, 5), rng.range(4, 8)]);
-    }
-    const clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff', { roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.55 }), puffs.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
-    puffs.forEach(([x, y, z, r], i) => {
-      m.compose(p.set(x, y, z), q, s.set(r, r * 0.7, r));
-      clouds.setMatrixAt(i, m);
-    });
-    clouds.computeBoundingSphere();
-    scene.add(clouds);
-  }
+  // ---------- Mobilier : lampadaires, voitures garées, petit décor ----------
+  creerLampadaires(scene, lamps);
+  creerVoitures(scene, cars, R.low);
+  creerProps(scene, new THREE.BoxGeometry(1, 1, 1), propBoxes, C, R.mat, false);
+  creerProps(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, R.low ? 10 : 18), propCyls, C, R.mat, true);
 
   // ---------- Grille des collisions ----------
   const GC = 16, GN = Math.ceil(WORLD / GC);
@@ -1328,45 +1262,18 @@ export function buildTown(scene, LOOK, rng) {
     rail, stations, ramps, RAMP, houses, buildings, binSpots, depot, nodes, edges, fieldCells, wheat, setWheat,
     surfaceAt, heightAt, collide, blocked, nearestNode, FIELD, CROSS, LAKE, RIVER, RIVER_W, roadRects, roadKind, lots,
     roundabouts: ROUNDABOUTS.map(([x, z]) => ({ x, z, r: ROUND_R, island: ISLAND_R })), crossings,
-    spawn: { x: -40, z: 50, a: 0 }, // devant le garage
+    // à chaque image : détail des bâtiments selon la distance, vent, vagues
+    animer(camera, t) {
+      batis.suivre(camera.position);
+      sol.temps(t);
+      arbres.temps(t);
+      eau.uT.value = t;
+    },
+    spawn: { x: -48, z: 58, a: 0 }, // devant le garage
   };
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-
-// Boîtes / cylindres instanciés avec couleur par instance. list : [x,y,z, sx,sy,sz, couleur, lacet, tangage, roulis]
-function instancedProps(geo, list, material) {
-  const im = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), col = new THREE.Color();
-  list.forEach((o, i) => {
-    e.set(o[8], o[7], o[9], 'YXZ');
-    q.setFromEuler(e);
-    m.compose(p.set(o[0], o[1], o[2]), q, s.set(o[3], o[4], o[5]));
-    im.setMatrixAt(i, m);
-    im.setColorAt(i, col.set(o[6]));
-  });
-  im.count = list.length;
-  im.castShadow = im.receiveShadow = true;
-  im.computeBoundingSphere();
-  return im;
-}
-
-// Façades : les fenêtres gardent leur taille quelle que soit la taille du bâtiment (un étage = 3,2 m).
-function windowMaterial(map) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', map, flatShading: true, roughness: 0.85 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace(
-      '#include <uv_vertex>',
-      `#include <uv_vertex>
-#if defined( USE_INSTANCING ) && defined( USE_MAP )
-  vec3 iSc = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
-  vec2 iRep = abs( normal.x ) > 0.5 ? iSc.zy : ( abs( normal.z ) > 0.5 ? iSc.xy : vec2( 0.0 ) );
-  vMapUv = uv * iRep / 6.4;
-#endif`,
-    );
-  };
-  return m;
-}
 
 // Tous les panneaux dans une seule texture et un seul maillage.
 function makeSigns(signs, C) {
@@ -1377,11 +1284,12 @@ function makeSigns(signs, C) {
   const g = cv.getContext('2d');
   signs.forEach((s, i) => {
     const y = i * RH;
-    g.fillStyle = C.signBg;
+    g.fillStyle = s.fond ?? C.signBg;
     g.beginPath();
-    g.roundRect(4, y + 4, 504, RH - 8, 18);
+    if (s.fond) g.rect(0, y + 1, 512, RH - 2);
+    else g.roundRect(4, y + 4, 504, RH - 8, 18);
     g.fill();
-    g.fillStyle = C.signFg;
+    g.fillStyle = s.texte ?? C.signFg;
     // le panneau n'a pas les proportions de la ligne de l'atlas : on étire le texte pour compenser
     const k = 512 / RH / (s.w / s.h);
     let fs = 60;
@@ -1419,20 +1327,8 @@ function makeSigns(signs, C) {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-}
-
-// Prisme triangulaire (toit à deux pans), base 1x1 posée sur y=0, faîte en y=1, le long de x.
-function prismGeometry() {
-  const s = new THREE.Shape();
-  s.moveTo(-0.5, 0);
-  s.lineTo(0.5, 0);
-  s.lineTo(0, 1);
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false });
-  g.translate(0, 0, -0.5);
-  g.rotateY(Math.PI / 2);
-  return g;
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.18, alphaTest: 0.5 }));
 }
 
 // Coin de tremplin : largeur w, hauteur h, longueur len, monte le long de +z (pied en z=0).
@@ -1447,20 +1343,4 @@ function wedgeGeometry(w, h, len) {
   g.translate(w / 2, 0, 0);
   g.computeVertexNormals();
   return g;
-}
-
-function makeWindowTexture(C) {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 128, 128);
-  g.fillStyle = C.window;
-  for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) g.fillRect(14 + x * 64, 16 + y * 60, 36, 30);
-  g.fillStyle = 'rgba(255,255,255,0.5)';
-  for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) g.fillRect(18 + x * 64, 20 + y * 60, 8, 22);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
 }

@@ -22,7 +22,8 @@ mkdirSync(outDir, { recursive: true });
 const server = await createServer({ logLevel: 'error', server: { port: 5198, strictPort: false, hmr: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// GPU=1 : vraie carte graphique (bien moins de processeur que le rendu logiciel)
+const browser = await chromium.launch({ args: process.env.GPU ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 // Code exécuté dans la page : une stratégie par mission, appelée à chaque pas.
 function robotInPage() {
@@ -92,8 +93,8 @@ function robotInPage() {
       // on remorque vers le garage
       const dx = m.drop.x - P.x, dz = m.drop.z - P.z, d = Math.hypot(dx, dz);
       shot ||= d < 60;
-      // en ligne droite on bute sur les maisons (ville agrandie) : on saute à 12 m du garage, puis on roule doucement
-      if (d > 12) tp(m.drop.x - (dx / d) * 12, m.drop.z - (dz / d) * 12, Math.atan2(dx, dz));
+      // en ligne droite on bute sur les maisons : on saute dans la rue, 12 m au sud des portes, puis on roule doucement
+      if (d > 12.5) tp(m.drop.x, m.drop.z + 12, Math.PI);
       else if (d > 3) tp(P.x + (dx / d) * Math.min(d, 0.25), P.z + (dz / d) * Math.min(d, 0.25), Math.atan2(dx, dz));
     },
     taxi(m) {
