@@ -2,8 +2,10 @@
 import { TALENTS } from './donnees.js';
 
 const MAX = 9; // lignes affichées sans défiler
-// Un bon départ pour tout le monde : frapper, faire frapper, s'enrichir, tenir, puis gagner plus d'éclats.
-const CONSEIL = [['lame', 4], ['serment', 4], ['butin', 3], ['cuir', 3], ['moisson', 3], ['cour', 1], ['rafale', 3], ['traque', 1], ['heritage', 1], ['lame', 10], ['serment', 10], ['butin', 10], ['moisson', 10], ['meute', 5], ['bourreau', 5], ['cour', 2], ['jumelle', 1], ['cuir', 10], ['precision', 5], ['oeil', 5], ['cour', 5], ['traque', 7], ['lameSF', 10], ['ombreSF', 10]];
+// Le meilleur ordre trouvé en simulant des parties entières depuis zéro (DESIGN.md, « Plan conseillé »). Mémoire compte beaucoup : les ombres portent la suite.
+const CONSEIL = [['butin', 3], ['lame', 4], ['serment', 4], ['cuir', 3], ['heritage', 1], ['cour', 2], ['moisson', 10], ['serment', 10], ['butin', 10], ['memoire', 5], ['rafale', 3], ['lame', 10], ['traque', 4], ['meute', 5], ['bourreau', 5], ['jumelle', 1], ['oeil', 5], ['precision', 5], ['cuir', 10], ['cour', 5], ['traque', 7], ['garde', 5], ['rabais', 5], ['primes', 5], ['lien', 5], ['revanche', 2], ['sillage', 5], ['rafale', 5], ['charge', 3], ['deferlante', 5], ['elan', 5], ['savoir', 5], ['sangfroid', 3], ['seve', 5], ['epines', 5], ['revanche', 4], ['dormeur', 5], ['corrupteur', 4], ['souffle', 1], ['etoile', 3], ['flair', 5], ['veillee', 3], ['grimpeur', 5]];
+// Puis les talents sans limite, tous ensemble, par paliers : rang 10, 30, 50… L'or d'abord, il paie le reste.
+const SANS_FIN = ['orSF', 'destinSF', 'ombreSF', 'lameSF', 'vieSF'];
 export function creerPlan({ S, M, emet }) {
   const n = (id) => S.talents[id] ?? 0;
   const borne = (id, r) => Math.min(TALENTS[id].max, r);
@@ -52,7 +54,14 @@ export function creerPlan({ S, M, emet }) {
       e.r = borne(e.id, e.r + d); range(); if (d > 0) suis();
     },
     monte(i) { const l = S.plan.l; if (i > 0 && l[i]) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; suis(); } },
-    conseille() { S.plan.l = []; for (const [id, r] of CONSEIL) if (S.plan.l.length < MAX && prevu(id) < r) S.plan.l.push({ id, r }); suis(); },
+    /** Remplit les lignes avec la suite du conseil : il y en a toujours une. */
+    conseille() {
+      const l = S.plan.l = [];
+      const ajoute = (id, r) => { if (l.length < MAX && prevu(id) < r) l.push({ id, r }); };
+      for (const [id, r] of CONSEIL) ajoute(id, r);
+      for (let r = 10; l.length < MAX; r += 20) for (const id of SANS_FIN) ajoute(id, r);
+      suis();
+    },
     active() { S.plan.on = !S.plan.on; suis(); },
   };
 }

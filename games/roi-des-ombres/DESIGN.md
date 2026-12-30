@@ -423,3 +423,11 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Talent La cour : 5 rangs (4, 7, 10, 13, 16 éclats), donc 6 places dès le niveau 1. Le vœu du trio garde sa limite de 3.
 - Talent Traque : 7 rangs (le dernier coûte 9 éclats), 1 seul monstre avant le boss. Les rencontres arrivent alors avant ce monstre.
 - Tests d'écran : `&montre=rencontres&rencontres=marchand:etoile,rouge:pret,coffre:ouvre,rival:bat`, `&evt=marchand` (rouge, coffre, rival).
+
+### Plan conseillé (v1.8, 30/12/2026)
+
+- Demande de Bryan : que « Plan conseillé » soit le meilleur plan possible.
+- `CONSEIL` (`plan.js`) couvre tous les talents limités, puis `SANS_FIN` ajoute les cinq talents sans limite par paliers (10, 30, 50…) : le bouton a toujours une suite à proposer.
+- Ordre cherché en simulant des parties entières (Éveil après 1 min sans nouveau portail, plusieurs graines). Depuis zéro, 5 h : portail 160 environ contre 105 avec l'ancien conseil. Depuis une partie au portail 140, 7 h : 240 contre 184.
+- Mémoire tôt (XP des ombres) compte beaucoup. Les bons ordres se valent à quelques portails près ; La cour 5 en tout premier est mauvais.
+- La liste garde 9 lignes : il faut retoucher « Plan conseillé » quand elle est vide.
