@@ -543,7 +543,7 @@ function update(dt) {
 
   // Roues
   for (const w of m.wheels) w.obj.rotation.x += (player.speed * dt) / w.r;
-  for (const s of m.steer) s.rotation.y = player.steer * 0.45;
+  for (const s of m.steer) s.rotation.y = -player.steer * 0.45; // steer > 0 = à droite, l'angle diminue
 
   // Mission
   if (game.mission) {
@@ -958,7 +958,7 @@ function render() {
   if (m) {
     m.root.position.set(player.x, player.y, player.z);
     m.root.rotation.y = player.a;
-    m.body.rotation.z = -player.lean;
+    m.body.rotation.z = player.veh.moto ? player.lean : -player.lean; // une moto penche vers l'intérieur du virage, une voiture vers l'extérieur
     // tangage sur la pente / en l'air
     m.body.rotation.x = player.air ? clamp(-player.vy * 0.03, -0.3, 0.3) : player.y > 0.05 ? -0.26 : 0;
     m.body.scale.set(1 + (1 - player.squash) * 0.5, player.squash, 1 + (1 - player.squash) * 0.5);
