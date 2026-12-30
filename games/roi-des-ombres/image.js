@@ -127,7 +127,7 @@ function compose() {
     txt('n’est jamais absorbée sans te demander.', 26, 106, 16, DOUX, 'left', 600, 490);
     txt('Toutes :', 26, 148, 19, PAL.fg, 'left', 800);
     boutonsDessus();
-  } else if (game.ecran === 'reglages') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Réglages', 26, 60, 38, PAL.fg, 'left', 900); txt(NUMERO, 196, 66, 17, PAL.muted, 'left', 700); boutonsDessus(); }
+  } else if (game.ecran === 'reglages') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Réglages', 26, 60, 38, PAL.fg, 'left', 900); txt(NUMERO, 180, 66, 17, '#a9a3bd', 'left', 700); boutonsDessus(); }
   else if (game.ecran === 'menu') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Menu', 26, 52, 38, PAL.fg, 'left', 900); boutonsDessus(); }
   else if (game.ecran === 'carte') { cartes.carte(anim.t); boutonsDessus(); }
   else if (game.ecran === 'fiche') { cartes.ombre(ombreVue(), anim.t); boutonsDessus(); const l = cartes.suite(); if (l.length > 1) txt(`${l.indexOf(ombreVue()) + 1} / ${l.length}`, W / 2, 857, 15, DOUX, 'center', 800); }
