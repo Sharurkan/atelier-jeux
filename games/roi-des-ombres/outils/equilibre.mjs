@@ -67,7 +67,7 @@ for (; t < fin; t += 1 / 20 / (P.M.vitesse?.() ?? 1)) {
     if (P.R.charge >= 1) P.A.technique();
     const c = ['force', 'vita', 'agi', 'crit'].filter((k) => P.S[k] < 50 || k === 'force' || k === 'vita').map((k) => [P.M.cout(k), () => P.A.ameliore(k)]);
     c.push([P.M.coutArme(P.S.arme), () => P.A.forge()]);
-    const garde = process.env.GUILDE && P.M.guilde.attend(); // il économise pour la guilde
+    const garde = process.env.GUILDE && P.M.guilde.moinsCher() < 400 * P.M.orMonstre() * P.M.multOr(); // il économise pour la guilde, si c'est à sa portée
     for (let i = 0; i < 5 && !garde; i++) { c.sort((a, b) => a[0] - b[0]); if (P.S.or >= c[0][0]) { c[0][1](); c[0][0] *= 1.15; } }
   }
 }

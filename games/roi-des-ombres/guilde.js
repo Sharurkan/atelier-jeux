@@ -50,7 +50,9 @@ export function creerGuilde({ S, rng, emet }) {
   const pretExamen = (id) => { const b = besoin(id); return b !== null && G.membres[id].t >= b; };
   const prixExamen = (id) => GUILDE.examen[G.membres[id].r];
   const suivant = () => GUILDE.niveaux[niveau() - 1] ?? null;
-  const attend = () => ouverte() && ((!!G.porte && libre()) || Object.keys(G.membres).some(pretExamen));
+  /** Le moins cher de ce qui attend (recrue à la porte, examen prêt), ou l'infini. */
+  const moinsCher = () => Math.min(...(G.porte && libre() ? G.porte.map(prix) : []), ...Object.keys(G.membres).filter(pretExamen).map(prixExamen));
+  const attend = () => ouverte() && S.or >= moinsCher(); // seulement si on peut payer : sinon le point rouge resterait allumé après un Éveil
 
   /** On frappe à la porte dès qu'une place est libre : deux chasseurs, ou un légendaire. Celui qu'on ne prend pas reviendra. */
   function visite() {
@@ -102,5 +104,5 @@ export function creerGuilde({ S, rng, emet }) {
       if (!avant && m.t >= GUILDE.rangs[m.r]) emet('guildeExamen', id);
     }
   }
-  return { ouverte, nb, points, niveau, places, libre, bonus, prix, besoin, pretExamen, prixExamen, suivant, attend, visite, recrute, examen, travaille };
+  return { ouverte, nb, points, niveau, places, libre, bonus, prix, besoin, pretExamen, prixExamen, suivant, moinsCher, attend, visite, recrute, examen, travaille };
 }

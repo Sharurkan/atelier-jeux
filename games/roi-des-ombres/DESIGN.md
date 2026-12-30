@@ -171,7 +171,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - `guilde.js` : règles, `GUILDE` (équilibre), 11 `RECRUES` dont 2 légendaires. `hall.js` : écran. Bouton Guilde dès le portail 10. Personne ne se bat, donc jamais d'équipe à changer, et tout le monde finit par venir.
 - À chaque portail franchi, si une place est libre, deux chasseurs frappent (un légendaire aux niveaux 4 et 8). Ils attendent sans limite. Prix en or seulement : l'essence renforce l'attaque, la dépenser affaiblirait le héros.
 - Chaque monstre vaincu fait travailler tout le monde (chef : 10, absence comprise). Assez de travail : un examen payant, toujours réussi. La somme des rangs donne le niveau de guilde, donc les places. Tout est gardé à l'Éveil (`S.guilde`).
-- Prix uniques (30/12/2026, choix de Bryan) : les mêmes à tous les portails, sans lien avec les bonus d'or (`GUILDE.prix`, `legende.prix`, `examen`). Un haut rang se paie donc seulement plus loin : vers les portails 17, 34, 43, 55 et 75. Hors de prix juste après un Éveil : voulu.
+- Prix uniques (30/12/2026, choix de Bryan) : les mêmes à tous les portails, sans lien avec les bonus d'or (`GUILDE.prix`, `legende.prix`, `examen`). Un haut rang se paie donc seulement plus loin : vers les portails 17, 34, 43, 55 et 75. Hors de prix juste après un Éveil : voulu. Le point rouge et le conseil d'accueil (`attend`) n'appellent que si l'or suffit.
 - Équilibre : `GUILDE=1 GRAINE=2 BILAN=2 node games/roi-des-ombres/outils/equilibre.mjs 12 auto tour`. La progression reste la même avec ou sans ; guilde complète vers 11 h de jeu.
 - Test : `?test&portail=22&montre=guilde&membres=forge:3,soin:0&porte=astre&pret=forge`.
 
