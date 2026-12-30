@@ -408,5 +408,6 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - `sons.js` : `son(nom, { vol, hauteur, delai })`, réglages dans `REGLAGE`. Jamais deux fois la même variante de suite. Les petits sons baissent sous les gros. Les sons fréquents baissent en vitesse ×3.
 - Outils dans `outils/sons/` : `recettes.mjs` (un son = une recette), `fabriquer.mjs` (refait la banque, `tout` pour tout refaire), `partie.mjs` (mesure de vraies scènes, avant et après), `page.mjs` (page d'écoute `.snaps/sons-ombres/ecoute.html`).
 - Format Ogg Opus : muet sur iPhone et iPad avant iOS 18.4. Sans effet sur la tablette Android.
-- 1re écoute de Bryan : cris du loup, du démon et du dragon, bond de Vieux Croc et souffle à refaire. Tous les cinq venaient du même enregistrement de T-rex accéléré ou ralenti. Refaits avec `gorge` (voix d'animal calculée) et `flamme` dans `bibli.mjs`.
-- À faire : 2e écoute par Bryan, essai sur la tablette. Pas de musique ni d'ambiance pour l'instant.
+- Cris du loup, du démon et du dragon, bond de Vieux Croc et souffle : refusés deux fois par Bryan (T-rex accéléré ou ralenti, puis voix calculées). Faits maintenant avec de vrais loups, lions, tigres et flammes, peu transformés. À retenir : pour une bête, partir d'un vrai enregistrement.
+- Pour refaire la banque de zéro : `telecharger.mjs`, `decode.mjs`, puis `fabriquer.mjs tout`.
+- À faire : 3e écoute par Bryan, essai sur la tablette. Pas de musique ni d'ambiance pour l'instant.

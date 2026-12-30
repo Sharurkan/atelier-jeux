@@ -35,3 +35,12 @@ sons.bin, sons.json : sons faits en code pour ce jeu (outils/sons), certains mé
   Jaw or teeth bite at air, Wigglesworth (Freesound), CC0, https://freesound.org/people/Wigglesworth/sounds/830093/
   Tonnerre : « Rhumphries - rbh-thunder-storm », RHumphries, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), découpé, filtré et mélangé,
   https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg
+  Animaux et feu, freesound.org, coupés, filtrés et mélangés (loup, Vieux Croc, démon, dragon, souffle) :
+  Cooper Creek solitary wolf howl, betchkal, CC0, https://freesound.org/people/betchkal/sounds/500646/
+  wolves.wav, Paresh, CC0, https://freesound.org/people/Paresh/sounds/158780/
+  wolf-growl.wav, newagesoup, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modifié, https://freesound.org/people/newagesoup/sounds/338674/
+  Lion.wav, GJ55GB, CC0, https://freesound.org/s/488348/
+  Lion roaring.mp3, Bidone, CC0, https://freesound.org/people/Bidone/sounds/69572/
+  tiger roar, videog, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modifié, https://freesound.org/people/videog/sounds/149190/
+  Dragon Breathing Fire (Stereo), marlarhouse, CC0, https://freesound.org/people/marlarhouse/sounds/770004/
+  Flamethrower, SamsterBirdies, CC0, https://freesound.org/people/SamsterBirdies/sounds/490166/
