@@ -30,7 +30,25 @@ Bruitages du jeu|Game sound effects
 Sauvegarde|Save
 Exporter ou importer ta partie|Export or import your game
 Automatique|Automation
-Les âmes après un boss, et les achats|Souls after a boss, and purchases
+Les âmes, les achats et les rencontres|Souls, purchases and encounters
+Rencontres|Encounters
+Rencontres automatiques|Automatic encounters
+Choisis une fois ce que tu réponds au marchand, aux portails rouges et aux coffres : le jeu le fera tout seul.|Choose once how you answer the merchant, red gates and chests: the game will do it for you.
+« Demander » : tu choisis à chaque fois, comme avant.|“Ask”: you choose every time, as before.
+Dans Automatique, « Rencontres » répond pour toi au marchand, aux portails rouges et aux coffres abandonnés.|Under Automatic, “Encounters” answers the merchant, red gates and abandoned chests for you.
+Le jeu répond à ta place aux rencontres d’un portail.|The game answers a gate’s encounters for you.
+Tes choix restent après un Éveil.|Your choices stay after an Awakening.
+Le jeu achète avec ton or, sauf ta réserve.|The game buys with your gold, except your reserve.
+Pas assez d’or : rien n’est acheté.|Not enough gold: nothing is bought.
+Les portails rouges|Red gates
+« Si je suis prêt » : seulement si tu peux battre le chef.|“If I’m ready”: only if you can beat the chief.
+Si tu tombes, tu ne perds rien.|If you fall, you lose nothing.
+Les coffres abandonnés|Abandoned chests
+Un sur trois est une Mimique : le combat se lance tout seul.|One in three is a Mimic: the fight starts by itself.
+Si tu perds contre elle, tu ne perds rien.|If you lose to it, you lose nothing.
+Si je suis prêt|If I’m ready
+Étoile|Star
+Répondre tout seul|Answer automatically
 Nouvelle partie|New game
 Tout recommencer depuis le début|Start all over again
 Retour à l’atelier|Back to the arcade
@@ -983,6 +1001,7 @@ Primes|Bounties
 Or des chefs et des gardiens +# %|Gold from chiefs and guardians +# %
 Traque|Hunt
 # monstres avant le boss d’un portail|# monsters before a gate boss
+# monstre avant le boss d’un portail|# monster before a gate boss
 Flair|Flair
 # % de chance de trouver une arme sur un monstre|# % chance to find a weapon on a monster
 Dormeur|Sleeper

@@ -45,7 +45,7 @@ export const TUNING = {
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
   piege: { meute: 0.35, glace: 0.25, duel: 1.5, explosion: 0.3, vol: 0.03 }, // dégâts reçus par le gardien, force du héros en duel, parts de vie perdues
-  surprise: { portail: 4, chance: 0.35, max: 3, attente: 20, rouge: { vie: 1.8, att: 1.4, or: 2.5, xp: 2, essence: 3 }, coffre: 40, piege: 0.35, mimique: 25, rival: { vie: 11, att: 0.1 }, prix: { ame: 30, etoile: 25, essence: 20 } },
+  surprise: { portail: 4, chance: 0.35, max: 3, attente: 20, marge: 1.2, rouge: { vie: 1.8, att: 1.4, or: 2.5, xp: 2, essence: 3 }, coffre: 40, piege: 0.35, mimique: 25, rival: { vie: 11, att: 0.1 }, prix: { ame: 30, etoile: 25, essence: 20 } },
   meteo: { portail: 4, chance: 0.4, max: 3, el: 1.25, foudre: 4.5, eclair: [0.12, 0.04], ombre: 1.3, rage: 1.2, braise: [0.03, 0.01], xp: 2, vie: 1.35, or: 2 }, // [monstre, chef]
   mal: { lumiere: 4, rate: 0.35, second: 0.6, sang: 0.04, foudre: 7, sommeil: 3, ronces: 0.012 }, // cauchemars
   corrompu: { elite: 0.35, boss: 0.5, vie: 1.3, force: 1.5, don: 1.25 }, // âmes corrompues : chance, vie du monstre, bonus de l'ombre
@@ -71,6 +71,8 @@ export const paliers = (niv) => Math.max(0, Math.floor((niv - T.palier.premier) 
 export const nivPalier = (k) => T.palier.premier + (k - 1) * T.palier.pas;
 export const titre = (niv) => { const k = paliers(niv); return k ? (k <= TITRES.length ? TITRES[k - 1] : `Éternel ${k - TITRES.length + 1}`) : FORMES[T.evolutions.filter((x) => niv >= x).length]; };
 
+// Réponses automatiques aux rencontres. Sans réponse choisie, le jeu demande.
+export const REPONSES = { marchand: ['etoile', 'ame', 'essence', 'passe'], rouge: ['pret', 'entre', 'passe'], coffre: ['ouvre', 'passe'] };
 export const ACHATS = ['force', 'vita', 'agi', 'crit', 'arme'];
 export const neuf = () => ({
   v: 2, or: 0, xp: 0, niv: 1, force: 0, vita: 0, agi: 0, crit: 0, portail: 1, record: 1,
@@ -78,7 +80,7 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, plan: null, bute: null, faveur: null, faveur2: null, voeu: null, renait: 0, ciel: { e: 0, n: 0 }, dit: 0, scenes: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0 }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, plan: null, bute: null, faveur: null, faveur2: null, voeu: null, renait: 0, ciel: { e: 0, n: 0 }, dit: 0, scenes: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0, rencontres: {} }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
@@ -126,6 +128,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   if (![1, 10, 'max'].includes(S.reglages.lot)) S.reglages.lot = 1;
   S.reglages.ames = Object.fromEntries(Object.entries(S.reglages.ames ?? {}).filter(([id, v]) => ESP[id] && (v === 'ame' || v === 'absorbe')));
   S.reglages.achats = Object.fromEntries(ACHATS.filter((k) => S.reglages.achats?.[k] === true).map((k) => [k, true]));
+  S.reglages.rencontres = Object.fromEntries(Object.entries(REPONSES).filter(([k, l]) => l.includes(S.reglages.rencontres?.[k])).map(([k]) => [k, S.reglages.rencontres[k]]));
   if (!T.achat.gardes.includes(S.reglages.garde)) S.reglages.garde = 0;
   if (!(S.cote >= 0)) S.cote = 0;
   if (!(S.reglages.reserve >= 0 && S.reglages.reserve < Infinity)) S.reglages.reserve = 0;
@@ -249,6 +252,24 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       const v = S.reglages.ames[a.id];
       const o = S.ombres[a.id];
       return v === 'ame' || (v === 'absorbe' && o && (!a.corrompu || o.corrompue)) ? v : null;
+    },
+    // Ce que le jeu répond tout seul à la rencontre en cours : comme A.repond, ou null (on te demande). Le marchand ne touche jamais à la réserve.
+    autoRencontre() {
+      const q = R.rencontre;
+      const v = q && S.reglages.rencontres[q.type];
+      if (!v) return null;
+      if (v === 'passe') return -1;
+      if (q.type === 'marchand') { const i = q.offres.findIndex((x) => x.k === v); return S.or - S.reglages.reserve >= q.offres[i].prix ? i : -1; }
+      return v === 'pret' && !M.pretRouge() ? -1 : 0;
+    },
+    /** Assez fort pour le chef du portail rouge ? Le temps pour l'abattre, contre le temps qu'on tient, avec une marge. */
+    pretRouge(p = S.portail) {
+      const rg = T.surprise.rouge;
+      const jumeaux = M.malediction()?.k === 'jumeaux' ? 1 + T.mal.second : 1;
+      const vie = T.monstreVie * T.monstreVieX ** (p - 1) * T.eliteVie * rg.vie * jumeaux * (mto() === 'brouillard' ? T.meteo.vie : 1);
+      const dps = M.dpsHeros() * (1 + tal('bourreau')) * (1 + gu('lame')) + S.equipe.reduce((s, id) => s + M.dpsOmbre(id), 0);
+      const recu = T.monstreAtt * T.monstreAttX ** (p - 1) * T.eliteAtt * rg.att * (1 - tal('garde')) * (mto() === 'eclipse' ? T.meteo.rage : 1) / 1.8;
+      return (vie / dps) * recu * T.surprise.marge < M.vieMax();
     },
     xpMax: () => Math.round(12 * 1.16 ** (S.niv - 1)),
     /** Portail dont le boss donnera cette arme : chaque boss donne la première qui manque, selon le rang permis. */
@@ -693,6 +714,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     plan,
     // Achat automatique : cocher une amélioration, choisir la part d'or mise de côté.
     regleAchat(k) { if (S.reglages.achats[k]) delete S.reglages.achats[k]; else S.reglages.achats[k] = true; },
+    regleRencontre(k, v) { if (REPONSES[k].includes(v)) S.reglages.rencontres[k] = v; else delete S.reglages.rencontres[k]; },
     regleGarde(v) { S.reglages.garde = v; S.cote = S.or * v; orVu = S.or; },
     /** Somme que les achats automatiques ne touchent jamais. sens : 1 ou -1, d'un cran (1, 2, 5, 10…) ; 0 : tout l'or d'aujourd'hui. */
     regleReserve(sens) {
@@ -1048,13 +1070,19 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       return;
     }
     if (R.rencontre) {
+      const v = M.autoRencontre();
+      if (v !== null) { // le temps de voir ce que c'est
+        R.rencontre.auto = (R.rencontre.auto ?? T.autoAme) - dt;
+        if (R.rencontre.auto <= 0) A.repond(v);
+        return;
+      }
       R.rencontre.t -= dt;
       if (R.rencontre.t <= 0) A.repond(-1);
       return;
     }
     if (R.phase === 'marche') {
       R.t -= dt;
-      if (R.t <= 0) { if (R.evt && R.bossOk && R.vague >= R.evt.vague && R.vague < M.vagues()) rencontre(R.evt.type); else apparait(); }
+      if (R.t <= 0) { if (R.evt && R.bossOk && R.vague >= Math.min(R.evt.vague, M.vagues() - 1) && R.vague < M.vagues()) rencontre(R.evt.type); else apparait(); }
       return;
     }
     if (R.phase === 'repli') {

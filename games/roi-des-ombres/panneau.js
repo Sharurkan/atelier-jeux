@@ -6,7 +6,7 @@ import { icone, chevron } from './parure.js';
 import { RARETES, ESP, TENUES, COUL_RANG, RANGS, ELEMENTS } from './donnees.js';
 import { TECHNIQUES } from './tableaux.js';
 import { M, anim, ctx, S, PAL, CARTE, DOUX, game, R, W, H } from './etat.js';
-import { autoDe, estNeuf, aChoisir } from './reglages.js';
+import { autoDe, estNeuf, aChoisir, aRepondre } from './reglages.js';
 import { TRIS, ONGLETS, missionPrete } from './navigation.js';
 import { place, compteur, attente, mieux, auRepos } from './suivi.js';
 import { ombreVue, boutons } from './boutons.js';
@@ -337,7 +337,7 @@ export function panneau() {
   ctx.fillRect(0, HAUT - 11, W, 2.5);
   if (R.siege) { bataille.panneau(); boutonsDessus(); return; }
   if (R.donjon) { descente.panneau(); boutonsDessus(); return; }
-  if (R.rencontre) {
+  if (aRepondre()) {
     const T2 = {
       rouge: ['Un portail rouge', 'Des monstres bien plus forts jusqu’au bout de ce portail.', 'Or ×2,5, XP des ombres ×2, une arme et 3 essences au boss.', 'Si tu tombes, il se referme et tu ne perds rien.'],
       coffre: ['Un coffre abandonné', 'Le plus souvent, il déborde d’or.', 'Mais une fois sur trois, c’est une Mimique…', 'Bats-la et elle laisse de l’or et une étoile.'],

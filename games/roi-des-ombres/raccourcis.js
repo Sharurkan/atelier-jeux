@@ -47,7 +47,7 @@ export async function raccourcis() {
   if (params.get('achats')) for (const k of params.get('achats').split(',')) A.regleAchat(k); // ?achats=force,arme&garde=0.25
   if (params.get('garde')) A.regleGarde(+params.get('garde'));
   if (params.get('coffres')) S.quetes.ouverts = params.num('coffres', 0);
-  if (['menu', 'carte', 'horizon', 'fiche', 'album', 'fresque', 'mur', 'journal', 'jour', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
+  if (['menu', 'carte', 'horizon', 'fiche', 'album', 'fresque', 'mur', 'journal', 'jour', 'chasseur', 'heros', 'confort', 'reglages', 'ames', 'achats', 'rencontres', 'quetes', 'coffre'].includes(m)) { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEcran(m === 'coffre' ? 'quetes' : m); }
   if (params.get('bourse')) S.or = params.num('bourse', 0);
   if (params.get('meilleur')) S.meilleur = params.num('meilleur', 1); // comme dans une vraie partie : le bouton Menu est là
   for (const id of (params.get('sans') ?? '').split(',').filter(Boolean)) { delete S.ombres[id]; S.equipe = S.equipe.filter((x) => x !== id); } // ?sans=colosse : une ombre à chercher
@@ -57,6 +57,8 @@ export async function raccourcis() {
   if (m === 'coffre') A.ouvreCoffre(); // ?montre=coffre&coffres=6 : le doré
   if (params.get('lot')) S.reglages.lot = +params.get('lot') || 'max';
   if (params.get('auto')) for (const q of params.get('auto').split(',')) { const [id, v] = q.split(':'); A.regleAme(id, v); } // ?auto=croc:ame,loup:absorbe
+  if (params.get('rencontres')) for (const q of params.get('rencontres').split(',')) { const [k, v] = q.split(':'); A.regleRencontre(k, v); } // ?rencontres=marchand:etoile,rouge:pret,coffre:ouvre
+  if (params.get('evt')) R.evt = { type: params.get('evt'), vague: 0 }; // ?evt=marchand (rouge, coffre, rival) : la rencontre arrive tout de suite
   if (params.get('talents')) for (const q of params.get('talents').split(',')) { const [id, n] = q.split(':'); S.talents[id] = +n; }
   if (m === 'eveil') { game.talent = params.get('talent') ?? 'lame'; game.voie = TALENTS[game.talent].voie; ouvreEveil('arbre'); }
   if (m === 'equipes' || m === 'expe') { S.equipes[0] = [...S.equipe]; S.equipes[1] = ['loup', 'croc', 'tisseuse'].filter((i) => S.ombres[i]); if (params.get('mission')) { S.missions[0] = { ids: ['gobelin', 'loup'].filter((i) => S.ombres[i]), h: 4, fin: Date.now() + 5e6 }; S.missions[1] = { ids: ['tisseuse'], h: 1, fin: Date.now() - 1 }; } ouvreEcran(m); }

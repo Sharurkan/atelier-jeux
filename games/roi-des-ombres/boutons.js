@@ -7,7 +7,7 @@ import { AIDES } from './aide.js';
 import { precharge } from './decor.js';
 import { game, R, anim, TUNING, S, W, H, A, M, PAL, sauver } from './etat.js';
 import { systeme } from './effets.js';
-import { emet, guide, PAGES, vu, CASES, GARDES, AUTOS, PAR_RANG, autoDe, aChoisir, bascule, LOTS, choisitLot, lotSuivant } from './reglages.js';
+import { emet, guide, PAGES, vu, CASES, GARDES, RENCONTRES, aRepondre, AUTOS, PAR_RANG, autoDe, aChoisir, bascule, LOTS, choisitLot, lotSuivant } from './reglages.js';
 import { ouvreEcran, tri, ouvreEveil, MENU, DEMI, nbPrets, recupere, compare, trouve, vise, nbMarques, toutVu, nbVides, toutEnvoyer, propose, change, ouvreStats, eveilVisible, version, triArme, LIGNES, TRIS_ARMES, armesRangees, rangees, missionPrete } from './navigation.js';
 import { auRepos, utile, menuAttend, place, mieux } from './suivi.js';
 import { compareTenue, meilleure, comparePuissance } from './comparaisons.js';
@@ -31,7 +31,7 @@ export const lanceTech = () => { if (R.charge >= 1 && R.phase === 'combat' && !a
 // Ombre montrée dans la fiche : la dernière touchée, sinon la première de l'équipe.
 export const ombreVue = () => (game.ombre && S.ombres[game.ombre] ? game.ombre : S.equipe[0] ?? Object.keys(S.ombres)[0]);
 
-const ongletsAuto = () => [['ames', 'Âmes'], ['achats', 'Achats']].forEach(([id, texte], i) => b(`va${id}`, 24 + i * 250, 18, 242, 50, () => { ouvreEcran(id); son('clic'); }, { genre: 'lot', texte, on: game.ecran === id }));
+const ongletsAuto = () => [['ames', 'Âmes'], ['achats', 'Achats'], ['rencontres', 'Rencontres']].forEach(([id, texte], i) => b(`va${id}`, 24 + i * 167, 18, 158, 50, () => { ouvreEcran(id); son('clic'); }, { genre: 'lot', texte, on: game.ecran === id }));
 export function listeBoutons() {
   boutons = [];
   if (game.onglet !== 2) tri.cle = '';
@@ -166,6 +166,9 @@ export function listeBoutons() {
       CASES.forEach(([k, q], i) => b(`auto${k}`, 24, 136 + i * 86, 492, 80, q.agir, { genre: 'reglage', q }));
       GARDES.forEach((texte, i) => { const v = REGLES.achat.gardes[i]; b(`garde${i}`, 24 + i * 167, 634, 158, 46, () => { A.regleGarde(v); son('clic'); sauver(); }, { genre: 'lot', texte, on: S.reglages.garde === v }); });
       [['moins', 24, 62, '−', -1], ['plus', 286, 62, '+', 1], ['tout', 356, 160, 'Tout mon or', 0]].forEach(([id, x, w, texte, sens]) => b(`reserve${id}`, x, 772, w, 50, () => { A.regleReserve(sens); son('clic'); sauver(); }, { genre: 'lot', texte, on: false }));
+    } else if (game.ecran === 'rencontres') {
+      ongletsAuto();
+      RENCONTRES.forEach(([k, , , l], i) => { const w = (500 - 8 * l.length) / l.length; l.forEach(([v, texte], j) => b(`${k}${j}`, 24 + j * (w + 8), 262 + i * 220, w, 56, () => { A.regleRencontre(k, v); son('clic'); sauver(); }, { genre: 'lot', texte, on: (S.reglages.rencontres[k] ?? null) === v })); });
     } else if (game.ecran === 'ames') {
       ongletsAuto();
       AUTOS.forEach(([v, nom, coul], i) => b(`tout${i}`, 108 + i * 138, 126, 132, 42, () => { for (const e of ESPECES) A.regleAme(e.id, v); son('clic'); sauver(); }, { genre: 'plein', texte: nom, coul, taille: 19 }));
@@ -216,12 +219,13 @@ export function listeBoutons() {
     b('retraite', 150, 884, 240, 50, A.siegeQuitte, { genre: 'fin', texte: 'Battre en retraite', taille: 18 });
     return;
   }
-  if (R.rencontre) {
+  if (aRepondre()) {
     const q = R.rencontre;
     const passe = (texte) => b('rnon', q.offres ? 150 : 24, q.offres ? 878 : 780, 240, q.offres ? 50 : 76, () => A.repond(-1), { genre: 'fin', texte: `${texte} (${Math.ceil(q.t)})` });
     if (q.offres) q.offres.forEach((x, i) => b(`r${i}`, 20 + i * 169, 676, 162, 190, () => A.repond(i), { genre: 'offre', offre: x }));
     else b('r0', 276, 780, 240, 76, () => A.repond(0), { genre: 'plein', texte: { rouge: 'Entrer', coffre: 'Ouvrir', rival: 'Se battre' }[q.type], coul: '#c9402a', taille: 24 });
     passe({ rouge: 'Contourner', coffre: 'Laisser', rival: 'L’ignorer', marchand: 'Non merci' }[q.type]);
+    if (q.type !== 'rival') b('auto', q.offres ? 404 : 150, 878, q.offres ? 112 : 240, 50, () => { ouvreEcran('rencontres'); son('clic'); }, { genre: 'contour', texte: q.offres ? 'Auto' : 'Répondre tout seul' });
     return;
   }
   if (aChoisir()) {

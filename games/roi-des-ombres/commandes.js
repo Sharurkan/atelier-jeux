@@ -3,7 +3,7 @@ import { params, input, clamp } from '@kit/index.js';
 import { son } from './sons.js';
 import { HAUT } from './decor.js';
 import { game, anim, S, W, R, A, PAL, M, TUNING } from './etat.js';
-import { bascule, aChoisir } from './reglages.js';
+import { bascule, aChoisir, aRepondre } from './reglages.js';
 import { ouvreEcran, ouvreStats, eveilVisible, ouvreEveil, triArme } from './navigation.js';
 import { menuAttend, utile } from './suivi.js';
 import { b, boutons, lanceTech } from './boutons.js';
@@ -109,7 +109,7 @@ export function commandes(dt) {
     else if (c && game.clavier) c.agir();
     else if (game.ecran === 'palais') salle_.caresse();
     else if (R.siege) A.siegeTape();
-    else if (R.donjon && R.donjon.phase !== 'combat') { game.clavier = true; game.curseur = boutons[0].id; } else if (aChoisir()) { game.clavier = true; game.curseur = 'leve'; } else if (R.rencontre) { game.clavier = true; game.curseur = 'rnon'; } else A.tape();
+    else if (R.donjon && R.donjon.phase !== 'combat') { game.clavier = true; game.curseur = boutons[0].id; } else if (aChoisir()) { game.clavier = true; game.curseur = 'leve'; } else if (aRepondre()) { game.clavier = true; game.curseur = 'rnon'; } else A.tape();
   }
   if (input.pressed('action2') && R.siege && !game.ecran) bataille.lance();
   else if (input.pressed('action2') && (!M.occupe() || R.donjon?.phase === 'combat') && !game.eveil && !game.reveil && !game.ecran) lanceTech();

@@ -17,6 +17,7 @@ export const LEXIQUE = [
   ['Trône', 'Une fois posé au palais, il grandit avec tes Éveils : au 1er, au 3e, au 6e et au 10e.', 'palais eveil roi ailes'],
   ['Bon moment pour l’Éveil', 'Avant de t’éveiller, le jeu te dit s’il vaut mieux le faire maintenant ou pousser encore, et pourquoi.', 'quand eveil recommencer conseil prestige'],
   ['Réserve d’or', 'Dans Automatique, « Réserve » garde une somme que les achats automatiques ne touchent jamais.', 'economiser cote achat automatique garder'],
+  ['Rencontres automatiques', 'Dans Automatique, « Rencontres » répond pour toi au marchand, aux portails rouges et aux coffres abandonnés.', 'marchand limbes portail rouge coffre mimique auto seul'],
   ['Gardien blessé', 'Le gardien qui arrête ta vie garde ses blessures après l’Éveil : il revient plus faible, jusqu’à 60 % en moins.', 'bloque dur boss eveil mur'],
   ['Absence', 'Jeu fermé, tes ombres continuent : 70 % des gains, pendant 12 heures au plus. Après une demi-heure, l’une d’elles t’attend avec une surprise.', 'ferme retour nuit cadeau'],
   ['Ce qui t’attend', 'Dans la Carte des mondes : les prochaines nouveautés, dans l’ordre.', 'suite prochain debloquer'],

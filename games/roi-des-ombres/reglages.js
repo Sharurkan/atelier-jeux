@@ -28,7 +28,7 @@ const REGLAGES = [
   { id: 'confort', nom: 'Affichage et confort', aide: () => 'Écran, batterie, effets, dégâts, symboles, une main', ouvre: true, val: () => false, agir: () => { ouvreEcran('confort'); son('clic'); } },
   { id: 'langue', nom: 'Langue', aide: () => (S.reglages.langue === 'en' ? 'Anglais' : 'Français'), mot: () => (S.reglages.langue === 'en' ? 'FR' : 'EN'), val: () => true, agir: () => { S.reglages.langue = S.reglages.langue === 'en' ? 'fr' : 'en'; anglais(S.reglages.langue === 'en'); document.title = tr(meta.title); son('clic'); sauver(); } },
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: () => ouvreSauvegarde() },
-  { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes après un boss, et les achats', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); son('clic'); } },
+  { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes, les achats et les rencontres', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); son('clic'); } },
   { id: 'nouvelle', nom: 'Nouvelle partie', aide: () => 'Tout recommencer depuis le début', ouvre: true, val: () => false, agir: () => ouvreSauvegarde(true) },
 ];
 const CONFORT = ['ecran', 'eco', 'calme', 'degats', 'symboles', 'main'];
@@ -82,6 +82,13 @@ export const CASES = [
   ['crit', nomAuto('crit', 'Instinct', () => (S.crit >= REGLES.maxi.crit ? 'Au maximum' : `niv. ${S.crit}  ·  prochain à ${court(M.cout('crit'))}`))],
   ['arme', nomAuto('arme', 'Forge', () => `${ARME[S.arme].nom}, forge ${S.armes[S.arme].niv}  ·  prochaine à ${court(M.coutArme(S.arme))}`)],
 ];
+// Rencontres automatiques : [clé, titre, ce qu'il faut savoir, [réponse, nom]…].
+export const RENCONTRES = [
+  ['marchand', 'Le marchand des limbes', ['Le jeu achète avec ton or, sauf ta réserve.', 'Pas assez d’or : rien n’est acheté.'], [[null, 'Demander'], ['etoile', 'Étoile'], ['ame', 'Âme'], ['essence', 'Essence'], ['passe', 'Non merci']]],
+  ['rouge', 'Les portails rouges', ['« Si je suis prêt » : seulement si tu peux battre le chef.', 'Si tu tombes, tu ne perds rien.'], [[null, 'Demander'], ['pret', 'Si je suis prêt'], ['entre', 'Entrer'], ['passe', 'Contourner']]],
+  ['coffre', 'Les coffres abandonnés', ['Un sur trois est une Mimique : le combat se lance tout seul.', 'Si tu perds contre elle, tu ne perds rien.'], [[null, 'Demander'], ['ouvre', 'Ouvrir'], ['passe', 'Laisser']]],
+];
+export const aRepondre = () => !!R.rencontre && M.autoRencontre() === null;
 export const GARDES = ['Rien', 'Un quart', 'La moitié'];
 // Quêtes du Système.
 export const BLEU = '#4fb8ff';

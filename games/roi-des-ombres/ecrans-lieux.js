@@ -8,7 +8,7 @@ import { melange } from './decor.js';
 import { DIFFICULTES, QUETES } from './quetes.js';
 import { dessineMonstre } from './monstres.js';
 import { ctx, S, PAL, W, H, DOUX, M, game, anim, CARTE } from './etat.js';
-import { BLEU } from './reglages.js';
+import { BLEU, RENCONTRES } from './reglages.js';
 import { memeEquipe } from './commandes.js';
 import { cadre, vueOmbre, txt, jauge } from './outils.js';
 import { look } from './scene.js';
@@ -41,6 +41,20 @@ export function ecranAchats() {
   txt(r ? court(r) : 'Aucune', 186, 798, 24, r ? PAL.secondary : DOUX, 'center', 900, 170);
   const garde = Math.min(S.or, Math.max(S.cote, r)); // la plus grande des deux compte
   txt(garde ? `Protégé : ${court(garde)} or sur ${court(S.or)}` : `Tu as ${court(S.or)} or`, W / 2, 846, 18, garde ? PAL.secondary : DOUX, 'center', 800);
+  boutonsDessus();
+}
+
+// Ce que le jeu répond tout seul au marchand, aux portails rouges et aux coffres.
+export function ecranRencontres() {
+  ctx.fillStyle = '#0a0718';
+  ctx.fillRect(0, 0, W, H);
+  txt('Le jeu répond à ta place aux rencontres d’un portail.', 26, 104, 17, DOUX, 'left', 600);
+  txt('Tes choix restent après un Éveil.', 26, 128, 17, DOUX, 'left', 600);
+  RENCONTRES.forEach(([, nom, l], i) => {
+    const y = 182 + i * 220;
+    txt(nom, 26, y, 24, PAL.fg, 'left', 900);
+    l.forEach((x, j) => txt(x, 26, y + 28 + j * 22, 16, DOUX, 'left', 600, 490));
+  });
   boutonsDessus();
 }
 

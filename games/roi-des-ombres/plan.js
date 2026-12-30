@@ -3,7 +3,7 @@ import { TALENTS } from './donnees.js';
 
 const MAX = 9; // lignes affichées sans défiler
 // Un bon départ pour tout le monde : frapper, faire frapper, s'enrichir, tenir, puis gagner plus d'éclats.
-const CONSEIL = [['lame', 4], ['serment', 4], ['butin', 3], ['cuir', 3], ['moisson', 3], ['cour', 1], ['rafale', 3], ['traque', 1], ['heritage', 1], ['lame', 10], ['serment', 10], ['butin', 10], ['moisson', 10], ['meute', 5], ['bourreau', 5], ['cour', 2], ['jumelle', 1], ['cuir', 10], ['precision', 5], ['oeil', 5], ['traque', 6], ['lameSF', 10], ['ombreSF', 10]];
+const CONSEIL = [['lame', 4], ['serment', 4], ['butin', 3], ['cuir', 3], ['moisson', 3], ['cour', 1], ['rafale', 3], ['traque', 1], ['heritage', 1], ['lame', 10], ['serment', 10], ['butin', 10], ['moisson', 10], ['meute', 5], ['bourreau', 5], ['cour', 2], ['jumelle', 1], ['cuir', 10], ['precision', 5], ['oeil', 5], ['cour', 5], ['traque', 7], ['lameSF', 10], ['ombreSF', 10]];
 export function creerPlan({ S, M, emet }) {
   const n = (id) => S.talents[id] ?? 0;
   const borne = (id, r) => Math.min(TALENTS[id].max, r);

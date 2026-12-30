@@ -17,7 +17,7 @@ import { scene, tour } from './scene.js';
 import { annonces, haut } from './bandeau.js';
 import { panneau } from './panneau.js';
 import { boutonsDessus, ecranAide, planYeux, ecranTenue, ecranReveil, ecranConfirme, ecranHeros, ecranRecu, ecranSource, ecranStats } from './ecrans.js';
-import { ecranEquipes, ecranQuetes, ecranAchats, ecranTour, ecranExpe } from './ecrans-lieux.js';
+import { ecranEquipes, ecranQuetes, ecranAchats, ecranRencontres, ecranTour, ecranExpe } from './ecrans-lieux.js';
 import { ecranEveil, ecranPlan } from './eveil.js';
 import { spectacle, dessineSpectacle, dessineRideau } from './mise-en-scene.js';
 import { ecranTitre, ecranAbsence } from './accueil.js';
@@ -121,6 +121,7 @@ function compose() {
   else if (game.ecran === 'donjon') { descente.ecran(); boutonsDessus(); }
   else if (game.ecran === 'guilde') { hall.ecran(); boutonsDessus(); fx2d.draw(ctx); }
   else if (game.ecran === 'achats') ecranAchats();
+  else if (game.ecran === 'rencontres') ecranRencontres();
   else if (game.ecran === 'ames') {
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
     txt('Touche une âme pour changer. Une ombre nouvelle ou une corruption', 26, 86, 16, DOUX, 'left', 600, 490);
