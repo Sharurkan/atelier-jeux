@@ -91,8 +91,8 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
       const teinte = (coul) => { z.globalCompositeOperation = 'source-in'; z.fillStyle = coul; z.fillRect(0, 0, 220, 220); };
       if (on) {
         halo(g, x + CW / 2, y + 62, 66, c, 0.5);
+        for (const s of [-1, 1]) { g.beginPath(); g.arc(x + CW / 2 + s * 17 - (a.forme === 'faux' ? 14 : 0), y + 62 - s * 17 - (a.forme === 'faux' ? 14 : 0), 4.5, 0, TAU); g.fillStyle = '#d9a23e'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#2a1408'; g.stroke(); } // les clous, cachés derrière l'arme
         g.save(); g.shadowColor = '#000000c0'; g.shadowBlur = 8; g.shadowOffsetX = 8; g.shadowOffsetY = 12; g.drawImage(m, px, py, 110, 110); g.restore();
-        for (const s of [-1, 1]) { g.beginPath(); g.arc(x + CW / 2 + s * 17, y + 62 - s * 17, 4.5, 0, TAU); g.fillStyle = '#d9a23e'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#2a1408'; g.stroke(); } // les clous
       } else { // creusée dans la pierre : un bord clair en bas, le fond sombre
         teinte('#6c5aa8'); g.globalAlpha = 0.55; g.drawImage(m, px + 1.8, py + 2.2, 110, 110); g.globalAlpha = 1;
         teinte('#0a0618'); g.drawImage(m, px, py, 110, 110);

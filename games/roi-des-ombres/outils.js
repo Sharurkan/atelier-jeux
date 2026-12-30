@@ -8,6 +8,7 @@ import { dessineRoi } from './roi.js';
 import { COUL_RANG, ESP } from './donnees.js';
 import { echelleVraie } from './boss.js';
 import { PAL, ctx } from './etat.js';
+import { vignetteArme } from './objets.js';
 
 // ---------- Dessin : outils ----------
 export const FONTE = "'Avenir Next Condensed','Roboto Condensed','sans-serif-condensed','Arial Narrow',system-ui,sans-serif";
@@ -84,6 +85,7 @@ export function vue(cle, w, h, f) {
 function silhouette(g, w, h, coul) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 1; g.fillStyle = coul; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
 const ETENDUE = { dague: [-12, 66], double: [-12, 66], katana: [-28, 126], epee: [-36, 136], lance: [-80, 134], faux: [-72, 122] };
 export const vueArme = (a, ok, w = 60, h = 62) => vue(`a${a.id}${ok}${w}`, w, h, (g) => {
+  if (vignetteArme(g, a.id, w, h)) { g.setTransform(2, 0, 0, 2, 0, 0); if (!ok) silhouette(g, w, h, melange(PAL.muted, PAL.fg, 0.14)); return; }
   const [x0, x1] = ETENDUE[a.forme];
   const k = (Math.hypot(w, h) * 0.8) / (x1 - x0);
   g.translate(w / 2, h / 2);
@@ -105,7 +107,7 @@ export const vueOmbre = (e, etat, forme = 0) => vue(`o${e.id}${etat}${forme}`, 8
 export const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {
   g.translate(60, 178);
   g.scale(0.72, 0.72);
-  dessineRoi(g, { tenue: i, t: 1.2, k: -1, aura: i > 1 ? COUL_RANG[i] : null });
+  dessineRoi(g, { tenue: i, sienne: true, t: 1.2, k: -1, aura: i > 1 ? COUL_RANG[i] : null });
   g.setTransform(2, 0, 0, 2, 0, 0);
   if (!ok) silhouette(g, 125, 104, melange(PAL.muted, PAL.fg, 0.14));
 });

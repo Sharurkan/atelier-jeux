@@ -27,6 +27,16 @@ const penche = (A, B) => Math.atan2(A[0] - B[0], B[1] - A[1]);
 for (const o of OS) for (const b of [o.pres, o.loin]) { b.t1 = penche(b.S, b.E); b.t2 = penche(b.E, b.M); b.l1 = Math.hypot(b.E[0] - b.S[0], b.E[1] - b.S[1]); b.l2 = Math.hypot(b.M[0] - b.E[0], b.M[1] - b.E[1]); }
 /** Comment il tient son arme : à deux mains quand il débute et avec les très grandes lames, une dague par main pour l'Assassin. */
 export const PRISE = ['deux', 'deux', 'une', 'une', 'dagues', 'une', 'deux', 'deux'];
+// L'arme choisie passe avant celle de la tenue : prise, longueur de la main à la pointe, écart entre les deux mains.
+let tenu = null;
+/** À dire avant de calculer une pose. null : l'arme peinte avec la tenue. */
+export const tient = (a) => { tenu = a; };
+/** Sa façon de tenir. Les débutants serrent toujours une petite lame à deux mains. */
+export const prise = (n) => (!tenu ? (n > 5 ? 'lourd' : PRISE[n]) : tenu.prise === 'une' && n < 2 ? 'deux' : tenu.prise);
+const vers = ([mx, my], [px, py]) => { const k = tenu.long / Math.hypot(px - mx, py - my); return [mx + (px - mx) * k, my + (py - my) * k]; };
+/** Bout de la lame dans l'illustration au repos. */
+export const pointe = (n) => (tenu ? vers(OS[n].pres.M, POINTES[n]) : POINTES[n]);
+const pointe2 = (M) => { const q = [M[0] - 116, M[1] + 206]; return tenu ? vers(M, q) : q; };
 
 // Une pose : bx, by bassin ; bu buste ; tw torsion (largeur du buste) ; te tête ; ep, co épaule et coude ; la lame (angle total) ;
 // e2, c2, l2 : les mêmes pour le bras gauche ; dm : la main gauche rejoint la poignée (0..1) ;
@@ -36,7 +46,7 @@ const P = (o) => ({ bx: 0, by: 0, bu: 0, tw: 1, te: 0, ep: 0, co: 0, la: 0, pg: 
 const REPOS = OS.map(({ pres: a, loin: b }) => P({ ep: a.t1, co: a.t2 - a.t1, e2: b.t1, c2: b.t2 - b.t1 }));
 // Débutant : en combat, il garde sa petite lame à deux mains devant lui
 export const GARDE = P({ bx: 6, by: 20, bu: -0.05, te: 0.04, ep: 1.3, co: 0.35, la: 2.1, e2: 0.6, c2: 0.8, dm: 1, pg: -44, pd: 26, ge: 20 });
-const debut = (n) => (n < 2 ? GARDE : REPOS[n]);
+const debut = (n) => (n < 2 && prise(n) !== 'dagues' ? GARDE : REPOS[n]);
 // armé, frappe, suite
 const GESTES = [
   [P({ bx: 34, by: 14, bu: 0.15, tw: 0.88, te: -0.08, ep: 2.87, co: 0.57, la: 3.5, pg: -34, tg: 26, pd: 34, ge: 18, ca: -18 }), // de haut en bas
@@ -70,7 +80,7 @@ const doux = (q) => q * q * (3 - 2 * q);
 const entre = (a, b, q, r = {}) => { for (const c of CLES) r[c] = a[c] + (b[c] - a[c]) * q; return r; };
 /** Pose à l'instant k (0..1) du coup. L'impact des règles tombe à 0,38. */
 export function poseCoup(combo, k, n = 0) {
-  const [arme, frappe, suite] = COUPS[n > 5 ? 'lourd' : PRISE[n]][combo % 3], repos = debut(n);
+  const [arme, frappe, suite] = COUPS[prise(n)][combo % 3], repos = debut(n);
   if (k <= 0 || k >= 1) return repos;
   if (k < 0.22) return entre(repos, arme, 1 - (1 - k / 0.22) ** 2);
   if (k < 0.28) return arme;
@@ -80,8 +90,8 @@ export function poseCoup(combo, k, n = 0) {
 }
 /** Pose de course, q : place dans la foulée (0..1). */
 function poseCourse(q, n) {
-  const a = q * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), deux = PRISE[n] === 'deux' && n < 2; // petite lame à deux mains : elle reste devant lui
-  return P({ bx: -14, by: 16 + 12 * Math.cos(a * 2), bu: -0.24, tw: 1 + 0.05 * s, te: 0.14, ep: deux ? 1.25 - 0.1 * s : -0.15 - 0.3 * s, co: deux ? 0.4 : 1.1, la: (deux ? 1.9 : 0.75) - 0.12 * s, pg: -26 - 112 * s, pd: 26 + 112 * s, tg: 74 * Math.max(0, c), td: 74 * Math.max(0, -c), ge: 34, ca: 78 + 16 * s, e2: -0.1 + 0.55 * s, c2: 1, l2: PRISE[n] === 'dagues' ? 0.7 : 0, dm: PRISE[n] === 'deux' ? 1 : 0 });
+  const a = q * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), serre = prise(n), deux = serre !== 'dagues' && n < 2; // petite lame à deux mains : elle reste devant lui
+  return P({ bx: -14, by: 16 + 12 * Math.cos(a * 2), bu: -0.24, tw: 1 + 0.05 * s, te: 0.14, ep: deux ? 1.25 - 0.1 * s : -0.15 - 0.3 * s, co: deux ? 0.4 : 1.1, la: (deux ? 1.9 : 0.75) - 0.12 * s, pg: -26 - 112 * s, pd: 26 + 112 * s, tg: 74 * Math.max(0, c), td: 74 * Math.max(0, -c), ge: 34, ca: 78 + 16 * s, e2: -0.1 + 0.55 * s, c2: 1, l2: serre === 'dagues' ? 0.7 : 0, dm: serre === 'deux' || serre === 'lourd' ? 1 : 0 });
 }
 
 const pas = (a, b, v) => { const q = (v - a) / (b - a); return q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q); };
@@ -120,7 +130,7 @@ function brasLoin(p, n) {
   const l = { o, s, a, e: tour(o.E[0] - o.S[0] + s[0], o.E[1] - o.S[1] + s[1], s[0], s[1], a), b: p.e2 + p.c2 - o.t2 + u, k: 1 };
   if (p.dm < 0.01) return l;
   // deux mains : la gauche va chercher la poignée, le coude se place tout seul. Poignée proche : le bras est vu un peu en raccourci (k < 1)
-  const m = main(p, n), libre = bout(l), r = (n > 5 ? 46 : 25) / Math.hypot(m.X, m.Y), x = libre[0] + (m.x - m.X * r - libre[0]) * p.dm, y = libre[1] + (m.y - m.Y * r - libre[1]) * p.dm;
+  const m = main(p, n), libre = bout(l), r = (tenu ? tenu.ecart : n > 5 ? 46 : 25) / Math.hypot(m.X, m.Y), x = libre[0] + (m.x - m.X * r - libre[0]) * p.dm, y = libre[1] + (m.y - m.Y * r - libre[1]) * p.dm;
   const dx = x - s[0], dy = y - s[1], d = Math.max(Math.hypot(dx, dy), Math.abs(o.l1 - o.l2) + 6), k = Math.min(1.3, Math.max(0.85, d / ((o.l1 + o.l2) * 0.9))), A = o.l1 * k, B = o.l2 * k;
   const c = Math.acos(Math.max(-1, Math.min(1, (A * A + d * d - B * B) / (2 * A * d)))), t = Math.atan2(dy, dx);
   const e = [s[0] + Math.cos(t - c) * A, s[1] + Math.sin(t - c) * A]; // un coude ne plie que dans un sens : main basse, il est en arrière, caché par le buste ; main haute, il est devant
@@ -134,12 +144,12 @@ const lame = (m, angle, plat, [mx, my], [px, py]) => {
 /** Main droite : position, tour de la main, et l'épée qu'elle tient. */
 export function main(p, n) {
   const q = brasPres(p, n);
-  return { ...lame(bout(q), p.la + p.bu * 0.5, p.pl, q.o.M, POINTES[n]), avant: q.b };
+  return { ...lame(bout(q), p.la + p.bu * 0.5, p.pl, q.o.M, pointe(n)), avant: q.b };
 }
 /** Main gauche, et sa dague s'il en a une. */
 export function mainGauche(p, n) {
   const q = brasLoin(p, n), M = q.o.M;
-  return { ...lame(bout(q), p.l2 + p.bu * 0.5, 0, M, [M[0] - 116, M[1] + 206]), avant: q.b };
+  return { ...lame(bout(q), p.l2 + p.bu * 0.5, 0, M, pointe2(M)), avant: q.b };
 }
 /** Un point du corps et l'angle du buste à sa hauteur : pour le regard. */
 export const attache = (p, n, [x, y]) => { const [a, b] = corps(x, y, p, n); return [a, b, p.bu * haut(y)]; };
@@ -242,9 +252,10 @@ const reserves = []; // deux personnages au plus : le héros et son rival
 const couleur = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 function reserve(n, tronc, membre, loin, cerne) {
   let r = reserves.find((q) => q.tronc === tronc);
-  if (r) return r;
+  const cle = `${prise(n)}${tenu?.ecart ?? ''}`; // une autre prise : ses gestes sont à refaire
+  if (r) { if (r.cle !== cle) { r.cle = cle; r.images.clear(); } return r; }
   if (reserves.length > 1) reserves.shift();
-  r = { n, tronc, images: new Map(), cerne: cerne && couleur(cerne), sources: [n < 3 ? separe(lit(tronc), n) : lit(tronc), lit(membre), lit(loin), OS[n].devant && lit(tronc, OS[n].devant)] };
+  r = { n, tronc, cle, images: new Map(), cerne: cerne && couleur(cerne), sources: [n < 3 ? separe(lit(tronc), n) : lit(tronc), lit(membre), lit(loin), OS[n].devant && lit(tronc, OS[n].devant)] };
   reserves.push(r);
   return r;
 }

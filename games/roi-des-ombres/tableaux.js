@@ -5,7 +5,7 @@ import { dessineRoi } from './roi.js';
 
 export const TECHNIQUES = {
   rouille: 'Dernier espoir', service: 'Lame du devoir', croc: 'Morsure du loup', jumelles: 'Danse jumelle', brume: 'Voile coupé', soie: 'Fil de la mort', givre: 'Zéro absolu', orage: 'Double foudre',
-  serment: 'Parole tranchée', veuve: 'Moisson noire', braise: 'Pluie de cendres', tyran: 'Règne de sang', eclipse: 'Soleil éteint', nuits: 'Mille coupures', aube: 'Percée du jour', dernier: 'Crépuscule final',
+  serment: 'Parole tranchée', veuve: 'Moisson noire', braise: 'Pluie de cendres', tyran: 'Règne de sang', eclipse: 'Âmes arrachées', nuits: 'Mille coupures', aube: 'Percée des enfers', dernier: 'Jugement du démon',
 };
 export const DUREE_NOM = 1;
 const HAUT = 560;
@@ -166,7 +166,7 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, vue, look, AURA, cartes,
     const b = g.createLinearGradient(0, FH - 90, 0, FH); b.addColorStop(0, '#0a071800'); b.addColorStop(1, '#0a0718a0'); g.fillStyle = b; g.fillRect(0, FH - 90, W, 90);
   }
   function fresque(t) {
-    const c = `${S.tenue}|${ORDRE.map((o) => (eue(o.id) ? look(o.id) : '-')).join('')}`;
+    const c = `${S.tenue}|${S.arme}|${ORDRE.map((o) => (eue(o.id) ? look(o.id) : '-')).join('')}`;
     if (c !== cle) { cle = c; peint(); }
     const n = ORDRE.filter((o) => eue(o.id)).length;
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);

@@ -18,6 +18,7 @@ import { largeurTexte, txt, echelle } from './outils.js';
 import { tour, AURA, look, places, hautO } from './scene.js';
 import { NOM_COURT } from './panneau.js';
 import { duree } from './ecrans-lieux.js';
+import { habit } from './formes.js';
 
 function tranche(x, y, coul, angle, taille, dur0 = 0.26) {
   if (tranches.length > 14) tranches.shift();
@@ -193,8 +194,8 @@ export const EMET = {
     if (e.boss) { anim.tombe = null; game.parole = null; }
     if ((e.boss || e.elite) && !e.special) anim.vu = S.portail; // le décor reste jusqu'à la traversée
     const f = ESP[e.id];
-    anim.mort = { id: e.id, t: 0, chef: e.boss || e.elite, k: echelle(e), d: dureeMort(f.corps, e.boss || e.elite) };
-    photographie(f.corps, f.feu ?? f.oeil, (c) => dessineMonstre(c, f, { t: 0.5, a: 0, pose: 0, flash: 0.3, echelle: anim.mort.k }));
+    anim.mort = { id: e.id, x: ex(), t: 0, chef: e.boss || e.elite, k: echelle(e), d: dureeMort(f.corps, e.boss || e.elite) };
+    photographie(f.corps, f.feu ?? f.oeil, (c) => dessineMonstre(c, f, { t: 0.5, a: 0, pose: 0, flash: 0.12, echelle: anim.mort.k }));
     if (f.corps === 'dragon') juice.after(anim.mort.d * 0.38, () => { juice.shake(e.boss ? 1 : 0.5); tone({ noise: true, freq: 260, to: 45, dur: 0.6, vol: 0.22 }); }); // il s'écrase
     else if (f.corps === 'golem' || f.corps === 'chevalier') juice.after(anim.mort.d * 0.36, () => { juice.shake(e.boss ? 0.8 : 0.35); tone({ noise: true, freq: f.corps === 'golem' ? 380 : 2400, to: f.corps === 'golem' ? 60 : 500, dur: 0.45, vol: 0.16 }); }); // les morceaux tombent
     juice.shake(TUNING.secousse.mort);
@@ -249,7 +250,7 @@ export const EMET = {
   },
   evolue({ id, forme }) {
     if (!(R.siege || R.duel || R.donjon || tour())) { evolutions.push({ id, forme, corrompue: !!S.ombres[id].corrompue }); return; } // une scène, dès que le combat souffle
-    const c = AURA[forme];
+    const c = AURA[habit(id, forme)];
     annonce(ESP[id].nom, `ÉVOLUTION : ${FORMES[forme].toUpperCase()}`, c, 2.4);
     juice.shake(0.7);
     juice.flash(c, 0.35, 0.5);
@@ -287,7 +288,7 @@ export const EMET = {
   },
   range() { anim.mort = null; sfx.click(); },
   piege(g) {
-    annonce(g.nom, g.aide.toUpperCase(), PAL.danger, 1.5);
+    annonce(g.nom, (R.ennemi ? ESP[R.ennemi.id].nom : g.aide).toUpperCase(), PAL.danger, 1.5); // la consigne est déjà dans le cadre du haut
     juice.shake(0.5);
     tone({ type: 'sawtooth', freq: 180, to: 70, dur: 0.5, vol: 0.2 });
   },

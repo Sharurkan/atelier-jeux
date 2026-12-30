@@ -14,12 +14,12 @@ export const ARMES = [
   { id: 'orage', nom: 'Crocs de l’orage', rang: 3, forme: 'double', c1: '#5a6cff', c2: '#f2f0ff', c3: '#1e2250', lueur: '#7d8bff' },
   { id: 'serment', nom: 'Serment brisé', rang: 4, forme: 'epee', c1: '#7a4bc4', c2: '#f0ddff', c3: '#2c1650', lueur: '#b46bff' },
   { id: 'veuve', nom: 'Faux de la veuve', rang: 4, forme: 'faux', c1: '#8a4fd8', c2: '#f4e4ff', c3: '#281446', lueur: '#b46bff' },
-  { id: 'braise', nom: 'Katana de braise', rang: 5, forme: 'katana', c1: '#ff4b52', c2: '#ffe3c9', c3: '#3a0d1a', lueur: '#ff4f5e' },
-  { id: 'tyran', nom: 'Croc du tyran', rang: 5, forme: 'epee', c1: '#d12a4e', c2: '#ffd4dc', c3: '#2a0813', lueur: '#ff4f7b' },
-  { id: 'eclipse', nom: 'Éclipse', rang: 6, forme: 'faux', c1: '#2a1840', c2: '#ffc768', c3: '#140a22', lueur: '#ffb03a' },
-  { id: 'nuits', nom: 'Les Mille nuits', rang: 6, forme: 'double', c1: '#33205c', c2: '#ffd68a', c3: '#120a22', lueur: '#c58bff' },
-  { id: 'aube', nom: 'Lance de l’aube', rang: 7, forme: 'lance', c1: '#ffe9a8', c2: '#ffffff', c3: '#b98a34', lueur: '#fff0b0' },
-  { id: 'dernier', nom: 'Dernier soleil', rang: 7, forme: 'epee', c1: '#ffdf8a', c2: '#ffffff', c3: '#8a5a1c', lueur: '#ffe39a' },
+  { id: 'braise', nom: 'Katana du démon', rang: 5, forme: 'katana', c1: '#1e1218', c2: '#ff3a22', c3: '#0f070a', lueur: '#ff3b2e' },
+  { id: 'tyran', nom: 'La Dévoreuse', rang: 5, forme: 'epee', c1: '#341022', c2: '#f02a50', c3: '#16070f', lueur: '#ff2f5c' },
+  { id: 'eclipse', nom: 'Faucheuse d’âmes', rang: 6, forme: 'faux', c1: '#17242c', c2: '#3df0c0', c3: '#0a1216', lueur: '#3dffc8' },
+  { id: 'nuits', nom: 'Griffes des abysses', rang: 6, forme: 'double', c1: '#241840', c2: '#a050ff', c3: '#100a1e', lueur: '#b06bff' },
+  { id: 'aube', nom: 'Trident des enfers', rang: 7, forme: 'lance', c1: '#22102a', c2: '#ff1e6c', c3: '#100814', lueur: '#ff2f7a' },
+  { id: 'dernier', nom: 'Épée du seigneur démon', rang: 7, forme: 'epee', c1: '#1c1016', c2: '#ff1626', c3: '#0a0508', lueur: '#ff2430' },
 ];
 
 // Une tenue par rang d'arme. Elle se débloque avec la première arme de ce rang.

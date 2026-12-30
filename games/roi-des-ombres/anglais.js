@@ -145,7 +145,14 @@ Glisse ton doigt sur la carte pour la faire pencher.|Slide your finger over the 
 Glisse ton doigt sur la carte pour la faire pencher. Le cœur en fait une favorite : « Meilleure » la garde toujours.|Slide your finger on the card to tilt it. The heart makes it a favorite: “Best” always keeps it.
 Ton héros|Your hero
 Regarde tes tenues en grand, et porte celle que tu veux.|See your outfits up close, and wear the one you like.
-Chaque tenue donne son bonus seulement quand tu la portes.|Each outfit gives its bonus only while you wear it.
+Le bonus se choisit à part : porte l’une, garde le bonus d’une autre.|The bonus is a separate choice: wear one, keep the bonus of another.
+Un bonus grandit à chaque nouvelle tenue.|A bonus grows with each new outfit.
+Bonus gardé|Bonus kept
+Tu gardes le bonus : @|You keep the bonus: @
+La porter|Wear it
+Prendre son bonus|Take its bonus
+Si tu prends son bonus|If you take its bonus
+Bonus|Bonus
 Des chasseurs frappent à la porte quand tu avances. Chacun donne un bonus permanent.|Hunters knock at the door as you advance. Each one gives a permanent bonus.
 Ils montent de rang en travaillant, même quand tu ne joues pas.|They rank up by working, even while you’re not playing.
 Les quêtes|Quests
@@ -473,10 +480,10 @@ Double foudre|Twin lightning
 Parole tranchée|Broken word
 Moisson noire|Black harvest
 Règne de sang|Reign of blood
-Soleil éteint|Dead sun
+Âmes arrachées|Torn souls
 Mille coupures|A thousand cuts
-Percée du jour|Daybreak
-Crépuscule final|Final dusk
+Percée des enfers|Hell thrust
+Jugement du démon|Demon’s judgment
 Les expéditions|Expeditions
 Tes ombres au repos partent chercher de l’or, de l’essence ou des âmes.|Your resting shadows go looking for gold, essence or souls.
 Celles qui sont à l’aise dans un lieu rapportent davantage.|Those at ease in a place bring back more.
@@ -870,14 +877,35 @@ Fendeur de givre|Frost cleaver
 Crocs de l’orage|Storm fangs
 Serment brisé|Broken oath
 Faux de la veuve|Widow’s scythe
-Katana de braise|Ember katana
-Croc du tyran|Tyrant’s fang
+Katana du démon|Demon katana
+La Dévoreuse|The Devourer
 Éclipse|Eclipse
-Les Mille nuits|Thousand Nights
-Lance de l’aube|Dawn spear
-Dernier soleil|Last sun
+Griffes des abysses|Claws of the Abyss
+Trident des enfers|Hell trident
+Faucheuse d’âmes|Soul reaper
+Épée du seigneur démon|Demon Lord’s sword
 Sans-grade|Nobody
 Un début à tout|A first step
+Or des salles|Room gold
+Vie par porte|Health per door
+Coups annulés|Hits blocked
+Frappes au doigt|Finger strikes
+Coups rendus|Hits returned
+Ombres : coup double|Shadows: double hit
+Critique des ombres|Shadow critical
+Charge|Charge
+Vie par critique|Health per critical
+Vie par seconde|Health per second
+Coups évités|Hits dodged
+Vitesse d’attaque|Attack speed
+Vie maximum|Max health
+Presque tout +# %|Almost everything +# %
+Ombres +# %|Shadows +# %
+Dégâts critiques +# %|Critical damage +# %
+Attaque +# %|Attack +# %
+Vie +# %|Health +# %
+Critique +# %|Critical +# %
+Or +# %|Gold +# %
 SS|SS
 FR|FR
 EN|EN

@@ -15,6 +15,7 @@ import { look } from './scene.js';
 import { DONS, pct, NOM_COURT } from './panneau.js';
 import { boutonsDessus, rayons } from './ecrans.js';
 import { lignes } from './eveil.js';
+import { objet } from './objets.js';
 
 // ---------- Équipes et expéditions ----------
 export const duree = (s) => (s >= 5400 ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : `${Math.max(1, Math.round(s / 60))} min`);
@@ -44,23 +45,12 @@ export function ecranAchats() {
 
 // Fenêtre du Système : bleue, comme un écran de jeu dans le jeu.
 function dessineCoffre(x, y, k, dore, ouvert) {
-  const c = dore ? '#e0a12a' : '#2f6fc4';
-  const f = melange(c, '#0b0814', 0.55);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
   if (ouvert) halo(ctx, 0, -14, 120, dore ? '#ffd84d' : BLEU, 0.9);
-  cadre(-46, -6, 92, 46, f, '#0b0814', 6, 3);
-  ctx.fillStyle = c; ctx.fillRect(-46, 6, 92, 7);
-  ctx.save();
-  if (ouvert) { ctx.translate(-46, -8); ctx.rotate(-0.5); ctx.translate(46, 8); }
-  ctx.beginPath(); ctx.moveTo(-48, -6); ctx.lineTo(-48, -20); ctx.quadraticCurveTo(-46, -40, -26, -40); ctx.lineTo(26, -40); ctx.quadraticCurveTo(46, -40, 48, -20); ctx.lineTo(48, -6); ctx.closePath();
-  ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0b0814'; ctx.stroke();
-  ctx.fillStyle = '#ffffff50'; ctx.fillRect(-28, -35, 56, 4);
-  ctx.restore();
-  ctx.fillStyle = dore ? '#fff0b8' : '#bfe6ff';
-  for (const u of [-34, 28]) ctx.fillRect(u, -6, 6, 46);
-  dur(ctx, [0, -14, 11, -2, 0, 12, -11, -2]); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#0b0814'; ctx.stroke();
+  const im = objet((dore ? 'dore' : 'coffre') + (ouvert ? '-ouvert' : ''));
+  if (im) ctx.drawImage(im, -68, -84, 136, 136);
   ctx.restore();
 }
 function dureeAvant(s) { const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${Math.max(1, m)} min`; }

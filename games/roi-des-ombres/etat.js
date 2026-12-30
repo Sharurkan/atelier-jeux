@@ -5,7 +5,7 @@ import { traduis } from './anglais.js';
 import { LIEUX } from './donnees.js';
 import { creerPartie, ARME } from './logique.js';
 import { PIED } from './combat.js';
-import { echelleVraie, taille, HEROS } from './boss.js';
+import { echelleVraie, taille, HEROS, largeur, milieu } from './boss.js';
 import { creeChiffres } from './chiffres.js';
 import { emet } from './reglages.js';
 import { evolutions } from './action.js';
@@ -14,6 +14,9 @@ import { journal } from './lieux.js';
 // ---------- Réglages de mise en scène (l'équilibre est dans logique.js) ----------
 export const TUNING = {
   maintien: [0.16, 0.035, 0.9], // achat au doigt maintenu : premier délai, délai le plus court, accélération
+  degage: { marge: 64, recul: 140, voile: 0.7 }, // autour du héros : les grandes ombres reculent, un voile les assombrit
+  bordEnnemi: 16, ecartEnnemi: 64, // place gardée au bord de l'écran, vide minimal entre le héros et la gueule
+  objectif: 6, // secondes d'affichage du prochain objectif, à chaque portail
   herosX: 226, herosEchelle: 1.2, ennemiX: 520,
   // Mises en scène. Règle : ne pas allonger les étages.
   entree: 1.5, entreeCourte: 0.5, dejaVue: 1.7, // l'arrivée d'un gardien, en secondes : les règles attendent. Courte s'il est déjà connu. dejaVue : vitesse d'une scène déjà vue
@@ -61,9 +64,9 @@ input.bindPointer(view.canvas, view.toLocal);
 export const anim = {
   t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, introD: 1, scene: null, passe: null, apres: 0, vu: 0, recul: 0,
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
-  or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, rideau: 0, nomTech: 0, rang: 0, rangDe: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,
+  objectif: 0, objectifDe: -1, or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, cine: 0, repli: 0, rideau: 0, nomTech: 0, rang: 0, rangDe: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,
 };
-export const game = { mode: 'title', page: 0, feuille: 0, source: null, autre: null, albumAvant: false, butins: [], parole: null, spectacle: 0, pose: 0, recit: null, aide: null, tiroir: false, album: false, onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', voie: 0, reveil: null, ecran: null, plan: LIEUX.map(() => ({ h: 1, ids: [null, null, null] })), butin: null, compteur: store.get('compteur') ?? true };
+export const game = { mode: 'title', page: 0, feuille: 0, garde: false, source: null, autre: null, albumAvant: false, butins: [], parole: null, spectacle: 0, pose: 0, recit: null, aide: null, tiroir: false, album: false, onglet: 0, arme: 'rouille', ombre: null, curseur: null, clavier: false, tenue: null, bandeau: null, annonce: null, sauve: 0, absent: null, stats: false, eveil: null, talent: 'lame', voie: 0, reveil: null, ecran: null, plan: LIEUX.map(() => ({ h: 1, ids: [null, null, null] })), butin: null, compteur: store.get('compteurTout') ?? false };
 export const arret = (t) => { if (M.vitesse() === 1) juice.hitstop(t); }; // en vitesse rapide, pas de pause à l'impact
 export const tranches = []; // coups de lame visibles
 // ?or=infini (serveur de dev seulement) : or sans limite, dans une copie de la partie. La vraie n'est jamais modifiée.
@@ -89,7 +92,19 @@ export function retour() {
   S.heure = Date.now();
 }
 
-export const ex = () => TUNING.ennemiX;
+let exVu = TUNING.ennemiX;
+/** Où se tient l'ennemi. Un grand avance, pour que son dos tienne dans l'écran ; la place reste après sa mort. */
+export const ex = () => {
+  const e = R.ennemi;
+  if (e) {
+    const k = (echelleVraie(e.id) ?? 1.3) * (e.elite ? 1.2 : 1);
+    const bord = W / 2 + (W / 2 - TUNING.bordEnnemi) / cam();
+    const demi = largeur(e.id) / 2;
+    const pres = TUNING.herosX + TUNING.ecartEnnemi + (demi - milieu(e.id)) * k; // jamais sur le héros : pour un géant, c'est son dos qui sort
+    exVu = Math.min(TUNING.ennemiX, Math.max(pres, bord - (demi + milieu(e.id)) * k));
+  }
+  return exVu;
+};
 // Le combat se passe dans un monde plus large que l'écran : la caméra le réduit autour du sol.
 export const cam = () => TUNING.camera[S.equipe.length] ?? 0.64;
 export const enX = (x) => W / 2 + (x - W / 2) * cam();

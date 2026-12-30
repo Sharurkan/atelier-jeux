@@ -3,6 +3,7 @@ import '@kit/ui.css';
 import './style.css';
 import { params, startGame } from '@kit/index.js';
 import { roiPret } from './roi.js';
+import { objetsPrets } from './objets.js';
 import { bossPrets } from './boss.js';
 import { decorPret, visage } from './decor.js';
 import { MONDES } from './donnees.js';
@@ -26,7 +27,7 @@ import { commencer } from './accueil.js';
 // Installé seul, sans passer par la galerie : la copie hors ligne se prépare ici aussi.
 if ('serviceWorker' in navigator && !import.meta.env.DEV) navigator.serviceWorker.register('../../sw.js').catch(() => {});
 creeLieux();
-await Promise.all([roiPret, bossPrets, decorPret(M.monde(params.num('portail', S.portail)).fond), decorPret(tour() || params.num('monte', 0) ? 'tour' : params.get('duel') ? MONDES[M.gardiens.indexOf(params.get('duel'))].fond : params.num('siege', 0) ? MONDES[M.siege(params.num('siege', 1)).monde].fond : MONDES[3].fond)]); // les vignettes sont mises en cache : il faut les images avant
+await Promise.all([roiPret, objetsPrets, bossPrets, decorPret(M.monde(params.num('portail', S.portail)).fond), decorPret(tour() || params.num('monte', 0) ? 'tour' : params.get('duel') ? MONDES[M.gardiens.indexOf(params.get('duel'))].fond : params.num('siege', 0) ? MONDES[M.siege(params.num('siege', 1)).monde].fond : MONDES[3].fond)]); // les vignettes sont mises en cache : il faut les images avant
 if (params.test && params.get('montre') === 'guilde') await hall.precharge();
 if (params.test && params.get('palais')) await salle_.precharge(true); // tout le palais, pour les captures
 const loop = startGame({
@@ -34,7 +35,7 @@ const loop = startGame({
   render,
   state: () => ({
     mode: game.mode, look: LOOK.key, phase: R.phase, portail: S.portail, vague: R.vague, niv: S.niv, or: Math.round(S.or), vie: Math.round(R.vie),
-    puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
+    puissance: M.puissance(), arme: S.arme, armes: Object.keys(S.armes).length, tenue: S.tenue, bonus: S.bonus, tenues: S.tenues.length, equipe: S.equipe, ombres: Object.keys(S.ombres).length,
     jour: S.jour && { ...S.jour, or: Math.round(S.jour.or), joue: Math.round(S.jour.joue) }, hier: S.hier, or0: S.or,
     moment: journal.moment.conseil(), vie: S.vie, reserve: S.reglages.reserve, orJuste: S.or, cote: S.cote,
     faveur2: S.faveur2, ciel: S.ciel, armeReserve: M.reserve(), scenes: S.scenes, faveur: S.faveur, voeu: S.voeu, renait: S.renait, bute: S.bute, absent: game.absent ? { vu: !!game.absent.vu, cadeau: game.absent.cadeau ?? null } : null,

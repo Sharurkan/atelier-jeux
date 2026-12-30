@@ -19,6 +19,9 @@ import { bataille, salle_, hall, descente } from './lieux.js';
 
 // ---------- Dessin : panneau du bas ----------
 export const NOM_COURT = { gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Démon', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
+const NOMS_BONUS = { or: 'Or', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', critD: 'Dégâts critiques', ombre: 'Ombres', tout: 'Presque tout' };
+/** Le bonus d'une tenue, tel qu'il est en ce moment. */
+export const texteBonus = (i) => { const [k, v] = M.bonusTenue(i); return NOMS_BONUS[k] ? `${NOMS_BONUS[k]} +${pct(v)}` : TENUES[i].bonus; };
 export const pct = (x) => `${Math.round(x * 100)} %`;
 export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Ombres' };
 const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); return n ? `Niv. ${n} : évolue en ${FORMES[REGLES.evolutions.indexOf(n) + 1]}` : `Niv. ${nivPalier(paliers(niv) + 1)} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String(REGLES.palier.force).replace('.', ',')}`; };
@@ -156,14 +159,16 @@ function dessineBouton(q) {
     cadre(x + 14, y + 142, w - 28, 36, ok ? PAL.secondary : PAL.muted, null, 8);
     txt(`${court(o.prix)} or`, x + w / 2, y + 161, 18, ok ? '#2a1a08' : DOUX, 'center', 900);
   } else if (q.genre === 'compteur') {
-    // deux lignes de quatre cases dans la tranche du sol : le total, puis toi et chaque ombre
-    const n = game.compteur ? compteur.n : 0;
+    // replié : le total et les trois plus forts, en grand. Un toucher : tout le monde, sur deux lignes.
+    const tout = game.compteur;
+    const n = tout ? compteur.n : Math.min(3, compteur.n);
     const lc = 131;
-    const hc = h / 2;
-    cadre(x, y, n ? w : lc, n > 3 ? h : hc, '#0b0814b8', '#ffffff30', 6, 1);
+    const hc = tout ? h / 2 : 32;
+    const T = tout ? [13, 13, 17] : [14, 17, 20];
+    cadre(x, y, w, n > 3 ? h : hc, '#0b0814c8', '#ffffff30', 6, 1);
     txt('Dégâts/s', x + 7, y + hc / 2 + 1, 13, '#ffffffc0', 'left', 700);
-    txt(court(compteur.total), x + lc - 17, y + hc / 2 + 1, 17, '#ffd84d', 'right', 900);
-    const f = game.compteur ? 3.5 : -3.5;
+    txt(court(compteur.total), x + lc - 17, y + hc / 2 + 1, T[2], '#ffd84d', 'right', 900, 58);
+    const f = tout ? 3.5 : -3.5;
     dur(ctx, [x + lc - 13, y + hc / 2 - f / 2, x + lc - 5, y + hc / 2 - f / 2, x + lc - 9, y + hc / 2 + f]);
     ctx.fillStyle = '#ffffffa0'; ctx.fill();
     for (let i = 0; i < n; i++) {
@@ -172,8 +177,8 @@ function dessineBouton(q) {
       const yy = y + (i > 2 ? hc : 0);
       ctx.fillStyle = l.id ? `${RARETES[ESP[l.id].rar].coul}90` : '#e8455aa0';
       ctx.fillRect(xx + 3, yy + 2, Math.max(2, (lc - 6) * (l.v / compteur.max)), hc - 4);
-      txt(court(l.v), xx + lc - 7, yy + hc / 2 + 1, 13, '#ffffff', 'right', 800);
-      txt(l.id ? NOM_COURT[l.id] : 'Toi', xx + 8, yy + hc / 2 + 1, 13, '#ffffff', 'left', l.id ? 600 : 900);
+      txt(court(l.v), xx + lc - 7, yy + hc / 2 + 1, T[1], '#ffffff', 'right', 900, 54);
+      txt(l.id ? NOM_COURT[l.id] : 'Toi', xx + 8, yy + hc / 2 + 1, T[0], '#ffffff', 'left', l.id ? 700 : 900, 62);
     }
   } else if (q.genre === 'cout') {
     const ok = S.or >= q.cout && !q.max;
@@ -258,22 +263,23 @@ function dessineBouton(q) {
     if (ombreVue() === e.id) cadre(x - 2, y - 2, w + 4, h + 4, null, '#ffffff', 9, 2.4);
   } else if (q.genre === 'tenue') {
     const ok = S.tenues.includes(q.i);
-    const on = S.tenue === q.i;
+    const on = (game.garde ? S.bonus : S.tenue) === q.i;
     cadre(x, y, w, h, CARTE, on ? PAL.fg : ok ? COUL_RANG[q.i] : PAL.muted, 10, on ? 2.8 : 1.5);
-    ctx.drawImage(vueTenue(q.i, ok), x, y + 1, 125, 104);
+    ctx.drawImage(vueTenue(q.i, ok), 0, 0, 250, 166, x, y + 1, 125, 83);
     if (on) { rond(ctx, x + w - 21, y + 20, 7); ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ligne(ctx, '#ffffff', 3.5, x + w - 16, y + 25, x + w - 9, y + 32); }
     if (estNeuf(`t:${q.i}`)) marqueNeuf(x + 5, y + 6);
     const d = ecart.t[q.i];
-    if (ok && !on && Math.abs(d) >= 0.005) {
+    if (ok && q.i === S.bonus) { cadre(x + 5, y + 63, 50, 18, '#2f8f5b', '#8dffb0', 5, 1.2); txt('Bonus', x + 30, y + 73, 13, '#ffffff', 'center', 800, 44); }
+    if (ok && game.garde && !on && Math.abs(d) >= 0.005) {
       const s = signe(d);
       cadre(x + w - 65, y + 5, 60, 23, '#0b0814e0', null, 6);
       pointe(x + w - 55, y + 16, d > 0, 5);
       txt(s, x + w - 9, y + 17, 15, d > 0 ? VERT : ROUGE, 'right', 900, 42);
     }
     ctx.fillStyle = '#0c0a1ed0';
-    ctx.fillRect(x + 2, y + 88, w - 4, h - 100 + 9);
-    txt(ok ? TENUES[q.i].nom : `Arme de rang ${RANGS[q.i]}`, x + w / 2, y + 100, 14, ok ? PAL.fg : DOUX, 'center', 800);
-    txt(ok ? TENUES[q.i].bonus : 'à trouver', x + w / 2, y + 117, 13, ok ? melange(COUL_RANG[q.i], PAL.fg, 0.1) : DOUX, 'center', 600);
+    ctx.fillRect(x + 2, y + 81, w - 4, h - 84);
+    txt(ok ? TENUES[q.i].nom : `Arme de rang ${RANGS[q.i]}`, x + w / 2, y + 91, 14, ok ? PAL.fg : DOUX, 'center', 800, w - 8);
+    txt(ok ? texteBonus(q.i) : 'à trouver', x + w / 2, y + 105, 13, ok ? (game.garde ? '#8dffb0' : melange(COUL_RANG[q.i], PAL.fg, 0.1)) : DOUX, 'center', game.garde ? 800 : 600, w - 8);
   } else if (q.genre === 'leve' || q.genre === 'absorbe') {
     const l = q.genre === 'leve';
     const mute = l && q.a.corrompu && !S.ombres[q.a.id]?.corrompue; // corrompre ou lever une ombre corrompue

@@ -293,6 +293,6 @@ export function creerDonjon({ S, R, M, rng, emet, horloge, combat, blesse, eclat
   function scelle() { const d = D(); const l = Object.keys(d.pouvoirs); if (!l.length) return null; d.scelle = l.reduce((x, y) => (d.pouvoirs[y] * (1 + POUVOIR[y].r) > d.pouvoirs[x] * (1 + POUVOIR[x].r) ? y : x)); recompte(); R.vie = Math.min(R.vie, M.vieMax()); return d.scelle; }
   function libere() { const d = D(); if (d?.scelle) { d.scelle = null; recompte(); } }
 
-  Object.assign(M, { donjonOuvert: ouvert, donjonMax: difficulteMax, donjonMonde: () => D().mondes[D().salle > DONJON.gardien ? 1 : 0], donjonEclats: { premiere: eclatsPremiere, jour: eclatsJour, pris: jourPris }, donjonFamille: fam });
+  Object.assign(M, { donjonOuvert: ouvert, donjonMax: difficulteMax, donjonMonde: () => D().mondes[D().salle > DONJON.gardien ? 1 : 0], donjonEclats: { premiere: eclatsPremiere, jour: eclatsJour, pris: jourPris }, donjonFamille: fam, donjonMultOr: multOr });
   return { pv, multAttaque, multOmbre, maj, coup, subit, gagne, perdu: () => fin(false), scelle, libere, A: { donjon: descend, donjonPouvoir: choisit, donjonPorte: porte, donjonAutel: autel, donjonQuitte: sort } };
 }

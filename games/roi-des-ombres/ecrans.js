@@ -11,7 +11,7 @@ import { ctx, anim, TUNING, S, coulArme, W, game, H, M, PAL, DOUX, CARTE } from 
 import { boutons } from './boutons.js';
 import { ecart, VERT, ROUGE, pointe } from './comparaisons.js';
 import { txt, txtBord, cadre, jauge, FONTE, vueArme } from './outils.js';
-import { pct, bouton } from './panneau.js';
+import { texteBonus, pct, bouton } from './panneau.js';
 import { lignes, dessineTalent, dessineVoie, eclat } from './eveil.js';
 import { fonduBas } from './accueil.js';
 import { cartes, journal } from './lieux.js';
@@ -82,7 +82,8 @@ export function ecranTenue() {
   txt(`NOUVELLE TENUE · RANG ${RANGS[i]}`, W / 2, 84, 20, c, 'center', 800);
   txtBord(T.nom, W / 2, 128, 50, '#ffffff');
   cadre(120, 780, 300, 56, '#0b0814c0', c, 12, 2);
-  txt(T.bonus, W / 2, 809, 25, '#ffffff', 'center', 900);
+  txt(texteBonus(i), W / 2, 809, 25, '#ffffff', 'center', 900);
+  if (S.bonus !== i) txt(`Tu gardes le bonus : ${texteBonus(S.bonus)}`, W / 2, 856, 17, '#8dffb0', 'center', 800);
   if (t > 0.8) txt('Touche pour continuer', W / 2, 888, 18, `rgba(255,255,255,${0.55 + 0.35 * Math.sin(t * 4)})`, 'center', 600);
 }
 
@@ -129,7 +130,7 @@ export function ecranStats() {
   txt('Mes stats', 44, 98, 34, PAL.fg, 'left', 900);
   txt(`Niveau ${S.niv}`, 496, 98, 24, PAL.accent, 'right', 900);
   txt(`Tenue : ${TENUES[S.tenue].nom}`, 44, 134, 18, c, 'left', 800);
-  txt(TENUES[S.tenue].bonus, 496, 134, 18, c, 'right', 800);
+  txt(texteBonus(S.bonus), 496, 134, 18, COUL_RANG[S.bonus], 'right', 800);
   const ombres = S.equipe.reduce((s, id) => s + M.dpsOmbre(id), 0);
   [
     ['Attaque', court(M.attaque()), detail('attaque')],
@@ -188,13 +189,13 @@ export function ecranHeros() {
   const g = fonduBas();
   ctx.drawImage(g, 0, 610, W, 350);
   txtBord(TENUES[i].nom, W / 2, 48, 38, '#ffffff');
-  txt(`Rang ${RANGS[i]}  ·  ${TENUES[i].bonus}`, W / 2, 86, 20, melange(c, '#ffffff', 0.4), 'center', 800);
-  if (i !== S.tenue) { // avant / après
+  txt(`Rang ${RANGS[i]}  ·  ${texteBonus(i)}`, W / 2, 86, 20, melange(c, '#ffffff', 0.4), 'center', 800);
+  if (i !== S.bonus) { // avant / après
     const l = ecart.l;
     const h = 40 + Math.max(1, Math.ceil(l.length / 2)) * 46;
     const y0 = 772 - h;
     cadre(24, y0, 492, h, '#0d0920e8', c, 12, 2.2);
-    txt('Si tu la portes', 42, y0 + 21, 17, '#c5a8ff', 'left', 800);
+    txt('Si tu prends son bonus', 42, y0 + 21, 17, '#c5a8ff', 'left', 800);
     if (!l.length) txt('Rien ne change', 42, y0 + 54, 20, PAL.fg, 'left', 700);
     l.forEach((q, k) => {
       const xx = 42 + (k % 2) * 240;

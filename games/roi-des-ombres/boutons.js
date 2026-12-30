@@ -144,9 +144,11 @@ export function listeBoutons() {
       compareTenue();
       const l = S.tenues;
       const va = (d) => () => { game.pose = l[(Math.max(0, l.indexOf(game.pose)) + d + l.length) % l.length]; sfx.click(); };
-      if (l.length > 1) { b('avant', 24, 784, 100, 68, va(-1), { genre: 'fleche', s: -1 }); b('apres', 416, 784, 100, 68, va(1), { genre: 'fleche', s: 1 }); }
+      if (l.length > 1) { b('avant', 24, 784, 74, 68, va(-1), { genre: 'fleche', s: -1 }); b('apres', 442, 784, 74, 68, va(1), { genre: 'fleche', s: 1 }); }
       const on = game.pose === S.tenue;
-      b('porter', 136, 784, 268, 68, () => { if (!on) { A.habille(game.pose); sauver(); } }, { genre: 'plein', texte: on ? 'Tenue portée' : 'Porter cette tenue', coul: on ? PAL.muted : PAL.primary, taille: 23 });
+      const pris = game.pose === S.bonus;
+      b('porter', 106, 784, 160, 68, () => { if (!on) { A.habille(game.pose); sauver(); } }, { genre: 'plein', texte: on ? 'Tenue portée' : 'La porter', coul: on ? PAL.muted : PAL.primary, taille: 20 });
+      b('garder', 274, 784, 160, 68, () => { if (!pris) { A.garde(game.pose); sauver(); } }, { genre: 'plein', texte: pris ? 'Bonus gardé' : 'Prendre son bonus', coul: pris ? PAL.muted : '#2f8f5b', taille: pris ? 20 : 17 });
     } else if (game.ecran === 'carte') b('horizon', 330, 18, 186, 48, () => { ouvreEcran('horizon'); sfx.click(); }, { genre: 'plein', texte: 'Ce qui t’attend', taille: 20 });
     else if (game.ecran === 'donjon') descente.boutonsEntree(b);
     else if (game.ecran === 'guilde') hall.boutons(b);
@@ -244,7 +246,7 @@ export function listeBoutons() {
   }
   if (!tour() && !R.piege && !pouce) b('spectacle', S.meilleur > 1 || M.siegeOuvert() ? 110 : 12, 113, 50, 44, lanceSpectacle, { genre: 'oeil' });
   if (version.prete() && !R.piege) b('maj', 366, 150, 160, 44, () => { sauver(); location.reload(); }, { genre: 'plein', texte: 'Mettre à jour', taille: 19 });
-  b('compteur', 8, 511, 524, 44, () => { game.compteur = !game.compteur; store.set('compteur', game.compteur); sfx.click(); }, { genre: 'compteur' });
+  b('compteur', 8, 511, 524, 44, () => { game.compteur = !game.compteur; store.set('compteurTout', game.compteur); sfx.click(); }, { genre: 'compteur' });
   b('tech', 386, 560, 142, 52, lanceTech, { genre: 'tech' });
   if (!R.bossOk && !pouce) b('defi', 190, 428 - 330, 160, 40, A.defie, { genre: 'plein', texte: 'Défier le boss', coul: PAL.danger });
   if (place.rentrees > 0 && !anim.rideau && !tour() && !R.siege && !R.donjon && !R.piege && R.phase !== 'choix') b('retour', W / 2 - 160, 472, 320, 38, () => { const n = place.rentrees; toutEnvoyer(true); place.rentrees = 0; const l = game.butins; game.butins = []; systeme(l.length > 1 ? `${n} équipes rentrées` : LIEUX[l[0].l].nom, l.length > 1 ? 'TOUT EST RÉCUPÉRÉ, ELLES REPARTENT' : l[0].s, '#8dffb0', 2.8); sauver(); }, { genre: 'retour' });
@@ -275,5 +277,10 @@ export function listeBoutons() {
       b('expe', 294, 612, 83, 33, () => { ouvreEcran('expe'); sfx.click(); }, { genre: 'contour', texte: 'Expéditions', taille: 14, point: missionPrete() });
     }
     if (S.ames.length) b('ames', 453, 612, 73, 33, () => A.sort(0), { genre: 'plein', texte: `Âmes : ${S.ames.length}`, taille: 15 });
-  } else { comparePuissance(); TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 620 + Math.floor(i / 4) * 134, 125, 130, () => { vu(`t:${i}`); if (!S.tenues.includes(i)) vise(ARMES.find((a) => a.rang === i).id, null); else if (S.tenue === i) { ouvreEcran('heros'); sfx.click(); } else A.habille(i); }, { genre: 'tenue', i })); }
+  } else {
+    comparePuissance();
+    // deux choix séparés : la tenue qu'on voit, et celle dont on garde le bonus
+    ['Tenue portée', 'Bonus gardé'].forEach((texte, k) => b(['voir', 'bonus'][k], 14 + k * 258, 610, 254, 40, () => { game.garde = !!k; sfx.click(); }, { genre: game.garde === !!k ? 'plein' : 'contour', texte, taille: 18, coul: k ? '#2f8f5b' : PAL.primary, vert: k > 0 && mieux.tenue }));
+    TENUES.forEach((x, i) => b(`t${i}`, 14 + (i % 4) * 129, 655 + Math.floor(i / 4) * 116, 125, 113, () => { vu(`t:${i}`); if (!S.tenues.includes(i)) vise(ARMES.find((a) => a.rang === i).id, null); else if ((game.garde ? S.bonus : S.tenue) === i) { ouvreEcran('heros'); sfx.click(); } else if (game.garde) A.garde(i); else A.habille(i); }, { genre: 'tenue', i }));
+  }
 }

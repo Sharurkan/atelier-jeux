@@ -43,7 +43,7 @@ export function haut() {
   if (et) txt(REGLES_TOUR.find((x) => x.k === et.regle).aide, 278, 64, 17, '#ffffff', 'center', 800, 356);
   else if (!R.donjon) txt(`${R.rouge ? 'Portail rouge' : 'Portail'} ${S.portail}${mau ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, R.rouge ? '#ff8a96' : '#ffffffc0', 'center', R.rouge ? 900 : 600);
   if (!(R.ennemi?.boss || R.ennemi?.elite) && !(R.donjon && R.donjon.phase !== 'combat') && Object.keys(S.ombres).length > 1) { const f = ELEMENTS[M.monde().faible]; txt(`Craint : ${f.nom}`, W / 2, 84, 15, f.coul, 'center', 800); if (mau) { cadre(146, 104, 248, 50, '#0b0814d0', mau.coul, 9, 1.8); txt(mau.nom, 270, 119, 17, mau.coul, 'center', 900); txt(mau.aide, 270, 140, 16, '#ffffff', 'center', 700, 232); } }
-  if (!et && !M.occupe() && !R.piege && !anim.rideau && place.libres < 1 && !place.rentrees) { cadre(W / 2 - 128, 484, 256, 25, '#0b0814a8', null, 7); txt(prochain(), W / 2, 497, 16, '#ffe2a8', 'center', 800, 240); }
+  if (!et && !M.occupe() && !R.piege && !anim.rideau && place.libres < 1 && !place.rentrees && anim.objectif < TUNING.objectif) { ctx.save(); ctx.globalAlpha = clamp((TUNING.objectif - anim.objectif) / 0.6, 0, 1); cadre(W / 2 - 128, 484, 256, 25, '#0b0814a8', null, 7); txt(prochain(), W / 2, 497, 16, '#ffe2a8', 'center', 800, 240); ctx.restore(); }
   const ciel = et ? null : M.meteo();
   if (ciel) {
     const l2 = `${ciel.els.map((x) => ELEMENTS[x].nom).join(', ')} +25 %`;
@@ -61,7 +61,6 @@ export function haut() {
     cadre(114, 126, 312, 60, '#1a0612e0', PAL.danger, 10, 2.4);
     txt(g2.k === 'vol' ? `Tape pour reprendre : ${NOM_COURT[S.equipe[g2.cible]] ?? ''}` : g2.k === 'sceau' ? `Il scelle « ${POUVOIR[g2.pouvoir].nom} » : tape !` : g2.aide, 270, 148, 17, '#ffffff', 'center', 800);
     jauge(130, 170, 280, 6, g2.t / g2.max, PAL.danger);
-    if (g2.besoin) { const s = 1 + 0.1 * Math.sin(anim.t * 16); ctx.save(); ctx.translate(enX(ex()) - 10, SOL - 46); ctx.scale(s, s); txtBord(`Tape ! ${g2.tapes}`, 0, 0, 34, '#ffe27a'); ctx.restore(); }
   }
   ctx.save();
   ctx.translate(W - 16, 28);
@@ -89,13 +88,14 @@ export function haut() {
   ctx.translate(-W / 2, -PIED);
   chiffres.dessine(ctx);
   ctx.restore();
+  if (g2?.besoin) { const s = 1 + 0.1 * Math.sin(anim.t * 16); ctx.save(); ctx.translate(enX(ex()) - 10, SOL - 46); ctx.scale(s, s); txtBord(`Tape ! ${g2.tapes}`, 0, 0, 34, '#ffe27a'); ctx.restore(); } // devant les chiffres
 }
 
 export function annonces() {
   if (!R.duel && !R.siege && !R.donjon) dessineSysteme();
   if (anim.scene) texteScene();
   const a = game.annonce;
-  if (a) {
+  if (a && !anim.nomTech) { // le nom de la Technique passe devant, l'annonce attend son tour
     const e = Math.min(1, a.t / 0.18);
     const s = Math.max(0, (a.t - a.d + 0.25) / 0.25);
     const y = a.y ?? (R.piege ? 242 : 186); // sous la consigne du piège, qui doit rester lisible
@@ -112,7 +112,7 @@ export function annonces() {
     ctx.restore();
   }
   const p = game.parole;
-  if (p) { // bulle de manga, sa pointe vers le gardien
+  if (p && !(a && R.piege) && !anim.nomTech) { // bulle de manga, sa pointe vers le gardien
     const e = juice.ease.outBack(Math.min(1, p.t / 0.16));
     ctx.save();
     ctx.globalAlpha = clamp((p.d - p.t) / 0.25, 0, 1);

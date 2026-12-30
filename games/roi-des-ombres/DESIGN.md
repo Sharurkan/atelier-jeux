@@ -365,3 +365,21 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 
 - **L'âme vaut-elle le coup ?** (`A.avisAme`, `comparaisons.js`) : au choix d'une âme, une ligne dit ce qu'y gagne la meilleure équipe. Calculé une fois par âme.
 - **Aller à l'endroit** : ombre grisée (onglet) → « Où la trouver » ; arme ou tenue grisée → `vitrines.viser`, avec le portail exact du boss (`M.portailArme`) ; talent fermé → bouton vers celui qu'il demande.
+
+## Lisibilité du combat
+
+- **Héros bien visible** (`TUNING.degage`, `voileHeros` dans `scene.js`) : les grandes ombres reculent pour ne pas passer la tête derrière lui, et un voile sombre le sépare de l'armée.
+- **Consignes** : `chiffres.reserve()` garde libre la place de « Tape ! ». Une annonce attend la fin du nom de la Technique. Le bandeau d'un piège porte le nom du gardien, la consigne n'est écrite qu'une fois.
+- **Morts** : un loup s'envole vers le centre et garde ses couleurs plus longtemps. La durée ne change pas, les étages non plus.
+- **Loups** (`outils/loup`) : `tenue`, `appuis`, `mus`, `bosse` et `svelte` donnent à chacun sa silhouette. L'attaque compte 14 images, reliées par une courbe continue (`continu` dans `poses.mjs`).
+- **Gardiens distincts** (`LUEURS` et `habit()` dans `formes.js`) : un Général de légende garde le noir et la couronne, mais luit de sa couleur : or pour Vieux Croc, rose, cyan, violet, orange, blanc, vert. Les corrompues restent rouges. La couronne est peinte une fois par couleur.
+- **Ennemis entiers** (`TUNING.bordEnnemi`, `ecartEnnemi`, `ex()` dans `etat.js`) : un grand avance pour tenir dans l'écran, sans jamais couvrir le héros. Pour un géant, c'est le dos qui sort.
+- **Dégâts/s** : replié, le total et les trois plus forts en grand. Un toucher montre toute l'équipe.
+- **Prochain objectif** (`TUNING.objectif`) : affiché quelques secondes à chaque portail, puis il s'efface.
+- **Objets sculptés** (`objets.js`, `outils/coffre`, `outils/arme` pour « Serment brisé », `outils/armes` pour les quinze autres) : `node outils/objets.mjs <dossier>` les range dans `assets/objets`.
+- **Vraie arme en main** (`objets.js` : `FORMES`, `enMain` ; `articule.js` : `tient()`) : le héros tient l'arme choisie dans toutes ses tenues, partout (combat, duel, siège, trône). Des rangs S à ✦, les armes suivent la voie sombre : métal noir, crânes à cornes, yeux vivants, bords qui brûlent (jamais d'or ni de lumière). La forme donne la prise : une main, deux mains, lourde, ou deux dagues. Le rival et les vignettes de tenue gardent l'arme peinte.
+- **Auras d'armes** (`auras.js`, table `AURAS`) : aucune au rang E, une lueur aux rangs D et C, des flammes à partir du rang A, noires à bord vif dès le rang S. Chaque arme a la sienne (neige, foudre, âmes, braises). Halo et flamme peints une fois par arme, puis posés. « Moins d'effets » ne garde que la lueur.
+- **Tenue et bonus séparés** (`S.tenue`, `S.bonus`, `S.choix`, `TUNING.tenues` dans `logique.js`) : on porte l'une, on garde le bonus d'une autre. Un bonus grandit avec chaque tenue trouvée après la sienne (or : de +10 % à +80 %). Le Roi reste le meilleur au total, chaque autre le bat dans son domaine. Une tenue neuve ne change ni un choix fait exprès, ni un bonus plus fort.
+- **Siège** (`xE` dans `bataille.js`) : le chef et sa horde s'avancent pour tenir dans l'écran.
+- **Donjon** (`descente.js`) : pendant le combat, le chemin des dix salles et l'effet total des pouvoirs, mesuré par les vraies formules.
+- **Guilde** (`hall.js`, `hall-decor.js`) : une salle de banquet. Chaise éclairée : place libre. Chaise sous un drap : place à débloquer. Toucher la porte où l'on frappe montre qui attend.

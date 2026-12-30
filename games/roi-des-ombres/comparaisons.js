@@ -12,10 +12,10 @@ import { pct } from './panneau.js';
 const COMPARE = [['Attaque', () => M.attaque(), court], ['Vie', () => M.vieMax(), court], ['Coups par seconde', () => M.cadence(), (v) => v.toFixed(2).replace('.', ',')], ['Critique', () => M.crit(), (v) => pct(v)],
   ['Dégâts d’un critique', () => M.critDegats(), (v) => `×${v.toFixed(1).replace('.', ',')}`], ['Dégâts des ombres', () => M.multOmbre(), (v) => `×${v.toFixed(2).replace('.', ',')}`], ['Or gagné', () => M.multOr(), (v) => `×${v.toFixed(2).replace('.', ',')}`]];
 export const ecart = { cle: '', l: [], cleT: '', t: [] };
-/** Lit une valeur comme si cette tenue était portée. */
-function avecTenue(i, f) { const t = S.tenue; S.tenue = i; try { return f(); } finally { S.tenue = t; } }
+/** Lit une valeur comme si on gardait le bonus de cette tenue. */
+function avecTenue(i, f) { const t = S.bonus; S.bonus = i; try { return f(); } finally { S.bonus = t; } }
 export function compareTenue() {
-  const cle = `${game.pose}|${S.tenue}|${S.arme}`;
+  const cle = `${game.pose}|${S.bonus}|${S.arme}`;
   if (cle === ecart.cle) return;
   ecart.cle = cle;
   const lis = () => COMPARE.map(([, f]) => f());
@@ -25,7 +25,7 @@ export function compareTenue() {
 }
 /** Pour chaque tenue, la puissance gagnée ou perdue. */
 export function comparePuissance() {
-  const cle = `${S.tenue}|${S.tenues.length}|${S.arme}|${S.equipe.join()}`;
+  const cle = `${S.bonus}|${S.tenues.length}|${S.arme}|${S.equipe.join()}`;
   if (cle === ecart.cleT) return;
   ecart.cleT = cle;
   const p = M.puissance();

@@ -50,9 +50,12 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
 
   const kE = (e) => echelle({ id: e.id }) * solK(e.z) * (e.chef ? CHEF : 1);
   const hautE = (e) => Math.min(300, taille(e.id) * 283 * (e.chef ? CHEF : 1) * solK(e.z));
+  // Tout le monde tient dans l'écran : un géant s'avance, sans marcher sur le héros.
+  const BORD = W / 2 + (W / 2 - 14) / Z;
+  const xE = (e) => { const k = (echelleVraie(e.id) ?? 1.3) * solK(e.z) * (e.chef ? CHEF : 1), d = largeur(e.id) / 2, m = milieu(e.id); return Math.min(e.x, Math.max(HEROS_X + 110 + (d - m) * k, BORD - (d + m) * k)); };
   const yE = (e) => solY(e.z) - hautE(e) * 0.5;
   const chiffres = creeChiffres(ctx, (b) => { b.k = 1 / Z; b.g = W / 2 - (W / 2 - 8) * b.k; b.d = W / 2 + (W / 2 - 8) * b.k; b.h = PIED + (130 - PIED) * b.k; b.b = PIED + (520 - PIED) * b.k; });
-  const chiffre = (fort, e, n, coul, t) => { if (S.reglages.degats ? S.reglages.degats === 1 && fort : true) chiffres.ajoute(e.x + fxRng.range(-50, 40), yE(e) + fxRng.range(-60, 20), court(n), { color: coul, size: t, life: 0.7 }); };
+  const chiffre = (fort, e, n, coul, t) => { if (S.reglages.degats ? S.reglages.degats === 1 && fort : true) chiffres.ajoute(xE(e) + fxRng.range(-50, 40), yE(e) + fxRng.range(-60, 20), court(n), { color: coul, size: t, life: 0.7 }); };
   const eclat = (x, y, n, coul, v = 420) => fx2d.burst({ x, y, count: n, colors: [coul, '#ffffff'], speed: [90, v], size: [4, 11], life: [0.25, 0.6] });
 
   const EMET = {
@@ -68,26 +71,26 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     siegeDegats({ e, n, crit, gros }) {
       B.ennemis[e.i].touche = 1;
       chiffre(gros || crit, e, n, gros ? '#ffffff' : crit ? '#ffd84d' : '#ffffff', gros ? 34 : crit ? 26 : 18);
-      eclat(e.x, yE(e), gros ? 26 : crit ? 12 : 5, coulArme(), gros ? 800 : 420);
+      eclat(xE(e), yE(e), gros ? 26 : crit ? 12 : 5, coulArme(), gros ? 800 : 420);
       if (!gros) tone({ noise: true, freq: 1700, to: 220, dur: 0.08, vol: crit ? 0.14 : 0.07 });
     },
     siegeCoup({ s, e, n, crit }) {
       B.soldats[s.i].r = 0;
       B.ennemis[e.i].touche = 1;
-      eclat(e.x, yE(e), crit ? 9 : 4, AURA[look(s.id)]);
+      eclat(xE(e), yE(e), crit ? 9 : 4, AURA[look(s.id)]);
       if (crit || fxRng.next() < 0.3) chiffre(crit, e, n, crit ? '#ff9af0' : '#d3b4ff', crit ? 19 : 14);
       if (typeDe(ESP[s.id]) === 'seisme') juice.shake(0.12);
       if (B.chaud <= 0) { B.chaud = 0.09; tone({ noise: true, freq: fxRng.range(700, 1500), to: 200, dur: 0.07, vol: 0.06 }); }
     },
-    siegeTape({ e, n }) { B.ennemis[e.i].touche = 1; chiffre(false, e, n, '#ffffff', 15); eclat(e.x, yE(e), 5, '#ffffff'); tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 }); },
+    siegeTape({ e, n }) { B.ennemis[e.i].touche = 1; chiffre(false, e, n, '#ffffff', 15); eclat(xE(e), yE(e), 5, '#ffffff'); tone({ type: 'triangle', freq: 760, to: 420, dur: 0.05, vol: 0.09 }); },
     siegeVole(s) { B.soldats[s.i].r = 0; B.blesse = 1; },
     siegeBlesse(e) { B.ennemis[e.i].r = 0; B.blesse = 1; if (e.chef) juice.shake(0.3); },
     siegeMort(e) {
       if (e.chef) { const f = ESP[e.id]; const k = kE(e); photographie(f.corps, f.feu ?? f.oeil, (c) => dessineMonstre(c, f, { t: 0.5, a: 0, pose: 0, flash: 0.3, echelle: k }), PHOTO); }
       if (B.morts.length > 10) B.morts.shift();
-      B.morts.push({ id: e.id, x: e.x, z: e.z, k: kE(e), chef: e.chef, t: 0 });
+      B.morts.push({ id: e.id, x: xE(e), z: e.z, k: kE(e), chef: e.chef, t: 0 });
       Object.assign(B.ennemis[e.i], { entree: 1, r: -1, u: null, touche: 0 });
-      eclat(e.x, yE(e), e.chef ? 90 : 10, '#a56bff', e.chef ? 900 : 380);
+      eclat(xE(e), yE(e), e.chef ? 90 : 10, '#a56bff', e.chef ? 900 : 380);
       tone({ noise: true, freq: 500, to: 80, dur: 0.18, vol: 0.1 });
     },
     siegePiege(g) { for (const e of B.ennemis) if (g.k === 'meute') e.entree = 1; juice.shake(0.5); tone({ type: 'square', freq: 190, to: 90, dur: 0.5, vol: 0.14 }); },
@@ -213,10 +216,10 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     const q0 = e.chef && B.arrive >= 0 ? B.arrive : -1;
     const haut = hautE(e);
     const E = q0 >= 0 ? entree(f.corps, q0, haut, B.t) : null;
-    const x = e.x + (E ? E.x : b.entree * 420) - v.a * (e.x - HEROS_X - 60) * 0.85;
+    const x = xE(e) + (E ? E.x : b.entree * 420) - v.a * (xE(e) - HEROS_X - 60) * 0.85;
     const y = solY(e.z);
     const k = kE(e);
-    if (E) { ctx.save(); ctx.translate(0, y - PIED); entreeFond(ctx, f.corps, q0, e.x, haut, E.h, f.feu ?? f.oeil, B.t); ctx.restore(); }
+    if (E) { ctx.save(); ctx.translate(0, y - PIED); entreeFond(ctx, f.corps, q0, xE(e), haut, E.h, f.feu ?? f.oeil, B.t); ctx.restore(); }
     ctx.save();
     if (!E?.sous) ombreSol(ctx, x, y, assise(e.id) * k * (f.boss ? 1.5 : 1), v.alpha, v.h + (E ? E.h : 0));
     if (E?.sous) { ctx.beginPath(); ctx.rect(-2000, -2000, 5000, 2000 + y + 6); ctx.clip(); }
@@ -229,7 +232,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     o.t = B.t + i; o.pose = v.pose; o.u = E?.u ?? b.u; o.court = !E && b.entree > 0.04; o.ombre = false; o.forme = 0; o.echelle = k; o.flash = b.touche * 0.8;
     dessineMonstre(ctx, f, o);
     ctx.restore();
-    if (E) { ctx.save(); ctx.translate(0, y - PIED); entreeDevant(ctx, f.corps, q0, e.x, haut, f.feu ?? f.oeil, B.t); ctx.restore(); }
+    if (E) { ctx.save(); ctx.translate(0, y - PIED); entreeDevant(ctx, f.corps, q0, xE(e), haut, f.feu ?? f.oeil, B.t); ctx.restore(); }
     if (b.u !== null) { const [tx, ty] = gueule(e.id, b.u); const kk = k * (f.boss ? 1.5 : 1); effet(ctx, type, b.u, deLoin(type) && type !== 'seisme' ? x + tx * kk : x, type === 'seisme' ? PIED : y - v.h - ty * kk, HEROS_X - 60, PIED - 110, f.feu ?? f.oeil, B.t, e.chef ? 2 : 0.9, y, PIED); }
     if (e.chef && q.piege?.k === 'glace') { halo(ctx, x, y - 220, 380, '#7fe3ff', 0.8); for (let j = 0; j < 9; j++) { const a = (j / 9) * TAU; const gx = x + Math.cos(a) * 210; const gy = y - 230 + Math.sin(a) * 240; dur(ctx, [gx, gy - 60, gx + 28, gy, gx, gy + 56, gx - 28, gy]); ctx.fillStyle = j % 2 ? '#d8f6ffb0' : '#8fdcffa0'; ctx.fill(); } }
     if (!e.chef && b.entree < 0.3 && e.vie < e.max) jauge(x - 50, y - hautE(e) - 34, 100, 11, e.vie / e.max, '#ff6a6a');

@@ -46,11 +46,11 @@ function majMieux() {
   const m = M.multArme(S.arme);
   mieux.arme = Object.keys(S.armes).some((id) => M.multArme(id) > m * 1.02);
   comparePuissance();
-  mieux.tenue = ecart.t.some((d) => d > 0.02);
+  mieux.tenue = !S.choix.bonus && ecart.t.some((d) => d > 0.02); // un bonus choisi exprès (l'or, la vie) n'est pas une erreur
   if (--mieux.t > 0 || M.occupe() || R.piege) return; // l'équipe se cherche au plus toutes les 5 s, et seulement si quelque chose a changé
   let niv = 0;
   for (const id in S.ombres) niv += S.ombres[id].niv;
-  const cle = `${S.equipe.join()}|${niv}|${S.portail}|${S.tenue}|${M.places()}|${S.missions.map((q) => (q ? 1 : 0)).join('')}|${S.favoris.join()}`;
+  const cle = `${S.equipe.join()}|${niv}|${S.portail}|${S.bonus}|${M.places()}|${S.missions.map((q) => (q ? 1 : 0)).join('')}|${S.favoris.join()}`;
   if (cle === mieux.cle) return;
   mieux.cle = cle;
   mieux.t = 20;

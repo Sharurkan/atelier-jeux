@@ -12,6 +12,26 @@ export const FORMES_OMBRE = [
 const SANG = [[10, 2, 6], [62, 8, 24], [206, 24, 58], [255, 176, 166]];
 for (const p of [['#8a1f3a', '#2e0a1a', '#150409', '#ff4a66'], ['#a3203f', '#2a0816', '#120308', '#ff5f6e'], ['#8c2436', '#210712', '#0d0206', '#ff6a4a']]) FORMES_OMBRE.push({ aura: '#ff1f45', oeil: '#ffd0c0', p, rampe: SANG });
 
+// 8, 11, 14… : un Général de légende garde le noir et la couronne, mais luit de sa propre couleur. Vieux Croc reste en or.
+const LUEURS = {
+  reine: ['#ff5ec4', '#ffe0f4', [26, 6, 26], [70, 20, 62], [214, 62, 158], [255, 208, 240]],
+  colosse: ['#4fe6ff', '#e6fdff', [5, 14, 26], [18, 48, 76], [52, 170, 206], [214, 252, 255]],
+  rouge: ['#a86bff', '#f0e2ff', [12, 5, 26], [44, 24, 84], [132, 78, 226], [232, 214, 255]],
+  seigneur: ['#ff8a2a', '#fff0d0', [20, 7, 8], [66, 26, 20], [226, 104, 30], [255, 226, 160]],
+  neant: ['#eceaff', '#ffffff', [10, 9, 20], [46, 44, 72], [150, 148, 190], [255, 255, 255]],
+  creux: ['#6dffa0', '#e6ffee', [5, 16, 14], [18, 54, 44], [54, 178, 110], [212, 255, 224]],
+};
+const RANG_LUEUR = {};
+const hexa = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+Object.entries(LUEURS).forEach(([id, [aura, oeil, ...rampe]], i) => {
+  const n = 8 + i * 3; // reste 2 quand on divise par trois, comme tous les Généraux
+  FORMES_OMBRE[n - 2] = FORMES_OMBRE[0]; FORMES_OMBRE[n - 1] = FORMES_OMBRE[1];
+  FORMES_OMBRE[n] = { aura, oeil, p: [hexa(rampe[2]), hexa(rampe[1]), hexa(rampe[0]), aura], rampe };
+  RANG_LUEUR[id] = n;
+});
+/** L'habit d'une ombre : la forme demandée, ou celle, unique, d'un Général de légende. */
+export const habit = (id, forme) => (forme === 2 ? RANG_LUEUR[id] ?? 2 : forme);
+
 // Repères par corps : t sommet de la tête [x, y, demi-largeur, inclinaison], d dos (cape), e pointes [x, y, angle, taille], v centre du torse.
 const REPERES = {
   gobelin: { t: [-6, 122, 21, 0], d: [16, 78], e: [[24, 76, 0.7, 24], [30, 62, 1.1, 18], [-26, 78, -0.7, 16]], v: [0, 60, 20] },
@@ -83,7 +103,7 @@ export function derriere(c, e, t, forme) {
     c.lineTo(x - 6, -bas - 10);
     c.closePath();
     c.fillStyle = '#0b0612e6'; c.fill();
-    c.lineWidth = 2.4; c.strokeStyle = forme > 2 ? '#ff4a66b0' : '#ffe14ab0'; c.stroke();
+    c.lineWidth = 2.4; c.strokeStyle = `${FORMES_OMBRE[forme].aura}b0`; c.stroke();
   }
   for (const [x, y, a, h] of r.e) pointe(c, x, y - 2, a, h * (general ? 1.12 : 1), det, FORMES_OMBRE[forme].p[1]);
 }
@@ -108,14 +128,45 @@ export function devant(c, e, t, forme, attaque, calme, film) {
   const [x, y, l, inc] = (attaque && r.tA) || r.t;
   c.save();
   if (film) { c.translate(film[1][0], -film[1][1]); c.rotate(0.08 + film[1][2]); } else { c.translate(x, -y); c.rotate(inc); }
-  const h = l * 1.25;
-  dur(c, [-l, 4, -l * 1.15, -h * 0.75, -l * 0.55, -h * 0.35, 0, -h * 1.15, l * 0.55, -h * 0.35, l * 1.15, -h * 0.75, l, 4]);
-  c.fillStyle = '#ffe14a'; c.fill();
-  c.lineWidth = 2.4; c.strokeStyle = '#2a1405'; c.stroke();
-  dur(c, [-l * 0.95, 4, -l * 0.98, -h * 0.16, l * 0.98, -h * 0.16, l * 0.95, 4]);
-  c.fillStyle = '#b58a12'; c.fill();
-  dur(c, [0, -h * 0.72, l * 0.2, -h * 0.4, 0, -h * 0.1, -l * 0.2, -h * 0.4]);
-  c.fillStyle = '#ff3b4e'; c.fill();
-  halo(c, 0, -h * 0.4, l * 1.1, '#ffe88a', calme ? 0.15 : 0.5);
+  const L = Math.min(l, TETE[e.id] ?? 18) * 1.1;
+  c.drawImage(couronne(F.aura), -L * 1.5, -L * 2.2, L * 3, L * 3);
+  halo(c, 0, -L * 0.8, L * 1.2, '#ffe88a', calme ? 0.1 : 0.32);
   c.restore();
+}
+
+const TETE = { colosse: 17, seigneur: 15, neant: 13 }; // demi-largeur de la couronne, quand le front est plus étroit que la tête
+const couronnes = new Map();
+/** La couronne d'un Général : un cercle d'or gravé, cinq pointes, une pierre à la couleur de l'ombre. Peinte une fois. */
+function couronne(coul) {
+  let m = couronnes.get(coul);
+  if (m) return m;
+  m = document.createElement('canvas'); m.width = m.height = 192;
+  const c = m.getContext('2d');
+  c.translate(96, 140.8); c.scale(64, 64); // l'unité : la demi-largeur du front
+  c.lineJoin = 'round';
+  const encre = '#1a0b08';
+  const or = (x0, x1, a, b, d) => { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, a); g.addColorStop(0.45, b); g.addColorStop(1, d); return g; };
+  const trace = (P, coulF, l = 0.09) => { c.beginPath(); P(); c.closePath(); c.fillStyle = coulF; c.fill(); if (l) { c.lineWidth = l; c.strokeStyle = encre; c.stroke(); } };
+  // l'arrière du cercle et ses pointes, dans l'ombre
+  trace(() => { c.moveTo(-0.92, -0.3); c.lineTo(-0.55, -1.12); c.lineTo(-0.28, -0.52); c.lineTo(0, -1.2); c.lineTo(0.28, -0.52); c.lineTo(0.55, -1.12); c.lineTo(0.92, -0.3); c.ellipse(0, -0.3, 0.92, 0.2, 0, 0, Math.PI, true); }, '#6e4410');
+  // les pointes de devant : une arête sépare la face claire de la face sombre
+  const pointes = [[-0.98, -0.2, -1.2, -1.32, -0.52, -0.02], [-0.5, -0.02, -0.02, -1.72, 0.5, -0.02], [0.52, -0.02, 1.2, -1.32, 0.98, -0.2]];
+  for (const [x0, y0, x, y, x1, y1] of pointes) {
+    trace(() => { c.moveTo(x0 - 0.02, y0); c.quadraticCurveTo((x0 + x) / 2 + 0.1 * Math.sign(x + 0.1), (y0 + y) / 2 + 0.12, x, y); c.quadraticCurveTo((x1 + x) / 2 - 0.1 * Math.sign(x + 0.1), (y1 + y) / 2 + 0.12, x1 + 0.02, y1); c.lineTo(x1, y1 + 0.2); c.lineTo(x0, y0 + 0.2); }, or(x0, x1, '#fff0a8', '#f2bd3a', '#b8741a'));
+    trace(() => { c.moveTo(x, y + 0.14); c.quadraticCurveTo((x1 + x) / 2 - 0.06, (y1 + y) / 2 + 0.14, x1 - 0.04, y1); c.lineTo((x0 + x1) / 2 + 0.06, y1); }, '#9a5a12b0', 0);
+    c.beginPath(); c.arc(x, y - 0.02, 0.1, 0, 7); c.fillStyle = '#fff6cf'; c.fill(); c.lineWidth = 0.06; c.strokeStyle = encre; c.stroke();
+  }
+  // le bandeau, bombé
+  trace(() => { c.moveTo(-1, -0.28); c.quadraticCurveTo(0, 0.12, 1, -0.28); c.lineTo(0.96, 0.08); c.quadraticCurveTo(0, 0.52, -0.96, 0.08); }, or(-1, 1, '#ffe58a', '#e0a02a', '#8e5212'));
+  c.lineWidth = 0.045; c.strokeStyle = '#fff4c0';
+  c.beginPath(); c.moveTo(-0.9, -0.17); c.quadraticCurveTo(0, 0.21, 0.9, -0.17); c.stroke();
+  c.strokeStyle = '#7a430d';
+  c.beginPath(); c.moveTo(-0.9, 0); c.quadraticCurveTo(0, 0.42, 0.9, 0); c.stroke();
+  // les pierres
+  for (const [x, y, r] of [[0, 0.1, 0.19], [-0.6, -0.02, 0.1], [0.6, -0.02, 0.1]]) {
+    trace(() => { c.moveTo(x, y - r * 1.25); c.lineTo(x + r, y); c.lineTo(x, y + r * 1.25); c.lineTo(x - r, y); }, coul, 0.06);
+    trace(() => { c.moveTo(x, y - r * 0.95); c.lineTo(x - r * 0.7, y); c.lineTo(x - r * 0.05, y); }, '#ffffffc0', 0);
+  }
+  couronnes.set(coul, m);
+  return m;
 }

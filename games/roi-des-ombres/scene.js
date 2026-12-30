@@ -1,7 +1,7 @@
 // Le combat dessiné : héros, ombres, monstres, pièges et rencontres.
 import { clamp, juice, fx2d } from '@kit/index.js';
 import { taille, HEROS, echelleVraie, milieu, enFilm, largeur, assise, gueule } from './boss.js';
-import { FORMES_OMBRE } from './formes.js';
+import { FORMES_OMBRE, habit } from './formes.js';
 import { titre } from './logique.js';
 import { PLACES } from './places.js';
 import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './combat.js';
@@ -54,7 +54,7 @@ const RETRAIT = [1, 1, 0.94, 0.87, 0.79, 0.72]; // plusieurs géants : un peu pl
 const classe = (id) => (taille(id) > 1.05 ? 0 : taille(id) > 0.7 ? 1 : 2);
 export const hautO = (i) => taille(S.equipe[i]) * HEROS * 0.85;
 export const AURA = FORMES_OMBRE.map((f) => f.aura);
-export const look = (id) => M.forme(id) + (S.ombres[id]?.corrompue ? 3 : 0); // habillage : 3 à 5 pour une ombre corrompue
+export const look = (id) => (S.ombres[id]?.corrompue ? M.forme(id) + 3 : habit(id, M.forme(id))); // habillage : 3 à 5 pour une ombre corrompue
 export const nomForme = (id) => `${titre(S.ombres[id]?.niv ?? 1)}${S.ombres[id]?.corrompue ? ' corrompu' : ''}`;
 export const tour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
 export const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1, z: 0 }));
@@ -76,9 +76,23 @@ function placer() {
     places[i].z = q[1];
     places[i].y = solY(q[1]) - SOL;
     places[i].k = (echelleVraie(id) ?? 1) * (c ? 1 : RETRAIT[geants - 1]) * (1 + M.forme(id) * 0.04) * solK(q[1]);
+    if (q[1] > 0.3) { // une grande ombre ne passe pas la tête derrière le héros : elle recule, sans sortir de l'écran
+      const trop = places[i].x + largeur(id) * places[i].k * 0.5 - TUNING.herosX + TUNING.degage.marge;
+      if (trop > 0) places[i].x -= Math.min(trop, TUNING.degage.recul);
+    }
   }
   rangs.length = 0;
   for (let i = 0; i < S.equipe.length; i++) { let j = rangs.length; while (j > 0 && places[rangs[j - 1]].z < places[i].z) { rangs[j] = rangs[j - 1]; j--; } rangs[j] = i; }
+}
+// Un voile sombre entre l'armée et le héros : il se détache toujours, même devant une ombre dorée.
+function voileHeros(m) {
+  const coul = melange(m.ciel[0], '#0b0814', 0.6);
+  const img = vue(`voile${m.nom}`, 256, 256, (g) => { const d = g.createRadialGradient(128, 128, 12, 128, 128, 128); d.addColorStop(0, coul); d.addColorStop(0.45, `${coul}d0`); d.addColorStop(1, `${coul}00`); g.fillStyle = d; g.fillRect(0, 0, 256, 256); });
+  ctx.save();
+  ctx.globalAlpha = TUNING.degage.voile;
+  const x = TUNING.herosX + elan(anim.coup) * 98;
+  ctx.drawImage(img, x - 190, PIED - 400, 380, 470);
+  ctx.restore();
 }
 function dessineMonstreOmbre(e, i, px, y, kk, v, court, u) {
   ctx.translate(px, y);
@@ -260,6 +274,7 @@ export function scene() {
   groupe();
   for (const i of rangs) if (places[i].z <= 0.9 && places[i].z >= 0) dessineOmbre(i);
   ctx.restore();
+  if (rangs.length) voileHeros(vuM);
   // Ennemi, dépouille ou ombre qui se lève
   if (R.ennemi && R.phase !== 'marche') {
     const e = R.ennemi;
@@ -297,7 +312,7 @@ export function scene() {
   }
   dessinePiege();
   dessineRencontre();
-  if (mort && mort.t < mort.d) { const f = ESP[mort.id]; dessineMort(ctx, f.corps, mort.t, mort.d, ex() + 14, assise(mort.id) * mort.k * (f.boss ? 1.5 : 1), f.feu ?? f.oeil, anim.t); }
+  if (mort && mort.t < mort.d) { const f = ESP[mort.id]; dessineMort(ctx, f.corps, mort.t, mort.d, mort.x + 14, assise(mort.id) * mort.k * (f.boss ? 1.5 : 1), f.feu ?? f.oeil, anim.t); }
   if (R.choix && !(mort && mort.t < mort.d * 0.62)) {
     const id = R.choix.id;
     const k = 0.6 + 0.12 * Math.sin(anim.t * 3);

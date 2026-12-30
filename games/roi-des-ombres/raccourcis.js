@@ -19,7 +19,7 @@ export async function raccourcis() {
     const r = Math.min(7, Math.floor((p - 1) / 4));
     for (const a of ARMES) if (a.rang <= r) S.armes[a.id] = { niv: 3 + r, et: 1 + (a.rang < r ? 1 : 0) };
     S.tenues = TENUES.map((x, i) => i).filter((i) => i <= r);
-    S.tenue = params.num('tenue', r);
+    S.tenue = params.num('tenue', r); S.bonus = params.num('bonus', S.tenue); S.choix.bonus = !!params.get('bonus'); game.garde = !!params.get('garde'); // &bonus=1&garde=1 : l'onglet côté bonus
     S.arme = game.arme = params.get('arme') ?? ARMES.filter((a) => a.rang <= r).pop().id;
     const nb = Math.min(18, Math.floor(p * 0.6));
     ESPECES.slice(0, nb).forEach((e, i) => { S.ombres[e.id] = { niv: [3, 12, 27][i % 3], xp: 3 }; });

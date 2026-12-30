@@ -11,7 +11,9 @@ const COUL_RARE = ['#9fb0d8', '#5fb8ff', '#ffb02e'];
 
 export function creerDescente({ ctx, S, R, M, A, o }) {
   const { txt, cadre, jauge, annonce, texte, court, sauver, ouvreEcran, ex, ey, herosX, W, PAL, CARTE, DOUX, pct, anim } = o;
-  const B = { diff: 0, quitte: 0, t: 0 }; // difficulté choisie, confirmation pour quitter, temps depuis le dernier écran
+  const B = { diff: 0, quitte: 0, t: 0, relu: 0 }; // difficulté choisie, confirmation pour quitter, temps depuis le dernier écran, prochaine relecture des effets
+  const chemin = new Array(DONJON.salles + 1).fill(null); // la porte prise à chaque salle, pour l'affichage
+  const effets = []; // effet cumulé des pouvoirs : [nom, valeur]
 
   // Texte sur plusieurs lignes, coupé une seule fois.
   const coupes = new Map();
@@ -40,6 +42,15 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     ctx.restore();
   }
 
+  /** Le signe d'une salle, fait pour l'arche d'une porte (une quarantaine de points autour de X, Y). */
+  function embleme(type, X, Y) {
+    ctx.fillStyle = '#ffffff';
+    if (type === 'combat' || type === 'elite') for (const s of type === 'elite' ? [-1, 1, 0] : [-1, 1]) { ctx.save(); ctx.translate(X, Y); ctx.rotate(s * 0.7); ctx.fillStyle = s ? '#e8ecff' : '#ffd84d'; dur(ctx, [0, -40, 6, -30, 5, 14, -5, 14, -6, -30]); ctx.fill(); ctx.fillRect(-12, 14, 24, 5); ctx.fillRect(-3, 19, 6, 13); ctx.restore(); }
+    if (type === 'repos') { ctx.fillStyle = '#9dffc4'; ctx.fillRect(X - 9, Y - 28, 18, 56); ctx.fillRect(X - 28, Y - 9, 56, 18); }
+    if (type === 'autel') signe('sang', X, Y, 1.7);
+    if (type === 'tresor') signe('or', X, Y, 1.7);
+    if (type === 'garde' || type === 'chef') { ctx.fillStyle = type === 'chef' ? '#ffd257' : '#ff9aaa'; dur(ctx, [X - 34, Y + 20, X - 40, Y - 22, X - 18, Y - 2, X, Y - 34, X + 18, Y - 2, X + 40, Y - 22, X + 34, Y + 20]); ctx.fill(); }
+  }
   function dessinePorte(type, x, y, w, h) { // une arche, et ce qui brille derrière
     const c = PORTES[type].coul;
     halo(ctx, x + w / 2, y + h / 2, w * 0.8, c, 0.55 + 0.12 * Math.sin(anim.t * 3 + x));
@@ -50,17 +61,12 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     arche(12); ctx.clip();
     const X = x + w / 2; const Y = y + h * 0.56;
     halo(ctx, X, Y, 60, c, 0.8);
-    ctx.fillStyle = '#ffffff';
-    if (type === 'combat' || type === 'elite') for (const s of type === 'elite' ? [-1, 1, 0] : [-1, 1]) { ctx.save(); ctx.translate(X, Y); ctx.rotate(s * 0.7); ctx.fillStyle = s ? '#e8ecff' : '#ffd84d'; dur(ctx, [0, -40, 6, -30, 5, 14, -5, 14, -6, -30]); ctx.fill(); ctx.fillRect(-12, 14, 24, 5); ctx.fillRect(-3, 19, 6, 13); ctx.restore(); }
-    if (type === 'repos') { ctx.fillStyle = '#9dffc4'; ctx.fillRect(X - 9, Y - 28, 18, 56); ctx.fillRect(X - 28, Y - 9, 56, 18); }
-    if (type === 'autel') signe('sang', X, Y, 1.7);
-    if (type === 'tresor') signe('or', X, Y, 1.7);
-    if (type === 'garde' || type === 'chef') { ctx.fillStyle = type === 'chef' ? '#ffd257' : '#ff9aaa'; dur(ctx, [X - 34, Y + 20, X - 40, Y - 22, X - 18, Y - 2, X, Y - 34, X + 18, Y - 2, X + 40, Y - 22, X + 34, Y + 20]); ctx.fill(); }
+    embleme(type, X, Y);
     ctx.restore();
   }
 
   const EMET = {
-    donjonCommence() { B.quitte = 0; for (const m of R.donjon.mondes) precharge(MONDES[m].fond); annonce('Le donjon', `DIFFICULTÉ ${R.donjon.diff}  ·  ${DONJON.salles} SALLES`, PAL.secondary, 1.8); sfx.explode(); tone({ type: 'sawtooth', freq: 70, to: 40, dur: 1.2, vol: 0.2 }); juice.shake(0.6); },
+    donjonCommence() { B.quitte = 0; B.relu = 0; chemin.fill(null); for (const m of R.donjon.mondes) precharge(MONDES[m].fond); annonce('Le donjon', `DIFFICULTÉ ${R.donjon.diff}  ·  ${DONJON.salles} SALLES`, PAL.secondary, 1.8); sfx.explode(); tone({ type: 'sawtooth', freq: 70, to: 40, dur: 1.2, vol: 0.2 }); juice.shake(0.6); },
     donjonCartes() { B.t = 0; anim.mort = anim.mort && { ...anim.mort, chef: false }; tone({ type: 'sine', freq: 440, to: 660, dur: 0.3, vol: 0.13 }); },
     donjonPortes() { B.t = 0; },
     donjonAutel() { B.t = 0; tone({ type: 'sawtooth', freq: 120, to: 80, dur: 0.7, vol: 0.14 }); },
@@ -145,8 +151,96 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     txt(d.fam[p.f] === DONJON.bonus - 1 ? 'Déclenche le pacte !' : n ? `Tu en as ${n}` : `Famille ${F.nom}`, x + w / 2, y + h - 14, 14, d.fam[p.f] === DONJON.bonus - 1 ? '#ffe27a' : DOUX, 'center', 800);
   }
 
+  // ---------- Chemin et effets, pendant le combat ----------
+  const fois = (v) => `×${v.toFixed(v < 10 ? 1 : 0).replace('.', ',').replace(',0', '')}`;
+  const fin = (v) => `${(v * 100).toFixed(1).replace('.', ',').replace(',0', '')} %`; // les soins sont sous 1 %
+  const plus = (v) => `+${pct(v)}`;
+  /** Force, vie et critique : mesurées avec puis sans le donjon, par les vraies formules. Le reste vient des dons déjà comptés. */
+  function relis() {
+    const d = R.donjon;
+    const mesure = () => [M.attaque(), M.multOmbre(), M.vieMax(), M.crit()];
+    const [a1, o1, v1, c1] = mesure();
+    let sans;
+    try { R.donjon = null; sans = mesure(); } finally { R.donjon = d; }
+    const [a0, o0, v0, c0] = sans;
+    const q = d.dons;
+    const g = POUVOIR.peau.don.garde;
+    const v = POUVOIR.voile.don.esquive;
+    effets.length = 0;
+    const note = (nom, val, dit) => { if (val > 0.0005) effets.push([nom, dit(val)]); };
+    note('Attaque', a1 / a0 - 1, plus);
+    if (S.equipe.length) note('Dégâts des ombres', o1 / o0 - 1, plus);
+    note('Vie maximum', v1 / v0 - 1, plus);
+    note('Coup critique', c1 - c0, plus);
+    note('Vitesse d’attaque', q.vitesse, plus);
+    note('Dégâts critiques', q.critD, plus);
+    note('Dégâts reçus', 1 - (1 - g) ** ((q.garde ?? 0) / g), (x) => `−${pct(x)}`);
+    note('Coups évités', 1 - (1 - v) ** ((q.esquive ?? 0) / v), pct);
+    note('Vie par seconde', q.regen, fin);
+    note('Vie par critique', q.vol, fin);
+    note('Technique', q.technique, plus);
+    note('Charge', q.charge, (x) => fois(1 + x));
+    note('Critique des ombres', q.critO, plus);
+    note('Ombres : coup double', Math.min(1, q.double ?? 0), pct);
+    note('Coups rendus', q.epines, pct);
+    note('Arc électrique', q.arc, pct);
+    note('Frappes au doigt', q.tape, (x) => fois(1 + x));
+    note('Coups annulés', d.bouclier, String);
+    note('Vie par porte', q.route, pct);
+    note('Or des salles', M.donjonMultOr() - 1, plus);
+  }
+  function dessineChemin(y) {
+    const d = R.donjon;
+    const pas = 51;
+    const x0 = W / 2 - (pas * (DONJON.salles - 1)) / 2;
+    ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffffff20'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + pas * (DONJON.salles - 1), y); ctx.stroke();
+    if (d.salle > 1) { ctx.strokeStyle = '#ffc65c'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + pas * (d.salle - 1), y); ctx.stroke(); }
+    ctx.lineCap = 'butt';
+    for (let i = 1; i <= DONJON.salles; i++) {
+      const x = x0 + (i - 1) * pas;
+      const type = i === DONJON.salles ? 'chef' : i === DONJON.gardien ? 'garde' : chemin[i];
+      const gros = i === DONJON.salles || i === DONJON.gardien;
+      const ici = i === d.salle;
+      const fait = i < d.salle;
+      const c = type ? PORTES[type].coul : '#8f86c8';
+      const t = (gros ? 23 : 19) + (ici ? 2 + Math.sin(anim.t * 4) : 0);
+      if (ici) halo(ctx, x, y, 40, c, 0.7);
+      if (gros) dur(ctx, [x, y - t, x + t, y, x, y + t, x - t, y]); else rond(ctx, x, y, t);
+      ctx.fillStyle = fait || ici ? melange(c, '#0b0814', ici ? 0.45 : 0.72) : CARTE; ctx.fill();
+      ctx.lineWidth = ici ? 3 : 2; ctx.strokeStyle = ici ? '#ffffff' : fait ? '#ffc65c' : gros ? '#ff4d74' : '#ffffff40'; ctx.stroke();
+      if (type) {
+        ctx.save(); ctx.globalAlpha = ici ? 1 : fait ? 0.85 : 0.5;
+        ctx.translate(x, y + (gros ? 2 : 0)); ctx.scale(gros ? 0.3 : 0.36, gros ? 0.3 : 0.36);
+        embleme(type, 0, 0);
+        ctx.restore();
+      } else txt(String(i), x, y + 1, 16, fait || ici ? '#ffffff' : '#ffffff90', 'center', 800);
+    }
+  }
+  /** Les effets cumulés remplissent la place qui reste : en cases s'il y a de l'air, sinon en lignes serrées. */
+  function dessineEffets(y0, y1) {
+    const n = Math.min(9, effets.length);
+    if (!n) return;
+    const rangs = Math.ceil(n / 3);
+    const large = (y1 - y0) / rangs >= 36;
+    const pas = Math.min(large ? 50 : 24, (y1 - y0) / rangs);
+    for (let i = 0; i < n; i++) {
+      const [nom, val] = effets[i];
+      const x = 16 + (i % 3) * 171;
+      const y = y0 + Math.floor(i / 3) * pas;
+      if (large) {
+        cadre(x, y, 166, pas - 5, '#0b0814a0', '#ffffff25', 8, 1.4);
+        txt(val, x + 83, y + (pas - 5) * 0.36, 19, '#8dffb0', 'center', 900, 150);
+        txt(nom, x + 83, y + (pas - 5) * 0.76, 13, '#ffffffc0', 'center', 700, 154);
+      } else {
+        txt(nom, x + 2, y + pas / 2, 13, '#ffffffc0', 'left', 700, 108);
+        txt(val, x + 164, y + pas / 2, 15, '#8dffb0', 'right', 900, 52);
+      }
+    }
+  }
+
   // ---------- Panneau du bas ----------
-  function vie(y) { const k = R.vie / M.vieMax(); jauge(24, y - 4, 492, 18, k, k < 0.3 ? PAL.danger : '#46d08a', PAL.muted); txt(`Vie ${pct(k)}`, W / 2, y + 5, 15, '#ffffff', 'center', 900); }
+  function vie(y) { const k = R.vie / M.vieMax(); jauge(24, y - 4, 492, 18, k, k < 0.3 ? PAL.danger : '#46d08a', PAL.muted); txt(`Vie ${pct(k)}`, W / 2, y + 6.5, 16, k > 0.56 ? '#06281a' : '#ffffff', 'center', 900); }
   function panneau() {
     const d = R.donjon;
     if (d.phase === 'combat') {
@@ -163,10 +257,11 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
         txt(on ? 'Pacte actif' : `${d.fam[f]} / ${DONJON.bonus}`, x + 42, 659, 13, on ? F.coul : DOUX, 'left', 700);
       });
       const l = Object.entries(d.pouvoirs);
-      if (!l.length) { txt('Bats ce monstre pour gagner ton premier pouvoir.', W / 2, 740, 18, DOUX, 'center', 600); txt('Tape sur l’ennemi et garde ta technique pour les durs.', W / 2, 768, 16, DOUX, 'center', 600); }
+      dessineChemin(704);
+      if (!l.length) { txt('Bats ce monstre pour gagner ton premier pouvoir.', W / 2, 794, 18, DOUX, 'center', 600); txt('Tape sur l’ennemi et garde ta technique pour les durs.', W / 2, 822, 16, DOUX, 'center', 600); }
       l.forEach(([id, n], i) => {
         const x = 16 + (i % 3) * 171;
-        const y = 684 + Math.floor(i / 3) * 42;
+        const y = 738 + Math.floor(i / 3) * 39;
         const p = POUVOIR[id];
         const perdu = d.scelle === id;
         cadre(x, y, 166, 36, melange(FAMILLES[p.f].coul, '#0b0814', perdu ? 0.94 : 0.8), perdu ? '#ffffff30' : COUL_RARE[p.r], 7, 1.6);
@@ -174,6 +269,7 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
         txt(p.nom, x + 34, y + 19, 15, perdu ? '#ffffff70' : '#ffffff', 'left', 800, n > 1 ? 100 : 126);
         if (n > 1) txt(`×${n}`, x + 158, y + 19, 16, '#ffe27a', 'right', 900);
       });
+      if (l.length) dessineEffets(738 + Math.ceil(l.length / 3) * 39 + 4, 906);
     } else if (d.phase === 'pouvoirs') {
       txt('Choisis un pouvoir', W / 2, 584, 30, PAL.fg, 'center', 900);
       vie(608);
@@ -247,6 +343,11 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     txt(e ? `Victoire : +${e} éclats` : 'Éclats du jour déjà pris', 42, 726, 19, e ? '#ffb0c0' : DOUX, 'left', 900);
     txt('De l’or et de l’essence à chaque salle, gardés même si tu perds', 42, 749, 15, DOUX, 'left', 600, 456);
   }
-  function maj(dt) { B.t += dt; if (B.quitte > 0) B.quitte -= dt; }
+  function maj(dt) { B.t += dt; if (B.quitte > 0) B.quitte -= dt;
+    const d = R.donjon;
+    if (!d) return;
+    chemin[d.salle] = d.porte;
+    if ((B.relu -= dt) <= 0) { B.relu = 0.25; relis(); }
+  }
   return { B, EMET, boutons, boutonsEntree, bouton, panneau, haut, ecran, maj };
 }

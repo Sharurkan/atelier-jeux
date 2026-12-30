@@ -86,7 +86,7 @@ function recule(img, force) {
 const VITE = { repos: 7, course: 16 }; // images par seconde
 const COUPE = [[-0.84, 0], [-0.62, 1], [-0.42, 2], [-0.1, 3], [0.14, 4], [0.7, 5], [0.92, 6]]; // attaque : jusqu'à quel moment du coup dure chaque image (0 : les dégâts tombent)
 const COUPE_SOUFFLE = [...COUPE.slice(0, 4), [0.5, 4], [0.78, 5], [0.92, 6]]; // un dragon garde la gueule ouverte tant que le feu sort
-const imageCoup = (u, f) => { for (const q of f.id === 'ver' || f.id === 'neant' ? COUPE_SOUFFLE : COUPE) if (u < q[0]) return q[1]; return 6; };
+const imageCoup = (u, f) => { const n = f.film.suites.attaque[1]; if (n > 7) return Math.max(0, Math.min(n - 1, Math.floor((u + 1) / 1.92 * n))); /* mouvement continu : images à intervalles égaux */ for (const q of f.id === 'ver' || f.id === 'neant' ? COUPE_SOUFFLE : COUPE) if (u < q[0]) return q[1]; return 6; };
 export const enFilm = (id) => !!FICHES[id]?.film;
 /** Numéro de l'image du film à montrer, ou -1 (portrait, planche pas encore chargée). */
 function numero(f, o) {

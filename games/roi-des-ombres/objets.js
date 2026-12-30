@@ -1,0 +1,59 @@
+// Les objets sculptés (outils/arme, outils/armes, outils/coffre) : armes et coffres.
+import { ARMES } from './donnees.js';
+const URLS = import.meta.glob('./assets/objets/*.webp', { eager: true, query: '?url', import: 'default' });
+const imgs = {};
+export const objetsPrets = Promise.all(Object.entries(URLS).map(([u, url]) => {
+  const i = new Image();
+  i.src = url;
+  return i.decode().then(() => { imgs[u.match(/([^/]+)\.webp$/)[1]] = i; }, () => {});
+}));
+export const objet = (nom) => imgs[nom];
+
+// L'image d'une arme couvre 320 sur 640, pointe en haut, garde en (160, 450). Tout est donné depuis la garde.
+// main : où la main la tient. taille : dans l'illustration du héros. bout : la pointe. cadre : centre et hauteur, pour les vignettes.
+// prise : comment il frappe (articule.js). ecart : distance entre ses deux mains. miroir : la lame d'une faux part devant lui.
+const FORMES = {
+  dague: { main: [0, 58], taille: 0.5, bout: 334, cadre: [0, -98, 470], prise: 'une', ecart: 25 },
+  double: { main: [0, 54], taille: 0.54, bout: 352, cadre: [0, -108, 490], prise: 'dagues', ecart: 25 },
+  katana: { main: [0, 62], taille: 0.8, bout: 426, cadre: [18, -130, 620], prise: 'une', ecart: 40 },
+  epee: { main: [0, 66], taille: 0.92, bout: 434, cadre: [0, -128, 610], prise: 'lourd', ecart: 46 },
+  lance: { main: [0, 30], taille: 1.02, bout: 440, cadre: [0, -124, 640], prise: 'deux', ecart: 100 },
+  faux: { main: [-88, 40], taille: 0.92, bout: 420, cadre: [30, -124, 650], prise: 'lourd', ecart: 100, miroir: true },
+};
+const GEANTES = { tyran: 1, dernier: 1.12 }; // plus grandes que leur forme : elles doivent impressionner
+const FORME = Object.fromEntries(ARMES.map((a) => [a.id, { ...FORMES[a.forme], ...(GEANTES[a.id] && { taille: GEANTES[a.id] }) }]));
+/** Ce que le héros tient en ce moment : mis à jour par le jeu, lu par tous les dessins du héros. */
+export const enMain = { id: null, calme: false }; // calme : « Moins d'effets », l'aura se réduit à une lueur
+/** Prise et image d'une arme, ou null si elle n'est pas chargée. */
+const tenues = {};
+export function arme(id) {
+  const img = imgs[`arme-${id}`];
+  if (!img) return null;
+  const f = FORME[id];
+  return tenues[id] ??= { id, img, ...f, lueur: ARMES.find((a) => a.id === id).lueur, long: (f.bout + f.main[1]) * f.taille };
+}
+/** Dessine l'arme, main en (0,0), lame vers +x. k : taille. */
+export function poseArme(c, a, k, img = a.img) {
+  c.save();
+  c.rotate(Math.PI / 2);
+  if (a.miroir) c.scale(-1, 1);
+  c.drawImage(img, (-160 - a.main[0]) * k, -(450 + a.main[1]) * k, 320 * k, 640 * k);
+  c.restore();
+}
+/** Vignette : l'arme en biais dans un carré w × h ; les dagues par paire se croisent. */
+export function vignetteArme(g, id, w, h) {
+  const a = arme(id);
+  if (!a) return false;
+  const [cx, cy, haut] = a.cadre;
+  const paire = a.prise === 'dagues';
+  const k = (Math.hypot(w, h) * (paire ? 0.78 : 0.9)) / haut;
+  for (const s of paire ? [-1, 1] : [1]) {
+    g.save();
+    g.translate(w / 2, h / 2);
+    g.rotate((s * Math.PI) / 4);
+    if (a.lueur) { g.shadowColor = a.lueur; g.shadowBlur = w * 0.12; } // une lame noire se détache du fond
+    g.drawImage(a.img, (-160 - cx) * k, (-450 - cy) * k, 320 * k, 640 * k);
+    g.restore();
+  }
+  return true;
+}

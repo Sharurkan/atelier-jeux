@@ -17,6 +17,8 @@ export const TUNING = {
   eliteVie: 5, eliteAtt: 1.4, bossVie: 11, bossAtt: 1.8, primeBoss: 8,
   attaqueBase: 9, forceX: 1.085, vieBase: 90, vitaX: 1.095,
   cadence: 1.15, agiPas: 0.025, critBase: 0.05, critPas: 0.006, critDegats: 2.4,
+  // Bonus des tenues : stat, au départ, avec les huit. Le Roi donne presque tout, mais chaque autre le bat dans son domaine.
+  tenues: [['rien', 0, 0], ['or', 0.1, 0.8], ['crit', 0.05, 0.2], ['vie', 0.2, 0.8], ['attaque', 0.2, 0.65], ['critD', 0.4, 0.7], ['ombre', 0.6, 0.75], ['tout', 0.5, 0.5]], toutes: ['attaque', 'vie', 'or', 'ombre'],
   faveur: { lame: 0.3, ombres: 0.3, or: 0.3 }, // un bonus au choix à chaque Éveil
   faveurs: 5, // deux Faveurs à la fois dès cet Éveil
   reserve: { eveils: 2, part: 0.6, apres: 1 }, // l'arme de réserve : part de la Technique, secondes après la tienne
@@ -72,7 +74,7 @@ export const titre = (niv) => { const k = paliers(niv); return k ? (k <= TITRES.
 export const ACHATS = ['force', 'vita', 'agi', 'crit', 'arme'];
 export const neuf = () => ({
   v: 2, or: 0, xp: 0, niv: 1, force: 0, vita: 0, agi: 0, crit: 0, portail: 1, record: 1,
-  armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0,
+  armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0, bonus: null, choix: { tenue: false, bonus: false }, // tenue : celle qu'on voit, bonus : celle dont on garde le bonus
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
@@ -171,13 +173,13 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   const enTour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
   const duo = (d) => S.equipe.includes(d.ids[0]) && S.equipe.includes(d.ids[1]);
   const don = (k) => S.equipe.reduce((s, id) => s + (ESP[id].don[0] === k ? M.donOmbre(id) : 0), 0) + DUOS.reduce((s, d) => s + (d.don[0] === k && duo(d) ? d.don[1] : 0), 0);
-  const tn = (i) => S.tenue === i;
-  const tout = () => (tn(7) ? 1.5 : 1);
-  // Bonus de la tenue portée, par stat (critique : à ajouter ; le reste : à multiplier).
-  const tenue = {
-    attaque: () => (tn(4) ? 1.2 : tn(5) ? 1.35 : 1) * tout(), vie: () => (tn(3) ? 1.2 : 1) * tout(),
-    crit: () => (tn(2) ? 0.05 : 0), or: () => (tn(1) ? 1.1 : 1) * tout(), ombre: () => (tn(6) ? 1.6 : 1) * tout(),
-  };
+  // Une partie d'avant garde le bonus de la tenue portée. Le Duelliste donnait de l'attaque : c'est maintenant le Chasseur.
+  if (!S.tenues.includes(S.bonus)) S.bonus = S.tenue === 5 && S.tenues.includes(4) ? 4 : S.tenue;
+  // Le bonus gardé ne dépend plus de la tenue qu'on voit. Il grandit avec chaque tenue trouvée après la sienne.
+  const force = (i) => { const [, a, b] = T.tenues[i]; return i > 6 ? a : a + (b - a) * Math.min(1, Math.max(0, (S.tenues.length - 1 - i) / (7 - i))); };
+  const tn = (k) => { const q = T.tenues[S.bonus]; return q && (q[0] === k || (q[0] === 'tout' && T.toutes.includes(k))) ? force(S.bonus) : 0; };
+  // Bonus par stat (critique : à ajouter ; le reste : à multiplier).
+  const tenue = { attaque: () => 1 + tn('attaque'), vie: () => 1 + tn('vie'), crit: () => tn('crit'), critD: () => 1 + tn('critD'), or: () => 1 + tn('or'), ombre: () => 1 + tn('ombre') };
   const ciel = () => 1 + T.constellation.pas * S.ciel.n;
   const fav = (k) => (S.faveur === k || S.faveur2 === k ? 1 + T.faveur[k] : 1);
   const voeu = (k, sinon) => (S.voeu === k ? T.voeu[k][1] : sinon);
@@ -201,7 +203,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     cadence: () => T.cadence * (1 + T.agiPas * S.agi) * (1 + don('vitesse')) * (1 + tal('rafale')) * (1 + pv('vitesse')),
     technique: () => M.attaque() * T.technique * (1 + tal('deferlante')) * (1 + pv('technique')),
     crit: () => Math.min(1, T.critBase + T.critPas * S.crit + don('crit') + tenue.crit() + tal('oeil') + pv('crit')),
-    critDegats: () => T.critDegats + tal('precision') + rel('critique') + pv('critD'),
+    /** Bonus d'une tenue : [stat, valeur]. */
+    bonusTenue: (i) => [T.tenues[i][0], force(i)],
+    critDegats: () => (T.critDegats + tal('precision') + rel('critique') + pv('critD')) * tenue.critD(),
     vagues: () => T.vagues - tal('traque'),
     /** Part de vie et de force en moins pour le gardien qui a arrêté la vie d'avant. */
     blessure: (p = S.portail) => (S.bute?.p === p && p === S.meilleur && !R.rouge ? T.blessure.part * Math.min(T.blessure.max, S.bute.n) : 0),
@@ -331,7 +335,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
     orMonstre: (p = S.portail) => T.monstreOr * T.monstreOrX ** (p - 1),
-    chance: (a) => Math.min(0.95, (ESP[a.id].boss ? T.extraction.boss : T.extraction.elite) + (tn(6) ? 0.1 : 0)),
+    chance: (a) => Math.min(0.95, (ESP[a.id].boss ? T.extraction.boss : T.extraction.elite) + (S.bonus === 6 ? 0.1 : 0)),
     gainEssence: (a) => (ESP[a.id].boss ? T.essence.boss : T.essence.elite) + tal('etoile'),
   };
   for (const o of Object.values(S.ombres)) monte(o, 0); // courbe adoucie : l'XP déjà gagnée est comptée tout de suite
@@ -501,7 +505,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     emet('arme', { id: a.id, mieux });
     if (!S.tenues.includes(a.rang)) {
       S.tenues.push(a.rang);
-      S.tenue = a.rang;
+      if (!S.choix.tenue) S.tenue = a.rang; // la dernière trouvée, sauf si une autre a été choisie exprès
+      if (!S.choix.bonus) { const avant = S.bonus, p = M.puissance(); S.bonus = a.rang; if (M.puissance() < p) S.bonus = avant; } // jamais pour un bonus plus faible
       emet('tenue', a.rang);
     }
   }
@@ -709,7 +714,10 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       emet('ameliore', 'arme');
     },
     equipe(id) { if (S.armes[id]) { S.arme = id; emet('equipe', id); } },
-    habille(i) { if (S.tenues.includes(i)) { S.tenue = i; R.vie = Math.min(R.vie, M.vieMax()); emet('equipe', i); } else emet('refus'); },
+    /** La tenue qu'on voit. */
+    habille(i) { if (!S.tenues.includes(i)) return emet('refus'); S.tenue = i; S.choix.tenue = i !== Math.max(...S.tenues); emet('equipe', i); },
+    /** La tenue dont on garde le bonus. */
+    garde(i) { if (!S.tenues.includes(i)) return emet('refus'); S.bonus = i; S.choix.bonus = i !== Math.max(...S.tenues); R.vie = Math.min(R.vie, M.vieMax()); emet('equipe', i); },
     // Ombre dans l'équipe ou au repos.
     ombre(id) {
       if (M.enMission(id)) return emet('refus');

@@ -11,6 +11,9 @@ const PLACES = [[0, 0], [0, -1.05], [0.55, -1.05], [0, 1.05], [0.55, 1.05], [0, 
 export function creeChiffres(ctx, cadre) {
   const liste = Array.from({ length: TOTAL }, () => ({ v: 0, max: 1, x: 0, y: 0, l: 0, h: 0, s: '', coul: '', taille: 0, poids: 0 }));
   const B = { g: 0, d: 0, h: 0, b: 0, k: 1 };
+  const garde = { x: 0, y: 0, l: 0, h: 0 }; // place réservée à une consigne : aucun chiffre n'y naît ni n'y monte
+  const reserve = (x, y, l, h) => { garde.x = x; garde.y = y; garde.l = l; garde.h = h; };
+  const consigne = (x, y, l, h) => garde.l > 0 && Math.abs(garde.x - x) < (garde.l + l) / 2 && Math.abs(garde.y - y) < (garde.h + h) / 2;
   const gene = (t, x, y, l, h) => t.v > 0 && Math.abs(t.x - x) < (t.l + l) / 2 && Math.abs(t.y - y) < (t.h + h) / 2;
 
   /** size : hauteur à l'écran. Sans place libre, les plus petits cèdent ; s'il n'y a que de plus gros, on ne l'affiche pas. */
@@ -28,10 +31,11 @@ export function creeChiffres(ctx, cadre) {
       const p = PLACES[i % PLACES.length]; // le dernier tour revient au point voulu
       px = Math.max(B.g + l / 2, Math.min(B.d - l / 2, x + p[0] * l));
       py = Math.max(B.h + h / 2, Math.min(B.b - h / 2, y + p[1] * h));
-      libre = true;
-      for (const t of liste) if (gene(t, px, py, l, h)) { libre = false; break; }
+      libre = !consigne(px, py, l, h);
+      if (libre) for (const t of liste) if (gene(t, px, py, l, h)) { libre = false; break; }
     }
     if (!libre) {
+      if (consigne(px, py, l, h)) return;
       for (const t of liste) if (gene(t, px, py, l, h) && t.poids > poids) return;
       for (const t of liste) if (gene(t, px, py, l, h)) t.v = 0;
     }
@@ -40,7 +44,7 @@ export function creeChiffres(ctx, cadre) {
     o.v = o.max = life; o.x = px; o.y = py; o.l = l; o.h = h; o.s = s; o.coul = color; o.taille = taille; o.poids = poids;
   }
   function maj(dt) {
-    for (const t of liste) if (t.v > 0) { t.v -= dt; t.y -= VITESSE * B.k * dt; }
+    for (const t of liste) if (t.v > 0) { t.v -= dt; t.y -= VITESSE * B.k * dt; if (t.v > 0.12 && consigne(t.x, t.y, t.l, t.h)) t.v = 0.12; } // sous une consigne, il s'efface vite
   }
   function dessine(c) {
     c.save();
@@ -61,5 +65,5 @@ export function creeChiffres(ctx, cadre) {
     }
     c.restore();
   }
-  return { ajoute, maj, dessine, vide() { for (const t of liste) t.v = 0; }, liste };
+  return { ajoute, reserve, maj, dessine, vide() { for (const t of liste) t.v = 0; }, liste };
 }

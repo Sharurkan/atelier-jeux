@@ -1,11 +1,13 @@
-// La guilde, à l'écran : la grille des chasseurs, la porte où l'on frappe, la fiche de chacun.
+// La guilde, à l'écran : les chasseurs à table, la porte où l'on frappe, la fiche de chacun.
 import { mots, tr } from './anglais.js';
 import { fx2d, juice, sfx, tone, clamp } from '@kit/index.js';
 import { GUILDE, RANGS_G, RECRUES, RECRUE } from './guilde.js';
 import { melange } from './decor.js';
 import { halo, dur, rond } from './trait.js';
+import { creeDecor, detoure, TABLE, PORTE } from './hall-decor.js';
 
 const URLS = import.meta.glob('./assets/guilde/*.webp', { eager: true, query: '?url', import: 'default' });
+const SALLE = import.meta.glob(['./assets/palais/mur.webp', './assets/palais/sol.webp'], { eager: true, query: '?url', import: 'default' });
 const X0 = 24;
 const Y0 = 116;
 const PASX = 124;
@@ -19,10 +21,11 @@ export function creerHall({ ctx, S, M, A, o }) {
   const imgs = new Map();
   function image(id) {
     let i = imgs.get(id);
-    if (!i) { i = new Image(); i.src = URLS[`./assets/guilde/${id}.webp`]; i.ok = false; imgs.set(id, i); i.fini = i.decode().then(() => { i.ok = true; }, () => imgs.delete(id)); }
+    if (!i) { i = new Image(); i.src = URLS[`./assets/guilde/${id}.webp`] ?? SALLE[`./assets/palais/${id}.webp`]; i.ok = false; imgs.set(id, i); i.fini = i.decode().then(() => { i.assis = URLS[`./assets/guilde/${id}.webp`] ? detoure(i) : null; i.ok = true; }, () => imgs.delete(id)); }
     return i;
   }
-  const precharge = () => Promise.all(RECRUES.map((r) => image(r.id).fini));
+  const precharge = () => Promise.all([...RECRUES.map((r) => r.id), 'mur', 'sol'].map((id) => image(id).fini));
+  const decor = creeDecor(W, 92, 552, [[X0, Y0, 4, PASX], [X0, Y0 + PASY, 4, PASX], [X0, Y0 + 2 * PASY, 3, PASX]]);
   const membres = () => S.guilde.membres;
 
   function ouvre() {
@@ -54,6 +57,7 @@ export function creerHall({ ctx, S, M, A, o }) {
     }
     const p = B.sel === null && G.libre() ? S.guilde.porte : null;
     if (p) p.forEach((id, i) => { const c = G.prix(id); b(`r${i}`, p.length > 1 ? 36 + i * 238 : 150, 792, p.length > 1 ? 230 : 240, 50, () => A.recrute(i), { genre: 'plein', texte: `Recruter · ${court(c)}`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 20 }); });
+    if (p && B.sel) b('porte', 398, 400, 132, 146, () => { B.sel = null; sfx.click(); }, { genre: 'porte' }); // la porte où l'on frappe
     if (B.sel && G.pretExamen(B.sel)) { const c = G.prixExamen(B.sel); b('examen', 40, 786, 460, 56, () => A.examen(B.sel), { genre: 'plein', texte: `Passer le rang ${RANGS_G[membres()[B.sel].r + 1]} · ${court(c)} or`, coul: S.or >= c ? '#2f8f5b' : PAL.muted, taille: 23 }); }
   }
   function portrait(id, x, y, w, coul, gris) {
@@ -72,28 +76,53 @@ export function creerHall({ ctx, S, M, A, o }) {
     txt(RANGS_G[r], x, y + 1, Math.round(18 * k), COUL_RANG[r], 'center', 900);
   }
   function bouton(q) {
+    if (q.genre === 'porte') return;
     const { x, y, w, h } = q;
+    const cx = x + w / 2;
     if (q.genre === 'vide') {
-      cadre(x, y, w, CASE, q.libre ? '#1c1836' : '#0d0a1c', q.libre ? (S.guilde.porte && B.sel === null ? '#ffb27a' : '#ffffff50') : '#ffffff18', 10, 2);
-      if (q.libre) { // une porte
-        const c = S.guilde.porte ? '#ffb27a' : '#ffffff60';
-        if (S.guilde.porte) halo(ctx, x + w / 2, y + 60, 60, '#ff9a4a', 0.4 + 0.2 * Math.sin(anim.t * 5));
-        ctx.beginPath(); ctx.moveTo(x + 38, y + 96); ctx.lineTo(x + 38, y + 46); ctx.arc(x + 60, y + 46, 22, Math.PI, 0); ctx.lineTo(x + 82, y + 96); ctx.closePath();
-        ctx.fillStyle = melange(S.guilde.porte ? '#ffb27a' : '#8a86a8', '#0b0814', 0.65); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = c; ctx.stroke();
-        ctx.fillStyle = c; rond(ctx, x + 74, y + 70, 3); ctx.fill();
-        txt(S.guilde.porte ? 'Toc toc !' : 'Libre', x + w / 2, y + CASE + 9, 15, c, 'center', 800);
-      } else { txt('Niveau', x + w / 2, y + 48, 15, '#ffffff50', 'center', 700); txt(q.i - GUILDE.places + 2, x + w / 2, y + 74, 28, '#ffffff50', 'center', 900); }
+      if (!q.libre) { // sous un drap, en attendant le niveau
+        ctx.drawImage(decor.objet('drap'), x, y, CASE, TABLE);
+        txt('Niveau', cx, y + 42, 16, '#e4dcff', 'center', 800);
+        txt(q.i - GUILDE.places + 2, cx, y + 68, 30, '#ffffff', 'center', 900);
+        return;
+      }
+      const c = S.guilde.porte ? '#ffb27a' : '#ffe2b0';
+      const v = 0.9 + 0.1 * Math.sin(anim.t * 9 + q.i * 2) * Math.sin(anim.t * 5.3 + q.i);
+      halo(ctx, cx, y + 58, 74, '#ff9a4a', S.guilde.porte && B.sel === null ? 0.75 : 0.4);
+      ctx.drawImage(decor.objet('chaise'), x, y, CASE, TABLE);
+      halo(ctx, cx, y + 66, 46 * v, '#ffb050', 0.75);
+      ctx.drawImage(decor.objet('bougie'), cx - 20, y + 60, 40, 50);
+      ctx.drawImage(decor.objet('flamme'), cx - 8 * v, y + 78 - 26 * v, 16 * v, 26 * v);
+      txt('Libre', cx, y + 121, 15, c, 'center', 800);
       return;
     }
     const r = RECRUE[q.id];
     const m = membres()[q.id];
     const on = B.sel === q.id;
-    if (on) halo(ctx, x + w / 2, y + 60, 90, r.coul, 0.55);
-    portrait(q.id, x, y, CASE, on ? '#ffffff' : COUL_RANG[m.r]);
-    rang(m.r, x + 18, y + 18, 0.92);
-    if (m.r < 5) jauge(x + 8, y + CASE - 10, w - 16, 4, m.t / G.besoin(q.id), G.pretExamen(q.id) ? '#8dffb0' : r.coul);
-    if (G.pretExamen(q.id)) { ctx.fillStyle = '#ff4d5e'; rond(ctx, x + w - 8, y + 8, 7 + Math.sin(anim.t * 6)); ctx.fill(); }
-    txt(r.metier, x + w / 2, y + CASE + 9, 15, on ? '#ffffff' : '#ffffffc0', 'center', 800, w);
+    const i = image(q.id);
+    halo(ctx, cx, y + 54, on ? 96 : 70, r.coul, on ? 0.8 : 0.3);
+    ctx.drawImage(decor.objet('chaise'), x, y, CASE, TABLE);
+    if (i.ok) ctx.drawImage(i.assis, 0, 0, 256, 256 * (TABLE - 2) / 112, x + 4, y + 2, 112, TABLE - 2);
+    rang(m.r, x + 17, y + 20, 0.92);
+    if (on) { dur(ctx, [x + 13, y + 110, x + 107, y + 110, x + 113, y + 120, x + 107, y + 130, x + 13, y + 130, x + 7, y + 120]); ctx.lineWidth = 2.2; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+    if (m.r < 5) jauge(x + 12, y + 132, w - 24, 4, m.t / G.besoin(q.id), G.pretExamen(q.id) ? '#8dffb0' : r.coul);
+    if (G.pretExamen(q.id)) { ctx.fillStyle = '#ff4d5e'; rond(ctx, x + w - 10, y + 12, 7 + Math.sin(anim.t * 6)); ctx.fill(); }
+    txt(r.metier, cx, y + 121, 15, on ? '#ffffff' : '#ffe9c8', 'center', 800, 92);
+  }
+  /** On frappe : la lumière passe sous la porte, les coups la font trembler. */
+  function toc() {
+    if (!S.guilde.porte || !G.libre()) return;
+    const cx = PORTE.x + PORTE.w / 2;
+    const k = anim.t % 1.8;
+    const coup = k < 0.3 ? Math.sin(k * 42) * (0.3 - k) * 10 : 0;
+    halo(ctx, cx, PORTE.y + PORTE.h - 6, 74, '#ffb050', 0.8, 20);
+    halo(ctx, cx, PORTE.y + 84, 60, '#ff9a4a', 0.35 + 0.2 * Math.sin(anim.t * 5));
+    ctx.fillStyle = '#ffe2a0'; ctx.fillRect(cx - 41, PORTE.y + PORTE.h - 3, 82, 3); ctx.fillRect(cx - 1, PORTE.y + 60, 2, PORTE.h - 62);
+    ctx.save(); ctx.translate(cx + coup, PORTE.y + 34 - Math.abs(coup)); // la bulle
+    dur(ctx, [-50, -17, 50, -17, 50, 15, 10, 15, 0, 27, -6, 15, -50, 15]);
+    ctx.fillStyle = '#fff6e4'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#120a18'; ctx.stroke();
+    txt('Toc toc !', 0, 0, 19, '#7a2a10', 'center', 900, 92);
+    ctx.restore();
   }
   function fiche(id) {
     const r = RECRUE[id];
@@ -157,7 +186,9 @@ export function creerHall({ ctx, S, M, A, o }) {
   }
   function ecran() {
     ctx.fillStyle = '#0c0818'; ctx.fillRect(0, 0, W, H);
-    halo(ctx, W / 2, 80, 380, '#b8602a', 0.35);
+    const mur = image('mur'); const sol = image('sol');
+    ctx.drawImage(decor.fond(mur.ok ? mur : null, sol.ok ? sol : null), 0, decor.y0, W, 460);
+    toc();
     txt('La guilde', 26, 40, 36, PAL.fg, 'left', 900);
     const n = G.niveau();
     txt(`Niveau ${n}`, 514, 34, 24, PAL.secondary, 'right', 900);

@@ -24,6 +24,7 @@ import { RIDEAU } from './ecrans.js';
 import { majSpectacle } from './mise-en-scene.js';
 import { arene, bataille, recits, cartes, salle_, descente, hall, journal, tableaux } from './lieux.js';
 import { commencer, salue } from './accueil.js';
+import { enMain } from './objets.js';
 
 // ---------- Logique ----------
 export const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
@@ -262,6 +263,7 @@ function decouvre() {
   sauver();
 }
 export function update(dt) {
+  enMain.id = S.arme; enMain.calme = S.reglages.calme;
   anim.t += dt;
   if (game.mode !== 'play') {
     anim.defile += dt * 60;
@@ -309,10 +311,12 @@ export function update(dt) {
   if (R.duel || anim.cine > 0) return;
   if (game.bandeau) { game.bandeau.t += dt; if (game.bandeau.t > TUNING.arme) game.bandeau = null; }
   majSysteme(dt);
+  if (anim.objectifDe !== S.portail) { anim.objectifDe = S.portail; anim.objectif = 0; } else anim.objectif += dt;
   majRang(dt);
   if (anim.nomTech && (anim.nomTech += dt) > DUREE_NOM) anim.nomTech = 0;
   if (game.parole && (game.parole.t += dt) > game.parole.d) game.parole = null;
-  if (game.annonce) { game.annonce.t += dt; if (game.annonce.t > game.annonce.d) game.annonce = null; }
+  if (R.piege?.besoin) chiffres.reserve(ex() - 10 / cam(), PIED + (SOL - 34 - PIED) / cam(), 190 / cam(), 78 / cam()); else chiffres.reserve(0, 0, 0, 0);
+  if (game.annonce && !anim.nomTech) { game.annonce.t += dt; if (game.annonce.t > game.annonce.d) game.annonce = null; }
   for (let i = tranches.length - 1; i >= 0; i--) { tranches[i].t += dt; if (tranches[i].t > tranches[i].dur) tranches.splice(i, 1); }
   game.sauve += dt;
   if (game.sauve > TUNING.sauvegarde) { game.sauve = 0; sauver(); }

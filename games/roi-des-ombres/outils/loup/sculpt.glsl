@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;precision highp int;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2; // normale et profondeur ; matière, lumière, creux ; trait, reflet, oeil
-uniform vec2 R;uniform vec4 vue;uniform float jaw,givre,croc;
+uniform vec2 R;uniform vec4 vue;uniform float jaw,givre,croc,bosse,mus,svelte;
 uniform float rc,rt,rq,rb;uniform vec2 dep,pA1,pA2,pA3,pAF,pB1,pB2,pB3,pBF,pD1,pD2,pD3,pDF,pG1,pG2,pG3,pGF; // pose (poses.mjs) : corps, tête, queue, dos rond ou creux, déplacement ; pattes avant A (devant) et B (au fond), arrière D et G : deux articulations, le pied, la direction des doigts
 #define sat(x) clamp(x,0.,1.)
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -15,7 +15,8 @@ float gonfle(float d,float z,float T,float w){float i=1.-clamp(-d/w,0.,1.);float
 //CONTOURS
 // articulations : le corps bascule autour de la hanche, la tête autour de la nuque
 const vec2 H=vec2(510,215),N=vec2(186,150),PV=vec2(114,172);
-vec2 enCorps(vec2 p){p=H+rot(-rc)*(p-H);p.y+=rb*smoothstep(290.,395.,p.x)*(1.-smoothstep(405.,520.,p.x));return p;}
+vec2 enCorps(vec2 p){p=H+rot(-rc)*(p-H);p.y+=rb*smoothstep(290.,395.,p.x)*(1.-smoothstep(405.,520.,p.x));
+ p.y+=bosse*smoothstep(196.,300.,p.x)*(1.-smoothstep(330.,500.,p.x))*(1.-smoothstep(70.,250.,p.y));p.y+=svelte*smoothstep(330.,400.,p.x)*(1.-smoothstep(430.,500.,p.x))*smoothstep(170.,250.,p.y);return p;}
 vec2 enTete(vec2 p){return N+rot(-rt)*(p-N);}
 vec2 enMach(vec2 p){return PV+rot(jaw)*(p-PV);}vec2 deMach(vec2 p){return PV+rot(-jaw)*(p-PV);}
 // matière + 20 × partie. parties : 1 corps 2 membres 3 crinière 4 tête 5 queue 6 membres du fond 7 joue
@@ -63,16 +64,16 @@ vec2 map(vec3 p){p.xy-=dep;
  float cr=gonfle(CRIN(c.xy),c.z,66.,46.),dos=gonfle(DOS(c.xy),c.z,26.,22.);
  // devant, côté spectateur
  vec3 e0=vec3(286,196,44),e1=vec3(pA1,57.),e2=vec3(pA2,59.),e3=vec3(pA3,59.);
- float ep=smin(ell(c-vec3(292,200,38),vec3(44,62,32)),cone(c,e0,e1,34.,25.),14.);ep=smin(ep,cone(c,e1,e2,22.,15.5),10.);ep=smin(ep,ell(c-mix(e1,e2,.22),vec3(24,24,20)),10.);
- float pa=patte(c,e3,18.,pAF,g);pa=smin(pa,cone(c,e2,e3,15.,16.),7.);ep=smin(ep,pa,8.);
+ float ep=smin(ell(c-vec3(292,200,38),vec3(44,62,32)),cone(c,e0,e1,34.*mus,25.*mus),14.);ep=smin(ep,cone(c,e1,e2,22.*mus,15.5*mus),10.);ep=smin(ep,ell(c-mix(e1,e2,.22),vec3(24,24,20)),10.);
+ float pa=patte(c,e3,18.*mus,pAF,g);pa=smin(pa,cone(c,e2,e3,15.*mus,16.*mus),7.);ep=smin(ep,pa,8.);
  // derrière, côté spectateur : la cuisse suit le corps, le bas reste au sol
  vec3 f0=vec3(506,206,36),f1=vec3(pD1,46.),f2=vec3(pD2,46.),f3=vec3(pD3,48.);
- float cu=smin(ell(p-vec3(508,212,34),vec3(52,62,34)),cone(p,f0,f1,46.,27.),16.);cu=smin(cu,cone(p,f1,f2,24.,13.),12.);cu=smin(cu,cone(p,f2,f3,13.,12.),6.);cu=smin(cu,patte(p,f3+vec3(-3,8,0),15.5,pDF,g),7.);
+ float cu=smin(ell(p-vec3(508,212,34),vec3(52,62,34)),cone(p,f0,f1,46.,27.),16.);cu=smin(cu,cone(p,f1,f2,24.*mus,13.*mus),12.);cu=smin(cu,cone(p,f2,f3,13.*mus,12.*mus),6.);cu=smin(cu,patte(p,f3+vec3(-3,8,0),15.5,pDF,g),7.);
  r=vec2(smin(d,min(ep,cu),7.),21.);if(min(ep,cu)<d)r.y=41.;
  r=U(r,vec2(dos,27.));
  // au fond
  vec3 k1=vec3(pB1,-46.),k2=vec3(pB2,-48.),k3=vec3(pB3,-48.);float gf=1e3;
- x=cone(c,vec3(246,216,-34),k1,34.,20.);x=smin(x,cone(c,k1,k2,20.,13.),9.);x=smin(x,cone(c,k2,k3,13.,13.),6.);x=smin(x,patte(c,k3,15.5,pBF,gf),7.);
+ x=cone(c,vec3(246,216,-34),k1,34.,20.);x=smin(x,cone(c,k1,k2,20.*mus,13.*mus),9.);x=smin(x,cone(c,k2,k3,13.*mus,13.*mus),6.);x=smin(x,patte(c,k3,15.5,pBF,gf),7.);
  vec3 j1=vec3(pG1,-42.),j2=vec3(pG2,-44.),j3=vec3(pG3,-46.);
  float y=cone(p,vec3(476,214,-32),j1,42.,23.);y=smin(y,cone(p,j1,j2,21.,12.),9.);y=smin(y,cone(p,j2,j3,12.,11.5),6.);y=smin(y,patte(p,j3,14.5,pGF,gf),7.);
  r=U(r,vec2(min(x,y),127.));g=min(g,gf);

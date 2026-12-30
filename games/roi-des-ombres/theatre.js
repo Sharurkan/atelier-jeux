@@ -323,12 +323,12 @@ export function dessineMort(c, corps, s, d, x, large, coul, t) {
     const g = borne((k - 0.34) / 0.3);
     const h = (OY - boite.y0) * 0.5;
     c.save();
-    c.translate(50 * v + 46 * (1 - (1 - g) ** 2), -Math.sin(v * Math.PI) * 70);
+    c.translate(-26 * v + 40 * (1 - (1 - g) ** 2), -Math.sin(v * Math.PI) * 118); // il s'envole vers nous, bien en vue
     c.translate(0, -h);
-    c.rotate(-0.5 * Math.sin(v * Math.PI) + 0.16 * doux(v));
+    c.rotate(-0.85 * Math.sin(v * Math.PI) + 0.16 * doux(v));
     c.translate(0, h * (1 + 0.3 * doux(v)));
     c.scale(1 + 0.06 * v, 1 - 0.42 * doux(v)); // les pattes lâchent
-    if (k < 0.46) { tout(c, photo, 1); tout(c, voile, borne((k - 0.3) / 0.16)); } else effrite(c, voile, (k - 0.46) / 0.54, '#e8f2ff', melange(coul, '#5a4a9a', 0.6));
+    if (k < 0.62) { tout(c, photo, 1); tout(c, voile, borne((k - 0.48) / 0.14) * 0.85); } else effrite(c, voile, (k - 0.62) / 0.38, '#e8f2ff', melange(coul, '#5a4a9a', 0.6));
     c.restore();
     c.translate(0, -PIED);
     nuage(c, 60 + 40 * g, PIED, (k - 0.3) / 0.45, large / 95, '#d9d2ea', 10);
