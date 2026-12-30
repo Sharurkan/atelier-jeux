@@ -9,7 +9,8 @@ export const GUILDE = {
   legende: { niveaux: [4, 8], prix: [3e8, 8e11] }, // niveaux où un légendaire se présente
   travail: { base: 1, chef: 10 }, // travail gagné par monstre vaincu
   rangs: [300, 1200, 3600, 9000, 20000], // travail pour l'examen de D, C, B, A, S
-  examen: [35000, 4.5e7, 5e9, 9e11, 5e15], // son prix : payable vers les portails 17, 34, 43, 55 et 75
+  examen: [35000, 4.5e7, 5e9, 9e11, 5e15], // son prix pour le premier chasseur à l'avoir : payable vers les portails 17, 34, 43, 55 et 75
+  fois: 2, // puis il double pour chaque chasseur qui a déjà ce rang
 };
 export const RANGS_G = ['E', 'D', 'C', 'B', 'A', 'S'];
 const p = (x) => `${Math.round(x * 100)} %`;
@@ -48,7 +49,7 @@ export function creerGuilde({ S, rng, emet }) {
   const prix = (id) => { const l = RECRUES.filter((r) => r.legende).findIndex((r) => r.id === id); return l >= 0 ? GUILDE.legende.prix[l] : GUILDE.prix[RECRUES.filter((r) => !r.legende && G.membres[r.id]).length] ?? GUILDE.prix.at(-1); };
   const besoin = (id) => GUILDE.rangs[G.membres[id].r] ?? null; // null : rang S
   const pretExamen = (id) => { const b = besoin(id); return b !== null && G.membres[id].t >= b; };
-  const prixExamen = (id) => GUILDE.examen[G.membres[id].r];
+  const prixExamen = (id) => { const { r } = G.membres[id]; let n = 0; for (const k in G.membres) if (G.membres[k].r > r) n++; return GUILDE.examen[r] * GUILDE.fois ** n; };
   const suivant = () => GUILDE.niveaux[niveau() - 1] ?? null;
   /** Le moins cher de ce qui attend (recrue à la porte, examen prêt), ou l'infini. */
   const moinsCher = () => Math.min(...(G.porte && libre() ? G.porte.map(prix) : []), ...Object.keys(G.membres).filter(pretExamen).map(prixExamen));
