@@ -17,7 +17,7 @@ import { R, anim, S, TUNING, PAL, M, LOOK, ctx, W, cam, ex, chiffres, solX, game
 import { annonce, EMET, majSysteme, majRang } from './effets.js';
 import { ouvreEcran } from './navigation.js';
 import { majCompteur } from './suivi.js';
-import { listeBoutons, ombreVue } from './boutons.js';
+import { listeBoutons, ombreVue, grimpe } from './boutons.js';
 import { commandes } from './commandes.js';
 import { echelle, txtBord, txt } from './outils.js';
 import { tour, look } from './scene.js';
@@ -312,6 +312,7 @@ export function update(dt) {
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
   if (game.note && (game.note.t += dt) > 1.8) game.note = null;
   if (game.tourFin && (game.tourFin.t += dt) > (game.tourFin.gagne ? 1.1 : 1.7) && !M.occupe()) { game.tourRes = game.tourFin; game.tourFin = null; ouvreEcran('tour'); }
+  if (game.versTour && !game.ecran && !game.eveil && !M.occupe() && !R.ennemi?.special) grimpe();
   if (OR_INFINI) S.or = 1e300;
   if (game.ecran === 'palais') salle_.maj(dt);
   descente.maj(dt);

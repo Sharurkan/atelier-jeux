@@ -20,6 +20,7 @@ export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   game.ecran = v;
   game.curseur = null;
   game.butin = null;
+  game.versTour = false;
   if (v !== 'tour') game.tourRes = null;
   if (v === 'quetes') M.quetes.jour();
   game.butinCoffre = game.prise = null;

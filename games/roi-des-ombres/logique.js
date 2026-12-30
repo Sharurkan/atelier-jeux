@@ -657,7 +657,20 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     R.t = 1.8;
     R.impact = -1;
     R.piege = null;
-    if (R.rouge) { R.rouge = false; emet('rougeFerme'); } else emet('repli', { special: R.ennemi?.special });
+    if (R.rouge && !enTour()) { R.rouge = false; emet('rougeFerme'); } else emet('repli', { special: R.ennemi?.special });
+  }
+
+  /** Le repli est fini : on reprend la marche. */
+  function finRepli() {
+    R.vie = M.vieMax();
+    if (S.chasse && !R.ennemi?.special) return chasse.rentre();
+    if (!R.ennemi?.special) { // perdre contre une rencontre ne coûte rien
+      if (R.ennemi?.boss || R.ennemi?.elite) { R.bossOk = false; R.retour = T.retourBoss - tal('revanche'); }
+      R.vague = 0;
+    }
+    R.ennemi = null;
+    R.phase = 'marche';
+    R.t = 0.8;
   }
 
   const prendAme = () => (S.ombres[R.choix.id] ? A.nourrit() : A.leve());
@@ -848,7 +861,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     // La Tour : tente l'étage suivant. Le portail en cours attend, rien ne s'y perd.
     monte() {
       const n = S.tour + 1;
-      if (n > T.tour.etages || S.meilleur < T.tour.portail || M.occupe() || R.phase === 'repli' || enTour()) return emet('refus');
+      if (n > T.tour.etages || S.meilleur < T.tour.portail || M.occupe() || (enTour() && R.phase !== 'repli')) return emet('refus');
+      if (R.phase === 'repli') finRepli(); // l'écran de la Tour met le jeu en pause : le repli ne finirait jamais
       const x = M.etage(n);
       Object.assign(R, { vie: M.vieMax(), impact: -1, charge: 0 });
       R.ennemi = { id: x.id, special: 'tour', etage: n, monde: x.monde, regle: x.regle.k, temps: x.temps, duree: x.temps, boss: x.boss, elite: !x.boss, vie: x.vie, max: x.vie, att: x.att, seuil: 0, pt: 0 };
@@ -1087,17 +1101,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     }
     if (R.phase === 'repli') {
       R.t -= dt;
-      if (R.t <= 0) {
-        R.vie = M.vieMax();
-        if (S.chasse && !R.ennemi?.special) return chasse.rentre();
-        if (!R.ennemi?.special) { // perdre contre une rencontre ne coûte rien
-          if (R.ennemi?.boss || R.ennemi?.elite) { R.bossOk = false; R.retour = T.retourBoss - tal('revanche'); }
-          R.vague = 0;
-        }
-        R.ennemi = null;
-        R.phase = 'marche';
-        R.t = 0.8;
-      }
+      if (R.t <= 0) finRepli();
       return;
     }
     if (R.phase !== 'combat') return;

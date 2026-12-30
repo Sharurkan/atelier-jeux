@@ -25,6 +25,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Portails surprises dès le portail 4, environ un portail sur trois : portail rouge, coffre ou Mimique, marchand, rival. Sans réponse en 20 s, le jeu continue seul. Perdre ne coûte rien.
 - Expéditions : 3 lieux, 1, 4 ou 8 h, avec les ombres au repos (`LIEUX`), même jeu fermé.
 - La Tour : dès le portail 8, 500 étages, un combat et une règle par étage (`REGLES_TOUR`), 45 s. Un gardien tous les 10 étages donne une relique permanente (`RELIQUES`). Perdre ne coûte rien, l'Éveil la garde.
+- Bouton « Monter » (`grimpe()` dans `boutons.js`, v1.7) : il répond toujours. L'écran met le jeu en pause, donc `A.monte()` termine lui-même un repli en cours. Si une rencontre ou une âme attend derrière, l'écran se ferme et la montée part dès que c'est fini (`game.versTour`).
 - Cauchemars : après le portail 30, une malédiction par tour de 30 portails (`MALEDICTIONS`). Leurs boss sont parfois corrompus : l'ombre levée ou corrompue fait ×1,5 dégâts, pour toujours.
 - Absence : 70 % de l'or et de l'XP des ombres, 12 h au plus ; une surprise après une demi-heure.
 

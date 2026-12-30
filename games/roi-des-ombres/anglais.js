@@ -1247,6 +1247,8 @@ Ombre corrompue : dégâts ×1,5|Corrupted shadow: damage ×1,5
 Raté|Missed
 Foudroyée|Struck
 Étage perdu|Floor lost
+Vers la Tour|To the Tower
+DÈS QUE C’EST FINI ICI|AS SOON AS THIS IS DONE
 Il s’en va|It leaves
 Elle s’échappe|It escapes
 Repli !|Fall back!

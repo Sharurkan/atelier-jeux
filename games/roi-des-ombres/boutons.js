@@ -6,7 +6,7 @@ import { TUNING as REGLES } from './logique.js';
 import { AIDES } from './aide.js';
 import { precharge } from './decor.js';
 import { game, R, anim, TUNING, S, W, H, A, M, PAL, sauver } from './etat.js';
-import { systeme } from './effets.js';
+import { systeme, annonce } from './effets.js';
 import { emet, guide, PAGES, vu, CASES, GARDES, RENCONTRES, aRepondre, AUTOS, PAR_RANG, autoDe, aChoisir, bascule, LOTS, choisitLot, lotSuivant } from './reglages.js';
 import { ouvreEcran, tri, ouvreEveil, MENU, DEMI, nbPrets, recupere, compare, trouve, vise, nbMarques, toutVu, nbVides, toutEnvoyer, propose, change, ouvreStats, eveilVisible, version, triArme, LIGNES, TRIS_ARMES, armesRangees, rangees, missionPrete } from './navigation.js';
 import { auRepos, utile, menuAttend, place, mieux } from './suivi.js';
@@ -28,6 +28,12 @@ export function b(id, x, y, w, h, agir, plus) { boutons.push({ id, x, y, w, h, a
 
 export const lanceTech = () => { if (R.charge >= 1 && R.phase === 'combat' && !anim.cine) { anim.cine = TUNING.cine; son('techCharge'); } else emet('refus'); };
 
+/** Monte dans la Tour. Une rencontre ou une âme attend derrière l'écran : on la laisse finir, puis on monte (voir action.js). */
+export function grimpe() {
+  if (M.occupe()) { ouvreEcran(null); game.versTour = true; annonce('Vers la Tour', 'DÈS QUE C’EST FINI ICI', PAL.secondary, 1.6); return son('clic'); }
+  A.monte();
+  if (tour()) ouvreEcran(null);
+}
 // Ombre montrée dans la fiche : la dernière touchée, sinon la première de l'équipe.
 export const ombreVue = () => (game.ombre && S.ombres[game.ombre] ? game.ombre : S.equipe[0] ?? Object.keys(S.ombres)[0]);
 
@@ -176,7 +182,7 @@ export function listeBoutons() {
     } else if (game.ecran === 'tour') {
       for (let i = 0; i < 4; i++) b(`e${i}`, 206 + i * 79, 588, 73, 42, () => { if (S.equipes[i]) { A.rappelle(i); sauver(); } else { ouvreEcran('equipes'); son('clic'); } }, { genre: 'equipe', i });
       precharge('tour');
-      if (S.tour < REGLES.tour.etages) b('monte', 206, 782, 310, 70, () => { A.monte(); if (tour()) { ouvreEcran(null); game.tourRes = null; } }, { genre: 'plein', texte: `Monter à l’étage ${S.tour + 1}`, coul: '#2f8f5b', taille: 23 });
+      if (S.tour < REGLES.tour.etages) b('monte', 206, 782, 310, 70, grimpe, { genre: 'plein', texte: `Monter à l’étage ${S.tour + 1}`, coul: '#2f8f5b', taille: 23 });
     } else if (game.ecran === 'duel') {
       arene.boutons(b, game.duelRes, () => { game.duelRes = null; }, (id, rang) => { A.duel(id, rang); if (R.duel) ouvreEcran(null); });
     } else if (game.ecran === 'siege') {
