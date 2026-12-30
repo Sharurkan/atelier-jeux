@@ -78,19 +78,21 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 | Objet ramassé (poubelle, blé, anneau) | particules, son, +1 flottant |
 
 ## La ville (`town.js`)
-- Monde de 520 m (-260 à 260). Rues de 9 m avec trottoirs, routes de campagne de 8 m, nationale de 14 m (4 voies).
-- Quartiers (pâtés de 40 m, liste `BLOCKS`) :
+- Monde de 624 m (-312 à 312). Rues de 15 m avec trottoirs de 3 m, routes de campagne de 13 m, nationale de 20 m (4 voies). Rues larges exprès : les petits conducteurs débordent.
+- Une rue tous les 48 m. Pâté = 48 - rue - 2 trottoirs = 27 m : si on élargit les rues, il faut aussi les écarter.
+- Peu d'arbres (230 au plus, haies des champs en plus) et aucun arbre planté au hasard à moins de 7 m d'une chaussée.
+- Quartiers (un pâté tous les 48 m, liste `BLOCKS`) :
   - centre : caserne, police, entrepôt, garage, parc à fontaine, mairie, commerces, immeubles, maisons ;
   - ouest : immeubles, commerces, supermarché et son parking, stade ;
   - sud : école, maisons, square (toboggan, bac à sable) ;
   - nord : lotissement.
 - Détails : passages piétons, 3 ronds-points, stops, lampadaires, haies, bancs, voitures garées, auvents des commerces, station-service, ferme, silos, éoliennes, ballots de paille, champs cultivés, rivière.
-- La grande ligne droite : la nationale au nord (z = -190), près de 500 m. Une boucle de campagne la relie à la ville (x = -20, x = 190 et z = 100 à l'est, x = -230 et z = -20 à l'ouest).
-- Train : boucle de 1,3 km (`RAIL_PTS`, coins arrondis), sort de la ville par l'est et fait le tour par la campagne.
+- La grande ligne droite : la nationale au nord (z = -228), près de 600 m. Une boucle de campagne la relie à la ville (x = -24, x = 228 et z = 120 à l'est, x = -276 et z = -24 à l'ouest).
+- Train : boucle d'environ 1,5 km (`RAIL_PTS`, coins arrondis), sort de la ville par l'est et fait le tour par la campagne.
   - 6 passages à niveau (barrières, croix de Saint-André), un pont rouge sur la rivière ;
   - 5 gares : Centrale (départ, index 2), Est, Ferme, Ouest, Prés ;
   - clôtures le long des voies en ville : on traverse aux passages à niveau.
-- Les points de départ (`HOMES` dans main.js), le champ, le cross, le lac et l'entrepôt n'ont pas bougé.
+- Les points de départ sont dans `HOMES` (main.js) : à déplacer avec les rues.
 - Perf : tout le petit décor tient en 2 InstancedMesh (boîtes et cylindres, couleur par instance). Les panneaux sont dans un seul atlas. Les fenêtres gardent leur taille (shader). Les collisions sont rangées dans une grille de 16 m. 30 à 95 draw calls selon le véhicule.
 
 ## Hors périmètre (v1)
@@ -103,6 +105,8 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 - `npm run snap -- vroum-ville --query "veh=train"` : démarre avec un véhicule donné.
 - En mode test, `window.__vv` donne accès au joueur et aux missions (`tp(x, z, a)` pour téléporter). `state().mi` = état de la mission en cours.
 - `node games/vroum-ville/outils/robot-missions.mjs [mission...] [--level 5] [--mobile]` (depuis la racine) : un robot joue chaque type de mission jusqu'à « réussie » (`rival-perd` : le rival doit gagner). Captures dans `.snaps/vroum-ville-robot/`.
+
+- `node games/vroum-ville/outils/verifier-plan.mjs` : vérifie qu'aucun obstacle ne gêne les rues ni les départs, et fait des vues d'en haut (`.snaps/vroum-ville-plan/`). À lancer après tout changement de plan.
 
 ## Assets externes
 - Véhicules : 12 modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms sur l'écran titre). Préparés avec `outils/pack_vehicules.py` (Blender) : avant = +z, taille réelle, roues séparées (`wheel_F*` / `wheel_R*`, origine sur l'axe : elles tournent, celles de devant braquent), textures WebP 512 px. ~12 Mo. Roues des motos mesurées à la main (`WHEELS` dans le script).

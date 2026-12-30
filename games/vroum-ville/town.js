@@ -3,73 +3,73 @@
 import { THREE } from '@kit/three.js';
 import { isTouch } from '@kit/index.js';
 
-export const WORLD = 520; // carré de -260 à 260 (m)
+export const WORLD = 624; // carré de -312 à 312 (m)
 export const HALF = WORLD / 2;
-export const RW = 9; // largeur d'une rue en ville
-const SW = 2; // trottoir
-const WIDTH = { town: RW, country: 8, nat: 14 }; // ville, route de campagne, nationale
-const FIELD = { x0: -64, x1: -26, z0: -128, z1: -98, cell: 2.5 };
-const CROSS = { x0: 94, x1: 136, z0: -22, z1: 46 };
-const LAKE = { x: -112, z: 112, r: 18 };
-const RIVER = [[-112, 124], [-104, 150], [-113, 182], [-110, 212], [-116, 259.4]]; // sort du lac vers le sud
+export const RW = 15; // largeur d'une rue en ville (large : les petits conducteurs débordent)
+const SW = 3; // trottoir. Pâté de maisons = 48 - RW - 2 SW = 27 m : si on élargit encore, écarter aussi les rues
+const WIDTH = { town: RW, country: 13, nat: 20 }; // ville, route de campagne, nationale
+const FIELD = { x0: -74, x1: -36, z0: -151, z1: -121, cell: 2.5 };
+const CROSS = { x0: 117, x1: 159, z0: -20, z1: 48 };
+const LAKE = { x: -134, z: 134, r: 18 };
+const RIVER = [[-134, 146], [-125, 180], [-136, 218], [-132, 254], [-139, 311.4]]; // sort du lac vers le sud
 const RIVER_W = 11;
 const RAMP = { len: 9, width: 5.5, h: 2.4 };
-const ROUND_R = 10; // rond-point : rayon de la chaussée
-const ISLAND_R = 3.2; // terre-plein central (assez petit pour attraper un anneau posé au centre)
+const ROUND_R = 13; // rond-point : rayon de la chaussée
+const ISLAND_R = 4.5; // terre-plein central (assez petit pour attraper un anneau posé au centre)
 
 // Axes des routes. {x, a, b} = rue nord-sud en x, de z=a à z=b. {z, a, b} = rue est-ouest.
 const LINES = [
-  // ville : centre (-60..60), quartier ouest (-140..-60), quartier sud (60..140), quartier nord (-100..-60)
-  { x: -140, a: -60, b: 60, k: 'town' },
-  { x: -100, a: -60, b: 60, k: 'town' },
-  { x: -60, a: -60, b: 140, k: 'town' },
-  { x: -20, a: -60, b: 140, k: 'town' },
-  { x: 20, a: -100, b: 140, k: 'town' },
-  { x: 60, a: -100, b: 140, k: 'town' },
-  { z: -100, a: -20, b: 60, k: 'town' },
-  { z: -60, a: -140, b: 60, k: 'town' },
-  { z: -20, a: -140, b: 60, k: 'town' },
-  { z: 20, a: -140, b: 60, k: 'town' },
-  { z: 60, a: -140, b: 60, k: 'town' },
-  { z: 100, a: -60, b: 60, k: 'town' },
-  { z: 140, a: -60, b: 60, k: 'town' },
+  // ville (une rue tous les 48 m) : centre (-72..72), quartier ouest (-168..-72), sud (72..168), nord (-120..-72)
+  { x: -168, a: -72, b: 72, k: 'town' },
+  { x: -120, a: -72, b: 72, k: 'town' },
+  { x: -72, a: -72, b: 168, k: 'town' },
+  { x: -24, a: -72, b: 168, k: 'town' },
+  { x: 24, a: -120, b: 168, k: 'town' },
+  { x: 72, a: -120, b: 168, k: 'town' },
+  { z: -120, a: -24, b: 72, k: 'town' },
+  { z: -72, a: -168, b: 72, k: 'town' },
+  { z: -24, a: -168, b: 72, k: 'town' },
+  { z: 24, a: -168, b: 72, k: 'town' },
+  { z: 72, a: -168, b: 72, k: 'town' },
+  { z: 120, a: -72, b: 72, k: 'town' },
+  { z: 168, a: -72, b: 72, k: 'town' },
   // campagne
-  { x: -20, a: -190, b: -60, k: 'country' }, // vers la ferme et la nationale
-  { z: 20, a: 60, b: 96, k: 'country' }, // vers le cross
-  { z: 100, a: 60, b: 190, k: 'country' },
-  { x: 190, a: -190, b: 100, k: 'country' },
-  { x: -230, a: -190, b: -20, k: 'country' },
-  { z: -20, a: -230, b: -140, k: 'country' },
-  // la nationale : la grande ligne droite (près de 500 m)
-  { z: -190, a: -244, b: 244, k: 'nat' },
+  { x: -24, a: -228, b: -72, k: 'country' }, // vers la ferme et la nationale
+  { z: 24, a: 72, b: 114, k: 'country' }, // vers le cross
+  { z: 120, a: 72, b: 228, k: 'country' },
+  { x: 228, a: -228, b: 120, k: 'country' },
+  { x: -276, a: -228, b: -24, k: 'country' },
+  { z: -24, a: -276, b: -168, k: 'country' },
+  // la nationale : la grande ligne droite (près de 600 m)
+  { z: -228, a: -292, b: 292, k: 'nat' },
 ];
-const ROUNDABOUTS = [[-20, 100], [-100, 20], [190, 100]];
+const ROUNDABOUTS = [[-24, 120], [-120, 24], [228, 120]];
 
 // Quartiers : contenu de chaque pâté (centre du pâté -> type)
 const BLOCKS = {
   // centre (les bâtiments spéciaux sont les points de départ des véhicules, voir HOMES dans main.js)
-  '-40,-40': 'caserne', '40,-40': 'police', '40,40': 'entrepot', '-40,40': 'garage', '0,0': 'parc',
-  '0,-40': 'mairie', '-40,0': 'commerces', '40,0': 'immeubles', '0,40': 'maisons',
+  '-48,-48': 'caserne', '48,-48': 'police', '48,48': 'entrepot', '-48,48': 'garage', '0,0': 'parc',
+  '0,-48': 'mairie', '-48,0': 'commerces', '48,0': 'immeubles', '0,48': 'maisons',
   // ouest : immeubles, commerces, supermarché, stade
-  '-80,-40': 'immeubles', '-120,-40': 'maisons', '-80,0': 'commerces', '-120,0': 'immeubles',
-  '-80,40': 'supermarche', '-120,40': 'stade',
+  '-96,-48': 'immeubles', '-144,-48': 'maisons', '-96,0': 'commerces', '-144,0': 'immeubles',
+  '-96,48': 'supermarche', '-144,48': 'stade',
   // sud : école et maisons. nord : lotissement
-  '-40,120': 'ecole', '0,120': 'maisons', '40,120': 'square',
-  '0,-80': 'maisons', '40,-80': 'maisons',
+  '-48,144': 'ecole', '0,144': 'maisons', '48,144': 'square',
+  '0,-96': 'maisons', '48,-96': 'maisons',
 };
 
 // Rails : polygone aux coins arrondis {x, z, rayon}. Sort de la ville par l'est, fait le tour par la campagne.
 const RAIL_PTS = [
-  [-85, 80, 22], [130, 80, 30], [165, 20, 30], [165, -110, 35], [110, -150, 30],
-  [-200, -150, 35], [-200, 170, 35], [-150, 210, 30], [-85, 210, 25],
+  [-102, 96, 22], [156, 96, 30], [198, 24, 30], [198, -132, 35], [132, -180, 30],
+  [-240, -180, 35], [-240, 204, 35], [-180, 252, 30], [-102, 252, 25],
 ];
 // Gares : nom, point sur la voie (sur une ligne droite), côté du quai. L'index 2 (Centrale) sert de départ au train.
 const STATIONS = [
-  ['Gare de l\'Est', 165, -45, -1, 0],
-  ['Gare de la Ferme', -60, -150, 0, 1],
-  ['Gare Centrale', 0, 80, 0, -1],
-  ['Gare de l\'Ouest', -200, 60, 1, 0],
-  ['Gare des Prés', -85, 160, 1, 0],
+  ['Gare de l\'Est', 198, -54, -1, 0],
+  ['Gare de la Ferme', -72, -180, 0, 1],
+  ['Gare Centrale', 0, 96, 0, -1],
+  ['Gare de l\'Ouest', -240, 72, 1, 0],
+  ['Gare des Prés', -102, 192, 1, 0],
 ];
 
 // ---------- Rails : échantillonnés tous les 0,5 m ----------
@@ -243,9 +243,10 @@ export function buildTown(scene, LOOK, rng) {
     }
   });
   // marge libre autour d'un carrefour (pour lampadaires, poubelles, pointillés)
-  const clr = (n) => (n.round ? ROUND_R + 3 : 8);
-  for (const r of roadRects) occRect(r[0] - 3, r[1] - 3, r[2] + 3, r[3] + 3);
-  for (const [x, z] of ROUNDABOUTS) occCircle(x, z, ROUND_R + 3);
+  const clr = (n) => (n.round ? ROUND_R + 3 : RW / 2 + 4.5);
+  // rien ne pousse à moins de 7 m d'une chaussée : la vue reste dégagée
+  for (const r of roadRects) occRect(r[0] - 7, r[1] - 7, r[2] + 7, r[3] + 7);
+  for (const [x, z] of ROUNDABOUTS) occCircle(x, z, ROUND_R + 7);
 
   // ---------- Rails, passages à niveau, gares ----------
   const rail = buildRail(RAIL_PTS);
@@ -404,9 +405,8 @@ export function buildTown(scene, LOOK, rng) {
     pcyl(cx, 1.2, cz, 0.5, 2.4, C.stone);
     pcyl(cx, 2.3, cz, 0.9, 0.4, C.stone);
     solidC(cx, cz, 3.8);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + 0.3;
-      if (Math.abs(Math.sin(a)) > 0.92 || Math.abs(Math.cos(a)) > 0.92) continue; // allées libres
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4; // un par coin, allées libres
       tree(cx + Math.cos(a) * 11, cz + Math.sin(a) * 11, rng.range(0.8, 1.1));
     }
     for (const [bx, bz, a] of [[4.5, 9, Math.PI / 2], [-4.5, -9, -Math.PI / 2], [9, -4.5, 0], [-9, 4.5, Math.PI]]) bench(cx + bx, cz + bz, a);
@@ -421,7 +421,7 @@ export function buildTown(scene, LOOK, rng) {
     pbox(cx - 7, 1.1, cz + 5.5, 0.9, 2.2, 0.9, C.red);
     pbox(cx - 7, 1.1, cz + 7.4, 0.8, 0.1, 3.6, C.yellow, 0, -0.6);
     solidC(cx - 7, cz + 6.5, 1.6, 2.2);
-    for (const [tx, tz] of [[-8, -8], [8, -8], [-11, 9], [11, -2], [-3, -10], [6, 11]]) tree(cx + tx, cz + tz, rng.range(0.8, 1.15));
+    for (const [tx, tz] of [[-8, -8], [8, -8], [-11, 9]]) tree(cx + tx, cz + tz, rng.range(0.8, 1.15));
     for (const [bx, bz, a] of [[3, -5, Math.PI / 2], [-3, 5, -Math.PI / 2], [5, 3, 0], [-5, -3, Math.PI]]) bench(cx + bx, cz + bz, a);
     for (const s of [-1, 1]) {
       hedge(cx - 12.6, cz + s * 13, cx - 3, cz + s * 13);
@@ -527,26 +527,26 @@ export function buildTown(scene, LOOK, rng) {
 
   // --- Gare Centrale : bâtiment, second quai, parkings, clôtures le long des voies ---
   {
-    const b = B({ x: 0, z: 89.5, w: 16, d: 7, h: floors(2), color: C.houses[1], roof: C.roofs[1], kind: 'gare' });
+    const b = B({ x: 0, z: 105.5, w: 16, d: 7, h: floors(2), color: C.houses[1], roof: C.roofs[1], kind: 'gare' });
     frontSign(b, 'GARE', 0, 6, 4.6);
     door(b, 0, 2.4, 2.6, C.glass);
-    pbox(0, 0.3, 84, 22, 0.6, 3, C.stone);
-    solid(-11, 82.5, 11, 85.5, 0.6);
-    bench(-6, 84.4, 0);
-    bench(6, 84.4, 0);
-    for (const [x0, x1] of [[-56, -24], [24, 56]]) {
-      lots.push([x0, 86.2, x1, 93.5]);
-      for (let x = x0 + 3.4; x <= x1 - 1.5; x += 2.8) {
-        markOps.push(() => rectG(x - 1.46, 87, x - 1.34, 91.8, C.line));
-        if (rng.chance(0.6)) car(x, 89.6, rng.chance(0.5) ? 0 : Math.PI, rng.pick(CAR_COLS));
+    pbox(0, 0.3, 100, 22, 0.6, 3, C.stone);
+    solid(-11, 98.5, 11, 101.5, 0.6);
+    bench(-6, 100.4, 0);
+    bench(6, 100.4, 0);
+    for (const [x0, x1] of [[-65, -31], [31, 65]]) {
+      lots.push([x0, 102.2, x1, 109.5]);
+      for (let x = x0 + 5; x <= x1 - 5; x += 2.8) {
+        markOps.push(() => rectG(x - 1.46, 103, x - 1.34, 107.8, C.line));
+        if (rng.chance(0.6)) car(x, 105.6, rng.chance(0.5) ? 0 : Math.PI, rng.pick(CAR_COLS));
       }
     }
-    occRect(-60, 66, 100, 94);
+    occRect(-72, 82, 120, 110);
     // clôtures (on traverse les voies aux passages à niveau)
-    const gaps = [[-67, -53], [-27, -13], [-12, 12], [13, 27], [53, 67]];
-    for (const fz of [74, 86]) {
-      let x = -53;
-      for (const [g0, g1] of [...gaps.slice(1), [100, 100]]) {
+    const gaps = [[-83, -61], [-35, -13], [-12, 12], [13, 35], [61, 83]];
+    for (const fz of [90, 102]) {
+      let x = -61;
+      for (const [g0, g1] of [...gaps.slice(1), [120, 120]]) {
         if (g0 - x > 2) fence(x, fz, g0, fz);
         x = Math.max(x, g1);
       }
@@ -575,22 +575,22 @@ export function buildTown(scene, LOOK, rng) {
   }
 
   // --- Campagne : ferme, maisons isolées, éoliennes, station-service ---
-  B({ x: -78, z: -112, w: 12, d: 14, h: 7, color: C.red, roof: C.roofs[0], kind: 'grange' });
+  B({ x: -88, z: -135, w: 12, d: 14, h: 7, color: C.red, roof: C.roofs[0], kind: 'grange' });
   frontSign(buildings[buildings.length - 1], 'FERME', 0, 8.4, 5.4);
-  B({ x: -97, z: -110, w: 10, d: 9, h: floors(2), color: C.houses[0], roof: C.roofs[3], kind: 'maison' });
-  pcyl(-88, 5, -124, 2.6, 10, C.grey);
-  pcyl(-88, 10.4, -124, 2.7, 0.8, C.red);
-  solidC(-88, -124, 2.7);
-  occRect(-104, -126, -70, -100);
-  B({ x: -2, z: 163, w: 10, d: 9, h: floors(2), color: C.houses[2], roof: C.roofs[0], kind: 'maison' });
-  B({ x: 8, z: 180, w: 12, d: 8, h: 5.5, color: C.red, roof: C.roofs[1], kind: 'hangar' });
-  pcyl(14, 4.5, 162, 2.2, 9, C.grey);
-  solidC(14, 162, 2.3);
-  for (const [x, z, a] of [[178, -140, 0], [178, -95, 0], [203, -60, 1], [203, 55, 1], [178, 62, 0], [-176, -32, 2], [-150, -32, 2]]) {
+  B({ x: -107, z: -133, w: 10, d: 9, h: floors(2), color: C.houses[0], roof: C.roofs[3], kind: 'maison' });
+  pcyl(-98, 5, -147, 2.6, 10, C.grey);
+  pcyl(-98, 10.4, -147, 2.7, 0.8, C.red);
+  solidC(-98, -147, 2.7);
+  occRect(-114, -149, -80, -123);
+  B({ x: -2, z: 191, w: 10, d: 9, h: floors(2), color: C.houses[2], roof: C.roofs[0], kind: 'maison' });
+  B({ x: 8, z: 208, w: 12, d: 8, h: 5.5, color: C.red, roof: C.roofs[1], kind: 'hangar' });
+  pcyl(14, 4.5, 190, 2.2, 9, C.grey);
+  solidC(14, 190, 2.3);
+  for (const [x, z, a] of [[213, -168, 0], [213, -114, 0], [243, -72, 1], [243, 66, 1], [213, 74, 0], [-211, -39, 2], [-182, -39, 2]]) {
     const b = B({ x, z, w: rng.range(8.5, 10), d: rng.range(8.5, 10), h: floors(rng.chance(0.5) ? 2 : 1), color: rng.pick(C.houses), roof: rng.pick(C.roofs), kind: 'maison' });
     if (b) door(b, a === 0 ? Math.PI / 2 : a === 1 ? -Math.PI / 2 : Math.PI, 1.4, 2.3);
   }
-  for (const [x, z] of [[226, -100], [232, -45], [226, 10]]) {
+  for (const [x, z] of [[270, -120], [276, -54], [270, 12]]) {
     pcyl(x, 11, z, 0.55, 22, C.white);
     pbox(x + 0.4, 22.4, z, 2.6, 1.2, 1.2, C.white);
     for (let i = 0; i < 3; i++) {
@@ -602,8 +602,8 @@ export function buildTown(scene, LOOK, rng) {
   }
   {
     // station-service au bord de la nationale
-    const sx = 100, sz = -176;
-    lots.push([sx - 14, -183, sx + 14, sz + 6]);
+    const sx = 120, sz = -211;
+    lots.push([sx - 14, -218, sx + 14, sz + 6]);
     pbox(sx, 4.9, sz, 16, 0.5, 8, C.white);
     pbox(sx, 4.4, sz - 4.05, 16, 0.5, 0.1, C.red);
     for (const [ox, oz] of [[-7, -3], [7, -3], [-7, 3], [7, 3]]) {
@@ -617,7 +617,7 @@ export function buildTown(scene, LOOK, rng) {
     addSign('STATION', sx, 5.6, sz - 4.15, Math.PI, 6, 1.1);
     const b = B({ x: sx, z: sz + 11, w: 12, d: 5, h: floors(1), color: C.white, roof: 'flat', kind: 'boutique' });
     door(b, Math.PI, 2, 2.4, C.glass);
-    occRect(sx - 16, -185, sx + 16, sz + 15);
+    occRect(sx - 16, -220, sx + 16, sz + 15);
   }
   // panneaux d'entrée de ville et de la nationale
   const roadSign = (text, x, z, yaw, w = 7) => {
@@ -629,38 +629,38 @@ export function buildTown(scene, LOOK, rng) {
     solidC(tmp2[0], tmp2[1], 0.15, 3);
     addSign(text, x, 3, z, yaw, w, 1.3, true);
   };
-  roadSign('VROUM VILLE', -12.5, -128, 0);
-  roadSign('VROUM VILLE', 110, 109, Math.PI / 2);
-  roadSign('VROUM VILLE', -180, -29, Math.PI / 2);
-  roadSign('LIGNE DROITE', -240, -178, Math.PI / 2, 7.5);
-  roadSign('LIGNE DROITE', 236, -202, Math.PI / 2, 7.5);
+  roadSign('VROUM VILLE', -13, -156, 0);
+  roadSign('VROUM VILLE', 132, 131.5, Math.PI / 2);
+  roadSign('VROUM VILLE', -228, -35.5, Math.PI / 2);
+  roadSign('LIGNE DROITE', -286, -213, Math.PI / 2, 7.5);
+  roadSign('LIGNE DROITE', 282, -243, Math.PI / 2, 7.5);
   // balises blanches le long de la nationale
-  for (let x = -236; x <= 236; x += 24) for (const s of [-1, 1]) if (roadIndexAt(x, -190 + s * 9.5) < 0) pbox(x, 0.5, -190 + s * 8.6, 0.2, 1, 0.2, C.white);
+  for (let x = -284; x <= 284; x += 24) for (const s of [-1, 1]) if (roadIndexAt(x, -228 + s * 12.5) < 0) pbox(x, 0.5, -228 + s * 11.6, 0.2, 1, 0.2, C.white);
 
   // Ballots de paille dans le pré du sud
-  for (const [x, z] of [[30, 190], [42, 205], [55, 186], [36, 224], [60, 214], [-30, 200], [-45, 222]]) {
+  for (const [x, z] of [[36, 228], [50, 246], [66, 223], [43, 269], [72, 257], [-36, 240], [-54, 266]]) {
     pcyl(x, 0.75, z, 0.75, 1.4, C.wheat, rng.range(0, 3), 0, Math.PI / 2);
     solidC(x, z, 0.9, 1.5);
   }
 
   // ---------- Champs de décor (rangs de cultures) ----------
   const crops = [
-    { x0: -190, z0: -130, x1: -152, z1: -72, a: C.grassLight, b: C.grass2 },
-    { x0: 75, z0: -118, x1: 140, z1: -62, a: C.wheat, b: C.yellow },
-    { x0: -60, z0: 152, x1: -12, z1: 242, a: C.soil, b: C.soilDark },
-    { x0: 22, z0: 152, x1: 75, z1: 242, a: C.grassLight, b: C.grass },
-    { x0: 100, z0: 122, x1: 180, z1: 242, a: C.wheat, b: C.grassLight },
+    { x0: -228, z0: -156, x1: -182, z1: -86, a: C.grassLight, b: C.grass2 },
+    { x0: 90, z0: -142, x1: 168, z1: -74, a: C.wheat, b: C.yellow },
+    { x0: -72, z0: 182, x1: -14, z1: 290, a: C.soil, b: C.soilDark },
+    { x0: 26, z0: 182, x1: 90, z1: 290, a: C.grassLight, b: C.grass },
+    { x0: 120, z0: 146, x1: 216, z1: 290, a: C.wheat, b: C.grassLight },
   ];
   for (const f of crops) occRect(f.x0, f.z0, f.x1, f.z1);
 
   // ---------- Tremplins ----------
   const ramps = [
-    { x: 106, z: -8, a: 0 },
-    { x: 124, z: 6, a: Math.PI },
-    { x: 106, z: 26, a: 0 },
-    { x: 124, z: 38, a: Math.PI },
-    { x: 112, z: 16, a: Math.PI / 2 },
-    { x: -4, z: 60, a: Math.PI / 2 }, // rue du sud, pour s'amuser
+    { x: 129, z: -6, a: 0 },
+    { x: 147, z: 8, a: Math.PI },
+    { x: 129, z: 28, a: 0 },
+    { x: 147, z: 40, a: Math.PI },
+    { x: 135, z: 18, a: Math.PI / 2 },
+    { x: -4, z: 72, a: Math.PI / 2 }, // rue du sud, pour s'amuser
   ];
   for (const r of ramps) {
     r.dx = Math.sin(r.a);
@@ -707,19 +707,19 @@ export function buildTown(scene, LOOK, rng) {
     const nx = dz, nz = -dx; // normale à la rue
     if (e.k === 'town') {
       const off = RW / 2 + 1.2;
-      for (let t = 10; t < L; t += 20) {
+      for (let t = 12; t < L; t += 24) {
         if (t < clr(e.a) || t > L - clr(e.b)) continue;
-        const side = (t / 20) % 2 < 1 ? 1 : -1;
+        const side = (t / 24) % 2 < 1 ? 1 : -1;
         const x = e.a.x + dx * t + nx * off * side, z = e.a.z + dz * t + nz * off * side;
-        if (nearCrossing(x, z, 8)) continue;
+        if (nearCrossing(x, z, RW / 2 + 4)) continue;
         lamps.push([x, z, Math.atan2(-nx * side, -nz * side)]);
       }
-      for (let t = 16; t < L - 12; t += 8) {
-        if (t < clr(e.a) + 4 || t > L - clr(e.b) - 4 || Math.abs((t % 20) - 10) < 3) continue;
+      for (let t = 18; t < L - 12; t += 8) {
+        if (t < clr(e.a) + 4 || t > L - clr(e.b) - 4 || Math.abs((t % 24) - 12) < 3) continue;
         for (const s of [-1, 1]) {
           const tt = t + rng.range(-1.5, 1.5);
           const x = e.a.x + dx * tt + nx * (RW / 2 + 1) * s, z = e.a.z + dz * tt + nz * (RW / 2 + 1) * s;
-          if (nearCrossing(x, z, 8)) continue;
+          if (nearCrossing(x, z, RW / 2 + 4)) continue;
           binSpots.push({ x, z });
         }
       }
@@ -732,7 +732,7 @@ export function buildTown(scene, LOOK, rng) {
       const ax = dx * sgn, az = dz * sgn; // du carrefour vers la rue
       const hx = -ax, hz = -az; // sens de la voiture qui arrive
       const w = e.w / 2;
-      const crossW = edges.some((q) => q.k === 'nat' && (q.a === n || q.b === n)) ? 7.5 : 5;
+      const crossW = edges.some((q) => q.k === 'nat' && (q.a === n || q.b === n)) ? WIDTH.nat / 2 + 0.5 : RW / 2 + 0.5;
       const x = n.x + ax * (crossW + 2.6) + -hz * (w + 1.2), z = n.z + az * (crossW + 2.6) + hx * (w + 1.2);
       stops.push([x, z, Math.atan2(ax, az)]);
     }
@@ -774,16 +774,16 @@ export function buildTown(scene, LOOK, rng) {
   // ---------- Arbres ----------
   // bosquets : densité qui varie doucement (bois et haies naturelles en campagne)
   const dens = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 - 0.4) + 0.25 * Math.sin((x + z) * 0.07);
-  for (let i = 0; i < 9000 && trees.length < 760; i++) {
+  for (let i = 0; i < 9000 && trees.length < 230; i++) {
     const x = rng.range(-HALF + 4, HALF - 4), z = rng.range(-HALF + 4, HALF - 4);
     if (!occFree(x, z) || rng.next() > dens(x, z)) continue;
     tree(x, z, rng.range(0.8, 1.45));
   }
   // haies d'arbres en bordure des champs
   for (const f of crops) {
-    for (let x = f.x0; x <= f.x1; x += 7) {
-      if (rng.chance(0.6) && occFree(x, f.z0 - 2.5)) tree(x, f.z0 - 2.5, rng.range(0.8, 1.2));
-      if (rng.chance(0.6) && occFree(x, f.z1 + 2.5)) tree(x, f.z1 + 2.5, rng.range(0.8, 1.2));
+    for (let x = f.x0; x <= f.x1; x += 14) {
+      if (rng.chance(0.4) && occFree(x, f.z0 - 2.5)) tree(x, f.z0 - 2.5, rng.range(0.8, 1.2));
+      if (rng.chance(0.4) && occFree(x, f.z1 + 2.5)) tree(x, f.z1 + 2.5, rng.range(0.8, 1.2));
     }
   }
   for (const t of trees) circles.push({ x: t.x, z: t.z, r: 0.7 * t.k, h: 5 });
@@ -869,7 +869,7 @@ export function buildTown(scene, LOOK, rng) {
     if (roadKind[i] === 'town') rectG(x0 - SW, z0 - SW, x1 + SW, z1 + SW, C.sidewalk);
     else rectG(x0 - 0.8, z0 - 0.8, x1 + 0.8, z1 + 0.8, C.gravel); // accotements
   });
-  for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R + (x === 190 ? 0.8 : SW), x === 190 ? C.gravel : C.sidewalk);
+  for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R + (x === 228 ? 0.8 : SW), x === 228 ? C.gravel : C.sidewalk);
   for (const [x0, z0, x1, z1] of roadRects) rectG(x0, z0, x1, z1, C.road);
   for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R, C.road);
   for (const [x0, z0, x1, z1] of lots) rectG(x0, z0, x1, z1, C.road);
@@ -908,7 +908,7 @@ export function buildTown(scene, LOOK, rng) {
       const [ax, az] = at(t0, o), [bx, bz] = at(t1, o);
       line(ax, az, bx, bz, w, C.line);
     };
-    if (e.k === 'town') dashes(0, 2.6, 5, 0.3);
+    if (e.k === 'town') dashes(0, 3, 6, 0.36);
     else if (e.k === 'country') {
       dashes(0, 3, 7, 0.25);
       solidLine(e.w / 2 - 0.45, 0.2);
@@ -916,8 +916,8 @@ export function buildTown(scene, LOOK, rng) {
     } else {
       solidLine(0.22, 0.15);
       solidLine(-0.22, 0.15);
-      dashes(3.5, 3, 10, 0.18);
-      dashes(-3.5, 3, 10, 0.18);
+      dashes(5, 3, 10, 0.18);
+      dashes(-5, 3, 10, 0.18);
       solidLine(e.w / 2 - 0.5, 0.22);
       solidLine(-e.w / 2 + 0.5, 0.22);
     }
@@ -930,7 +930,8 @@ export function buildTown(scene, LOOK, rng) {
       const dx = Math.sign(m.x - n.x), dz = Math.sign(m.z - n.z);
       const d = n.round ? ROUND_R + 1.8 : RW / 2 + 1.6;
       const cx = n.x + dx * d, cz = n.z + dz * d;
-      for (let k = -3; k <= 3; k++) {
+      const half = Math.floor((RW / 2 - 0.9) / 1.2);
+      for (let k = -half; k <= half; k++) {
         if (dx === 0) rectG(cx + k * 1.2 - 0.3, cz - 1.2, cx + k * 1.2 + 0.3, cz + 1.2, C.line);
         else rectG(cx - 1.2, cz + k * 1.2 - 0.3, cx + 1.2, cz + k * 1.2 + 0.3, C.line);
       }
@@ -952,7 +953,7 @@ export function buildTown(scene, LOOK, rng) {
   }
   for (const op of markOps) op();
   // Zone de chargement de l'entrepôt
-  const depot = { x: 40, z: 50 };
+  const depot = { x: 48, z: 58 };
   g.strokeStyle = C.yellow;
   g.lineWidth = 0.5 * ppm;
   g.strokeRect(P(depot.x - 5), P(depot.z - 3), 10 * ppm, 6 * ppm);
@@ -1065,7 +1066,7 @@ export function buildTown(scene, LOOK, rng) {
 
   // ---------- Pont du train sur la rivière ----------
   {
-    const bz = 210, bx = riverXAt(bz), span = RIVER_W + 9;
+    const bz = 252, bx = riverXAt(bz), span = RIVER_W + 9;
     pbox(bx, -0.12, bz, span, 0.5, 5, C.stone);
     for (const s of [-1, 1]) {
       pbox(bx, 2.6, bz + s * 2.4, span, 0.35, 0.3, C.red); // poutre haute
@@ -1328,7 +1329,7 @@ export function buildTown(scene, LOOK, rng) {
     rail, stations, ramps, RAMP, houses, buildings, binSpots, depot, nodes, edges, fieldCells, wheat, setWheat,
     surfaceAt, heightAt, collide, blocked, nearestNode, FIELD, CROSS, LAKE, RIVER, RIVER_W, roadRects, roadKind, lots,
     roundabouts: ROUNDABOUTS.map(([x, z]) => ({ x, z, r: ROUND_R, island: ISLAND_R })), crossings,
-    spawn: { x: -40, z: 50, a: 0 }, // devant le garage
+    spawn: { x: -48, z: 58, a: 0 }, // devant le garage
   };
 }
 

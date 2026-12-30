@@ -5,8 +5,11 @@
 //   obstacles + bumped (objets solides), aim (lance à eau), info() (état pour les tests).
 import { THREE } from '@kit/three.js';
 import { isTouch } from '@kit/index.js';
+import { RW } from './town.js';
 
 const KEY = isTouch ? 'A' : 'Espace'; // bouton d'action dans les textes
+const LANE = RW * 0.23; // milieu de la voie de droite (distance à l'axe de la rue)
+const RING_Y = 5; // hauteur du centre des anneaux
 
 // Types de mission par véhicule. Le premier est joué au niveau 1, le deuxième au niveau 2, puis tirage au hasard.
 export const TYPES = {
@@ -97,15 +100,6 @@ export function createMissions(ctx) {
     const k = rng.int(0, segs.length / 2 - 1) * 2;
     return rng.chance(0.5) ? { a: segs[k], b: segs[k + 1] } : { a: segs[k + 1], b: segs[k] };
   }
-  // point devant un bâtiment, côté rue (vers le carrefour le plus proche)
-  function frontOf(b, out = 4) {
-    const n = town.nearestNode(b.x, b.z);
-    const dx = n.x - b.x, dz = n.z - b.z;
-    const horiz = Math.abs(dx) / b.w > Math.abs(dz) / b.d;
-    return horiz
-      ? { x: b.x + Math.sign(dx) * (b.w / 2 + out), z: b.z }
-      : { x: b.x, z: b.z + Math.sign(dz) * (b.d / 2 + out) };
-  }
   // distance du joueur au mur le plus proche d'un bâtiment
   function wallDist(h) {
     const cx = clampN(player.x, h.x - h.w / 2, h.x + h.w / 2);
@@ -185,7 +179,7 @@ export function createMissions(ctx) {
   syncPeople();
 
   // ---------- Anneaux (course et course contre un rival) ----------
-  const ringGeo = new THREE.TorusGeometry(3.6, 0.35, 8, 28);
+  const ringGeo = new THREE.TorusGeometry(4.8, 0.4, 8, 32);
   const ringMat = glow(C.yellow, 0.7);
   const ringMat2 = new THREE.MeshStandardMaterial({ color: C.yellow, transparent: true, opacity: 0.35 });
   const rings = Array.from({ length: 3 }, () => {
@@ -219,7 +213,7 @@ export function createMissions(ctx) {
       const p = pts[i + k];
       r.visible = !!p;
       if (!p) return;
-      r.position.set(p.x, 3.9, p.z);
+      r.position.set(p.x, RING_Y, p.z);
       r.rotation.y = p.a;
       r.material = k === 0 ? ringMat : ringMat2;
     });
@@ -228,10 +222,10 @@ export function createMissions(ctx) {
   function ringPass(m) {
     rings[0].scale.setScalar(1 + Math.sin(ctx.t * 6) * 0.05);
     const p = m.pts[m.i];
-    if (d2(player.x, player.z, p.x, p.z) < 4.8 && player.y < 7) {
+    if (d2(player.x, player.z, p.x, p.z) < 6.5 && player.y < 8) {
       m.i++;
       ding(m.i);
-      tmp.set(p.x, 3.9, p.z);
+      tmp.set(p.x, RING_Y, p.z);
       particles.burst({ position: tmp, count: 30, colors: [C.yellow, C.white], speed: [3, 9] });
       juice.shake(0.12);
       if (m.i >= m.pts.length) return 'done';
@@ -259,7 +253,7 @@ export function createMissions(ctx) {
     },
     get target() {
       const p = this.pts[this.i];
-      return setTgt(p.x, p.z, 3.9);
+      return setTgt(p.x, p.z, RING_Y);
     },
     label() {
       return `Passe les anneaux ${this.i} / ${this.pts.length}`;
@@ -363,7 +357,7 @@ export function createMissions(ctx) {
         const sl = this.cum[j + 1] - this.cum[j] || 1;
         const t = (this.d - this.cum[j]) / sl;
         const dx = (B.x - A.x) / sl, dz = (B.z - A.z) / sl;
-        const nx = A.x + (B.x - A.x) * t - dz * 1.6, nz = A.z + (B.z - A.z) * t + dx * 1.6; // voie de droite
+        const nx = A.x + (B.x - A.x) * t - dz * LANE, nz = A.z + (B.z - A.z) * t + dx * LANE; // voie de droite
         let da = Math.atan2(dx, dz) - this.a;
         da = Math.atan2(Math.sin(da), Math.cos(da));
         this.a += da * Math.min(1, dt * 7);
@@ -389,7 +383,7 @@ export function createMissions(ctx) {
     },
     get target() {
       const p = this.pts[this.i];
-      return setTgt(p.x, p.z, 3.9);
+      return setTgt(p.x, p.z, RING_Y);
     },
     label() {
       if (this.count > 0) return `Prêts ? ${Math.ceil(this.count)}...`;
@@ -430,7 +424,7 @@ export function createMissions(ctx) {
       const n = Math.min(4 + level, 12);
       const spots = town.binSpots
         .map((s) => ({ s, d: d2(s.x, s.z, player.x, player.z) }))
-        .filter((o) => o.d > 10 && o.d < 85);
+        .filter((o) => o.d > 12 && o.d < 100);
       rng.shuffle(spots);
       this.list.length = 0;
       this.obstacles.length = 0;
@@ -448,7 +442,7 @@ export function createMissions(ctx) {
       }
       this.got = 0;
       this.lifting = null;
-      return 30 + n * Math.max(8, 11 - level * 0.3);
+      return 30 + n * Math.max(9, 12 - level * 0.3);
     },
     // choc contre une poubelle (appelé par la conduite)
     bumped(b, force) {
@@ -468,7 +462,7 @@ export function createMissions(ctx) {
           b.g.rotation.z = Math.sin(ctx.t * 22) * b.wob * 0.25;
         }
         if (b.got || this.lifting) continue;
-        if (sideGap(b.x, b.z) < 2.6) {
+        if (sideGap(b.x, b.z) < 4) {
           this.near = true;
           if (Math.abs(player.speed) < 2.5) {
             this.lifting = b;
@@ -560,7 +554,7 @@ export function createMissions(ctx) {
         const A = this.nodes[k], B = this.nodes[k + 1];
         const t = rng.range(0.12, 0.88);
         const sl = d2(A.x, A.z, B.x, B.z) || 1;
-        const off = rng.range(-3.4, 3.4);
+        const off = rng.range(-5, 5);
         const x = A.x + (B.x - A.x) * t - ((B.z - A.z) / sl) * off;
         const z = A.z + (B.z - A.z) * t + ((B.x - A.x) / sl) * off;
         if (town.blocked(x, z, 0.5)) continue;
@@ -644,8 +638,8 @@ export function createMissions(ctx) {
       this.level = level;
       this.total = level >= 5 ? 3 : level >= 2 ? 2 : 1;
       this.n = 0;
-      this.ignite(player.x, player.z, 30, 100);
-      return (40 + level * 3) * (1 + (this.total - 1) * 0.75);
+      this.ignite(player.x, player.z, 36, 120);
+      return (45 + level * 3) * (1 + (this.total - 1) * 0.75);
     },
     ignite(fx, fz, dmin, dmax) {
       const cands = town.houses.filter((h) => {
@@ -694,7 +688,7 @@ export function createMissions(ctx) {
           if (this.n >= this.total) return 'done';
           jingle([523, 659]);
           ctx.pop(`Encore un feu ! ${this.n + 1} / ${this.total}`);
-          this.ignite(h.x, h.z, 20, 80);
+          this.ignite(h.x, h.z, 24, 96);
         }
       } else {
         this.hp = Math.min(this.max, this.hp + 3 * dt);
@@ -771,7 +765,7 @@ export function createMissions(ctx) {
     start(level) {
       const cands = town.houses.filter((h) => {
         const d = d2(h.x, h.z, player.x, player.z);
-        return d > 30 && d < 110;
+        return d > 36 && d < 132;
       });
       const h = (this.house = rng.pick(cands.length ? cands : town.houses));
       // le chat au bord du toit, du côté du trottoir
@@ -783,7 +777,7 @@ export function createMissions(ctx) {
       cat.position.copy(catPos);
       cat.rotation.set(0, Math.atan2(s.x - h.x, s.z - h.z), 0);
       // le maître attend sur un autre trottoir
-      this.spot = sidewalk(h.x, h.z, 40, 110);
+      this.spot = sidewalk(h.x, h.z, 48, 132);
       this.owner = addPerson(this.spot.x, 0, this.spot.z, 0);
       syncPeople();
       this.phase = 0;
@@ -794,7 +788,7 @@ export function createMissions(ctx) {
       return d / (player.veh.maxSpeed * 0.5) + 22 - Math.min(level, 10);
     },
     near() {
-      return d2(player.x, player.z, catPos.x, catPos.z) < 10;
+      return d2(player.x, player.z, catPos.x, catPos.z) < 13;
     },
     // échelle : du toit du camion vers le chat, dépliée à ext (0..1)
     ladderTo(x, y, z, ext) {
@@ -850,9 +844,9 @@ export function createMissions(ctx) {
       } else if (this.phase === 2) {
         this.ext = Math.max(0, this.ext - dt * 1.2);
         this.ladderTo(catPos.x, catPos.y + 0.3, catPos.z, this.ext);
-        showPad(this.spot.x, this.spot.z, 3.5);
+        showPad(this.spot.x, this.spot.z, 4.5);
         pulsePad();
-        if (d2(player.x, player.z, this.spot.x, this.spot.z) < 6 && stopped(2.5)) {
+        if (d2(player.x, player.z, this.spot.x, this.spot.z) < 8 && stopped(2.5)) {
           this.phase = 3;
           this.t = 0;
           ctx.detachCargo(cat);
@@ -909,7 +903,7 @@ export function createMissions(ctx) {
     start(level) {
       const cands = town.nodes.filter((n) => {
         const d = d2(n.x, n.z, player.x, player.z);
-        return d > 35 && d < 75;
+        return d > 42 && d < 90;
       });
       this.from = rng.pick(cands.length ? cands : town.nodes);
       this.to = this.pickNext(this.from, null);
@@ -949,7 +943,7 @@ export function createMissions(ctx) {
       // garde sa voie (à droite)
       const dx = this.to.x - this.from.x, dz = this.to.z - this.from.z;
       const dl = Math.hypot(dx, dz) || 1;
-      const lx = nx - (dz / dl) * 2, lz = nz + (dx / dl) * 2;
+      const lx = nx - (dz / dl) * LANE, lz = nz + (dx / dl) * LANE;
       const ta = Math.atan2(dx, dz);
       let da = ta - this.a;
       da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -959,7 +953,7 @@ export function createMissions(ctx) {
       thief.root.position.set(this.x, 0, this.z);
       thief.root.rotation.y = this.a;
       for (const w of thief.wheels) w.obj.rotation.x += (this.speed * dt) / w.r;
-      if (d2(player.x, player.z, this.x, this.z) < 4.2) {
+      if (d2(player.x, player.z, this.x, this.z) < 5) {
         tmp.set(this.x, 1.5, this.z);
         particles.burst({ position: tmp, count: 30, colors: [C.blue, C.red, C.white], speed: [3, 8] });
         return 'done';
@@ -994,13 +988,13 @@ export function createMissions(ctx) {
     car: null, ck: 0, slowRun: 0, carT: 0, kmh: 0, fast: false, judged: false, wait: 0,
     start(level) {
       this.level = level;
-      const s = (this.seg = segment(20, 90, 30));
+      const s = (this.seg = segment(24, 110, 30));
       this.len = d2(s.a.x, s.a.z, s.b.x, s.b.z);
       this.ux = (s.b.x - s.a.x) / this.len;
       this.uz = (s.b.z - s.a.z) / this.len;
       // le radar : au bord de la rue, du côté opposé à la voie des voitures
-      this.zx = (s.a.x + s.b.x) / 2 + this.uz * 4.6;
-      this.zz = (s.a.z + s.b.z) / 2 - this.ux * 4.6;
+      this.zx = (s.a.x + s.b.x) / 2 + this.uz * (RW / 2);
+      this.zz = (s.a.z + s.b.z) / 2 - this.ux * (RW / 2);
       this.need = Math.min(3 + (level >> 1), 7);
       this.got = 0;
       this.phase = 0;
@@ -1046,7 +1040,7 @@ export function createMissions(ctx) {
       } else {
         const v = this.kmh / 3.6;
         this.carT += v * dt;
-        const x = s.a.x + this.ux * this.carT - this.uz * 2, z = s.a.z + this.uz * this.carT + this.ux * 2;
+        const x = s.a.x + this.ux * this.carT - this.uz * LANE, z = s.a.z + this.uz * this.carT + this.ux * LANE;
         this.car.root.position.set(x, 0, z);
         this.car.root.rotation.y = Math.atan2(this.ux, this.uz);
         for (const w of this.car.wheels) w.obj.rotation.x += (v * dt) / w.r;
@@ -1329,7 +1323,7 @@ export function createMissions(ctx) {
         return null;
       }
       for (const o of this.list) {
-        if (o.got || wallDist(o.h) > 5 || !stopped(5)) continue;
+        if (o.got || wallDist(o.h) > 8 || !stopped(5)) continue;
         o.got = true;
         const c = crates[this.n - 1 - this.got]; // celle du dessus
         this.got++;
@@ -1381,17 +1375,18 @@ export function createMissions(ctx) {
     title: 'Dépannage', doneText: 'Voiture réparée !',
     phase: 0, x: 0, z: 0, a: 0, drop: null,
     start(level) {
-      const s = segment(40, 110, 25);
+      const s = segment(48, 132, 25);
       const len = d2(s.a.x, s.a.z, s.b.x, s.b.z);
       const ux = (s.b.x - s.a.x) / len, uz = (s.b.z - s.a.z) / len;
-      this.x = (s.a.x + s.b.x) / 2 - uz * 2.2;
-      this.z = (s.a.z + s.b.z) / 2 + ux * 2.2;
+      this.x = (s.a.x + s.b.x) / 2 - uz * LANE;
+      this.z = (s.a.z + s.b.z) / 2 + ux * LANE;
       this.a = Math.atan2(ux, uz);
       thief.root.visible = true;
       thief.root.position.set(this.x, 0, this.z);
       thief.root.rotation.set(0, this.a, 0);
       const garage = town.buildings.find((b) => b.kind === 'garage');
-      this.drop = garage ? frontOf(garage, 5) : { x: town.depot.x, z: town.depot.z };
+      // devant les portes du garage (façade sud)
+      this.drop = garage ? { x: garage.x, z: garage.z + garage.d / 2 + 5 } : { x: town.depot.x, z: town.depot.z };
       this.phase = 0;
       const d = d2(player.x, player.z, this.x, this.z) + d2(this.x, this.z, this.drop.x, this.drop.z);
       return d / (player.veh.maxSpeed * 0.45) + 20 - Math.min(level, 10);
@@ -1462,14 +1457,14 @@ export function createMissions(ctx) {
       this.k = 0;
       this.walker = null;
       this.newClient(player.x, player.z);
-      return this.n * (200 / (player.veh.maxSpeed * 0.5) + 12) - Math.min(level, 8);
+      return this.n * (240 / (player.veh.maxSpeed * 0.5) + 12) - Math.min(level, 8);
     },
     newClient(fx, fz) {
-      this.pick = sidewalk(fx, fz, 25, 90);
-      this.dest = sidewalk(this.pick.x, this.pick.z, 50, 130);
+      this.pick = sidewalk(fx, fz, 30, 108);
+      this.dest = sidewalk(this.pick.x, this.pick.z, 60, 156);
       this.p = addPerson(this.pick.x, 0, this.pick.z, 0);
       this.phase = 0;
-      showPad(this.pick.x, this.pick.z, 3);
+      showPad(this.pick.x, this.pick.z, 4);
     },
     update(dt) {
       pulsePad();
@@ -1490,7 +1485,7 @@ export function createMissions(ctx) {
         const d = d2(player.x, player.z, p.x, p.z);
         p.a = Math.atan2(player.x - p.x, player.z - p.z);
         p.hop = d < 40 ? Math.abs(Math.sin(ctx.t * 7 + p.ph)) * 0.35 : 0; // fait signe
-        if (d < 6 && stopped(2.5)) {
+        if (d < 8 && stopped(2.5)) {
           this.phase = 1;
           p.hop = 0;
         }
@@ -1502,10 +1497,10 @@ export function createMissions(ctx) {
           sfx.select();
           ctx.pop(this.k === 0 ? 'Bonjour ! Emmène-moi là-bas' : 'Nouveau client à bord !');
           this.phase = 2;
-          showPad(this.dest.x, this.dest.z, 3);
+          showPad(this.dest.x, this.dest.z, 4);
         }
       } else if (this.phase === 2) {
-        if (d2(player.x, player.z, this.dest.x, this.dest.z) < 6 && stopped(2.5)) {
+        if (d2(player.x, player.z, this.dest.x, this.dest.z) < 8 && stopped(2.5)) {
           // il descend et rentre vers la maison la plus proche
           const w = addPerson(player.x - Math.cos(player.a) * 1.8, 0, player.z + Math.sin(player.a) * 1.8, 0);
           if (w) {

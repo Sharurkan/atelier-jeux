@@ -3,7 +3,7 @@
 import { HALF, WORLD } from './town.js';
 
 const PPM = 2; // pixels par mètre du fond
-const VIEW = 48; // rayon visible (m)
+const VIEW = 58; // rayon visible (m)
 
 export function createMinimap({ town, C }) {
   // ----- Fond -----

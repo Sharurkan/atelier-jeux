@@ -83,16 +83,16 @@ const railOut = { x: 0, z: 0, dx: 0, dz: 1 };
 
 // Point de départ de chaque véhicule (devant son bâtiment)
 const HOMES = {
-  pompier: { x: -30, z: -22, a: Math.PI / 2 },
-  police: { x: 50, z: -18, a: -Math.PI / 2 },
-  poubelle: { x: 30, z: 62, a: -Math.PI / 2 },
-  camion: { x: 34, z: 50, a: 0 },
-  tracteur: { x: -66, z: -112, a: Math.PI / 2 },
-  cross: { x: 106, z: -20, a: 0 },
-  f1: { x: -30, z: 62, a: Math.PI / 2 },
-  sportive: { x: -30, z: 62, a: Math.PI / 2 },
-  supercar: { x: -30, z: 62, a: Math.PI / 2 },
-  moto: { x: -30, z: 62, a: Math.PI / 2 },
+  pompier: { x: -38, z: -26, a: Math.PI / 2 },
+  police: { x: 58, z: -21, a: -Math.PI / 2 },
+  poubelle: { x: 36, z: 75, a: -Math.PI / 2 },
+  camion: { x: 42, z: 58, a: 0 },
+  tracteur: { x: -76, z: -135, a: Math.PI / 2 },
+  cross: { x: 129, z: -18, a: 0 },
+  f1: { x: -36, z: 73, a: Math.PI / 2 },
+  sportive: { x: -36, z: 73, a: Math.PI / 2 },
+  supercar: { x: -36, z: 73, a: Math.PI / 2 },
+  moto: { x: -36, z: 73, a: Math.PI / 2 },
 };
 
 const player = {
