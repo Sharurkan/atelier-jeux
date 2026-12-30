@@ -298,6 +298,8 @@ Remplacer par le plan conseillé|Replace with the suggested plan
 Au plan : rang #|To plan: rank #
 Tes éclats achètent ces talents tout seuls, de haut en bas.|Your shards buy these talents by themselves, top to bottom.
 Tu as # éclat(s), tout le plan en demande #|You have # shard(s), the whole plan needs #
+Tu as # éclat(s), la prochaine ligne en demande #|You have # shard(s), the next line needs #
+# à # sur #|# to # of #
 Touche « Au plan » sous un talent pour l’ajouter ici.|Tap “To plan” under a talent to add it here.
 Jusqu’au rang #  ·  # éclat(s)|Up to rank #  ·  # shards
 D’abord : @|First: @

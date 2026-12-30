@@ -62,20 +62,30 @@ export function listeBoutons() {
   if (game.eveil === 'plan') {
     const ok = (f) => () => { f(); son('clic'); sauver(); };
     b('planon', 366, 26, 150, 50, ok(A.plan.active), { genre: 'plein', texte: S.plan.on ? 'Actif' : 'Arrêté', coul: S.plan.on ? '#2f8f5b' : '#4a4668', taille: 21 });
-    S.plan.l.forEach((e, i) => {
-      const y = 158 + i * 68;
+    const { VUES } = A.plan;
+    const pages = Math.max(1, Math.ceil(S.plan.l.length / VUES));
+    game.pagePlan = Math.min(game.pagePlan ?? 0, pages - 1); // la liste raccourcit toute seule
+    const de = game.pagePlan * VUES;
+    S.plan.l.slice(de, de + VUES).forEach((e, k) => {
+      const i = de + k;
+      const y = 158 + k * 68;
       if (i) b(`monte${i}`, 330, y + 7, 54, 46, ok(() => A.plan.monte(i)), { genre: 'lot', texte: '↑' });
       b(`moinsp${i}`, 392, y + 7, 54, 46, ok(() => A.plan.regle(i, -1)), { genre: 'lot', texte: '−' });
       if (e.r < TALENTS[e.id].max) b(`plusp${i}`, 454, y + 7, 54, 46, ok(() => A.plan.regle(i, 1)), { genre: 'lot', texte: '+' });
     });
-    b('conseille', 24, 790, 492, 56, ok(A.plan.conseille), { genre: 'plein', texte: S.plan.l.length ? 'Remplacer par le plan conseillé' : 'Plan conseillé', taille: 21 });
-    b('fermer', 24, 868, 420, 60, () => { ouvreEveil('arbre'); son('clic'); }, { genre: 'fin', texte: 'Retour' });
+    b('conseille', 24, 790, 492, 56, ok(() => { game.pagePlan = 0; A.plan.conseille(); }), { genre: 'plein', texte: S.plan.l.length ? 'Remplacer par le plan conseillé' : 'Plan conseillé', taille: 21 });
+    if (pages > 1) {
+      const va = (d) => () => { game.pagePlan = (game.pagePlan + d + pages) % pages; son('clic'); };
+      b('planavant', 24, 868, 76, 60, va(-1), { genre: 'contour', texte: '‹', taille: 32 });
+      b('planapres', 368, 868, 76, 60, va(1), { genre: 'contour', texte: '›', taille: 32 });
+    }
+    b('fermer', pages > 1 ? 112 : 24, 868, pages > 1 ? 244 : 420, 60, () => { ouvreEveil('arbre'); son('clic'); }, { genre: 'fin', texte: 'Retour' });
     b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     return;
   }
   if (game.eveil) {
     if (S.eveils) b('renait', 160, 24, 106, 46, () => { ouvreEveil('renait'); son('clic'); }, { genre: 'contour', texte: 'Faveur', taille: 20, point: !!S.renait });
-    b('plan', 276, 24, 112, 46, () => { ouvreEveil('plan'); son('clic'); }, { genre: 'contour', texte: 'Mon plan', taille: 20, vert: S.plan.on });
+    b('plan', 276, 24, 112, 46, () => { game.pagePlan = 0; ouvreEveil('plan'); son('clic'); }, { genre: 'contour', texte: 'Mon plan', taille: 20, vert: S.plan.on });
     if (A.plan.prevu(game.talent) < TALENTS[game.talent].max) b('auplan', 350, 786, 152, 48, () => { const av = JSON.stringify(S.plan.l); A.plan.ajoute(game.talent); if (av !== JSON.stringify(S.plan.l)) { son('valide'); sauver(); } }, { genre: 'lot', texte: `Au plan : rang ${A.plan.prevu(game.talent) + 1}` });
     VOIES.forEach((v, j) => b(`voie${j}`, 20 + j * 101, 104, 96, 46, () => { game.voie = j; game.talent = v.talents[0].id; son('clic'); }, { genre: 'voie', v, j }));
     for (const t of VOIES[game.voie].talents) { const [x, y, w] = placeTalent(t); b(t.id, x, y, w, 84, () => { game.talent = t.id; son('clic'); }, { genre: 'talent', t }); }

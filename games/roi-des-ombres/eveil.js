@@ -69,18 +69,23 @@ export function ecranPlan() {
   txt('Mon plan', 26, 50, 36, PAL.fg, 'left', 900);
   txt('Tes éclats achètent ces talents tout seuls, de haut en bas.', 26, 96, 17, DOUX, 'left', 600);
   const l = S.plan.l;
-  const total = l.reduce((a, e, i) => a + A.plan.prix(e, i), 0);
-  txt(l.length ? `Tu as ${S.eclats} éclat${S.eclats > 1 ? 's' : ''}, tout le plan en demande ${total}` : 'Touche « Au plan » sous un talent pour l’ajouter ici.', 26, 124, 17, '#8ff0ff', 'left', 700);
-  l.forEach((e, i) => {
+  const { VUES } = A.plan;
+  const long = l.length > VUES;
+  const de = Math.min(game.pagePlan ?? 0, Math.max(0, Math.ceil(l.length / VUES) - 1)) * VUES;
+  const prix = long ? A.plan.prix(l[0], 0) : l.reduce((a, e, i) => a + A.plan.prix(e, i), 0);
+  if (long) txt(`${de + 1} à ${Math.min(de + VUES, l.length)} sur ${l.length}`, 346, 52, 17, DOUX, 'right', 700);
+  txt(l.length ? `Tu as ${S.eclats} éclat${S.eclats > 1 ? 's' : ''}, ${long ? 'la prochaine ligne' : 'tout le plan'} en demande ${prix}` : 'Touche « Au plan » sous un talent pour l’ajouter ici.', 26, 124, 17, '#8ff0ff', 'left', 700);
+  l.slice(de, de + VUES).forEach((e, k) => {
+    const i = de + k;
     const t = TALENTS[e.id];
-    const y = 158 + i * 68;
+    const y = 158 + k * 68;
     cadre(24, y, 492, 60, CARTE, i || !S.plan.on ? `${t.coul}80` : t.coul, 10, i || !S.plan.on ? 1.6 : 2.8);
     txt(String(i + 1), 48, y + 31, 22, t.coul, 'center', 900);
     txt(t.nom, 72, y + 21, 20, '#ffffff', 'left', 900, 250);
     const attend = !i && A.plan.prochain() !== e.id;
     txt(attend ? `D’abord : ${TALENTS[A.plan.prochain()].nom}` : `Jusqu’au rang ${e.r}  ·  ${A.plan.prix(e, i)} éclat${A.plan.prix(e, i) > 1 ? 's' : ''}`, 72, y + 44, 15, DOUX, 'left', 700, 250);
   });
-  if (l.length && l.length < A.plan.MAX && !S.plan.on) txt('Le plan est arrêté : touche « Arrêté » pour le lancer.', W / 2, 158 + l.length * 68 + 26, 17, PAL.secondary, 'center', 700);
+  if (l.length && l.length < VUES && !S.plan.on) txt('Le plan est arrêté : touche « Arrêté » pour le lancer.', W / 2, 158 + l.length * 68 + 26, 17, PAL.secondary, 'center', 700);
   boutonsDessus();
 }
 /** Case d'un talent : [x, y, largeur]. Celui sans limite est plus large, tout en bas. */
