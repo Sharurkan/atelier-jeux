@@ -24,7 +24,7 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 | Camion poubelle | lourd | tournée des poubelles ; grand nettoyage |
 | Camion de pompiers | moyen | feu ; chat sur le toit |
 | Voiture de police | rapide | poursuite ; contrôle radar |
-| Train | sur rails : avancer / freiner | gares avec passagers |
+| Train | sur rails : une pédale, freine dès qu'on lâche | gares avec passagers |
 
 Noms génériques, sans marques ni logos.
 
@@ -53,8 +53,10 @@ Personnages (quai, taxi, maître du chat) : pool de 48 figurines jouet en Instan
 Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, textes qui pop, toast de fin propre à la mission.
 
 ## Contrôles
-- Clavier : ↑ accélérer, ↓ freiner / reculer, ← → tourner, Espace = action du véhicule (eau, sirène, klaxon), X = garage (changer de véhicule).
-- Tactile : ◀ ▶ à gauche ; ▼ ▲ et A à droite ; bouton Garage en haut.
+- Principe : une seule pédale. On appuie, ça avance ; on lâche, ça freine très fort (arrêt en moins d'une seconde, train compris). Pas d'inertie : les joueurs sont petits.
+- Clavier : ↑ accélérer, ← → tourner, ↓ reculer (en plus, pour les grands), Espace = action du véhicule (eau, sirène, klaxon), X = garage (changer de véhicule).
+- Tactile : grosses flèches ◀ ▶ à gauche ; une pédale à droite, A au-dessus ; bouton Garage en haut.
+- Sans marche arrière tactile : coincé contre un mur avec la pédale enfoncée, le véhicule recule et se retourne tout seul. Gare dépassée de moins de 60 m : pédale lâchée, le train revient tout seul au quai.
 
 ## Règles
 - Score : étoiles (1 à 3 par mission selon le temps restant), total gardé en mémoire, et record par véhicule (niveau atteint).

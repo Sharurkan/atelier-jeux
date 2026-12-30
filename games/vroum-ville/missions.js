@@ -523,7 +523,7 @@ export function createMissions(ctx) {
     },
     label() {
       if (this.lifting) return 'Le bras vide la poubelle...';
-      if (this.near) return 'Arrête-toi à côté (↓) pour la ramasser';
+      if (this.near) return 'Lâche la pédale à côté pour la ramasser';
       return `Ramasse les poubelles ${this.got} / ${this.list.length}`;
     },
     info() {
@@ -1845,8 +1845,10 @@ export function createMissions(ctx) {
         return `${this.alightLeft > 0 ? 'Ils descendent...' : 'Ils montent...'}${pax}`;
       }
       const nb = this.route.length > 1 ? ` (${this.k + 1}/${this.route.length})` : '';
-      if (Math.abs(g) < 6) return `${Math.abs(player.speed) < 1.2 ? 'On s\'arrête...' : 'Freine ! (↓)'}${pax}`;
-      if (g < 0) return `Trop loin ! Recule (↓) ${Math.round(-g)} m${pax}`;
+      if (Math.abs(g) < 6) return `${Math.abs(player.speed) < 1.2 ? 'On s\'arrête...' : 'Lâche la pédale !'}${pax}`;
+      // en deçà de 60 m (trainBackMax dans main.js), le train revient tout seul
+      if (g < 0 && g > -60) return `Trop loin ! Lâche la pédale, on recule${pax}`;
+      if (g < 0) return `${this.st.name} : refais le tour, ${Math.round(town.rail.length + g)} m${pax}`;
       return `${this.st.name}${nb} : ${Math.round(g)} m${pax}`;
     },
     info() {
