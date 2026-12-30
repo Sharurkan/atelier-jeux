@@ -6,9 +6,10 @@
 // Aucune mesure ici : largeurs de rues et tracés viennent de town.js, on peut les changer librement.
 import { THREE } from '@kit/three.js';
 import { COUCHE as K, TAILLE, BRUIT } from './matieres.js';
+import { AUTO, AUTO_GLSL } from './autoroute.js';
 
 // Pinceau : mêmes commandes qu'un canvas 2D, envoyées au masque et à la teinte. ppm : pixels par mètre du masque.
-export function creerPinceau({ C, WORLD, low }) {
+export function creerPinceau({ C, WORLD, low, terres = [] }) {
   const TEX = low ? 2048 : 4096, TT = low ? 1024 : 2048, HALF = WORLD / 2, ppm = TEX / WORLD;
   const toile = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
   const cM = toile(TEX), cT = toile(TT), m = cM.getContext('2d'), t = cT.getContext('2d');
@@ -18,6 +19,7 @@ export function creerPinceau({ C, WORLD, low }) {
   for (const k of ['road', 'black']) genre.set(cle(C[k]), '#ff0000');
   for (const k of ['sidewalk', 'stone']) genre.set(cle(C[k]), '#00ff00');
   for (const k of ['path', 'sand', 'gravel', 'soil', 'soilDark', 'dirt', 'dirtDark']) genre.set(cle(C[k]), '#0000ff');
+  for (const c of [C.water, ...terres]) genre.set(cle(c), '#0000ff'); // pas d'herbe sous l'eau ni sous les cultures
   genre.set(cle(C.grass2), '#00001a'); // gazon tondu : de l'herbe, sans touffes hautes
   const peints = new Set([C.line, C.white].map(cle)), traits = new Set([C.line, C.white, C.yellow].map(cle));
   const herbes = new Set([C.grass2, C.grassLight].map(cle));
@@ -62,7 +64,7 @@ export function creerPinceau({ C, WORLD, low }) {
       e[k] = v;
       if (k === 'fillStyle' || k === 'strokeStyle') {
         m[k] = genre.get(cle(v)) ?? '#000000';
-        t[k] = cle(v) === cle(C.road) || cle(v) === cle(C.black) ? C.sidewalk : v; // pas de liseré sombre au bord des trottoirs
+        t[k] = cle(v) === cle(C.road) || cle(v) === cle(C.black) ? C.sidewalk : cle(v) === cle(C.water) ? '#4f6358' : v; // pas de liseré sombre au bord des trottoirs
       } else { m[k] = v; t[k] = v; }
       return true;
     },
@@ -79,7 +81,7 @@ const carte = (c, srgb, aniso = 4) => {
 };
 
 /** buildings, trees : pour les ombres douces au sol. mat : de chargerMatieres(). */
-export function creerSol(scene, { pinceau, WORLD, buildings, trees, mat, low, aniso = 4 }) {
+export function creerSol(scene, { pinceau, traces, WORLD, buildings, trees, mat, low, aniso = 4 }) {
   const HALF = WORLD / 2, { cM, cT, m, ppm, lignes, TEX } = pinceau;
   // pas d'herbe haute sous les bâtiments
   m.globalAlpha = 1;
@@ -101,7 +103,7 @@ export function creerSol(scene, { pinceau, WORLD, buildings, trees, mat, low, an
 
   const uniforms = {
     uMasque: { value: carte(cM, false, aniso) }, uTeinte: { value: carte(cT, true, 2) }, uOmbre: { value: carte(cO, false, 1) },
-    uCoul: { value: mat.coul }, uRel: { value: mat.rel }, uTemps: { value: 0 },
+    uCoul: { value: mat.coul }, uRel: { value: mat.rel }, uTemps: { value: 0 }, uDemi: { value: HALF },
   };
   const sol = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   sol.onBeforeCompile = (s) => {
@@ -110,10 +112,10 @@ export function creerSol(scene, { pinceau, WORLD, buildings, trees, mat, low, an
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSol = ( modelMatrix * vec4( position, 1.0 ) ).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
 precision highp sampler2DArray;
-uniform sampler2D uMasque; uniform sampler2D uTeinte; uniform sampler2D uOmbre; uniform sampler2DArray uCoul;
+uniform sampler2D uMasque; uniform sampler2D uTeinte; uniform sampler2D uOmbre; uniform sampler2DArray uCoul; uniform float uDemi;
 ${low ? '' : 'uniform sampler2DArray uRel;'}
 varying vec2 vSol;
-${BRUIT}
+${BRUIT}${AUTO_GLSL}
 vec3 relSol; float rugSol;
 vec2 pdx, pdy; // dérivées calculées une fois : chaque matière n'est lue que là où elle se voit
 vec3 detail( vec2 p, float couche, float t ) { return textureGrad( uCoul, vec3( p / t, couche ), pdx / t, pdy / t ).rgb; }
@@ -123,6 +125,10 @@ vec3 bosse( vec2 p, float couche, float t ) { ${low ? 'return vec3( 0.5, 0.5, 0.
     vec2 p = vSol, q = p / ${WORLD.toFixed(1)} + 0.5;
     pdx = dFdx( p ); pdy = dFdy( p );
     vec3 M = texture2D( uMasque, q ).rgb, T = texture2D( uTeinte, q ).rgb;
+    // l'autoroute (et son accotement de gravier) sort de la carte : elle est calculée, pas dessinée
+    vec2 au = clamp( 0.5 + ( vec2( ${(AUTO.w / 2).toFixed(1)}, ${(AUTO.w / 2 + 1.9).toFixed(1)} ) - ecartAuto( p ) ) * ${ppm.toFixed(2)}, 0.0, 1.0 );
+    M.r = max( M.r, au.x ); M.b = max( M.b, au.y );
+    if ( M.r < 0.5 && au.y > 0.0 ) T = mix( T, vec3( 0.33, 0.31, 0.27 ), au.y );
     float grain = bosses( p * 2.7 ), large = bosses( p * 0.09 ) * 0.6 + bosses( p * 0.31 + 9.0 ) * 0.4;
     // bord net : le masque ne sert plus que de distance au bord
     float e = clamp( length( fwidth( q ) ) * ${TEX.toFixed(1)}, 0.05, 1.0 ) * 0.5;
@@ -130,6 +136,15 @@ vec3 bosse( vec2 p, float couche, float t ) { ${low ? 'return vec3( 0.5, 0.5, 0.
     float b = smoothstep( 0.3, 0.62, M.b + ( grain - 0.5 ) * 0.42 * step( 0.02, M.b ) ) * ( 1.0 - r ) * ( 1.0 - v );
     float loin = smoothstep( 25.0, 90.0, length( vViewPosition ) );
 
+    // hors du monde : mosaïque de champs jusqu'à l'horizon, séparés par des haies
+    float hors = smoothstep( 0.0, 10.0, max( abs( p.x ), abs( p.y ) ) - uDemi ) * ( 1.0 - r );
+    if ( hors > 0.0 ) {
+      vec2 gc = p / vec2( 128.0, 92.0 ); gc.y += 0.37 * floor( gc.x ); vec2 ic = floor( gc ), fc = abs( fract( gc ) - 0.5 );
+      float k = alea2( ic + 3.0 ), haie = min( ( 0.5 - fc.x ) * 128.0, ( 0.5 - fc.y ) * 92.0 );
+      vec3 T2 = k < 0.4 ? T * ( 0.8 + k ) : k < 0.58 ? vec3( 0.95, 0.74, 0.32 ) : k < 0.72 ? vec3( 0.34, 0.22, 0.14 ) : k < 0.84 ? vec3( 1.05, 0.95, 0.10 ) : vec3( 0.13, 0.36, 0.07 );
+      T2 *= 0.92 + 0.12 * sin( dot( p, k > 0.6 ? vec2( 2.2, 0.0 ) : vec2( 0.0, 2.2 ) ) ) * ( 1.0 - loin );
+      T = mix( T, mix( vec3( 0.05, 0.14, 0.03 ), T2, smoothstep( 0.8, 2.2, haie ) ), hors );
+    }
     vec3 c = vec3( 0.0 );
     // herbe : deux échelles mélangées pour casser la répétition
     if ( r < 0.99 && v < 0.99 && b < 0.99 ) {
@@ -157,8 +172,8 @@ vec3 bosse( vec2 p, float couche, float t ) { ${low ? 'return vec3( 0.5, 0.5, 0.
     bitume *= 0.82 + 0.36 * large;
     vec2 k = floor( p / 7.3 ), f = fract( p / 7.3 );
     float rustine = step( 0.9, alea2( k ) ) * step( 0.18, f.x ) * step( f.x, 0.34 + 0.4 * alea2( k + 3.0 ) ) * step( 0.25, f.y ) * step( f.y, 0.4 + 0.4 * alea2( k + 7.0 ) );
-    bitume *= 1.0 - 0.28 * rustine;
-    float vieux = smoothstep( 0.6, 0.78, bosses( p * 0.13 + 31.0 ) ) * ( 1.0 - loin );
+    bitume *= 1.0 - 0.28 * rustine * ( 1.0 - au.x ); // l'autoroute est neuve : ni rustines ni fissures
+    float vieux = smoothstep( 0.6, 0.78, bosses( p * 0.13 + 31.0 ) ) * ( 1.0 - loin ) * ( 1.0 - au.x );
     if ( vieux > 0.0 ) bitume *= 1.0 - 0.38 * smoothstep( 0.008, 0.002, abs( bosses( p * 0.42 + bosses( p * 1.9 ) * 0.34 ) - 0.5 ) ) * vieux;
     // caniveau
     float bord = smoothstep( 0.98, 0.55, M.r ) * smoothstep( 0.0, 0.35, M.g );
@@ -173,7 +188,7 @@ vec3 bosse( vec2 p, float couche, float t ) { ${low ? 'return vec3( 0.5, 0.5, 0.
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rugSol;')
       .replace('#include <normal_fragment_maps>', low ? '' : 'normal = normalize( ( viewMatrix * vec4( normalize( vec3( ( relSol.x * 2.0 - 1.0 ), 1.0, ( relSol.y * 2.0 - 1.0 ) ) ), 0.0 ) ).xyz );');
   };
-  const plan = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), sol);
+  const plan = new THREE.Mesh(new THREE.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2), sol);
   plan.receiveShadow = true;
   scene.add(plan);
 
@@ -238,20 +253,24 @@ vec3 bosse( vec2 p, float couche, float t ) { ${low ? 'return vec3( 0.5, 0.5, 0.
   }
   const mh = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uBrins: { value: carte(brins, true, 1) }, uMasque: uniforms.uMasque, uTeinte: uniforms.uTeinte, uOmbre: uniforms.uOmbre, uTemps: uniforms.uTemps },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uBrins: { value: carte(brins, true, 1) }, uMasque: uniforms.uMasque, uTeinte: uniforms.uTeinte, uOmbre: uniforms.uOmbre, uTemps: uniforms.uTemps, uFoule: { value: traces.texture } },
     vertexShader: /* glsl */`
-attribute vec4 aD; uniform sampler2D uMasque; uniform sampler2D uTeinte; uniform sampler2D uOmbre; uniform float uTemps;
-varying vec2 vU; varying vec3 vC;
+attribute vec4 aD; uniform sampler2D uMasque; uniform sampler2D uTeinte; uniform sampler2D uOmbre; uniform sampler2D uFoule; uniform float uTemps;
+varying vec2 vU; varying vec3 vC; varying vec4 vFl;
 #include <common>
 #include <fog_pars_vertex>
-${BRUIT}
+${BRUIT}${AUTO_GLSL}
 void main() {
   float S = ${(R * 2).toFixed(1)};
   vec2 c = cameraPosition.xz, p = c + mod( aD.xy * S - c, S ) - S * 0.5;
   vec2 q = p / ${WORLD.toFixed(1)} + 0.5;
   vec3 M = textureLod( uMasque, q, 1.0 ).rgb;
-  float d = length( p - c ), taille = step( M.r + M.g + M.b, 0.02 ) * smoothstep( ${R.toFixed(1)}, ${(R * 0.6).toFixed(1)}, d ) * step( 0.25, bosses( p * 0.35 ) + aD.w * 0.4 );
-  float a = aD.z * 6.283, h = ( 0.16 + 0.24 * aD.w ) * taille, l = ( 0.4 + 0.35 * aD.z ) * taille;
+  float d = length( p - c ), taille = step( M.r + M.g + M.b, 0.02 ) * step( ${(AUTO.w / 2 + 2.2).toFixed(1)}, ecartAuto( p ) ) * smoothstep( ${R.toFixed(1)}, ${(R * 0.6).toFixed(1)}, d ) * step( 0.25, bosses( p * 0.35 ) + aD.w * 0.4 );
+  taille *= step( max( abs( p.x ), abs( p.y ) ), ${HALF.toFixed(1)} );
+  // fleurs des champs, par taches
+  float pre = smoothstep( 0.52, 0.66, bosses( p * 0.045 + 70.0 ) ), fl = step( 0.86, fract( aD.w * 17.3 + aD.z * 7.1 ) ) * pre, qc = fract( aD.x * 31.0 );
+  vFl = vec4( qc < 0.4 ? vec3( 0.62, 0.05, 0.03 ) : qc < 0.75 ? vec3( 0.8, 0.8, 0.74 ) : vec3( 0.75, 0.55, 0.04 ), fl );
+  float a = aD.z * 6.283, h = ( 0.16 + 0.24 * aD.w + 0.12 * fl ) * taille * ( 1.0 - 0.8 * textureLod( uFoule, q, 0.0 ).r ), l = ( 0.4 + 0.35 * aD.z ) * taille;
   vec3 w = vec3( position.x * cos( a ) - position.z * sin( a ), position.y, position.x * sin( a ) + position.z * cos( a ) );
   w = vec3( p.x, 0.0, p.y ) + w * vec3( l, h, l );
   w.x += position.y * 0.05 * taille * sin( uTemps * 1.7 + p.x * 0.4 + p.y * 0.3 );
@@ -264,13 +283,15 @@ void main() {
   #include <fog_vertex>
 }`,
     fragmentShader: /* glsl */`
-uniform sampler2D uBrins; varying vec2 vU; varying vec3 vC;
+uniform sampler2D uBrins; varying vec2 vU; varying vec3 vC; varying vec4 vFl;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
   vec4 t = texture2D( uBrins, vU );
   if ( t.a < 0.45 ) discard;
-  gl_FragColor = vec4( t.rgb * vC * 1.9, 1.0 );
+  vec3 cb = t.rgb * vC * 1.9;
+  if ( vFl.a > 0.5 ) { vec2 pt = fract( vU * vec2( 5.0, 3.4 ) + vec2( 0.0, 0.2 ) ) - 0.5; if ( vU.y < 0.52 && dot( pt, pt ) < 0.13 ) cb = vFl.rgb * ( 0.7 + 0.5 * t.g ); }
+  gl_FragColor = vec4( cb, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

@@ -42,22 +42,23 @@ export function createSpeedo({ C }) {
       ctx.arc(R, R, R - 14 * u, A0, A0 + SPAN * k);
       ctx.stroke();
     }
-    // graduations tous les 20 km/h
+    // graduations : tous les 20 km/h, ou 50 pour les voitures rapides
+    const pas = max > 200 ? 50 : 20;
     ctx.lineCap = 'butt';
     ctx.strokeStyle = C.white;
     ctx.fillStyle = C.white;
     ctx.font = `bold ${9 * u}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let v = 0; v <= max; v += 20) {
+    for (let v = 0; v <= max; v += pas) {
       const a = A0 + SPAN * (v / max), c = Math.cos(a), s = Math.sin(a);
-      const major = v % 40 === 0;
+      const major = v % (pas * 2) === 0;
       ctx.lineWidth = (major ? 2.5 : 1.5) * u;
       ctx.beginPath();
       ctx.moveTo(R + c * (R - 24 * u), R + s * (R - 24 * u));
       ctx.lineTo(R + c * (R - (major ? 31 : 28) * u), R + s * (R - (major ? 31 : 28) * u));
       ctx.stroke();
-      if (max <= 200 ? major : v % 80 === 0) ctx.fillText(v, R + c * (R - 39 * u), R + s * (R - 39 * u));
+      if (major) ctx.fillText(v, R + c * (R - 39 * u), R + s * (R - 39 * u));
     }
     // aiguille
     const a = A0 + SPAN * k;
@@ -91,7 +92,7 @@ export function createSpeedo({ C }) {
     if (!visible) return;
     if (!size || el.clientWidth !== size) fit();
     const kmh = Math.round(Math.abs(speed) * 3.6);
-    const max = Math.max(60, Math.ceil((maxSpeed * 3.6 * 1.1) / 40) * 40);
+    const max = maxSpeed > 50 ? Math.ceil((maxSpeed * 3.6 * 1.03) / 50) * 50 : Math.max(60, Math.ceil((maxSpeed * 3.6 * 1.1) / 40) * 40);
     if (kmh === lastKmh && max === lastMax) return;
     lastKmh = kmh;
     lastMax = max;

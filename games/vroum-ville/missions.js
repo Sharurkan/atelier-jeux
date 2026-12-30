@@ -6,25 +6,35 @@
 import { THREE } from '@kit/three.js';
 import { isTouch } from '@kit/index.js';
 import { matiereFlamme } from './mobilier.js';
+import { botteFoin } from './campagne.js';
 import { RW } from './town.js';
+import { creerMetiers } from './metiers.js';
 
 const KEY = isTouch ? 'A' : 'Espace'; // bouton d'action dans les textes
 const LANE = RW * 0.23; // milieu de la voie de droite (distance à l'axe de la rue)
 const RING_Y = 5; // hauteur du centre des anneaux
 
-// Types de mission par véhicule. Le premier est joué au niveau 1, le deuxième au niveau 2, puis tirage au hasard.
+// Types de mission par véhicule. Le premier est joué au niveau 1, le suivant au niveau 2..., puis tirage au hasard.
 export const TYPES = {
-  pompier: ['feu', 'chat'],
-  police: ['poursuite', 'radar'],
+  pompier: ['feu', 'chat', 'sauvetage', 'herbes'],
+  police: ['poursuite', 'radar', 'perdu'],
   poubelle: ['poubelles', 'nettoyage'],
-  tracteur: ['moisson', 'foin'],
-  f1: ['course', 'rival'],
-  sportive: ['course', 'taxi', 'rival'],
-  supercar: ['course', 'rival', 'taxi'],
-  moto: ['course', 'taxi', 'rival'],
+  tracteur: ['labour', 'semis', 'moisson', 'foin', 'vaches'], // toujours dans cet ordre : l'année à la ferme
+  f1: ['course', 'vitesse', 'rival'],
+  sportive: ['course', 'vitesse', 'taxi', 'rival'],
+  supercar: ['course', 'vitesse', 'rival', 'taxi'],
+  moto: ['course', 'vitesse', 'taxi', 'rival'],
   cross: ['sauts', 'rival'],
-  camion: ['livraison', 'depannage'],
-  train: ['gare'],
+  camion: ['livraison', 'depannage', 'demenagement'],
+  train: ['gare', 'troupeau'],
+};
+const RAPIDE = ['vitesse', 'course', 'rival', 'taxi']; // véhicule absent de la table : une voiture rapide
+const EN_ORDRE = new Set(['tracteur']);
+// Pictogrammes : les petits ne lisent pas encore
+export const PICTOS = {
+  feu: '🔥', chat: '🐱', sauvetage: '🆘', herbes: '🔥', poursuite: '🚨', radar: '📸', perdu: '🧒', poubelles: '🗑️', nettoyage: '🧹',
+  labour: '🚜', semis: '🌱', moisson: '🌾', foin: '🟡', vaches: '🐄', course: '⭕', vitesse: '🚀', rival: '🏁', taxi: '🚕', sauts: '⭐',
+  livraison: '📦', depannage: '🔧', demenagement: '🛋️', gare: '🚉', troupeau: '🐄',
 };
 // Adversaire de la course contre un rival (modèle utilisé)
 const RIVAL_OF = { f1: 'f1', sportive: 'supercar', supercar: 'sportive', moto: 'moto', cross: 'cross' };
@@ -106,6 +116,23 @@ export function createMissions(ctx) {
     const cx = clampN(player.x, h.x - h.w / 2, h.x + h.w / 2);
     const cz = clampN(player.z, h.z - h.d / 2, h.z + h.d / 2);
     return d2(player.x, player.z, cx, cz);
+  }
+  const wallDist2 = (p, h) => d2(p.x, p.z, clampN(p.x, h.x - h.w / 2, h.x + h.w / 2), clampN(p.z, h.z - h.d / 2, h.z + h.d / 2));
+  // le trottoir juste devant un bâtiment ; along : la rue suit x ou z
+  function devant(h) {
+    let best = town.binSpots[0], bd = Infinity;
+    for (const s of town.binSpots) {
+      const d = wallDist2(s, h);
+      if (d < bd && d > 0.5 && !town.blocked(s.x, s.z, 0.8)) {
+        bd = d;
+        best = s;
+      }
+    }
+    const alongZ = Math.abs(best.x - h.x) / h.w > Math.abs(best.z - h.z) / h.d;
+    // sens du trottoir où les gens peuvent attendre sans être sur la chaussée
+    const libre = (k) => [6, 9].every((d) => town.surfaceAt(best.x + (alongZ ? 0 : k * d), best.z + (alongZ ? k * d : 0)) !== 'road');
+    const k = libre(1) || !libre(-1) ? 1 : -1;
+    return { x: best.x, z: best.z, ux: alongZ ? 0 : k, uz: alongZ ? k : 0 };
   }
   // distance d'un point au flanc du véhicule (0 = collé)
   function sideGap(x, z) {
@@ -259,6 +286,9 @@ export function createMissions(ctx) {
     label() {
       return `Passe les anneaux ${this.i} / ${this.pts.length}`;
     },
+    progress() {
+      return [this.i, this.pts.length];
+    },
     info() {
       return { i: this.i, n: this.pts.length };
     },
@@ -307,7 +337,7 @@ export function createMissions(ctx) {
       this.x = this.poly[0].x;
       this.z = this.poly[0].z;
       this.a = player.a;
-      this.vmax = player.veh.maxSpeed * Math.min(0.84, 0.6 + level * 0.03);
+      this.vmax = player.veh.maxSpeed * Math.min(0.8, 0.42 + level * 0.03);
       this.count = 3;
       this.ahead = false;
       this.place();
@@ -341,7 +371,7 @@ export function createMissions(ctx) {
       } else {
         const rr = this.rivalRings();
         // élastique : le rival ralentit un peu s'il est très devant, accélère s'il est derrière
-        const k = clampN(1 + 0.07 * (this.i - rr), 0.8, 1.2);
+        const k = clampN(1 + 0.1 * (this.i - rr), 0.65, 1.15);
         // segment courant et virage à venir
         let j = 0;
         while (j < this.cum.length - 2 && this.cum[j + 1] <= this.d) j++;
@@ -389,6 +419,9 @@ export function createMissions(ctx) {
     label() {
       if (this.count > 0) return `Prêts ? ${Math.ceil(this.count)}...`;
       return `Toi ${this.i} / ${this.pts.length} · Rival ${this.rivalRings()} / ${this.pts.length}`;
+    },
+    progress() {
+      return [this.i, this.pts.length];
     },
     info() {
       return { i: this.i, n: this.pts.length, rival: this.rivalRings(), d: +this.d.toFixed(1), total: +this.total.toFixed(1) };
@@ -521,6 +554,9 @@ export function createMissions(ctx) {
       if (this.near) return 'Lâche la pédale à côté pour la ramasser';
       return `Ramasse les poubelles ${this.got} / ${this.list.length}`;
     },
+    progress() {
+      return [this.got, this.list.length];
+    },
     info() {
       return { got: this.got, n: this.list.length };
     },
@@ -613,6 +649,9 @@ export function createMissions(ctx) {
     label() {
       return `Roule sur les papiers ${this.got} / ${this.n}`;
     },
+    progress() {
+      return [this.got, this.n];
+    },
     info() {
       return { got: this.got, n: this.n };
     },
@@ -634,19 +673,40 @@ export function createMissions(ctx) {
   const fireLight = new THREE.PointLight(C.orange, 0, 30, 1.5);
   scene.add(fireLight);
   const feu = {
-    title: 'Au feu !', doneText: 'Feu éteint !',
-    house: null, hp: 0, max: 1, spray: false, n: 0, total: 1, level: 0,
+    title: 'Au feu !', doneText: 'Feu éteint !', crowd: [], spot: null,
+    maxH: Infinity, house: null, hp: 0, max: 1, spray: false, n: 0, total: 1, level: 0,
     start(level) {
       this.level = level;
       this.total = level >= 5 ? 3 : level >= 2 ? 2 : 1;
       this.n = 0;
       this.ignite(player.x, player.z, 36, 120);
+      this.gather();
       return (45 + level * 3) * (1 + (this.total - 1) * 0.75);
+    },
+    // le rond où s'arrêter et les habitants sortis de la maison
+    gather() {
+      const h = this.house;
+      for (const p of this.crowd) p.on = false;
+      this.crowd.length = 0;
+      this.spot = devant(h);
+      if (wallDist2(this.spot, h) > 13) this.spot = null; // trop loin du mur : pas de rond
+      else showPad(this.spot.x, this.spot.z, 4);
+      const s = this.spot ?? { x: h.x, z: h.z + h.d / 2 + 4, ux: 1, uz: 0 };
+      for (let k = 0; k < 3; k++) {
+        const p = addPerson(s.x + s.ux * (6 + k * 1.3), 0, s.z + s.uz * (6 + k * 1.3));
+        if (p) this.crowd.push(p);
+      }
+    },
+    clearPad() {
+      pad.visible = false;
+      this.spot = null;
+      for (const p of this.crowd) p.on = false;
+      this.crowd.length = 0;
     },
     ignite(fx, fz, dmin, dmax) {
       const cands = town.houses.filter((h) => {
         const d = d2(h.x, h.z, fx, fz);
-        return d > dmin && d < dmax && h !== this.house;
+        return d > dmin && d < dmax && h !== this.house && h.h < this.maxH;
       });
       this.house = rng.pick(cands.length ? cands : town.houses);
       this.max = this.hp = 100 + this.level * 30;
@@ -668,8 +728,16 @@ export function createMissions(ctx) {
         const s = (0.6 + k * 1.4) * (1 + Math.sin(ctx.t * 9 + f.userData.ph) * 0.15);
         f.scale.set(s, s * (1 + Math.sin(ctx.t * 13 + f.userData.ph) * 0.2), s);
         f.position.set(h.x + f.userData.ox, h.h * (i % 3 === 0 ? 1.35 : 0.75), h.z + f.userData.oz);
-        f.visible = k > 0.02;
+        f.visible = k > i / flames.length; // les flammes s'éteignent une par une
       });
+      if (this.crowd.length) {
+        pulsePad();
+        for (const p of this.crowd) {
+          p.a = Math.atan2(player.x - p.x, player.z - p.z);
+          p.hop = Math.abs(Math.sin(ctx.t * 8 + p.ph)) * 0.3; // « par ici ! »
+        }
+        syncPeople();
+      }
       fireLight.intensity = 40 * k * (0.8 + Math.sin(ctx.t * 17) * 0.2);
       if (ctx.fxTick % 4 === 0) {
         tmp.set(h.x + (ctx.fxR() - 0.5) * h.w, h.h * 1.4, h.z + (ctx.fxR() - 0.5) * h.d);
@@ -692,10 +760,9 @@ export function createMissions(ctx) {
           jingle([523, 659]);
           ctx.pop(`Encore un feu ! ${this.n + 1} / ${this.total}`);
           this.ignite(h.x, h.z, 24, 96);
+          this.gather();
         }
-      } else {
-        this.hp = Math.min(this.max, this.hp + 3 * dt);
-      }
+      } // le feu ne repart pas : lâcher le bouton n'annule rien
       return null;
     },
     get target() {
@@ -706,9 +773,14 @@ export function createMissions(ctx) {
       return this.house && wallDist(this.house) < 22 ? this.house : null;
     },
     label() {
-      const pct = Math.ceil((this.hp / this.max) * 100);
       const nb = this.total > 1 ? ` (${this.n + 1}/${this.total})` : '';
-      return wallDist(this.house) < 16 ? `Arrose ! (${KEY}) Feu ${pct} %${nb}` : `Éteins le feu ! ${pct} %${nb}`;
+      return this.wants() ? `Tiens ${KEY} : arrose le feu !${nb}` : `Une maison brûle !${nb}`;
+    },
+    progress() {
+      return [this.max - this.hp, this.max];
+    },
+    wants() {
+      return wallDist(this.house) < 16;
     },
     info() {
       return { hp: Math.round(this.hp), n: this.n, total: this.total };
@@ -716,6 +788,8 @@ export function createMissions(ctx) {
     stop() {
       flames.forEach((f) => (f.visible = false));
       fireLight.intensity = 0;
+      this.clearPad();
+      clearPeople();
     },
   };
 
@@ -761,6 +835,15 @@ export function createMissions(ctx) {
     ladder.visible = false;
     scene.add(ladder);
   }
+  // échelle : du toit du camion vers un point, dépliée à ext (0..1)
+  function ladderTo(x, y, z, ext) {
+    const base = (player.model?.extra.cargoY ?? 3.9) - 0.9;
+    ladder.position.set(player.x - Math.sin(player.a) * 0.8, player.y + base, player.z - Math.cos(player.a) * 0.8);
+    tmp.set(x, y, z);
+    ladder.lookAt(tmp);
+    ladder.scale.set(1, 1, Math.max(0.01, ladder.position.distanceTo(tmp) * ext));
+    ladder.visible = ext > 0.02;
+  }
   const catPos = new THREE.Vector3();
   const chat = {
     title: 'Un chat sur le toit !', doneText: 'Le chat est sauvé !', ownsAction: true,
@@ -788,19 +871,10 @@ export function createMissions(ctx) {
       this.meowT = 1;
       ladder.visible = false;
       const d = d2(player.x, player.z, cx, cz) + d2(cx, cz, this.spot.x, this.spot.z);
-      return d / (player.veh.maxSpeed * 0.5) + 22 - Math.min(level, 10);
+      return d / (player.veh.maxSpeed * 0.5) + 30 - Math.min(level, 10);
     },
     near() {
       return d2(player.x, player.z, catPos.x, catPos.z) < 13;
-    },
-    // échelle : du toit du camion vers le chat, dépliée à ext (0..1)
-    ladderTo(x, y, z, ext) {
-      const base = (player.model?.extra.cargoY ?? 3.9) - 0.9;
-      ladder.position.set(player.x - Math.sin(player.a) * 0.8, player.y + base, player.z - Math.cos(player.a) * 0.8);
-      tmp.set(x, y, z);
-      ladder.lookAt(tmp);
-      ladder.scale.set(1, 1, Math.max(0.01, ladder.position.distanceTo(tmp) * ext));
-      ladder.visible = ext > 0.02;
     },
     update(dt) {
       cat.userData.tail.rotation.y = Math.sin(ctx.t * 5) * 0.5;
@@ -823,7 +897,7 @@ export function createMissions(ctx) {
           this.ext = Math.min(1, this.ext + dt / 1.4);
           if (ctx.fxTick % 6 === 0) tone({ type: 'sawtooth', freq: 90 + this.ext * 120, dur: 0.08, vol: 0.06 });
         } else this.ext = Math.max(0, this.ext - dt * 0.8);
-        this.ladderTo(catPos.x, catPos.y + 0.3, catPos.z, this.ext);
+        ladderTo(catPos.x, catPos.y + 0.3, catPos.z, this.ext);
         if (this.ext >= 1) {
           this.phase = 1;
           this.t = 0;
@@ -833,7 +907,7 @@ export function createMissions(ctx) {
       } else if (this.phase === 1) {
         // le chat descend l'échelle
         this.t += dt / 1.1;
-        this.ladderTo(catPos.x, catPos.y + 0.3, catPos.z, 1);
+        ladderTo(catPos.x, catPos.y + 0.3, catPos.z, 1);
         const k = juice.ease.inOutQuad(Math.min(1, this.t));
         cat.position.set(catPos.x + (ladder.position.x - catPos.x) * k, catPos.y + (ladder.position.y - catPos.y) * k, catPos.z + (ladder.position.z - catPos.z) * k);
         if (this.t >= 1) {
@@ -846,7 +920,7 @@ export function createMissions(ctx) {
         }
       } else if (this.phase === 2) {
         this.ext = Math.max(0, this.ext - dt * 1.2);
-        this.ladderTo(catPos.x, catPos.y + 0.3, catPos.z, this.ext);
+        ladderTo(catPos.x, catPos.y + 0.3, catPos.z, this.ext);
         showPad(this.spot.x, this.spot.z, 4.5);
         pulsePad();
         if (d2(player.x, player.z, this.spot.x, this.spot.z) < 8 && stopped(2.5)) {
@@ -882,6 +956,15 @@ export function createMissions(ctx) {
       }
       if (this.phase === 1) return 'Le chat descend...';
       return 'Ramène le chat à son maître';
+    },
+    progress() {
+      return [this.phase === 0 ? this.ext : this.phase < 3 ? 1 : 2, 2];
+    },
+    wants() {
+      return this.phase === 0 && this.near() && stopped(1.5);
+    },
+    regard() {
+      return this.phase < 2 && this.near() && stopped(1.5) ? Math.atan2(catPos.x - player.x, catPos.z - player.z) : null;
     },
     info() {
       return { phase: this.phase, ext: +this.ext.toFixed(2) };
@@ -934,7 +1017,8 @@ export function createMissions(ctx) {
     },
     update(dt) {
       const segLen = d2(this.from.x, this.from.z, this.to.x, this.to.z) || 1;
-      this.t += (this.speed * dt) / segLen;
+      const speed = this.speed * (ctx.siren ? 0.78 : 1); // la sirène lui fait peur : il ralentit
+      this.t += (speed * dt) / segLen;
       if (this.t >= 1) {
         const prev = this.from;
         this.from = this.to;
@@ -955,8 +1039,8 @@ export function createMissions(ctx) {
       this.z += (lz - this.z) * Math.min(1, dt * 10);
       thief.root.position.set(this.x, 0, this.z);
       thief.root.rotation.y = this.a;
-      for (const w of thief.wheels) w.obj.rotation.x += (this.speed * dt) / w.r;
-      if (d2(player.x, player.z, this.x, this.z) < 5) {
+      for (const w of thief.wheels) w.obj.rotation.x += (speed * dt) / w.r;
+      if (d2(player.x, player.z, this.x, this.z) < 6) {
         tmp.set(this.x, 1.5, this.z);
         particles.burst({ position: tmp, count: 30, colors: [C.blue, C.red, C.white], speed: [3, 8] });
         return 'done';
@@ -967,7 +1051,10 @@ export function createMissions(ctx) {
       return setTgt(this.x, this.z, 1.5);
     },
     label() {
-      return `Attrape le voleur ! ${Math.round(d2(player.x, player.z, this.x, this.z))} m`;
+      return ctx.siren ? `Touche le voleur ! ${Math.round(d2(player.x, player.z, this.x, this.z))} m` : `Mets la sirène (${KEY}) et attrape le voleur !`;
+    },
+    wants() {
+      return !ctx.siren;
     },
     info() {
       return { dist: Math.round(d2(player.x, player.z, this.x, this.z)) };
@@ -1096,6 +1183,14 @@ export function createMissions(ctx) {
       const hint = this.level < 3 ? (this.fast ? ` : trop vite ! ${KEY}` : ' : ça va') : '';
       return `${this.kmh} km/h${hint} ·${n}`;
     },
+    progress() {
+      return [this.got, this.need];
+    },
+    wants() {
+      if (!this.car || this.judged || !this.fast || this.level >= 3 || !this.inZone()) return false;
+      const pu = (player.x - this.seg.a.x) * this.ux + (player.z - this.seg.a.z) * this.uz;
+      return Math.abs(this.carT - pu) < Math.max(6, 11 - this.level * 0.5);
+    },
     info() {
       return { phase: this.phase, got: this.got, need: this.need, kmh: this.car ? this.kmh : 0, fast: this.fast, carT: +this.carT.toFixed(1), zone: { x: +this.zx.toFixed(1), z: +this.zz.toFixed(1) } };
     },
@@ -1106,61 +1201,11 @@ export function createMissions(ctx) {
     },
   };
 
-  // ---------- Moisson ----------
   const F = town.FIELD;
-  const moisson = {
-    title: 'La moisson', doneText: 'Belle récolte !',
-    need: 0, got: 0,
-    start(level) {
-      town.fieldCells.forEach((c, i) => {
-        c.cut = false;
-        town.setWheat(i, 1);
-      });
-      town.wheat.instanceMatrix.needsUpdate = true;
-      this.need = Math.min(30 + level * 12, Math.floor(town.fieldCells.length * 0.8));
-      this.got = 0;
-      return 45 + this.need * Math.max(0.45, 0.55 - level * 0.01);
-    },
-    update() {
-      if (player.x < F.x0 - 2 || player.x > F.x1 + 2 || player.z < F.z0 - 2 || player.z > F.z1 + 2) return null;
-      let changed = false;
-      const cells = town.fieldCells;
-      for (let i = 0; i < cells.length; i++) {
-        const c = cells[i];
-        if (c.cut) continue;
-        if (Math.abs(c.x - player.x) < 2 && Math.abs(c.z - player.z) < 2) {
-          c.cut = true;
-          town.setWheat(i, 0.12);
-          changed = true;
-          this.got++;
-          if (ctx.fxTick % 2 === 0) tone({ type: 'triangle', freq: 600, to: 900, dur: 0.05, vol: 0.06, vary: 0.2 });
-          tmp.set(c.x, 1, c.z);
-          particles.burst({ position: tmp, count: 5, colors: [C.wheat, C.yellow], speed: [1, 4], lift: 4 });
-        }
-      }
-      if (changed) {
-        town.wheat.instanceMatrix.needsUpdate = true;
-        if (this.got % 10 === 0) ctx.pop(`${this.got} / ${this.need}`);
-      }
-      return this.got >= this.need ? 'done' : null;
-    },
-    get target() {
-      const inField = player.x > F.x0 && player.x < F.x1 && player.z > F.z0 && player.z < F.z1;
-      return inField ? null : setTgt((F.x0 + F.x1) / 2, (F.z0 + F.z1) / 2); // dans le champ : pas de flèche, on fauche
-    },
-    label() {
-      return `Moissonne le blé ${this.got} / ${this.need}`;
-    },
-    info() {
-      return { got: this.got, need: this.need };
-    },
-    stop() {},
-  };
-
   // ---------- Bottes de foin (tracteur) ----------
-  const baleGeo = new THREE.CylinderGeometry(0.8, 0.8, 1.5, 14).rotateZ(Math.PI / 2);
+  const botte = botteFoin();
   const bales = Array.from({ length: 7 }, () => {
-    const m = new THREE.Mesh(baleGeo, M(C.wheat));
+    const m = new THREE.Mesh(botte.geo, botte.mat);
     m.castShadow = true;
     m.visible = false;
     scene.add(m);
@@ -1170,12 +1215,7 @@ export function createMissions(ctx) {
     title: 'Les bottes de foin', doneText: 'Le foin est rentré !',
     list: [], n: 0, got: 0, carry: null, drop: { x: 0, z: 0, a: 0 }, gen: 0,
     start(level) {
-      // champ déjà moissonné
-      town.fieldCells.forEach((c, i) => {
-        c.cut = true;
-        town.setWheat(i, 0.12);
-      });
-      town.wheat.instanceMatrix.needsUpdate = true;
+      metiers.champ(0, 0, 0, 1); // champ déjà moissonné
       this.n = Math.min(3 + (level >> 1), bales.length);
       this.list.length = 0;
       for (let tries = 0; this.list.length < this.n && tries < 200; tries++) {
@@ -1255,6 +1295,9 @@ export function createMissions(ctx) {
     },
     label() {
       return this.carry ? 'Range la botte à la grange' : `Ramasse les bottes de foin ${this.got} / ${this.n}`;
+    },
+    progress() {
+      return [this.got, this.n];
     },
     info() {
       return { got: this.got, n: this.n, carry: !!this.carry, drop: this.drop };
@@ -1362,6 +1405,9 @@ export function createMissions(ctx) {
       if (this.phase === 0) return this.n > 1 ? `Va charger les ${this.n} caisses à l'entrepôt` : 'Va charger la caisse à l\'entrepôt';
       return this.n > 1 ? `Livre les caisses ${this.got} / ${this.n}` : 'Livre la caisse à la maison';
     },
+    progress() {
+      return [this.got, this.n];
+    },
     info() {
       return { phase: this.phase, got: this.got, n: this.n };
     },
@@ -1440,6 +1486,9 @@ export function createMissions(ctx) {
     label() {
       if (this.phase === 0) return d2(player.x, player.z, this.x, this.z) < 12 ? 'Arrête-toi devant pour l\'accrocher' : 'Une voiture est en panne !';
       return 'Remorque-la au garage';
+    },
+    progress() {
+      return [this.phase, 2];
     },
     info() {
       return { phase: this.phase, drop: this.drop };
@@ -1552,6 +1601,9 @@ export function createMissions(ctx) {
       if (this.phase === 2) return `Dépose le client${nb}`;
       return 'Merci !';
     },
+    progress() {
+      return [this.k, this.n];
+    },
     info() {
       return { phase: this.phase, k: this.k, n: this.n, pick: this.pick, dest: this.dest };
     },
@@ -1616,6 +1668,9 @@ export function createMissions(ctx) {
     },
     label() {
       return `Saute pour attraper l'étoile ${this.got} / ${this.n}`;
+    },
+    progress() {
+      return [this.got, this.n];
     },
     info() {
       return { got: this.got, n: this.n };
@@ -1849,6 +1904,9 @@ export function createMissions(ctx) {
       if (g < 0) return `${this.st.name} : refais le tour, ${Math.round(town.rail.length + g)} m${pax}`;
       return `${this.st.name}${nb} : ${Math.round(g)} m${pax}`;
     },
+    progress() {
+      return [this.k, this.route.length];
+    },
     info() {
       let waiting = 0;
       for (const p of this.crowd) if (p.on && p.mode === 0 && p.sj === this.k) waiting++;
@@ -1861,7 +1919,12 @@ export function createMissions(ctx) {
     },
   };
 
-  const all = { course, rival, poubelles, nettoyage, feu, chat, poursuite, radar, moisson, foin, livraison, depannage, taxi, sauts, gare };
+  const metiers = creerMetiers(ctx, {
+    M, KEY, LANE, d2, clampN, stopped, setTgt, ding, jingle, clank, puff, showPad, pulsePad, pad, sidewalk, devant, wallDist,
+    addPerson, walkTo, syncPeople, clearPeople, ladder, ladderTo, feu,
+  });
+  const { champ, ...suite } = metiers;
+  const all = { ...suite, course, rival, poubelles, nettoyage, feu, chat, poursuite, radar, foin, livraison, depannage, taxi, sauts, gare };
   for (const k in all) all[k].key = k;
 
   // Choix de la mission : niveau 1 = la classique, niveau 2 = la deuxième, ensuite au hasard (jamais deux fois la même).
@@ -1871,9 +1934,10 @@ export function createMissions(ctx) {
       gare.aboard = 0; // nouveau train : vide
       lastVeh = vehId;
     }
-    const types = TYPES[vehId] ?? ['course'];
+    const types = TYPES[vehId] ?? RAPIDE;
     let key;
     if (force && all[force]) key = force;
+    else if (EN_ORDRE.has(vehId)) key = types[level % types.length];
     else if (level < types.length - 1 || types.length === 1) key = types[Math.min(level, types.length - 1)];
     else {
       const opts = types.filter((t) => t !== lastKey);
@@ -1883,5 +1947,5 @@ export function createMissions(ctx) {
     return all[key];
   }
 
-  return { ...all, all, pick, TYPES };
+  return { ...all, all, pick, TYPES, PICTOS };
 }

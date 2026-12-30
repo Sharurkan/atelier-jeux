@@ -13,6 +13,7 @@ import { chargerArbres } from './arbres.js';
 import { creerCiel, reflets, SOLEIL } from './ciel.js';
 import { VEHICLES, VEHICLE, createModels, loadRealModels } from './vehicles.js';
 import { createMissions } from './missions.js';
+import { createGps } from './gps.js';
 import { createMinimap } from './minimap.js';
 import { createSpeedo } from './speedo.js';
 
@@ -33,11 +34,19 @@ const TUNING = {
   reverseMul: 0.35,
   stepMax: 0.7, // marche plus haute = mur (dos des tremplins)
   bumpSpeed: 6, // vitesse d'impact pour un "boum"
+  // Au-delà de la vitesse de ville : seulement si la route est libre et droite devant, et on ralentit seul avant le bout
+  viewMax: 340, // distance de route regardée devant (m)
+  viewMin: 28, // en dessous : vitesse de ville
+  viewGain: 0.5, // m/s gagnés par mètre de route libre
+  topAccel: 0.75, // accélération au-delà de la vitesse de ville (part de accel)
+  laneAssist: 0.9, // flèches lâchées à grande vitesse : le nez se remet dans l'axe de la route (1/s)
+  colStep: 0.6, // chocs vérifiés au moins tous les 0,6 m, même à 400 km/h
   camDist: 9,
   camHeight: 4.6,
   camLag: 4,
   fovBase: 60,
   fovSpeed: 14,
+  fovFast: 6, // en plus au-delà de 115 km/h
   timeMul: 1.6, // temps donné par les missions x 1,6 : les joueurs sont petits et s'arrêtent souvent
   between: 2.2, // pause entre deux missions (s)
   sprayRate: 3, // particules d'eau par pas
@@ -110,10 +119,12 @@ document.getElementById('vv-load')?.remove();
 const models = createModels(C, LOOK.flat, realModels);
 const minimap = createMinimap({ town, C });
 const speedo = createSpeedo({ C });
+const gps = createGps({ town, scene, C });
 // Une seule pédale : on appuie, ça avance ; on lâche, ça freine. Le clavier garde ↓ en plus.
 const touchEl = createTouchControls({ left: ['left', 'right'], right: ['up', 'action'], labels: { up: '', action: 'A' } });
 touchEl.classList.add('vv-touch');
 touchEl.addEventListener('contextmenu', (e) => e.preventDefault()); // appui long sur Android
+const btnA = touchEl.querySelector('.touch-right .touch-btn:nth-child(2)'); // clignote quand la mission l'attend
 touchEl.querySelector('.touch-right .touch-btn').setAttribute('aria-label', 'Accélérer');
 
 const tmpV = new THREE.Vector3();
@@ -137,6 +148,7 @@ const HOMES = {
 const player = {
   veh: VEHICLES[0], id: '', model: null,
   x: 0, z: 0, a: 0, y: 0, vy: 0, air: false, speed: 0, steer: 0, s: 0, lean: 0, squash: 1,
+  allow: 0, brakeFrom: 0, axisOff: null, // vitesse permise par la route, vitesse au lâcher de pédale, écart à l'axe de la route
   stuckT: 0, stuckX: 0, stuckZ: 0, backT: 0, backSide: 1, backAt: -99, wallX: 0, wallZ: 0, wallAt: -99, // recul automatique contre un mur
 };
 const modelCache = {};
@@ -279,6 +291,8 @@ function useVehicle(id) {
   player.speed = player.vy = player.y = player.steer = player.lean = 0;
   player.air = false;
   player.stuckT = player.backT = 0;
+  player.allow = v.maxSpeed;
+  player.brakeFrom = 0;
   touchEl.classList.toggle('rail', !!v.rail); // le train ne tourne pas : flèches estompées
   game.siren = false;
   for (const w of wagons) w.root.visible = !!v.rail;
@@ -287,7 +301,7 @@ function useVehicle(id) {
     player.s = south.s - 70;
     placeOnRail();
   } else {
-    const h = HOMES[v.id];
+    const h = HOMES[v.id] ?? HOMES.supercar;
     player.x = h.x;
     player.z = h.z;
     player.a = h.a;
@@ -330,7 +344,7 @@ function makeThumbs() {
     const box = new THREE.Box3().setFromObject(m.root);
     const size = box.getSize(new THREE.Vector3()).length();
     const c = box.getCenter(new THREE.Vector3());
-    cam.position.set(c.x + size * 0.18, c.y + size * 0.5, c.z + size * 1.35);
+    cam.position.set(c.x + size * 0.14, c.y + size * 0.38, c.z + size * 1.03);
     cam.lookAt(c);
     r.render(sc, cam);
     out[v.id] = r.domElement.toDataURL();
@@ -350,8 +364,9 @@ function openPicker() {
 function drawPicker() {
   pickEl.innerHTML =
     '<div class="vv-pick-panel"><h2>Le garage</h2><div class="vv-pick-grid">' +
-    VEHICLES.map((v, i) => `<button class="vv-card${i === pickSel ? ' on' : ''}" data-i="${i}"><img src="${thumbs[v.id]}" alt=""><b>${v.name}</b><small>niv. ${(game.levels[v.id] ?? 0) + 1}</small></button>`).join('') +
-    '</div><p class="vv-pick-help">Flèches pour choisir, Espace pour partir</p></div>';
+    VEHICLES.map((v, i) => `<button class="vv-card${i === pickSel ? ' on' : ''}" data-i="${i}"><img src="${thumbs[v.id]}" alt=""><b>${v.name}</b><small>${Math.round(v.top * 3.6)} km/h · niv. ${(game.levels[v.id] ?? 0) + 1}</small></button>`).join('') +
+    `</div>${isTouch ? '' : '<p class="vv-pick-help">Flèches pour choisir, Espace pour partir</p>'}</div>`;
+  pickEl.querySelector('.vv-card.on')?.scrollIntoView({ block: 'nearest' });
   for (const b of pickEl.querySelectorAll('.vv-card')) {
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
     b.addEventListener('click', (e) => {
@@ -373,7 +388,7 @@ function choose() {
   useVehicle(VEHICLES[pickSel].id);
 }
 function pickerInput() {
-  const cols = innerWidth < 700 ? 2 : 4;
+  const cols = getComputedStyle(pickEl.querySelector('.vv-pick-grid')).gridTemplateColumns.split(' ').length;
   let d = 0;
   if (input.pressed('right')) d = 1;
   if (input.pressed('left')) d = -1;
@@ -504,6 +519,7 @@ function update(dt) {
       juice.punch(player, 'squash', 0.15);
     }
   }
+  ctx.siren = game.siren;
   if (game.siren) {
     sirenT -= dt;
     if (sirenT <= 0) {
@@ -546,17 +562,23 @@ function update(dt) {
     if (game.between <= 0) startMission();
   }
 
+  if (!v.rail) gps.update(dt, player, game.mission?.target ?? null);
+
   updateCamera(dt);
 }
 
 function drive(dt) {
   const v = player.veh;
   const surf = town.surfaceAt(player.x, player.z);
+  if (surf !== 'road' && !player.air && !v.rail && Math.abs(player.speed) > 0.5) town.fouler(player.x, player.z, v.width * 0.6); // les plantes se couchent
   const sf = surf === 'road' ? 1 : surf === 'dirt' ? 0.55 + v.offroad * 0.45 : 0.5 + v.offroad * 0.5;
-  const maxS = v.maxSpeed * sf;
+  if (surf !== 'road') player.allow = v.maxSpeed;
+  const maxS = surf === 'road' ? vitesseLibre(dt) : v.maxSpeed * sf;
   const gas = input.down('up');
   updateStuck(dt, gas);
   const backing = player.backT > 0;
+  if (gas || backing) player.brakeFrom = Math.abs(player.speed);
+  const stopRate = Math.max(v.maxSpeed, player.brakeFrom) / TUNING.releaseStop; // 0,7 s jusqu'à l'arrêt, même à 400 km/h
   // recul automatique : le nez tourne du côté demandé, sinon vers l'objectif
   const steerIn = input.axis('left', 'right') || (backing ? player.backSide : 0);
   player.steer = damp(player.steer, steerIn, 10, dt);
@@ -582,17 +604,73 @@ function drive(dt) {
     if (backing) {
       player.speed = Math.max(player.speed - v.accel * TUNING.brakeMul * dt, -TUNING.backSpeed);
     } else if (gas) {
-      player.speed += v.accel * (player.speed < 0 ? TUNING.brakeMul : 1) * dt;
+      player.speed += v.accel * (player.speed < 0 ? TUNING.brakeMul : player.speed > v.maxSpeed ? TUNING.topAccel : 1) * dt;
     } else if (input.down('down')) {
-      if (player.speed > 0.5) releaseBrake(v.maxSpeed / TUNING.releaseStop, dt);
+      if (player.speed > 0.5) releaseBrake(stopRate, dt);
       else player.speed = Math.max(player.speed - v.accel * 0.6 * dt, -v.maxSpeed * TUNING.reverseMul);
-    } else releaseBrake(v.maxSpeed / TUNING.releaseStop, dt);
+    } else releaseBrake(stopRate, dt);
     if (player.speed > maxS) player.speed = damp(player.speed, maxS, 2.5, dt);
+    if (player.speed > v.top) player.speed = v.top;
     // recul automatique : on pivote même si l'arrière touche aussi quelque chose
     const grip = (backing ? 1 : clamp(Math.abs(player.speed) / 5, 0, 1)) * (1 - 0.35 * clamp(Math.abs(player.speed) / v.maxSpeed, 0, 1));
-    player.a -= player.steer * v.turn * grip * (backing ? 1 : Math.sign(player.speed)) * dt;
+    // plus on va vite, plus la direction est douce (mais assez pour tenir un virage de 80 m de rayon)
+    let turn = v.turn * grip;
+    if (player.speed > v.maxSpeed) turn = Math.max((turn * v.maxSpeed) / player.speed, Math.min(player.speed, 60) / 80);
+    player.a -= player.steer * turn * (backing ? 1 : Math.sign(player.speed)) * dt;
+    if (gas && !steerIn && surf === 'road' && player.axisOff !== null && player.speed > v.maxSpeed) player.a += player.axisOff * Math.min(1, TUNING.laneAssist * dt);
   }
 
+  const steps = Math.max(1, Math.ceil((Math.abs(player.speed) * dt) / TUNING.colStep));
+  for (let i = 0; i < steps; i++) avance(dt / steps);
+  const dx = Math.sin(player.a), dz = Math.cos(player.a);
+
+  // Poussière hors route
+  if (!player.air && surf !== 'road' && Math.abs(player.speed) > 6 && fxTick % 3 === 0) {
+    tmpV.set(player.x - dx * v.len * 0.45, 0.3, player.z - dz * v.len * 0.45);
+    particles.burst({ position: tmpV, count: 2, colors: [surf === 'dirt' ? C.dirt : C.soil, C.sand], speed: [0.5, 2], lift: 2, gravity: -3, lifeTime: [0.4, 0.8] });
+  }
+
+  // Inclinaison (motos) / roulis
+  const speedK = clamp(Math.abs(player.speed) / v.maxSpeed, 0, 1);
+  player.lean = damp(player.lean, player.steer * speedK * (v.moto ? 0.55 : 0.06), 8, dt);
+}
+
+// Vitesse permise par la route : on regarde loin devant, dans quelques directions proches du nez.
+// Route libre et droite : jusqu'à v.top. Virage, bout de rue ou objectif tout près : retour doux à la vitesse de ville.
+const VIEW = [0, -0.035, 0.035, -0.08, 0.08, -0.14, 0.14];
+function vitesseLibre(dt) {
+  const v = player.veh;
+  if (v.top <= v.maxSpeed) return v.maxSpeed;
+  let best = 0, sum = 0, n = 0;
+  for (let i = 0; i < VIEW.length; i++) {
+    const sx = Math.sin(player.a + VIEW[i]), sz = Math.cos(player.a + VIEW[i]);
+    let d = 8;
+    while (d < TUNING.viewMax && town.surfaceAt(player.x + sx * d, player.z + sz * d) === 'road') d += 8;
+    if (d > best + 12) {
+      best = d;
+      sum = VIEW[i];
+      n = 1;
+    } else if (d > best - 12) {
+      sum += VIEW[i];
+      n++;
+    }
+  }
+  player.axisOff = best > 90 ? sum / n : null;
+  const tg = game.mission?.target;
+  if (tg) {
+    // objectif juste devant : on arrive doucement dessus
+    const tx = tg.x - player.x, tz = tg.z - player.z, d = Math.hypot(tx, tz);
+    if (d < best && tx * Math.sin(player.a) + tz * Math.cos(player.a) > d * 0.94) best = d;
+  }
+  let want = clamp(v.maxSpeed + (best - TUNING.viewMin) * TUNING.viewGain, v.maxSpeed, v.top);
+  if (Math.abs(player.steer) > 0.6) want = Math.min(want, Math.max(v.maxSpeed, player.speed * 0.8)); // on tourne : on lève le pied
+  player.allow = want > player.allow ? want : damp(player.allow, want, 4, dt);
+  return player.allow;
+}
+
+// Un petit pas : déplacement, hauteur, chocs
+function avance(dt) {
+  const v = player.veh;
   const ox = player.x, oz = player.z;
   const dx = Math.sin(player.a), dz = Math.cos(player.a);
   player.x += dx * player.speed * dt;
@@ -684,16 +762,6 @@ function drive(dt) {
       player.a += Math.sign(turn) * Math.min(face, TUNING.wallAlign * dt);
     }
   }
-
-  // Poussière hors route
-  if (!player.air && surf !== 'road' && Math.abs(player.speed) > 6 && fxTick % 3 === 0) {
-    tmpV.set(player.x - dx * v.len * 0.45, 0.3, player.z - dz * v.len * 0.45);
-    particles.burst({ position: tmpV, count: 2, colors: [surf === 'dirt' ? C.dirt : C.soil, C.sand], speed: [0.5, 2], lift: 2, gravity: -3, lifeTime: [0.4, 0.8] });
-  }
-
-  // Inclinaison (motos) / roulis
-  const speedK = clamp(Math.abs(player.speed) / v.maxSpeed, 0, 1);
-  player.lean = damp(player.lean, player.steer * speedK * (v.moto ? 0.55 : 0.06), 8, dt);
 }
 
 // Pédale lâchée : gros coup de frein, jusqu'à l'arrêt net.
@@ -746,7 +814,10 @@ function updateStuck(dt, gas) {
 
 function driveTrain(dt) {
   const v = player.veh;
-  if (input.down('up')) player.speed += v.accel * dt;
+  // plus vite entre les gares, vitesse calme à l'approche
+  const gap = game.mission?.st ? game.mission.gap() : 0;
+  const vmax = clamp(v.maxSpeed + (gap - 70) * 0.25, v.maxSpeed, v.top);
+  if (input.down('up')) player.speed = player.speed > vmax ? damp(player.speed, vmax, 3, dt) : Math.min(vmax, player.speed + v.accel * dt);
   else if (input.down('down')) {
     if (player.speed > 0.3) releaseBrake(v.maxSpeed / TUNING.trainStop, dt);
     else player.speed = Math.max(player.speed - v.accel * 0.5 * dt, -6);
@@ -767,7 +838,7 @@ function driveTrain(dt) {
       releaseBrake(v.maxSpeed / TUNING.trainStop, dt);
     }
   }
-  player.speed = clamp(player.speed, -TUNING.trainBack, v.maxSpeed);
+  player.speed = clamp(player.speed, -TUNING.trainBack, v.top);
   player.s += player.speed * dt;
   placeOnRail();
   player.steer = 0;
@@ -841,7 +912,7 @@ function snapCamera() {
 }
 function updateCamera(dt) {
   const v = player.veh;
-  let da = player.a - camA;
+  let da = (game.mission?.regard?.() ?? player.a) - camA; // la mission peut montrer quelque chose (sauvetage, chat)
   da = Math.atan2(Math.sin(da), Math.cos(da));
   camA += da * Math.min(1, TUNING.camLag * dt);
   const dist = v.rail ? 21 : TUNING.camDist + v.len * 0.55;
@@ -859,10 +930,15 @@ function updateCamera(dt) {
       break;
     }
   }
+  // à grande vitesse la caméra ne décroche pas : 2 m de recul en plus, pas davantage
+  const fast = Math.max(0, Math.abs(player.speed) - 32);
+  const lead = Math.max(0, fast / 8 - 2 * clamp(fast / 50, 0, 1));
+  tmpV2.x += Math.sin(player.a) * lead;
+  tmpV2.z += Math.cos(player.a) * lead;
   camera.position.x = damp(camera.position.x, tmpV2.x, 8, dt);
   camera.position.y = damp(camera.position.y, tmpV2.y, 6, dt);
   camera.position.z = damp(camera.position.z, tmpV2.z, 8, dt);
-  const fov = TUNING.fovBase + TUNING.fovSpeed * clamp(Math.abs(player.speed) / 35, 0, 1);
+  const fov = TUNING.fovBase + TUNING.fovSpeed * clamp(Math.abs(player.speed) / 35, 0, 1) + TUNING.fovFast * clamp(fast / 60, 0, 1);
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = damp(camera.fov, fov, 3, dt);
     camera.updateProjectionMatrix();
@@ -904,12 +980,15 @@ function render() {
     // flèche posée au sol devant le véhicule (comme un GPS)
     const ahead = player.veh.len * 0.5 + 4.5;
     arrow.position.set(player.x + Math.sin(camA) * ahead, player.y + 0.5 + Math.sin(game.t * 5) * 0.12, player.z + Math.cos(camA) * ahead);
-    arrow.rotation.y = Math.atan2(tg.x - player.x, tg.z - player.z);
+    const vers = player.veh.rail ? tg : gps.dir; // suit les rues
+    arrow.rotation.y = Math.atan2(vers.x - player.x, vers.z - player.z);
     const near = Math.hypot(tg.x - player.x, tg.z - player.z) < 10;
     arrow.visible = !near;
     beacon.position.set(tg.x, 0, tg.z);
     beacon.material.opacity = 0.16 + Math.sin(game.t * 3) * 0.06;
   }
+
+  gps.draw(game.t, !!tg && !player.veh.rail);
 
   suivreSoleil(tmpV.set(player.x, 0, player.z));
   if (game.mode === 'play') camera.lookAt(player.x + Math.sin(camA) * 4, player.y + 1.2, player.z + Math.cos(camA) * 4);
@@ -937,17 +1016,26 @@ function render() {
   mapArgs.mission = game.mission;
   mapArgs.t = game.t;
   minimap.draw(mapArgs);
-  speedo.draw(mapArgs.visible, player.speed, player.veh ? player.veh.maxSpeed : 30);
+  speedo.draw(mapArgs.visible, player.speed, player.veh ? player.veh.top : 30);
   if (game.mode === 'play') {
     const label = game.mission ? game.mission.label() : '...';
     const t = game.mission ? Math.ceil(game.mTime) : '';
     const warn = game.mission && game.mTime < 10 ? ' warn' : '';
     ui.setHud(
       `<span class="vv-veh">${player.veh.name}<small>niveau ${level() + 1}</small></span>` +
-        `<span class="vv-mis">${label}</span>` +
+        `<span class="vv-mis"><i>${game.mission ? missions.PICTOS[game.mission.key] ?? '' : ''}</i>${label}${jauge(game.mission)}</span>` +
         `<span class="vv-right"><span class="vv-time${warn}">${t}</span><span class="vv-star${game.starPop > 0 ? ' pop' : ''}">★ ${game.stars}</span></span>`,
     );
+    btnA?.classList.toggle('appel', !!game.mission?.wants?.() && !input.down('action'));
   } else ui.setHud('');
+}
+// Avancement sans lire : un rond par chose à faire, ou une barre s'il y en a beaucoup
+function jauge(m) {
+  const p = m?.progress?.();
+  if (!p || p[1] < 1) return '';
+  const [k, n] = p;
+  if (n <= 8 && Number.isInteger(n)) return `<span class="vv-ronds">${'<b class="on"></b>'.repeat(Math.floor(k))}${'<b></b>'.repeat(Math.max(0, n - Math.floor(k)))}</span>`;
+  return `<span class="vv-barre"><b style="width:${Math.round((k / n) * 50) * 2}%"></b></span>`;
 }
 
 // ---------- Lancement ----------
@@ -989,7 +1077,7 @@ const loop = startGame({
 
 camera.position.set(0, 60, 110);
 // Accès pour les tests automatiques (téléporter, lire l'état interne)
-if (params.test) window.__vv = { player, game, town, missions, scene, camera, tp(x, z, a = player.a) { Object.assign(player, { x, z, a, speed: 0 }); } };
+if (params.test) window.__vv = { use: useVehicle, vehicles: VEHICLES.map((v) => v.id), player, game, town, missions, scene, camera, tp(x, z, a = player.a) { Object.assign(player, { x, z, a, speed: 0 }); } };
 if (params.test && params.get('screen') !== 'title') {
   if (params.get('reset') !== null) {
     game.stars = 0;

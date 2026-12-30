@@ -65,6 +65,12 @@ export function createMinimap({ town, C }) {
     g.fillRect(P(s.px - s.w / 2), P(s.pz - s.d / 2), s.w * PPM, s.d * PPM);
   }
 
+  // autoroute : tracée en direct, elle sort de la carte
+  const A = town.autoroute, boucle = new Path2D();
+  boucle.arc(P(A.L), P(A.zc), A.R * PPM, Math.PI / 2, -Math.PI / 2, true);
+  boucle.arc(P(-A.L), P(A.zc), A.R * PPM, -Math.PI / 2, Math.PI / 2, true);
+  boucle.closePath();
+
   // ----- Canvas affiché -----
   const el = document.createElement('canvas');
   el.className = 'vv-map hidden';
@@ -115,7 +121,11 @@ export function createMinimap({ town, C }) {
     ctx.translate(R, R);
     ctx.rotate(rot);
     ctx.scale(k, k);
-    ctx.drawImage(bg, -P(x), -P(z));
+    ctx.translate(-P(x), -P(z));
+    ctx.drawImage(bg, 0, 0);
+    ctx.strokeStyle = C.road;
+    ctx.lineWidth = A.w * PPM;
+    ctx.stroke(boucle);
     ctx.restore();
 
     // objectifs (bloqués sur le bord s'ils sont loin)

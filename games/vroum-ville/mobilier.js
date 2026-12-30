@@ -111,13 +111,15 @@ export function touffeBle(cote) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   const L = [];
-  for (const k of [-0.36, 0, 0.36]) for (const r of [0, 1]) {
-    const f = new THREE.PlaneGeometry(cote, 1.25).translate(0, 0.625, k * cote);
-    if (r) f.rotateY(Math.PI / 2);
-    const n = f.attributes.normal;
-    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); // éclairé comme un tapis : pas de faces sombres
+  const carte = (l, x, z, r) => {
+    const f = new THREE.PlaneGeometry(l, 1.25).translate(0, 0.625, 0).rotateY(r).translate(x, 0, z);
+    const n = f.attributes.normal, u = f.attributes.uv, part = Math.min(1, l / cote), u0 = a() * (1 - part);
+    for (let i = 0; i < n.count; i++) { n.setXYZ(i, 0, 1, 0); u.setX(i, u0 + u.getX(i) * part); } // éclairé comme un tapis : pas de faces sombres
     L.push(f);
-  }
+  };
+  // semé en lignes, dans un seul sens, avec des touffes en travers : pas de quadrillage quand c'est coupé
+  for (let i = 0; i < 4; i++) carte(cote, 0, ((i + 0.5) / 4 - 0.5) * cote, 0);
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) carte(0.85, ((i + 0.2 + a() * 0.6) / 4 - 0.5) * cote, ((k + 0.2 + a() * 0.6) / 4 - 0.5) * cote, 0.5 + a() * 2.1);
   const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 });
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')

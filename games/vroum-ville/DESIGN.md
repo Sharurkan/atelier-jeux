@@ -14,21 +14,32 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 ## Véhicules et métiers
 | Véhicule | Conduite | Missions (1re au niveau 1, 2e au niveau 2, puis au hasard) |
 |---|---|---|
-| Tracteur | lent, à l'aise dans l'herbe | moisson ; bottes de foin |
-| Bolide F1 | très rapide, nerveux | course chrono ; rival |
-| Sportive | rapide, équilibrée | course chrono ; taxi ; rival |
-| Supercar | rapide, grosse accélération | course chrono ; rival ; taxi |
+| Tracteur | lent, à l'aise dans l'herbe | dans l'ordre, l'année à la ferme : labour, semis, moisson, foin, vaches |
+| Bolide F1 | très rapide, nerveux | course chrono ; à fond ; rival |
+| Sportive | rapide, équilibrée | course chrono ; à fond ; taxi ; rival |
+| Supercar | rapide, grosse accélération | course chrono ; à fond ; rival ; taxi |
 | Moto cross | agile, à l'aise hors route | sauts ; rival |
-| Moto de course | très rapide, glisse dans l'herbe | course chrono ; taxi ; rival |
-| Camion | lourd, large | livraison ; dépannage |
+| Moto de course | très rapide, glisse dans l'herbe | course chrono ; à fond ; taxi ; rival |
+| Camion | lourd, large | livraison ; dépannage ; déménagement |
 | Camion poubelle | lourd | tournée des poubelles ; grand nettoyage |
-| Camion de pompiers | moyen | feu ; chat sur le toit |
-| Voiture de police | rapide | poursuite ; contrôle radar |
-| Train | sur rails : une pédale, freine dès qu'on lâche | gares avec passagers |
+| Camion de pompiers | moyen | feu ; chat sur le toit ; sauvetage à l'échelle ; feux d'herbe |
+| Voiture de police | rapide | poursuite ; contrôle radar ; enfant perdu |
+| Train | sur rails : une pédale, freine dès qu'on lâche | gares avec passagers ; vaches sur la voie |
 
 Noms génériques, sans marques ni logos.
 
+### Voitures de sport (`sport.js`)
+- 10 voitures dessinées par le code à partir de profils (`FICHES`) : turbo, retro, berlinette, spider, taureau, papaye, hyper, gt, muscle, suv. Aucun fichier à télécharger, environ 14 000 triangles chacune.
+- Pour en ajouter une : une fiche dans `FICHES` et une ligne dans `VEHICLES` (vehicles.js). Reconnaissable par la forme et la couleur, jamais par un logo ou un nom.
+
+### Vitesses
+- `maxSpeed` : vitesse en ville, celle qui règle les missions. `top` : vraie pointe (m/s), affichée au garage en km/h.
+- Pointe : tracteur 45, camion et poubelle 90, pompiers 110, train 120, moto cross 130, police 230, retro 240, muscle 250, moto 300, suv 305, sportive 310, gt 315, spider et taureau 325, turbo 330, berlinette 340, papaye 345, supercar 350, F1 360, hyper 420.
+- On ne dépasse la vitesse de ville que si la route est libre et droite devant (`vitesseLibre` dans main.js). La voiture ralentit toute seule avant un virage, un bout de rue ou un objectif.
+- Pédale lâchée : arrêt en 0,7 s à toutes les vitesses (39 m à 420 km/h). Direction plus douce à grande vitesse, flèches lâchées le nez se remet dans l'axe. Chocs vérifiés tous les 0,6 m.
+
 ## Les missions (`missions.js`)
+Nouveaux métiers dans `metiers.js` (même contrat, plus `progress()` = [fait, total] et `wants()` = le bouton A doit clignoter). Véhicule absent de `TYPES` = voiture rapide.
 Tirage avec `rng`, jamais deux fois la même de suite. Table `TYPES` en haut du fichier. `?mission=xxx` force un type (tests).
 
 | Mission | Ce qu'on fait | Ce qui monte avec le niveau |
@@ -37,11 +48,18 @@ Tirage avec `rng`, jamais deux fois la même de suite. Table `TYPES` en haut du 
 | rival | anneaux contre une voiture pilotée (3-2-1, « Tu passes devant ! ») ; si elle finit avant : raté | plus d'anneaux, rival plus rapide (un peu d'élastique) |
 | poubelles | s'arrêter à côté de chaque poubelle : le bras la vide (elle est solide) | plus de poubelles |
 | nettoyage | rouler sur les papiers envolés dans la rue, combos | plus de papiers, plus de rues |
-| feu | arroser la maison (Espace / A) | feu plus gros ; 2 maisons (niv. 3), 3 (niv. 6) |
+| feu | arroser la maison (Espace / A) | feu plus gros ; 2 maisons (niv. 3), 3 (niv. 6). Les flammes s'éteignent une par une et ne repartent jamais |
 | chat | s'arrêter au pied de la maison, tenir Espace : l'échelle monte, le chat descend ; le ramener à son maître | moins de temps |
-| poursuite | rattraper le voleur | voleur plus rapide |
+| poursuite | mettre la sirène (le voleur ralentit de 22 %) et le toucher | voleur plus rapide |
 | radar | se garer sur le rond jaune, Espace quand un chauffard (> 50 km/h) passe ; flasher une voiture sage = −5 s | plus de flashs, vitesses plus proches de 50, plus d'indice après le niv. 3 |
-| moisson | faucher le blé | plus de blé |
+| labour, semis, moisson | rouler sur tout le champ avec la charrue, le semoir ou la barre de coupe ; après 2,5 s sans rien faire, la flèche montre un coin à finir | plus de surface |
+| vaches | charger le foin à la grange, s'arrêter près de chaque groupe : elles viennent manger | plus de groupes |
+| sauvetage | s'arrêter sur le rond, tenir A : l'échelle descend les gens du toit un par un ; puis éteindre le feu | plus de gens |
+| herbes | rouler le long d'une route de campagne en arrosant les flammes | plus de flammes |
+| perdu | prendre l'enfant, le ramener à ses parents | moins de temps |
+| déménagement | charger 4 meubles dans une maison, les décharger dans l'autre | moins de temps |
+| troupeau | siffler (A) à moins de 45 m : la vache quitte les rails. Jamais de choc : le train s'arrête devant | plus de vaches |
+| vitesse | sur la plus longue ligne droite, cumuler des secondes à fond ; record en km/h gardé par véhicule (`vv-vmax`) | vitesse demandée plus proche du maximum, plus longtemps |
 | foin | ramasser les bottes une par une, les empiler contre la grange | plus de bottes |
 | livraison | charger à l'entrepôt, livrer chaque maison | 2 caisses (niv. 2), 3 (niv. 5) |
 | dépannage | s'arrêter devant la voiture en panne (fumée), la remorquer au garage | moins de temps |
@@ -68,7 +86,8 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 - Style en 3 mots : réaliste, plein été, lisible. (Avant la v2.0 : style jouet, formes simples.)
 - Look (LOOKS dans main.js) : `reel`. Vraies matières, soleil franc, reflets du ciel. Les objets de mission gardent des couleurs vives pour rester faciles à repérer.
 - Palette : HUD fond `#23314f`, texte `#ffffff`, principal `#ff5a4e`, bonus `#ffc93c`, effets `#4fc3f7`. Brume et horizon `#b4c9dc`. Couleurs des objets dans `BASE` (main.js), toutes tirées de là.
-- Objectif toujours signalé par une flèche jaune au sol devant le véhicule + une colonne de lumière jaune.
+- Objectif toujours signalé par un chemin de chevrons jaunes au sol qui suit les rues (`gps.js`), une flèche devant le véhicule et une colonne de lumière jaune.
+- Sans savoir lire : pictogramme de la mission, ronds ou barre d'avancement, bouton A qui clignote quand il faut appuyer.
 
 ## Moments de juice
 | Moment | Effet |
@@ -80,7 +99,7 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 | Objet ramassé (poubelle, blé, anneau) | particules, son, +1 flottant |
 
 ## La ville (`town.js`)
-- Monde de 624 m (-312 à 312). Rues de 15 m avec trottoirs de 3 m, routes de campagne de 13 m, nationale de 20 m (4 voies). Rues larges exprès : les petits conducteurs débordent.
+- Monde de 624 m (-312 à 312). Rues de 15 m avec trottoirs de 3 m, routes de campagne de 13 m, autoroute de 26 m (2 x 3 voies). Rues larges exprès : les petits conducteurs débordent.
 - Une rue tous les 48 m. Pâté = 48 - rue - 2 trottoirs = 27 m : si on élargit les rues, il faut aussi les écarter.
 - Peu d'arbres (230 au plus, haies des champs en plus) et aucun arbre planté au hasard à moins de 7 m d'une chaussée.
 - Quartiers (un pâté tous les 48 m, liste `BLOCKS`) :
@@ -89,7 +108,12 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
   - sud : école, maisons, square (toboggan, bac à sable) ;
   - nord : lotissement.
 - Détails : passages piétons, 3 ronds-points, stops, lampadaires, haies, bancs, voitures garées, auvents des commerces, station-service, ferme, silos, éoliennes, ballots de paille, champs cultivés, rivière.
-- La grande ligne droite : la nationale au nord (z = -228), près de 600 m. Une boucle de campagne la relie à la ville (x = -24, x = 228 et z = 120 à l'est, x = -276 et z = -24 à l'ouest).
+- L'autoroute (`autoroute.js`), pour rouler à fond : deux lignes droites de 3 km (z = -231 et z = -411, x de -1500 à 1500) reliées par deux virages de rayon 90. Boucle de 6,5 km, un tour en 70 s à 337 km/h.
+  - La droite sud passe au nord de la ville. On y monte par x = -276, -24 ou 228 (glissières ouvertes là, et devant la station-service). Tout le reste est hors du carré de 624 m.
+  - Glissières des deux côtés : on glisse le long, on ne sort jamais. Pédale enfoncée sans tourner, elles suffisent à passer le virage.
+  - La route n'est pas dans le plan dessiné : `sol.js` calcule le bitume avec une formule (`AUTO_GLSL`). `town.autoroute.point(s, out)` donne un point et sa direction sur la boucle.
+  - Les missions tirées dans le graphe des rues restent en ville (bouts à x = -299 et 299).
+- Une boucle de campagne relie l'autoroute à la ville (x = -24, x = 228 et z = 120 à l'est, x = -276 et z = -24 à l'ouest).
 - Train : boucle d'environ 1,5 km (`RAIL_PTS`, coins arrondis), sort de la ville par l'est et fait le tour par la campagne.
   - 6 passages à niveau (barrières, croix de Saint-André), un pont rouge sur la rivière ;
   - 5 gares : Centrale (départ, index 2), Est, Ferme, Ouest, Prés ;
@@ -106,6 +130,7 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 | `batiments.js`, `maisons.js` | façades, fenêtres, vitrines, toits ; 2 niveaux de détail par carré de 90 m |
 | `voitures.js`, `mobilier.js` | voitures garées, lampadaires, petit décor, blé, eau |
 | `arbres.js` | arbres photographiés sous 8 angles (Blender), un seul appel de dessin |
+| `campagne.js` | cultures (colza, maïs, chaume), labours en relief, roseaux, bottes, silos, éoliennes, vaches ; `fouler(x, z)` couche les plantes. Les champs sont la liste `crops` de `town.js` (`type`) |
 | `ciel.js` | ciel et nuages calculés, carte de reflets, direction du soleil |
 - Pas de lumière peinte avec Blender (`npm run lumiere`) : la ville est construite par le code au chargement. Les ombres de contact sont peintes au chargement.
 - Refaire les images : `node games/vroum-ville/outils/matieres.mjs` ; Blender avec `outils/arbres_ete.py`, puis `node games/vroum-ville/outils/atlas-arbres.mjs`.
@@ -123,7 +148,10 @@ Retours : note qui monte à chaque objet (`ding`), petits jingles, particules, t
 - `node games/vroum-ville/outils/robot-missions.mjs [mission...] [--level 5] [--mobile]` (depuis la racine) : un robot joue chaque type de mission jusqu'à « réussie » (`rival-perd` : le rival doit gagner). Captures dans `.snaps/vroum-ville-robot/`.
 
 - `node games/vroum-ville/outils/verifier-plan.mjs` : vérifie qu'aucun obstacle ne gêne les rues ni les départs, et fait des vues d'en haut (`.snaps/vroum-ville-plan/`). À lancer après tout changement de plan.
+- `node games/vroum-ville/outils/robot-autoroute.mjs [--images]` : un tour de l'autoroute à 300 km/h, la pédale seule sans tourner, et les entrées et sorties. Captures dans `.snaps/vroum-ville-autoroute/`.
 - `node games/vroum-ville/outils/robot-conduite.mjs [mission...]` : un pilote prudent conduit pour de vrai ; compare le temps mis au temps donné (`timeMul` dans main.js : temps des missions x 1,6).
+
+- `node games/vroum-ville/outils/robot-vitesses.mjs [véhicule...]` : mesure pour chaque véhicule la pointe, le temps pour l'atteindre, l'arrêt, le virage pédale à fond et le choc contre un poteau fin.
 
 ## Assets externes
 - Véhicules : 12 modèles Sketchfab CC-BY 4.0 (auteurs et liens dans `assets/CREDITS.txt`, noms sur l'écran titre). Préparés avec `outils/pack_vehicules.py` (Blender) : avant = +z, taille réelle, roues séparées (`wheel_F*` / `wheel_R*`, origine sur l'axe : elles tournent, celles de devant braquent), textures WebP 512 px. ~12 Mo. Roues des motos mesurées à la main (`WHEELS` dans le script).

@@ -4,13 +4,15 @@ import { THREE } from '@kit/three.js';
 import { creerPinceau, creerSol } from './sol.js';
 import { creerBatiments, COMMERCES } from './batiments.js';
 import { creerArbres } from './arbres.js';
+import { AUTO, NAT_Z, autoroute, ecart, garder, peindre, decorer, arbresBord, creerGlissieres } from './autoroute.js';
+import { creerCampagne, creerTraces, TERRES } from './campagne.js';
 import { creerProps, creerLampadaires, creerVoitures, touffeBle, matiereEau } from './mobilier.js';
 
 export const WORLD = 624; // carré de -312 à 312 (m)
 export const HALF = WORLD / 2;
 export const RW = 15; // largeur d'une rue en ville (large : les petits conducteurs débordent)
 const SW = 3; // trottoir. Pâté de maisons = 48 - RW - 2 SW = 27 m : si on élargit encore, écarter aussi les rues
-const WIDTH = { town: RW, country: 13, nat: 20 }; // ville, route de campagne, nationale
+const WIDTH = { town: RW, country: 13, nat: AUTO.w }; // ville, route de campagne, autoroute
 const FIELD = { x0: -74, x1: -36, z0: -151, z1: -121, cell: 2.5 };
 const CROSS = { x0: 117, x1: 159, z0: -20, z1: 48 };
 const LAKE = { x: -134, z: 134, r: 18 };
@@ -37,14 +39,14 @@ const LINES = [
   { z: 120, a: -72, b: 72, k: 'town' },
   { z: 168, a: -72, b: 72, k: 'town' },
   // campagne
-  { x: -24, a: -228, b: -72, k: 'country' }, // vers la ferme et la nationale
+  { x: -24, a: NAT_Z, b: -72, k: 'country' }, // vers la ferme et l'autoroute
   { z: 24, a: 72, b: 114, k: 'country' }, // vers le cross
   { z: 120, a: 72, b: 228, k: 'country' },
-  { x: 228, a: -228, b: 120, k: 'country' },
-  { x: -276, a: -228, b: -24, k: 'country' },
+  { x: 228, a: NAT_Z, b: 120, k: 'country' },
+  { x: -276, a: NAT_Z, b: -24, k: 'country' },
   { z: -24, a: -276, b: -168, k: 'country' },
-  // la nationale : la grande ligne droite (près de 600 m)
-  { z: -228, a: -292, b: 292, k: 'nat' },
+  // la partie de l'autoroute qui passe en ville (le reste de la boucle : autoroute.js)
+  { z: NAT_Z, a: -299, b: 299, k: 'nat' },
 ];
 const ROUNDABOUTS = [[-24, 120], [-120, 24], [228, 120]];
 
@@ -208,6 +210,7 @@ export function buildTown(scene, LOOK, rng, R) {
     const h = WIDTH[L.k] / 2;
     L.w = WIDTH[L.k];
     if (L.x !== undefined) roadRects.push([L.x - h, L.a - h, L.x + h, L.b + h]);
+    else if (L.k === 'nat') roadRects.push([-AUTO.L, L.z - h, AUTO.L, L.z + h]); // la droite entière, d'un seul tenant
     else roadRects.push([L.a - h, L.z - h, L.b + h, L.z + h]);
     roadKind.push(L.k);
   }
@@ -245,7 +248,7 @@ export function buildTown(scene, LOOK, rng, R) {
     }
   });
   // marge libre autour d'un carrefour (pour lampadaires, poubelles, pointillés)
-  const clr = (n) => (n.round ? ROUND_R + 3 : RW / 2 + 4.5);
+  const clr = (n) => (n.round ? ROUND_R + 3 : n.z === NAT_Z ? WIDTH.nat / 2 + 3 : RW / 2 + 4.5);
   // rien ne pousse à moins de 7 m d'une chaussée : la vue reste dégagée
   for (const r of roadRects) occRect(r[0] - 7, r[1] - 7, r[2] + 7, r[3] + 7);
   for (const [x, z] of ROUNDABOUTS) occCircle(x, z, ROUND_R + 7);
@@ -588,30 +591,24 @@ export function buildTown(scene, LOOK, rng, R) {
   B({ x: -88, z: -135, w: 12, d: 14, h: 7, color: C.red, roof: C.roofs[0], kind: 'grange' });
   frontSign(buildings[buildings.length - 1], 'FERME', 0, 8.4, 5.4);
   B({ x: -107, z: -133, w: 10, d: 9, h: floors(2), color: C.houses[0], roof: C.roofs[3], kind: 'maison' });
-  pcyl(-98, 5, -147, 2.6, 10, C.grey);
-  pcyl(-98, 10.4, -147, 2.7, 0.8, C.red);
+  const tours = [[-98, -147, 2.6, 10], [14, 190, 2.2, 9]]; // silos
   solidC(-98, -147, 2.7);
   occRect(-114, -149, -80, -123);
+  groundOps.push(() => { rectG(-103, -126, -79, -117, TERRES.cour); rectG(-101, -150, -94, -124, TERRES.cour); }); // cour de ferme
   B({ x: -2, z: 191, w: 10, d: 9, h: floors(2), color: C.houses[2], roof: C.roofs[0], kind: 'maison' });
   B({ x: 8, z: 208, w: 12, d: 8, h: 5.5, color: C.red, roof: C.roofs[1], kind: 'hangar' });
-  pcyl(14, 4.5, 190, 2.2, 9, C.grey);
   solidC(14, 190, 2.3);
   for (const [x, z, a] of [[213, -168, 0], [213, -114, 0], [243, -72, 1], [243, 66, 1], [213, 74, 0], [-211, -39, 2], [-182, -39, 2]]) {
     const b = B({ x, z, w: rng.range(8.5, 10), d: rng.range(8.5, 10), h: floors(rng.chance(0.5) ? 2 : 1), color: rng.pick(C.houses), roof: rng.pick(C.roofs), kind: 'maison' });
     if (b) door(b, a === 0 ? Math.PI / 2 : a === 1 ? -Math.PI / 2 : Math.PI, 1.4, 2.3);
   }
-  for (const [x, z] of [[270, -120], [276, -54], [270, 12]]) {
-    pcyl(x, 11, z, 0.55, 22, C.white);
-    pbox(x + 0.4, 22.4, z, 2.6, 1.2, 1.2, C.white);
-    for (let i = 0; i < 3; i++) {
-      const phi = (i / 3) * Math.PI * 2 + x;
-      pbox(x - 1.1, 22.4 + Math.cos(phi) * 4.6, z - Math.sin(phi) * 4.6, 0.15, 9, 0.6, C.white, Math.PI / 2, 0, -phi);
-    }
-    solidC(x, z, 0.8);
+  const eoliennes = [[270, -120, 1.1], [276, -54, 1], [270, 12, 1.15]];
+  for (const [x, z] of eoliennes) {
+    solidC(x, z, 1.1);
     occCircle(x, z, 3);
   }
   {
-    // station-service au bord de la nationale
+    // station-service au bord de l'autoroute
     const sx = 120, sz = -211;
     lots.push([sx - 14, -218, sx + 14, sz + 6]);
     pbox(sx, 4.9, sz, 16, 0.5, 8, C.white);
@@ -629,7 +626,7 @@ export function buildTown(scene, LOOK, rng, R) {
     door(b, Math.PI, 2, 2.4, C.glass);
     occRect(sx - 16, -220, sx + 16, sz + 15);
   }
-  // panneaux d'entrée de ville et de la nationale
+  // panneaux d'entrée de ville et de l'autoroute
   const roadSign = (text, x, z, yaw, w = 7) => {
     rot(x, z, -w / 2 + 0.5, 0, yaw, tmp2);
     pcyl(tmp2[0], 1.5, tmp2[1], 0.08, 3, C.grey);
@@ -642,26 +639,37 @@ export function buildTown(scene, LOOK, rng, R) {
   roadSign('VROUM VILLE', -13, -156, 0);
   roadSign('VROUM VILLE', 132, 131.5, Math.PI / 2);
   roadSign('VROUM VILLE', -228, -35.5, Math.PI / 2);
-  roadSign('LIGNE DROITE', -286, -213, Math.PI / 2, 7.5);
-  roadSign('LIGNE DROITE', 282, -243, Math.PI / 2, 7.5);
-  // balises blanches le long de la nationale
-  for (let x = -284; x <= 284; x += 24) for (const s of [-1, 1]) if (roadIndexAt(x, -228 + s * 12.5) < 0) pbox(x, 0.5, -228 + s * 11.6, 0.2, 1, 0.2, C.white);
+  for (const x of [-265, -35.5, 216.5]) roadSign('LIGNE DROITE', x, -202, 0, 7.5);
+  // Autoroute : portiques, virages, éoliennes. Panneaux dans un atlas à part (celui de la ville est déjà haut).
+  const panneauxAuto = [];
+  decorer({ pbox, pcyl, C, panneau: (text, x, y, z, yaw, w, h, fond, texte) => panneauxAuto.push({ text, x, y, z, yaw, w, h, double: false, fond, texte }) });
 
-  // Ballots de paille dans le pré du sud
-  for (const [x, z] of [[36, 228], [50, 246], [66, 223], [43, 269], [72, 257], [-36, 240], [-54, 266]]) {
-    pcyl(x, 0.75, z, 0.75, 1.4, C.wheat, rng.range(0, 3), 0, Math.PI / 2);
+  // Bottes de paille sur le champ moissonné du sud
+  const bottes = [];
+  for (const [x, z] of [[36, 228], [50, 246], [66, 223], [43, 269], [72, 257], [57, 204], [80, 238]]) {
+    bottes.push([x, z, rng.range(0, 3)]);
     solidC(x, z, 0.9, 1.5);
   }
 
-  // ---------- Champs de décor (rangs de cultures) ----------
+  // ---------- Champs de décor (plantés par campagne.js) ----------
   const crops = [
-    { x0: -228, z0: -156, x1: -182, z1: -86, a: C.grassLight, b: C.grass2 },
-    { x0: 90, z0: -142, x1: 168, z1: -74, a: C.wheat, b: C.yellow },
-    { x0: -72, z0: 182, x1: -14, z1: 290, a: C.soil, b: C.soilDark },
-    { x0: 26, z0: 182, x1: 90, z1: 290, a: C.grassLight, b: C.grass },
-    { x0: 120, z0: 146, x1: 216, z1: 290, a: C.wheat, b: C.grassLight },
+    { x0: -228, z0: -156, x1: -182, z1: -86, type: 'pre' },
+    { x0: 90, z0: -142, x1: 168, z1: -74, type: 'colza' },
+    { x0: -72, z0: 182, x1: -14, z1: 290, type: 'labour' },
+    { x0: 26, z0: 182, x1: 90, z1: 290, type: 'chaume' },
+    { x0: 120, z0: 146, x1: 216, z1: 290, type: 'mais' },
   ];
-  for (const f of crops) occRect(f.x0, f.z0, f.x1, f.z1);
+  for (const f of crops) {
+    occRect(f.x0, f.z0, f.x1, f.z1);
+    if (f.type !== 'pre') continue;
+    // clôture en bois autour des vaches
+    for (const [x0, z0, x1, z1] of [[f.x0, f.z0, f.x1, f.z0], [f.x0, f.z1, f.x1, f.z1], [f.x0, f.z0, f.x0, f.z1], [f.x1, f.z0, f.x1, f.z1]]) {
+      const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 3), yaw = x0 === x1 ? Math.PI / 2 : 0;
+      for (let i = 0; i <= n; i++) pbox(x0 + ((x1 - x0) * i) / n, 0.62, z0 + ((z1 - z0) * i) / n, 0.13, 1.24, 0.13, C.trunk);
+      for (const y of [0.55, 1.0]) pbox((x0 + x1) / 2, y, (z0 + z1) / 2, l, 0.11, 0.05, C.trunk, yaw);
+      solid(Math.min(x0, x1) - 0.1, Math.min(z0, z1) - 0.1, Math.max(x0, x1) + 0.1, Math.max(z0, z1) + 0.1, 1.2);
+    }
+  }
 
   // ---------- Tremplins ----------
   const ramps = [
@@ -805,7 +813,7 @@ export function buildTown(scene, LOOK, rng, R) {
 
   // ---------- Sol : une texture dessinée une fois ----------
   // town.js dessine le plan ; sol.js en fait du bitume, des dalles, de l'herbe et de la peinture
-  const pinceau = creerPinceau({ C, WORLD, low: R.low });
+  const pinceau = creerPinceau({ C, WORLD, low: R.low, terres: Object.values(TERRES) });
   const { g, TEX, ppm } = pinceau;
   const P = (v) => (v + HALF) * ppm;
   function rectG(x0, z0, x1, z1, col) {
@@ -838,12 +846,8 @@ export function buildTown(scene, LOOK, rng, R) {
     g.fillRect(rng.range(0, TEX), rng.range(0, TEX), s, s);
   }
   g.globalAlpha = 1;
-  // champs de décor : rangs
-  for (const f of crops) {
-    rectG(f.x0, f.z0, f.x1, f.z1, f.a);
-    g.fillStyle = f.b;
-    for (let z = f.z0 + 0.6; z < f.z1; z += 2) g.fillRect(P(f.x0), P(z), (f.x1 - f.x0) * ppm, 0.9 * ppm);
-  }
+  // champs de décor : la terre sous les cultures
+  for (const f of crops) if (f.type !== 'pre') rectG(f.x0, f.z0, f.x1, f.z1, TERRES[f.type] ?? TERRES.culture);
   for (const op of groundOps) op();
   // Champ de blé
   rectG(FIELD.x0, FIELD.z0, FIELD.x1, FIELD.z1, C.soil);
@@ -862,9 +866,9 @@ export function buildTown(scene, LOOK, rng, R) {
   }
   g.globalAlpha = 1;
   // Lac et rivière (berges de sable)
-  circleG(LAKE.x, LAKE.z, LAKE.r + 2.5, C.sand);
+  circleG(LAKE.x, LAKE.z, LAKE.r + 1.8, TERRES.rive);
   g.lineCap = g.lineJoin = 'round';
-  g.strokeStyle = C.sand;
+  g.strokeStyle = TERRES.rive;
   g.lineWidth = (RIVER_W + 4) * ppm;
   g.stroke(riverPath);
   g.strokeStyle = C.water;
@@ -877,11 +881,12 @@ export function buildTown(scene, LOOK, rng, R) {
   g.stroke(railPath);
   // Trottoirs puis chaussées
   roadRects.forEach(([x0, z0, x1, z1], i) => {
+    if (roadKind[i] === 'nat') return; // calculée par sol.js
     if (roadKind[i] === 'town') rectG(x0 - SW, z0 - SW, x1 + SW, z1 + SW, C.sidewalk);
     else rectG(x0 - 0.8, z0 - 0.8, x1 + 0.8, z1 + 0.8, C.gravel); // accotements
   });
   for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R + (x === 228 ? 0.8 : SW), x === 228 ? C.gravel : C.sidewalk);
-  for (const [x0, z0, x1, z1] of roadRects) rectG(x0, z0, x1, z1, C.road);
+  roadRects.forEach(([x0, z0, x1, z1], i) => { if (roadKind[i] !== 'nat') rectG(x0, z0, x1, z1, C.road); });
   for (const [x, z] of ROUNDABOUTS) circleG(x, z, ROUND_R, C.road);
   for (const [x0, z0, x1, z1] of lots) rectG(x0, z0, x1, z1, C.road);
   // Rails noyés dans la chaussée aux passages à niveau
@@ -901,7 +906,9 @@ export function buildTown(scene, LOOK, rng, R) {
   g.restore();
   // Marquages
   const line = (x0, z0, x1, z1, w, col) => rectG(Math.min(x0, x1) - (x0 === x1 ? w / 2 : 0), Math.min(z0, z1) - (z0 === z1 ? w / 2 : 0), Math.max(x0, x1) + (x0 === x1 ? w / 2 : 0), Math.max(z0, z1) + (z0 === z1 ? w / 2 : 0), col);
+  peindre(pinceau.lignes, C.line);
   for (const e of edges) {
+    if (e.k === 'nat') continue;
     const dx = Math.sign(e.b.x - e.a.x), dz = Math.sign(e.b.z - e.a.z);
     const L = Math.abs(e.b.x - e.a.x) + Math.abs(e.b.z - e.a.z);
     const nx = dz, nz = -dx;
@@ -920,17 +927,10 @@ export function buildTown(scene, LOOK, rng, R) {
       line(ax, az, bx, bz, w, C.line);
     };
     if (e.k === 'town') dashes(0, 3, 6, 0.36);
-    else if (e.k === 'country') {
+    else {
       dashes(0, 3, 7, 0.25);
       solidLine(e.w / 2 - 0.45, 0.2);
       solidLine(-e.w / 2 + 0.45, 0.2);
-    } else {
-      solidLine(0.22, 0.15);
-      solidLine(-0.22, 0.15);
-      dashes(5, 3, 10, 0.18);
-      dashes(-5, 3, 10, 0.18);
-      solidLine(e.w / 2 - 0.5, 0.22);
-      solidLine(-e.w / 2 + 0.5, 0.22);
     }
   }
   // Passages piétons aux carrefours de la ville
@@ -975,7 +975,8 @@ export function buildTown(scene, LOOK, rng, R) {
     g.lineTo(P(depot.x + k + 1.5), P(depot.z + 3));
     g.stroke();
   }
-  const sol = creerSol(scene, { pinceau, WORLD, buildings, trees, mat: R.mat, low: R.low, aniso: R.aniso });
+  const traces = creerTraces(WORLD);
+  const sol = creerSol(scene, { pinceau, traces, WORLD, buildings, trees, mat: R.mat, low: R.low, aniso: R.aniso });
 
   // ---------- Bâtiments ----------
   const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, ...extra });
@@ -983,7 +984,8 @@ export function buildTown(scene, LOOK, rng, R) {
   const batis = creerBatiments(scene, buildings, R.mat, { low: R.low }); // règle aussi b.h sur les vrais murs
 
   // ---------- Panneaux texte (un atlas, un seul maillage) ----------
-  scene.add(makeSigns(signs, C));
+  scene.add(makeSigns(signs, C), makeSigns(panneauxAuto, C));
+  creerGlissieres(scene, R.low);
 
   // ---------- Arbres ----------
   const LOIN = HALF + 12;
@@ -994,8 +996,10 @@ export function buildTown(scene, LOOK, rng, R) {
   // lisière au loin, hors du monde : ferme l'horizon
   for (let i = 0; i < (R.low ? 150 : 300); i++) {
     const a = rng.range(0, 6.283), d = LOIN + rng.range(0, 1) ** 2 * 170, k = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    if (Math.abs(ecart(Math.cos(a) * k * d, Math.sin(a) * k * d)) < 21) continue; // pas sur l'autoroute
     foret.push({ x: Math.cos(a) * k * d, z: Math.sin(a) * k * d, h: rng.range(10, 17), nom: rng.pick(['chene', 'erable', 'tilleul']), rot: rng.range(0, 6.28), clair: rng.range(0.75, 0.98) });
   }
+  for (const [x, z] of arbresBord(rng, R.low ? 420 : 800, LOIN)) foret.push({ x, z, h: rng.range(8, 15), nom: rng.pick(['chene', 'erable', 'tilleul', 'bouleau']), rot: rng.range(0, 6.28), clair: rng.range(0.78, 1) });
   const arbres = creerArbres(scene, foret, R.arbres);
 
   const eau = matiereEau();
@@ -1008,13 +1012,14 @@ export function buildTown(scene, LOOK, rng, R) {
       pos.push(LAKE.x, 0, LAKE.z, LAKE.x + Math.cos(a1) * LAKE.r, 0, LAKE.z + Math.sin(a1) * LAKE.r, LAKE.x + Math.cos(a0) * LAKE.r, 0, LAKE.z + Math.sin(a0) * LAKE.r);
     }
     const hw = RIVER_W / 2;
-    for (let i = 0; i + 1 < riverPts.length; i++) {
-      const [x0, z0] = riverPts[i], [x1, z1] = riverPts[i + 1];
-      const l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l * hw, nz = (x1 - x0) / l * hw;
-      const ext = 0.6 / l; // léger chevauchement entre tronçons
-      const ax = x0 - (x1 - x0) * ext, az = z0 - (z1 - z0) * ext, bx = x1 + (x1 - x0) * ext, bz = z1 + (z1 - z0) * ext;
-      pos.push(ax + nx, 0, az + nz, bx + nx, 0, bz + nz, ax - nx, 0, az - nz);
-      pos.push(ax - nx, 0, az - nz, bx + nx, 0, bz + nz, bx - nx, 0, bz - nz);
+    // un seul ruban : bords communs aux coudes, sinon des triangles restent vides
+    const bord = riverPts.map(([x, z], i) => {
+      const [ax, az] = riverPts[Math.max(0, i - 1)], [bx, bz] = riverPts[Math.min(riverPts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1;
+      return [x - ((bz - az) / l) * hw, z + ((bx - ax) / l) * hw, x + ((bz - az) / l) * hw, z - ((bx - ax) / l) * hw];
+    });
+    for (let i = 0; i + 1 < bord.length; i++) {
+      const [ax, az, cx, cz] = bord[i], [bx, bz, dx, dz] = bord[i + 1];
+      pos.push(ax, 0, az, bx, 0, bz, cx, 0, cz, cx, 0, cz, bx, 0, bz, dx, 0, dz);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1023,6 +1028,19 @@ export function buildTown(scene, LOOK, rng, R) {
     water.position.y = 0.05;
     scene.add(water);
   }
+
+  // ---------- Cultures, roseaux, bottes, vaches ----------
+  const rives = [];
+  for (let i = 0; i + 1 < riverPts.length; i++) {
+    const [x0, z0] = riverPts[i], [x1, z1] = riverPts[i + 1], l = Math.hypot(x1 - x0, z1 - z0) || 1;
+    for (const s of [-1, 1]) for (const t of [0.2, 0.7]) rives.push([x0 + (x1 - x0) * t - ((z1 - z0) / l) * s * (RIVER_W / 2 + 0.3), z0 + (z1 - z0) * t + ((x1 - x0) / l) * s * (RIVER_W / 2 + 0.3)]);
+  }
+  for (let a = 0; a < 6.28; a += 0.07) rives.push([LAKE.x + Math.cos(a) * (LAKE.r + 0.3), LAKE.z + Math.sin(a) * (LAKE.r + 0.3)]);
+  const dansEau = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r - 0.5 || riverPts.some(([a, b]) => Math.hypot(x - a, z - b) < RIVER_W / 2 - 0.6);
+  const voie = [];
+  for (let i = 0; i < rail.n; i += 4) voie.push([rail.xs[i], rail.zs[i]]);
+  const libre = (x, z) => roadIndexAt(x, z) < 0 && !dansEau(x, z) && !voie.some(([a, b]) => Math.abs(x - a) < 5 && Math.abs(z - b) < 5);
+  const campagne = creerCampagne(scene, { champs: crops, rives, libre, bottes, eoliennes, tours, traces, mat: R.mat, low: R.low });
 
   // ---------- Pont du train sur la rivière ----------
   {
@@ -1139,6 +1157,7 @@ export function buildTown(scene, LOOK, rng, R) {
   // ---------- Requêtes ----------
   const inRect = (x, z, r) => x > r[0] && x < r[2] && z > r[1] && z < r[3];
   function surfaceAt(x, z) {
+    if (Math.abs(ecart(x, z)) < AUTO.w / 2) return 'road';
     for (let i = 0; i < roadRects.length; i++) if (inRect(x, z, roadRects[i])) return 'road';
     for (let i = 0; i < lots.length; i++) if (inRect(x, z, lots[i])) return 'road';
     for (let i = 0; i < ROUNDABOUTS.length; i++) {
@@ -1218,7 +1237,8 @@ export function buildTown(scene, LOOK, rng, R) {
       }
     }
     const lim = HALF - 3;
-    if (Math.abs(pos.x) > lim || Math.abs(pos.z) > lim) {
+    if (garder(pos, r, y, lim, hit)) any = hit; // glissières de l'autoroute
+    if ((Math.abs(pos.x) > lim || Math.abs(pos.z) > lim) && Math.abs(ecart(pos.x, pos.z)) > AUTO.g) {
       hit.nx = Math.abs(pos.x) > lim ? -Math.sign(pos.x) : 0;
       hit.nz = Math.abs(pos.z) > lim ? -Math.sign(pos.z) : 0;
       pos.x = Math.max(-lim, Math.min(lim, pos.x));
@@ -1260,13 +1280,16 @@ export function buildTown(scene, LOOK, rng, R) {
 
   return {
     rail, stations, ramps, RAMP, houses, buildings, binSpots, depot, nodes, edges, fieldCells, wheat, setWheat,
-    surfaceAt, heightAt, collide, blocked, nearestNode, FIELD, CROSS, LAKE, RIVER, RIVER_W, roadRects, roadKind, lots,
+    surfaceAt, heightAt, collide, blocked, nearestNode, FIELD, CROSS, LAKE, RIVER, RIVER_W, autoroute, roadRects, roadKind, lots,
     roundabouts: ROUNDABOUTS.map(([x, z]) => ({ x, z, r: ROUND_R, island: ISLAND_R })), crossings,
+    PRE: crops.find((f) => f.type === 'pre'), // pré clôturé, avec des vaches
+    fouler: traces.fouler, // un véhicule passe : les plantes se couchent
     // à chaque image : détail des bâtiments selon la distance, vent, vagues
     animer(camera, t) {
       batis.suivre(camera.position);
       sol.temps(t);
       arbres.temps(t);
+      campagne.temps(t);
       eau.uT.value = t;
     },
     spawn: { x: -48, z: 58, a: 0 }, // devant le garage

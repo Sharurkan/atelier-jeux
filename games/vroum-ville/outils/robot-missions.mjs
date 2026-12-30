@@ -9,6 +9,8 @@ const CASES = {
   feu: 'pompier', chat: 'pompier', poursuite: 'police', radar: 'police', poubelles: 'poubelle', nettoyage: 'poubelle',
   moisson: 'tracteur', foin: 'tracteur', course: 'f1', rival: 'sportive', taxi: 'supercar', sauts: 'cross',
   livraison: 'camion', depannage: 'camion', gare: 'train',
+  sauvetage: 'pompier', herbes: 'pompier', labour: 'tracteur', semis: 'tracteur', vaches: 'tracteur', perdu: 'police',
+  demenagement: 'camion', troupeau: 'train', vitesse: 'supercar',
 };
 const args = process.argv.slice(2);
 const level = args.includes('--level') ? +args[args.indexOf('--level') + 1] : 0;
@@ -76,10 +78,50 @@ function robotInPage() {
         }
       }
     },
-    moisson() {
-      const c = v.town.fieldCells.find((q) => !q.cut);
-      if (c) tp(c.x, c.z);
-      shot ||= ms.moisson.got > 30;
+    champ(m) {
+      const c = v.town.fieldCells.find((q) => !q.cut), z = m === ms.moisson ? P.veh.len / 2 + 0.8 : -P.veh.len / 2 - 1;
+      if (c) tp(c.x, c.z - z, 0);
+      P.speed = 5;
+      shot ||= m.got > 45 || m.got > m.need * 0.85;
+    },
+    labour(m) { S.champ(m); },
+    semis(m) { S.champ(m); },
+    moisson(m) { S.champ(m); },
+    sauvetage(m) {
+      if (m.phase === 1) return S.feu(ms.feu);
+      if (Math.hypot(P.x - m.spot.x, P.z - m.spot.z) > 2) tp(m.spot.x, m.spot.z);
+      hold(true);
+      shot ||= m.got === 1 && m.ext > 0.8;
+    },
+    herbes(m) {
+      const t = m.target;
+      if (t && Math.hypot(P.x - t.x, P.z - t.z) > 9) tp(t.x + (P.x > t.x ? 6 : -6), t.z - 5, 0.8);
+      hold(true);
+      shot ||= m.got === 1 && m.cur?.hp < 0.6;
+    },
+    vaches(m) { const t = m.target; if (t) tp(t.x + 1, t.z, 0); shot ||= m.got > 0 && m.got === m.n && m.end < 0.8; },
+    perdu(m) {
+      if (m.phase === 0) tp(m.a.x + 3, m.a.z);
+      else if (m.phase === 2) tp(m.b.x + 4, m.b.z);
+      shot ||= m.phase === 4;
+    },
+    demenagement(m) {
+      const t = m.phase === 0 ? m.A : m.B;
+      if (Math.hypot(P.x - t.x, P.z - t.z) > 7) tp(t.x + 5, t.z - 1);
+      shot ||= m.phase === 1 && m.got === 1;
+    },
+    troupeau(m) {
+      if (!m.next()) return;
+      const g0 = m.gap(m.next());
+      if (g0 > 15) P.s += Math.min(1.5, g0 - 14);
+      else g.tap('action');
+      shot ||= g0 < 40 && m.got === 1;
+    },
+    vitesse(m) {
+      const [x0, z0, x1, z1] = m.info().droite, X = x1 - x0 > z1 - z0;
+      if (!m.on()) tp(X ? 0 : (x0 + x1) / 2, X ? (z0 + z1) / 2 : 0, X ? Math.PI / 2 : 0);
+      P.speed = P.veh.top ?? P.veh.maxSpeed;
+      shot ||= m.hold > m.need / 2;
     },
     foin(m) { const t = m.target; if (t) tp(t.x + (m.carry ? 0 : 0.5), t.z); shot ||= m.got >= 1 && !!m.carry; },
     livraison(m) {

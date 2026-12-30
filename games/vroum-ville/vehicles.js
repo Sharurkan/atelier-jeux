@@ -1,5 +1,6 @@
 // Les véhicules : réglages de conduite + modèles 3D en formes simples (avant = +z, sol = y 0).
 import { THREE, createGLTFLoader } from '@kit/three.js';
+import { FICHES, construireSport } from './sport.js';
 
 // Modèles réalistes (Sketchfab CC-BY, voir assets/CREDITS.txt), préparés dans Blender :
 // avant = +z, posés au sol, taille réelle. Si un fichier manque, la forme simple en code est utilisée.
@@ -16,6 +17,7 @@ export async function loadRealModels() {
         o.receiveShadow = true;
         // le ciel se reflète dessus : on garde le vrai métal, sans aller jusqu'au miroir
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = 0.45; } // vitre simple : le vrai verre fait dessiner toute la ville deux fois
           if ('metalness' in m) {
             m.metalness = Math.min(m.metalness, 0.85);
             m.roughness = Math.max(m.roughness, 0.14);
@@ -38,19 +40,31 @@ export async function loadRealModels() {
   return out;
 }
 
-// maxSpeed m/s, accel m/s², turn rad/s, offroad 0..1 (1 = aussi rapide dans l'herbe), len/width (collisions)
+// maxSpeed m/s : vitesse en ville, celle des missions. top m/s (km/h / 3,6) : la vraie vitesse de pointe,
+// atteinte seulement quand la route est libre et droite devant (voir vitesseLibre dans main.js). accel m/s², turn rad/s, offroad 0..1 (1 = aussi rapide dans l'herbe), len/width (collisions)
 export const VEHICLES = [
-  { id: 'pompier', name: 'Camion de pompiers', mission: 'feu', maxSpeed: 20, accel: 9, turn: 1.7, offroad: 0.6, len: 6.4, width: 2.4, action: 'Eau' },
-  { id: 'police', name: 'Voiture de police', mission: 'poursuite', maxSpeed: 28, accel: 14, turn: 2.3, offroad: 0.5, len: 4.6, width: 1.9, action: 'Sirène' },
-  { id: 'poubelle', name: 'Camion poubelle', mission: 'poubelles', maxSpeed: 17, accel: 7, turn: 1.7, offroad: 0.6, len: 6.6, width: 2.4, action: 'Klaxon' },
-  { id: 'tracteur', name: 'Tracteur', mission: 'moisson', maxSpeed: 12, accel: 7, turn: 2.0, offroad: 1, len: 3.8, width: 2.6, action: 'Klaxon' },
-  { id: 'f1', name: 'Bolide F1', mission: 'course', maxSpeed: 36, accel: 19, turn: 2.3, offroad: 0.3, len: 5.4, width: 2.0, action: 'Klaxon' },
-  { id: 'sportive', name: 'Sportive', mission: 'course', maxSpeed: 31, accel: 15, turn: 2.4, offroad: 0.45, len: 4.4, width: 1.9, action: 'Klaxon' },
-  { id: 'supercar', name: 'Supercar', mission: 'course', maxSpeed: 34, accel: 18, turn: 2.2, offroad: 0.4, len: 4.6, width: 2.1, action: 'Klaxon' },
-  { id: 'cross', name: 'Moto cross', mission: 'sauts', maxSpeed: 24, accel: 15, turn: 2.8, offroad: 1, len: 2.0, width: 0.9, action: 'Klaxon', moto: true },
-  { id: 'moto', name: 'Moto de course', mission: 'course', maxSpeed: 34, accel: 17, turn: 2.5, offroad: 0.35, len: 2.1, width: 0.9, action: 'Klaxon', moto: true },
-  { id: 'camion', name: 'Camion', mission: 'livraison', maxSpeed: 19, accel: 7, turn: 1.6, offroad: 0.6, len: 6.6, width: 2.5, action: 'Klaxon' },
-  { id: 'train', name: 'Train', mission: 'gare', maxSpeed: 22, accel: 4.5, turn: 0, offroad: 1, len: 6.2, width: 2.4, action: 'Sifflet', rail: true },
+  { id: 'pompier', name: 'Camion de pompiers', mission: 'feu', maxSpeed: 20, top: 30.6, accel: 9, turn: 1.7, offroad: 0.6, len: 6.4, width: 2.4, action: 'Eau' },
+  { id: 'police', name: 'Voiture de police', mission: 'poursuite', maxSpeed: 28, top: 64, accel: 14, turn: 2.3, offroad: 0.5, len: 4.6, width: 1.9, action: 'Sirène' },
+  { id: 'poubelle', name: 'Camion poubelle', mission: 'poubelles', maxSpeed: 17, top: 25, accel: 7, turn: 1.7, offroad: 0.6, len: 6.6, width: 2.4, action: 'Klaxon' },
+  { id: 'tracteur', name: 'Tracteur', mission: 'moisson', maxSpeed: 12, top: 12.5, accel: 7, turn: 2.0, offroad: 1, len: 3.8, width: 2.6, action: 'Klaxon' },
+  { id: 'f1', name: 'Bolide F1', mission: 'course', maxSpeed: 36, top: 100, accel: 19, turn: 2.3, offroad: 0.3, len: 5.4, width: 2.0, action: 'Klaxon' },
+  { id: 'sportive', name: 'Sportive', mission: 'course', maxSpeed: 31, top: 86.2, accel: 15, turn: 2.4, offroad: 0.45, len: 4.4, width: 1.9, action: 'Klaxon' },
+  { id: 'supercar', name: 'Supercar', mission: 'course', maxSpeed: 34, top: 97.3, accel: 18, turn: 2.2, offroad: 0.4, len: 4.6, width: 2.1, action: 'Klaxon' },
+  // voitures de sport dessinées par le code (sport.js) : noms génériques, ni marque ni logo
+  { id: 'turbo', name: 'Turbo argentée', mission: 'course', maxSpeed: 31, top: 91.7, accel: 17, turn: 2.4, offroad: 0.45, len: 4.52, width: 1.9, action: 'Klaxon' },
+  { id: 'retro', name: 'Sportive rétro', mission: 'course', maxSpeed: 28, top: 66.7, accel: 13, turn: 2.4, offroad: 0.45, len: 4.16, width: 1.7, action: 'Klaxon' },
+  { id: 'berlinette', name: 'Berlinette rouge', mission: 'course', maxSpeed: 33, top: 94.4, accel: 18, turn: 2.3, offroad: 0.4, len: 4.58, width: 1.96, action: 'Klaxon' },
+  { id: 'spider', name: 'Spider sans toit', mission: 'course', maxSpeed: 32, top: 90.3, accel: 17, turn: 2.3, offroad: 0.4, len: 4.54, width: 1.94, action: 'Klaxon' },
+  { id: 'taureau', name: 'Flèche verte', mission: 'course', maxSpeed: 33, top: 90.3, accel: 18, turn: 2.3, offroad: 0.4, len: 4.5, width: 1.96, action: 'Klaxon' },
+  { id: 'papaye', name: 'Fusée orange', mission: 'course', maxSpeed: 33, top: 95.8, accel: 18, turn: 2.4, offroad: 0.4, len: 4.56, width: 1.96, action: 'Klaxon' },
+  { id: 'hyper', name: 'Hyper bleue', mission: 'course', maxSpeed: 35, top: 116.7, accel: 20, turn: 2.2, offroad: 0.35, len: 4.54, width: 2.04, action: 'Klaxon' },
+  { id: 'gt', name: 'Grand tourisme', mission: 'course', maxSpeed: 31, top: 87.5, accel: 16, turn: 2.2, offroad: 0.45, len: 4.74, width: 1.94, action: 'Klaxon' },
+  { id: 'muscle', name: 'Grosse américaine', mission: 'course', maxSpeed: 30, top: 69.4, accel: 15, turn: 2.1, offroad: 0.45, len: 4.8, width: 1.92, action: 'Klaxon' },
+  { id: 'suv', name: 'Tout-terrain sport', mission: 'course', maxSpeed: 29, top: 84.7, accel: 15, turn: 2.1, offroad: 0.8, len: 5.04, width: 2.0, action: 'Klaxon' },
+  { id: 'cross', name: 'Moto cross', mission: 'sauts', maxSpeed: 24, top: 36.2, accel: 15, turn: 2.8, offroad: 1, len: 2.0, width: 0.9, action: 'Klaxon', moto: true },
+  { id: 'moto', name: 'Moto de course', mission: 'course', maxSpeed: 34, top: 83.4, accel: 17, turn: 2.5, offroad: 0.35, len: 2.1, width: 0.9, action: 'Klaxon', moto: true },
+  { id: 'camion', name: 'Camion', mission: 'livraison', maxSpeed: 19, top: 25, accel: 7, turn: 1.6, offroad: 0.6, len: 6.6, width: 2.5, action: 'Klaxon' },
+  { id: 'train', name: 'Train', mission: 'gare', maxSpeed: 22, top: 33.4, accel: 4.5, turn: 0, offroad: 1, len: 6.2, width: 2.4, action: 'Sifflet', rail: true },
 ];
 export const VEHICLE = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 
@@ -481,5 +495,5 @@ export function createModels(C, flat = true, real = {}) {
   }
   const realId = (id) => (id === 'voleur' ? 'sportive' : id);
 
-  return { build: (id, ...a) => (real[realId(id)] ? realBuild(realId(id)) : B[id](...a)), M };
+  return { build: (id, ...a) => (FICHES[id] ? construireSport(id, make) : real[realId(id)] ? realBuild(realId(id)) : B[id](...a)), M };
 }

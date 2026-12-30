@@ -126,7 +126,7 @@ const EDIFICES = {
   ecoleBasse: { mur: K.claire, murT: '#ffffff', bande: '#2f6f9f', larg: 2.1, pas: 3 },
   magasin: { mur: K.bardage, murT: '#e3e3df', bande: '#c3261f', fenetres: false, soub: K.beton },
   gare: { mur: K.rose, murT: '#ffffff', pente: K.ardoise, linteau: 'pierre', cordon: true, imposte: true, larg: 1.3 },
-  grange: { mur: K.planches, murT: '#a8392e', pente: K.tuileVieille, penteT: '#e3c9bb', fenetres: false, soub: K.beton },
+  grange: { mur: K.planches, murT: '#8f4a3c', pente: K.tuileVieille, penteT: '#e3c9bb', fenetres: false, soub: K.beton },
   hangar: { mur: K.bardage, murT: '#a9584a', pente: K.bardage, penteT: '#b9bfc3', fenetres: false, soub: K.beton },
   boutique: { mur: K.enduit, murT: '#f1eee6', bande: '#c3261f', larg: 2 },
 };
