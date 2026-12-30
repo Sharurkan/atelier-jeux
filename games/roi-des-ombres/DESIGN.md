@@ -410,4 +410,4 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Format Ogg Opus : muet sur iPhone et iPad avant iOS 18.4. Sans effet sur la tablette Android.
 - Cris du loup, du démon et du dragon, bond de Vieux Croc et souffle : refusés deux fois par Bryan (T-rex accéléré ou ralenti, puis voix calculées). Faits maintenant avec de vrais loups, lions, tigres et flammes, peu transformés. À retenir : pour une bête, partir d'un vrai enregistrement.
 - Pour refaire la banque de zéro : `telecharger.mjs`, `decode.mjs`, puis `fabriquer.mjs tout`.
-- À faire : 3e écoute par Bryan, essai sur la tablette. Pas de musique ni d'ambiance pour l'instant.
+- Écoute validée par Bryan (30/12/2026). À faire : essai sur la tablette. Pas de musique ni d'ambiance pour l'instant.
