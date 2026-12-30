@@ -27,4 +27,4 @@ guilde/*.webp : portraits originaux générés par IA le 29/12/2026 avec Qwen-Im
   Trois planches de quatre portraits, découpées. Issues de captures d'écran, pas des fichiers d'origine.
 chargement.webp : silhouette du dragon du néant (neant.webp), recolorée par le jeu. Même origine et même licence que neant.webp.
 
-objets/*.webp : armes, coffres et marchand créés pour ce jeu, sculptés et dessinés en code (outils/arme, outils/armes, outils/coffre, outils/mimique, outils/marchand). Aucun modèle ni image externe.
+objets/*.webp : armes, coffres, marchand, portes, autel, étages de la Tour, étendards et lieux d'expédition créés pour ce jeu, sculptés et dessinés en code (outils/arme, outils/armes, outils/coffre, outils/mimique, outils/marchand, outils/lieux). Aucun modèle ni image externe.

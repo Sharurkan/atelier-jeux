@@ -10,6 +10,7 @@ import { enFilm, taille, echelleVraie, largeur, gueule, assise, milieu } from '.
 import { dessineMonstre } from './monstres.js';
 import { ENTREES, entree, entreeFond, entreeDevant, photographie, dessineMort } from './theatre.js';
 import { dessineRoi, elan } from './roi.js';
+import { objet } from './objets.js';
 
 const Z = 0.46; // recul de la caméra : l'armée entière tient à l'écran
 const W = 540;
@@ -258,23 +259,18 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     dissipe(ctx, m.x, m.t, 70 * m.k * (m.chef ? 2.4 : 1));
     ctx.restore();
   }
-  function banniere(i, x, z, coul, k = 1) {
-    const y = solY(z);
+  /** L'étendard d'un château pris, planté en (x, z) : la hampe ne bouge pas, la toile flotte. */
+  function banniere(i, x, z) {
+    const hampe = objet('mat');
+    const toile = objet(`etendard-${SIEGE.mondes[i]}`);
+    if (!hampe || !toile) return;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(solK(z) * k, solK(z) * k);
-    ligne(ctx, '#1a1230', 11, 0, 0, 0, -450);
-    ligne(ctx, '#7a68a8', 4, -2, 0, -2, -450);
-    ctx.beginPath();
-    ctx.moveTo(4, -444);
-    for (let j = 1; j <= 6; j++) ctx.lineTo(4 + j * 19, -444 + Math.sin(B.t * 3 + i + j * 0.7) * 2.2 * j);
-    for (let j = 6; j >= 0; j--) ctx.lineTo(4 + j * 19 - (j === 6 ? 0 : 0), (j === 3 ? -250 : -290) + Math.sin(B.t * 3 + i + j * 0.7) * 2.2 * j);
-    ctx.closePath();
-    ctx.fillStyle = melange(coul, '#140b28', 0.45); ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = coul; ctx.stroke();
-    const d = Math.sin(B.t * 3 + i + 2) * 6;
-    dur(ctx, [38, -392 + d, 50, -368 + d, 62, -400 + d, 74, -368 + d, 86, -392 + d, 80, -338 + d, 44, -338 + d]); // une couronne
-    ctx.fillStyle = '#ffffffd0'; ctx.fill();
+    ctx.translate(x, solY(z));
+    ctx.scale(solK(z) * 1.12, solK(z) * 1.12);
+    ctx.drawImage(hampe, -115, -440, 230, 446);
+    ctx.translate(0, -362);
+    ctx.transform(1, 0, 0.07 * Math.sin(B.t * 2.2 + i * 1.3), 1 + 0.02 * Math.sin(B.t * 3.1 + i), 0, 0);
+    ctx.drawImage(toile, -90, -8, 180, 312);
     ctx.restore();
   }
   const bannieres = (n) => Math.min(6, n);
@@ -287,7 +283,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     ctx.scale(Z, Z);
     ctx.translate(-W / 2, -PIED);
     const nb = bannieres(S.sieges + (q.phase === 'fin' && q.res?.gagne ? 0 : 1));
-    for (let i = 0; i < nb; i++) banniere(i, -260 + i * 118, 3.3, MONDES[SIEGE.mondes[i]].lueur);
+    for (let i = 0; i < nb; i++) banniere(i, -260 + i * 118, 3.3);
     for (const m of B.morts) mort(m);
     for (const r of B.ordre) {
       if (r.g === 's') { const b = B.soldats[r.i]; const but = q.ennemis[Math.max(0, q.soldats[r.i].cible)]; const av = b.u === null || deLoin(typeDe(ESP[q.soldats[r.i].id])) ? 0 : 1 - Math.abs(b.u); r.z = b.z + (but.z - b.z) * av; } else if (r.g === 'e') r.z = q.ennemis[r.i].z;
@@ -428,10 +424,12 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     for (let i = 0; i < 6; i++) {
       const x = 170 + i * 56;
       const a = i < S.sieges;
-      const c = a ? MONDES[SIEGE.mondes[i]].lueur : '#ffffff30';
-      dur(ctx, [x, 694, x + 36, 694, x + 36, 740, x + 18, 728, x, 740]);
-      ctx.fillStyle = a ? melange(c, '#140b28', 0.4) : '#17122e'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = c; ctx.stroke();
-      if (a) { dur(ctx, [x + 9, 704, x + 14, 711, x + 18, 702, x + 22, 711, x + 27, 704, x + 25, 720, x + 11, 720]); ctx.fillStyle = '#ffffff'; ctx.fill(); }
+      const im = objet(`etendard-${SIEGE.mondes[i]}`);
+      if (!im) continue;
+      if (a) halo(ctx, x + 18, 722, 44, MONDES[SIEGE.mondes[i]].lueur, 0.5);
+      ctx.globalAlpha = a ? 1 : 0.16;
+      ctx.drawImage(im, x - 4, 684, 44, 76);
+      ctx.globalAlpha = 1;
     }
   }
   const DOUX = melange(PAL.fg, PAL.bg, 0.35);

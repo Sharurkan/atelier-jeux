@@ -63,7 +63,7 @@ export const PORTES = {
   autel: { nom: 'Autel', aide: 'Un pouvoir fort contre 30 % de ta vie', coul: '#e0405a', poids: 10 },
   tresor: { nom: 'Trésor', aide: 'Beaucoup d’or… ou une Mimique', coul: '#ffc65c', poids: 10 },
   garde: { nom: 'Gardien', aide: 'Un gardien barre la route', coul: '#ff4d74' },
-  chef: { nom: 'Le Roi creux', aide: 'Le maître du donjon', coul: '#ff4d74' },
+  chef: { nom: 'Le Roi creux', aide: 'Le maître du donjon', coul: '#c04dff' },
 };
 const jourDe = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 

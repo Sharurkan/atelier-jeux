@@ -9,6 +9,7 @@ import { typeDe, mouvement, ombreSol, effet, dissipe } from './combat.js';
 import { enFilm, taille, echelleVraie, largeur, gueule, visage, assise, milieu } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
+import { objet } from './objets.js';
 import { creerTrone, rangTrone, TRONES } from './trone.js';
 
 const W = 540;
@@ -153,10 +154,9 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     if (dort) for (let i = 0; i < 2; i++) { const p = (B.t * 0.35 + i * 0.5 + x * 0.01) % 1; ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8; txt('z', sx + r * 30 + p * 18, top + 14 - p * 34, 14 + p * 10, '#d9c2ff', 'center', 900); ctx.globalAlpha = 1; }
     if (!B.decore && G.cadeau(id)) { // un cadeau attend
       const yy = top - 10 + Math.sin(B.t * 3 + x) * 4;
-      halo(ctx, sx, yy, 26, '#ffc65c', 0.8);
-      dur(ctx, [sx - 9, yy - 5, sx + 9, yy - 5, sx + 9, yy + 10, sx - 9, yy + 10]); ctx.fillStyle = '#ffc65c'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#0b0814'; ctx.stroke();
-      ctx.fillStyle = '#c4163a'; ctx.fillRect(sx - 2, yy - 5, 4, 15); ctx.fillRect(sx - 9, yy - 1, 18, 3.5);
-      dur(ctx, [sx, yy - 5, sx - 8, yy - 12, sx - 2, yy - 13, sx, yy - 8, sx + 2, yy - 13, sx + 8, yy - 12]); ctx.fill();
+      halo(ctx, sx, yy, 34, '#a56bff', 0.75);
+      const im = objet('cadeau');
+      if (im) ctx.drawImage(im, sx - 16, yy - 21, 32, 34);
     }
   }
 

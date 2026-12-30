@@ -149,6 +149,7 @@ export function ecranEquipes() {
   });
   boutonsDessus();
 }
+let voiles = null;
 export function ecranExpe() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
@@ -159,7 +160,23 @@ export function ecranExpe() {
     const m = S.missions[l];
     const pret = m && M.reste(l) <= 0;
     if (pret) halo(ctx, W / 2, y + 120, 300, L.coul, 0.35 + 0.1 * Math.sin(anim.t * 3), 150);
-    cadre(24, y, 492, 240, CARTE, L.coul, 14, pret ? 3.4 : 2);
+    cadre(24, y, 492, 240, CARTE, null, 14);
+    const im = objet(`lieu-${L.image}`);
+    if (im) { // le lieu en fond, éteint sous les textes
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(38, y); ctx.lineTo(516, y); ctx.lineTo(516, y + 226); ctx.lineTo(502, y + 240); ctx.lineTo(24, y + 240); ctx.lineTo(24, y + 14); ctx.closePath(); ctx.clip();
+      ctx.globalAlpha = m || game.plan[l]?.ids.some(Boolean) ? 0.85 : 0.5;
+      halo(ctx, 330, y + 90, 240, L.coul, 0.5, 130);
+      ctx.drawImage(im, -92, y - 44, 610, 298); // le sujet du lieu tombe entre les ombres et les boutons
+      ctx.globalAlpha = 1;
+      ctx.translate(0, y);
+      const g = voiles ??= [[0, 30, 0, 100, 'd8', '20'], [0, 225, 0, 150, 'e8', '20']].map(([x0, y0, x1, y1, a, z]) => { const v = ctx.createLinearGradient(x0, y0, x1, y1); v.addColorStop(0, `#0d0a20${a}`); v.addColorStop(1, `#0d0a20${z}`); return v; });
+      ctx.fillStyle = g[0]; ctx.fillRect(24, 0, 492, 120);
+      ctx.fillStyle = g[1]; ctx.fillRect(24, 120, 492, 120);
+      ctx.restore();
+    }
+    cadre(24, y, 492, 240, null, L.coul, 14, pret ? 3.4 : 2);
+    if (m && !pret) cadre(330, y + 89, 172, 50, '#0b0814c8', null, 10); // « Rappeler » se lit devant le décor
     txt(L.nom, 42, y + 29, 25, L.coul, 'left', 900);
     txt(L.but, 42, y + 57, 16, DOUX, 'left', 600, 456);
     txt(`À l’aise : ${L.dons.map((d) => DONS[d].toLowerCase()).join(' ou ')}`, 498, y + 29, 14, DOUX, 'right', 600, 210);
@@ -200,35 +217,34 @@ export function ecranTour() {
   const E = M.etage(n);
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
-  halo(ctx, 106, 480, 300, '#7a3dff', 0.4, 460);
+  // La tour, l'étage à tenter au deuxième rang. Les fenêtres sont percées : la lumière est derrière la pierre.
+  const bas = Math.max(1, Math.min(fin - 8, n - 1));
+  halo(ctx, 104, 250, 250, '#7a3dff', 0.45, 330);
+  halo(ctx, 104, 760, 230, '#b03a6a', 0.3, 200);
+  let cadreIci = null;
+  for (let i = 0; i < 9; i++) {
+    const k = bas + i;
+    const y = 862 - i * 80; // le bas de l'étage
+    const boss = k % 10 === 0;
+    const grand = k % REGLES.tour.grand === 0;
+    const w = grand ? 170 : boss ? 152 : 132;
+    const fait = k <= S.tour;
+    const ici = k === n && !fait;
+    const c = fait ? '#ffb84a' : ici ? '#8dffb0' : boss ? '#7a1530' : '#0b0818';
+    if (bas + 8 < fin) ctx.globalAlpha = [1, 0.8, 0.45][Math.max(0, i - 6)]; // le haut se perd dans la nuit
+    ctx.fillStyle = c; ctx.fillRect(82, y - 68, 44, 60);
+    if (fait || ici) halo(ctx, 104, y - 26, 34, '#ffffff', fait ? 0.35 + 0.08 * Math.sin(anim.t * 5 + k * 2) : 0.4 + 0.2 * Math.sin(anim.t * 4));
+    const im = objet(grand ? 'tour-grand' : boss ? 'tour-gardien' : 'tour-etage');
+    if (im) ctx.drawImage(im, 4, y - 96, 200, 98);
+    if (fait || ici) halo(ctx, 104, y - 34, 62, c, 0.42);
+    txt(String(k), 104, y - 26, 21, fait || ici ? '#1a1030' : '#ffffffc0', 'center', 900);
+    if (ici) cadreIci = [104 - w / 2 - 4, y - 83, w + 8, 84];
+    ctx.globalAlpha = 1;
+  }
+  if (cadreIci) cadre(...cadreIci, null, '#8dffb0', 8, 3);
   txt('La Tour', 26, 46, 38, PAL.fg, 'left', 900);
   txt(`${S.tour} / ${fin}`, 514, 46, 28, PAL.secondary, 'right', 900);
   txt('Un combat par étage, une règle par combat', 26, 84, 17, DOUX, 'left', 600);
-  // La tour, l'étage à tenter au deuxième rang
-  const bas = Math.max(1, Math.min(fin - 8, n - 1));
-  for (let i = 0; i < 9; i++) {
-    const k = bas + i;
-    const y = 782 - i * 80;
-    const boss = k % 10 === 0;
-    const w = k % REGLES.tour.grand === 0 ? 184 : boss ? 164 : 136;
-    const x = 104 - w / 2;
-    ctx.fillStyle = '#241c48'; ctx.fillRect(x, y, w, 76);
-    ctx.fillStyle = '#352a66'; ctx.fillRect(x, y, w, 8);
-    ctx.fillStyle = '#181034'; ctx.fillRect(x + w - 16, y + 8, 16, 68);
-    for (let j = 0; j < 3; j++) { ctx.fillStyle = '#1c1540'; ctx.fillRect(x + 8 + ((j * 47 + k * 13) % (w - 44)), y + 20 + j * 18, 26, 7); }
-    const fait = k <= S.tour;
-    const ici = k === n && !fait;
-    if (fait || ici) halo(ctx, 104, y + 42, 54, fait ? '#ffb84a' : '#8dffb0', 0.6);
-    ctx.beginPath(); ctx.moveTo(84, y + 68); ctx.lineTo(84, y + 36); ctx.arc(104, y + 36, 20, Math.PI, 0); ctx.lineTo(124, y + 68); ctx.closePath();
-    ctx.fillStyle = fait ? '#ffc65c' : ici ? '#8dffb0' : boss ? '#6a1530' : '#0b0818'; ctx.fill();
-    txt(String(k), 104, y + 47, 20, fait || ici ? '#1a1030' : '#ffffffb0', 'center', 900);
-    if (ici) cadre(x - 5, y - 3, w + 10, 82, null, '#8dffb0', 8, 3);
-  }
-  for (let i = 0; i < 9; i++) if ((bas + i) % 10 === 0) { // couronne des étages de gardien
-    const x = 22;
-    const y = 782 - i * 80;
-    dur(ctx, [x + 8, y + 12, x + 4, y - 10, x + 14, y - 2, x + 22, y - 14, x + 30, y - 2, x + 40, y - 10, x + 36, y + 12]); ctx.fillStyle = '#ffd257'; ctx.fill();
-  }
   // L'étage suivant
   cadre(206, 112, 310, 372, CARTE, E.boss ? PAL.danger : PAL.primary, 14, 2.4);
   if (S.tour >= fin) { txt('Sommet atteint', 361, 260, 30, PAL.secondary, 'center', 900); txt('La Tour est à toi', 361, 300, 20, PAL.fg, 'center', 700); } else {
@@ -250,7 +266,7 @@ export function ecranTour() {
     if (E.essence) gain.push(`${E.essence} essence${E.essence > 1 ? 's' : ''}`);
     if (E.eclats) gain.push(`${E.eclats} éclat${E.eclats > 1 ? 's' : ''}`);
     txt('Gain', 224, 440, 16, DOUX, 'left', 600);
-    txt(gain.join(', '), 500, 440, 17, PAL.fg, 'right', 800, 235);
+    txt(gain.join(', '), 500, 440, 17, PAL.fg, 'right', 800, 212);
     if (E.grand) { const G = GRACES[n / REGLES.tour.grand - 1]; txt(`Relique et ${G.nom} : ${G.effet}`, 500, 465, 17, PAL.secondary, 'right', 800, 276); } else if (E.boss) txt(`Relique : ${laRelique(n / 10 - 1).effet}`, 500, 465, 17, laRelique(n / 10 - 1).coul, 'right', 800, 276);
     else txt('XP pour tes ombres', 500, 465, 16, DOUX, 'right', 600);
   }

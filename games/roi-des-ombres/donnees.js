@@ -194,9 +194,9 @@ ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2
 
 // Expéditions : dons = les bonus d'ombre qui y sont à l'aise (×1,5).
 export const LIEUX = [
-  { nom: 'La mine d’or', gain: 'or', but: 'De l’or, comme si tu combattais à deux endroits', dons: ['or', 'vitesse'], coul: '#ffc65c' },
-  { nom: 'Le sanctuaire', gain: 'benir', but: 'Une bénédiction pour toutes tes ombres', dons: ['crit', 'ombre'], coul: '#5fe3ff' },
-  { nom: 'Le champ des morts', gain: 'ames', but: 'Elles rattrapent ton équipe et ramènent une âme', dons: ['attaque', 'vie'], coul: '#a56bff' },
+  { nom: 'La mine d’or', image: 'mine', gain: 'or', but: 'De l’or, comme si tu combattais à deux endroits', dons: ['or', 'vitesse'], coul: '#ffc65c' },
+  { nom: 'Le sanctuaire', image: 'sanctuaire', gain: 'benir', but: 'Une bénédiction pour toutes tes ombres', dons: ['crit', 'ombre'], coul: '#5fe3ff' },
+  { nom: 'Le champ des morts', image: 'morts', gain: 'ames', but: 'Elles rattrapent ton équipe et ramènent une âme', dons: ['attaque', 'vie'], coul: '#a56bff' },
 ];
 export const DUREES = [0.25, 1, 4]; // heures
 

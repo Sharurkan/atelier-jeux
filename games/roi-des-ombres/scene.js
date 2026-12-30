@@ -22,7 +22,7 @@ import { bataille } from './lieux.js';
 import { FAVEURS } from './donnees.js';
 import { dessinePlaies } from './marques.js';
 import { porteRouge } from './portes.js';
-import { marchand } from './objets.js';
+import { marchand, autel } from './objets.js';
 
 const COUL_FAVEUR = Object.fromEntries(FAVEURS.map((f) => [f.k, f.coul])); // en combat, il porte la couleur de sa Faveur
 
@@ -214,6 +214,7 @@ function dessineRencontre() {
     jaillit(ctx, o.t);
     ctx.restore();
   }
+  if (R.donjon?.phase === 'autel') { ctx.save(); ctx.translate(ex() + 6, PIED + 8); autel(ctx, anim.t); ctx.restore(); return; }
   const q = R.rencontre;
   if (!q) return;
   ctx.save();

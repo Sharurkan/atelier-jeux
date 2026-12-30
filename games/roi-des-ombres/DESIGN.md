@@ -381,6 +381,12 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Dégâts/s** : replié, le total et les trois plus forts en grand. Un toucher montre toute l'équipe.
 - **Prochain objectif** (`TUNING.objectif`) : affiché quelques secondes à chaque portail, puis il s'efface.
 - **Coffre abandonné et Mimique** (`mimique()` dans `objets.js`, `outils/mimique`) : une planche de neuf images : fermée, cinq ouvertures de gueule, puis trois du vrai coffre plein d'or (`anim.tresor`, il déborde pendant que le héros repart, sans rallonger). Le coffre abandonné est l'image fermée, à la même place et à la même taille : rien ne trahit la Mimique avant de l'ouvrir. Elle s'ouvre sur place, ouvre grand avant de mordre et claque au contact. `node outils/sculpteur.mjs mimique mimique <dossier> 4` puis `node outils/objets.mjs <dossier>`.
+- **Lieux sculptés** (`outils/lieux` : `betes.mjs`, `sculpt.glsl`, `ranger.mjs`, images dans `assets/objets`) :
+  - sept portes de donjon (`porte-*.webp`, `dessinePorte()` dans `descente.js`), percées : la lueur de la salle bouge derrière ;
+  - l'autel de sang (`autel()` dans `objets.js`), posé dans la scène à la place du monstre tant que `R.donjon.phase` vaut `autel` ;
+  - trois étages de la Tour (`tour-*.webp`, `ecranTour()`), empilés, fenêtres percées : dorée si l'étage est pris, verte pour le suivant, rouge pour un gardien ;
+  - un décor par expédition (`lieu-*.webp`, champ `image` de `LIEUX`), éteint sous les textes ;
+  - le cadeau du palais (`cadeau.webp`) et un étendard par château pris (`mat.webp` + `etendard-<monde>.webp`, `banniere()` dans `bataille.js`).
 - **Rencontres** : le marchand (`marchand()` dans `objets.js`, `outils/marchand`) est une image sculptée, sa lanterne et ses yeux vivent en code. Le portail rouge (`porteRouge()` dans `portes.js`) a son cadre d'éclats noirs parmi ceux des mondes, un tourbillon et des yeux qui guettent.
 - **Objets sculptés** (`objets.js`, `outils/coffre`, `outils/arme` pour « Serment brisé », `outils/armes` pour les quinze autres) : `node outils/objets.mjs <dossier>` les range dans `assets/objets`.
 - **Vraie arme en main** (`objets.js` : `FORMES`, `enMain` ; `articule.js` : `tient()`) : le héros tient l'arme choisie dans toutes ses tenues, partout (combat, duel, siège, trône). Des rangs S à ✦, les armes suivent la voie sombre : métal noir, crânes à cornes, yeux vivants, bords qui brûlent (jamais d'or ni de lumière). La forme donne la prise : une main, deux mains, lourde, ou deux dagues. Le rival et les vignettes de tenue gardent l'arme peinte.

@@ -23,6 +23,22 @@ export function marchand(c, t) {
   halo(c, -l * 0.18, y + h * 0.7, 74, '#4fd8ff', f);
   halo(c, -l * 0.135, y + h * 0.305, 26, '#8ff0ff', 0.5 + 0.2 * Math.sin(t * 2.6));
 }
+/** L'autel de sang, sol en (0,0) : la vasque bat comme un cœur, les bougies tremblent, une goutte remonte. */
+export function autel(c, t) {
+  const img = imgs.autel;
+  if (!img) return;
+  const l = 216, h = (l * img.height) / img.width, b = Math.max(0, Math.sin(t * 2.4)) ** 4;
+  halo(c, 0, -h * 0.5, 170, '#c4123a', 0.35 + 0.2 * b);
+  c.drawImage(img, -l / 2, -h, l, h);
+  halo(c, 0, -h * 0.8, 48 + 12 * b, '#ff2f52', 0.25 + 0.3 * b);
+  for (let i = 0; i < 5; i++) { // les gouttes montent vers le plafond
+    const u = (t * 0.32 + i * 0.2) % 1;
+    c.globalAlpha = Math.sin(u * Math.PI);
+    c.fillStyle = '#ff4a66';
+    c.beginPath(); c.ellipse(Math.sin(i * 2.4 + t) * 20, -h * 0.86 - u * 120, 3.4 - u, 5.5 - 2 * u, 0, 0, 6.283); c.fill();
+  }
+  c.globalAlpha = 1;
+}
 /** La Mimique, pieds en (0,0). i : 0 fermée (le coffre abandonné) … 5 gueule grande ouverte. 6 à 8 : le vrai coffre s'ouvre, plein d'or. */
 export function mimique(c, i) {
   const img = imgs.mimique;

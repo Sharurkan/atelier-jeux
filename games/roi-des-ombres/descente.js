@@ -4,8 +4,9 @@ import { fx2d, juice, sfx, tone, clamp } from '@kit/index.js';
 import { ESP, MONDES } from './donnees.js';
 import { DONJON, FAMILLES, RARES, POUVOIR, PORTES } from './donjon.js';
 import { SOL, melange, precharge } from './decor.js';
-import { halo, ligne, dur, rond, TAU } from './trait.js';
+import { halo, dur, rond } from './trait.js';
 import { dessineMonstre } from './monstres.js';
+import { objet } from './objets.js';
 
 const COUL_RARE = ['#9fb0d8', '#5fb8ff', '#ffb02e'];
 
@@ -51,18 +52,20 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     if (type === 'tresor') signe('or', X, Y, 1.7);
     if (type === 'garde' || type === 'chef') { ctx.fillStyle = type === 'chef' ? '#ffd257' : '#ff9aaa'; dur(ctx, [X - 34, Y + 20, X - 40, Y - 22, X - 18, Y - 2, X, Y - 34, X + 18, Y - 2, X + 40, Y - 22, X + 34, Y + 20]); ctx.fill(); }
   }
-  function dessinePorte(type, x, y, w, h) { // une arche, et ce qui brille derrière
+  /** La porte sculptée, seuil en (x, y), haute de h. L'ouverture est percée : la lueur de la salle bouge derrière. */
+  function dessinePorte(type, x, y, h) {
+    const img = objet(`porte-${type}`);
+    if (!img) return;
     const c = PORTES[type].coul;
-    halo(ctx, x + w / 2, y + h / 2, w * 0.8, c, 0.55 + 0.12 * Math.sin(anim.t * 3 + x));
-    const arche = (m) => { ctx.beginPath(); ctx.moveTo(x + m, y + h); ctx.lineTo(x + m, y + w / 2); ctx.arc(x + w / 2, y + w / 2, w / 2 - m, Math.PI, 0); ctx.lineTo(x + w - m, y + h); ctx.closePath(); };
-    arche(0); ctx.fillStyle = '#3b3560'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0b0814'; ctx.stroke();
-    arche(12); ctx.fillStyle = melange(c, '#0b0814', 0.68); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = c; ctx.stroke();
+    const k = h / 356; // l'image couvre 300 × 356
+    const v = 0.5 + 0.5 * Math.sin(anim.t * 2.6 + x);
+    halo(ctx, x, y - h * 0.45, h * 0.72, c, 0.42 + 0.1 * v);
     ctx.save();
-    arche(12); ctx.clip();
-    const X = x + w / 2; const Y = y + h * 0.56;
-    halo(ctx, X, Y, 60, c, 0.8);
-    embleme(type, X, Y);
+    ctx.beginPath(); ctx.rect(x - 70 * k, y - 262 * k, 140 * k, 240 * k); ctx.clip();
+    ctx.fillStyle = melange(c, '#0b0814', 0.86); ctx.fillRect(x - 70 * k, y - 262 * k, 140 * k, 240 * k);
+    halo(ctx, x, y - 70 * k, 150 * k, c, 0.75 + 0.25 * v);
     ctx.restore();
+    ctx.drawImage(img, x - 150 * k, y - h, 300 * k, h);
   }
 
   const EMET = {
@@ -127,9 +130,9 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     if (q.genre === 'porte') {
       const p = PORTES[q.type];
       cadre(x, y, w, h, CARTE, p.coul, 16, 2.6);
-      dessinePorte(q.type, x + w / 2 - 58, y + 16, 116, 146);
-      txt(p.nom, x + w / 2, y + 190, 25, '#ffffff', 'center', 900, w - 20);
-      lignes(p.aide, x + w / 2, y + 218, w - 28, 16, '#ffffffd0', 20);
+      dessinePorte(q.type, x + w / 2, y + 173, 166);
+      txt(p.nom, x + w / 2, y + 194, 25, '#ffffff', 'center', 900, w - 20);
+      lignes(p.aide, x + w / 2, y + 221, w - 28, 16, '#ffffffd0', 20);
       return;
     }
     carte(q.carte, x, y + (1 - e) * 26, w, h);
