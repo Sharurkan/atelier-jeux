@@ -113,7 +113,7 @@ function suivreSoleil(p) {
 }
 const ui = createUI();
 const particles = createParticles3D(scene, { max: 2500, size: 0.35 });
-const [realModels, mat, arbres] = await Promise.all([loadRealModels(), chargerMatieres({ low }), chargerArbres()]); // ~12 Mo de modèles, ~3 Mo de matières
+const [realModels, mat, arbres] = await Promise.all([loadRealModels({ low }), chargerMatieres({ low }), chargerArbres()]); // ~12 Mo de modèles, ~3 Mo de matières
 const town = buildTown(scene, LOOK, createRng(7), { mat, arbres, low, aniso: quality.anisotropy }); // même ville à chaque partie
 document.getElementById('vv-load')?.remove();
 const models = createModels(C, LOOK.flat, realModels);
@@ -181,7 +181,7 @@ const game = {
 // ---------- Crédits (écran titre) ----------
 const creditsEl = document.createElement('div');
 creditsEl.className = 'vv-credits';
-creditsEl.textContent = 'Véhicules 3D (CC-BY 4.0, Sketchfab) : Phobos, Daniel Zhabotinsky, iedalton, le0tard, silentsheri, Mona x Supercars, Arion Digital, e-restrepo1114, Yudha Mfr, yanix, Nikcore';
+creditsEl.textContent = 'Véhicules 3D (CC-BY 4.0, Sketchfab) : Phobos, Daniel Zhabotinsky, iedalton, le0tard, silentsheri, Mona x Supercars, Arion Digital, e-restrepo1114, Yudha Mfr, yanix, Nikcore, vicent091036, Karol Miklas, Hari Prasath R, SDC PERFORMANCE, Artem P, Kai Xiang, ViktorKom';
 document.body.appendChild(creditsEl);
 
 const versionEl = document.createElement('div'); // discret : permet de voir si la nouvelle version est bien chargée
@@ -1077,7 +1077,7 @@ const loop = startGame({
 
 camera.position.set(0, 60, 110);
 // Accès pour les tests automatiques (téléporter, lire l'état interne)
-if (params.test) window.__vv = { use: useVehicle, vehicles: VEHICLES.map((v) => v.id), player, game, town, missions, scene, camera, tp(x, z, a = player.a) { Object.assign(player, { x, z, a, speed: 0 }); } };
+if (params.test) window.__vv = { use: useVehicle, vehicles: VEHICLES.map((v) => v.id), player, game, town, missions, scene, camera, three, tp(x, z, a = player.a) { Object.assign(player, { x, z, a, speed: 0 }); } };
 if (params.test && params.get('screen') !== 'title') {
   if (params.get('reset') !== null) {
     game.stars = 0;

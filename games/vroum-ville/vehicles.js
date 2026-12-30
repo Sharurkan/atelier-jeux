@@ -1,20 +1,36 @@
 // Les véhicules : réglages de conduite + modèles 3D en formes simples (avant = +z, sol = y 0).
 import { THREE, createGLTFLoader } from '@kit/three.js';
 import { FICHES, construireSport } from './sport.js';
+import { habiller, vernir } from './carrosserie.js';
 
 // Modèles réalistes (Sketchfab CC-BY, voir assets/CREDITS.txt), préparés dans Blender :
 // avant = +z, posés au sol, taille réelle. Si un fichier manque, la forme simple en code est utilisée.
 const REAL_IDS = ['pompier', 'police', 'poubelle', 'tracteur', 'f1', 'sportive', 'supercar', 'cross', 'moto', 'camion', 'train', 'wagon'];
-export async function loadRealModels() {
+// Voitures de sport détaillées (outils/pack_sport.*) : [couleur, métallisé]. <id>.glb : complète ; <id>-t.glb : allégée pour la tablette.
+const PEINTURES = {
+  retro: ['#a9afb5', 0.6], spider: ['#b3060c', 0.25], taureau: ['#4aa80a', 0.35], gt: ['#0c3a29', 0.5], suv: ['#f0b800', 0.25], legende: ['#f2ae00', 0.1], muscle: ['#d2500f', 0.2],
+};
+export async function loadRealModels({ low = false } = {}) {
   const loader = createGLTFLoader();
   const out = {};
-  await Promise.all(REAL_IDS.map(async (id) => {
+  const vernis = new Map(); // un seul matériau verni par matériau d'origine
+  const verni = (m) => vernis.get(m) ?? vernis.set(m, vernir(m, low)).get(m);
+  const sport = async (id) => {
+    const nom = low ? `${id}-t` : id;
+    try {
+      out[id] = habiller((await loader.loadAsync(new URL(`./assets/${nom}.glb`, import.meta.url).href)).scene, ...PEINTURES[id], low);
+    } catch (e) {
+      console.warn(`Voiture ${nom} non chargée : version dessinée utilisée`, e);
+    }
+  };
+  await Promise.all([...Object.keys(PEINTURES).map(sport), ...REAL_IDS.map(async (id) => {
     try {
       const g = await loader.loadAsync(new URL(`./assets/${id}.glb`, import.meta.url).href);
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
+        o.material = Array.isArray(o.material) ? o.material.map(verni) : verni(o.material);
         // le ciel se reflète dessus : on garde le vrai métal, sans aller jusqu'au miroir
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = 0.45; } // vitre simple : le vrai verre fait dessiner toute la ville deux fois
@@ -28,14 +44,14 @@ export async function loadRealModels() {
     } catch (e) {
       console.warn(`Modèle ${id} non chargé : forme simple utilisée`, e);
     }
-  }));
+  })]);
   // tailles de collision tirées des modèles (les motos gardent une largeur fine)
   const size = new THREE.Vector3();
   for (const v of VEHICLES) {
     if (!out[v.id]) continue;
     new THREE.Box3().setFromObject(out[v.id]).getSize(size);
     v.len = +size.z.toFixed(2);
-    if (!v.moto) v.width = +size.x.toFixed(2);
+    if (!v.moto && !PEINTURES[v.id]) v.width = +size.x.toFixed(2);
   }
   return out;
 }
@@ -50,17 +66,18 @@ export const VEHICLES = [
   { id: 'f1', name: 'Bolide F1', mission: 'course', maxSpeed: 36, top: 100, accel: 19, turn: 2.3, offroad: 0.3, len: 5.4, width: 2.0, action: 'Klaxon' },
   { id: 'sportive', name: 'Sportive', mission: 'course', maxSpeed: 31, top: 86.2, accel: 15, turn: 2.4, offroad: 0.45, len: 4.4, width: 1.9, action: 'Klaxon' },
   { id: 'supercar', name: 'Supercar', mission: 'course', maxSpeed: 34, top: 97.3, accel: 18, turn: 2.2, offroad: 0.4, len: 4.6, width: 2.1, action: 'Klaxon' },
-  // voitures de sport dessinées par le code (sport.js) : noms génériques, ni marque ni logo
+  // voitures de sport : modèles détaillés (PEINTURES) ou dessinées par le code (sport.js) ; noms génériques, ni marque ni logo
   { id: 'turbo', name: 'Turbo argentée', mission: 'course', maxSpeed: 31, top: 91.7, accel: 17, turn: 2.4, offroad: 0.45, len: 4.52, width: 1.9, action: 'Klaxon' },
   { id: 'retro', name: 'Sportive rétro', mission: 'course', maxSpeed: 28, top: 66.7, accel: 13, turn: 2.4, offroad: 0.45, len: 4.16, width: 1.7, action: 'Klaxon' },
   { id: 'berlinette', name: 'Berlinette rouge', mission: 'course', maxSpeed: 33, top: 94.4, accel: 18, turn: 2.3, offroad: 0.4, len: 4.58, width: 1.96, action: 'Klaxon' },
-  { id: 'spider', name: 'Spider sans toit', mission: 'course', maxSpeed: 32, top: 90.3, accel: 17, turn: 2.3, offroad: 0.4, len: 4.54, width: 1.94, action: 'Klaxon' },
+  { id: 'spider', name: 'Spider rouge', mission: 'course', maxSpeed: 32, top: 90.3, accel: 17, turn: 2.3, offroad: 0.4, len: 4.54, width: 1.94, action: 'Klaxon' },
   { id: 'taureau', name: 'Flèche verte', mission: 'course', maxSpeed: 33, top: 90.3, accel: 18, turn: 2.3, offroad: 0.4, len: 4.5, width: 1.96, action: 'Klaxon' },
   { id: 'papaye', name: 'Fusée orange', mission: 'course', maxSpeed: 33, top: 95.8, accel: 18, turn: 2.4, offroad: 0.4, len: 4.56, width: 1.96, action: 'Klaxon' },
   { id: 'hyper', name: 'Hyper bleue', mission: 'course', maxSpeed: 35, top: 116.7, accel: 20, turn: 2.2, offroad: 0.35, len: 4.54, width: 2.04, action: 'Klaxon' },
   { id: 'gt', name: 'Grand tourisme', mission: 'course', maxSpeed: 31, top: 87.5, accel: 16, turn: 2.2, offroad: 0.45, len: 4.74, width: 1.94, action: 'Klaxon' },
   { id: 'muscle', name: 'Grosse américaine', mission: 'course', maxSpeed: 30, top: 69.4, accel: 15, turn: 2.1, offroad: 0.45, len: 4.8, width: 1.92, action: 'Klaxon' },
   { id: 'suv', name: 'Tout-terrain sport', mission: 'course', maxSpeed: 29, top: 84.7, accel: 15, turn: 2.1, offroad: 0.8, len: 5.04, width: 2.0, action: 'Klaxon' },
+  { id: 'legende', name: 'Légende jaune', mission: 'course', maxSpeed: 31, top: 81.9, accel: 16, turn: 2.2, offroad: 0.4, len: 4.2, width: 1.95, action: 'Klaxon' },
   { id: 'cross', name: 'Moto cross', mission: 'sauts', maxSpeed: 24, top: 36.2, accel: 15, turn: 2.8, offroad: 1, len: 2.0, width: 0.9, action: 'Klaxon', moto: true },
   { id: 'moto', name: 'Moto de course', mission: 'course', maxSpeed: 34, top: 83.4, accel: 17, turn: 2.5, offroad: 0.35, len: 2.1, width: 0.9, action: 'Klaxon', moto: true },
   { id: 'camion', name: 'Camion', mission: 'livraison', maxSpeed: 19, top: 25, accel: 7, turn: 1.6, offroad: 0.6, len: 6.6, width: 2.5, action: 'Klaxon' },
@@ -475,9 +492,8 @@ export function createModels(C, flat = true, real = {}) {
       const y = top(0.2) + 0.1;
       v.lights.push(lamp(v, C.red, -0.3, y, 0.2, 0.13), lamp(v, C.blue, 0.3, y, 0.2, 0.13));
     } else if (id === 'pompier') {
-      const z = L / 2 - 1.1;
-      const y = top(z) + 0.12;
-      v.lights.push(lamp(v, C.blue, -0.6, y, z, 0.16), lamp(v, C.blue, 0.6, y, z, 0.16));
+      const z = L / 2 - 2.05;
+      v.lights.push(...[-0.6, 0.6].map((x) => lamp(v, C.blue, x, top(z, x) + 0.1, z, 0.14))); // posés sur la cabine, pas à la hauteur du canon
       const nz = L / 2 - 2.6;
       v.extra.nozzle = cyl(v.body, 0.1, 0.9, C.grey, 0, top(nz) + 0.25, nz, 'z', 8);
     } else if (id === 'poubelle') {
@@ -495,5 +511,5 @@ export function createModels(C, flat = true, real = {}) {
   }
   const realId = (id) => (id === 'voleur' ? 'sportive' : id);
 
-  return { build: (id, ...a) => (FICHES[id] ? construireSport(id, make) : real[realId(id)] ? realBuild(realId(id)) : B[id](...a)), M };
+  return { build: (id, ...a) => (real[realId(id)] ? realBuild(realId(id)) : FICHES[id] ? construireSport(id, make, real) : B[B[id] ? id : 'supercar'](...a)), M };
 }

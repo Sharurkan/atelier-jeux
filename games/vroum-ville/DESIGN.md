@@ -28,13 +28,16 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 
 Noms génériques, sans marques ni logos.
 
-### Voitures de sport (`sport.js`)
-- 10 voitures dessinées par le code à partir de profils (`FICHES`) : turbo, retro, berlinette, spider, taureau, papaye, hyper, gt, muscle, suv. Aucun fichier à télécharger, environ 14 000 triangles chacune.
+### Voitures de sport
+- 7 modèles détaillés (CC-BY) : spider, retro, gt, legende, taureau, suv, muscle. Couleurs dans `PEINTURES` (vehicles.js). `<id>.glb` (43 000 à 93 000 triangles) sur PC, `<id>-t.glb` (17 000 à 35 000) sur tablette.
+- Préparation : `outils/pack_sport.py` (Blender : logos enlevés, roues séparées, faces cachées supprimées, ombres peintes dans les sommets) puis `outils/pack_sport.mjs` (allège et compresse). `outils/sans-marques.mjs` efface les sponsors de la F1.
+- Matières partagées dans `carrosserie.js` : vernis (PC seulement), vitres teintées simples, phares, chromes. Jamais de `transmission`.
+- 4 voitures encore dessinées par le code (`sport.js`, `FICHES`) : turbo, berlinette, papaye, hyper, avec les jantes des modèles détaillés. Les autres fiches servent de secours si un fichier manque.
 - Pour en ajouter une : une fiche dans `FICHES` et une ligne dans `VEHICLES` (vehicles.js). Reconnaissable par la forme et la couleur, jamais par un logo ou un nom.
 
 ### Vitesses
 - `maxSpeed` : vitesse en ville, celle qui règle les missions. `top` : vraie pointe (m/s), affichée au garage en km/h.
-- Pointe : tracteur 45, camion et poubelle 90, pompiers 110, train 120, moto cross 130, police 230, retro 240, muscle 250, moto 300, suv 305, sportive 310, gt 315, spider et taureau 325, turbo 330, berlinette 340, papaye 345, supercar 350, F1 360, hyper 420.
+- Pointe : tracteur 45, camion et poubelle 90, pompiers 110, train 120, moto cross 130, police 230, retro 240, muscle 250, legende 295, moto 300, suv 305, sportive 310, gt 315, spider et taureau 325, turbo 330, berlinette 340, papaye 345, supercar 350, F1 360, hyper 420.
 - On ne dépasse la vitesse de ville que si la route est libre et droite devant (`vitesseLibre` dans main.js). La voiture ralentit toute seule avant un virage, un bout de rue ou un objectif.
 - Pédale lâchée : arrêt en 0,7 s à toutes les vitesses (39 m à 420 km/h). Direction plus douce à grande vitesse, flèches lâchées le nez se remet dans l'axe. Chocs vérifiés tous les 0,6 m.
 

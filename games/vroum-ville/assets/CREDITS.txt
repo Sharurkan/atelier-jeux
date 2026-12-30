@@ -32,6 +32,29 @@ train.glb    — "Locomotive" par yanix
 wagon.glb    — "Passenger wagon | low-poly model" par Nikcore (@nikcore76)
   https://sketchfab.com/3d-models/passenger-wagon-low-poly-model-31c0e3e63ae84771869c8ac7d89c9018
 
+Voitures de sport détaillées (<id>.glb : complète, <id>-t.glb : allégée pour la tablette)
+Copies prises dans la collection Objaverse (https://huggingface.co/datasets/allenai/objaverse), sauf spider.glb (exemples de three.js).
+Modifications (outils/pack_sport.py puis pack_sport.mjs) : logos, écussons, inscriptions et textes de plaques enlevés, couleurs changées,
+matières refaites, faces cachées supprimées, maillages allégés, ombres peintes dans les sommets, roues séparées ; muscle.glb : portes, capot et coffre refermés.
+
+spider.glb   — "Ferrari 458 Italia" par vicent091036
+  https://sketchfab.com/3d-models/57bf6cc56931426e87494f554df1dab6
+retro.glb    — "FREE 1975 Porsche 911 (930) Turbo" par Karol Miklas (Lionsharp Studios)
+  https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e
+gt.glb       — "2017 Aston Martin DB11" par Hari Prasath R (Hari31)
+  https://sketchfab.com/3d-models/936854ba7dde46f09a47d355d433808c
+legende.glb  — "Lamborghini Countach lp500s" par SDC PERFORMANCE (3Duae)
+  https://sketchfab.com/3d-models/32e9ee8d129e4c2992e1753b4fc3094c
+taureau.glb  — "Lamborghini Gallardo 2010" par Artem P (temp0.crazy)
+  https://sketchfab.com/3d-models/ff0eb2242d0e42eb8b7034b4db639e56
+suv.glb      — "Lamborghini Urus 2018" par Kai Xiang (kirikom9000)
+  https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef
+muscle.glb   — "Muscle Car Concept" par ViktorKom
+  https://sketchfab.com/3d-models/aa5dbdc7d492478ababfd4d385b8339f
+Les jantes de ces modèles servent aussi aux voitures dessinées par le code.
+
+f1.glb et supercar.glb : noms de sponsors et écusson effacés des textures (outils/sans-marques.mjs).
+
 Les pilotes des motos, les gyrophares et la lance à eau sont ajoutés en formes simples dans le code.
 Fichiers d'origine (non versionnés) : Téléchargements/assets-libres/vroum-ville/.
 

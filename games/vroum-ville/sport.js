@@ -1,6 +1,7 @@
 // Les voitures de sport, dessinées par le code (aucun fichier à télécharger, aucune marque, aucun logo).
 // Chaque fiche décrit des profils ; la carrosserie est tendue dessus. Avant = +z, sol = y 0, mètres.
 import { THREE } from '@kit/three.js';
+import { laque, matieres as communes } from './carrosserie.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Courbe douce qui passe par les points [z, valeur] (z croissant), sans dépasser entre deux points
@@ -140,10 +141,10 @@ let MATS = null;
 function matieres() {
   const m = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   return (MATS ??= {
-    laque: m({ roughness: 0.24, metalness: 0.35, envMapIntensity: 1.25, shadowSide: THREE.DoubleSide }),
+    laque: laque('#ffffff', 0.3), // la couleur est dans les sommets
     mat: m({ roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide }),
     verre: m({ roughness: 0.06, metalness: 0.4, envMapIntensity: 1.4 }),
-    metal: m({ roughness: 0.25, metalness: 0.9 }),
+    metal: communes().metal,
     blanc: new THREE.MeshStandardMaterial({ color: '#f3f7ff', emissive: '#dfe9ff', emissiveIntensity: 0.55, roughness: 0.2 }),
     rouge: new THREE.MeshStandardMaterial({ color: '#c4121a', emissive: '#e0101a', emissiveIntensity: 0.6, roughness: 0.25 }),
     roue: m({ roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }),
@@ -427,7 +428,9 @@ function roue(r, w, jante, sx) {
 }
 
 const cache = new Map();
-export function construireSport(id, make) {
+// jantes empruntées aux modèles détaillés quand ils sont chargés
+const JANTES = { turbo: 'gt', berlinette: 'spider', papaye: 'taureau', hyper: 'gt', muscle: 'legende' };
+export function construireSport(id, make, real = {}) {
   const F = FICHES[id], M = matieres();
   if (!cache.has(id)) {
     F.nom = id;
@@ -445,7 +448,12 @@ export function construireSport(id, make) {
   const fL = courbe(F.larg);
   c.roues.forEach(({ w, z, g }, av) => {
     for (const i of [0, 1]) {
-      const dir = new THREE.Group(), o = new THREE.Mesh(g[i], M.roue);
+      const vraie = real[JANTES[id]]?.getObjectByName(`wheel_${av ? 'F' : 'R'}${i ? 'L' : 'R'}`), dir = new THREE.Group(), o = vraie ? vraie.clone(true) : new THREE.Mesh(g[i], M.roue);
+      if (vraie) { // même rayon et même largeur que la roue dessinée
+        o.position.set(0, 0, 0);
+        const t = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+        o.scale.set(w / t.x, (F.r * 2) / t.y, (F.r * 2) / t.y);
+      }
       dir.position.set((i ? 1 : -1) * (fL(z) - w / 2 - 0.015), F.r, z);
       o.castShadow = true;
       dir.add(o);
