@@ -52,7 +52,7 @@ export function habiller(scene, couleur, metal, low) {
     const n = o.material.name;
     if (n === 'laque') o.material = p; else if (m[n]) o.material = m[n];
     else { // textures gardées du modèle
-      o.material.vertexColors = true;
+      o.material.vertexColors = true; o.material = vernir(o.material, low);
       if (/lights/.test(n)) Object.assign(o.material, { metalness: 0.15, roughness: 0.08, opacity: 0.55 });
       if (o.material.transparent) o.material.depthWrite = false;
     }
@@ -64,7 +64,7 @@ export function habiller(scene, couleur, metal, low) {
 }
 
 // Les autres véhicules : même vernis et mêmes vitres, d'après le nom de leurs matériaux d'origine.
-const PEINT = /Paint1Mtl|Lamborginhi_base|Fairheaven|lct3000_Body|MainBody|plastico|^0[28]_-_Default|blinn1SG|hullM|bodyM|wheelFlapM|roofM|Material__1/;
+const PEINT = /Paint1Mtl|Lamborginhi_base|Fairheaven|lct3000_Body|MainBody|plastico|^0[28]_-_Default|blinn1SG|hullM|bodyM|wheelFlapM|roofM|Material__1|main_frame/;
 const VITRES = /Glass2Mtl|Windows1Mtl|glass_phong|^09_-_Default/;
 export function vernir(m, low) {
   if (VITRES.test(m.name)) return matieres(low).verre;

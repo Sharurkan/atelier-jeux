@@ -12,7 +12,8 @@ import draco3d from 'draco3dgltf';
 const [SRC, PREP, OUT, ...IDS] = process.argv.slice(2);
 // erreur permise en mètres [détaillée, allégée], par famille
 const ERREUR = { laque: [0.0004, 0.004], noir: [0.0015, 0.01], mat: [0.003, 0.018], metal: [0.002, 0.012], verre: [0.001, 0.008], optique: [0.0015, 0.01], rouge: [0.0015, 0.01], feu: [0.002, 0.012], tex: [0.0025, 0.014] };
-const TEXTURE = [1024, 256];
+const DOUX = new Set(['spider', 'gt', 'legende', 'retro', 'suv', 'taureau', 'muscle']), uvs = (fam) => fam === 'tex'; // déjà assez légers
+const TEXTURE = [1024, 256], LISIBLE = new Set(['police', 'tracteur']); // texture plus fine sur tablette (inscriptions)
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 MeshoptSimplifier.useExperimentalFeatures = true;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder, 'draco3d.decoder': await draco3d.createDecoderModule() });
@@ -56,12 +57,13 @@ function souder(Z, fin) {
   }
   return { V: new Float32Array(out), idx };
 }
-function alleger({ V, idx }, erreur, uv, fin, k) {
+// souple : a le droit de fondre les arêtes vives (modèles très lourds)
+function alleger({ V, idx }, erreur, uv, fin, k, souple) {
   const n = V.length / 11, A = uv ? 8 : 6, att = new Float32Array(n * A);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { att[i * A + k] = V[i * 11 + 3 + k]; att[i * A + 3 + k] = V[i * 11 + 8 + k]; } if (uv) { att[i * A + 6] = V[i * 11 + 6]; att[i * A + 7] = V[i * 11 + 7]; } }
   const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set(V.subarray(i * 11, i * 11 + 3), i * 3);
   const p = fin ? 0.035 : 0.014, w = [p, p, p, 0.01, 0.01, 0.01, ...(uv ? [0.3, 0.3] : [])].map((x) => x * Math.min(1, erreur / 0.004 + 0.25) / k);
-  const [ni] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, att, A, w, null, 0, erreur, ['ErrorAbsolute', 'Prune']);
+  const [ni] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, att, A, w, null, 0, erreur, souple ? ['ErrorAbsolute', 'Prune', 'Permissive'] : ['ErrorAbsolute', 'Prune']);
   if (!ni.length) return { V: new Float32Array(0), idx: ni };
   // ne garde que les sommets utilisés, dans l'ordre d'apparition
   const nouveau = new Map(), R = [];
@@ -72,16 +74,28 @@ function alleger({ V, idx }, erreur, uv, fin, k) {
   }
   return { V: new Float32Array(R), idx: ni };
 }
+// marques peintes dans une texture : recouvertes (dessin sur une grille de 1000 x 1000)
+const RETOUCHES = { wheels_and_parts: '<ellipse cx="812" cy="524" rx="56" ry="34" fill="#3c3c3c"/><rect x="958" y="216" width="32" height="144" fill="#242424"/>' };
+async function retouche(img, nom) {
+  if (!RETOUCHES[nom]) return img;
+  const { width, height } = await sharp(img).metadata();
+  return sharp(img).composite([{ input: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">${RETOUCHES[nom]}</svg>`)).resize(width, height).png().toBuffer() }]).png().toBuffer();
+}
 for (const id of IDS.length ? IDS : fs.readdirSync(PREP).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5))) {
   const J = JSON.parse(fs.readFileSync(path.join(PREP, id + '.json'))), b = fs.readFileSync(path.join(PREP, id + '.bin')), F = new Float32Array(b.buffer, b.byteOffset, b.length / 4);
   const src = J.lots.some((l) => l.c.startsWith('tex:')) ? await io.read(path.join(SRC, J.src + '.glb')) : null;
   const lots = new Map(); for (const l of J.lots) { const k = l.g + '|' + l.c; (lots.get(k) ?? lots.set(k, []).get(k)).push(F.subarray(l.o * 11, (l.o + l.n) * 11)); }
   const soudes = [...lots].map(([k, a]) => { const Z = new Float32Array(a.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of a) { Z.set(x, o); o += x.length; } const D = dedoubler(Z); if (process.env.DEBUG) console.log(k, Z.length / 33, '->', D.length / 33); return [k.split('|'), souder(LISSER[id] ? lisser(D, LISSER[id]) : D, k.endsWith('laque'))]; });
   for (const niv of [0, 1]) {
+    const taille = niv && LISIBLE.has(id) ? 512 : TEXTURE[niv];
     let k = 1, legers;
     do { // la version tablette vise 25 000 triangles au plus
-      legers = soudes.map(([[g, c], S]) => { const fam = c.split(':')[0]; return alleger(S, ERREUR[fam][niv] * k, fam === 'tex', fam === 'laque', k); }); k *= 1.35;
-    } while (niv && k < 20 && legers.reduce((a, x) => a + x.idx.length / 3, 0) > 25000);
+      legers = soudes.map(([[g, c], S]) => { const fam = c.split(':')[0]; // ce qui se voit le plus (carrosserie, roues, pilote) est allégé en dernier
+        const kf = DOUX.has(id) ? k : fam === 'laque' ? (niv ? 0.5 : 1) : g === 'pilote' ? Math.min(k, 1.5) : niv && g !== 'corps' && (fam === 'roue' || fam === 'mat') && /moto|cross/.test(id) ? 0.8 : g !== 'corps' ? Math.min(k, id === 'turbo' ? 5 : 2.5)  : k, L = alleger(S, ERREUR[fam][niv] * kf, fam === 'tex', fam === 'laque', kf, !uvs(fam) && g !== 'pilote' && !(id === 'cross' && fam === 'noir') && !DOUX.has(id) && fam !== 'laque');
+        // grilles fines : impossibles à alléger proprement, on les remplit grossièrement sur tablette
+        if (niv && k > 6 && fam !== 'laque' && fam !== 'tex' && !(id === 'cross' && fam === 'noir') && L.idx.length > 27000) { const n = L.V.length / 11, q = new Float32Array(n * 3); for (let i = 0; i < n; i++) q.set(L.V.subarray(i * 11, i * 11 + 3), i * 3); L.idx = MeshoptSimplifier.simplifySloppy(L.idx, q, 3, null, 12000, 0.05)[0]; }
+        return L; }); k *= 1.35;
+    } while (k < 20 && legers.reduce((a, x) => a + x.idx.length / 3, 0) > (niv ? (DOUX.has(id) ? 25000 : 38000) : DOUX.has(id) ? Infinity : 110000));
     const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene(), noeuds = {}, mats = {}, bilan = {};
     doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTTextureWebP).setRequired(true);
     doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
@@ -99,8 +113,8 @@ for (const id of IDS.length ? IDS : fs.readdirSync(PREP).filter((f) => f.endsWit
       if (!mats[c]) {
         const m = mats[c] = doc.createMaterial(c.replace(':', '_')).setDoubleSided(true);
         if (uv) {
-          const o = src.getRoot().listMaterials().find((x) => x.getName() === c.slice(4)), copie = async (t, div = 1) => t && doc.createTexture(t.getName()).setMimeType('image/webp').setImage(new Uint8Array(await sharp(t.getImage()).resize(TEXTURE[niv] / div, TEXTURE[niv] / div, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer()));
-          m.setBaseColorFactor(o.getBaseColorFactor()).setMetallicFactor(o.getMetallicFactor()).setRoughnessFactor(o.getRoughnessFactor()).setEmissiveFactor(o.getEmissiveFactor()).setAlphaMode(id === 'muscle' ? 'OPAQUE' : o.getAlphaMode());
+          const o = src.getRoot().listMaterials().find((x) => x.getName() === c.slice(4)), copie = async (t, div = 1) => t && doc.createTexture(t.getName()).setMimeType('image/webp').setImage(new Uint8Array(await sharp(await retouche(t.getImage(), c.slice(4))).resize(taille / div, taille / div, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer()));
+          m.setBaseColorFactor(o.getBaseColorFactor()).setMetallicFactor(o.getMetallicFactor()).setRoughnessFactor(o.getRoughnessFactor()).setEmissiveFactor(o.getEmissiveFactor()).setAlphaMode(id === 'muscle' || id === 'tracteur' ? 'OPAQUE' : o.getAlphaMode());
           m.setBaseColorTexture(await copie(o.getBaseColorTexture())); m.setMetallicRoughnessTexture(await copie(o.getMetallicRoughnessTexture(), 2)); m.setEmissiveTexture(await copie(o.getEmissiveTexture(), 2)); if (!niv) m.setNormalTexture(await copie(o.getNormalTexture()));
         }
       }

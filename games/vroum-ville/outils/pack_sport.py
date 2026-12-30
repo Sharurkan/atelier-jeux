@@ -6,6 +6,7 @@
 import bpy, sys, os, re, json, math, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pilote import pilote
 a = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT, IDS = a[0], a[1], a[2:]
 os.makedirs(OUT, exist_ok=True)
 X = None
@@ -38,6 +39,29 @@ CONF = {
    ('', 'interior', ('mat', '26262a')), ('', '^material', ('metal', '3b3d41')), ('', 'brake_disk', ('metal', '85888c')), ('', 'caliper', ('mat', 'c79a00'))]),
  'muscle': dict(src='muscle', L=4.75, flip=False, roues='', fermer=True, regles=[
    ('^(BodyGlass|Bodyglass|BackGlass)', '', ('verre', 'ffffff')), ('^Body12', '', ('laque', 'ffffff')), ('', '^Bake', ('tex', 'Bake')), ('', 'NotBake', ('tex', 'NotBake'))]),
+ 'turbo': dict(src='turbo', L=4.53, flip=False, roues='', roues_mat=r'\.0(25|31|32|34|35|36)$', regles=[
+   ('Object_42$', '', X), ('', r'\.(008|013|034|053)$', X), ('', r'\.024$', ('laque', 'ffffff')), ('', r'\.(027|001|002|016|021)$', ('noir', '0a0a0b')), ('', r'\.(006|009|011|018|023|028|004|035)$', ('mat', '0e0e10')), ('', r'\.007$', ('rouge', 'c00808')),
+   ('', r'\.012$', ('metal', '8d9094')), ('', r'^Material$', ('feu', 'e01010')), ('', r'\.(019|022)$', ('optique', 'ffffff')), ('', r'\.026$', ('verre', 'ffffff')), ('', r'\.029$', ('noir', '2a0606')), ('', r'\.(005)$', ('feu', 'fff6e6')), ('', r'\.025$', ('metal', 'b4b7bb')),
+   ('', r'\.036$', ('mat', '101010')), ('', r'\.030$', ('mat', 'c79a00')), ('', '', ('metal', 'd0d3d6'))]),
+ 'berlinette': dict(src='berlinette2', L=4.38, flip=False, roues='', roues_mat='rims|tire', zones=[('verre', [-9, 9, -9, -1.35, -9, 9], ('optique', 'ffffff'))], regles=[
+   ('', 'Logo', X), ('', 'Car_Paint', ('laque', 'ffffff')), ('', '^Glass', ('verre', 'ffffff')), ('', 'Taillights', ('rouge', 'c00808')), ('', '^black$', ('mat', '161618')), ('', 'black_Plastic', ('mat', '0c0c0d')), ('', 'chrome|mirror', ('metal', 'd8dade')), ('', 'grill', ('mat', '1b1c1e')),
+   ('', 'headlight_B', ('metal', 'a9acb0')), ('', 'license', ('mat', 'd9d9d2')), ('', 'lights', ('optique', 'ffffff')), ('', 'rims', ('metal', 'c4c7cb')), ('', 'tire', ('mat', '101010'))]),
+ 'papaye': dict(src='papaye', L=4.74, flip=False, roues='', roues_mat='wire_162', pneu=0.76, jante='1d1e21', regles=[
+   ('Object_(45|47|49)$', '', X), ('', 'Shining', X), ('', 'BodyPaint|OrangeBody', ('laque', 'ffffff')), ('', 'GreyBlack', ('noir', '0d0e10')), ('', 'BlackMetallic', ('noir', '0a0a0b')), ('', 'Crbon', ('noir', '17181a')), ('', 'Translucent', ('optique', 'ffffff')), ('', 'Glass|Windows', ('verre', 'ffffff')),
+   ('', '^Grey|^material$', ('metal', '8d9094')), ('', 'Headlight|Material.001', ('feu', 'fff6e6')), ('', 'Baclight', ('feu', 'e01010')), ('', 'BackLighs|Metallic|Dashboard|screen', ('mat', '141416')), ('', 'Back_Plate', ('mat', 'd9d9d2')), ('', 'Red_Light', ('mat', '3a0a0a')), ('', 'Seat_lining', ('mat', 'c4560c')), ('', 'Seat|Interior|Material', ('mat', '26262a')),
+   ('', 'wire_135', ('mat', 'c01010')), ('', 'wire_162', ('roue', ''))]),
+ 'hyper': dict(src='hyper', L=4.6, flip=False, roues='Object_(43|44|46|47|48|50|57|58|60|61|62|64|96|97|99|100|101|103)$', regles=[
+   ('', 'Bugatti', X), ('Object_(18|19)$', '', X), ('', 'paint', ('laque', 'ffffff')), ('', 'plastic_black', ('noir', '101113')), ('', 'chrome', ('metal', 'd8dade')), ('', 'black_black', ('mat', '0a0a0b')), ('Object_(47|61|101)$', '', ('metal', 'a4a8ad')), ('', '^metal', ('metal', '6a6d72')), ('', 'black_gloss', ('noir', '08090a')), ('', 'emission_white', ('feu', 'fff6e6')),
+   ('', 'glass', ('verre', 'ffffff')), ('', 'emission_red', ('feu', 'e01010')), ('', 'brake_disk', ('metal', '77797c')), ('', 'tyre', ('mat', '101010')), ('', 'leather', ('mat', 'b9ad9c')), ('', 'stich', ('mat', '2a50a0'))]),
+ 'moto': dict(src='moto', L=2.1, flip=False, roues='', auto='tire|brakes|paintRed', deux=True, pilote=((0, 0.2, 0.78), (0.35, -0.42, 0.965), (0.21, 0.29, 0.36), dict(un='e8e8e4', deux='a80c0c', gants='141416', bottes='1a1a1c', casque='b01010', deco='f0f0ec'), False), regles=[
+   ('', 'decals', X), ('', 'glass_clear', ('verre', 'ffffff')), ('', 'glass_red', ('rouge', 'c00808')), ('', 'glass_orange', ('feu', 'ff7a10')), ('', 'carpaint', ('laque', 'ffffff')), ('', 'paintRed', ('noir', 'a80c0c')), ('', 'plasticRed', ('mat', 'a01010')), ('', 'plasticOrange', ('noir', 'd8a020')),
+   ('', 'plasticBrown', ('mat', '3a2c1a')), ('', 'plastic_rough|leather', ('mat', '141416')), ('', 'tire', ('mat', '0f0f10')), ('', 'paintGold|goldChrome', ('metal', 'c79a3a')), ('', 'metal_blue', ('metal', '8f93c8')), ('', 'metal_black|metal_frey', ('metal', '3a3c40')), ('', 'metal_rough_plus', ('metal', '8d9094')),
+   ('', 'brakes', ('metal', 'a9acb0')), ('', 'chrome|metal_rough', ('metal', 'd4d7db'))]),
+ 'cross': dict(src='cross', L=2.12, flip=False, quart=True, roues='', auto='2828838|15277357', deux=True, petits=(r'color_16448250', 0.13), pilote=((0, 0.2, 0.92), (0.32, -0.385, 1.085), (0.2, 0.06, 0.36), dict(un='1348a8', deux='f0f0ec', gants='141416', bottes='e8e8e4', casque='f2c200', deco='1348a8', pantalon='16181d'), True), regles=[
+   ('', '16768282|14077624|24539|4565759|12434877|16711680', X), ('', '15277357', ('laque', 'ffffff')), ('', '16448250', ('noir', 'f0f0ee')), ('', r'color_0$', ('noir', '0c0c0e')), ('', '12561038', ('metal', 'c79a3a')), ('', '12568524|10988977', ('metal', 'b4b7bb')), ('', '2828838', ('mat', '121212')),
+   ('', '2829873', ('mat', '161618')), ('', '6383466', ('metal', '55585c'))]),
+ 'police': dict(src='police', L=5.3, flip=False, roues='', auto='', regles=[('', '^glass', ('verre', 'ffffff')), ('', 'main_frame', ('tex', 'main_frame')), ('', 'wheels', ('tex', 'wheels_and_parts')), ('', 'plate', ('mat', 'd0d0ca')), ('', 'fs_vector', ('tex', 'fs_vector')), ('', 'interior2', ('tex', 'interior2')), ('', 'interior_b', ('tex', 'interior_bottom'))]),
+ 'tracteur': dict(src='tracteur', L=4.7, flip=False, roues='', auto='', alpha=True, regles=[('', '', ('tex', 'DefaultMaterial'))]),
 }
 # Voiture américaine : le modèle a le capot, le coffre et les portes ouverts. On les referme (coordonnées du modèle ramené à 4,60 m).
 AXES = {'capot': ((0, -0.82, 0.97), 0, 46.5), 'coffre': ((0, 1.50, 1.00), 0, -72.0), 'porte': ((0.92, -0.70, 0), 2, 51.0)}
@@ -56,7 +80,7 @@ def refermer(lots, k, c):
             elif a[1] > 1.42 and b[2] > 1.05: p[m], n[m] = tourner(p[m], n[m], 'coffre')
             elif ax > 1.06 or (min(abs(a[0]), abs(b[0])) > 0.7 and re.match('Doors', o)): p[m], n[m] = tourner(p[m], n[m], 'porte', cote)
         l[0] = p / k + c; r = roue & garde
-        if r.any(): lots.append([l[0][r], n[r], l[2][r], l[3], True, o])
+        if r.any(): lots.append([l[0][r], n[r], l[2][r], l[3], True, o, l[6]])
         g = garde & ~roue; l[0], l[1], l[2] = l[0][g], n[g], l[2][g]
 ROUES_MUSCLE = (-1.60, 1.33)
 def lin(h): c = np.array([int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]); return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
@@ -78,7 +102,7 @@ def iles(p):  # morceaux d'un seul tenant
         new = new[new]
         if (new == lab).all(): return lab[t[:, 0]]
         lab = new
-S = 40; g = np.arange(S) + 0.5; ph = np.arccos(1 - 2 * g / S); th = math.pi * (1 + 5 ** 0.5) * g
+S = int(os.environ.get('RAYONS', 40)); g = np.arange(S) + 0.5; ph = np.arccos(1 - 2 * g / S); th = math.pi * (1 + 5 ** 0.5) * g
 DIRS = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1); VD = [Vector(d) for d in DIRS]
 def lumiere(bvh, P, N, sol):  # ombre douce, visibilité, et côté réellement vu (faces à l'envers) de chaque sommet
     key, inv = np.unique(np.round(np.concatenate([P, N * 0.4], 1), 3), axis=0, return_inverse=True); idx = np.zeros(len(key), int); idx[inv] = np.arange(len(P))
@@ -107,14 +131,40 @@ for id in IDS or CONF:
             else: inconnus.add(o.name + '|' + mn); continue
             if cl is X: continue
             roue = bool(C['roues'] and re.search(C['roues'], o.name)) or bool(C.get('roues_mat') and re.search(C['roues_mat'], mn))
-            lots.append([p[s], n[s], u[s], cl, roue, o.name])
+            lots.append([p[s], n[s], u[s], cl, roue, o.name, mn])
     if inconnus: print('!! matières sans règle', id, inconnus)
     if C.get('fermer'):
         A = np.concatenate([l[0].reshape(-1, 3) for l in lots]); lo, hi = A.min(0), A.max(0); refermer(lots, 4.6 / (hi[1] - lo[1]), np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])); lots = [l for l in lots if len(l[0])]
+    if C.get('alpha'):  # vitres et tôles dans une seule texture : séparées par sa transparence
+        im = max((i for i in bpy.data.images if i.channels == 4 and i.size[0]), key=lambda i: (np.array(i.pixels[:])[3::4] < 0.9).mean()); W, H = im.size; al = np.array(im.pixels[:])[3::4].reshape(H, W)
+        for l in list(lots):
+            c = l[2].mean(1); t = al[((1 - c[:, 1]) % 1 * H).astype(int) % H, (c[:, 0] % 1 * W).astype(int) % W] < 0.9; lots.append([l[0][t], l[1][t], l[2][t], ('verre', 'ffffff'), l[4], l[5], l[6]]); l[0], l[1], l[2] = l[0][~t], l[1][~t], l[2][~t]
+    if C.get('quart'):  # avant vers +x : un quart de tour
+        for l in lots: l[0], l[1] = [np.stack([q[..., 1], -q[..., 0], q[..., 2]], -1) for q in l[:2]]
     if C['flip']:
         for l in lots: l[0] = l[0] * [-1, -1, 1]; l[1] = l[1] * [-1, -1, 1]
     A = np.concatenate([l[0].reshape(-1, 3) for l in lots]); lo, hi = A.min(0), A.max(0); k = C['L'] / (hi[1] - lo[1]); c = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
     for l in lots: l[0] = (l[0] - c) * k
+    if 'petits' in C:  # inscriptions en relief : petits morceaux d'une matière
+        for l in lots:
+            if l[6] and re.search(C['petits'][0], l[6]) and len(l[0]):
+                lab = iles(l[0]); g = np.ones(len(lab), bool)
+                for i in np.unique(lab): q = l[0][lab == i].reshape(-1, 3); g[lab == i] = (q.max(0) - q.min(0)).max() > C['petits'][1]
+                l[0], l[1], l[2] = l[0][g], l[1][g], l[2][g]
+    if 'auto' in C:  # roues trouvées toutes seules : les pneus touchent le sol, le reste tourne s'il tient dans le pneu et entoure l'axe
+        Q = []
+        for l in lots:
+            if not len(l[0]): continue
+            lab = iles(l[0]); u, inv = np.unique(lab, return_inverse=True); mn = np.full((len(u), 3), 9e9); mx = -mn; np.minimum.at(mn, inv, l[0].min(1)); np.maximum.at(mx, inv, l[0].max(1)); Q.append((l, inv, mn, mx))
+        pneus = [(a, b) for _, _, mn, mx in Q for a, b in zip(mn, mx) if a[2] < 0.03 and 0.1 * C['L'] < b[2] - a[2] < 0.5 * C['L'] and abs((b - a)[1] / (b - a)[2] - 1) < 0.12]; print('pneus', id, [(np.round((a + b) / 2, 2).tolist(), round(float(b[2] - a[2]) / 2, 3)) for a, b in pneus])
+        for l, inv, mn, mx in Q:
+            ok = np.zeros(len(mn), bool)
+            for a, b in pneus:
+                c = (a + b) / 2; R = (b[2] - a[2]) / 2; w = (b[0] - a[0]) * 0.75; ce = (mn + mx) / 2; dedans = (np.maximum(np.abs(mn[:, 1:] - c[1:]), np.abs(mx[:, 1:] - c[1:])).max(1) < R * 1.02) & (np.abs(ce[:, 0] - c[0]) < w) & ((mx - mn)[:, 0] < w * 2)
+                ok |= dedans & ((np.linalg.norm(ce[:, 1:] - c[1:], axis=1) < 0.15 * R) | bool(C['auto'] and re.search(C['auto'], l[6] or '')))
+            z = ok[inv]
+            if z.any(): lots.append([l[0][z], l[1][z], l[2][z], l[3], True, l[5], l[6]]); l[0], l[1], l[2] = l[0][~z], l[1][~z], l[2][~z]
+        lots = [l for l in lots if len(l[0])]
     # morceaux à enlever (écussons, lettres en relief) : boîtes [xmin,xmax, ymin,ymax, zmin,zmax]
     boites = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pack_sport_boites.json')))
     for l in lots:
@@ -125,8 +175,13 @@ for id in IDS or CONF:
         for a0, a1, m0, m1 in zip(bords, fin, mn, mx):
             for cible, b in boites.get(id, []):
                 if re.search(cible, l[5]) and (m0 >= [b[0], b[2], b[4]]).all() and (m1 <= [b[1], b[3], b[5]]).all(): keep[ordre[a0:a1]] = False
-            if os.environ.get('ILES') and (m1 - m0).max() < 0.5 and abs((m0 + m1)[0] / 2) < 0.35 and (abs((m0 + m1)[1] / 2) > 0.38 * C['L']): print('ILE', id, l[5][:24], l[3][0], a1 - a0, ' '.join(f'{x:.3f}:{y:.3f}' for x, y in zip(m0, m1)))
+            if os.environ.get('ILES') == '2' and (m1 - m0).max() < 0.25 or os.environ.get('ILES') and (m1 - m0).max() < 0.5 and abs((m0 + m1)[0] / 2) < 0.35 and (abs((m0 + m1)[1] / 2) > 0.38 * C['L']): print('ILE', id, l[5][:24], l[3][0], a1 - a0, ' '.join(f'{x:.3f}:{y:.3f}' for x, y in zip(m0, m1)))
         l[0], l[1], l[2] = l[0][keep], l[1][keep], l[2][keep]
+    for fam, b, cl in C.get('zones', []):  # même matière, autre usage selon l'endroit (vitre / verre de phare)
+        for l in list(lots):
+            if l[3][0] != fam: continue
+            m = l[0].mean(1); z = (m >= [b[0], b[2], b[4]]).all(1) & (m <= [b[1], b[3], b[5]]).all(1)
+            if z.any(): lots.append([l[0][z], l[1][z], l[2][z], cl, l[4], l[5], l[6]]); l[0], l[1], l[2] = l[0][~z], l[1][~z], l[2][~z]
     corps = [l for l in lots if not l[4] and len(l[0])]; roues = [l for l in lots if l[4]]; sortie = []; bvhs = lambda P: BVHTree.FromPolygons([Vector(x) for x in P.reshape(-1, 3)], np.arange(len(P) * 3).reshape(-1, 3).tolist())
     bvh = bvhs(np.concatenate([l[0] for l in corps if l[3][0] not in ('verre', 'optique', 'rouge')])); av = ap = 0
     def ajoute(groupe, P, N, U, cl, b, sol, pivot=(0, 0, 0)):
@@ -145,17 +200,22 @@ for id in IDS or CONF:
         col = (lin('ffffff' if cl[0] == 'tex' else cl[1])[None] * ao[:, None]).reshape(-1, 3, 3)
         sortie.append((groupe, cl[0] if cl[0] != 'tex' else 'tex:' + cl[1], P[vis] - pivot, N[vis], U[vis], col[vis]))
     for l in corps: ajoute('corps', *l[:3], l[3], bvh, True)
+    if 'pilote' in C:
+        P = [l for l in pilote(*C['pilote']) if len(l[0])]; tout = bvhs(np.concatenate([l[0] for l in corps + P if l[3][0] not in ('verre', 'optique', 'rouge')]))
+        for l in P: ajoute('pilote', *l[:3], l[3], tout, True)
     infos = {}
-    for nom, sx, sy in (('wheel_FL', 1, -1), ('wheel_FR', -1, -1), ('wheel_RL', 1, 1), ('wheel_RR', -1, 1)):
+    for nom, sx, sy in (('wheel_FL', 1, -1), ('wheel_FR', -1, -1), ('wheel_RL', 1, 1), ('wheel_RR', -1, 1)) if not C.get('deux') else (('wheel_F', 0, -1), ('wheel_R', 0, 1)):
         q = []
         for l in roues:
-            m = l[0].mean(1); s = (m[:, 0] * sx > 0) & (m[:, 1] * sy > 0)
+            m = l[0].mean(1); s = ((m[:, 0] * sx > 0) | (sx == 0)) & (m[:, 1] * sy > 0)
             if s.any(): q.append([l[0][s], l[1][s], l[2][s], l[3]])
         if not q: print('!! roue vide', id, nom); continue
         P = np.concatenate([x[0].reshape(-1, 3) for x in q]); r = (P[:, 2].max() - P[:, 2].min()) / 2; piv = np.array([(P[:, 0].min() + P[:, 0].max()) / 2, (P[:, 1].min() + P[:, 1].max()) / 2, P[:, 2].min() + r])
         def larg(d): t = math.radians(d); x = (P[:, 0] - piv[0]) * math.cos(t) - (P[:, 1] - piv[1]) * math.sin(t); return x.max() - x.min()
-        ang = min(np.arange(-40, 40.5, 0.5), key=lambda d: larg(d) + abs(d) * 1e-5); t = math.radians(ang) if abs(ang) > 0.9 else 0; R = np.array([[math.cos(t), -math.sin(t), 0], [math.sin(t), math.cos(t), 0], [0, 0, 1]])
+        ang = min(np.arange(-40, 40.5, 0.5), key=lambda d: larg(d) + abs(d) * 1e-5); t = math.radians(ang) if abs(ang) > 0.9 and not C.get('deux') and 'auto' not in C else 0; R = np.array([[math.cos(t), -math.sin(t), 0], [math.sin(t), math.cos(t), 0], [0, 0, 1]])
         for x in q: x[0] = (x[0] - piv) @ R.T; x[1] = x[1] @ R.T
+        for x in [x for x in q if x[3][0] == 'roue']:  # pneu et jante dans une seule matière : séparés par la distance au moyeu
+            z = np.linalg.norm(x[0].mean(1)[:, 1:], axis=1) > C['pneu'] * r; q.remove(x); q += [[x[0][z], x[1][z], x[2][z], ('mat', '101010')], [x[0][~z], x[1][~z], x[2][~z], ('metal', C['jante'])]]
         b = bvhs(np.concatenate([x[0] for x in q])); infos[nom] = dict(pivot=piv.tolist(), r=r, larg=larg(ang), braquage=float(ang))
         for x in q: ajoute(nom, x[0], x[1], x[2], x[3], b, False)
     J = dict(id=id, src=C['src'], roues=infos, lots=[]); off = 0

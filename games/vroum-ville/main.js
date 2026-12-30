@@ -181,7 +181,7 @@ const game = {
 // ---------- Crédits (écran titre) ----------
 const creditsEl = document.createElement('div');
 creditsEl.className = 'vv-credits';
-creditsEl.textContent = 'Véhicules 3D (CC-BY 4.0, Sketchfab) : Phobos, Daniel Zhabotinsky, iedalton, le0tard, silentsheri, Mona x Supercars, Arion Digital, e-restrepo1114, Yudha Mfr, yanix, Nikcore, vicent091036, Karol Miklas, Hari Prasath R, SDC PERFORMANCE, Artem P, Kai Xiang, ViktorKom';
+creditsEl.textContent = 'Véhicules 3D (CC-BY 4.0, Sketchfab) : Phobos, Daniel Zhabotinsky, iedalton, silentsheri, Mona x Supercars, Arion Digital, yanix, Nikcore, vicent091036, Karol Miklas, Hari Prasath R, SDC PERFORMANCE, Artem P, Kai Xiang, ViktorKom, SeKali, lazercar, LiteBeet, Max Hordin, Noah, moto man 135, 8sianDude, Michael_P';
 document.body.appendChild(creditsEl);
 
 const versionEl = document.createElement('div'); // discret : permet de voir si la nouvelle version est bien chargée

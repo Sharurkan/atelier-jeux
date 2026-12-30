@@ -29,11 +29,11 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 Noms génériques, sans marques ni logos.
 
 ### Voitures de sport
-- 7 modèles détaillés (CC-BY) : spider, retro, gt, legende, taureau, suv, muscle. Couleurs dans `PEINTURES` (vehicles.js). `<id>.glb` (43 000 à 93 000 triangles) sur PC, `<id>-t.glb` (17 000 à 35 000) sur tablette.
+- 15 véhicules détaillés (CC-BY) : spider, retro, gt, legende, taureau, suv, muscle, turbo, berlinette, papaye, hyper, moto, cross, police, tracteur. Couleurs dans `PEINTURES` (vehicles.js). `<id>.glb` sur PC (110 000 triangles au plus), `<id>-t.glb` sur tablette (6 000 à 41 000).
 - Préparation : `outils/pack_sport.py` (Blender : logos enlevés, roues séparées, faces cachées supprimées, ombres peintes dans les sommets) puis `outils/pack_sport.mjs` (allège et compresse). `outils/sans-marques.mjs` efface les sponsors de la F1.
 - Matières partagées dans `carrosserie.js` : vernis (PC seulement), vitres teintées simples, phares, chromes. Jamais de `transmission`.
-- 4 voitures encore dessinées par le code (`sport.js`, `FICHES`) : turbo, berlinette, papaye, hyper, avec les jantes des modèles détaillés. Les autres fiches servent de secours si un fichier manque.
-- Pour en ajouter une : une fiche dans `FICHES` et une ligne dans `VEHICLES` (vehicles.js). Reconnaissable par la forme et la couleur, jamais par un logo ou un nom.
+- Pilotes des deux motos modelés par `outils/pilote.py` (groupe `pilote` du modèle). `FICHES` (sport.js) : formes de secours si un fichier manque.
+- Pour en ajouter une : une ligne dans `CONF` (pack_sport.py), les deux scripts, une ligne dans `PEINTURES` et une dans `VEHICLES` (vehicles.js), l'auteur dans CREDITS.txt et sur l'écran titre. Marques à enlever : boîtes dans `outils/pack_sport_boites.json`.
 
 ### Vitesses
 - `maxSpeed` : vitesse en ville, celle qui règle les missions. `top` : vraie pointe (m/s), affichée au garage en km/h.

@@ -5,10 +5,12 @@ import { habiller, vernir } from './carrosserie.js';
 
 // Modèles réalistes (Sketchfab CC-BY, voir assets/CREDITS.txt), préparés dans Blender :
 // avant = +z, posés au sol, taille réelle. Si un fichier manque, la forme simple en code est utilisée.
-const REAL_IDS = ['pompier', 'police', 'poubelle', 'tracteur', 'f1', 'sportive', 'supercar', 'cross', 'moto', 'camion', 'train', 'wagon'];
+const REAL_IDS = ['pompier', 'poubelle', 'f1', 'sportive', 'supercar', 'camion', 'train', 'wagon'];
 // Voitures de sport détaillées (outils/pack_sport.*) : [couleur, métallisé]. <id>.glb : complète ; <id>-t.glb : allégée pour la tablette.
 const PEINTURES = {
   retro: ['#a9afb5', 0.6], spider: ['#b3060c', 0.25], taureau: ['#4aa80a', 0.35], gt: ['#0c3a29', 0.5], suv: ['#f0b800', 0.25], legende: ['#f2ae00', 0.1], muscle: ['#d2500f', 0.2],
+  turbo: ['#8b9299', 0.65], berlinette: ['#9c0508', 0.3], papaye: ['#e8590a', 0.2], hyper: ['#0b4fb8', 0.45],
+  moto: ['#a80509', 0.2], cross: ['#0d4fc0', 0.1], police: ['#ffffff', 0], tracteur: ['#ffffff', 0], // police et tracteur : couleurs dans leur texture
 };
 export async function loadRealModels({ low = false } = {}) {
   const loader = createGLTFLoader();
@@ -459,8 +461,6 @@ export function createModels(C, flat = true, real = {}) {
   function realBuild(id) {
     const v = make();
     const m = real[id].clone(true);
-    const turned = id === 'police'; // modèle préparé à l'envers : on le retourne (ses roues avant, soudées ensemble, ne braquent pas)
-    if (turned) m.rotation.y = Math.PI;
     v.body.add(m);
     v.root.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
@@ -478,7 +478,7 @@ export function createModels(C, flat = true, real = {}) {
     m.traverse((o) => { if (/^wheel_[FR]/.test(o.name)) named.push(o); });
     for (const w of named) {
       const r = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()).y / 2;
-      if (w.name[6] === 'F' && !turned && id !== 'train' && id !== 'wagon') {
+      if (w.name[6] === 'F' && id !== 'train' && id !== 'wagon') {
         const steer = new THREE.Group();
         steer.position.copy(w.position);
         w.parent.add(steer);
@@ -486,11 +486,12 @@ export function createModels(C, flat = true, real = {}) {
         w.position.set(0, 0, 0);
         v.steer.push(steer);
       }
-      v.wheels.push({ obj: w, r: Math.max(0.1, r) * (turned ? -1 : 1) });
+      v.wheels.push({ obj: w, r: Math.max(0.1, r) });
     }
     if (id === 'police') {
-      const y = top(0.2) + 0.1;
-      v.lights.push(lamp(v, C.red, -0.3, y, 0.2, 0.13), lamp(v, C.blue, 0.3, y, 0.2, 0.13));
+      // au ras de la rampe d'origine
+      const z = -0.3, y = 1.6;
+      for (const [c, x] of [[C.red, -0.4], [C.blue, 0.4]]) { v.lights.push(lamp(v, c, x, y, z, 0.1)); v.body.children.at(-1).scale.set(1.7, 0.7, 1); }
     } else if (id === 'pompier') {
       const z = L / 2 - 2.05;
       v.lights.push(...[-0.6, 0.6].map((x) => lamp(v, C.blue, x, top(z, x) + 0.1, z, 0.14))); // posés sur la cabine, pas à la hauteur du canon
@@ -503,7 +504,7 @@ export function createModels(C, flat = true, real = {}) {
       v.extra.cargoY = top(-1) + 0.9;
     } else if (id === 'cross' || id === 'moto') {
       const y = top(-0.25);
-      v.extra.rider = rider(v, id === 'cross' ? C.blue : C.white, id === 'cross' ? C.yellow : C.red, { y: y - 0.05, z: -0.3, tuck: id === 'moto' ? 0.95 : 0.35 });
+      v.extra.rider = m.getObjectByName('pilote') ?? rider(v, id === 'cross' ? C.blue : C.white, id === 'cross' ? C.yellow : C.red, { y: y - 0.05, z: -0.3, tuck: id === 'moto' ? 0.95 : 0.35 });
     } else if (id === 'wagon') {
       v.extra.heads = [];
     }
