@@ -581,9 +581,10 @@ export function buildTown(scene, LOOK, rng, R) {
     pbox(st.px, 0.3, st.pz, st.w, 0.6, st.d, C.stone);
     // abri un peu en retrait du bord des voies
     const bx = st.px + st.nx * 0.4, bz = st.pz + st.nz * 0.4;
-    pbox(bx, 3.4, bz, along ? st.w * 0.6 : st.d + 1.2, 0.3, along ? st.d + 1.2 : st.d * 0.6, C.red);
-    for (const k of [-0.25, 0.25]) pcyl(bx + (along ? k * st.w : 0), 2, bz + (along ? 0 : k * st.d), 0.12, 2.8, C.rail);
-    addSign(st.name, bx, 4.3, bz, along ? 0 : Math.PI / 2, 6.5, 1.1, true);
+    // toit plus haut que le train (3,7 m) et jamais au-dessus des rails
+    pbox(bx, 4.45, bz, along ? st.w * 0.6 : st.w + 1.2, 0.3, along ? st.d + 1.2 : st.d * 0.6, C.red);
+    for (const k of [-0.25, 0.25]) pcyl(bx + (along ? k * st.w : 0), 2.5, bz + (along ? 0 : k * st.d), 0.12, 3.8, C.rail);
+    addSign(st.name, bx, 5.3, bz, along ? 0 : Math.PI / 2, 6.5, 1.1, true);
     bench(bx + (along ? 4 : 0), bz + (along ? 0 : 4), along ? (st.nz > 0 ? Math.PI : 0) : st.nx > 0 ? -Math.PI / 2 : Math.PI / 2);
   }
 

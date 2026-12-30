@@ -10,7 +10,7 @@ const CASES = {
   moisson: 'tracteur', foin: 'tracteur', course: 'f1', rival: 'sportive', taxi: 'supercar', sauts: 'cross',
   livraison: 'camion', depannage: 'camion', gare: 'train',
   sauvetage: 'pompier', herbes: 'pompier', labour: 'tracteur', semis: 'tracteur', vaches: 'tracteur', perdu: 'police',
-  demenagement: 'camion', troupeau: 'train', vitesse: 'supercar',
+  demenagement: 'camion', vitesse: 'supercar',
 };
 const args = process.argv.slice(2);
 const level = args.includes('--level') ? +args[args.indexOf('--level') + 1] : 0;
@@ -109,13 +109,6 @@ function robotInPage() {
       const t = m.phase === 0 ? m.A : m.B;
       if (Math.hypot(P.x - t.x, P.z - t.z) > 7) tp(t.x + 5, t.z - 1);
       shot ||= m.phase === 1 && m.got === 1;
-    },
-    troupeau(m) {
-      if (!m.next()) return;
-      const g0 = m.gap(m.next());
-      if (g0 > 15) P.s += Math.min(1.5, g0 - 14);
-      else g.tap('action');
-      shot ||= g0 < 40 && m.got === 1;
     },
     vitesse(m) {
       const [x0, z0, x1, z1] = m.info().droite, X = x1 - x0 > z1 - z0;

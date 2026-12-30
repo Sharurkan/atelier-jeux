@@ -1,5 +1,5 @@
 // Les métiers, suite : pompier (sauvetage, feux d'herbe), ferme (labour, semis, vaches), police (enfant perdu),
-// camion (déménagement), train (vaches sur la voie), voitures rapides (à fond en ligne droite).
+// camion (déménagement), voitures rapides (à fond en ligne droite).
 // Même contrat que missions.js, plus : progress() -> [fait, total], wants() -> le bouton d'action doit clignoter.
 // o : les petits outils de missions.js (sons, ronds au sol, personnages, échelle...).
 import { THREE } from '@kit/three.js';
@@ -924,90 +924,6 @@ export function creerMetiers(ctx, o) {
     },
   };
 
-  // ==================== TRAIN ====================
-  const railP = { x: 0, z: 0, dx: 0, dz: 1 };
-  const troupeau = {
-    title: 'Des vaches sur la voie !', doneText: 'La voie est libre !',
-    list: [], n: 0, got: 0, hitT: 0, end: 0,
-    start(level) {
-      const L = town.rail.length;
-      this.n = Math.min(2 + (level >> 1), 5);
-      this.got = this.hitT = 0;
-      this.list.length = 0;
-      const near = (s) => town.stations.some((st) => {
-        const g = (((st.s - s) % L) + L) % L;
-        return g < 28 || g > L - 28;
-      }); // pas sur un quai
-      let s = player.s + 90;
-      for (let k = 0; k < this.n; k++) {
-        while (near(s)) s += 10;
-        town.rail.sample(s, railP);
-        const c = addCow(railP.x, railP.z, Math.atan2(railP.dx, railP.dz) + 1.4);
-        this.list.push({ s, x: railP.x, z: railP.z, nx: -railP.dz, nz: railP.dx, got: false, c });
-        s += rng.range(120, 170);
-      }
-      return (s - player.s) / (player.veh.maxSpeed * 0.45) + this.n * 7;
-    },
-    gap(q) {
-      return q.s - player.s - player.veh.len / 2 - 1.6; // devant la locomotive
-    },
-    next() {
-      return this.list[this.got];
-    },
-    update(dt) {
-      moveCows(dt);
-      const q = this.next();
-      if (!q) return (this.end -= dt) <= 0 ? 'done' : null; // la dernière vache a le temps de partir
-      const g = this.gap(q);
-      if (g < 45 && input.pressed('action')) {
-        // le sifflet : la vache s'en va
-        q.got = true;
-        q.c.tx = q.x + q.nx * 7;
-        q.c.tz = q.z + q.nz * 7;
-        q.c.go = q.c.eat = true;
-        this.got++;
-        moo(1.1);
-        ding(this.got + 2);
-        puff(q.x, 2, q.z, [C.yellow, C.white], 18);
-        ctx.pop(`Merci la vache ! ${this.got} / ${this.n}`);
-        this.end = 2;
-      } else if (g < 1.5) {
-        // jamais de choc : le train s'arrête net devant
-        player.s = q.s - player.veh.len / 2 - 3.1;
-        player.speed = 0;
-        if (ctx.t - this.hitT > 1.5) {
-          this.hitT = ctx.t;
-          moo(1.3);
-          ctx.pop(`Meuh ! Appuie sur ${KEY}`);
-        }
-      }
-      return null;
-    },
-    get target() {
-      const q = this.next();
-      return q ? setTgt(q.x, q.z) : null;
-    },
-    progress() {
-      return [this.got, this.n];
-    },
-    wants() {
-      const q = this.next();
-      return !!q && this.gap(q) < 45;
-    },
-    label() {
-      const q = this.next();
-      if (!q) return 'La voie est libre !';
-      return this.wants() ? `Appuie sur ${KEY} : siffle pour la vache !` : `Une vache sur les rails : ${Math.round(this.gap(q))} m`;
-    },
-    info() {
-      const q = this.next();
-      return { got: this.got, n: this.n, gap: q ? +this.gap(q).toFixed(1) : null };
-    },
-    stop() {
-      clearCows();
-    },
-  };
-
   // ==================== VOITURES RAPIDES ====================
   // La plus longue ligne droite : on cumule des secondes à fond. S'arrêter ou tourner ne fait rien perdre.
   const droite = town.roadRects.reduce((a, b) => (Math.max(b[2] - b[0], b[3] - b[1]) > Math.max(a[2] - a[0], a[3] - a[1]) ? b : a));
@@ -1085,5 +1001,5 @@ export function creerMetiers(ctx, o) {
     stop() {},
   };
 
-  return { sauvetage, herbes, labour, semis, moisson, vaches, perdu, demenagement, troupeau, vitesse, champ };
+  return { sauvetage, herbes, labour, semis, moisson, vaches, perdu, demenagement, vitesse, champ };
 }

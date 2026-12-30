@@ -26,7 +26,7 @@ export const TYPES = {
   moto: ['course', 'vitesse', 'taxi', 'rival'],
   cross: ['sauts', 'rival'],
   camion: ['livraison', 'depannage', 'demenagement'],
-  train: ['gare', 'troupeau'],
+  train: ['gare'],
 };
 const RAPIDE = ['vitesse', 'course', 'rival', 'taxi']; // véhicule absent de la table : une voiture rapide
 const EN_ORDRE = new Set(['tracteur']);
@@ -34,7 +34,7 @@ const EN_ORDRE = new Set(['tracteur']);
 export const PICTOS = {
   feu: '🔥', chat: '🐱', sauvetage: '🆘', herbes: '🔥', poursuite: '🚨', radar: '📸', perdu: '🧒', poubelles: '🗑️', nettoyage: '🧹',
   labour: '🚜', semis: '🌱', moisson: '🌾', foin: '🟡', vaches: '🐄', course: '⭕', vitesse: '🚀', rival: '🏁', taxi: '🚕', sauts: '⭐',
-  livraison: '📦', depannage: '🔧', demenagement: '🛋️', gare: '🚉', troupeau: '🐄',
+  livraison: '📦', depannage: '🔧', demenagement: '🛋️', gare: '🚉',
 };
 // Adversaire de la course contre un rival (modèle utilisé)
 const RIVAL_OF = { f1: 'f1', sportive: 'supercar', supercar: 'sportive', moto: 'moto', cross: 'cross' };

@@ -24,7 +24,7 @@ on gagne 1 à 3 étoiles selon le temps, et la mission suivante arrive, un peu p
 | Camion poubelle | lourd | tournée des poubelles ; grand nettoyage |
 | Camion de pompiers | moyen | feu ; chat sur le toit ; sauvetage à l'échelle ; feux d'herbe |
 | Voiture de police | rapide | poursuite ; contrôle radar ; enfant perdu |
-| Train | sur rails : une pédale, freine dès qu'on lâche | gares avec passagers ; vaches sur la voie |
+| Train | sur rails : une pédale, freine dès qu'on lâche | gares avec passagers, rien d'autre (vaches sur la voie retirées à la demande de Bryan) |
 
 Noms génériques, sans marques ni logos.
 
@@ -61,7 +61,6 @@ Tirage avec `rng`, jamais deux fois la même de suite. Table `TYPES` en haut du 
 | herbes | rouler le long d'une route de campagne en arrosant les flammes | plus de flammes |
 | perdu | prendre l'enfant, le ramener à ses parents | moins de temps |
 | déménagement | charger 4 meubles dans une maison, les décharger dans l'autre | moins de temps |
-| troupeau | siffler (A) à moins de 45 m : la vache quitte les rails. Jamais de choc : le train s'arrête devant | plus de vaches |
 | vitesse | sur la plus longue ligne droite, cumuler des secondes à fond ; record en km/h gardé par véhicule (`vv-vmax`) | vitesse demandée plus proche du maximum, plus longtemps |
 | foin | ramasser les bottes une par une, les empiler contre la grange | plus de bottes |
 | livraison | charger à l'entrepôt, livrer chaque maison | 2 caisses (niv. 2), 3 (niv. 5) |

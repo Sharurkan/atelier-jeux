@@ -4,7 +4,7 @@ import { createServer } from 'vite'; import { chromium } from 'playwright';
 const server = await createServer({ logLevel: 'error', server: { port: 5241, hmr: false } }); await server.listen();
 const browser = await chromium.launch({ args: ['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist'] });
 const only = process.argv.slice(2); const cases = [['course','f1'],['course','sportive'],['course','moto'],['taxi','supercar'],['livraison','camion'],['depannage','camion'],['poubelles','poubelle'],['chat','pompier'],['gare','train'],['course','berlinette'],['taxi','hyper'],['rival','taureau'],['foin','tracteur'],
-  ['vaches','tracteur'],['sauvetage','pompier'],['herbes','pompier'],['feu','pompier'],['perdu','police'],['demenagement','camion'],['troupeau','train'],['vitesse','supercar'],['vitesse','sportive'],['vitesse','hyper'],['vitesse','moto']];
+  ['vaches','tracteur'],['sauvetage','pompier'],['herbes','pompier'],['feu','pompier'],['perdu','police'],['demenagement','camion'],['vitesse','supercar'],['vitesse','sportive'],['vitesse','hyper'],['vitesse','moto']];
 for (const [mi, veh] of cases.filter((c) => !only.length || only.includes(c[0]))) {
   const p = await browser.newPage({ viewport: { width: 640, height: 400 } }); p.on('pageerror', e => console.log('ERR', e.message));
   const res = [];
@@ -20,7 +20,7 @@ for (const [mi, veh] of cases.filter((c) => !only.length || only.includes(c[0]))
       const lim0 = G.state().missionTime, done0 = G.state().done; window.__b = undefined; let tgKey = '', route = [], t = 0;
       while (t < 150 * 60) {
         if (V.game.mission) V.game.mTime = V.game.mMax * 0.6; const m = V.game.mission, s = G.state(); if (s.done > done0) return `${(t / 60).toFixed(0)}s/${lim0.toFixed(0)}s r${s.backs}`; if (s.failed) return `RATÉ (${lim0} s) ${JSON.stringify(s.mi)} à ${Math.round(Math.hypot(P.x-(s.target?.x??P.x),P.z-(s.target?.z??P.z)))} m, reculs ${s.backs}`;
-        const tg = m?.target; if (mi === 'troupeau') { const g = m.next() ? m.gap(m.next()) : 0; key('up', g > 25 && P.speed < P.veh.maxSpeed * 0.8); key('action', m.wants() && t % 40 < 8); G.step(4); t += 4; continue; } if (P.veh.rail) { const g = m.gap(); key('up', !(m.phase === 1) && !(g > -60 && g < 9) && P.speed < P.veh.maxSpeed * 0.8); G.step(4); t += 4; continue; }
+        const tg = m?.target; if (P.veh.rail) { const g = m.gap(); key('up', !(m.phase === 1) && !(g > -60 && g < 9) && P.speed < P.veh.maxSpeed * 0.8); G.step(4); t += 4; continue; }
         if (mi === 'chat') key('action', m.phase === 0 && m.near()); const eau = ['sauvetage', 'herbes', 'feu'].includes(mi); if (eau) key('action', m.wants());
         if (!tg) { key('up', false); G.step(4); t += 4; continue; }
         const k = tg.x.toFixed(0) + ',' + tg.z.toFixed(0); if (k !== tgKey && Math.hypot(P.x - tg.x, P.z - tg.z) > 3) { tgKey = k; route = path(tg.x, tg.z); if (route.length > 1 && T.surfaceAt(P.x, P.z) === 'road' && Math.hypot(route[1].x - P.x, route[1].z - P.z) < Math.hypot(route[1].x - route[0].x, route[1].z - route[0].z)) route.shift(); }
