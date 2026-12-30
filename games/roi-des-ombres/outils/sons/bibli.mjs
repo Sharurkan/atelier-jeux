@@ -218,6 +218,41 @@ export function cuivres(r, notes, d, e, eclat = 2200) {
   return scene(...couches);
 }
 
+/**
+ * Gorge d'animal : les cordes claquent une à une, jamais tout à fait pareil, puis la gueule colore le tout.
+ * f : hauteur ; force : volume dans le temps ; gueule : [fréquence, force, résonance] ; rauque : irrégularité (0 pur, 1 grondement) ; vent : part de souffle.
+ */
+export function gorge(r, d, f, force, gueule, { rauque = 0.5, vent = 0.4, tenu = 0.0011, dur = 1.6 } = {}) {
+  const N = n(d); const x = new Float32Array(N); const hz = fn(f); const e = fn(force); const ra = fn(rauque); const ve = fn(vent);
+  let t = 0; let k = 0; let derive = 0;
+  while (t < d) {
+    const q = ra(t); derive = derive * 0.9 + (r() * 2 - 1) * 0.1;
+    const per = (1 / hz(t)) * (1 + derive * 0.35 * q + (r() * 2 - 1) * 0.07 * q);
+    // Un claquement sur deux ou sur trois est plus faible : c'est ce qui râpe.
+    const a = (k % 2 ? 1 - 0.45 * q : 1) * (k % 3 === 2 ? 1 - 0.3 * q : 1) * (1 - 0.3 * q * r());
+    const ferme = Math.min(tenu, per * 0.16); const l = Math.min(n(per * 1.1), N - n(t)); const i0 = n(t);
+    for (let i = 0; i < l; i++) {
+      const u = i / R; const ouvre = u < ferme ? u / ferme : Math.exp(-(u - ferme) / (per * 0.17)); const lent = 1 - u / per;
+      x[i0 + i] += a * (ouvre * 1.25 - 0.32 * Math.max(0, lent) + (r() * 2 - 1) * ve(t) * (0.25 + ouvre));
+    }
+    t += per; k++;
+  }
+  const y = filtre(x, 'haut', 45); const c = gueule.map(([h, a, q]) => [filtre(y, 'bande', h, q), a]);
+  return env(chaud(niveau(mele(...c, [filtre(y, 'bas', 900), 0.12]), 1), dur), e);
+}
+/** Flamme soufflée : un grondement d'air chaud qui bat au hasard, des langues claires, des braises. */
+export function flamme(r, d, force, clair = 2600) {
+  const e = fn(force); const lent = (hz) => { const o = niveau(filtre(filtre(bruit(d, r), 'bas', hz), 'bas', hz), 1); return o; };
+  const cote = () => {
+    const b1 = lent(9); const b2 = lent(22);
+    const bat = (k) => (t) => { const i = Math.min(b1.length - 1, Math.floor(t * R)); return Math.max(0.12, 1 + k * (b1[i] * 0.9 + b2[i] * 0.7)); };
+    const b = bruit(d, r); const fond = env(filtre(b, 'bas', (t) => 160 + 420 * e(t), 0.8), bat(0.5)); const corps = env(filtre(filtre(b, 'haut', 220), 'bas', (t) => 350 + clair * e(t) ** 1.4), bat(0.9));
+    const br = new Float32Array(b.length); for (let i = 0; i < br.length; i++) if (r() < 0.0007) { const a = r.entre(0.3, 1) * (r() < 0.5 ? -1 : 1); const l = n(r.entre(0.0008, 0.004)); for (let j = 0; j < l && i + j < br.length; j++) br[i + j] += a * (r() * 2 - 1) * (1 - j / l); }
+    return env(chaud(mele([niveau(fond, 1), 0.85], [niveau(corps, 1), 0.8], [filtre(br, 'haut', 900), 0.35]), 1.9), e);
+  };
+  return { g: cote(), d: cote() };
+}
+
 // ---------- Finition et mesures ----------
 /** Volume ressenti (pondération proche de la norme : graves atténués, aigus relevés), fenêtre glissante de 200 ms, en dB. */
 export function ressenti(s, fen = 0.2) {

@@ -1,6 +1,8 @@
 // Page d'écoute avant / après, en un seul fichier : .snaps/sons-ombres/ecoute.html
 // Depuis la racine : fabriquer.mjs, partie.mjs, puis node games/roi-des-ombres/outils/sons/page.mjs
+// Après des retours : page.mjs rugitLoup,attSouffle met ces sons en tête, comparés à ceux du dernier commit.
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { RECETTES } from './recettes.mjs';
 const b64 = (f) => fs.readFileSync(f).toString('base64');
 const T = '.snaps/sons-ombres/';
@@ -23,6 +25,8 @@ const AVANT = {
 const GROUPES = { 'Menus': 'clic', 'L’or et les progrès': 'piece', 'Le combat': 'lame', 'Les attaques des monstres': 'attSouffle', 'Entrées et cris': 'chef', 'Les ombres': 'choix', 'Portails et surprises': 'portail', 'Duels': 'duelHaut', 'Le siège': 'cor', 'Donjon, guilde, palais': 'cartes' };
 const lignes = []; let g = null;
 for (const [nom, q] of Object.entries(RECETTES)) { const t = Object.entries(GROUPES).find(([, d]) => d === nom)?.[0]; if (t) lignes.push({ titre: t }); g = AVANT[nom] ?? (nom.startsWith('rugit') ? [RUGIT] : [PU]); lignes.push({ nom, t: q.t, nb: q.nb, avant: g }); }
+const refaits = (process.argv[2] ?? '').split(',').filter(Boolean); const vieux = {};
+if (refaits.length) { const git = (f) => execFileSync('git', ['show', 'HEAD:games/roi-des-ombres/assets/' + f], { maxBuffer: 1e8 }); const t = JSON.parse(git('sons.json')); const o = git('sons.bin'); for (const k of refaits) { const [de, l] = t[k].v[0]; vieux[k] = o.subarray(de, de + l).toString('base64'); } }
 const SCENES = [['combat', 'Un combat ordinaire'], ['gardien', 'Le Dragon du néant'], ['siege', 'Un siège'], ['duel', 'Un duel (perdu exprès)'], ['rapide', 'Vitesse ×3']];
 const sons = {}; const table = JSON.parse(fs.readFileSync('games/roi-des-ombres/assets/sons.json'));
 for (const [k, q] of Object.entries(table)) sons[k] = q.v.map((x) => x.slice(0, 2));
@@ -38,8 +42,8 @@ button.r{padding:0 10px}button.r[aria-pressed=true]{background:#a3213f;border-co
 #bas{position:fixed;left:0;right:0;bottom:0;background:#120e27;border-top:1px solid var(--trait);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:none}#bas div{max-width:720px;margin:auto;display:flex;gap:10px;align-items:center}#bas span{flex:1;min-width:0;overflow-wrap:anywhere;user-select:text;max-height:88px;overflow:auto}
 @media(max-width:480px){.l{grid-template-columns:1fr 1fr auto}.l>span{grid-column:1/-1}}
 </style></head><body><main><h1>Les nouveaux sons du Roi des Ombres</h1><p>Mets le son, puis compare. « Refaire » note un son qui ne te plaît pas : la liste s’affiche en bas, tu peux la copier.</p>
-<h2>De vrais combats du jeu, 22 secondes</h2><div id="s"></div><div id="l"></div></main><div id="bas"><div><span id="liste"></span><button id="copie">Copier</button></div></div><script>
-const LIGNES=${JSON.stringify(lignes)},SCENES=${JSON.stringify(SCENES)},SONS=${JSON.stringify(sons)},PARTIES=${JSON.stringify(scenes)},BANQUE="${b64('games/roi-des-ombres/assets/sons.bin')}";
+${refaits.length ? '<h2>Refaits après ton écoute</h2><div id="r"></div>' : ''}<h2>De vrais combats du jeu, 22 secondes</h2><div id="s"></div><div id="l"></div></main><div id="bas"><div><span id="liste"></span><button id="copie">Copier</button></div></div><script>
+const REFAITS=${JSON.stringify(refaits)},VIEUX=${JSON.stringify(vieux)},LIGNES=${JSON.stringify(lignes)},SCENES=${JSON.stringify(SCENES)},SONS=${JSON.stringify(sons)},PARTIES=${JSON.stringify(scenes)},BANQUE="${b64('games/roi-des-ombres/assets/sons.bin')}";
 const oct=(s)=>Uint8Array.from(atob(s),(c)=>c.charCodeAt(0));let banque,c,enCours=[],bouton,fin;const pret={},tour={};
 const ctx=()=>{c??=new AudioContext();if(c.state!=='running')c.resume();return c;};
 function stop(){enCours.forEach((s)=>{try{s.stop();}catch{}});enCours=[];clearTimeout(fin);bouton?.classList.remove('joue');bouton=null;}
@@ -51,9 +55,9 @@ const m=a.createGain();m.gain.value=.5;m.connect(a.destination);let max=0;for(co
 const el=(t,x,k)=>{const e=document.createElement(t);if(x)e.textContent=x;if(k)e.className=k;return e;};
 const B=(x,k,nom,f)=>{const b=el('button',x,k);b.setAttribute('aria-label',x+' : '+nom);b.onclick=()=>f(b);return b;};
 for(const [k,t] of SCENES){const l=el('div',null,'l');l.append(el('span',t),B('Avant','',t,(b)=>joue(k+'-avant',()=>oct(PARTIES[k+'-avant']).buffer,b,1)),B('Après','n',t,(b)=>joue(k+'-apres',()=>oct(PARTIES[k+'-apres']).buffer,b,1)));document.getElementById('s').append(l);}
-const refus=new Set(),L=document.getElementById('l');
-for(const q of LIGNES){if(q.titre){L.append(el('h2',q.titre));continue;}const l=el('div',null,'l');const r=B('Refaire','r',q.t,(b)=>{refus.has(q.t)?refus.delete(q.t):refus.add(q.t);b.setAttribute('aria-pressed',refus.has(q.t));document.getElementById('bas').style.display=refus.size?'block':'none';document.getElementById('liste').textContent='À refaire : '+[...refus].join(' ; ');});r.setAttribute('aria-pressed','false');
-l.append(el('span',q.t),B('Avant','',q.t,(b)=>ancien(q.avant,b)),B('Après','n',q.t,(b)=>{const v=tour[q.nom]=((tour[q.nom]??-1)+1)%q.nb;banque??=oct(BANQUE);const [de,n]=SONS[q.nom][v];joue(q.nom+v,()=>banque.slice(de,de+n).buffer,b,1);}),r);L.append(l);}
+const refus=new Set();
+for(const q of [...REFAITS.map((k)=>({...LIGNES.find((x)=>x.nom===k),vieux:VIEUX[k]})),...LIGNES.filter((x)=>!REFAITS.includes(x.nom))]){const L=document.getElementById(q.vieux?'r':'l');if(q.titre){L.append(el('h2',q.titre));continue;}const l=el('div',null,'l');const r=B('Refaire','r',q.t,(b)=>{refus.has(q.t)?refus.delete(q.t):refus.add(q.t);b.setAttribute('aria-pressed',refus.has(q.t));document.getElementById('bas').style.display=refus.size?'block':'none';document.getElementById('liste').textContent='À refaire : '+[...refus].join(' ; ');});r.setAttribute('aria-pressed','false');
+l.append(el('span',q.t),B('Avant','',q.t,(b)=>q.vieux?joue(q.nom+'vieux',()=>oct(q.vieux).buffer,b,1):ancien(q.avant,b)),B('Après','n',q.t,(b)=>{const v=tour[q.nom]=((tour[q.nom]??-1)+1)%q.nb;banque??=oct(BANQUE);const [de,n]=SONS[q.nom][v];joue(q.nom+v,()=>banque.slice(de,de+n).buffer,b,1);}),r);L.append(l);}
 document.getElementById('copie').onclick=async(e)=>{const t=document.getElementById('liste');try{await navigator.clipboard.writeText(t.textContent);e.target.textContent='Copié';}catch{getSelection().selectAllChildren(t);e.target.textContent='Sélectionné';}setTimeout(()=>{e.target.textContent='Copier';},1500);};
 </script></body></html>`;
 fs.writeFileSync(T + 'ecoute.html', html);

@@ -32,5 +32,6 @@ objets/*.webp : armes, coffres, marchand, portes, autel, étages de la Tour, ét
 sons.bin, sons.json : sons faits en code pour ce jeu (outils/sons), certains mélangés à ces enregistrements, modifiés :
   Interface Sounds et Impact Sounds, Kenney (kenney.nl), CC0.
   T-rex Calls, CaveboyTup, CC0, https://opengameart.org/content/t-rex-calls
+  Jaw or teeth bite at air, Wigglesworth (Freesound), CC0, https://freesound.org/people/Wigglesworth/sounds/830093/
   Tonnerre : « Rhumphries - rbh-thunder-storm », RHumphries, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), découpé, filtré et mélangé,
   https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg
