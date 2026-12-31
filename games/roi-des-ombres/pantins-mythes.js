@@ -71,7 +71,8 @@ export const DIEUX = {
   abysse: {
     image: 'eau', k: 0.29, pied: [510, 998], yeux: [[492, 173, 4], [512, 168, 5]], oeil: '#7df6ff', pointe: [8, 866], bras: [0, 384, 512, 512], vagues: [1.20, 1.28],
     film: { cadre: [-250, -300, 1400, 1300], coup: [[-1, 8], [-0.5, 11], [-0.2, 13.5], [0.32, 17.9], [0.5, 19.9], [0.6, 20], [1, 24.99]] },
-    sortie: { x: -250, y: [302, 302, 302, 319, 329, 283, 266, 226] }, // le bord par où son dragon quitte l'image, et sa hauteur aux images 10 à 17 (coups-mythes.js le prolonge)
+    // par où son dragon quitte l'image, aux images 10 à 17 : hauteur, pente et épaisseur de son corps, mesurées dans la planche (coups-mythes.js le prolonge)
+    sortie: { x: -200, y: [250, 255, 275, 292, 303, 249, 231, 180], pente: [0, 0, 0, 0.1, 0.2, 0, 0.2, 0.38], gros: [112, 112, 112, 112, 112, 112, 92, 50] },
     os: [425, 295, 375, 520, 630, 190, 0, 0, 695, 280, 0, 0, 398, 452, 500, 260, 515, 900],
     bouge(t, u, m) { // le serpent se ramasse derrière lui, puis bondit pendant qu'il pointe son trident
       const s = Math.sin(t * 1.5), f = frappe(u), g = geste(t, u, 4.1), rampe = u === null ? 0 : etapes(u, [[-1, 0], [-0.62, 1], [-0.4, -0.6], [0.92, 0]]);
@@ -125,12 +126,12 @@ export const DIEUX = {
 };
 
 const VS = 'attribute vec2 p;uniform vec4 vue;varying vec2 v;void main(){v=vue.xy+p*vue.zw;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);}';
-const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 film,cadre;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit,corps;uniform vec3 axe;uniform vec2 traine;uniform float parti;
+const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 film,cadre;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit,corps;uniform vec3 axe;uniform vec2 traine;uniform float parti,fondu;
 vec2 plie(vec2 q){float h=clamp((axe.y-q.y)/axe.z,0.,1.2),r=(q.x-axe.x)/150.;return vec2(-corps.x*h*h+corps.w*sin(3.1416*min(h,1.))-corps.z*smoothstep(.35,.7,h)*exp(-r*r),corps.y*(axe.y-q.y));}
 vec3 zone(vec2 q,float n){return texture2D(Z,vec2((clamp(q.x,.004,.996)+n)/3.,q.y)).rgb;}
 vec2 tourne(vec2 p,vec2 o,vec3 a,float w){vec2 d=p-o-a.yz*w;float g=-a.x*w,c=cos(g),s=sin(g);return vec2(c*d.x-s*d.y,s*d.x+c*d.y)+o-p;}
 void main(){vec2 p=v*1024.,q=p;vec4 c;float f;
-if(film.z>0.){vec2 w=(p-cadre.xy)/cadre.zw,m=min(w,1.-w);float d=step(0.,min(m.x,m.y));w=film.xy+clamp(w,0.,1.)*film.zw;c=texture2D(I,w)*d;f=texture2D(I,w,3.).a*smoothstep(0.,.02,min(m.x,m.y));}else{
+if(film.z>0.){vec2 w=(p-cadre.xy)/cadre.zw,m=min(w,1.-w);float d=step(0.,min(m.x,m.y));w=film.xy+clamp(w,0.,1.)*film.zw;d*=fondu>0.?smoothstep(.015,.07,m.x+step(.5,v.x)):1.;c=texture2D(I,w)*d;f=d*texture2D(I,w,3.).a*smoothstep(0.,.02,min(m.x,m.y));}else{
 for(int i=0;i<4;i++){vec2 u=clamp(q/1024.,0.,1.);vec3 a=zone(u,0.),b=zone(u,1.),c=zone(u,2.);
 float l0=1.+.35*sin(t*1.9-distance(q,O[0])*.006),l3=1.+.35*sin(t*1.9-distance(q,O[3])*.006);
 vec2 d=tourne(p,O[8],A[8],c.z)+tourne(p,O[7],A[7],c.y)+tourne(p,O[0],A[0],a.x*l0)+tourne(p,O[1],A[1],a.y*l0)+tourne(p,O[2],A[2],a.z*l0)+tourne(p,O[3],A[3],b.x*l3);
@@ -161,7 +162,7 @@ function atelier() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); gl.useProgram(P); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const lieu = (n) => gl.getUniformLocation(P, n);
-  G = { gl, toile, ...Object.fromEntries(['O', 'A', 't', 'nuit', 'flash', 'force', 'coin', 'coin2', 'vagues', 'corps', 'axe', 'traine', 'parti', 'film', 'cadre', 'vue'].map((n) => [n, lieu(n)])), tex: new Map() };
+  G = { gl, toile, ...Object.fromEntries(['O', 'A', 't', 'nuit', 'flash', 'force', 'coin', 'coin2', 'vagues', 'corps', 'axe', 'traine', 'parti', 'film', 'cadre', 'vue', 'fondu'].map((n) => [n, lieu(n)])), tex: new Map() };
   gl.uniform1i(lieu('I'), 0); gl.uniform1i(lieu('Z'), 1); gl.uniform1i(lieu('B'), 2); gl.uniform1i(lieu('E'), 3);
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = false; for (const d of Object.values(DIEUX)) d.tex = d.texFilm = null; });
   toile.addEventListener('webglcontextrestored', () => { G = null; });
@@ -220,7 +221,7 @@ export function dessineDieu(c, id, o) {
     if (film) { const i = Q.vue = imageFilm(film, o.t, vif); gl.uniform4f(g.film, (i % CASES) / CASES, Math.floor(i / CASES) / CASES, 1 / CASES, 1 / CASES); gl.uniform4fv(g.cadre, film.cadre); } else gl.uniform4f(g.film, 0, 0, 0, 0);
     gl.uniform4f(g.vue, V[0] / 1024, V[1] / 1024, V[2] / 1024, V[3] / 1024); gl.uniform2fv(g.O, Q.os); gl.uniform4fv(g.coin, Q.bras); gl.uniform4fv(g.coin2, Q.bras2 ?? AUCUN); gl.uniform2fv(g.vagues, Q.vagues); gl.uniform3fv(g.A, o.fige ? REPOS : A);
     let n = AUCUN; if (o.ombre) { n = nuits.get(o.aura); if (!n) nuits.set(o.aura, n = [...rvb(o.aura), 1]); n[3] = o.ombre; }
-    gl.uniform4fv(g.nuit, n); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, o.fige ? 0 : vif === null ? 1 : 1.5); gl.uniform4fv(g.corps, C); gl.uniform3f(g.axe, Q.os[16], Q.pied[1], Q.pied[1] - Q.os[15] + 60); gl.uniform2fv(g.traine, L); gl.uniform1f(g.parti, parti);
+    gl.uniform4fv(g.nuit, n); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, o.fige ? 0 : vif === null ? 1 : 1.5); gl.uniform4fv(g.corps, C); gl.uniform3f(g.axe, Q.os[16], Q.pied[1], Q.pied[1] - Q.os[15] + 60); gl.uniform2fv(g.traine, L); gl.uniform1f(g.parti, parti); gl.uniform1f(g.fondu, Q.sortie && Q.vue >= GARDE ? 1 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const b = V[2] / taille, h = V[3] / taille; c.drawImage(g.toile, 1, 1, taille - 2, taille - 2, V[0] + b, V[1] + h, V[2] - 2 * b, V[3] - 2 * h);
   }

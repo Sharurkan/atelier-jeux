@@ -71,39 +71,64 @@ const tete = () => DIEUX.abysse.img && peint('tete', TETE.l, TETE.h, (g) => {
   g.drawImage(DIEUX.abysse.img, TETE.x, TETE.y, TETE.l, TETE.h, 0, 0, TETE.l, TETE.h);
   g.globalCompositeOperation = 'destination-in'; const d = g.createLinearGradient(215, 0, 290, 0); d.addColorStop(0, '#000'); d.addColorStop(1, '#0000'); g.fillStyle = d; g.fillRect(0, 0, TETE.l, TETE.h);
 });
-const PEAU = { l: 512, h: 136, dos: 74 }; // sa peau déroulée (outils/mythes/peau.mjs), en pixels de son image ; dos : le milieu du corps
-const nuit = (nom, m) => m && peint(nom, m.width, m.height, (g) => { g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#0a0f3466'; g.fillRect(0, 0, m.width, m.height); }); // sa version d'ombre
+const PEAU = { l: 512 }; // sa peau déroulée (outils/mythes/peau.mjs), en pixels de son image
+/** Sa version d'ombre : le même calcul de couleur que la carte graphique (pantins-mythes.js), pour que le raccord ne se voie pas. */
+const nuit = (nom, m, aura) => m && peint(nom + aura, m.width, m.height, (g) => {
+  g.drawImage(m, 0, 0); const I = g.getImageData(0, 0, m.width, m.height), d = I.data, A = [1, 3, 5].map((i) => parseInt(aura.slice(i, i + 2), 16) / 255 * 0.8), N0 = [0.035, 0.015, 0.085];
+  for (let i = 0; i < d.length; i += 4) { const l = (d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15) / 255, q = lisse((l - 0.12) / 0.83); for (let n = 0; n < 3; n++) d[i + n] = d[i + n] * (0.55 + 0.6 * l) * 0.66 + (N0[n] + (A[n] - N0[n]) * q) * 0.34 * 255; }
+  g.putImageData(I, 0, 0);
+});
 const N = 72, SX = new Float32Array(N + 1), SY = new Float32Array(N + 1), P = [0, 0];
+let bande = null; // la petite toile du raccord
 /** Son propre dragon : il quitte son dos dans le film, puis on le prolonge ici, à partir du bord de l'image, avec sa tête et sa peau. e : pixels d'écran pour un pixel de son image. */
 function serpent(c, u, x1, y1, x2, y2, t, k, sol) {
-  const Q = DIEUX.abysse, a0 = c.globalAlpha; let S = x2 > x1 ? 1 : -1, e = 0.29 * k;
-  if (u < -0.5 || u > 0.98) return;
+  const Q = DIEUX.abysse, a0 = c.globalAlpha, vient = lisse((u + 0.6) / 0.12); let S = x2 > x1 ? 1 : -1, e = 0.29 * k, pente = 0, large = 112;
+  if (u < -0.6 || u > 0.98) return;
   if (Q.lieu) {
-    const m = c.getTransform().inverse().multiply(Q.lieu), H = Q.sortie.y, q = Math.max(0, Math.min(H.length - 1.001, (Q.vue >= 10 ? Q.vue : 10) - 10)), y = H[q | 0] + (H[(q | 0) + 1] - H[q | 0]) * (q % 1), x = Q.sortie.x;
-    x1 = m.a * x + m.c * y + m.e; y1 = m.b * x + m.d * y + m.f; e = Math.hypot(m.a, m.b); S = m.a < 0 ? 1 : -1;
+    const m = c.getTransform().inverse().multiply(Q.lieu), H = Q.sortie, q = Math.max(0, Math.min(H.y.length - 1.001, (Q.vue >= 10 ? Q.vue : 10) - 10)), i = q | 0, y = H.y[i] + (H.y[i + 1] - H.y[i]) * (q - i);
+    x1 = m.a * H.x + m.c * y + m.e; y1 = m.b * H.x + m.d * y + m.f; e = Math.hypot(m.a, m.b); S = m.a < 0 ? 1 : -1; pente = H.pente[i]; large = H.gros[i];
   }
   const trop = Math.max(0, S * (x1 - x2) + 40 * k), loin = trop > 0, rx = loin ? trop + 40 * k : 92 * k, ry = (loin ? 74 : 56) * k, cx = x2, b0 = loin ? Math.asin((trop - 40 * k) / rx) : 0; // loin : le bord est déjà derrière la cible (il est gardien, très grand) : le dragon la dépasse et revient l'enserrer
-  const A = loin ? 0 : Math.hypot(cx - x1, y2 - ry - y1), tour = TAU * Math.sqrt((rx * rx + ry * ry) / 2), nez = 230 * e;
+  const A = loin ? 0 : Math.hypot(cx - x1, y2 - ry - y1), tour = TAU * Math.sqrt((rx * rx + ry * ry) / 2);
   const lieu = (d) => { // le chemin, en pixels depuis le bord : il file au-dessus de l'ennemi, puis s'enroule autour de lui
-    if (d < 0) { P[0] = x1 + S * d; P[1] = y1; return; }
-    if (d < A) { const v = d / A; P[0] = x1 + (cx - x1) * v; P[1] = y1 + (y2 - ry - y1) * lisse(v) + Math.sin(v * 8 - t * 6) * 8 * k * Math.sin(v * Math.PI); return; }
-    const a = b0 + (d - A) / tour * TAU; P[0] = cx + S * Math.sin(a) * rx; P[1] = y2 - Math.cos(a) * ry - (d - A) / tour * 26 * k + (loin ? (y1 - y2 + Math.cos(b0) * ry) * (1 - lisse(d / (tour * 0.4))) : 0);
+    if (d < 0) { P[0] = x1 + S * d; P[1] = y1 + pente * d; return; }
+    if (d < A) { const v = d / A; P[0] = x1 + (cx - x1) * v; P[1] = y1 + (y2 - ry - y1) * lisse(v) + pente * d * (1 - v) ** 2 + Math.sin(v * 8 - t * 6) * 8 * k * Math.sin(v * Math.PI) ** 2; return; }
+    const a = b0 + (d - A) / tour * TAU, r = loin ? 1 - lisse(d / (tour * 0.4)) : 0; P[0] = cx + S * Math.sin(a) * rx; P[1] = y2 - Math.cos(a) * ry - (d - A) / tour * 26 * k + (y1 - y2 + Math.cos(b0) * ry + pente * d) * r;
   };
-  const tete1 = A + tour * (loin ? 0.35 : 0.12), avance = (w) => (w < 0 ? -nez + (tete1 + nez) * ((w + 0.5) / 0.5) ** 1.5 : tete1 + tour * 1.12 * (1 - (1 - borne(w / 0.6)) ** 2));
-  const d = avance(u), long = avance(0.3), pas = long / N, g = e * 1.32; // sa queue passe le bord quand elle quitte le film
-  const fin = (i) => (1 - i / (N + 1)) ** 0.45;
+  const tete1 = A + tour * (loin ? 0.35 : 0.12), avance = (w) => { // où est son cou : calé sur le film jusqu'au bord, puis il fonce
+    if (w < -0.26) return (-60 + 280 * (w + 0.26)) * e;
+    if (w < 0) { const q = (w + 0.26) / 0.26; return (-60 + 73 * q) * e + (tete1 - 13 * e) * q * q; }
+    return tete1 + tour * 1.12 * (1 - (1 - borne(w / 0.6)) ** 2);
+  };
+  const d = avance(u), long = avance(0.3), pas = Math.max(d < 0 ? 200 * e : 0, long) / N, g = e * 1.32, q = e * (0.85 + 0.65 * lisse(d / (300 * e))); // sa queue passe le bord quand elle quitte le film ; q : la taille de sa tête
+  const fin = (i) => (1 - i / (N + 1)) ** 0.45, R = d > 0 ? large / 112 / Math.max(0.2, fin(Math.min(N, d / pas))) : 1, bout = lisse((u - 0.26) / 0.1); // bout : sa queue est sortie du film, elle finit en pointe
+  const gros = (i) => { const v = d - i * pas, b = lisse(v / (260 * e)), a = lisse(i * pas / (220 * e)), z = q / g; return fin(i) * (R + (1 - R) * Math.max(b, bout)) * (z + (1 - z) * a); };
   for (let i = 0; i <= N; i++) { lieu(d - i * pas); SX[i] = P[0]; SY[i] = P[1]; }
-  c.save(); c.beginPath(); c.rect(S > 0 ? x1 - 12 : x1 + 12 - 3000, y1 - 3000, 3000, 6000); c.clip();
-  c.globalAlpha = a0 * (1 - lisse((u - 0.56) / 0.3)); c.lineCap = c.lineJoin = 'round';
-  for (const [trait, plus] of [[(Q.nuit ?? '#9ff2ff') + '60', 11], [Q.nuit ?? '#9ff2ff', 5], ['#0a1a48', 1.5]]) { c.strokeStyle = trait; for (let i = N; i > 0; i--) { if (d - (i - 1) * pas < -20) continue; c.lineWidth = 86 * g * fin(i) + plus; c.beginPath(); c.moveTo(SX[i], SY[i]); c.lineTo(SX[i - 1], SY[i - 1]); c.stroke(); } }
-  const peau = Q.nuit ? nuit('peau-nuit', Q.peau) : Q.peau, T = Q.nuit ? nuit('tete-nuit', tete()) : tete();
-  if (peau) for (let i = N; i > 0; i--) {
-    const v = d - i * pas; if (v + pas < -20) continue;
-    const w = Math.hypot(SX[i - 1] - SX[i], SY[i - 1] - SY[i]), p = Math.min(PEAU.l, pas / e * 1.7), de = ((i - 1) * pas / e * 1.7) % (PEAU.l * 2 - p);
-    c.save(); c.translate(SX[i - 1], SY[i - 1]); c.rotate(Math.atan2(SY[i - 1] - SY[i], SX[i - 1] - SX[i])); c.scale(-1, S * fin(i)); c.drawImage(peau, de, 0, p, PEAU.h * 2, -0.5, -PEAU.dos * g, w + 1.4, PEAU.h * g); c.restore();
+  const peau = Q.nuit ? nuit('peau', Q.peau, Q.nuit) : Q.peau, T = Q.nuit ? nuit('tete', tete(), Q.nuit) : tete(), B = 37; // B : où finit sa crête et où commence son corps, dans la peau
+  const corps = (c, de, a) => { // le morceau entre ces deux distances du bord
+    c.lineCap = c.lineJoin = 'round';
+    for (const [trait, plus] of [[(Q.nuit ?? '#9ff2ff') + '60', 11], [Q.nuit ?? '#9ff2ff', 5], ['#0a1a48', 1.5]]) { c.strokeStyle = trait; for (let i = N; i > 0; i--) { const v = d - i * pas; if (v + pas < de || v > a) continue; c.lineWidth = 84 * g * gros(i) + plus * k; c.beginPath(); c.moveTo(SX[i], SY[i]); c.lineTo(SX[i - 1], SY[i - 1]); c.stroke(); } }
+    if (peau) for (let i = N; i > 0; i--) {
+      const v = d - i * pas; if (v + pas < de || v > a) continue;
+      const w = Math.hypot(SX[i - 1] - SX[i], SY[i - 1] - SY[i]) + 1.4, p = Math.min(PEAU.l, pas / e * 1.7), x = ((i - 1) * pas / e * 1.7) % (PEAU.l * 2 - p), haut = B * g * lisse((v + 20 * e) / (260 * e)), h = -43 * g;
+      c.save(); c.translate(SX[i - 1], SY[i - 1]); c.rotate(Math.atan2(SY[i - 1] - SY[i], SX[i - 1] - SX[i])); c.scale(-1, S * gros(i));
+      if (haut > 1) c.drawImage(peau, x, 0, p, B * 2, -0.5, h - haut, w, haut + 0.6); // la crête pousse en sortant : le film n'en montre pas au bord
+      c.drawImage(peau, x, B * 2, p, 86 * 2, -0.5, h, w, 86 * g); c.restore();
+    }
+    if (T && d + 260 * e > de) { c.save(); c.translate(SX[0], SY[0]); c.rotate(Math.atan2(SY[0] - SY[2], SX[0] - SX[2])); c.scale(-q, S * q); c.drawImage(T, -TETE.cou[0] + 40, -TETE.cou[1]); c.restore(); }
+  };
+  const cote = (v) => x1 + S * v * e;
+  if (u < 0.45) { // le raccord : il apparaît en fondu par-dessus le corps du film
+    const m = c.getTransform(), z = Math.min(2, Math.hypot(m.a, m.b)) || 1, l = 100 * e, h = 460 * e, W = Math.max(1, Math.ceil(l * z)), H = Math.max(1, Math.ceil(h * z)), x0 = Math.min(cote(-140), cote(-40)), y0 = y1 - h / 2;
+    bande ??= document.createElement('canvas'); if (bande.width < W || bande.height < H) { bande.width = Math.max(W, bande.width); bande.height = Math.max(H, bande.height); }
+    const b = bande.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, bande.width, bande.height); b.setTransform(z, 0, 0, z, -x0 * z, -y0 * z); corps(b, -200 * e, 20 * e);
+    b.globalCompositeOperation = 'destination-in'; const o = b.createLinearGradient(cote(-138), 0, cote(-55), 0); o.addColorStop(0, '#0000'); o.addColorStop(1, '#000'); b.fillStyle = o; b.fillRect(x0 - 5, y0 - 5, bande.width / z + 10, bande.height / z + 10); b.globalCompositeOperation = 'source-over';
+    c.globalAlpha = a0 * vient; c.drawImage(bande, 0, 0, W, H, x0, y0, W / z, H / z);
   }
-  if (T) { const a = Math.atan2(SY[0] - SY[2], SX[0] - SX[2]), q = g * (1 + 0.15 * lisse((u + 0.25) / 0.25) * (1 - lisse(u / 0.4))); halo(c, SX[0], SY[0], 90 * k, '#4fd8ff', 0.3); c.save(); c.translate(SX[0], SY[0]); c.rotate(a); c.scale(-q, S * q); c.drawImage(T, -TETE.cou[0] + 40, -TETE.cou[1]); c.restore(); }
-  c.restore();
+  c.save(); c.beginPath(); c.rect(S > 0 ? cote(-45) : cote(-45) - 3000, y1 - 3000, 3000, 6000); c.clip();
+  c.globalAlpha = a0 * vient * (1 - lisse((u - 0.56) / 0.3));
+  if (d > 0) halo(c, SX[0], SY[0], 90 * k, '#4fd8ff', 0.3 * lisse(d / (200 * e)));
+  corps(c, -60 * e, 1e9); c.restore();
   c.globalAlpha = a0;
   for (const [de, nb] of [[-0.03, 16], [0.55, 26]]) { // il mord, puis il éclate
     const v = (u - de) / 0.42; if (v <= 0 || v >= 1) continue;
