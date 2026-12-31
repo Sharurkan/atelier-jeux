@@ -1,10 +1,11 @@
 // Le roi : illustration en deux calques (corps, épée) animée par le code.
 // Même repère que l'ancien dessin : origine aux pieds, regard vers la droite, yeux à y = -205.
 import { halo, flammes } from './trait.js';
+import { filme, corpsFilme, mainFilmee, aUnFilm } from './heros-film.js';
 import { accorde } from './lumiere.js';
 import { fxRng } from '@kit/index.js';
 import { seme } from './theatre.js';
-import { coupArticule, courseArticulee, prepare, garde, appel, poseCoup, main as mainDe, mainGauche, attache, CADRE, PRISE, tient, prise as priseDe, pointe } from './articule.js';
+import { coupArticule, courseArticulee, prepare, garde, appel, poseCoup, main as mainDe, mainGauche, attache, CADRE, PRISE, tient, prise as priseDe, pointe, oublie } from './articule.js';
 import { enMain, arme as armeDe, poseArme } from './objets.js';
 import { auraArme } from './auras.js';
 import urlTronc from './assets/roi-tronc.webp';
@@ -111,13 +112,13 @@ function cape(c, img, L, pas, dy) {
 }
 
 /** Traînée de la lame : elle suit le vrai trajet de la pointe, main comprise. */
-function trainee(c, n, combo, k, mainDe, coul, debut = 0.28, arme = null, t = 0) { // mainDe : la droite, ou la gauche pour la seconde dague
+function trainee(c, k, mainDe, coul, debut = 0.28, arme = null, t = 0) { // mainDe : où est la main à l'instant k du coup
   const fin = Math.max(0, (k - debut - 0.16) / 0.18);
-  if (arme?.type && k > debut + 0.05 && k < debut + 0.5) seme(c, arme.type, arme.coul, (k - debut - 0.05) / 0.45, (q, r) => { const m = mainDe(poseCoup(combo, debut + Math.min(0.17, k - debut) * q, n), n); return [m.x + m.X * r, m.y + m.Y * r]; }, t);
+  if (arme?.type && k > debut + 0.05 && k < debut + 0.5) seme(c, arme.type, arme.coul, (k - debut - 0.05) / 0.45, (q, r) => { const m = mainDe(debut + Math.min(0.17, k - debut) * q); return [m.x + m.X * r, m.y + m.Y * r]; }, t);
   if (k < debut + 0.01 || fin >= 1) return;
   const k1 = Math.min(k, debut + 0.18), k0 = debut + 0.16 * fin, N = 36;
   const mode = c.globalCompositeOperation, alpha = c.globalAlpha;
-  const point = (q, r) => { const m = mainDe(poseCoup(combo, k0 + (k1 - k0) * q, n), n); c.lineTo(m.x + m.X * r, m.y + m.Y * r); };
+  const point = (q, r) => { const m = mainDe(k0 + (k1 - k0) * q); c.lineTo(m.x + m.X * r, m.y + m.Y * r); };
   c.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 2; i++) { // la couleur, puis le fil blanc
     c.beginPath();
@@ -141,7 +142,7 @@ function regard(c, charge, n, p, coul, t, course) {
   const mode = c.globalCompositeOperation, alpha = c.globalAlpha;
   c.globalCompositeOperation = 'lighter';
   (REGARD[n] ?? ROIS[n].yeux).forEach(([x0, z0, l], i) => {
-    const [x, z] = p ? attache(p, n, [x0, z0]) : [x0, z0];
+    const [x, z] = p ? placeDe(p, n, [x0, z0]) : [x0, z0];
     const a = i ? 0.7 : 1;
     halo(c, x, z, l * (1 + q * 1.3), coul, a * q * (0.75 + 0.2 * Math.sin(t * 5)), l * (0.6 + q * 0.5));
     halo(c, x, z, l * 0.55, '#ffffff', a * q * 0.9, l * 0.3);
@@ -190,6 +191,7 @@ function noires(c, t) {
   c.globalAlpha = a;
 }
 /** Couleur d'aura d'une tenue : celle de son rang, sauf pour les deux dernières. */
+const placeDe = (p, n, q) => (p.ecart ? [q[0] + p.ecart[0], q[1] + p.ecart[1]] : attache(p, n, q)); // un point de la tête ou du buste, pendant un geste
 export const auraTenue = (i, rang) => AURAS_SOMBRES[i] ?? rang[i];
 
 // Les ailes du roi : peintes une fois, elles s'ouvrent quand sa Technique est prête.
@@ -256,15 +258,17 @@ export function dessineRoi(c, o) {
   const paire = porte ? porte.prise === 'dagues' : !!im.dague;
   // En mouvement, le corps articulé remplace l'illustration : buste, jambes, épaule et coude jouent (articule.js)
   let geste = null;
-  if (!o.assis && !o.fin && (k >= 0 || course > 0 || o.scene || o.appel)) {
+  const film = o.scene && !o.assis && !o.fin && !o.argent && !o.appel && porte && porte.prise !== 'dagues' ? filme(n, CERNES[n], k, o.combo ?? 0, course, t) : null; // une vraie animation, quand la tenue en a une
+  if (film) oublie(n);
+  if (!film && !o.assis && !o.fin && (k >= 0 || course > 0 || o.scene || o.appel)) {
     const traite = (img) => (o.scene ? accorde(img, true) : o.argent ? argente(img) : img), q = [n, traite(im.tronc), traite(im.membre), traite(im.loin), o.scene ? CERNES[n] : null];
     if (o.appel) geste = appel(...q);
     else if (k >= 0) geste = coupArticule(...q, o.combo ?? 0, k);
     else if (course > 0) geste = courseArticulee(...q, t);
     else if (n < 2 && o.scene && priseDe(n) !== 'dagues') geste = garde(...q);
-    if (k < 0 && !course && !o.argent) prepare(...q);
+    if (k < 0 && !course && !o.argent && !aUnFilm(n)) prepare(...q);
   }
-  const p = geste?.p, prise = p ? mainDe(p, n) : null;
+  const p = film ? film.pose : geste?.p, prise = film ? { ...film.main(porte.long), repos: Math.atan2(pointe(n)[1] - MAIN[1], pointe(n)[0] - MAIN[0]) } : p ? mainDe(p, n) : null;
   const plante = !p && !o.assis && porte && porte.long > 340 ? o.plante ?? 0 : 0; // une dague ne touche pas le sol : seules ses flammes grandissent
   const epee = porte ? null : o.scene ? accorde(im.epee, true, 0.5) : im.epee;
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
@@ -276,7 +280,7 @@ export function dessineRoi(c, o) {
   c.scale(-K, K * (1 + Math.sin(t * 2.4) * (p ? 0 : 0.006))); // l'image regarde à gauche
   c.translate(-PX, o.assis ? -869 : -PY);
 
-  if (o.ailes > 0.02) { const [x, y] = p ? attache(p, n, [430, 330]) : [430, 330]; ailes(c, x, y, o.ailes, t); }
+  if (o.ailes > 0.02) { const [x, y] = p ? placeDe(p, n, [430, 330]) : [430, 330]; ailes(c, x, y, o.ailes, t); }
   // cape et cheveux par colonnes : l'onde grandit vers l'extérieur
   const vent = 1 + course * 1.1 + frappe * 1.2;
   const pas = o.fin ? 2 : 4; // colonnes : plus fines sur les grands écrans du héros
@@ -285,7 +289,8 @@ export function dessineRoi(c, o) {
     for (let x = 60; x < SOUPLE; x += pas) { const e = 1 - x / SOUPLE; c.drawImage(corps, x, 0, Math.min(pas + 1, SOUPLE - x), 330, x, Math.sin(t * 1.6 + x * 0.018) * 10 * e * e, Math.min(pas + 1, SOUPLE - x), 330); }
     c.drawImage(corps, SOUPLE, 0, corps.width - SOUPLE, 530, SOUPLE, 0, corps.width - SOUPLE, 530);
     if (o.jambes) c.drawImage(o.jambes, 408 - 291, 869 + 50 - 623, 582, 623); // outils/heros/assis.mjs, au point près
-  } else if (p) {
+  } else if (film) corpsFilme(c, film);
+  else if (p) {
     if (k > 0.29 && k < 0.6) { // il laisse deux images derrière lui
       const g = c.globalAlpha;
       for (const [d, a] of [[210, 0.12], [105, 0.24]]) { c.globalAlpha = g * a * Math.min(1, (0.6 - k) / 0.15); c.drawImage(geste.img, CADRE[0] + d, CADRE[1], CADRE[2], CADRE[3]); }
@@ -298,20 +303,20 @@ export function dessineRoi(c, o) {
   c.drawImage(corps, SOUPLE, 0, corps.width - SOUPLE, corps.height, SOUPLE, 0, corps.width - SOUPLE, corps.height);
   }
 
-  const deux = p && poing2 && (p.dm > 0.6 || paire), gauche = deux ? mainGauche(p, n) : null;
+  const deux = !film && p && poing2 && (p.dm > 0.6 || paire), gauche = deux ? mainGauche(p, n) : null;
   const main = (img, m, [x, y], contour) => { // une main par-dessus ce qu'elle tient
     c.save(); if (m) { c.translate(m.x, m.y); c.rotate(m.avant); c.translate(-x, -y); }
     c.beginPath(); for (const [a, b] of contour) c.lineTo(a, b); c.clip();
     c.drawImage(img, 0, 0); c.restore();
   };
   if (paire && !o.assis) { // la dague de la main gauche ; assis, elle est rangée
-    if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainGauche, porte ? porte.lueur ?? '#dfe8ff' : feu, (o.combo ?? 0) % 3 === 2 ? 0.28 : 0.39, o.arme, t);
+    if (k >= 0) trainee(c, k, (q) => mainGauche(poseCoup(o.combo ?? 0, q, n), n), porte ? porte.lueur ?? '#dfe8ff' : feu, (o.combo ?? 0) % 3 === 2 ? 0.28 : 0.39, o.arme, t);
     c.save(); c.translate(main2[0], main2[1]);
     if (gauche) { c.translate(gauche.x - main2[0], gauche.y - main2[1]); c.rotate(gauche.axe - gauche.repos); }
     c.translate(-main2[0], -main2[1]); if (porte) { c.translate(main2[0], main2[1]); c.rotate(gauche ? gauche.repos : Math.atan2(206, -116)); armee(c, porte, o, gauche ? gauche.axe : Math.atan2(206, -116), frappe); } else c.drawImage(o.scene ? accorde(im.dague, true, 0.5) : im.dague, 0, 0); c.restore();
     main(nu, gauche, main2, poing2);
   }
-  if (k >= 0) trainee(c, n, o.combo ?? 0, k, mainDe, o.arme?.type ? o.arme.coul : porte ? porte.lueur ?? '#dfe8ff' : f ? feu : '#dfe8ff', 0.28, o.arme, t);
+  if (k >= 0) trainee(c, k, film ? (q) => mainFilmee(film, o.combo ?? 0, q, porte?.long) : (q) => mainDe(poseCoup(o.combo ?? 0, q, n), n), o.arme?.type ? o.arme.coul : porte ? porte.lueur ?? '#dfe8ff' : f ? feu : '#dfe8ff', 0.28, o.arme, t);
   // épée, puis la main par-dessus
   if (plante > 0.02) fissures(c, MAIN[0], PY - 6, plante, aura ?? porte.lueur ?? '#dfe8ff', t);
   c.save();
@@ -338,13 +343,13 @@ export function dessineRoi(c, o) {
     c.restore();
   } else {
     if (deux && !paire) main(o.scene ? accorde(im.loin, true) : im.loin, gauche, main2, poing2);
-    main(nu, prise, MAIN, poing);
+    if (film) corpsFilme(c, film, true); else main(nu, prise, MAIN, poing);
   }
 
   // regard
   if (o.charge > 0.25) regard(c, o.charge, n, p, n ? feu : '#dfe8ff', t, course);
   const y = f * (0.6 + 0.2 * Math.sin(t * 1.9) + frappe * 0.5 + (o.lueur ?? 0));
-  if (f > 0.3) yeux.forEach(([x0, z0, l], i) => { const [x, z] = p ? attache(p, n, [x0, z0]) : [x0, z0]; halo(c, x, z, l, feu, i ? y * 0.8 : y, l * 0.54); });
+  if (f > 0.3) yeux.forEach(([x0, z0, l], i) => { const [x, z] = p ? placeDe(p, n, [x0, z0]) : [x0, z0]; halo(c, x, z, l, feu, i ? y * 0.8 : y, l * 0.54); });
   c.restore();
 
   if (f > 0.5) for (const b of braises) {

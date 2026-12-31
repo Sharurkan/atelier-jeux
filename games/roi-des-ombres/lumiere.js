@@ -28,6 +28,10 @@ export function devance(l) {
 
 const calque = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
+/** Le lieu où l'on est, et la même lumière sur une image que l'appelant garde lui-même (films du héros). */
+export const ici = () => lieu;
+export const eclairee = (img) => (lieu ? peint(img, true, 1, lieu) : img);
+
 /** miroir : l'image est retournée à l'écran, donc la lumière vient de l'autre côté. */
 export function accorde(img, miroir, force = 1) {
   if (!lieu) return img;

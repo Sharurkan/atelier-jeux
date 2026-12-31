@@ -1,0 +1,13 @@
+# Tourne les vidéos du héros (ComfyUI allumé). Depuis la racine : bash games/roi-des-ombres/outils/heros/film/tournage.sh <tenue> <image de départ> <repos|haut|taille|estoc> <graine>
+n=$1; img=$2; quoi=$3; graine=$4
+FIN="The pink stick stays perfectly straight, rigid, bright pink and always in the same front hand, always visible. Static locked camera, full body always inside the frame, plain flat empty light green background, no shadow, no effects, no sparks, no camera movement, no zoom."
+MOI="2D anime game character attack animation. The black haired swordsman in black armor holds a long straight bright pink stick like a sword in his front hand, on the left side of the image. The stick never changes hands, his other hand, on the side of the spiked shoulder armor, stays empty and never touches the stick."
+nb=41
+case $quoi in
+  repos) nb=33; T="2D anime game character idle animation. The black haired swordsman in black armor stands calm, chest and shoulders breathe slowly, his long torn black cape and his hair wave and flow in the wind, his coat tails move gently, feet stay planted, the pose stays almost the same.";;
+  course) nb=33; T="2D anime game character run cycle animation, side view. The black haired swordsman in black armor starts running fast toward the left, running in place like on a treadmill, always staying in the center of the image, leaning forward, long strides, knees high, his long torn cape streaming behind him to the right, holding a long straight bright pink stick low in his front hand. Continuous repeating run cycle.";;
+  haut) T="$MOI He bends his knees, raises his front arm with the stick high above his head, then steps forward to the left with a big lunge and slashes down hard toward the lower left in one fast powerful cut that ends low near the ground, his torso twisting and leaning forward, his cape whipping behind him, then he slowly stands back up and returns to his first pose.";;
+  taille) T="$MOI He twists his body back and pulls the stick far behind him to the right at waist height, then he lunges forward to the left and swings the stick in one fast wide horizontal cut toward the left with full body rotation, arm extended, cape whipping, then he slowly returns to his first pose.";;
+  estoc) T="$MOI He pulls his elbow back and points the stick forward to the left, bends low, then thrusts it straight toward the left with one fast deep lunge, arm fully extended, cape flying behind him, then he slowly returns to his first pose.";;
+esac
+echo -n "$n $quoi $graine : "; node games/roi-des-ombres/outils/mythes/anime.mjs $img ${SORTIE:-.snaps/heros-films}/$n-$quoi-$graine "$T $FIN" $graine $nb
