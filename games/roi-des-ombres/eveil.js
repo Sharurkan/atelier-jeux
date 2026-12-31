@@ -1,7 +1,7 @@
 // L’arbre de l’Éveil.
 import { dur, halo, ligne, rond } from './trait.js';
 import { mots } from './anglais.js';
-import { VOIES, TALENTS } from './donnees.js';
+import { VOIES, TALENTS, PALIER_SF } from './donnees.js';
 import { TUNING } from './logique.js';
 import { melange } from './decor.js';
 import { ctx, W, H, anim, PAL, S, DOUX, game, M, A, CARTE } from './etat.js';
@@ -31,7 +31,7 @@ export function ecranEveil() {
   halo(ctx, W / 2, 380, 420, '#5a2fc0', 0.35 + 0.05 * Math.sin(anim.t));
   txt('L’Éveil', 26, 48, 38, PAL.fg, 'left', 900, 126);
   if (journal.moment.conseil()?.v === 'oui') txt('C’est le bon moment pour t’éveiller', 26, 84, 17, '#5fe39a', 'left', 800);
-  else txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}` : 'Recommence plus fort, garde tes ombres', 26, 84, 17, DOUX, 'left', 600);
+  else txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}${S.couronnes ? `  ·  ${S.couronnes} couronne${S.couronnes > 1 ? 's' : ''}` : ''}` : 'Recommence plus fort, garde tes ombres', 26, 84, 17, DOUX, 'left', 600);
   txt(String(S.eclats), 510, 48, 36, '#8ff0ff', 'right', 900);
   eclat(510 - ctx.measureText(String(S.eclats)).width - 20, 46, 16);
   txt(S.eclats > 1 ? 'éclats' : 'éclat', 510, 80, 16, '#8ff0ff', 'right', 700);
@@ -57,6 +57,7 @@ export function ecranEveil() {
     const y = n || t.max === 1 ? 762 : 680;
     txt('Au prochain rang', 44, y, 15, t.coul, 'left', 700);
     lignes(t.effet(n + 1, t), 44, y + 24, 290, 18, '#ffffff');
+    if (t.max === Infinity) { const but = (Math.floor(n / PALIER_SF.pas) + 1) * PALIER_SF.pas; txt(`Au rang ${but} : effet ×${PALIER_SF.fois}`, 44, 830, 17, '#ffd76a', 'left', 900); }
     if (!ouvert) txt(`Demande : ${TALENTS[t.avant].nom}`, 426, 768, 15, PAL.danger, 'center', 700);
     else if (S.eclats < M.prixTalent(t.id)) txt(`Il manque ${M.prixTalent(t.id) - S.eclats} éclat${M.prixTalent(t.id) - S.eclats > 1 ? 's' : ''}`, 426, 768, 15, PAL.danger, 'center', 700);
   } else txt('Complet', 426, 718, 22, t.coul, 'center', 900);
@@ -87,7 +88,7 @@ export function ecranPlan() {
     cadre(24, y, 492, 60, CARTE, i || !S.plan.on ? `${t.coul}80` : t.coul, 10, i || !S.plan.on ? 1.6 : 2.8);
     txt(String(i + 1), 48, y + 31, 22, t.coul, 'center', 900);
     txt(t.nom, 72, y + 21, 20, '#ffffff', 'left', 900, 250);
-    const attend = !i && A.plan.prochain() !== e.id;
+    const attend = !i && !M.ouvert(e.id);
     txt(attend ? `D’abord : ${TALENTS[A.plan.prochain()].nom}` : `Jusqu’au rang ${e.r}  ·  ${A.plan.prix(e, i)} éclat${A.plan.prix(e, i) > 1 ? 's' : ''}`, 72, y + 44, 15, DOUX, 'left', 700, 250);
   });
   if (l.length && l.length < VUES && !S.plan.on) txt('Le plan est arrêté : touche « Arrêté » pour le lancer.', W / 2, 158 + l.length * 68 + 26, 17, PAL.secondary, 'center', 700);

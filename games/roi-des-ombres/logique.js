@@ -1,6 +1,6 @@
 // Règles du jeu, sans écran : jouable aussi depuis node pour régler l'équilibre (outils/equilibre.mjs).
 import { creerChasse } from './chasse.js';
-import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES, GRACES, relique, VOEUX } from './donnees.js';
+import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES, GRACES, relique, VOEUX, PALIER_SF, multSF, ancienCher } from './donnees.js';
 import { creerSiege } from './siege.js';
 import { creerDuel } from './duel.js';
 import { creerPalais } from './palais.js';
@@ -44,6 +44,9 @@ export const TUNING = {
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
   moment: { portails: 5, chutes: 1, bloque: 90, loin: 2 }, // conseil d'Éveil : portails gardés, défaites, secondes sans nouveau portail, portails après le record où l'on tombe d'habitude
   eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
+  sceaux: { part: 0.75, pas: 5, fois: 2, faveur: 2, ciel: 4, voeu: 6 }, // un sceau par Éveil fait à cette part du record au moins ; tous les « pas » : attaque, vie et or ; puis le palier de chaque surprise
+  eclatsRecord: 0.1, // à chaque nouveau portail record, cette part d'un Éveil, tout de suite. Sans les couronnes : sinon une seule vie s'emballe
+  couronne: { portail: 300, pas: 150, eclats: 1, force: 1000, garde: 0.5 }, // Couronnement : record demandé, puis à chaque couronne ; pour toujours : éclats +100 % (ils s'ajoutent, sinon la partie s'emballe), attaque, vie et or multipliés ; part gardée des rangs sans limite et des éclats non placés (les autres talents restent)
   affinite: 1.4, // dégâts des ombres dont l'élément est craint dans ce monde
   piege: { meute: 0.35, glace: 0.25, duel: 1.5, explosion: 0.3, vol: 0.03 }, // dégâts reçus par le gardien, force du héros en duel, parts de vie perdues
   surprise: { portail: 4, chance: 0.35, max: 3, attente: 20, marge: 1.2, rouge: { vie: 1.8, att: 1.4, or: 2.5, xp: 2, essence: 3 }, coffre: 40, piege: 0.35, mimique: 25, rival: { vie: 11, att: 0.1 }, prix: { ame: 30, etoile: 25, essence: 20 } },
@@ -86,10 +89,11 @@ export const neuf = () => ({
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
   equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
-  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, plan: null, bute: null, faveur: null, faveur2: null, voeu: null, renait: 0, ciel: { e: 0, n: 0 }, dit: 0, scenes: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0, rencontres: {} }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
+  explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, plan: null, bute: null, faveur: null, faveur2: null, voeu: null, renait: 0, ciel: { e: 0, n: 0 }, dit: 0, sceaux: 0, ditSceau: 0, couronnes: 0, regles: 2, scenes: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0, rencontres: {} }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
 
+const TALENTS_SF = Object.keys(TALENTS).filter((id) => TALENTS[id].max === Infinity);
 export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horloge = Date.now, accelere = 1 }) {
   const S = { ...neuf(), ...(sauve ?? {}) };
   let guilde = null;
@@ -119,6 +123,14 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   if (!Object.hasOwn(T.faveur, S.faveur2) || S.eveils < T.faveurs || S.faveur2 === S.faveur || !S.faveur) S.faveur2 = null;
   S.ciel = { e: Number.isInteger(S.ciel?.e) ? S.ciel.e & 63 : 0, n: Number.isInteger(S.ciel?.n) && S.ciel.n > 0 ? S.ciel.n : 0 }; // étoiles allumées (un bit par monde), constellations finies
   S.dit = Number.isInteger(S.dit) ? S.dit : 0;
+  const entier = (x, sinon) => (Number.isInteger(x) && x >= 0 ? x : sinon);
+  S.sceaux = entier(sauve ? sauve.sceaux : 0, entier(S.eveils, 0)); // ancienne partie : un sceau par Éveil déjà fait
+  S.ditSceau = entier(S.ditSceau, 0);
+  S.couronnes = entier(S.couronnes, 0);
+  // Avant la v2.0, les talents sans limite coûtaient le double : la différence est rendue, une seule fois.
+  const ancienne = !!sauve && sauve.regles === undefined;
+  if (ancienne) for (const id in S.talents) if (TALENTS[id]?.max === Infinity) for (let i = 0; i < S.talents[id]; i++) S.eclats += ancienCher(i) - TALENTS[id].cout(i);
+  S.regles = 2;
   // Scènes déjà vues. Ancienne partie : on les déduit des ombres.
   if (Array.isArray(S.scenes)) S.scenes = S.scenes.filter((x) => typeof x === 'string');
   else { const l = Object.values(S.ombres); S.scenes = [l.length && 'leve', l.some((o) => o.corrompue) && 'corrompu', ...T.evolutions.map((n, i) => l.some((o) => o.niv >= n) && `evo:${i + 1}`)].filter(Boolean); }
@@ -146,7 +158,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     piege: null, evt: null, rencontre: null, rouge: false, lumiere: 0, ciel: 2, foudre: { i: -1, t: 0 }, siege: null, duel: null, donjon: null,
   };
   const tal = (id) => (S.talents[id] ?? 0) * TALENTS[id].pas; // force d'un talent (0 si pas appris)
-  const sf = (id) => (1 + TALENTS[id].pas) ** (S.talents[id] ?? 0); // talent sans limite : multiplicateur
+  const sf = (id) => multSF(TALENTS[id], S.talents[id] ?? 0); // talent sans limite : multiplicateur
 
   // Compteur de dégâts : fenêtre glissante de combat, une colonne par source (0 : héros, puis les espèces).
   const mes = { cases: new Float64Array(CASES * SRC), i: 0, t: 0, duree: 0 };
@@ -189,10 +201,15 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   const tn = (k) => { const q = T.tenues[S.bonus]; return q && (q[0] === k || (q[0] === 'tout' && T.toutes.includes(k))) ? force(S.bonus) : 0; };
   // Bonus par stat (critique : à ajouter ; le reste : à multiplier).
   const tenue = { attaque: () => 1 + tn('attaque'), vie: () => 1 + tn('vie'), crit: () => tn('crit'), critD: () => 1 + tn('critD'), or: () => 1 + tn('or'), ombre: () => 1 + tn('ombre') };
-  const ciel = () => 1 + T.constellation.pas * S.ciel.n;
-  const fav = (k) => (S.faveur === k || S.faveur2 === k ? 1 + T.faveur[k] : 1);
+  const jalons = () => Math.floor(S.sceaux / T.sceaux.pas);
+  const jalon = () => T.sceaux.fois ** jalons() * T.couronne.force ** S.couronnes;
+  const pasCiel = () => T.constellation.pas * (jalons() >= T.sceaux.ciel ? 2 : 1);
+  const partFaveur = (k) => T.faveur[k] * (jalons() >= T.sceaux.faveur ? 2 : 1);
+  const partVoeu = (k) => T.voeu[k][0] * (jalons() >= T.sceaux.voeu ? 2 : 1);
+  const ciel = () => 1 + pasCiel() * S.ciel.n;
+  const fav = (k) => (S.faveur === k || S.faveur2 === k ? 1 + partFaveur(k) : 1);
   const voeu = (k, sinon) => (S.voeu === k ? T.voeu[k][1] : sinon);
-  const etoiles = () => (S.ciel.n ? [['Constellation', ciel() - 1, 'p']] : []);
+  const etoiles = () => [...(S.ciel.n ? [['Constellation', ciel() - 1, 'p']] : []), ...(jalon() > 1 ? [['Sceaux et couronnes', jalon(), 'x']] : [])];
   const multNiv = () => 1 + 0.02 * (S.niv - 1);
   const M = {
     monde: (p) => (p === undefined && R.duel ? MONDES[R.duel.monde] : p === undefined && R.siege ? MONDES[R.siege.monde] : p === undefined && R.donjon ? MONDES[M.donjonMonde()] : p === undefined && enTour() ? MONDES[R.ennemi.monde] : MONDES[Math.floor(((p ?? S.portail) - 1) / 5) % MONDES.length]),
@@ -207,8 +224,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       return T.armeX ** ARME[id].rang * (i % 2 ? 1.22 : 1) * (1 + T.armeNiv * (w?.niv ?? 0)) * (1 + T.armeEtoile * ((w?.et ?? 1) - 1));
     },
     attaque: () => T.attaqueBase * T.forceX ** S.force * M.multArme(S.arme) * multNiv() * (1 + T.essencePas * S.essence)
-      * (1 + don('attaque')) * tenue.attaque() * (1 + tal('lame')) * sf('lameSF') * sf('destinSF') * (1 + rel('attaque')) * grace('attaque') * fav('lame') * ciel() * (dj ? dj.multAttaque() : 1),
-    vieMax: () => T.vieBase * T.vitaX ** S.vita * multNiv() * (1 + don('vie')) * tenue.vie() * (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') * (1 + rel('vie')) * grace('vie') * voeu('fragile', 1) * ciel() * (1 + pv('vie')),
+      * (1 + don('attaque')) * tenue.attaque() * (1 + tal('lame')) * sf('lameSF') * sf('destinSF') * (1 + rel('attaque')) * grace('attaque') * fav('lame') * ciel() * jalon() * (dj ? dj.multAttaque() : 1),
+    vieMax: () => T.vieBase * T.vitaX ** S.vita * multNiv() * (1 + don('vie')) * tenue.vie() * (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') * (1 + rel('vie')) * grace('vie') * voeu('fragile', 1) * ciel() * jalon() * (1 + pv('vie')),
     /** Vitesse et critique sans plafond : ce qui dépasse n'est jamais perdu (dégâts du héros, dégâts des critiques). */
     vitesseBrute: () => T.cadence * (1 + T.agiPas * S.agi) * (1 + don('vitesse')) * (1 + tal('rafale')) * (1 + pv('vitesse')),
     cadence: () => Math.min(T.cadenceMax, M.vitesseBrute()),
@@ -222,7 +239,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     vagues: () => T.vagues - tal('traque'),
     /** Part de vie et de force en moins pour le gardien qui a arrêté la vie d'avant. */
     blessure: (p = S.portail) => (S.bute?.p === p && p === S.meilleur && !R.rouge ? T.blessure.part * Math.min(T.blessure.max, S.bute.n) : 0),
-    multOr: () => (1 + don('or')) * tenue.or() * (1 + tal('butin')) * sf('orSF') * sf('destinSF') * (1 + rel('or')) * grace('or') * fav('or') * voeu('pauvre', 1) * ciel(),
+    multOr: () => (1 + don('or')) * tenue.or() * (1 + tal('butin')) * sf('orSF') * sf('destinSF') * (1 + rel('or')) * grace('or') * fav('or') * voeu('pauvre', 1) * ciel() * jalon(),
     serment: () => (1 + tal('serment')) * (1 + tal('meute') * Object.keys(S.ombres).length) * sf('ombreSF'),
     benie: () => S.benie > 0,
     multOmbre: () => (S.benie > 0 ? 1 + T.expe.benir[0] : 1) * (1 + don('ombre')) * tenue.ombre() * M.serment() * (1 + rel('ombre')) * grace('ombre') * fav('ombres') * (dj ? dj.multOmbre() : 1),
@@ -298,6 +315,13 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     debutVie: () => S.eveils > 0 && S.portail <= T.voeu.portail && !S.chasse,
     /** Éclats déjà mis dans les talents. */
     placees: () => { let n = 0; for (const id in S.talents) for (let r = 0; r < S.talents[id]; r++) n += TALENTS[id].cout(r); return n; },
+    jalons, jalon, pasCiel, partFaveur, partVoeu,
+    /** Un Éveil fait maintenant donne-t-il un sceau ? */
+    sceauPret: () => S.portail >= T.sceaux.part * S.meilleur,
+    /** Record demandé par le prochain Couronnement. */
+    seuilCouronne: () => T.couronne.portail + T.couronne.pas * S.couronnes,
+    multCouronne: (n = S.couronnes) => 1 + T.couronne.eclats * n,
+    couronnable: () => M.eclats() > 0 && S.meilleur >= M.seuilCouronne(),
     nbFaveurs: () => (S.eveils >= T.faveurs ? 2 : 1),
     /** L'arme de réserve : la meilleure des autres, toute seule. */
     reserve() {
@@ -362,7 +386,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     vite: () => T.vite + (S.tour >= 150 ? 1 : 0), // Grâce du temps
     affinite: () => T.affinite + tal('lien'),
     occupe: () => !!(R.choix || R.rencontre || R.siege || R.duel || R.donjon),
-    eclats: (p = S.portail) => (p < T.eveil.portail ? 0 : Math.floor(((p - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')) * (1 + gu('astre')) * (S.voeu ? 1 + T.voeu[S.voeu][0] : 1))),
+    eclats: (p = S.portail) => (p < T.eveil.portail ? 0 : Math.floor(((p - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')) * (1 + gu('astre')) * M.multCouronne() * (S.voeu ? 1 + partVoeu(S.voeu) : 1))),
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
     orMonstre: (p = S.portail) => T.monstreOr * T.monstreOrX ** (p - 1),
@@ -623,7 +647,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         }
       }
       S.record = Math.max(S.record, S.portail);
+      const record = S.portail > S.meilleur && S.eveils > 0;
       S.meilleur = Math.max(S.meilleur, S.portail);
+      if (record && M.eclats()) { const n = Math.max(1, Math.round((M.eclats() / M.multCouronne()) * T.eclatsRecord)); S.eclats += n; emet('eclatsRecord', n); }
       R.souffle = false;
       if (S.explore && S.portail === S.explore + 1) emet('inconnu', S.portail);
       if (S.portail === T.eveil.portail && !S.eveils) emet('eveilPret');
@@ -733,6 +759,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   }
 
   plan = creerPlan({ S, M, emet });
+  if (ancienne) { plan.migre(); S.double = TALENTS_SF.some((id) => S.talents[id] >= PALIER_SF.pas); } // la scène qui l'explique, une fois
   const A = {
     plan,
     // Achat automatique : cocher une amélioration, choisir la part d'or mise de côté.
@@ -969,11 +996,17 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       S.eclats -= c;
       S.talents[id] = (S.talents[id] ?? 0) + 1;
       emet('talent', id);
+      if (TALENTS[id].max === Infinity && S.talents[id] % PALIER_SF.pas === 0) emet('palierTalent', [{ id, r: S.talents[id] }]);
     },
+    /** Le Couronnement : un Éveil qui rend aussi les talents et les éclats, contre une couronne : éclats ×2 pour toujours. */
+    couronne() { if (M.couronnable()) A.eveille(true); else emet('refus'); },
     // Tout recommencer : restent les ombres et leurs niveaux, les tenues, les éclats et les talents.
-    eveille() {
-      const n = M.eclats();
+    eveille(couronne = false) {
+      const n = Math.round(M.eclats() * (couronne === true ? M.multCouronne(S.couronnes + 1) / M.multCouronne() : 1));
       if (!n || M.occupe() || S.chasse) return emet('refus');
+      const sceau = M.sceauPret();
+      const avant = jalons();
+      if (sceau) S.sceaux++;
       S.bute = { p: S.meilleur, n: S.bute?.p === S.meilleur ? S.bute.n + 1 : 1 };
       const arme = tal('heritage') ? S.arme : 'rouille';
       const armes = { rouille: { niv: 0, et: 1 }, ...(arme !== 'rouille' && { [arme]: S.armes[arme] }) };
@@ -981,11 +1014,17 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       const force = tal('elan');
       const essence = Math.floor(S.essence * tal('sillage'));
       Object.assign(S, { or, xp, niv, force, vita: force, agi, crit, portail, record, essence, armes, arme, ames: [], eclats: S.eclats + n, eveils: S.eveils + 1, explore: S.meilleur, renait: 2, voeu: null });
+      if (couronne === true) {
+        S.couronnes++;
+        S.eclats = Math.floor((S.eclats - n) * T.couronne.garde) + n;
+        for (const id in S.talents) if (TALENTS[id].max === Infinity) S.talents[id] = Math.floor(S.talents[id] * T.couronne.garde);
+      }
       S.reglages.reserve = 0; // sinon plus aucun achat automatique au début de la nouvelle vie
       S.equipe.length = Math.min(S.equipe.length, M.places());
       Object.assign(R, { phase: 'marche', t: 1.2, vague: 0, ennemi: null, attH: 0, impact: -1, attE: 0, charge: 0, suite: 0, bossOk: true, retour: 0, souffle: false, piege: null, evt: null, rouge: false, vie: M.vieMax() });
       mes.cases.fill(0);
       mes.duree = 0;
+      R.reveil = { sceau, jalon: jalons() > avant ? jalons() : 0, couronne: couronne === true };
       plan.suis();
       emet('eveil', n);
     },

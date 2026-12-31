@@ -2,6 +2,64 @@
 // Une ligne : français|anglais. # : un nombre. @ : un morceau, traduit à son tour. (s) : pluriel, réglé sur le premier nombre.
 // La casse suit celle du français. Les lignes précises avant les générales.
 const TABLE = `
+Sceau # sur #|Seal # of #
+à # : attaque, vie et or ×#|at #: attack, health and gold ×#
+Sceau # sur # : attaque, vie et or ×# !|Seal # of #: attack, health and gold ×#!
+Un sceau en plus dès le portail #|One more seal from gate #
+# sceaux|# seals
+il en reste #|# left
+Attaque, vie, or ×#|Attack, health, gold ×#
+Attaque, vie et or ×#|Attack, health and gold ×#
+Attaque, vie et or, pour toujours|Attack, health and gold, forever
+Attaque, vie et or ×#, et plus d’éclats|Attack, health and gold ×#, and more shards
+Sceaux brisés|Seals broken
+Sceaux et couronnes|Seals and crowns
+Tout ×#|Everything ×#
+Prochaine récompense : # sceaux|Next reward: # seals
+Un sceau par Éveil, si tu vas assez loin|One seal per Awakening, if you go far enough
+Faveurs doublées|Doubled Favours
+Ciel doublé|Doubled sky
+Vœux doublés|Doubled Vows
+Tes Faveurs donnent deux fois plus|Your Favours give twice as much
+Tes constellations donnent deux fois plus|Your constellations give twice as much
+Tes Vœux rapportent deux fois plus d’éclats|Your Vows bring twice as many extra shards
+# talents doublés|# talents doubled
+Effet ×#|Effect ×#
+Au rang # : effet ×#|At rank #: effect ×#
+Encore ×# dans # rangs|Another ×# in # ranks
+Talent sans limite|Unlimited talent
+Talents sans limite|Unlimited talents
+Tes rangs déjà appris comptent|Ranks you already have count
+×# tous les # rangs|×# every # ranks
+Moins chers : la différence t’est rendue en éclats|Cheaper: you get the difference back in shards
+Record ! +# éclat(s)|Record! +# shard(s)
+# couronne(s)|# crown~
+Le Couronnement|The Coronation
+Couronnement|Coronation
+Le Couronnement est prêt|The Coronation is ready
+Voir le Couronnement|See the Coronation
+Couronne n° #|Crown no. #
+record demandé : portail #|record needed: gate #
+Record : portail #|Record: gate #
+Tu reçois, pour toujours|You receive, forever
+Éclats ×# à chaque Éveil|Shards ×# at each Awakening
+Et tout ce que donne un Éveil|And everything an Awakening gives
+Tu donnes|You give up
+Talents sans limite : la moitié des rangs|Unlimited talents: half of the ranks
+Éclats non placés : la moitié|Unspent shards: half
+Et tu repars du portail 1|And you restart from gate 1
+Tous tes autres talents|All your other talents
+Tes ombres, tes tenues, tes sceaux|Your shadows, outfits and seals
+Il manque # portails à ton record|Your record is # gates short
+Me couronner|Crown me
+Touche encore|Tap again
+Te voilà couronné|You are crowned
+Sceaux|Seals
+Éclats de record|Record shards
+Chaque Éveil fait aux trois quarts de ton record, ou plus loin, donne un sceau. Tous les cinq sceaux : attaque, vie et or ×2 pour toujours.|Each Awakening at three quarters of your record, or further, gives a seal. Every five seals: attack, health and gold ×2 forever.
+Tous les dix rangs, leur effet double. « Mon plan » achète d’abord le moins cher.|Every ten ranks, their effect doubles. “My plan” buys the cheapest first.
+Chaque nouveau portail record te donne des éclats tout de suite, sans attendre l’Éveil.|Each new record gate gives you shards right away, without waiting for the Awakening.
+Au portail record 300 : attaque, vie et or ×1000 pour toujours, et plus d’éclats. En échange, la moitié des rangs sans limite et des éclats non placés.|At record gate 300: attack, health and gold ×1000 forever, and more shards. In exchange, half of your unlimited ranks and unspent shards.
 Le Roi des ombres|The Shadow King
 Commencer|Start
 Reprendre|Resume

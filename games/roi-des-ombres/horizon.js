@@ -1,5 +1,5 @@
 // Ce qui t'attend : la suite du voyage, du plus proche au plus lointain. Et la surprise d'une ombre, au retour.
-import { PALIERS_EVEIL, MONDES, MALEDICTIONS, GRACES, ESP } from './donnees.js';
+import { SURPRISES_SCEAU, PALIERS_EVEIL, MONDES, MALEDICTIONS, GRACES, ESP } from './donnees.js';
 import { TUNING, court } from './logique.js';
 import { VISAGES, visageDe } from './visages.js';
 import { halo, rond, dur } from './trait.js';
@@ -25,8 +25,14 @@ export function horizon(meilleur, eveils, tour) {
     if (p > meilleur + 200) break;
   }
   l.sort((a, z) => a.p - z.p);
-  const suite = l.slice(0, 5).map((x, i) => ({ ...x, quand: `Portail ${x.p}`, secret: i >= CLAIRS }));
+  const couronne = meilleur >= 100;
+  const etage = meilleur >= TUNING.tour.portail && (Math.floor(tour / 50) + 1) * 50 <= TUNING.tour.etages;
+  const suite = l.slice(0, 7 - 1 - (eveils ? 1 : 0) - (couronne ? 1 : 0) - (etage ? 1 : 0)).map((x, i) => ({ ...x, quand: `Portail ${x.p}`, secret: i >= CLAIRS }));
   if (meilleur >= TUNING.eveil.portail || eveils) suite.push({ quand: `Éveil n° ${eveils + 1}`, ...(PALIERS_EVEIL[eveils + 1] ? { nom: PALIERS_EVEIL[eveils + 1][0], aide: PALIERS_EVEIL[eveils + 1][1] } : { nom: VISAGES[visageDe(eveils + 1)].nom, aide: 'Les mondes changent de visage' }), coul: '#8ff0ff' });
+  const { pas, fois } = TUNING.sceaux;
+  const j = Math.floor(S.sceaux / pas) + 1;
+  if (eveils) suite.push({ quand: `${j * pas} sceaux  ·  il en reste ${j * pas - S.sceaux}`, nom: `Attaque, vie, or ×${fois}`, aide: SURPRISES_SCEAU[j]?.[1] ?? 'Un sceau par Éveil, si tu vas assez loin', coul: '#8ff0ff' });
+  if (couronne) suite.push({ quand: `Record : portail ${M.seuilCouronne()}`, nom: 'Le Couronnement', aide: `Attaque, vie et or ×${TUNING.couronne.force}, et plus d’éclats`, coul: '#ffc65c' });
   const e = (Math.floor(tour / 50) + 1) * 50;
   if (meilleur >= TUNING.tour.portail && e <= TUNING.tour.etages) suite.push({ quand: `Étage ${e}`, nom: GRACES[e / 50 - 1].nom, aide: GRACES[e / 50 - 1].effet, coul: '#c5a8ff' });
   return suite;
@@ -34,7 +40,7 @@ export function horizon(meilleur, eveils, tour) {
 let cle = '';
 let liste = [];
 export function ecranHorizon(t) {
-  const k = `${S.meilleur}|${S.eveils}|${S.tour}`;
+  const k = `${S.meilleur}|${S.eveils}|${S.tour}|${S.sceaux}|${S.couronnes}`;
   if (k !== cle) { cle = k; liste = horizon(Math.max(S.meilleur, S.portail), S.eveils, S.tour); }
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);

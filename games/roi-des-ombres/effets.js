@@ -6,7 +6,7 @@ import { halo, ligne, TAU } from './trait.js';
 import { PIED, typeDe } from './combat.js';
 import { marque, ENTREES, dureeMort, photographie } from './theatre.js';
 import { ARME, court, titre, nivPalier, TUNING as REGLES, FORMES } from './logique.js';
-import { TENUES, ESP, COUL_RANG, PALIERS_EVEIL } from './donnees.js';
+import { TENUES, ESP, COUL_RANG, PALIERS_EVEIL, SURPRISES_SCEAU, TALENTS, PALIER_SF } from './donnees.js';
 import { SOL } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { tranches, anim, S, game, M, R, ctx, W, solX, ex, sauver, PAL, ey, chiffreCoup, coulArme, TUNING, arret, texte, chiffres } from './etat.js';
@@ -44,10 +44,26 @@ export function majRang(dt) {
   rangVu.nb = S.tenues.length;
   rangVu.r = r;
 }
+const virgule = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+/** Scènes du roi en gloire, dès que le combat souffle. */
+function gloireSceaux(de, a) {
+  const f = REGLES.sceaux.fois ** (a - de);
+  const surprises = []; for (let k = de + 1; k <= a; k++) if (SURPRISES_SCEAU[k]) surprises.push(SURPRISES_SCEAU[k][1]);
+  evolutions.push({ k: 'sceaux', roi: { haut: `${a * REGLES.sceaux.pas} SCEAUX`, nom: 'Sceaux brisés', sous: 'Attaque, vie et or, pour toujours', gros: `Tout ×${virgule(f)}`, bas: surprises.at(-1) ?? `Prochaine récompense : ${(a + 1) * REGLES.sceaux.pas} sceaux`, coul: '#8ff0ff' } });
+}
+function gloireTalents(l) {
+  const f = `Effet ×${PALIER_SF.fois}`;
+  const deja = evolutions.find((e) => e.k === 'talent' && e.roi.gros === f);
+  const noms = [...new Set([...(deja?.noms ?? []), ...l.map((x) => TALENTS[x.id].nom)])];
+  const roi = { haut: `RANG ${Math.max(...l.map((x) => x.r))}`, nom: noms.length > 1 ? `${noms.length} talents doublés` : noms[0], sous: noms.length > 1 ? noms.join('  ·  ') : 'Talent sans limite', gros: f, bas: `Encore ×${PALIER_SF.fois} dans ${PALIER_SF.pas} rangs`, coul: '#ffd76a' };
+  if (deja) Object.assign(deja, { noms, roi }); else evolutions.push({ k: 'talent', noms, roi });
+}
 /** Ce que les Éveils ont ouvert et qu'aucun écran ne montre tout seul : annoncé une fois. */
 export function nouveautes() {
   for (const k of [2, 4, 5]) if (S.eveils >= k && S.dit < k) systeme(PALIERS_EVEIL[k][0], PALIERS_EVEIL[k][1], '#8ff0ff', 3.2);
   S.dit = Math.max(S.dit, S.eveils);
+  if (S.double) { evolutions.push({ k: 'regle', roi: { haut: 'NOUVEAU', nom: 'Talents sans limite', sous: 'Tes rangs déjà appris comptent', gros: `×${PALIER_SF.fois} tous les ${PALIER_SF.pas} rangs`, bas: 'Moins chers : la différence t’est rendue en éclats', coul: '#ffd76a' } }); S.double = false; }
+  if (M.jalons() > S.ditSceau) { gloireSceaux(S.ditSceau, M.jalons()); S.ditSceau = M.jalons(); }
 }
 export function majSysteme(dt) {
   const f = fenetres[0];
@@ -385,7 +401,7 @@ export const EMET = {
   technique() { anim.nomTech = 0.0001; anim.nomArme = null; },
   reserve(id) { anim.nomTech = 0.0001; anim.nomArme = id; },
   astre(e) { let n = 0; for (let i = 0; i < 6; i++) n += (e >> i) & 1; systeme('Une étoile s’allume', `Constellation : ${n} / 6`, '#8ff0ff'); },
-  constellation(n) { systeme('Constellation complète !', `Attaque, vie et or : +${Math.round(n * REGLES.constellation.pas * 100)} % pour toujours`, '#8ff0ff', 3); son('palier'); },
+  constellation(n) { systeme('Constellation complète !', `Attaque, vie et or : +${Math.round(n * M.pasCiel() * 100)} % pour toujours`, '#8ff0ff', 3); son('palier'); },
   redistribue() { game.redis = false; son('talent'); juice.flash('#8ff0ff', 0.25, 0.35); sauver(); },
   eveilPret() { systeme('L’Éveil', 'NOUVEAU POUVOIR DÉBLOQUÉ', PAL.secondary, 2.8); son('palier'); },
   cicatrice(k) { systeme('Il se souvient de toi', `Encore blessé de ta dernière vie : −${Math.round(k * 100)} %`, '#ff9db0'); },
@@ -407,7 +423,8 @@ export const EMET = {
   },
   eveil(n) {
     game.eveil = null;
-    game.reveil = { n, t: 0, plan: game.planFait ?? 0 };
+    game.reveil = { n, t: 0, plan: game.planFait ?? 0, ...R.reveil };
+    if (R.reveil?.couronne) evolutions.push({ k: 'couronne', roi: { haut: `COURONNE N° ${S.couronnes}`, nom: 'Le Couronnement', sous: `Éclats ×${virgule(M.multCouronne())} à chaque Éveil`, gros: `Tout ×${REGLES.couronne.force}`, bas: 'Attaque, vie et or, pour toujours', coul: '#ffc65c' } });
     game.planFait = 0;
     game.arme = S.arme;
     game.onglet = 0;
@@ -423,6 +440,8 @@ export const EMET = {
 };
 EMET.inconnu = (p) => { annonce(`Portail ${p}`, 'JAMAIS EXPLORÉ  ·  VITESSE NORMALE', PAL.secondary, 2.4); son('succes'); };
 EMET.toujours = ({ id, v }) => { annonce(ESP[id].nom, v === 'ame' ? 'ÂME TOUJOURS PRISE' : 'TOUJOURS ABSORBÉE', v === 'ame' ? '#c59aff' : '#8ff0ff', 2.4); sauver(); };
+EMET.palierTalent = (l) => { gloireTalents(l); sauver(); };
+EMET.eclatsRecord = (n) => { texte(270, 330, `Record ! +${n} éclat${n > 1 ? 's' : ''}`, { color: '#8ff0ff', size: 28, life: 1.9 }); fx2d.burst({ x: TUNING.herosX, y: SOL - 110, count: 34, colors: ['#8ff0ff', '#ffffff'], speed: [60, 340], life: [0.4, 1] }); son('etoile'); };
 EMET.quetes = () => { if (R.donjon) { sauver(); return; } systeme('Quêtes du jour', 'TROIS NOUVELLES QUÊTES'); sauver(); };
 EMET.queteFinie = ({ i, tout }) => { systeme(tout ? 'Coffre prêt !' : 'Quête terminée', M.quetes.nom(S.quetes.liste[i]).toUpperCase(), '#8dffb0'); son('succes'); sauver(); };
 EMET.quetePrise = ({ i }) => { game.prise = { i, t: 0 }; son('piece', { vol: 1.3 }); sauver(); };

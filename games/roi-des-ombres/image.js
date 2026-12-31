@@ -16,7 +16,7 @@ import { txt, cadre } from './outils.js';
 import { scene, tour } from './scene.js';
 import { annonces, haut } from './bandeau.js';
 import { panneau } from './panneau.js';
-import { boutonsDessus, ecranAide, planYeux, ecranTenue, ecranReveil, ecranConfirme, ecranHeros, ecranRecu, ecranSource, ecranStats } from './ecrans.js';
+import { boutonsDessus, ecranAide, planYeux, ecranTenue, ecranReveil, ecranConfirme, ecranCouronne, ecranHeros, ecranRecu, ecranSource, ecranStats } from './ecrans.js';
 import { ecranEquipes, ecranQuetes, ecranAchats, ecranRencontres, ecranTour, ecranExpe } from './ecrans-lieux.js';
 import { ecranEveil, ecranPlan } from './eveil.js';
 import { spectacle, dessineSpectacle, dessineRideau } from './mise-en-scene.js';
@@ -81,7 +81,7 @@ function image() {
 function compose() {
   view.begin(PAL.bg);
   if (game.mode === 'title') return ecranTitre();
-  if (game.recit) return game.recit.p < 0 ? recits.evolution(game.recit.t, game.recit) : game.recit.p ? recits.voyage(game.recit.t, game.recit.p) : recits.ouverture(game.recit.t);
+  if (game.recit) return game.recit.roi ? recits.gloire(game.recit.t, game.recit) : game.recit.p < 0 ? recits.evolution(game.recit.t, game.recit) : game.recit.p ? recits.voyage(game.recit.t, game.recit.p) : recits.ouverture(game.recit.t);
   if (R.duel && !game.ecran) {
     arene.dessine();
     annonces();
@@ -113,6 +113,7 @@ function compose() {
   else if (game.absent) ecranAbsence();
   else if (game.reveil) ecranReveil();
   else if (game.eveil === 'confirme') ecranConfirme();
+  else if (game.eveil === 'couronne') ecranCouronne();
   else if (game.eveil === 'plan') ecranPlan();
   else if (game.eveil === 'renait') ecranRenait();
   else if (game.eveil) ecranEveil();

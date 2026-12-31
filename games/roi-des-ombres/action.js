@@ -11,7 +11,7 @@ import { dessineMonstre } from './monstres.js';
 import { halo } from './trait.js';
 import { porte, preparePorte } from './portes.js';
 import { parole } from './paroles.js';
-import { DUREE_EVOLUTION, DUREE_VOYAGE } from './recits.js';
+import { DUREE_EVOLUTION, DUREE_VOYAGE, DUREE_GLOIRE } from './recits.js';
 import { DUREE_NOM } from './tableaux.js';
 import { R, anim, S, TUNING, PAL, M, LOOK, ctx, W, cam, ex, chiffres, solX, game, A, partie, sauver, OR_INFINI, tranches } from './etat.js';
 import { annonce, EMET, majSysteme, majRang } from './effets.js';
@@ -261,7 +261,7 @@ function avanceCombat(dt) {
 export const evolutions = []; // en attente de leur scène
 /** Vitesse d'une scène : entière la première fois, plus rapide ensuite. */
 export function allure(k) { if (S.scenes.includes(k)) return TUNING.dejaVue; S.scenes.push(k); return 1; }
-function montreEvolution() { const e = evolutions.shift(); game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(e.cent ? `cent:${e.cent}` : ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
+function montreEvolution() { const e = evolutions.shift(); if (e.roi) { game.recit = { t: 0, p: -1, fin: DUREE_GLOIRE, v: allure(`gloire:${e.k}`), cent: 1, ...e }; sauver(); return; } game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(e.cent ? `cent:${e.cent}` : ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
 /** Première arrivée dans un monde : deux secondes de carte, une seule fois. */
 let pretPour = 0;
 function decouvre() {

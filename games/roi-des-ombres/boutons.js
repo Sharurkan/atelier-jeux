@@ -55,7 +55,14 @@ export function listeBoutons() {
   if (game.aide) return b('ok', 0, 0, W, H, () => { game.aide = null; son('clic'); }, { genre: 'rien' });
   if (game.eveil === 'confirme') {
     b('non', 44, 806, 216, 64, () => { ouvreEveil('arbre'); son('clic'); }, { genre: 'fin', texte: 'Pas encore' });
-    b('oui', 280, 806, 216, 64, A.eveille, { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
+    b('oui', 280, 806, 216, 64, () => A.eveille(), { genre: 'plein', texte: 'M’éveiller', coul: '#c9402a' });
+    if (S.meilleur >= M.seuilCouronne() * 0.7) b('couronne', 44, 882, 452, 54, () => { ouvreEveil('couronne'); son('clic'); }, { genre: M.couronnable() ? 'plein' : 'contour', texte: M.couronnable() ? 'Le Couronnement est prêt' : 'Voir le Couronnement', coul: '#b07a12', taille: 22 });
+    return;
+  }
+  if (game.eveil === 'couronne') {
+    const pret = M.couronnable();
+    b('non', 44, 850, pret ? 216 : 452, 64, () => { game.sacre = false; ouvreEveil('confirme'); son('clic'); }, { genre: 'fin', texte: pret ? 'Pas encore' : 'Retour' });
+    if (pret) b('couronner', 280, 850, 216, 64, () => { if (!game.sacre) { game.sacre = true; son('clic'); return; } game.sacre = false; A.couronne(); }, { genre: 'plein', texte: game.sacre ? 'Touche encore' : 'Me couronner', coul: '#b07a12', taille: 23 });
     return;
   }
   if (game.eveil === 'renait') return boutonsRenait(b);

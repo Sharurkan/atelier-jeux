@@ -79,8 +79,12 @@ export const MONDES = [
 const p = (x) => `${Math.round(x * 100)}\u00a0%`; // espace insécable
 // place : [colonne, ligne] dans l'écran de la branche. avant : talent à avoir pour l'ouvrir. max Infinity : sans limite, le gain se multiplie à chaque rang.
 const fois = (x) => `×${(x < 10 ? x.toFixed(2) : x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString('fr-FR')).replace('.', ',')}`;
-const cher = (r) => Math.round(5 + 2 * r ** 1.3); // prix d'un talent sans limite
-const infini = (id, nom, avant, pas, quoi) => ({ id, nom, avant, place: [1, 3], max: Infinity, pas, cout: cher, effet: (r, t) => `${quoi} ${fois((1 + t.pas) ** r)}` });
+const cher = (r) => Math.round(3 + r ** 1.3); // prix d'un talent sans limite
+export const ancienCher = (r) => Math.round(5 + 2 * r ** 1.3); // son prix avant la v2.0 : la différence est rendue
+export const PALIER_SF = { pas: 10, fois: 2 }; // tous les dix rangs, un talent sans limite double
+/** Tout ce que multiplie un talent sans limite à ce rang. */
+export const multSF = (t, r) => (1 + t.pas) ** r * PALIER_SF.fois ** Math.floor(r / PALIER_SF.pas);
+const infini = (id, nom, avant, pas, quoi) => ({ id, nom, avant, place: [1, 3], max: Infinity, pas, cout: cher, quoi, effet: (r, t) => `${quoi} ${fois(multSF(t, r))}` });
 // Choisis à chaque Éveil : un bonus pour cette vie, et une contrainte facultative (valeurs dans TUNING.faveur et TUNING.voeu).
 export const FAVEURS = [
   { k: 'lame', nom: 'Lame', aide: 'Tes coups à toi', coul: '#ff4f6d' },
@@ -94,6 +98,12 @@ export const PALIERS_EVEIL = {
   3: ['Le Vœu', 'Une contrainte, contre plus d’éclats'],
   4: ['La Constellation', 'Chaque gardien vaincu allume une étoile'],
   5: ['Deux Faveurs', 'Tu en choisis deux à chaque vie'],
+};
+/** Tous les cinq sceaux : attaque, vie et or ×2, et parfois une surprise de plus. */
+export const SURPRISES_SCEAU = {
+  2: ['Faveurs doublées', 'Tes Faveurs donnent deux fois plus'],
+  4: ['Ciel doublé', 'Tes constellations donnent deux fois plus'],
+  6: ['Vœux doublés', 'Tes Vœux rapportent deux fois plus d’éclats'],
 };
 export const VOEUX = [
   { k: 'trio', nom: 'Vœu du trio', aide: 'Trois ombres sorties au plus' },

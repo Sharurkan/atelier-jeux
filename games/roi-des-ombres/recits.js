@@ -10,6 +10,7 @@ import { halo, ligne, dur, TAU } from './trait.js';
 export const DUREE_OUVERTURE = 5.4;
 export const DUREE_VOYAGE = 2.1;
 export const DUREE_EVOLUTION = 2;
+export const DUREE_GLOIRE = 3;
 const lisse = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
 export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fonduBas, rayons, AURA }) {
@@ -61,6 +62,35 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     if (!S.reglages.calme) voile(1 - Math.abs(t - 3.72) / 0.22, '#e8dcff');
     voile((t - DUREE_OUVERTURE + 0.35) / 0.35);
     if (t > 0.6 && t < DUREE_OUVERTURE - 0.5) txt('Touche pour passer', W / 2, 900, 17, '#ffffff90', 'center', 600);
+  }
+  /** Le roi en gloire : talent doublé, cinq sceaux, couronne. r.roi : { haut, nom, sous, gros, bas, coul }. */
+  function gloire(t, r) {
+    const q = r.roi;
+    const u = Math.min(1, t / 0.75);
+    const apres = t >= 0.75;
+    ctx.fillStyle = melange(q.coul, '#0a0718', 0.86); ctx.fillRect(0, 0, W, H);
+    if (apres) rayons(W / 2, 470, 34, q.coul, 0.34, 120, t * 0.4);
+    halo(ctx, W / 2, 470, 260 + 160 * (apres ? 1 : u), q.coul, apres ? 0.7 : 0.25 + 0.5 * u);
+    flaque(ctx, W / 2, 690, 220, q.coul, t);
+    if (!apres) for (let i = 0; i < 14; i++) { const k = (t * 1.7 + i * 0.37) % 1; const a = i * 2.4; const d = 360 * (1 - k); halo(ctx, W / 2 + Math.cos(a) * d, 480 + Math.sin(a) * d, 9, q.coul, k); }
+    ctx.save();
+    ctx.translate(W / 2 - 12, 690);
+    const e = 1.75 * (apres ? 1 + 0.16 * Math.max(0, 1 - (t - 0.75) / 0.3) ** 2 : 0.92 + 0.05 * u);
+    ctx.scale(e, e);
+    dessineRoi(ctx, { tenue: S.tenue, t, k: -1, fin: true, aura: q.coul, lueur: 0.6 });
+    ctx.restore();
+    if (!apres) voile(u * u * 0.5, q.coul);
+    else {
+      if (!S.reglages.calme) voile(1 - (t - 0.75) / 0.3, '#ffffff');
+      ctx.globalAlpha = lisse((t - 0.85) / 0.2);
+      txt(q.haut, W / 2, 96, 22, q.coul, 'center', 800);
+      txtBord(q.nom, W / 2, 142, 42, '#ffffff');
+      txt(q.sous, W / 2, 190, 22, q.coul, 'center', 800, 500);
+      txtBord(q.gros, W / 2, 766, 50, '#ffe9a8');
+      txt(q.bas, W / 2, 822, 21, '#ffffff', 'center', 700, 500);
+      ctx.globalAlpha = 1;
+    }
+    voile(1 - t / 0.15); voile((t - r.fin + 0.2) / 0.2);
   }
   /** Le chemin quitte le monde conquis et monte vers le suivant. */
   function voyage(t, p) {
@@ -133,5 +163,5 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     }
     voile(1 - t / 0.15); voile((t - DUREE_EVOLUTION + 0.2) / 0.2);
   }
-  return { ouverture, voyage, evolution, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
+  return { ouverture, voyage, evolution, gloire, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
 }

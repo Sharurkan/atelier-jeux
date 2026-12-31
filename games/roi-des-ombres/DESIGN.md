@@ -446,3 +446,14 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Scène dorée en plein écran (`recits.evolution`, `cent`), plus rapide les fois suivantes ; simple annonce en siège, duel, donjon ou Tour. Voir : `?montre=evolution&id=croc&cent=200`.
 - Simulé, 2 graines, équipe « Meilleure » chaque minute. Départ au portail 140, 5 h : 249 avec les anciens paliers, 301 avec bonus ×1,5, 308 avec ×2, 325 à 329 avec ×3, 350 à 354 avec ×5. Depuis zéro, 6 h : 200 à 203, 225 à 230, 230 à 235, 239 à 240, 245 à 250. Pas d'emballement.
 - L'Éveil à la première défaite reste le meilleur (350 à 354 contre 335 à 339 avec deux défaites ; à égalité depuis zéro). L'ordre du plan conseillé n'a pas été recherché de nouveau.
+
+### Casser le mur (v2.0, 31/12/2026)
+
+- Retour de Bryan : « je ne peux plus acheter que 3-4 trucs quand j'éveille ». Accord pour A, B, C et D ; la E (armes, tenues et ombres débloquées trop vite) reste à discuter.
+- **A, talents sans limite** : effet ×2 tous les 10 rangs (`PALIER_SF`, `multSF`), prix `3 + r^1,3` au lieu de `5 + 2·r^1,3`. Le plan achète le moins cher des talents sans limite qui se suivent avec le même but (`groupe`). Étapes du conseil : 10, 50, 100, 200… jusqu'à 3200.
+- **B, sceaux** (`T.sceaux`, `S.sceaux`) : un par Éveil fait à 75 % du record au moins (sinon on les enchaînerait au portail 20). Tous les 5 : attaque, vie et or ×2. Surprises à 10, 20 et 30 sceaux : Faveurs, constellations puis Vœux doublés (`SURPRISES_SCEAU`).
+- **C, éclats de record** (`T.eclatsRecord`) : 10 % d'un Éveil à chaque portail record, tout de suite, sans compter les couronnes : avec elles, une seule vie s'emballait (portail 1360).
+- **D, Couronnement** (`T.couronne`, `A.couronne`) : record 300, puis 450, 600… Attaque, vie et or ×1000, éclats +100 % par couronne (ils s'ajoutent). On donne la moitié des rangs sans limite et des éclats non placés. L'idée de départ (rendre tous les talents contre éclats ×2) laissait 20 vies sur 36 sans record ; ×3 s'emballait.
+- Ancienne partie (`S.regles` absent) : un sceau par Éveil déjà fait, différence de prix rendue en éclats, fin du plan réécrite (`plan.migre`), une scène qui explique.
+- Simulé (joueur parfait, 12 h, 2 graines) : depuis une partie au portail 165, 802 à 814 ; depuis zéro, 759 à 765. Achats par Éveil : 8 au début, 25 à 39 à la fin.
+- Scènes : `recits.gloire`. Tests : `?sceaux=15&montre=gloire`, `?portail=305&montre=couronne` (ou `confirme`), `&sf=9`, `&couronnes=1`.

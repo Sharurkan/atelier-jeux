@@ -44,7 +44,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     txt('Carte des mondes', 26, 40, 36, PAL.fg, 'left', 900);
     const ciel = S.eveils >= TUNING.constellation.eveils;
     let nb = 0; for (let i = 0; i < 6; i++) nb += (S.ciel.e >> i) & 1;
-    txt(ciel ? (S.ciel.n ? `Constellation ${nb} / 6  ·  attaque, vie et or +${Math.round(S.ciel.n * TUNING.constellation.pas * 100)} %` : `Constellation ${nb} / 6  ·  un gardien, une étoile`) : base ? `Voyage ${base / 30 + 1}  ·  les gardiens sont revenus plus forts` : 'Six mondes, six gardiens', 26, 72, 17, '#b9b0d8', 'left', 600, 296);
+    txt(ciel ? (S.ciel.n ? `Constellation ${nb} / 6  ·  attaque, vie et or +${Math.round(S.ciel.n * M.pasCiel() * 100)} %` : `Constellation ${nb} / 6  ·  un gardien, une étoile`) : base ? `Voyage ${base / 30 + 1}  ·  les gardiens sont revenus plus forts` : 'Six mondes, six gardiens', 26, 72, 17, '#b9b0d8', 'left', 600, 296);
     let hx = 0; let hy = 0;
     for (let i = 0; i < 6; i++) { // le premier monde en bas, on grimpe
       const m = MONDES[i];

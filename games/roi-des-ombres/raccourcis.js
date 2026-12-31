@@ -4,7 +4,7 @@ import { params } from '@kit/index.js';
 import { ARMES, TENUES, ESPECES, TALENTS } from './donnees.js';
 import { DUREE_OUVERTURE, DUREE_EVOLUTION } from './recits.js';
 import { S, game, M, R, anim, TUNING, A, PAL } from './etat.js';
-import { systeme, rangVu } from './effets.js';
+import { systeme, rangVu, nouveautes } from './effets.js';
 import { ouvreEcran, ouvreEveil, couvre, ouvreStats } from './navigation.js';
 import { listeBoutons } from './boutons.js';
 import { lanceSpectacle } from './commandes.js';
@@ -117,7 +117,7 @@ export async function raccourcis() {
   if (params.get('evt')) { S.sansSurprise = 9; R.evt = { type: params.get('evt'), vague: 0 }; }
   if (params.get('rouge')) R.rouge = true;
   if (params.get('piege')) { R.evt = null; R.vague = M.vagues(); R.t = 0.1; game.piegeTest = true; } // gardien déjà sous son premier seuil
-  if (m === 'confirme') ouvreEveil('confirme');
+  if (m === 'confirme') { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEveil('confirme'); }
   if (m === 'reveil') { S.meilleur = S.portail; A.eveille(); }
   if (m === 'stats') ouvreStats(true);
   if (m === 'boss' || m === 'tombe') R.vague = M.vagues();
@@ -139,6 +139,11 @@ export async function raccourcis() {
     Object.assign(S.jour, { portails: 14, tues: 655, gardiens: 3, niveaux: 5, armes: 4, or: 1.2e6, joue: 4380 });
     journal.note('leve', { id: 'blanc' }); journal.note('leve', { id: 'pilleur' }); journal.note('leve', { id: 'reine' });
   }
+  if (params.get('sceaux')) S.sceaux = params.num('sceaux', 0);
+  if (params.get('couronnes')) S.couronnes = params.num('couronnes', 0);
+  if (params.get('sf')) for (const id of ['orSF', 'destinSF', 'ombreSF', 'lameSF', 'vieSF']) S.talents[id] = params.num('sf', 0); // ?sf=9 : rang des talents sans limite
+  if (m === 'couronne') { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEveil('couronne'); }
+  if (m === 'gloire') { nouveautes(); } // ?sceaux=15&montre=gloire
   if (params.get('eclats')) S.eclats = params.num('eclats', 0);
   if (params.get('plan')) { A.plan.conseille(); if (params.get('plan') === 'on') A.plan.active(); } // ?plan=on&eclats=30
   if (m === 'plan') ouvreEveil('plan');

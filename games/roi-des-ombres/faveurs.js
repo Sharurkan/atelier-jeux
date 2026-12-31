@@ -66,7 +66,7 @@ export function ecranRenait() {
     image(f.k, x + w / 2, y + 92);
     ctx.restore();
     txt(f.nom, x + w / 2, y + 186, 24, on ? f.coul : PAL.fg, 'center', 900, w - 16);
-    txt(`+${Math.round(TUNING.faveur[f.k] * 100)} %`, x + w / 2, y + 214, 24, '#ffffff', 'center', 900);
+    txt(`+${Math.round(M.partFaveur(f.k) * 100)} %`, x + w / 2, y + 214, 24, '#ffffff', 'center', 900);
     txt(f.aide, x + w / 2, y + 242, 16, DOUX, 'center', 700, w - 14);
     ctx.restore();
     if (on) coche(x + w - 20, y + 20, f.coul);
@@ -89,7 +89,7 @@ export function ecranRenait() {
       if (on) { rond(ctx, x + 30, y + h / 2, 6); ctx.fillStyle = '#ffffff'; ctx.fill(); }
       txt(v ? v.nom : 'Aucun vœu', x + 58, y + 25, 21, PAL.fg, 'left', 900, 300);
       txt(v ? v.aide : 'Une vie sans contrainte', x + 58, y + 51, 16, DOUX, 'left', 700, 320);
-      if (v) { txt(`+${Math.round(TUNING.voeu[v.k][0] * 100)} %`, x + w - 46, y + h / 2 + 1, 25, '#8ff0ff', 'right', 900); eclat(x + w - 26, y + h / 2, 12); }
+      if (v) { txt(`+${Math.round(M.partVoeu(v.k) * 100)} %`, x + w - 46, y + h / 2 + 1, 25, '#8ff0ff', 'right', 900); eclat(x + w - 26, y + h / 2, 12); }
       ctx.restore();
     });
   }

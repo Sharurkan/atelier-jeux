@@ -5,7 +5,7 @@ import { TENUES, COUL_RANG, RANGS, ARMES } from './donnees.js';
 import { HAUT, melange, visage } from './decor.js';
 import { VISAGES } from './visages.js';
 import { dessineRoi, auraTenue, yeuxDe } from './roi.js';
-import { court, ARME } from './logique.js';
+import { court, ARME, TUNING as REGLES } from './logique.js';
 import { AIDES } from './aide.js';
 import { ctx, anim, TUNING, S, coulArme, W, game, H, M, PAL, DOUX, CARTE } from './etat.js';
 import { boutons } from './boutons.js';
@@ -238,6 +238,37 @@ export function ecranRecu() {
   boutonsDessus();
 }
 const COUL_MOMENT = { oui: '#5fe39a', non: '#ffc65c' };
+/** Les sceaux vers la prochaine récompense : une rangée de losanges, le dernier brille. */
+function sceaux(n, y, t) {
+  const pas = REGLES.sceaux.pas;
+  for (let i = 0; i < pas; i++) { const x = W / 2 + (i - (pas - 1) / 2) * 34; if (i === n - 1) halo(ctx, x, y, 26 + 4 * Math.sin((t || anim.t) * 5), '#8ff0ff', 0.8); ctx.globalAlpha = i < n ? 1 : 0.22; eclat(x, y, 13); ctx.globalAlpha = 1; }
+  txt(n < pas ? `Sceau ${n} sur ${pas}  ·  à ${pas} : attaque, vie et or ×${REGLES.sceaux.fois}` : `Sceau ${n} sur ${pas} : attaque, vie et or ×${REGLES.sceaux.fois} !`, W / 2, y + 25, 15, '#8ff0ff', 'center', 800);
+}
+/** Le Couronnement : ce qu'on donne, ce qu'on reçoit. */
+export function ecranCouronne() {
+  ctx.fillStyle = '#140d05';
+  ctx.fillRect(0, 0, W, H);
+  const c = REGLES.couronne;
+  const pret = M.couronnable();
+  rayons(W / 2, 250, 26, '#ffc65c', 0.16, 70, anim.t * 0.12);
+  halo(ctx, W / 2, 250, 340, '#ffc65c', 0.5);
+  ctx.save(); ctx.translate(W / 2 - 8, 372); ctx.scale(1.02, 1.02);
+  dessineRoi(ctx, { tenue: S.tenue, t: anim.t, k: -1, fin: true, aura: '#ffc65c', lueur: 0.6 });
+  ctx.restore();
+  txtBord('Le Couronnement', W / 2, 66, 46, '#ffffff');
+  txt(`Couronne n° ${S.couronnes + 1}  ·  record demandé : portail ${M.seuilCouronne()}`, W / 2, 108, 18, '#ffd9a0', 'center', 800);
+  const garde = c.garde === 0.5 ? 'la moitié' : `${Math.round(c.garde * 100)} %`;
+  [['Tu reçois, pour toujours', '#ffc65c', [`Attaque, vie et or ×${c.force}`, `Éclats ×${String(M.multCouronne(S.couronnes + 1)).replace('.', ',')} à chaque Éveil`, 'Et tout ce que donne un Éveil']],
+    ['Tu donnes', PAL.danger, [`Talents sans limite : ${garde} des rangs`, `Éclats non placés : ${garde}`, 'Et tu repars du portail 1']],
+    ['Tu gardes', '#46d08a', ['Tous tes autres talents', 'Tes ombres, tes tenues, tes sceaux']]].forEach(([titre, k, l], i) => {
+    const y = [392, 538, 684][i];
+    cadre(44, y, 452, [136, 136, 108][i], '#150f1cee', k, 14, 2.2);
+    txt(titre, 66, y + 26, 21, k, 'left', 900);
+    l.forEach((s, j) => { rond(ctx, 72, y + 56 + j * 28, 4); ctx.fillStyle = k; ctx.fill(); txt(s, 88, y + 56 + j * 28, 18, PAL.fg, 'left', 600, 396); });
+  });
+  if (!pret) txt(`Il manque ${Math.max(1, M.seuilCouronne() - S.meilleur)} portails à ton record`, W / 2, 824, 18, '#ffc65c', 'center', 800);
+  boutonsDessus();
+}
 export function ecranConfirme() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
@@ -246,7 +277,10 @@ export function ecranConfirme() {
   txtBord('T’éveiller ?', W / 2, 110, 52, '#ffffff');
   txt(`+${n}`, W / 2 + 12, 212, 70, '#8ff0ff', 'left', 900);
   eclat(W / 2 - 24, 210, 34);
-  txt(`Portail ${S.portail}. Plus tu vas loin, plus tu gagnes d’éclats.`, W / 2, 278, 18, DOUX, 'center', 600);
+  const pas = REGLES.sceaux.pas;
+  if (!S.eveils) txt(`Portail ${S.portail}. Plus tu vas loin, plus tu gagnes d’éclats.`, W / 2, 278, 18, DOUX, 'center', 600);
+  else if (M.sceauPret()) sceaux(S.sceaux % pas + 1, 262, 0);
+  else txt(`Un sceau en plus dès le portail ${Math.ceil(REGLES.sceaux.part * S.meilleur)}`, W / 2, 278, 18, '#ffc65c', 'center', 700);
   const m = journal.moment.conseil();
   if (m) {
     const c = COUL_MOMENT[m.v];
@@ -278,7 +312,8 @@ export function ecranReveil() {
   dessineRoi(ctx, { tenue: S.tenue, t: anim.t + t, k: -1, fin: true, aura: '#8ff0ff', lueur: 0.6 });
   ctx.restore();
   txt(`ÉVEIL N° ${S.eveils}`, W / 2, 84, 21, '#8ff0ff', 'center', 800);
-  txtBord('Tu renais plus fort', W / 2, 130, 46, '#ffffff');
+  txtBord(game.reveil.couronne ? 'Te voilà couronné' : 'Tu renais plus fort', W / 2, 130, 46, '#ffffff');
+  if (game.reveil.sceau) sceaux(game.reveil.jalon ? REGLES.sceaux.pas : S.sceaux % REGLES.sceaux.pas, 206, t);
   txt(`Les mondes ont changé : ${VISAGES[visage()].nom}`, W / 2, 172, 21, '#ffd9a0', 'center', 800);
   cadre(150, 776, 240, 62, '#0b0814c0', '#8ff0ff', 12, 2);
   if (game.reveil.plan) txt(game.reveil.plan > 1 ? `Ton plan : ${game.reveil.plan} talents appris` : 'Ton plan : un talent appris', W / 2, 856, 19, '#8ff0ff', 'center', 800);
