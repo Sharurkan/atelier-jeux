@@ -109,7 +109,7 @@ export function listeBoutons() {
     if (game.ecran === 'palais') { salle_.boutons(b, () => { ouvreEcran(null); son('clic'); }); if (!salle_.B.decore) b('aide', 456, 858, 60, 68, aide, { genre: 'fin', texte: '?', taille: 30 }); return; }
     if (game.butinCoffre) { b('ok', 0, 0, W, H, () => { if (game.butinCoffre.t > 0.9) { game.butinCoffre = null; son('clic'); } }, { genre: 'rien' }); return; }
     const avant = game.ecran === 'confort' ? 'reglages' : game.ecran === 'comparer' ? 'fiche' : game.ecran === 'trouver' || game.ecran === 'arme' ? game.albumAvant : game.ecran === 'jour' ? 'journal' : game.ecran === 'horizon' ? 'carte' : game.ecran === 'fresque' ? 'album' : game.ecran === 'fiche' && game.album ? (game.album === true ? 'album' : game.album) : null;
-    b('fermer', 24, 868, AIDES[game.ecran] ? 420 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; son('clic'); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
+    b('fermer', 24, 868, AIDES[game.ecran] ? 420 : game.ecran === 'fresque' ? 240 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; son('clic'); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     if (game.ecran === 'reglages') b('verrou', 306, 30, 210, 50, verrouille, { genre: 'plein', texte: 'Verrouiller', taille: 21 });
     if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i) => b(q.id, 24, 96 + i * 94, 492, 84, q.agir, { genre: 'reglage', q }));
@@ -135,7 +135,7 @@ export function listeBoutons() {
       const va = (d) => () => { game.ombre = l[(l.indexOf(ombreVue()) + d + l.length) % l.length]; son('clic'); };
       if (l.length > 1) { b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 }); }
     } else if (game.ecran === 'album') {
-      b('fresque', 150, 712, 240, 48, () => { ouvreEcran('fresque'); son('clic'); }, { genre: 'plein', texte: 'Voir la fresque', taille: 21 });
+      b('fresque', 150, 712, 240, 48, () => { game.pantheon = game.page === 3; ouvreEcran('fresque'); son('clic'); }, { genre: 'plein', texte: 'Voir la fresque', taille: 21 });
       cartes.page(game.page).forEach((e, i) => { const [x, y] = cartes.place(i); b(`m${e.id}`, x, y, cartes.MW, cartes.MH, () => { if (!S.ombres[e.id]) return trouve(e.id, 'album'); game.ombre = e.id; ouvreEcran('fiche'); game.album = true; son('clic'); }, { genre: 'rien' }); });
       const va = (d) => () => { game.page = (game.page + d + 4) % 4; son('clic'); };
       b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 });
@@ -161,7 +161,8 @@ export function listeBoutons() {
       if (e === 'ok') b('yaller', 24, 760, 492, 80, () => { const id = game.cherche; ouvreEcran(null); A.chasse(id); }, { genre: 'plein', texte: 'Y aller maintenant', coul: '#2f8f5b', taille: 28 });
       else if (e === 'reserve') b('yaller', 24, 760, 492, 80, () => { ouvreEcran(null); game.onglet = 2; son('clic'); }, { genre: 'plein', texte: 'Voir mes ombres', taille: 26 });
     } else if (game.ecran === 'fresque') {
-      b('toile', 0, 104, W, 740, () => { const id = tableaux.sous(input.pointer.x, input.pointer.y); if (!id) return; if (!S.ombres[id]) return trouve(id, 'fresque'); game.ombre = id; ouvreEcran('fiche'); game.album = 'fresque'; son('clic'); }, { genre: 'rien' });
+      b('pantheon', 276, 868, 240, 60, () => { game.pantheon = !game.pantheon; son('clic'); }, { genre: 'plein', texte: game.pantheon ? 'Mon armée' : 'Le Panthéon', taille: 23 });
+      b('toile', 0, 104, W, 740, () => { const id = tableaux.sous(input.pointer.x, input.pointer.y, game.pantheon); if (!id) return; if (!S.ombres[id]) return trouve(id, 'fresque'); game.ombre = id; ouvreEcran('fiche'); game.album = 'fresque'; son('clic'); }, { genre: 'rien' });
     } else if (game.ecran === 'chasseur') {
       if (journal.titres().length > 1) b('titre', 282, 372, 200, 52, () => { journal.titreSuivant(); son('clic'); sauver(); }, { genre: 'contour', texte: 'Changer de titre', taille: 19 });
     } else if (game.ecran === 'heros') {

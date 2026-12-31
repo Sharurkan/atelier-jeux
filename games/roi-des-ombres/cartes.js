@@ -7,6 +7,7 @@ import { icone, rarete } from './parure.js';
 import { taille, largeur, milieu, echelleVraie, HEROS } from './boss.js';
 import { TUNING } from './logique.js';
 import { decorDieu, FACES } from './decors-dieux.js';
+import { dieuPret } from './pantins-mythes.js';
 
 const HB = 124; // hauteur d'un monde sur la carte
 const Y0 = 92;
@@ -87,6 +88,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     }
     if (hx) { const r = 14 + 5 * Math.sin(t * 4); ctx.beginPath(); ctx.arc(hx, hy, r, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = PAL.secondary; ctx.stroke(); }
   }
+  const pret = (id) => (ESP[id].mythe ? dieuPret(id) : ''); // l'image d'un dieu arrive après : sa vignette est alors refaite
   /** Dessine l'ombre entière dans une case, les pieds en (0, 0). */
   function pose1(c, id, w, h, o) {
     const e = ESP[id];
@@ -98,7 +100,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     dessineMonstre(c, e, { t: 1, a: 0, ombre: true, forme: 0, ...o, echelle: v / (e.boss ? 1.5 : 1) });
     c.restore();
   }
-  const gardien = (id, vu, coul = '#4a4170') => vue(`carte${id}${vu}${coul}`, 180, 128, (g) => {
+  const gardien = (id, vu, coul = '#4a4170') => vue(`carte${id}${vu}${coul}${pret(id)}`, 180, 128, (g) => {
     g.translate(90, 124);
     pose1(g, id, 168, 112);
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -239,7 +241,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     const m = mondeDe(e.id);
     const v = vignettes.get(m);
     const r = RARETES[e.rar].coul;
-    return vue(`mini${e.id}${eu ? look(e.id) : 'x'}${!!v}`, MW, MH, (g) => {
+    return vue(`mini${e.id}${eu ? look(e.id) : 'x'}${!!v}${pret(e.id)}`, MW, MH, (g) => {
       const forme = (d) => { const c = 14 - d * 0.6; dur(g, [d + c, d, MW - d, d, MW - d, MH - d - c, MW - d - c, MH - d, d, MH - d, d, d + c]); };
       forme(0); g.fillStyle = eu ? r : melange(r, '#0b0814', 0.75); g.fill();
       forme(4); g.fillStyle = eu ? melange(r, '#ffffff', 0.45) : '#0b0814'; g.fill();

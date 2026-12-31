@@ -80,6 +80,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 - [ ] 9. Test en famille (`/retours`)
 - [x] 10. Publié (`/publier`), galerie Pipoute : siège, duels, météo, monstres et décors sculptés, palais des ombres (28 décembre 2026)
 - [x] Publié à nouveau : 18 monstres redessinés et validés un par un, Chevalier noir, formations recalculées (29 décembre 2026)
+- [x] Publié : v2.0, les six dieux mythiques, leurs cartes et le Panthéon, talents doublés, sceaux, Couronnement, trois expéditions (31 décembre 2026)
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
@@ -481,5 +482,6 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Outils : `outils/mythes/six.mjs`, `coups.mjs`, `film.mjs`.
 - **Vraie animation (les six dieux)** : l’image pliée faisait « carton ». Chaque dieu a deux vidéos (attaque 41 images, repos 33) faites sur le PC de Bryan avec ComfyUI et Wan 2.2 (`C:/DEV/outils/comfyui`, à lancer puis à refermer après chaque série). Étapes : `marges.mjs` pose le dieu sur un fond uni avec de la place autour (`sources/large/`), `tournage.sh <coup|repos> <graine> [dieux]` tourne les vidéos (via `anime.mjs`), `planche-film.mjs <image>` retire le fond et range 25 images (8 de garde, 17 d’attaque) dans `assets/mythes/<image>-film.webp` (2048 × 2048). Dans `DIEUX.<id>.film` : `coup` dit quelle image montrer à quel moment, `bouts` où est la pointe de l’arme (l’effet en part). Un dieu filmé n’a que sa planche en mémoire graphique (environ 21 Mo). Sans WebGL ou dans l’album : l’image fixe. Mesuré avec 6 dieux, processeur ralenti 4 fois : 8 ms par image (12 ms avec 6 ombres ordinaires). Pas encore vu sur une vraie tablette.
 - **Cartes des dieux** (`decors-dieux.js`) : chacun a son décor peint (ciel, forêt, abysses, volcan, lune, soleil), sa couleur et son titre (`FACES`), dans sa carte, l’album et « Comparer ». L’élément de jeu (Acier, Toile…) reste à droite. Reflets légers pour ne pas voiler le dieu.
+- **Fresque du Panthéon** (`tableaux.pantheon`) : les six dieux en vitrail, à côté de la fresque de l’armée (bouton en bas). Un dieu pas encore battu est une silhouette avec son portail ; le toucher ouvre « Où le trouver ».
 - Limite connue : les nombres du jeu s'arrêtent à 1e308. Un joueur parfait est à 1e163 au portail 781 ; le mur viendrait vers le portail 1 400.
 - Pas encore vérifié : fluidité sur un vrai téléphone.

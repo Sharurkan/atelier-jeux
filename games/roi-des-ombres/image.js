@@ -135,7 +135,7 @@ function compose() {
   else if (game.ecran === 'fiche') { cartes.ombre(ombreVue(), anim.t); boutonsDessus(); const l = cartes.suite(); if (l.length > 1) txt(`${l.indexOf(ombreVue()) + 1} / ${l.length}`, W / 2, 857, 15, DOUX, 'center', 800); }
   else if (game.ecran === 'album') { cartes.album(game.page); boutonsDessus(); }
   else if (game.ecran === 'horizon') { ecranHorizon(anim.t); boutonsDessus(); }
-  else if (game.ecran === 'fresque') { tableaux.fresque(anim.t); boutonsDessus(); }
+  else if (game.ecran === 'fresque') { if (game.pantheon) tableaux.pantheon(anim.t); else tableaux.fresque(anim.t); boutonsDessus(); }
   else if (game.ecran === 'comparer') { vitrines.comparer(ombreVue(), game.autre, anim.t); boutonsDessus(); }
   else if (game.ecran === 'arme') { vitrines.viser(game.cherche, anim.t); boutonsDessus(); }
   else if (game.ecran === 'trouver') { vitrines.trouver(game.cherche, anim.t); boutonsDessus(); }

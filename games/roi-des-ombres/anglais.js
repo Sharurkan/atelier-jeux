@@ -533,6 +533,7 @@ Réglages, puis Sauvegarde : copie le code ici et colle-le sur l’autre apparei
 Batterie et chaleur|Battery and heat
 Réglages, puis Affichage et confort : l’économie de batterie assombrit l’écran, « Moins d’effets » allège l’image.|Settings, then Display and comfort: battery saver dims the screen, “Fewer effects” lightens the picture.
 La fresque|The mural
+Mon armée|My army
 Ton armée est au complet !|Your army is complete!
 Chaque ombre levée s’allume à sa place|Each shadow you raise lights up in its place
 Technique : @|Skill: @

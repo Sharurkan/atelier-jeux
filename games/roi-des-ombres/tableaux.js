@@ -1,7 +1,9 @@
 // Deux habillages : le nom de la Technique au pinceau et la fresque de l'armée.
-import { ESPECES } from './donnees.js';
+import { ESPECES, ESP, MYTHES, PANTHEON } from './donnees.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { dessineRoi } from './roi.js';
+import { decorDieu, FACES } from './decors-dieux.js';
+import { dieuPret } from './pantins-mythes.js';
 
 export const TECHNIQUES = {
   rouille: 'Dernier espoir', service: 'Lame du devoir', croc: 'Morsure du loup', jumelles: 'Danse jumelle', brume: 'Voile coupé', soie: 'Fil de la mort', givre: 'Zéro absolu', orage: 'Double foudre',
@@ -105,7 +107,48 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, look, AURA, cartes, FONT
     for (let i = 0; i < 18; i++) { const v = (t * 0.05 * (1 + (i % 3) * 0.4) + i * 0.137) % 1; halo(ctx, (i * 97 + 20 * Math.sin(t + i)) % W, Y + FH - v * 620, 4 + (i % 3) * 2, '#d9b8ff', Math.sin(v * Math.PI) * 0.8); }
     ligne(ctx, '#ffc65c', 3, 0, Y, W, Y); ligne(ctx, '#ffc65c', 3, 0, Y + FH, W, Y + FH);
   }
-  /** L'ombre sous le doigt, celle de devant d'abord. */
-  const sous = (x, y) => [...ORDRE].reverse().find(({ q: [a, b, w, h] }) => Math.abs(x - a) < w * 0.36 && y - Y < b && y - Y > b - h * 0.85)?.id ?? null;
-  return { nomTechnique, fresque, sous };
+  // ---------- Le Panthéon : la fresque des six dieux, en vitrail ----------
+  const VW = W / 3; const VH = FH / 2;
+  let vitrail = null; let cleV = '';
+  function peintDieux() {
+    vitrail ??= Object.assign(document.createElement('canvas'), { width: W * 2, height: FH * 2 });
+    const g = vitrail.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = '#07040f'; g.fillRect(0, 0, W, FH);
+    MYTHES.forEach((id, i) => { // les décors d'abord : les ailes et les capes débordent sur les voisins
+      const x = (i % 3) * VW; const y = (i / 3 | 0) * VH;
+      g.save(); g.beginPath(); g.rect(x, y, VW, VH); g.clip(); g.drawImage(decorDieu(id), 110, 0, 440, 660 * VH / 330 * 0.8, x - 12, y - 6, VW + 24, VH + 12);
+      if (!eue(id)) { g.fillStyle = '#0a0620d8'; g.fillRect(x, y, VW, VH); }
+      g.restore();
+    });
+    for (const x of [VW, 2 * VW]) ligne(g, '#ffc65c', 4, x, 0, x, FH);
+    ligne(g, '#ffc65c', 4, 0, VH, W, VH);
+    MYTHES.forEach((id, i) => {
+      const ok = eue(id); const x = (i % 3 + 0.5) * VW; const y = (i / 3 | 0) * VH;
+      const c = document.createElement('canvas'); c.width = 700; c.height = 700; const z = c.getContext('2d');
+      z.translate(350, 660); z.scale(2, 2); cartes.debout(z, id, 226, 300, { t: 1, forme: ok ? look(id) : 0, leger: true });
+      if (!ok) { z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = '#1a1038'; z.fillRect(0, 0, 700, 700); }
+      g.save(); g.beginPath(); g.rect(0, y, W, VH); g.clip(); if (!ok) { g.shadowColor = '#8f6fe0'; g.shadowBlur = 9; }
+      g.drawImage(c, x - 175, y + VH - 48 - 330, 350, 350); g.restore();
+      const b = g.createLinearGradient(0, y + VH - 96, 0, y + VH - 44); b.addColorStop(0, '#07040f00'); b.addColorStop(1, '#07040ff0'); g.fillStyle = b; g.fillRect(x - VW / 2 + 2, y + VH - 96, VW - 4, 94);
+    });
+  }
+  function pantheon(t) {
+    const c = MYTHES.map((id) => (dieuPret(id) ? 1 : 0) + (eue(id) ? look(id) : '-')).join('|'); // les images arrivent une à une
+    if (c !== cleV) { cleV = c; peintDieux(); }
+    const n = MYTHES.filter(eue).length; const plein = n === MYTHES.length;
+    ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
+    txt(PANTHEON.nom, 26, 44, 36, PAL.fg, 'left', 900);
+    txt(`${n} / ${MYTHES.length}`, 514, 44, 26, plein ? '#ffc65c' : '#b9b0d8', 'right', 900);
+    txt(PANTHEON.effet, 26, 80, 17, plein ? '#ffc65c' : '#b9b0d8', 'left', 700, 488);
+    ctx.drawImage(vitrail, 0, Y, W, FH);
+    MYTHES.forEach((id, i) => {
+      const ok = eue(id); const x = (i % 3 + 0.5) * VW; const y = Y + (i / 3 | 0) * VH;
+      if (ok) for (let k = 0; k < 5; k++) { const v = (t * 0.09 * (1 + (k % 3) * 0.3) + k * 0.21 + i * 0.13) % 1; halo(ctx, x + Math.sin(k * 2.4 + t * 0.6 + i) * 74, y + VH - 60 - v * 280, 5 + k % 3 * 2, FACES[id].coul, Math.sin(v * Math.PI) * 0.9); }
+      txt(ok ? ESP[id].nom : '???', x, y + VH - 40, 19, ok ? '#ffffff' : '#a98be0', 'center', 900, VW - 16);
+      txt(ok ? FACES[id].titre : `Portail ${ESP[id].mythe}`, x, y + VH - 18, 15, ok ? FACES[id].coul : '#8a80b0', 'center', 800, VW - 16);
+    });
+    ligne(ctx, '#ffc65c', 3, 0, Y, W, Y); ligne(ctx, '#ffc65c', 3, 0, Y + FH, W, Y + FH);
+  }
+  /** L'ombre sous le doigt, celle de devant d'abord. dieux : on regarde le Panthéon. */
+  const sous = (x, y, dieux) => (dieux ? MYTHES[Math.min(2, Math.max(0, x / VW | 0)) + 3 * Math.min(1, Math.max(0, (y - Y) / VH | 0))] : [...ORDRE].reverse().find(({ q: [a, b, w, h] }) => Math.abs(x - a) < w * 0.36 && y - Y < b && y - Y > b - h * 0.85)?.id ?? null);
+  return { nomTechnique, fresque, pantheon, sous };
 }
