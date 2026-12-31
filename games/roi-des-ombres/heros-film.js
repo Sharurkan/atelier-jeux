@@ -69,15 +69,6 @@ export function filme(n, cerne, k, combo, course, t) {
   return { D: f.D, e: f.D.e, a, b, A, B, q, x, y, pose: { ecart: [r(10), r(11)], dm: 0 }, main: (long) => tenue(x, y, angle, r(9), long) };
 }
 const tenue = (x, y, axe, vu, long) => ({ x, y, X: Math.cos(axe) * long * vu, Y: Math.sin(axe) * long * vu, axe, long: vu });
-/** Où est la main à l'instant k du coup, sans à-coup entre deux images : pour la traînée de la lame. */
-export function mainFilmee({ D }, combo, k, long = 420) {
-  const { i, k: T } = D.coups[combo % D.coups.length];
-  let j = 0; while (j < T.length - 2 && T[j + 1] <= k) j++;
-  const q = Math.max(0, Math.min(1, (k - T[j]) / (T[j + 1] - T[j]))), C = [-1, 0, 1, 2].map((d) => D.cases[i[Math.max(0, Math.min(i.length - 1, j + d))]]), a0 = C[1][8];
-  const angles = C.map((c) => tour(a0, c[8])); // une courbe par quatre images : l'arc est rond
-  const courbe = ([a, b, c, d]) => b + 0.5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - d + q * (3 * (b - c) + d - a)));
-  return tenue(courbe(C.map((c) => c[6])), courbe(C.map((c) => c[7])), courbe(angles), C[1][9] + (C[2][9] - C[1][9]) * q, long);
-}
 /** Dessine le corps. main : seulement sa main, par-dessus la poignée. */
 export function corpsFilme(c, { e, a, b, A, B, q, x, y }, main = false) {
   const pose = (img, C) => c.drawImage(img, C[4] - BORD * e, C[5] - BORD * e, img.width * e, img.height * e);

@@ -1,7 +1,7 @@
 // Le roi : illustration en deux calques (corps, épée) animée par le code.
 // Même repère que l'ancien dessin : origine aux pieds, regard vers la droite, yeux à y = -205.
 import { halo, flammes } from './trait.js';
-import { filme, corpsFilme, mainFilmee, aUnFilm } from './heros-film.js';
+import { filme, corpsFilme, aUnFilm } from './heros-film.js';
 import { accorde } from './lumiere.js';
 import { fxRng } from '@kit/index.js';
 import { seme } from './theatre.js';
@@ -316,7 +316,7 @@ export function dessineRoi(c, o) {
     c.translate(-main2[0], -main2[1]); if (porte) { c.translate(main2[0], main2[1]); c.rotate(gauche ? gauche.repos : Math.atan2(206, -116)); armee(c, porte, o, gauche ? gauche.axe : Math.atan2(206, -116), frappe); } else c.drawImage(o.scene ? accorde(im.dague, true, 0.5) : im.dague, 0, 0); c.restore();
     main(nu, gauche, main2, poing2);
   }
-  if (k >= 0) trainee(c, k, film ? (q) => mainFilmee(film, o.combo ?? 0, q, porte?.long) : (q) => mainDe(poseCoup(o.combo ?? 0, q, n), n), o.arme?.type ? o.arme.coul : porte ? porte.lueur ?? '#dfe8ff' : f ? feu : '#dfe8ff', 0.28, o.arme, t);
+  if (k >= 0) trainee(c, k, (q) => mainDe(poseCoup(o.combo ?? 0, q, n), n), o.arme?.type ? o.arme.coul : porte ? porte.lueur ?? '#dfe8ff' : f ? feu : '#dfe8ff', 0.28, o.arme, t);
   // épée, puis la main par-dessus
   if (plante > 0.02) fissures(c, MAIN[0], PY - 6, plante, aura ?? porte.lueur ?? '#dfe8ff', t);
   c.save();
