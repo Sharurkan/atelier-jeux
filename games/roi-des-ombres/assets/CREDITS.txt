@@ -47,5 +47,5 @@ sons.bin, sons.json : sons faits en code pour ce jeu (outils/sons), certains mé
 mythes/air, terre, eau, feu, mort, vie (image, bras et zones)
   Illustrations originales générées par IA le 31/12/2026 avec Qwen-Image (modèle sous licence Apache 2.0),
   page https://huggingface.co/spaces/mcp-tools/Qwen-Image-Fast. Détourées, retouchées et découpées en code (outils/mythes).
-mythes/feu-film.webp : animation générée par IA le 31/12/2026 avec Wan 2.2 (modèle sous licence Apache 2.0), à partir de l’image du Brasier,
-  page https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster. Fond retiré et images choisies en code (outils/mythes/planche-film.mjs).
+mythes/{air,terre,eau,feu,mort,vie}-film.webp : animations générées par IA le 31/12/2026 avec Wan 2.2 (modèle sous licence Apache 2.0) dans ComfyUI, à partir des images des dieux.
+  Fond retiré et images choisies en code (outils/mythes/planche-film.mjs).

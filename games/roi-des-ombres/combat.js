@@ -46,10 +46,11 @@ export function mouvement(type, u, film) {
   } else if (type === 'sabres') { // il se ramasse, bondit, frappe deux fois, puis recule d'un saut
     m.pose = 1;
     if (u < 0) { if (p < 0.42) { const s = doux(p / 0.42); m.a = -0.08 * s; m.sy = 1 - 0.05 * s; } else { const k = (p - 0.42) / 0.58; m.a = -0.08 + 1.08 * doux(k); m.h = Math.sin(k * Math.PI) * 60; } } else { const k = borne((q - 0.4) / 0.6); m.a = 1 - doux(k); m.h = Math.sin(k * Math.PI) * 38; }
+    if (m.a > 0) m.a *= 0.82; // un pas avant le héros : ses sabres ne se perdent pas derrière lui
   } else if (type === 'faux') { // elle se dissout, reparaît contre l'ennemi, fauche, et s'efface
     m.pose = 1; m.h = 12;
     if (u < 0) { m.a = p < 0.36 ? 0 : 1; m.alpha = p < 0.36 ? 1 - doux(borne(p / 0.32)) : doux(borne((p - 0.4) / 0.22)); } else { m.a = q < 0.72 ? 1 : 0; m.alpha = q < 0.72 ? 1 - doux(borne((q - 0.48) / 0.22)) : doux(borne((q - 0.74) / 0.24)); }
-    m.alpha = borne(m.alpha);
+    m.alpha = borne(m.alpha); if (m.a) { m.a = 0.76; m.h = 52; } // un peu plus haut et un pas avant le héros, sinon il la cache
   } else if (type === 'ronces' || type === 'serpent' || type === 'lumiere') { // les pieds au même endroit : c'est leur corps qui bouge
     m.pose = 1; m.a = type === 'serpent' ? 0.07 * (u < 0 ? doux(p) : 1 - doux(q)) : 0;
   } else if (type === 'vent') { // il s'élève, puis tranche l'air sans quitter sa place

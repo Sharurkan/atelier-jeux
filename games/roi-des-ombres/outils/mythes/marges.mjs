@@ -1,14 +1,18 @@
-// Donne de l'air autour de chaque image de dieu, pour que son arme et ses ailes restent dans le cadre quand il s'anime.
-// Depuis la racine : node games/roi-des-ombres/outils/mythes/marges.mjs : écrit outils/mythes/sources/large/<nom>.jpg (768 x 768)
+// Prépare l'image de départ de chaque vidéo : le dieu déjà détouré, sur un fond uni facile à retirer, avec la place de lever son arme et d'ouvrir ses ailes.
+// Depuis la racine : node games/roi-des-ombres/outils/mythes/marges.mjs : écrit outils/mythes/sources/large/<nom>.png et affiche le cadre de la vidéo dans l'image de 1024 (à mettre dans planche-film.mjs)
 import sharp from 'sharp'; import { mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
-const S = fileURLToPath(new URL('./sources/', import.meta.url)); mkdirSync(S + 'large', { recursive: true });
-for (const n of ['air-1', 'terre-1', 'eau-2', 'feu-1', 'mort-1', 'vie-1']) {
-  const T = 1240, d = 960, img = await sharp(S + n + '.webp').resize(d, d).removeAlpha().toBuffer();
-  const { data: p } = await sharp(img).raw().toBuffer({ resolveWithObject: true }), L = [[], [], []]; // la couleur du fond : le milieu des pixels du bord haut
-  for (let x = 0; x < d; x += 3) for (let y = 4; y < 12; y++) for (let c = 0; c < 3; c++) L[c].push(p[(y * d + x) * 3 + c]);
-  const [r, g, b] = L.map((l) => l.sort((a, z) => a - z)[l.length >> 1]);
-  // les bords se fondent dans la marge
-  const m = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${d}" height="${d}"><defs><filter id="f"><feGaussianBlur stdDeviation="9"/></filter></defs><rect x="22" y="22" width="${d - 44}" height="${d - 44}" fill="#fff" filter="url(#f)"/></svg>`);
-  const doux = await sharp(img).ensureAlpha().composite([{ input: m, blend: 'dest-in' }]).png().toBuffer();
-  await sharp({ create: { width: T, height: T, channels: 3, background: { r, g, b } } }).composite([{ input: doux, left: 170, top: 215 }]).png().toBuffer().then((x) => sharp(x).resize(768, 768).jpeg({ quality: 95 }).toFile(`${S}large/${n}.jpg`));
+const ICI = fileURLToPath(new URL('./', import.meta.url)), A = ICI + '../../assets/mythes/'; mkdirSync(ICI + 'sources/large', { recursive: true });
+// cote : côté du cadre, dans l'image de 1024 ; x, y : son coin ; fond : la couleur la plus loin de celles du dieu
+export const CADRES = {
+  air: { cote: 1560, x: -230, y: -390, fond: '#a4e2a8', bras: [[0, 400]] },
+  terre: { cote: 1340, x: -190, y: -270, fond: '#7aa8ee', bras: [[80, 0]] },
+  eau: { cote: 1400, x: -250, y: -300, fond: '#98e09a', bras: [[0, 384]] },
+  feu: { cote: 1360, x: -160, y: -280, fond: '#b0dcba', bras: [[512, 370, 2], [0, 384]] },
+  mort: { cote: 1400, x: -230, y: -300, fond: '#a4e2a8', bras: [[16, 0]] },
+  vie: { cote: 1360, x: -190, y: -280, fond: '#6f9fe0', bras: [[96, 0]] },
+};
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [id, C] of Object.entries(CADRES)) {
+  const p = [{ input: `${A}${id}.webp`, left: -C.x, top: -C.y }, ...C.bras.map(([x, y, n]) => ({ input: `${A}${id}-bras${n ?? ''}.webp`, left: x - C.x, top: y - C.y }))];
+  const g = await sharp({ create: { width: C.cote, height: C.cote, channels: 3, background: C.fond } }).composite(p).png().toBuffer();
+  await sharp(g).resize(832, 832).png().toFile(`${ICI}sources/large/${id}.png`);
 }
