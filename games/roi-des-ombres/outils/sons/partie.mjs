@@ -11,6 +11,8 @@ const SCENES = {
   combat: 'portail=13&equipe=croc:12,loup:9,tisseuse:8',
   gardien: 'portail=30&niv=40&equipe=croc:27,colosse:22,rouge:20,loup:18',
   siege: 'portail=31&niv=90&siege=2&charge=1&equipe=croc:40,colosse:40,rouge:40,loup:35,seigneur:40,reine:38',
+  dieux: 'portail=710&meilleur=710&niv=300&equipe=seraphin:300,sylve:300,abysse:300,brasier:300,faucheuse:300,aurore:300',
+  dieu: 'portail=400&meilleur=400&niv=300&equipe=seraphin:300,croc:27',
   duel: 'portail=31&duel=neant&rang=2',
   rapide: 'portail=5&explore=24&niv=12&equipe=croc:12,loup:9',
 };

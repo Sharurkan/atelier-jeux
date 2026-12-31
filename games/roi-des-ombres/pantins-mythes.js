@@ -170,17 +170,31 @@ function atelier() {
 }
 function texture(gl, img, mip) {
   const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, mip); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, mip);
+  if (img.niveaux) for (const e of ['s3tc', 'etc']) gl.getExtension('WEBGL_compressed_texture_' + e); // à redemander après une coupure de la carte graphique
+  if (img.niveaux) img.niveaux.forEach((d, i) => gl.compressedTexImage2D(gl.TEXTURE_2D, i, img.format, Math.max(1, img.cote >> i), Math.max(1, img.cote >> i), 0, d)); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-  if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+  if (mip && !img.niveaux) gl.generateMipmap(gl.TEXTURE_2D);
   return x;
+}
+/** La planche d'un film, rangée au format de la carte graphique (compresse.js) : 5 Mo au lieu de 21. Sans ce format, l'image normale. */
+let rangeur = null; const attend = new Map();
+async function planche(n) {
+  const url = URLS[`./assets/mythes/${n}.webp`], g = atelier(), dxt = g && g.gl.getExtension('WEBGL_compressed_texture_s3tc'), etc = g && !dxt && g.gl.getExtension('WEBGL_compressed_texture_etc');
+  if ((dxt || etc) && typeof OffscreenCanvas !== 'undefined') {
+    if (!rangeur) { rangeur = new Worker(new URL('./compresse.js', import.meta.url), { type: 'module' }); rangeur.onmessage = ({ data }) => { attend.get(data.n)?.(data); attend.delete(data.n); }; rangeur.onerror = () => { for (const r of attend.values()) r({}); attend.clear(); }; }
+    const r = await new Promise((ok) => { attend.set(n, ok); rangeur.postMessage({ n, url: new URL(url, location.href).href, etc: !!etc }); });
+    if (r.niveaux) return { niveaux: r.niveaux, cote: r.cote, format: dxt ? dxt.COMPRESSED_RGBA_S3TC_DXT5_EXT : etc.COMPRESSED_RGBA8_ETC2_EAC };
+    console.info('dieux : planche non rangée', r.erreur ?? '');
+  }
+  const i = new Image(); i.src = url; await i.decode(); return i;
 }
 /** Charge l'image et ses zones la première fois qu'on voit ce dieu. Rend vrai quand il est prêt. */
 export function dieuPret(id) {
   const Q = DIEUX[id];
   if (Q.img) return true;
-  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', Q.bras2 ? Q.image + '-bras2' : null, Q.film ? Q.image + '-film' : null, Q.sortie ? Q.image + '-peau' : null].map(async (n) => { if (!n) return null; const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f, h, p]) => { Q.planche = h; Q.peau = p; Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
+  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', Q.bras2 ? Q.image + '-bras2' : null, Q.film ? Q.image + '-film' : null, Q.sortie ? Q.image + '-peau' : null].map(async (n) => { if (!n) return null; if (n.endsWith('-film')) return planche(n); const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f, h, p]) => { Q.planche = h; Q.peau = p; Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
   return false;
 }
 /** Ce dieu a-t-il un film ? Son geste prend alors un peu plus de temps, pour qu'on le voie. */

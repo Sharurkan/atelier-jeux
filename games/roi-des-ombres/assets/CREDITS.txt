@@ -44,6 +44,15 @@ sons.bin, sons.json : sons faits en code pour ce jeu (outils/sons), certains mé
   tiger roar, videog, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modifié, https://freesound.org/people/videog/sounds/149190/
   Dragon Breathing Fire (Stereo), marlarhouse, CC0, https://freesound.org/people/marlarhouse/sounds/770004/
   Flamethrower, SamsterBirdies, CC0, https://freesound.org/people/SamsterBirdies/sounds/490166/
+  Les six dieux, freesound.org, tous CC0, coupés, filtrés et mélangés :
+  Waves crashing on a rocky shore - Reunion Island, nyoz, https://freesound.org/s/615750/
+  waterFLOSH.wav, PPWEISS, https://freesound.org/s/161717/
+  strong wind on coastal path.wav, bruno.auzet, https://freesound.org/s/706471/
+  WINDDsgn_WindWhistle01, InMotionAudio, https://freesound.org/s/725625/
+  A Tree Falling Down.wav, ecfike, https://freesound.org/s/139952/
+  Branches snapping, northern87, https://freesound.org/s/369986/
+  Unsheathed blade, deleted_user_2906614, https://freesound.org/s/320521/
+  Rustling leaves, giddster, https://freesound.org/s/437356/
 mythes/air, terre, eau, feu, mort, vie (image, bras et zones)
   Illustrations originales générées par IA le 31/12/2026 avec Qwen-Image (modèle sous licence Apache 2.0),
   page https://huggingface.co/spaces/mcp-tools/Qwen-Image-Fast. Détourées, retouchées et découpées en code (outils/mythes).

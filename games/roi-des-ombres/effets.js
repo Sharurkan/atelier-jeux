@@ -152,12 +152,12 @@ export const EMET = {
   maree() { // la vague de l'Abysse passe sous les pieds de l'ennemi
     const e = R.ennemi;
     for (let i = 0; i < 4; i++) fx2d.burst({ x: ex() - 90 + i * 55, y: PIED - 6, count: e.boss ? 14 : 5, colors: ['#7df6ff', '#2f9fd0', '#ffffff'], speed: [120, e.boss ? 520 : 320], angle: -Math.PI / 2, spread: 0.7, gravity: 900, size: [3, e.boss ? 9 : 6], life: [0.35, 0.8] });
-    if (e.boss) { texte(270, 300, 'Raz-de-marée', { color: '#7df6ff', size: 28, life: 1.1 }); juice.shake(0.4); }
+    if (e.boss) { texte(270, 300, 'Raz-de-marée', { color: '#7df6ff', size: 28, life: 1.1 }); juice.shake(0.4); son('dieuSerpent', { vol: 1.3, hauteur: 1.4 }); }
   },
   fauche() {
     tranche(ex(), ey(), '#d07bff', -0.5, 2.1, 0.4); tranche(ex(), ey() + 8, '#ffffff', -0.5, 1.6, 0.26);
     fx2d.burst({ x: ex(), y: ey(), count: 20, colors: ['#d07bff', '#2a1050', '#ffffff'], speed: [80, 380], life: [0.3, 0.7] });
-    if (R.ennemi?.boss) { texte(270, 300, 'Fauché !', { color: '#d07bff', size: 34, life: 1.2 }); juice.shake(0.6); son('critique'); }
+    if (R.ennemi?.boss) { texte(270, 300, 'Fauché !', { color: '#d07bff', size: 34, life: 1.2 }); juice.shake(0.6); son('dieuFaux', { vol: 1.3, hauteur: 1.5 }); }
   },
   degats({ n, crit, technique, ombre, tape, ciel, reserve, brule }) {
     if (brule) {

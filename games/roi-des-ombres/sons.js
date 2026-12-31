@@ -10,11 +10,11 @@ const REGLAGE = {
   garde: 45, // secondes de longs sons gardées en mémoire
   recul: 0.5, // volume des petits sons pendant un gros
   // écart minimum entre deux fois le même son, en secondes : à grande vitesse, le combat reste lisible
-  ecart: { lame: 0.12, coup: 0.1, critique: 0.18, tape: 0.05, melee: 0.11, mort: 0.12, piece: 0.07, clic: 0.03, serie: 0.08, blesse: 0.2, vide: 0.15, garde: 0.1, niveau: 0.8, succes: 0.6, foudre: 0.4, defaite: 1, chef: 0.8 },
+  ecart: { lame: 0.12, coup: 0.1, critique: 0.18, tape: 0.05, melee: 0.11, mort: 0.12, piece: 0.07, clic: 0.03, serie: 0.08, blesse: 0.2, vide: 0.15, garde: 0.1, niveau: 0.8, succes: 0.6, foudre: 0.4, defaite: 1, chef: 0.8, dieuVent: 0.6, dieuRonces: 0.6, dieuSerpent: 0.6, dieuSabres: 0.6, dieuFaux: 0.6, dieuLumiere: 0.6 },
   ecartAutres: 0.15,
   souvent: 0.75, presse: 0.4, // les bruits de fond du combat : leur volume, et le minimum quand ils s'enchaînent vite
 };
-const SOUVENT = new Set(['lame', 'coup', 'mort', 'piece', 'melee', 'tape']);
+const SOUVENT = new Set(['lame', 'coup', 'mort', 'piece', 'melee', 'tape', 'dieuVent', 'dieuRonces', 'dieuSerpent', 'dieuSabres', 'dieuFaux', 'dieuLumiere']);
 let ctx = null; let petits = null; let sortie = null; let muet = null;
 let octets = null; // tout le fichier, encore compressé
 const prets = new Map(); // « coup-2 » : AudioBuffer, ou la promesse qui le prépare
@@ -107,11 +107,15 @@ function joue(q, b, quand, vol, hauteur) {
 
 // ---------- Qui fait quel bruit ----------
 const CORPS = { loup: 'Loup', araignee: 'Araignee', golem: 'Golem', chevalier: 'Chevalier', demon: 'Demon', dragon: 'Dragon', spectre: 'Spectre', gobelin: 'Gobelin' };
-const ATTAQUES = { souffle: 'attSouffle', feu: 'attFeu', fil: 'attFil', seisme: 'attSeisme', spectre: 'attSpectre' };
+const ATTAQUES = { souffle: 'attSouffle', feu: 'attFeu', fil: 'attFil', seisme: 'attSeisme', spectre: 'attSpectre', vent: 'dieuVent', ronces: 'dieuRonces', serpent: 'dieuSerpent', sabres: 'dieuSabres', faux: 'dieuFaux', lumiere: 'dieuLumiere' };
 export const sonAttaque = (type, o) => { if (ATTAQUES[type]) son(ATTAQUES[type], o); };
 export const sonEntree = (corps, o) => { if (table[`entre${CORPS[corps]}`]) son(`entre${CORPS[corps]}`, o); };
 export const sonCri = (corps, o) => son(table[`rugit${CORPS[corps]}`] ? `rugit${CORPS[corps]}` : 'carGobelin', o);
 export const sonCaresse = (corps, o) => { if (table[`car${CORPS[corps]}`]) son(`car${CORPS[corps]}`, o); };
+/** L'arrivée d'un dieu : un seul long son, dont l'éclat tombe avec celui du film. Il est préparé d'avance : trop gros pour l'être au dernier moment. */
+const arrivee = (id) => `arrive${id[0].toUpperCase()}${id.slice(1)}`;
+export const sonArrivee = (id, o) => son(arrivee(id), o);
+export const prepareArrivee = (id) => { if (ctx && octets) charge(arrivee(id), 0); };
 /** Achats en rafale : la note monte dans la gamme du jeu, sans jamais grincer. */
 const GAMME = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
 export const sonSerie = (n) => son('serie', { hauteur: 2 ** (GAMME[Math.min(GAMME.length - 1, Math.floor(n / 6))] / 12) });

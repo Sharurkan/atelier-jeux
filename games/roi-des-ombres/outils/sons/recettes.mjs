@@ -45,6 +45,25 @@ function triomphe(r, accords, pas, fin) {
   return scene(...c);
 }
 
+// ---------- Les dieux ----------
+// Attaques : le geste part à 0, le coup porte à 0,72 s (0,72 d'élan dans action.js). Arrivées : l'éclat est à 2,7 s, le nom à 4 s (mythes.js).
+const VENTS = [67.95, 60.4]; const VAGUES = [109.25, 201.35, 2.8];
+const bourrasque = (k, d, haut = 2600) => env(filtre(pris('vent', 1.25, [VENTS[k], d * 1.25]), 'bas', courbe([[0, 500], [d * 0.45, haut], [d, 400]], true)), bosse(d * 0.42, d * 0.1, d * 0.46));
+const sifflement = (d) => env(filtre(pris('siffle', 1.3, [78.85, d * 1.3]), 'haut', 500), bosse(d * 0.45, 0, d * 0.5));
+const lameVent = (r, k) => mele([air(r, 0.34, 420, 3900 + k * 500, { pic: 0.35, q: 1.1 }), 1], [air(r, 0.2, 1800, 6500, { pic: 0.3, q: 2.2 }), 0.3, 0.05]);
+const craque = (k = 0) => pris('branches', 0.8 + k * 0.12, [[7.6, 0.55], [9.65, 0.6], [6.65, 1.1]][k % 3]);
+const tisonne = (d, de) => env(pris('flamme1', 1.1, [de, d * 1.1]), bosse(d * 0.12, d * 0.3, d * 0.55));
+const lionEau = () => filtre(pris('lion2', 0.62, [13.52, 1.0]), 'bas', 1500, 0.9); // le dragon, entendu à travers l'eau
+const tenu = (d, haut) => bosse(d * 0.55, d * 0.1, d * (haut ?? 0.35));
+/** Le fond commun d'une arrivée : le noir qui gronde, l'élan, l'éclat, puis l'accord qui reste. coupE : ce que ce dieu ajoute, en couches. */
+function arrive(r, notes, voyelle, couches) {
+  return reverbe(scene(
+    [env(filtre(bruit(2.9, r), 'bas', 160), bosse(1.6, 1, 0.3)), 0.6], [sinus(2.8, courbe([[0, 41], [2.7, 73.4]], true), bosse(1.8, 0.8, 0.2)), 0.32],
+    [choeur(r, [D2, A2, D3], 2.75, (t) => 0.9 * Math.min(1, t / 2.6) ** 2 * (t < 2.68 ? 1 : 0), 'ou'), 0.55], [envers(env(filtre(bruit(1.5, r), 'haut', 2400), chute(0.002, 0.4))), 0.2, 1.2],
+    [tambour(r, { f: 46, d: 1.8 }), 1, 2.7], [sousSol(120, 32, 1.4, 0.4), 0.8, 2.7], [choeur(r, notes, 3.3, bosse(0.06, 1.1, 2.1), voyelle), 0.75, 2.7], [cuivres(r, [D3, A3], 2.4, bosse(0.05, 0.6, 1.7), 2000), 0.3, 2.7],
+    [tambour(r, { f: 54, d: 1.2 }), 0.7, 4], [cloche(D3, 2.6, 0.8), 0.22, 4], ...couches), CRYPTE, 0.26);
+}
+
 // ---------- Les sons ----------
 // db : volume ressenti visé. nb : nombre de variantes.
 export const RECETTES = {
@@ -153,6 +172,19 @@ export const RECETTES = {
   autel: { t: 'Donjon : l’autel', db: -22, nb: 1, f: (r) => reverbe(scene([cloche(D3, 2.6, 0.9), 0.6], [choeur(r, [D3, F3], 1.9, bosse(0.5, 0.3, 1), 'ou'), 0.8, 0.1], [murmures(r, 1.2), 0.3, 0.2]), CRYPTE, 0.4) },
   soin: { t: 'Se soigner', db: -24, nb: 1, f: (r) => reverbe(scene([arpege([F4, A4, C5, F5], 0.1, (f) => cristal(f, 1.6, 0.55, 0.35), 0.5), 0.6], [choeur(r, [F3, A3, C4], 1.5, bosse(0.35, 0.3, 0.8), 'a'), 0.6]), SALLE, 0.36) },
   toc: { t: 'On frappe à la porte', db: -22, nb: 1, f: () => reverbe(scene([pris('impactWood_heavy_000', 0.85), 0.9], [pris('impactPlank_medium_000', 1), 0.4], [pris('impactWood_heavy_003', 0.82), 0.9, 0.2], [pris('impactWood_heavy_001', 0.85), 1, 0.4], [pris('impactPlank_medium_002', 1), 0.4, 0.4]), SALLE, 0.22) },
+  // --- Les six dieux : leur attaque, puis leur arrivée
+  dieuVent: { t: 'Le Séraphin : lames de vent', db: -23, nb: 2, f: (r, v) => reverbe(scene([bourrasque(v, 1.5), 0.8], [sifflement(1.1), 0.16, 0.2, 0.3], [lameVent(r, 0), 0.7, 0.56, -0.35], [lameVent(r, 1), 0.65, 0.7, 0.3], [lameVent(r, 2), 0.5, 0.84, 0], [crepite(r, 0.14, 4200), 0.1, 0.72, 0.2]), SALLE, 0.2) },
+  dieuRonces: { t: 'La Sylve : ronces', db: -23, nb: 2, f: (r, v) => reverbe(scene([env(filtre(bruit(1.1, r), 'bas', 260), bosse(0.55, 0.2, 0.3)), 0.8], [pris('feuilles', 0.9, [[5.3, 1], [2.5, 1.1]][v]), 0.25, 0.1, 0.3], [craque(v), 0.45, 0.28, -0.4], [craque(v + 1), 0.5, 0.48, 0.35], [pris('arbre', [0.95, 1.1][v], [0.45, 1.5]), 0.85, 0.62], [debris(r, famille('impactMining'), 0.4, 5, [0.6, 0.95]), 0.35, 0.7], [sousSol(110, 42, 0.6, 0.15), 0.6, 0.7]), SALLE, 0.16) },
+  dieuSerpent: { t: 'Le Roi des abysses : son dragon', db: -22, nb: 2, f: (r, v) => reverbe(scene([env(pris('flot', 0.9, [[5.6, 1.7], [3.6, 1.7]][v]), bosse(0.5, 0.4, 0.9)), 0.55, 0, -0.25], [env(lionEau(), bosse(0.2, 0.7, 0.6)), 0.65, 0.22, 0.1], [env(pris('vagues', 0.85, [VAGUES[v], 1.7]), bosse(0.12, 0.35, 1.4)), 0.95, 0.72, 0.2], [sousSol(105, 38, 0.7, 0.2), 0.7, 0.8]), SALLE, 0.18) },
+  dieuSabres: { t: 'Le Brasier : deux sabres de feu', db: -22, nb: 2, f: (r, v) => reverbe(scene([tisonne(1.1, 3.24 + v * 0.5), 0.45, 0.15], [air(r, 0.26, 420, 2600, { pic: 0.6, q: 1 }), 0.5, 0.5, -0.4], [entaille(r, v, { grave: 0.75, eclat: 1.5 }), 0.55, 0.66, -0.25], [tisonne(0.8, 4.1), 0.75, 0.66, -0.25], [air(r, 0.26, 460, 3000, { pic: 0.6, q: 1 }), 0.5, 0.7, 0.4], [entaille(r, v + 2, { grave: 0.68, eclat: 1.7 }), 0.6, 0.86, 0.25], [env(pris('flamme2', 1, [1.2, 1]), bosse(0.05, 0.25, 0.7)), 0.5, 0.86, 0.25], [sousSol(130, 44, 0.6, 0.15), 0.6, 0.86]), SALLE, 0.15) },
+  dieuFaux: { t: 'La Faucheuse : la faux', db: -23, nb: 2, f: (r, v) => reverbe(scene([murmures(r, 0.8), 0.45], [env(pris('fourreau', 0.8, [0, 1.6]), chute(0.03, 0.4)), 0.22, 0.12, 0.4], [air(r, 0.62, 150, 1500 + v * 250, { pic: 0.62, q: 0.9 }), 1, 0.36], [entaille(r, v + 1, { grave: 0.6, eclat: 1.3 }), 0.55, 0.7], [metal(r, 820, 1.1, 0.3, 0.8), 0.12, 0.74, -0.3], [cloche(v ? A2 * 2 : D3, 1.7, 0.5), 0.3, 0.74], [sousSol(95, 36, 0.7, 0.2), 0.6, 0.74]), CRYPTE, 0.26) },
+  dieuLumiere: { t: 'L’Aurore : colonne de lumière', db: -23, nb: 2, f: (r, v) => reverbe(scene([choeur(r, v ? [F4, A4] : [D4, A4], 1.7, tenu(1.7, 0.35), 'a'), 0.7], [arpege(v ? [F5, A5, D6] : [D5, A5, D6], 0.09, (f) => cristal(f, 1.3, 0.35, 0.8), 0.6), 0.32, 0.36], [env(filtre(bruit(0.9, r), 'bande', courbe([[0, 5200], [0.9, 1500]], true), 2), chute(0.01, 0.25)), 0.3, 0.72], [cristal(D4, 1.6, 0.5, 0.6), 0.4, 0.72], [sousSol(120, 55, 0.6, 0.18), 0.55, 0.72]), CRYPTE, 0.3) },
+  arriveSeraphin: { t: 'Arrivée du Séraphin', db: -16, nb: 1, f: (r) => arrive(r, [D3, A3, D4, F4], 'a', [[bourrasque(1, 2.7, 3200), 0.6], [sifflement(2.4), 0.2, 0.3, 0.3], [bourrasque(0, 2.2, 5200), 0.9, 2.6], [tonne(1, 3, 1.1), 0.6, 2.72], [lameVent(r, 0), 0.4, 3.0, -0.5], [lameVent(r, 2), 0.4, 3.25, 0.5]]) },
+  arriveSylve: { t: 'Arrivée de La Sylve', db: -16, nb: 1, f: (r) => arrive(r, [D3, A3, D4, A4], 'a', [[pris('feuilles', 0.8, [2.4, 1.6]), 0.2, 0.4, -0.3], [craque(0), 0.3, 1.1, 0.4], [craque(1), 0.35, 1.7, -0.4], [craque(2), 0.35, 2.05, 0.2], [pris('arbre', 0.8, [0.3, 2]), 0.75, 2.6], [pris('feuilles', 0.9, [5.2, 2]), 0.3, 3.1, 0.2], [arpege([D5, F5, A5, D6], 0.12, (f) => cristal(f, 1.6, 0.5, 0.6), 0.6), 0.22, 3]]) },
+  arriveAbysse: { t: 'Arrivée du Roi des abysses', db: -16, nb: 1, f: (r) => arrive(r, [D3, F3, A3, D4], 'o', [[env(pris('flot', 0.7, [3.6, 1.9]), bosse(1.2, 0.8, 0.6)), 0.35, 0.2], [env(pris('vagues', 0.7, [109.2, 2.6]), bosse(0.1, 0.9, 2.4)), 0.95, 2.66, -0.15], [env(pris('vagues', 0.8, [201.3, 2.6]), bosse(0.4, 0.6, 2)), 0.5, 3.6, 0.3], [env(filtre(pris('lion2', 0.6, [13.52, 1.72]), 'bas', 2200), bosse(0.2, 1.3, 1.1)), 0.7, 2.85, 0.1]]) },
+  arriveBrasier: { t: 'Arrivée du Brasier', db: -16, nb: 1, f: (r) => arrive(r, [D3, F3, A3, D4], 'o', [[env(feu(r, 2.7), bosse(2.2, 0.3, 0.2)), 0.4], [env(pris('flamme1', 0.9, [3.24, 2.3]), bosse(0.03, 1, 1.4)), 1, 2.66], [env(pris('flamme2', 0.8, [1, 2]), bosse(0.2, 0.8, 1.3)), 0.5, 2.9, 0.3], [env(pris('fourreau', 0.75, [0, 1.8]), chute(0.01, 0.5)), 0.2, 3.3, -0.4], [debris(r, famille('impactMining'), 0.8, 8, [0.5, 0.9]), 0.4, 2.75]]) },
+  arriveFaucheuse: { t: 'Arrivée de La Faucheuse', db: -16, nb: 1, f: (r) => arrive(r, [D3, F3, G3 * 1.0595, D4], 'ou', [[murmures(r, 2.5), 0.55, 0.2], [cloche(D3, 2.6, 0.9), 0.35, 0.3], [cloche(D3, 2.6, 0.9), 0.4, 1.5], [air(r, 0.8, 130, 1700, { pic: 0.7, q: 0.9 }), 0.9, 2.2], [env(pris('fourreau', 0.65, [0, 2]), chute(0.01, 0.7)), 0.28, 2.72, 0.35], [cloche(D2 * 2, 3.4, 1.3), 0.6, 2.72], [murmures(r, 1.6), 0.35, 3.4]]) },
+  arriveAurore: { t: 'Arrivée de L’Aurore', db: -16, nb: 1, f: (r) => arrive(r, [D4, F4, A4], 'a', [[env(filtre(bruit(2.6, r), 'bande', courbe([[0, 1200], [2.6, 5200]], true), 3), bosse(2.3, 0.2, 0.1)), 0.14], [arpege([D4, A4, D5, F5, A5, D6], 0.11, (f) => cristal(f, 2.4, 0.8, 0.8), 0.7), 0.5, 2.7], [arpege([A5, F5, D6], 0.2, (f) => cristal(f, 1.8, 0.6, 0.8), 0.6), 0.25, 4]]) },
   pose: { t: 'Palais : poser un meuble', db: -21, nb: 1, f: () => reverbe(scene([pris('impactWood_heavy_002', 0.65), 0.9], [pris('impactPlank_medium_003', 0.8), 0.5, 0.01], [pris('impactPunch_medium_002', 0.7), 0.5], [arpege([D4, A4, D5], 0.08, (f) => cristal(f, 1.3, 0.4, 0.5)), 0.4, 0.16]), SALLE, 0.3) },
   palais: { t: 'Palais : il se relève', db: -17, nb: 1, f: (r) => reverbe(scene([env(filtre(bruit(1.3, r), 'bas', 320), bosse(0.3, 0.4, 0.6)), 0.7], [debris(r, famille('impactMining'), 0.9, 6, [0.5, 0.8]), 0.25], [triomphe(r, [[D3, A3], [D3, A3, D4, F4]], 0.4, 2.2), 0.9, 0.45]), CRYPTE, 0.3) },
   carLoup: { t: 'Caresser : loup', db: -26, nb: 1, f: () => reverbe(env(pris('trex', 2, [0.3, 1]), bosse(0.05, 0.25, 0.2)), PETITE, 0.2) },

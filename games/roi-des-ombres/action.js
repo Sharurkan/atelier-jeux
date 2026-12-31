@@ -1,7 +1,7 @@
 // La logique de chaque pas : attaques, portails, entrées, morts. update() est ici.
 import { juice, fx2d, clamp, damp, input } from '@kit/index.js';
 import { dieuFilme } from './pantins-mythes.js';
-import { son, sonAttaque, sonEntree, sonCri, surveilleSon } from './sons.js';
+import { son, sonAttaque, sonEntree, sonCri, sonArrivee, prepareArrivee, surveilleSon } from './sons.js';
 import { ESP } from './donnees.js';
 import { typeDe, PIED } from './combat.js';
 import { effaceMarques, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
@@ -46,6 +46,7 @@ function majDieu(i, dt, pret) {
     if (!pret || R.coupsOmbres[i] > (r ? 9 : 0.46)) return;
     if (r) { if (jouent > 1) return; for (let j = 0; j < 6; j++) if (j !== i && ESP[S.equipe[j]]?.mythe && anim.uo[j] === null && (anim.joue[j] < anim.joue[i] || (anim.joue[j] === anim.joue[i] && j < i))) return; }
     u = -1; anim.joue[i] = anim.t; jouent += 2;
+    sonAttaque(typeDe(ESP[S.equipe[i]]), { vol: r ? 0.8 : 0.9, hauteur: dieuFilme(S.equipe[i]) ? 1 : 1.3 }); // le coup est à 0,72 s dans le son, comme dans le geste
   } else if (u < 0) { u = pret ? Math.min(0, u + dt / (dieuFilme(S.equipe[i]) ? 0.72 : 0.46)) : 0.45; } else u += dt / (dieuFilme(S.equipe[i]) ? 0.95 : r ? 0.8 : 0.56);
   anim.ombres[i] = u >= 0 && u < 1 ? u : -1; anim.uo[i] = u >= 1 ? null : u;
 }
@@ -67,9 +68,11 @@ function majAttaques(dt) {
   if (anim.ennemi >= 0) { anim.ennemi += dt / (gros ? gros.retour : 0.5); if (anim.ennemi >= 1) anim.ennemi = -1; }
   const avant = anim.ue;
   anim.ue = combat ? avance(null, anim.ennemi, R.attE, gros ? gros.elan : 0.45, true) : null;
+  const dieu = combat && ESP[R.ennemi.id].mythe;
+  if (dieu && gros && avant === null && anim.ue !== null && anim.ue < 0) sonAttaque(typeDe(ESP[R.ennemi.id]), { vol: 1.3, hauteur: 0.72 / gros.elan });
   if (gros && avant !== null && avant < -0.44 && anim.ue >= -0.44) { // l'attaque part
     const b = R.ennemi.boss ? 1 : 0.6;
-    sonAttaque(typeDe(ESP[R.ennemi.id]), { vol: b });
+    if (!dieu) sonAttaque(typeDe(ESP[R.ennemi.id]), { vol: b });
     juice.shake(0.35 * b);
   }
 }
@@ -226,7 +229,7 @@ function majEntree(dt) {
     juice.shake(1);
     sonEntree(corps, { vol: fort });
   }
-  if (avant < 0.72 && q >= 0.72) { juice.shake(0.7); sonCri(corps, { vol: fort }); } // il rugit
+  if (avant < 0.72 && q >= 0.72) { juice.shake(0.7); if (ESP[e.id].mythe) { sonAttaque(typeDe(ESP[e.id]), { vol: 1.5 * fort }); prepareArrivee(e.id); } else sonCri(corps, { vol: fort }); } // il rugit
 }
 
 /** Un pas de combat : règles et animations ensemble. */
@@ -307,7 +310,7 @@ export function update(dt) {
     const r = game.recit;
     const t0 = r.t;
     r.t += dt * (r.v ?? 1);
-    if (r.p < 0) { if (!t0) son('evolueMonte'); if (t0 < 0.75 && r.t >= 0.75) { son('leveSort'); if (r.cent) son('palier'); juice.shake(r.cent ? 1 : 0.7); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) son('leveAppel', { vol: 0.8 }); if (t0 < 3.7 && r.t >= 3.7) { son('leveSort', { vol: 0.8 }); } } else if (t0 < 0.3 && r.t >= 0.3) son('portailSort', { vol: 0.8 });
+    if (r.mythe) { if (!t0) sonArrivee(r.id, { delai: 0.25 }); if (t0 < 2.7 && r.t >= 2.7) juice.shake(1); } else if (r.p < 0) { if (!t0) son('evolueMonte'); if (t0 < 0.75 && r.t >= 0.75) { son('leveSort'); if (r.cent) son('palier'); juice.shake(r.cent ? 1 : 0.7); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) son('leveAppel', { vol: 0.8 }); if (t0 < 3.7 && r.t >= 3.7) { son('leveSort', { vol: 0.8 }); } } else if (t0 < 0.3 && r.t >= 0.3) son('portailSort', { vol: 0.8 });
     if (r.t >= r.fin) { game.recit = null; if (!r.p) salue(); }
     return;
   }
@@ -322,7 +325,7 @@ export function update(dt) {
   }
   if (game.recu) game.recu.t += dt;
   if (game.ecran === 'fiche' || game.ecran === 'heros') cartes.maj(dt, input.pointer, anim.t);
-  if (game.ecran === 'fiche' && !game.aide && cartes.anime(dt, input.pointer, ombreVue())) sonCri(ESP[ombreVue()].corps, { vol: ESP[ombreVue()].boss ? 0.8 : 0.6 });
+  if (game.ecran === 'fiche' && !game.aide && cartes.anime(dt, input.pointer, ombreVue())) { const e = ESP[ombreVue()]; if (e.mythe) sonAttaque(typeDe(e), { vol: 1.2 }); else sonCri(e.corps, { vol: e.boss ? 0.8 : 0.6 }); }
   if (game.absent) { game.absent.t += dt; return; }
   if (game.reveil) { game.reveil.t += dt; return; }
   if (game.flashTalent && (game.flashTalent.t += dt) > 0.6) game.flashTalent = null;
