@@ -79,7 +79,7 @@ export const MONDES = [
 const p = (x) => `${Math.round(x * 100)}\u00a0%`; // espace insécable
 // place : [colonne, ligne] dans l'écran de la branche. avant : talent à avoir pour l'ouvrir. max Infinity : sans limite, le gain se multiplie à chaque rang.
 const fois = (x) => `×${(x < 10 ? x.toFixed(2) : x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString('fr-FR')).replace('.', ',')}`;
-const cher = (r) => Math.round(3 + r ** 1.3); // prix d'un talent sans limite
+const cher = (r) => Math.round(2 + 0.35 * r ** 1.4); // prix d'un talent sans limite
 export const ancienCher = (r) => Math.round(5 + 2 * r ** 1.3); // son prix avant la v2.0 : la différence est rendue
 export const PALIER_SF = { pas: 10, fois: 2 }; // tous les dix rangs, un talent sans limite double
 /** Tout ce que multiplie un talent sans limite à ce rang. */

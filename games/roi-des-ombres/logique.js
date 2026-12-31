@@ -43,7 +43,7 @@ export const TUNING = {
   attenteChoix: 20, autoAme: 0.9, lotMax: 1000, achat: { pas: 0.5, max: 200, gardes: [0, 0.25, 0.5] }, reserveAmes: 12, retourBoss: 12,
   // Éveil : tout recommencer contre des éclats = ((portail - base) / pas) ^ puissance
   moment: { portails: 5, chutes: 1, bloque: 90, loin: 2 }, // conseil d'Éveil : portails gardés, défaites, secondes sans nouveau portail, portails après le record où l'on tombe d'habitude
-  eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6 },
+  eveil: { portail: 20, base: 10, pas: 5, puissance: 1.6, plus: 8 }, // plus : éclats en plus, si l’Éveil est assez loin pour un sceau (sinon on les enchaînerait au portail 20)
   sceaux: { part: 0.75, pas: 5, fois: 2, faveur: 2, ciel: 4, voeu: 6 }, // un sceau par Éveil fait à cette part du record au moins ; tous les « pas » : attaque, vie et or ; puis le palier de chaque surprise
   eclatsRecord: 0.1, // à chaque nouveau portail record, cette part d'un Éveil, tout de suite. Sans les couronnes : sinon une seule vie s'emballe
   couronne: { portail: 300, pas: 150, eclats: 1, force: 1000, garde: 0.5 }, // Couronnement : record demandé, puis à chaque couronne ; pour toujours : éclats +100 % (ils s'ajoutent, sinon la partie s'emballe), attaque, vie et or multipliés ; part gardée des rangs sans limite et des éclats non placés (les autres talents restent)
@@ -386,7 +386,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     vite: () => T.vite + (S.tour >= 150 ? 1 : 0), // Grâce du temps
     affinite: () => T.affinite + tal('lien'),
     occupe: () => !!(R.choix || R.rencontre || R.siege || R.duel || R.donjon),
-    eclats: (p = S.portail) => (p < T.eveil.portail ? 0 : Math.floor(((p - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance * (1 + tal('moisson')) * (1 + gu('astre')) * M.multCouronne() * (S.voeu ? 1 + partVoeu(S.voeu) : 1))),
+    eclats: (p = S.portail) => (p < T.eveil.portail ? 0 : Math.floor((((p - T.eveil.base) / T.eveil.pas) ** T.eveil.puissance + (p >= T.sceaux.part * S.meilleur ? T.eveil.plus : 0)) * (1 + tal('moisson')) * (1 + gu('astre')) * M.multCouronne() * (S.voeu ? 1 + partVoeu(S.voeu) : 1))),
     prixTalent: (id) => { const n = S.talents[id] ?? 0; return n >= TALENTS[id].max ? null : TALENTS[id].cout(n); },
     ouvert: (id) => !TALENTS[id].avant || (S.talents[TALENTS[id].avant] ?? 0) > 0,
     orMonstre: (p = S.portail) => T.monstreOr * T.monstreOrX ** (p - 1),

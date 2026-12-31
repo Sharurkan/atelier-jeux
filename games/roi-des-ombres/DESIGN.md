@@ -18,7 +18,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Difficulté : vie et attaque des monstres multipliées à chaque portail.
 - Ombres : XP seulement quand elles sont sorties, Élite au niveau 10, Général au 25. 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
 - Raretés (classement seulement) : 6 rares, 6 épiques, 6 légendaires (les gardiens).
-- Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (3 au portail 20, 9 au 30, 17 au 40). Restent les ombres, les tenues et les talents (3 voies dans `donnees.js`).
+- Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (11 au portail 20, 17 au 30, 25 au 40). Restent les ombres, les tenues et les talents (3 voies dans `donnees.js`).
 - Pièges : chaque gardien a le sien (`PIEGES`) : loups à chasser, cocon, armure de glace à briser avec la Technique, duel sans ombres, explosion à arrêter, ombre volée. Sans rien toucher, on peut quand même gagner.
 - Affinités : un élément par monde, chaque monde en craint un autre (dégâts des ombres ×1,4). Seulement un bonus, jamais un malus : on ne change d'équipe que tous les 5 portails, si on veut.
 - Duos : 8 paires d'ombres avec un bonus (`DUOS`). 4 équipes enregistrées, rappelées d'un toucher.
@@ -450,10 +450,10 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 ### Casser le mur (v2.0, 31/12/2026)
 
 - Retour de Bryan : « je ne peux plus acheter que 3-4 trucs quand j'éveille ». Accord pour A, B, C et D ; la E (armes, tenues et ombres débloquées trop vite) reste à discuter.
-- **A, talents sans limite** : effet ×2 tous les 10 rangs (`PALIER_SF`, `multSF`), prix `3 + r^1,3` au lieu de `5 + 2·r^1,3`. Le plan achète le moins cher des talents sans limite qui se suivent avec le même but (`groupe`). Étapes du conseil : 10, 50, 100, 200… jusqu'à 3200.
+- **A, talents sans limite** : effet ×2 tous les 10 rangs (`PALIER_SF`, `multSF`), prix `2 + 0,35·r^1,4` au lieu de `5 + 2·r^1,3`. Le plan achète le moins cher des talents sans limite qui se suivent avec le même but (`groupe`). Étapes du conseil : 10, 50, 100, 200… jusqu'à 3200.
 - **B, sceaux** (`T.sceaux`, `S.sceaux`) : un par Éveil fait à 75 % du record au moins (sinon on les enchaînerait au portail 20). Tous les 5 : attaque, vie et or ×2. Surprises à 10, 20 et 30 sceaux : Faveurs, constellations puis Vœux doublés (`SURPRISES_SCEAU`).
 - **C, éclats de record** (`T.eclatsRecord`) : 10 % d'un Éveil à chaque portail record, tout de suite, sans compter les couronnes : avec elles, une seule vie s'emballait (portail 1360).
 - **D, Couronnement** (`T.couronne`, `A.couronne`) : record 300, puis 450, 600… Attaque, vie et or ×1000, éclats +100 % par couronne (ils s'ajoutent). On donne la moitié des rangs sans limite et des éclats non placés. L'idée de départ (rendre tous les talents contre éclats ×2) laissait 20 vies sur 36 sans record ; ×3 s'emballait.
 - Ancienne partie (`S.regles` absent) : un sceau par Éveil déjà fait, différence de prix rendue en éclats, fin du plan réécrite (`plan.migre`), une scène qui explique.
-- Simulé (joueur parfait, 12 h, 2 graines) : depuis une partie au portail 165, 802 à 814 ; depuis zéro, 759 à 765. Achats par Éveil : 8 au début, 25 à 39 à la fin.
+SIMULE
 - Scènes : `recits.gloire`. Tests : `?sceaux=15&montre=gloire`, `?portail=305&montre=couronne` (ou `confirme`), `&sf=9`, `&couronnes=1`.
