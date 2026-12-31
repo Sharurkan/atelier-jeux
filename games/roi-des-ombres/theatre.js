@@ -374,7 +374,7 @@ export function brasOmbre(c, x, y, l, q, coul, t) {
 // ---- Le sol garde les traces ----
 const VIE = 5; // secondes
 const marques = Array.from({ length: 14 }, () => ({ type: '', x: 0, l: 0, coul: '#fff', t: VIE, n: 0 }));
-const TRACE = { feu: 'lave', souffle: 'brulure', fil: 'toile', seisme: 'faille', bond: 'griffe', charge: 'griffe' };
+const TRACE = { feu: 'lave', souffle: 'brulure', fil: 'toile', seisme: 'faille', bond: 'griffe', charge: 'griffe', vent: 'griffe' };
 let tour = 0;
 /** Une trace au sol en x (coordonnées du sol). La même au même endroit est seulement ravivée. */
 export function marque(attaque, x, coul, l = 80) {

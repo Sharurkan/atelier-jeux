@@ -103,7 +103,7 @@ export function dessineSysteme() {
 export function annonce(texte, sous, coul, d = 1.8) { game.annonce = { texte, sous, coul, t: 0, d }; }
 
 // Recul de l'ennemi selon qui frappe.
-const POIDS = { bond: 0.35, charge: 0.6, feu: 0.45, souffle: 0.5, fil: 0.2, seisme: 0.85, spectre: 0.3 };
+const POIDS = { bond: 0.35, charge: 0.6, feu: 0.45, souffle: 0.5, fil: 0.2, seisme: 0.85, spectre: 0.3, vent: 0.35 };
 function poussiere(x, n, coul) {
   fx2d.burst({ x, y: PIED + 2, count: n, colors: [coul, '#8a80aa'], speed: [40, 190], angle: -Math.PI / 2, spread: 2.7, gravity: 60, size: [3, 8], life: [0.25, 0.6], drag: 4, shape: 'circle' });
 }
@@ -116,6 +116,7 @@ function impactOmbre(type, x, y, coul, crit) {
     fx2d.burst({ x: ex(), y: PIED, count: 9, colors: [coul, '#2a2048'], speed: [160, 380], angle: -Math.PI / 2, spread: 1.5, gravity: 900, size: [3, 7], life: [0.4, 0.8] });
     juice.shake(0.2);
   } else if (type === 'feu' || type === 'souffle') fx2d.burst({ x, y, count: crit ? 22 : 13, colors: [coul, '#ffffff', coul], speed: [60, 340], gravity: -160, size: [2, 7], life: [0.25, 0.6], shape: 'circle' });
+  else if (type === 'vent') fx2d.burst({ x, y, count: crit ? 16 : 9, colors: ['#ffffff', '#8fe6ff', coul], speed: [120, 420], angle: 0, spread: 1.6, size: [1.5, 4], life: [0.2, 0.45], drag: 3 });
   else if (type === 'fil') fx2d.burst({ x, y, count: 8, colors: ['#ffffff', coul], speed: [60, 200], size: [1.5, 3] });
   else tranche(x, y, coul, 1.2, 0.85 * n);
 }

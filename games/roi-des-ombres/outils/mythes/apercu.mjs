@@ -27,6 +27,12 @@ if (quoi.includes('combat')) {
   for (let i = 0; i < 6; i++) { for (let k = 0; k < (i ? 5 : 60); k++) { await p.evaluate(() => window.__game.step(3)); await p.waitForTimeout(8); } im.push(await p.screenshot()); }
   const sharp = (await import('sharp')).default; await sharp({ create: { width: 1620, height: 1920, channels: 3, background: '#000' } }).composite(im.map((input, i) => ({ input, left: (i % 3) * 540, top: (i / 3 | 0) * 960 }))).png().toFile(S + '/' + id + '-combat.png');
 }
+if (quoi.includes('coup')) { // vingt-quatre images serrées à partir de son attaque
+  await p.goto(u); await p.waitForFunction(() => window.__game); await p.evaluate(async (id) => (await import('/games/roi-des-ombres/pantins-mythes.js')).chargeDieu(id), id); await p.evaluate(async () => { const { anim, R, S } = await import('/games/roi-des-ombres/etat.js'), i = S.equipe.indexOf(new URLSearchParams(location.search).get('mythe')); let n = 0; do { window.__game.step(1); if (R.ennemi) R.ennemi.vie = R.ennemi.max = 1e30; } while ((!(anim.uo[i] < 0) || anim.uo[i] < -0.5 || n < 120) && ++n < 900); }); const im = []; // un ennemi qui tient debout
+  for (let i = 0; i < 60; i++) { await p.evaluate(() => window.__game.step(2)); im.push(await p.screenshot({ clip: { x: 0, y: 60, width: 540, height: 460 } })); }
+  const sharp = (await import('sharp')).default, m = await Promise.all(im.slice(0, 24).map((i) => sharp(i).resize(330).png().toBuffer())); await sharp({ create: { width: 1980, height: 1124, channels: 3, background: '#000' } }).composite(m.map((input, i) => ({ input, left: (i % 6) * 330, top: (i / 6 | 0) * 281 }))).png().toFile(S + '/' + id + '-coup.png');
+  await sharp(im, { join: { animated: true } }).gif({ delay: im.map(() => 50), colours: 160, effort: 3 }).toFile(S + '/' + id + '-coup.gif');
+}
 if (quoi.includes('film') || quoi.includes('film-arrivee') || quoi.includes('film-combat')) {
   const sharp = (await import('sharp')).default;
   for (const [nom, url, n, haut] of [['arrivee', u + '&montre=mythe&quoi=' + id, 70, 960], ['combat', u, 60, 550]]) {

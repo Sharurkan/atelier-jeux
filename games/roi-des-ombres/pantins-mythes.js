@@ -86,7 +86,7 @@ export const DIEUX = {
 };
 
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*1.24-.12;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);}';
-const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;
+const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit;
 vec3 zone(vec2 q,float n){return texture2D(Z,vec2((clamp(q.x,.004,.996)+n)/3.,q.y)).rgb;}
 vec2 tourne(vec2 p,vec2 o,vec3 a,float w){vec2 d=p-o-a.yz*w;float g=-a.x*w,c=cos(g),s=sin(g);return vec2(c*d.x-s*d.y,s*d.x+c*d.y)+o-p;}
 void main(){vec2 p=v*1024.,q=p;
@@ -96,10 +96,15 @@ vec2 d=tourne(p,O[8],A[8],c.z)+tourne(p,O[7],A[7],c.y)+tourne(p,O[0],A[0],a.x*l0
 d+=force*vagues.x*b.y*b.y*vec2(3.*sin(t*2.3-q.x*.02),11.*sin(t*2.9-q.x*.026+q.y*.008));
 d+=force*vagues.y*b.z*b.z*vec2(9.*sin(t*2.1-q.y*.016),13.*sin(t*2.6-q.x*.021+q.y*.009));
 q=p+d;}
-vec2 u=q/1024.;vec4 c=u.x<0.||u.y<0.||u.x>1.||u.y>1.?vec4(0.):texture2D(I,u);
+vec2 u=q/1024.;bool la=u.x>=0.&&u.y>=0.&&u.x<=1.&&u.y<=1.;vec4 c=la?texture2D(I,u):vec4(0.);vec2 bord=abs(clamp(u,0.,1.)-u);float f=texture2D(I,u,3.2).a*smoothstep(.025,0.,max(bord.x,bord.y));
 vec2 e=p+tourne(p,O[8],A[8],.45),h=e+tourne(e,O[6],A[6],1.);h=(h-coin.xy)/coin.zw;
-if(coin2.z>0.){vec2 g=e+tourne(e,O[5],A[5],1.);g=(g-coin2.xy)/coin2.zw;if(g.x>0.&&g.y>0.&&g.x<1.&&g.y<1.){vec4 b=texture2D(E,g);c=b+c*(1.-b.a);}}
-if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.){vec4 b=texture2D(B,h);c=b+c*(1.-b.a);}
+if(coin2.z>0.){vec2 g=e+tourne(e,O[5],A[5],1.);g=(g-coin2.xy)/coin2.zw;if(g.x>0.&&g.y>0.&&g.x<1.&&g.y<1.){vec4 b=texture2D(E,g);c=b+c*(1.-b.a);f=max(f,texture2D(E,g,3.2).a);}}
+if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.){vec4 b=texture2D(B,h);c=b+c*(1.-b.a);f=max(f,texture2D(B,h,3.2).a);}
+if(nuit.a>0.){vec3 k=c.rgb/max(c.a,.01);float l=dot(k,vec3(.3,.55,.15)),bas=smoothstep(500.,960.,q.y);
+vec3 s=mix(vec3(.035,.015,.085),nuit.rgb*.8,smoothstep(.12,.95,l));
+k=mix(k*mix(1.,.55+.6*l,nuit.a),s,nuit.a*(.34+.54*bas));
+k+=nuit.rgb*nuit.a*.75*smoothstep(.2,.7,1.-f);c.rgb=min(k,1.)*c.a;
+float g=(1.-c.a)*smoothstep(.06,.7,f)*nuit.a*.85;c+=vec4(nuit.rgb*g,g*.85);}
 c.rgb+=flash*c.a*(1.-c.rgb);gl_FragColor=c;}`;
 
 let G = null; // { gl, toile, … } ou false si la carte graphique ne suit pas
@@ -114,7 +119,7 @@ function atelier() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); gl.useProgram(P); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const L = (n) => gl.getUniformLocation(P, n);
-  G = { gl, toile, O: L('O'), A: L('A'), t: L('t'), flash: L('flash'), force: L('force'), coin: L('coin'), coin2: L('coin2'), vagues: L('vagues'), tex: new Map() };
+  G = { gl, toile, O: L('O'), A: L('A'), t: L('t'), nuit: L('nuit'), flash: L('flash'), force: L('force'), coin: L('coin'), coin2: L('coin2'), vagues: L('vagues'), tex: new Map() };
   gl.uniform1i(L('I'), 0); gl.uniform1i(L('Z'), 1); gl.uniform1i(L('B'), 2); gl.uniform1i(L('E'), 3);
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = false; for (const d of Object.values(DIEUX)) d.tex = null; });
   toile.addEventListener('webglcontextrestored', () => { G = null; });
@@ -137,9 +142,11 @@ export function dieuPret(id) {
 }
 export const chargeDieu = (id) => { dieuPret(id); return DIEUX[id].demande; };
 
-const AUCUN = [0, 0, 0, 0];
+const AUCUN = [0, 0, 0, 0], REPOS = new Float32Array(27);
+const rvb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const nuits = new Map();
 const MARGE = 0.12; // les ailes débordent du cadre quand elles s'ouvrent
-/** Dessine le dieu vivant : origine au sol, regard vers la gauche. o : { t, u, flash, fige, clin }. */
+/** Dessine le dieu vivant : origine au sol, regard vers la gauche. o : { t, u, flash, fige, ombre, aura } ; ombre (0 à 1) : l'armée des ombres l'a pris, son corps s'assombrit et se borde de la couleur aura. */
 export function dessineDieu(c, id, o) {
   const D = DIEUX[id];
   if (!dieuPret(id)) return false;
@@ -147,14 +154,16 @@ export function dessineDieu(c, id, o) {
   if (!o.fige) A.fill(0);
   const flotte = o.fige ? 0 : D.bouge(o.t, u !== null && u < 0.92 ? u : null);
   c.save(); c.scale(D.k, D.k); c.translate(-D.pied[0], -D.pied[1] + flotte);
-  if (!g || o.fige) { c.drawImage(D.img, 0, 0, 1024, 1024); if (D.bras2) c.drawImage(D.arme2, ...D.bras2); c.drawImage(D.arme, ...D.bras); }
+  if (!g || (o.fige && !o.ombre)) { c.drawImage(D.img, 0, 0, 1024, 1024); if (D.bras2) c.drawImage(D.arme2, ...D.bras2); c.drawImage(D.arme, ...D.bras); }
   else {
     const { gl } = g, m = c.getTransform(), taille = Math.max(128, Math.min(1024, Math.ceil(1024 * 1.24 * Math.hypot(m.a, m.b) / 32) * 32));
     D.tex ??= [texture(gl, D.img, true), texture(gl, D.zones, false), texture(gl, D.arme, true), D.bras2 ? texture(gl, D.arme2, true) : null];
     gl.viewport(0, 1024 - taille, taille, taille); // le coin haut gauche de la toile
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 1024 - taille, taille, taille); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, D.tex[3] ?? D.tex[2]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, D.tex[2]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, D.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, D.tex[0]);
-    gl.uniform2fv(g.O, D.os); gl.uniform4fv(g.coin, D.bras); gl.uniform4fv(g.coin2, D.bras2 ?? AUCUN); gl.uniform2fv(g.vagues, D.vagues); gl.uniform3fv(g.A, A); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, u === null ? 1 : 1.5);
+    gl.uniform2fv(g.O, D.os); gl.uniform4fv(g.coin, D.bras); gl.uniform4fv(g.coin2, D.bras2 ?? AUCUN); gl.uniform2fv(g.vagues, D.vagues); gl.uniform3fv(g.A, o.fige ? REPOS : A);
+    let n = AUCUN; if (o.ombre) { n = nuits.get(o.aura); if (!n) nuits.set(o.aura, n = [...rvb(o.aura), 1]); n[3] = o.ombre; }
+    gl.uniform4fv(g.nuit, n); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, o.fige ? 0 : u === null ? 1 : 1.5);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const f = 1024 * 1.24, b = f / taille; c.drawImage(g.toile, 1, 1, taille - 2, taille - 2, b - MARGE * 1024, b - MARGE * 1024, f - 2 * b, f - 2 * b);
   }

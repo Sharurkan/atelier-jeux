@@ -2,13 +2,13 @@
 // u : -1..0 élan avant le coup, 0 l'impact, 0..1 le retour. null : au repos.
 import { SOL } from './decor.js';
 import { halo, ligne, TAU } from './trait.js';
-import { jet, lave, toile, eruption, hantise } from './attaques.js';
+import { jet, lave, toile, eruption, hantise, vent } from './attaques.js';
 
 export const PIED = SOL + 14; // là où se battent le héros et l'ennemi
 const TYPES = { loup: 'bond', gobelin: 'bond', chevalier: 'charge', demon: 'feu', dragon: 'souffle', araignee: 'fil', golem: 'seisme', spectre: 'spectre' };
-export const typeDe = (e) => TYPES[e.corps] ?? 'charge';
+export const typeDe = (e) => e.attaque ?? TYPES[e.corps] ?? 'charge';
 /** Un tireur reste à sa place, les autres vont au contact. */
-export const deLoin = (type) => type === 'feu' || type === 'souffle' || type === 'fil' || type === 'seisme';
+export const deLoin = (type) => type === 'feu' || type === 'souffle' || type === 'fil' || type === 'seisme' || type === 'vent';
 
 // Profondeur z : 0 la ligne de combat, 1 le fond, négatif devant le héros.
 export const solY = (z) => PIED - z * (z > 0 ? 80 : 70);
@@ -42,6 +42,8 @@ export function mouvement(type, u, film) {
   } else if (type === 'spectre') {
     if (u < 0) { if (p < 0.38) m.alpha = 1 - p / 0.38; else { m.a = 1; m.alpha = borne((p - 0.45) / 0.3); m.pose = 1; m.rot = 0.12; m.h = 14; } } else if (q < 0.45) { m.a = 1; m.pose = q < 0.3 ? 1 : 0; m.alpha = 1 - borne((q - 0.2) / 0.25); m.rot = 0.12; m.h = 14; } else m.alpha = borne((q - 0.55) / 0.4);
     if (film) m.rot *= 0.2;
+  } else if (type === 'vent') { // il s'élève, puis tranche l'air sans quitter sa place
+    m.h = 34 * (u < 0 ? doux(p) : 1 - doux(q)); m.pose = 1;
   } else { // à distance : on se cabre, puis on lâche
     if (u < 0) { m.rot = p < 0.5 ? -0.14 * doux(p * 2) : -0.14 + 0.24 * borne((p - 0.5) * 5); m.a = p < 0.5 ? -0.03 * p : 0.04; m.pose = p > 0.48 ? 1 : 0; } else { m.rot = 0.1 * (1 - doux(q)); m.a = 0.04 * (1 - q); m.pose = q < 0.45 ? 1 : 0; }
     if (film) m.rot *= 0.2;
@@ -95,6 +97,7 @@ export function effet(c, type, u, x1, y1, x2, y2, coul, t, k = 1, s1 = PIED, s2 
   const dx = x2 - x1;
   if (type === 'souffle') jet(c, u, x1, y1, x2, y2, coul, t, k);
   else if (type === 'feu') lave(c, u, x1, y1, x2, s1, s2, coul, t, k);
+  else if (type === 'vent') vent(c, u, x1, y1, x2, y2, coul, t, k);
   else if (type === 'fil') toile(c, u, x1, y1, x2, y2, coul, t, k);
   else if (type === 'seisme') eruption(c, u, x1, x2, s1, s2, coul, t, k);
   else if (type === 'spectre') hantise(c, u, x1, y1, x2, s2, coul, t, k);

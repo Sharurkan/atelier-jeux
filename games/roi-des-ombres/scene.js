@@ -100,6 +100,7 @@ function dessineMonstreOmbre(e, i, px, y, kk, v, court, u) {
   ctx.translate(-milieu(e.id), 0);
   dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), grave: anim.leve?.id === e.id ? anim.leve.t / TUNING.grave : 1, echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
 }
+const lames = { u: null, x: 0, y: 0, x2: 0, y2: 0, coul: '', k: 1 }; // les lames de vent passent devant tout le monde
 function dessineOmbre(i) {
   const e = ESP[S.equipe[i]];
   const { x, y, k, z } = places[i];
@@ -149,7 +150,7 @@ function dessineOmbre(i) {
     const sol = type === 'seisme';
     const bx = px - (tx - milieu(e.id)) * kk;
     const by = sol ? PIED : type === 'charge' ? py - 70 * kk : py - h - ty * kk;
-    effet(ctx, type, u, type === 'charge' || type === 'spectre' ? px : sol ? px + 30 : bx, by, vole ? TUNING.herosX : ex() - 14, vole ? SOL - 110 : ey(), AURA[look(e.id)], anim.t, 0.7 + taille(e.id) * 0.5);
+    if (type === 'vent') { lames.u = u; lames.x = bx; lames.y = by; lames.x2 = vole ? TUNING.herosX : ex() - 14; lames.y2 = vole ? SOL - 110 : ey(); lames.coul = AURA[look(e.id)]; lames.k = 0.7 + taille(e.id) * 0.4; } else effet(ctx, type, u, type === 'charge' || type === 'spectre' ? px : sol ? px + 30 : bx, by, vole ? TUNING.herosX : ex() - 14, vole ? SOL - 110 : ey(), AURA[look(e.id)], anim.t, 0.7 + taille(e.id) * 0.5);
   }
   if (dort) for (let j = 0; j < 3; j++) { const h = 40 + j * 34; ligne(ctx, j % 2 ? '#ffffff' : '#8fd8ff', 3, x - 30, SOL + y - h, x - 8, SOL + y - h - 14, x + 4, SOL + y - h + 8, x + 28, SOL + y - h - 8 + Math.sin(anim.t * 30 + j) * 6); }
   if (pris && R.piege.k === 'cocon') {
@@ -392,6 +393,7 @@ export function scene() {
     devant(ctx, type, anim.ue, TUNING.herosX + (type === 'fil' || type === 'spectre' ? elan(coup) * 98 : 0), PIED, f.feu ?? f.oeil, anim.t, R.ennemi.boss ? 1.3 : 1);
   }
   if (!anim.scene) for (const i of rangs) if (places[i].z < 0) dessineOmbre(i); // devant le héros
+  if (lames.u !== null) { effet(ctx, 'vent', lames.u, lames.x, lames.y, lames.x2, lames.y2, lames.coul, anim.t, lames.k); lames.u = null; }
   ctx.restore(); // fin du groupe
   for (const s of tranches) dessineTranche(s);
   ctx.restore(); // fin de la caméra

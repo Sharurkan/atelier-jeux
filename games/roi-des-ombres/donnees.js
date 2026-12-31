@@ -201,12 +201,12 @@ export const PIEGES = {
 ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#824a56', '#54303f', '#2c1828', '#dca03a'], oeil: '#ff4a3d' };
 ESP.creux = { id: 'creux', nom: 'Le Roi creux', corps: 'spectre', boss: 1, p: ['#e8dcc0', '#7d6a4a', '#2a2018', '#8dffb0'], oeil: '#8dffb0' };
 // Les ombres mythiques : hors de l'album et des tirages, chacune se gagne une fois (portail 200, puis tous les 100)
-ESP.seraphin = { id: 'seraphin', mythe: 200, nom: 'Le Séraphin', titre: 'Celui qui a éteint l’aube', corps: 'ange', boss: 1, rar: 3, p: ['#ece6f4', '#2a2358', '#100c28', '#f2b233'], oeil: '#ffd98a', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12, el: 'vide' };
-ESP.sylve = { ...ESP.seraphin, id: 'sylve', mythe: 300, nom: 'La Sylve', titre: 'Celle dont les racines tiennent le monde', oeil: '#7dffa0' };
-ESP.abysse = { ...ESP.seraphin, id: 'abysse', mythe: 400, nom: 'Le Roi des abysses', titre: 'Celui que toutes les mers écoutent', oeil: '#7df6ff' };
-ESP.brasier = { ...ESP.seraphin, id: 'brasier', mythe: 500, nom: 'Le Brasier', titre: 'Celui qui a allumé les volcans', oeil: '#ff8a2a' };
-ESP.faucheuse = { ...ESP.seraphin, id: 'faucheuse', mythe: 600, nom: 'La Faucheuse', titre: 'Celle qui vient à la fin', oeil: '#d07bff' };
-ESP.aurore = { ...ESP.seraphin, id: 'aurore', mythe: 700, nom: 'L’Aurore', titre: 'Celle qui rallume le jour', oeil: '#fff0a0' };
+ESP.seraphin = { id: 'seraphin', mythe: 200, nom: 'Le Séraphin', titre: 'Celui qui a éteint l’aube', corps: 'ange', boss: 1, rar: 3, p: ['#ece6f4', '#2a2358', '#100c28', '#f2b233'], oeil: '#ffd98a', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12, el: 'vide', attaque: 'vent' };
+ESP.sylve = { ...ESP.seraphin, attaque: undefined, id: 'sylve', mythe: 300, nom: 'La Sylve', titre: 'Celle dont les racines tiennent le monde', oeil: '#7dffa0' };
+ESP.abysse = { ...ESP.sylve, id: 'abysse', mythe: 400, nom: 'Le Roi des abysses', titre: 'Celui que toutes les mers écoutent', oeil: '#7df6ff' };
+ESP.brasier = { ...ESP.sylve, id: 'brasier', mythe: 500, nom: 'Le Brasier', titre: 'Celui qui a allumé les volcans', oeil: '#ff8a2a' };
+ESP.faucheuse = { ...ESP.sylve, id: 'faucheuse', mythe: 600, nom: 'La Faucheuse', titre: 'Celle qui vient à la fin', oeil: '#d07bff' };
+ESP.aurore = { ...ESP.sylve, id: 'aurore', mythe: 700, nom: 'L’Aurore', titre: 'Celle qui rallume le jour', oeil: '#fff0a0' };
 export const MYTHES = ['seraphin', 'sylve', 'abysse', 'brasier', 'faucheuse', 'aurore'];
 ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2036', '#3d0d1a', '#ff5a6e'], oeil: '#ff4a5e' };
 

@@ -458,3 +458,38 @@ export function devant(c, type, u, x, sol, coul, t, k = 1) {
   }
   c.globalAlpha = a0;
 }
+
+const lamesVent = new Map();
+/** Une lame de vent : un croissant pâle, bordé de la couleur de l'ombre, peint une fois. */
+function lameVent(coul) {
+  let m = lamesVent.get(coul); if (m) return m;
+  lamesVent.set(coul, m = document.createElement('canvas')); m.width = m.height = 256;
+  const g = m.getContext('2d'), d = g.createRadialGradient(128, 128, 60, 128, 128, 126);
+  d.addColorStop(0, '#2a7fd000'); d.addColorStop(0.3, '#2a7fd0a0'); d.addColorStop(0.56, '#6fe0ff'); d.addColorStop(0.72, '#ffffff'); d.addColorStop(0.86, '#ffffff'); d.addColorStop(0.9, coul); d.addColorStop(0.96, '#1b1246'); d.addColorStop(1, '#1b124600'); // un bord sombre : on la voit aussi sur la neige
+  g.fillStyle = d; g.fillRect(0, 0, 256, 256);
+  g.globalCompositeOperation = 'destination-out'; const q = g.createRadialGradient(94, 128, 114, 94, 128, 134); q.addColorStop(0, '#000'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+  return m;
+}
+/** Quatre lames de vent se suivent très vite jusqu'à l'ennemi, et le tranchent. La première touche à u = 0. */
+export function vent(c, u, x1, y1, x2, y2, coul, t, k = 1) {
+  const m = lameVent(coul), a0 = c.globalAlpha, ang = Math.atan2(y2 - y1, x2 - x1), px = -Math.sin(ang), py = Math.cos(ang);
+  c.save(); c.lineCap = 'round';
+  if (u > -0.7 && u < 0.3) halo(c, x1, y1, 58 * k, '#8fe6ff', Math.min(1, (u + 0.7) * 3) * 0.7, 10); // l'air se ramasse au bout de la lance
+  for (let i = 0; i < 4; i++) {
+    const q = (u + 0.42 - i * 0.13) / 0.42; if (q < 0 || q > 1.7) continue;
+    const vol = Math.min(1, q), ecart = Math.sin(vol * Math.PI) * [-34, 26, -14, 40][i], r = k * (46 + 40 * vol), penche = [-0.35, 0.3, 0.1, -0.2][i];
+    if (q <= 1) for (let j = 3; j >= 0; j--) { // la lame et son sillage
+      const w = Math.max(0, vol - j * 0.07), e = Math.sin(w * Math.PI) * [-34, 26, -14, 40][i];
+      c.save(); c.translate(x1 + (x2 - x1) * w + px * e, y1 + (y2 - y1) * w + py * e); c.rotate(ang + penche); c.scale(0.72, 1.15); c.globalAlpha = a0 * Math.min(1, q * 5) * (j ? 0.4 / j : 1); c.drawImage(m, -r, -r, 2 * r, 2 * r); c.restore();
+    }
+    if (q <= 1) for (let j = 0; j < 4; j++) { // des filets d'air
+      const l = (46 + 22 * j) * k * vol, d = (j - 1.5) * 19 * k, X = x1 + (x2 - x1) * vol + px * (ecart + d) - Math.cos(ang) * 16, Y = y1 + (y2 - y1) * vol + py * (ecart + d) - Math.sin(ang) * 16;
+      c.globalAlpha = a0 * 0.8 * vol; c.lineWidth = 2.4; c.strokeStyle = '#d6f8ff'; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X - Math.cos(ang) * l * 0.5 + px * 7 * Math.sin(t * 20 + j), Y - Math.sin(ang) * l * 0.5 + py * 7 * Math.sin(t * 20 + j), X - Math.cos(ang) * l, Y - Math.sin(ang) * l); c.stroke();
+    }
+    if (q > 0.92) { // l'entaille reste un instant sur l'ennemi
+      const f = 1 - (q - 0.92) / 0.78, L = 92 * k * (0.7 + 0.3 * (1 - f)), w = 9 * k * f;
+      c.save(); c.translate(x2 + [0, 14, -12, 8][i], y2 + [-8, 14, 4, -18][i]); c.rotate([0.7, -0.75, 0.15, -1.2][i]); c.globalAlpha = a0 * f; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -w, L, 0); c.quadraticCurveTo(0, w, -L, 0); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#2f8fe0'; c.stroke(); c.restore();
+    }
+  }
+  c.restore(); c.globalAlpha = a0;
+}
