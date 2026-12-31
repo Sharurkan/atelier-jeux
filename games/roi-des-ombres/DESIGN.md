@@ -463,8 +463,9 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 
 - Plan accepté par Bryan : 6 mythiques aux portails 200, 300, 400, 500, 600 et 700. Chacune a son combat ; la victoire la donne, sans tirage. Elle arrive au niveau de la meilleure ombre, frappe bien plus fort, a un pouvoir unique ; les 6 ensemble donnent un gros bonus. Trois expéditions de plus occupent les autres ombres (la faille, la forge perdue, le temple).
 - Exigence de Bryan : « vraiment waouh », en puissance et en visuel.
-- Style voulu par Bryan pour le Séraphin : archange torse nu, abdos, vrai visage (pas de casque ni d'armure).
-- Fait : le visuel de la première, le Séraphin (`outils/seraphin`, `mythes.js`) : images, film, aura, entrée en scène. Une mythique garde ses couleurs et ne s'efface jamais derrière le héros.
+- Les six dieux choisis par Bryan : Air (200, archange torse nu, frappe très vite), Terre (300, femme de la nature, protège l’équipe), Eau (400, un homme, sa vague touche tous les ennemis), Feu (500, deux sabres de lave, brûle), Mort (600, la Faucheuse, achève les affaiblis), Vie (700, une sainte, renforce l’équipe). Les femmes doivent être très différentes : visage, corps, peau, cheveux, pose.
+- Jamais de corps humain sculpté en code : Bryan l’a refusé. Chaque dieu est une illustration (Qwen-Image), textes et images dans `outils/mythes/`.
+- Fait : l’Air (`ESP.seraphin`). `outils/mythes/decoupe-air.mjs` détoure l’image et sépare le bras armé, `masques.mjs` peint les zones qui bougent, `pantins-mythes.js` les anime dans la carte graphique (WebGL, une seule toile partagée ; image fixe si WebGL manque). Pas de film. `mythes.js` ajoute aura, éclairs et entrée en scène. Une mythique garde ses couleurs et ne s’efface jamais derrière le héros.
 - `ESP.seraphin` est hors de `ESPECES` : ni tirage, ni album. Rien ne la donne encore dans une vraie partie.
-- Voir : `?test&portail=200&montre=mythe` (arrivée), `?test&portail=13&niv=40&mythe=seraphin` (combat).
-- À faire : valider le style, puis le combat, le pouvoir, les 5 autres, les expéditions, l'équilibrage depuis zéro. Mémoire : un film pèse environ 57 Mo une fois ouvert, à alléger avant d'en avoir 6 à l'écran.
+- Voir : `?test&portail=200&montre=mythe` (arrivée), `?test&portail=13&niv=40&mythe=seraphin` (combat), ou `node games/roi-des-ombres/outils/mythes/apercu.mjs <dossier> seraphin` (images et GIF).
+- À faire : images de la Mort et de la Vie, puis les 5 autres dieux dans le jeu, les combats, les pouvoirs, le bonus des six, les expéditions, l’équilibrage depuis zéro. Fluidité sur un vrai téléphone : pas encore vérifiée.

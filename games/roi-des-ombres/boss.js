@@ -12,6 +12,7 @@ import { TAILLES, HEROS } from './tailles.js';
 export { HEROS };
 
 const FILMS = import.meta.glob('./assets/monstres/films/*.webp', { eager: true, query: '?url', import: 'default' });
+const DIEUX = import.meta.glob('./assets/mythes/*.webp', { eager: true, query: '?url', import: 'default' });
 const URLS = import.meta.glob('./assets/monstres/*.webp', { eager: true, query: '?url', import: 'default' });
 
 // k : échelle ; pied : point posé au sol sous l'origine ; yeux ; souple : [début, fin] de la partie qui ondule ;
@@ -20,7 +21,7 @@ const FICHES = {
   neant: { id: 'neant', film: FILM_NEANT, url: urlNeant, attaque: urlNeantAttaque, k: 0.3, pied: [370, 864], yeux: [[171, 304, 8]], yeuxA: [[88, 376, 8]], oeil: '#ff4df0', souple: [600, 900], onde: 9, bond: 70, clair: 1.5, gueule: [-84, 134], net: 1 },
 };
 
-for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, id, clair: 1.3, url: URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
+for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, id, clair: 1.3, url: f.mythe ? DIEUX[`./assets/mythes/${f.mythe}.webp`] : URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
 
 const SEUILS = [0, 0.35, 0.7, 1];
 function enOmbre(img, rampe, clair = 1) {

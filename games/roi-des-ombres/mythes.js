@@ -3,6 +3,7 @@ import { halo, TAU } from './trait.js';
 import { dessineBoss, bossPrets } from './boss.js';
 import { flaque } from './theatre.js';
 import { ESP } from './donnees.js';
+import { DIEUX, dessineDieu, eclair, pointe as bout } from './pantins-mythes.js';
 
 export const DUREE_MYTHE = 7.2;
 const lisse = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
@@ -60,11 +61,18 @@ const braises = (c, t, n, l, h, alpha) => {
   c.globalAlpha = a;
 };
 
-const VRAI = {}; // les mêmes réglages, mais sans la recoloration des ombres
+/** Des éclairs autour de lui et le long de sa lance ; ils se déchaînent quand il frappe. */
+function orage(c, id, t, v, u) {
+  const D = DIEUX[id], X = (x) => (x - D.pied[0]) * D.k, Y = (y) => (y - D.pied[1]) * D.k, coup = u !== null && u > -0.35 && u < 0.45;
+  const pointe = bout(id);
+  if (Math.sin(t * 2.3) > -0.3 || coup) eclair(c, X(360), Y(545), ...pointe, t, 1, v, 0.8);
+  if (Math.sin(t * 1.7 + 1) > 0.1 || coup) eclair(c, X(930), Y(120), X(760), Y(560), t, 2, v * 0.9, 0.8);
+  if (Math.sin(t * 1.3 + 3) > 0.3 || coup) eclair(c, X(90), Y(110), X(250), Y(480), t, 3, v * 0.8, 0.7);
+  if (Math.sin(t * 2.1 + 5) > 0.2) eclair(c, X(700), Y(700), X(560), Y(1010), t, 4, v * 0.8, 0.7);
+  if (coup) { const f = 1 - Math.abs(u - 0.02) / 0.45; halo(c, ...pointe, 60, '#9fc0ff', f, 12); eclair(c, ...pointe, pointe[0] - 120, pointe[1] + 24, t, 6, f, 1.6); eclair(c, ...pointe, pointe[0] - 100, pointe[1] - 40, t, 7, f, 1.2); }
+}
 /** En combat, dans l'équipe ou comme gardien. Même repère que dessineMonstre. */
 export function dessineMythe(c, e, o) {
-  for (const k in VRAI) VRAI[k] = undefined;
-  Object.assign(VRAI, o); VRAI.ombre = false; VRAI.calme = false; // une mythique ne s'efface jamais
   const v = o.calme ? 0.45 : 1;
   c.save();
   const k = 1.5 * (o.echelle ?? 1);
@@ -72,7 +80,9 @@ export function dessineMythe(c, e, o) {
   halo(c, 0, 0, 90, e.oeil, 0.5 * v, 16);
   halo(c, 0, -150, 210, '#ffae26', (0.3 + 0.05 * Math.sin(o.t * 2)) * v);
   if (!o.leger) { rayonsOr(c, 4, -165, 190, o.t, 0.34 * v); plumes(c, o.t, 5, 260, 250, 24, 0.9 * v); }
-  dessineBoss(c, e.id, VRAI);
+  const D = { t: o.t, u: o.u, flash: o.flash, fige: !!o.leger };
+  if (!dessineDieu(c, e.id, D)) dessineBoss(c, e.id, { t: o.t, leger: true });
+  if (!o.leger) orage(c, e.id, o.t, v, o.u ?? null);
   if (!o.leger) { braises(c, o.t, 12, 220, 230, v); plumes(c, o.t, 3, 240, 220, 30, 0.9 * v, 20); }
   c.restore();
 }
@@ -85,7 +95,7 @@ export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
     let m = noirs.get(id); if (m) return m;
     m = document.createElement('canvas'); m.width = 900; m.height = 900;
     const g = m.getContext('2d'); g.translate(450, 860); g.scale(1.9, 1.9);
-    dessineBoss(g, id, { t: 0, leger: true, clin: 1 });
+    if (!dessineDieu(g, id, { t: 0, fige: true })) return m;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#06030f'; g.fillRect(0, 0, 900, 900);
     noirs.set(id, m); return m;
   };
@@ -106,11 +116,11 @@ export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
     flaque(ctx, CX, SOL + 6, 210, apres ? '#ffb52e' : '#5a3aa0', t);
     // de tout près à tout entier : la vue recule quand les ailes s'ouvrent
     const pan = lisse((t - 0.6) / 2.1), pres = apres ? 1 - lisse((n - 0.85) / 0.5) : 0, k = apres ? (1.46 + 0.012 * n) * (1 - pres) + (3.2 + 0.12 * n) * pres : 2.4 - 0.92 * pan;
-    ctx.save(); ctx.translate(CX - 8, SOL + (apres ? 104 * pres : 170 * (1 - pan))); ctx.scale(k, k);
+    ctx.save(); ctx.translate(CX - 8, SOL + (apres ? 430 * pres : 170 * (1 - pan))); ctx.scale(k, k);
     if (!apres) {
       ctx.globalAlpha = lisse((t - 0.7) / 0.9); ctx.drawImage(silhouette(r.id), -450 / 1.9, -860 / 1.9, 900 / 1.9, 900 / 1.9); ctx.globalAlpha = 1;
-      const v = lisse((t - 0.35) / 0.25); halo(ctx, -14, -142, 34, '#ffb52e', v, 14); halo(ctx, -14, -142, 13, '#ffffff', v, 4);
-    } else { halo(ctx, 0, -150, 200, '#ffae26', 0.35); dessineBoss(ctx, r.id, pres > 0.5 ? { t, leger: true } : { t, pose: 0, u: null }); /* de près : l'image fixe, plus fine */ braises(ctx, t, 26, 380, 340, 1); }
+      const v = lisse((t - 0.35) / 0.25); for (const [x, y] of DIEUX[r.id].yeux) { const D = DIEUX[r.id], X = (x - D.pied[0]) * D.k, Y = (y - D.pied[1]) * D.k; halo(ctx, X, Y, 16, '#ffb52e', v, 7); halo(ctx, X, Y, 6, '#ffffff', v, 2.4); }
+    } else { halo(ctx, 0, -150, 200, '#ffae26', 0.35); if (!dessineDieu(ctx, r.id, { t, u: n < 0.9 ? -0.35 + n * 0.75 : null })) dessineBoss(ctx, r.id, { t, leger: true }); orage(ctx, r.id, t, 1, n < 0.6 ? 0 : null); braises(ctx, t, 26, 380, 340, 1); }
     ctx.restore();
     if (!apres) for (let i = 0; i < 18; i++) { const z = (t * 1.3 + i * 0.37) % 1, a = i * 2.4, d = 420 * (1 - z); halo(ctx, ex + Math.cos(a) * d, ey + Math.sin(a) * d, 8, '#ffcf6a', z * q); }
     if (!apres) voile(lisse((t - ECLAT + 0.35) / 0.35) * 0.6, '#ffe9a8');
