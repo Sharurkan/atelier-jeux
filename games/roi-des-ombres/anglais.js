@@ -1334,6 +1334,12 @@ Souverain #|Sovereign #
 Souverain|Sovereign
 Divin #|Divine #
 Divin|Divine
+Dieu de l’air|God of Air
+Déesse de la terre|Goddess of Earth
+Dieu des eaux|God of the Waters
+Dieu du feu|God of Fire
+Déesse de la mort|Goddess of Death
+Déesse de la vie|Goddess of Life
 Absolu #|Absolute #
 Absolu|Absolute
 NIVEAU #|LEVEL #

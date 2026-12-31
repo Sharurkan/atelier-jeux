@@ -6,6 +6,7 @@ import { halo, ligne, dur, TAU } from './trait.js';
 import { icone, rarete } from './parure.js';
 import { taille, largeur, milieu, echelleVraie, HEROS } from './boss.js';
 import { TUNING } from './logique.js';
+import { decorDieu, FACES } from './decors-dieux.js';
 
 const HB = 124; // hauteur d'un monde sur la carte
 const Y0 = 92;
@@ -146,7 +147,8 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     const e = ESP[id];
     const o = S.ombres[id];
     const r = RARETES[e.rar];
-    const a = AURA[look(id)];
+    const D = FACES[id]; // un dieu a son décor, sa couleur et son titre
+    const a = D ? D.coul : AURA[look(id)];
     const monde = mondeDe(id);
     const v = vignettes.get(monde);
     const signes = S.reglages.symboles;
@@ -165,11 +167,11 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     ctx.clip();
     ctx.fillStyle = melange(monde.plans[2], '#0b0814', 0.3);
     ctx.fillRect(-CW / 2, -CH / 2, CW, CH);
-    if (v) ctx.drawImage(v, 60, 60, 420, 450, -CW / 2 - 20 - pose.x * 14, -CH / 2 - 10 - pose.y * 8, CW + 40, 471); // le fond glisse moins vite que l'ombre
-    ctx.fillStyle = '#0a071860';
-    ctx.fillRect(-CW / 2, -CH / 2, CW, CH);
+    if (D) ctx.drawImage(decorDieu(id), -CW / 2 - 20 - pose.x * 14, -CH / 2 - 10 - pose.y * 8, CW + 40, 471);
+    else if (v) ctx.drawImage(v, 60, 60, 420, 450, -CW / 2 - 20 - pose.x * 14, -CH / 2 - 10 - pose.y * 8, CW + 40, 471); // le fond glisse moins vite que l'ombre
+    if (!D) { ctx.fillStyle = '#0a071860'; ctx.fillRect(-CW / 2, -CH / 2, CW, CH); }
     const cri = vie.u >= 0 ? Math.sin(vie.u * Math.PI) : 0;
-    halo(ctx, 0, -40, 230 + 14 * Math.sin(t * 1.7) + 50 * cri, a, 0.68 + 0.1 * Math.sin(t * 1.7) + 0.2 * cri);
+    halo(ctx, 0, -40, 230 + 14 * Math.sin(t * 1.7) + 50 * cri, a, (D ? 0.16 : 0.68) + 0.1 * Math.sin(t * 1.7) + 0.2 * cri);
     for (let i = 0; i < 16; i++) { // braises d'aura qui montent, plus vite quand elle rugit
       const v = (t * (0.13 + 0.05 * (i % 4)) + i * 0.377) % 1;
       const z = (3 + (i % 3) * 1.4) * (1 - v * 0.7) * (1 + cri * 0.6);
@@ -194,7 +196,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     const b = pose.x * 260 + pose.y * 120;
     for (let i = 0; i < 2 + e.rar * 2; i++) {
       const x = ((b + i * 170 + 1200) % 760) - 380;
-      ctx.globalAlpha = (0.07 + 0.05 * e.rar) * (i % 2 ? 0.7 : 1);
+      ctx.globalAlpha = (D ? 0.07 : 0.07 + 0.05 * e.rar) * (i % 2 ? 0.7 : 1); // sur un dieu, les reflets ne voilent rien
       ctx.fillStyle = e.rar >= 2 ? ['#ffb04a', '#ff5fa8', '#7fd4ff', '#b98cff', '#8dffb0', '#ffd84d'][i % 6] : i % 2 ? '#ffffff' : r.coul;
       dur(ctx, [x, -CH / 2, x + 46 + i * 8, -CH / 2, x - 130 + i * 8, CH / 2, x - 190, CH / 2]); ctx.fill();
     }
@@ -210,14 +212,14 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     ctx.restore();
     // Textes
     txtBord(e.nom, -CW / 2 + 32, 168, 31, '#ffffff', 'left');
-    txt(`${r.nom}  ·  ${ELEMENTS[e.el].nom}`, -CW / 2 + 33, 196, 17, melange(r.coul, '#ffffff', 0.35), 'left', 800);
+    txt(D ? D.titre : `${r.nom}  ·  ${ELEMENTS[e.el].nom}`, -CW / 2 + 33, 196, 17, melange(r.coul, '#ffffff', 0.35), 'left', 800);
     if (signes) { ctx.beginPath(); ctx.arc(-CW / 2 + 48, -CH / 2 + 50, 24, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); icone(ctx, e.el, -CW / 2 + 48, -CH / 2 + 50, 28, ELEMENTS[e.el].coul); rarete(ctx, e.rar, -CW / 2 + 50, -CH / 2 + 90, 17); }
     if (e.pouvoir) {
       dur(ctx, [-CW / 2 + 13, 82, CW / 2 - 13, 82, CW / 2 - 13, 124, -CW / 2 + 13, 144]); ctx.fillStyle = '#0d0920d0'; ctx.fill();
       txt(e.pouvoir[0], -CW / 2 + 32, 98, 19, '#ffd24a', 'left', 900);
       txt(e.pouvoir[1], -CW / 2 + 32, 119, 14, '#ffffff', 'left', 700, CW - 64);
     }
-    txt(nomForme(id), CW / 2 - 28, 196, 17, melange(a, '#ffffff', 0.35), 'right', 800);
+    txt(D ? `${r.nom}  ·  ${ELEMENTS[e.el].nom}` : nomForme(id), CW / 2 - 28, 196, 17, melange(a, '#ffffff', 0.35), 'right', 800);
     ctx.beginPath(); ctx.arc(CW / 2 - 52, -CH / 2 + 54, 31, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = r.coul; ctx.stroke();
     txt(String(o.niv), CW / 2 - 52, -CH / 2 + 56, 27, '#ffffff', 'center', 900, 50);
     [['Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, val], i) => {
@@ -244,8 +246,10 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
       g.save();
       forme(6); g.clip();
       g.fillStyle = eu ? melange(m.plans[2], '#0b0814', 0.3) : '#0d0a1c'; g.fillRect(0, 0, MW, MH);
-      if (v && eu) g.drawImage(v, 120, 60, 300, 420, 0, 0, MW, 218);
-      if (eu) halo(g, MW / 2, 110, 90, AURA[look(e.id)], 0.7);
+      const D = eu && decorDieu(e.id);
+      if (D) g.drawImage(D, 60, 0, 520, 706, 0, 0, MW, 212);
+      else if (v && eu) g.drawImage(v, 120, 60, 300, 420, 0, 0, MW, 218);
+      if (eu) halo(g, MW / 2, 110, 90, D ? FACES[e.id].coul : AURA[look(e.id)], D ? 0.25 : 0.7);
       if (eu) { g.save(); g.translate(MW / 2, 176); pose1(g, e.id, 138, 132, { forme: look(e.id) }); g.restore(); } else g.drawImage(gardien(e.id, false, melange(r, '#0d0a1c', 0.68)), 0, 66, MW, 111);
       dur(g, [0, 182, MW, 174, MW, MH, 0, MH]); g.fillStyle = '#0d0920f0'; g.fill();
       if (eu && e.rar) { g.globalAlpha = 0.16; g.fillStyle = '#ffffff'; dur(g, [70, 0, 104, 0, 40, MH, 0, MH]); g.fill(); g.globalAlpha = 1; }
@@ -268,7 +272,8 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
       ctx.drawImage(mini(e, !!o), x, y, MW, MH);
       if (o) {
         txt(e.nom, x + MW / 2, y + 197, 17, '#ffffff', 'center', 900, MW - 20);
-        txt(nomForme(e.id), x + MW / 2, y + 218, 14, melange(AURA[look(e.id)], '#ffffff', 0.35), 'center', 800);
+        const D = FACES[e.id];
+        txt(D ? D.titre : nomForme(e.id), x + MW / 2, y + 218, 14, melange(D ? D.coul : AURA[look(e.id)], '#ffffff', 0.35), 'center', 800, MW - 16);
         ctx.beginPath(); ctx.arc(x + MW - 24, y + 25, 15, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = r.coul; ctx.stroke();
         txt(String(o.niv), x + MW - 24, y + 26, 16, '#ffffff', 'center', 900, 26);
         if (S.reglages.symboles) { ctx.beginPath(); ctx.arc(x + 24, y + 26, 14, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); icone(ctx, e.el, x + 24, y + 26, 17, ELEMENTS[e.el].coul); }

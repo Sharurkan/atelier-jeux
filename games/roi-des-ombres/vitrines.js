@@ -2,6 +2,7 @@
 import { ARMES, ESP, ELEMENTS, MONDES, mondeDe, RARETES, RANGS, COUL_RANG, TENUES } from './donnees.js';
 import { melange } from './decor.js';
 import { halo, ligne, dur, TAU } from './trait.js';
+import { decorDieu } from './decors-dieux.js';
 
 export const DUREE_RANG = 1.5;
 const alea = (n) => { const x = Math.sin(n * 91.7) * 43758.5453; return x - Math.floor(x); };
@@ -136,8 +137,10 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
       ctx.save();
       dur(ctx, [x + 14, 76, x + 244, 76, x + 244, 300, x + 230, 314, x, 314, x, 90]); ctx.fillStyle = '#140d2c'; ctx.fill();
       ctx.save(); ctx.clip();
-      if (f) ctx.drawImage(f, 60, 60, 420, 420, x - 8, 66, 260, 260);
-      halo(ctx, x + 122, 210, 130, AURA[look(id)], 0.6);
+      const D = decorDieu(id);
+      if (D) ctx.drawImage(D, 0, 0, 660, 660, x - 8, 66, 260, 260);
+      else if (f) ctx.drawImage(f, 60, 60, 420, 420, x - 8, 66, 260, 260);
+      if (!D) halo(ctx, x + 122, 210, 130, AURA[look(id)], 0.6);
       ctx.translate(x + 122, 298);
       if (i) ctx.scale(-1, 1); // elles se font face
       cartes.debout(ctx, id, 214, 196, { t, forme: look(id) });
