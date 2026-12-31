@@ -59,4 +59,4 @@ mythes/air, terre, eau, feu, mort, vie (image, bras et zones)
 mythes/{air,terre,eau,feu,mort,vie}-film.webp : animations générées par IA le 31/12/2026 avec Wan 2.2 (modèle sous licence Apache 2.0) dans ComfyUI, à partir des images des dieux.
 mythes/eau-peau.webp : la peau du dragon, déroulée depuis mythes/eau (outils/mythes/peau.mjs).
   Fond retiré et images choisies en code (outils/mythes/planche-film.mjs).
-tenues/{0..7}-film-*.webp : animations du héros générées par IA le 31/12/2026 avec Wan 2.2 (modèle sous licence Apache 2.0) dans ComfyUI, à partir des images des tenues. Fond et bâton retirés en code (outils/heros/film).
+tenues/{0..7}{,d,g}-film-*.webp : animations du héros générées par IA le 31/12/2026 avec Wan 2.2 (modèle sous licence Apache 2.0) dans ComfyUI, à partir des images des tenues. Fond et bâton retirés en code (outils/heros/film).

@@ -54,7 +54,7 @@ export function planYeux() {
   ctx.translate(W / 2 - 20 + k * 36, y + 14); // les yeux toujours au milieu du bandeau
   ctx.scale(4.7, 4.7);
   ctx.translate(-ox, -oy);
-  dessineRoi(ctx, { tenue: S.tenue, t: 1.1, k: -1, fin: true, lueur: 0.3 });
+  dessineRoi(ctx, { tenue: S.tenue, t: 1.1, k: -1, fin: true, net: true, lueur: 0.3 });
   ctx.restore();
   ligne(ctx, '#ffffff', 5, 0, y - h + 26, W, y - h - 26);
   ligne(ctx, '#ffffff', 5, 0, y + h + 26, W, y + h - 26);

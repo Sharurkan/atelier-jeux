@@ -260,7 +260,7 @@ function reserve(n, tronc, membre, loin, cerne) {
   return r;
 }
 /** Son film est là : les gestes calculés en attendant ne servent plus. */
-export const oublie = (n) => { const i = reserves.findIndex((r) => r.n === n && r.cerne); if (i >= 0) reserves.splice(i, 1); };
+export const oublie = (n, heros) => { const i = reserves.findIndex((r) => r.n === n && !!r.cerne === heros); if (i >= 0) reserves.splice(i, 1); };
 const image = (r, cle, p) => { let c = r.images.get(cle); if (!c) r.images.set(cle, c = calcule(r.n, r.sources, p, r.cerne)); return c; };
 
 /** Débutant en combat : la garde à deux mains remplace l'illustration au repos. */

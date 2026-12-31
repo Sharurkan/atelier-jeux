@@ -245,7 +245,7 @@ function armee(c, a, o, angle, frappe) {
   auraArme(c, a, angle, true, vie);
 }
 
-/** o : { tenue (0..7), charge (jauge de Technique, 0..1), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage), argent (cheveux du rival), assis (sur son trône, épée plantée devant lui), jambes (image des jambes pliées) } */
+/** o : { tenue (0..7), charge (jauge de Technique, 0..1), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage), argent (cheveux du rival), assis (sur son trône, épée plantée devant lui), jambes (image des jambes pliées), net (gros plan : l'illustration, plus nette que le film) } */
 export function dessineRoi(c, o) {
   const { t, k, course = 0, aura = null } = o;
   const { feu, f, lame, souple: SOUPLE, main: MAIN, poing, main2, poing2, lueurs, yeux, ...im } = ROIS[o.tenue ?? 7];
@@ -258,18 +258,19 @@ export function dessineRoi(c, o) {
   const paire = porte ? porte.prise === 'dagues' : !!im.dague;
   // En mouvement, le corps articulé remplace l'illustration : buste, jambes, épaule et coude jouent (articule.js)
   let geste = null;
-  const film = o.scene && !o.assis && !o.fin && !o.argent && !o.appel && porte && porte.prise !== 'dagues' ? filme(n, CERNES[n], k, o.combo ?? 0, course, t) : null; // une vraie animation, quand la tenue en a une
-  if (film) oublie(n);
+  const genre = { fin: !!o.fin, paire, rival: !!o.argent, appel: !!o.appel };
+  const film = (o.scene || o.argent || o.fin) && !o.assis && !o.net && porte ? filme(n, CERNES[n], k, o.combo ?? 0, course, t, genre) : null; // une vraie animation : combat, « Lève-toi », rival, grands écrans
+  if (film && !o.fin) oublie(n, !o.argent);
   if (!film && !o.assis && !o.fin && (k >= 0 || course > 0 || o.scene || o.appel)) {
     const traite = (img) => (o.scene ? accorde(img, true) : o.argent ? argente(img) : img), q = [n, traite(im.tronc), traite(im.membre), traite(im.loin), o.scene ? CERNES[n] : null];
     if (o.appel) geste = appel(...q);
     else if (k >= 0) geste = coupArticule(...q, o.combo ?? 0, k);
     else if (course > 0) geste = courseArticulee(...q, t);
     else if (n < 2 && o.scene && priseDe(n) !== 'dagues') geste = garde(...q);
-    if (k < 0 && !course && !o.argent && !aUnFilm(n)) prepare(...q);
+    if (k < 0 && !course && !o.argent && !aUnFilm(n, genre)) prepare(...q);
   }
   const p = film ? film.pose : geste?.p, prise = film ? { ...film.main(porte.long), repos: Math.atan2(pointe(n)[1] - MAIN[1], pointe(n)[0] - MAIN[0]) } : p ? mainDe(p, n) : null;
-  const plante = !p && !o.assis && porte && porte.long > 340 ? o.plante ?? 0 : 0; // une dague ne touche pas le sol : seules ses flammes grandissent
+  const plante = (!p || (film && o.fin)) && !o.assis && porte && porte.long > 340 ? o.plante ?? 0 : 0; // une dague ne touche pas le sol : seules ses flammes grandissent
   const epee = porte ? null : o.scene ? accorde(im.epee, true, 0.5) : im.epee;
   const frappe = k >= 0 ? Math.sin(Math.min(1, k * 1.4) * Math.PI) : 0;
   if (aura) {
@@ -303,22 +304,22 @@ export function dessineRoi(c, o) {
   c.drawImage(corps, SOUPLE, 0, corps.width - SOUPLE, corps.height, SOUPLE, 0, corps.width - SOUPLE, corps.height);
   }
 
-  const deux = !film && p && poing2 && (p.dm > 0.6 || paire), gauche = deux ? mainGauche(p, n) : null;
+  const deux = !film && p && poing2 && (p.dm > 0.6 || paire), gauche = film ? film.gauche && { ...film.gauche, repos: Math.atan2(206, -116) } : deux ? mainGauche(p, n) : null;
   const main = (img, m, [x, y], contour) => { // une main par-dessus ce qu'elle tient
     c.save(); if (m) { c.translate(m.x, m.y); c.rotate(m.avant); c.translate(-x, -y); }
     c.beginPath(); for (const [a, b] of contour) c.lineTo(a, b); c.clip();
     c.drawImage(img, 0, 0); c.restore();
   };
-  if (paire && !o.assis) { // la dague de la main gauche ; assis, elle est rangée
+  if (paire && !o.assis && (!film || gauche)) { // la dague de la main gauche ; assis, elle est rangée
     if (k >= 0) trainee(c, k, (q) => mainGauche(poseCoup(o.combo ?? 0, q, n), n), porte ? porte.lueur ?? '#dfe8ff' : feu, (o.combo ?? 0) % 3 === 2 ? 0.28 : 0.39, o.arme, t);
     c.save(); c.translate(main2[0], main2[1]);
-    if (gauche) { c.translate(gauche.x - main2[0], gauche.y - main2[1]); c.rotate(gauche.axe - gauche.repos); }
+    if (gauche) { c.translate(gauche.x - main2[0], gauche.y - main2[1]); c.rotate(gauche.axe); if (film) c.scale(gauche.long, 1); c.rotate(-gauche.repos); }
     c.translate(-main2[0], -main2[1]); if (porte) { c.translate(main2[0], main2[1]); c.rotate(gauche ? gauche.repos : Math.atan2(206, -116)); armee(c, porte, o, gauche ? gauche.axe : Math.atan2(206, -116), frappe); } else c.drawImage(o.scene ? accorde(im.dague, true, 0.5) : im.dague, 0, 0); c.restore();
-    main(nu, gauche, main2, poing2);
+    if (film) corpsFilme(c, film, gauche); else main(nu, gauche, main2, poing2);
   }
   if (k >= 0) trainee(c, k, (q) => mainDe(poseCoup(o.combo ?? 0, q, n), n), o.arme?.type ? o.arme.coul : porte ? porte.lueur ?? '#dfe8ff' : f ? feu : '#dfe8ff', 0.28, o.arme, t);
   // épée, puis la main par-dessus
-  if (plante > 0.02) fissures(c, MAIN[0], PY - 6, plante, aura ?? porte.lueur ?? '#dfe8ff', t);
+  if (plante > 0.02) fissures(c, prise ? prise.x : MAIN[0], PY - 6, plante, aura ?? porte.lueur ?? '#dfe8ff', t);
   c.save();
   if (plante > 0.5) { c.beginPath(); c.rect(-900, -900, 2700, 900 + PY - 4); c.clip(); } // la pointe s'enfonce
   c.translate(prise ? prise.x : MAIN[0], prise ? prise.y : MAIN[1]);
@@ -327,7 +328,7 @@ export function dessineRoi(c, o) {
   if (porte) {
     const [px, py] = pointe(n);
     const a = Math.atan2(py - MAIN[1], px - MAIN[0]);
-    const droit = (Math.PI / 2 - a) * plante;
+    const droit = (Math.PI / 2 - (prise ? prise.axe : a)) * plante;
     c.rotate(a + droit);
     armee(c, porte, o, a + droit + (prise ? prise.axe - prise.repos : o.assis ? -0.62 : 0), frappe);
     if (porte.lueur) halo(c, porte.long * (porte.ecart > 60 ? 0.85 : 0.55), 0, porte.long * 0.3, porte.lueur, 0.3 + 0.12 * Math.sin(t * 3.1) + frappe * 0.3);
@@ -343,7 +344,7 @@ export function dessineRoi(c, o) {
     c.restore();
   } else {
     if (deux && !paire) main(o.scene ? accorde(im.loin, true) : im.loin, gauche, main2, poing2);
-    if (film) corpsFilme(c, film, true); else main(nu, prise, MAIN, poing);
+    if (film) corpsFilme(c, film, prise); else main(nu, prise, MAIN, poing);
   }
 
   // regard
