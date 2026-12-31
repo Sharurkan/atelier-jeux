@@ -4,12 +4,12 @@ import sharp from 'sharp'; import { writeFileSync, readFileSync, readdirSync, rm
 const JEU = fileURLToPath(new URL('../../../', import.meta.url)), LARGE = 2048, VIDEOS = '.snaps/heros-films/c/', POSES = '.snaps/heros-films/poses/';
 const [, , n, apercu] = process.argv, W = 640, N = W * W, E = CADRE.cote / W, r1 = (v) => Math.round(v * 10) / 10, FONCE = n > 3 && n < 8, VESTE = n === '1', VIOLET = n === '4' || n === '6'; // tissus noirs ; veste verte, comme le fond
 // Graine de chaque vidéo : 5, 6 pour la course, sauf celles qu'il a fallu retourner.
-const GRAINES = { 5: { 'haut-1': 31, 'haut-1b': 31, repos: 31 }, 6: { course: 9, boucle: 9 }, 7: { course: 9, boucle: 9 } }, graine = (q) => GRAINES[n]?.[q] ?? (q === 'course' || q === 'boucle' ? 6 : 5);
-const EVITE = { 0: { 'taille-2': [14, 15], 'haut-3': [4] }, 6: { 'taille-2': [11, 12, 13] } }; // images abîmées par le flou
+const GRAINES = { 5: { 'haut-1': 31, 'haut-1b': 31, repos: 31 }, 4: { course: 9, boucle: 9 }, 6: { course: 9, boucle: 9 }, 7: { course: 9, boucle: 9 } }, graine = (q) => GRAINES[n]?.[q] ?? (q === 'course' || q === 'boucle' ? 6 : 5);
+const EVITE = { 2: { 'haut-1': [9, 10, 11, 12, 13, 14, 15] }, 0: { 'taille-2': [14, 15], 'haut-3': [4] }, }, FACE = [11, 12, 13, 14]; // images abîmées par le flou ; et la taille quand l'arme pointe vers nous
 // Un coup : [vidéo, nombre d'images, de l'instant, à l'instant]. L'impact des règles tombe à 0,38. Les images sont prises là où l'arme bouge.
 const COUPS = [
   [['haut-1', 3, 0.03, 0.11], ['haut-1b', 3, 0.15, 0.25], ['haut-2', 5, 0.28, 0.37], ['haut-3', 5, 0.5, 0.92]],
-  [['taille-1', 5, 0.03, 0.25], ['taille-2', 4, 0.31, 0.385], ['taille-3', 5, 0.5, 0.92]],
+  [['taille-1', 5, 0.03, 0.25], ['taille-2', 3, 0.31, 0.38], ['taille-3', 5, 0.5, 0.92]],
   [['estoc-1', 4, 0.03, 0.24], ['estoc-2', 4, 0.31, 0.385], ['estoc-3', 5, 0.5, 0.92]]];
 const mains = JSON.parse(readFileSync(`${POSES}${n}-mains.json`)), lues = {};
 
@@ -25,7 +25,7 @@ async function video(q) {
 /** Les nb images qui partagent le mouvement en parts égales. */
 async function choix(q, nb) {
   const { main: M, images } = await video(q), C = [0]; for (let i = 1; i < images.length; i++) C.push(C[i - 1] + 0.4 + Math.hypot(M[i].x - M[i - 1].x, M[i].y - M[i - 1].y) / 8 + Math.abs(Math.atan2(Math.sin(M[i].a - M[i - 1].a), Math.cos(M[i].a - M[i - 1].a))) * 8);
-  const T = C[C.length - 1], L = []; for (let k = 1; k <= nb; k++) { let m = -1; for (let i = 0; i < C.length; i++) if (i > (L[L.length - 1] ?? 0) && !EVITE[n]?.[q]?.includes(i) && (m < 0 || Math.abs(C[i] - T * k / nb) + (M[i].devine ? 3 : 0) < Math.abs(C[m] - T * k / nb) + (M[m].devine ? 3 : 0))) m = i; if (m >= 0) L.push(m); } return L;
+  const T = C[C.length - 1], L = []; for (let k = 1; k <= nb; k++) { let m = -1; for (let i = 0; i < C.length; i++) if (i > (L[L.length - 1] ?? 0) && !EVITE[n]?.[q]?.includes(i) && !(q === 'taille-2' && FACE.includes(i)) && (m < 0 || Math.abs(C[i] - T * k / nb) + (M[i].devine ? 3 : 0) < Math.abs(C[m] - T * k / nb) + (M[m].devine ? 3 : 0))) m = i; if (m >= 0) L.push(m); } return L;
 }
 let ref0 = null; // le visage au repos
 async function image(film, i) {
@@ -45,8 +45,9 @@ async function image(film, i) {
   }
   // Là où le bâton passait devant le corps, on prolonge le tissu des deux côtés ; ailleurs, du vide.
   const vx = -uy, vy = ux, copie = Buffer.from(o);
-  for (let j = 0; j < N; j++) if (trou[j]) { const x = j % W, y = j / W | 0, B = []; for (const s of [-1, 1]) for (let k = 1; k < 16; k++) { const X = Math.round(x + vx * k * s), Y = Math.round(y + vy * k * s); if (X < 0 || Y < 0 || X >= W || Y >= W) break; const l = Y * W + X; if (!trou[l]) { const X2 = Math.min(W - 1, Math.max(0, Math.round(X + vx * s * 2))), Y2 = Math.min(W - 1, Math.max(0, Math.round(Y + vy * s * 2))), l2 = Y2 * W + X2; if (copie[l2 * 4 + 3] > 200) B.push([l2, k]); break; } }
-    if (B.length === 2) { const f = B[1][1] / (B[0][1] + B[1][1]); for (let c = 0; c < 3; c++) o[j * 4 + c] = copie[B[0][0] * 4 + c] * f + copie[B[1][0] * 4 + c] * (1 - f); o[j * 4 + 3] = 255; } }
+  for (let j = 0; j < N; j++) if (trou[j]) { const x = j % W, y = j / W | 0, B = []; for (const s of [-1, 1]) for (let k = 1; k < 28; k++) { const X = Math.round(x + vx * k * s), Y = Math.round(y + vy * k * s); if (X < 0 || Y < 0 || X >= W || Y >= W) break; const l = Y * W + X; if (!trou[l]) { const X2 = Math.min(W - 1, Math.max(0, Math.round(X + vx * s * 2))), Y2 = Math.min(W - 1, Math.max(0, Math.round(Y + vy * s * 2))), l2 = Y2 * W + X2; if (copie[l2 * 4 + 3] > 200) B.push([l2, k]); break; } }
+    if (B.length === 1 && B[0][1] <= 10 && copie[B[0][0] * 4] + copie[B[0][0] * 4 + 1] + copie[B[0][0] * 4 + 2] < 330) B.push(B[0]); // au bord du corps : la moitié du bâton redevient tissu
+    if (B.length === 2) { const f = B[1][1] / (B[0][1] + B[1][1]); for (let c = 0; c < 3; c++) o[j * 4 + c] = copie[B[0][0] * 4 + c] * f + copie[B[1][0] * 4 + c] * (1 - f); o[j * 4 + 3] = 255; if (FONCE) { const m = (o[j * 4] + o[j * 4 + 1] + o[j * 4 + 2]) / 3; if (m > 38) for (let c = 0; c < 3; c++) o[j * 4 + c] *= 38 / m; } } }
   // Les fantômes du bâton : des traits pâles et fins, seuls dans le vide
   const plein = Buffer.from(o), clair = (j) => (plein[j * 4] + plein[j * 4 + 1] + plein[j * 4 + 2]) / 3, peau = (j) => plein[j * 4] > plein[j * 4 + 1] + 18 && plein[j * 4 + 1] > plein[j * 4 + 2];
   for (let y = 7; y < W - 7; y++) for (let x = 7; x < W - 7; x++) { const j = y * W + x; if (!plein[j * 4 + 3] || clair(j) < 85 || (peau(j) && ((x - q.x) * ux + (y - q.y) * uy < 45 || Math.abs((x - q.x) * uy - (y - q.y) * ux) > 14)) || Math.hypot(x - q.x, y - q.y) > 190) continue; let s = 0; for (let b = -7; b <= 7; b += 2) for (let a = -7; a <= 7; a += 2) { const l = j + b * W + a; if (plein[l * 4 + 3] > 120 && (!FONCE || clair(l) < 85)) s++; } if (s < 12) o[j * 4 + 3] = 0; }
@@ -56,6 +57,8 @@ async function image(film, i) {
   for (let j = 0; j < N; j++) { const k = j * 4, r = o[k], g = o[k + 1], b = o[k + 2]; if (!o[k + 3] || (VIOLET && b > r) || Math.min(r, b) - g < 5) continue; const x = j % W - q.x, y = (j / W | 0) - q.y; if (Math.hypot(x, y) > 60 && Math.abs(x * uy - y * ux) > 40) continue; o[k] = Math.min(r, g * 1.12 + 2); o[k + 2] = Math.min(b, g * 1.04 + 2); }
   // Le liseré clair que le fond laisse au bord des tissus noirs
   if (FONCE) for (let tour = 0; tour < 3; tour++) { const p3 = Buffer.from(o); for (let j = W; j < N - W; j++) { const k = j * 4; if (!p3[k + 3] || clair(j) < 95 || Math.max(p3[k], p3[k + 1], p3[k + 2]) - Math.min(p3[k], p3[k + 1], p3[k + 2]) > 50) continue; if (Math.min(p3[k - 1], p3[k + 7], p3[k - W * 4 + 3], p3[k + W * 4 + 3]) < 40) o[k + 3] = 0; } }
+  // Les halos clairs et verdâtres accrochés au corps
+  for (let tour = 0; tour < 45; tour++) { const p4 = Buffer.from(o); let n4 = 0; for (let j = W; j < N - W; j++) { const k = j * 4, g = d[j * 3 + 1]; const vert = g - Math.max(d[j * 3], d[j * 3 + 2]) >= 5 && d[j * 3] + g + d[j * 3 + 2] >= 375, pale = film === 'boucle' && n === '3' && clair(j) > 115 && Math.max(d[j * 3], d[j * 3 + 1], d[j * 3 + 2]) - Math.min(d[j * 3], d[j * 3 + 1], d[j * 3 + 2]) < 60 && Math.hypot(j % W - q.x, (j / W | 0) - q.y) < 170 && (j / W | 0) > 340 && (j / W | 0) < 480; if (!p4[k + 3] || !(vert || pale)) continue; if (Math.min(p4[k - 1], p4[k + 7], p4[k - W * 4 + 3], p4[k + W * 4 + 3]) < 40) { o[k + 3] = 0; n4++; } } if (!n4) break; }
   // En courant, la jambe floue prend la couleur du fond : on lui rend son noir
   if (n === '5' && film === 'boucle') for (let j = N * 0.62 | 0; j < N; j++) if (o[j * 4 + 3] && clair(j) > 70 && !peau(j)) { const g = clair(j), v = 26 + (g - 70) * 0.25; for (let c = 0; c < 3; c++) o[j * 4 + c] = v; }
   // Les miettes : tout ce qui n'est pas relié au corps

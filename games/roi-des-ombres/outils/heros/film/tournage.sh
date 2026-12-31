@@ -7,6 +7,8 @@ Q="The ${QUI[$n]}"
 CAPE="his clothes flap behind him, "; [ $n -ge 5 ] && CAPE="his single wide solid black cloth cape billows behind him to the right as one large piece of fabric, no strips, no ribbons, "
 [ $n = 7 ] && CAPE="his face stays the same, his crown stays on his head, his very long black hair and his huge wide black cloth cape stream far behind him to the right the whole time, large and clearly visible, "
 [ $n = 6 ] && CAPE="his face stays the same, his huge wide black cloth cape with purple lining is attached to his shoulders and streams far behind him to the right the whole time, large and clearly visible, "
+[ $n = 3 ] && CAPE="his face stays the same, he keeps his long dark blue coat with its thick white fur collar, the long coat tails stream far behind him to the right the whole time, large and dark, "
+[ $n = 4 ] && CAPE="his face stays the same, he keeps his long black coat with purple lining, the long coat tails stream far behind him to the right the whole time, large and dark, "
 FIN="He holds one long straight rigid bright pink stick like a sword, always in the same hand, the hand on the side nearest to the viewer. His other hand stays empty. Only one stick. Static locked camera, full body always inside the frame, plain flat empty light green background, no shadow, no effects, no sparks, no camera movement, no zoom."
 C="2D anime game character attack animation, dynamic full body motion, clothes and hair whipping with the movement."
 fin=""; nb=17; de=repos
