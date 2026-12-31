@@ -7,7 +7,7 @@ import { dessineMonstre } from './monstres.js';
 import { dessineRoi, auraTenue } from './roi.js';
 import { COUL_RANG, ESP } from './donnees.js';
 import { echelleVraie, visage, hauteur } from './boss.js';
-import { PAL, ctx } from './etat.js';
+import { PAL, ctx, GARDIEN_DIVIN } from './etat.js';
 import { vignetteArme } from './objets.js';
 import { medaille } from './formes.js';
 
@@ -127,4 +127,4 @@ export const vueTenue = (i, ok) => vue(`t${i}${ok}`, 125, 104, (g) => {
 const echelleDessin = (e) => e.special === 'rival' ? 1.15 : e.special && e.special !== 'tour' ? 1.35 : (e.boss ? (ESP[e.id].corps === 'dragon' ? 1.0 : 1.12) : e.elite ? 1.5 : 1.05) * ({ dragon: 0.86, araignee: 0.82 }[ESP[e.id].corps] ?? 1);
 
 // Échelle passée à dessineMonstre, qui grandit déjà les boss de moitié.
-export const echelle = (e) => { const k = echelleVraie(e.id); return k ? (k * (e.elite ? 1.2 : 1)) / (ESP[e.id].boss ? 1.5 : 1) : echelleDessin(e); };
+export const echelle = (e) => { const k = echelleVraie(e.id); return k ? (k * (e.elite ? 1.2 : 1) * (e.mythe ? GARDIEN_DIVIN : 1)) / (ESP[e.id].boss ? 1.5 : 1) : echelleDessin(e); };

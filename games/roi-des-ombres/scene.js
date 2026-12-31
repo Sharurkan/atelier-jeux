@@ -8,6 +8,7 @@ import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './
 import { SOL, HAUT, precharge, suitEveils, decor, dessineDecor, dessineAvant, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { ESP, COUL_RANG } from './donnees.js';
+import { depart } from './pantins-mythes.js';
 import { flaque, TRAINEES, dessineMarques, entree, entreeFond, entreeDevant, dessineMort } from './theatre.js';
 import { halo, ligne, rond, TAU, dur, flammes } from './trait.js';
 import { eclaire } from './lumiere.js';
@@ -62,24 +63,45 @@ export const nomForme = (id) => `${titre(S.ombres[id]?.niv ?? 1)}${S.ombres[id]?
 export const tour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
 export const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1, z: 0 }));
 const rangs = []; // indices des ombres, du fond vers l'avant
+/** Les dieux : seul, il tient tout entier dans l'image ; à plusieurs, plus petits et sur deux étages, derrière les autres ombres. Ceux qui volent restent en haut, les autres au sol ; chacun grandit quand c'est son tour. */
+const VOLE = new Set(['seraphin', 'faucheuse', 'aurore']);
+const DE_GAUCHE = ['sylve', 'faucheuse', 'abysse', 'seraphin', 'brasier', 'aurore'];
+const EN_HAUT = [[90], [-30, 170], [-70, 95, 255]], AU_SOL = [[30], [-70, 110], [-88, 40, 165]];
+const grandeur = (g) => (g > 3 ? 0.53 : g > 2 ? 0.6 : g > 1 ? 0.68 : 0.74);
+const placeDieux = (g) => {
+  let haut = 0; let sol = 0; let h = 0; let b = 0; const s = grandeur(g); const monte = g < 2 ? 0 : Math.max(0, 455 - 2 * HEROS * s);
+  for (const id of S.equipe) if (ESP[id].mythe) { if (VOLE.has(id)) haut++; else sol++; }
+  for (const id of DE_GAUCHE) {
+    const i = S.equipe.indexOf(id); if (i < 0) continue;
+    const vol = VOLE.has(id); const q = places[i]; const n = vol ? h++ : b++;
+    q.x = vol ? EN_HAUT[haut - 1][n] : AU_SOL[sol - 1][n]; q.z = (g < S.equipe.length ? 1.2 : 0) + (vol ? 0.85 : id === 'sylve' ? 0.5 : id === 'abysse' ? 0.6 : 0.55); q.vol = vol ? monte + (n % 2 ? 26 : 0) : 0; q.y = solY(vol ? 0.2 : 0.35) - SOL - q.vol - (g < S.equipe.length && !vol ? 46 : 0); // devant lui, les autres ombres
+    if (haut === 1 && sol === 1) q.x += vol ? 85 : -85; // un en haut, un au sol : côte à côte
+    q.k = (echelleVraie(id) ?? 1) * s; q.plus = Math.min(0.32, 0.77 / s - 1);
+  }
+};
 function placer() {
   const n = S.equipe.length;
   if (!n) { rangs.length = 0; return; }
+  let dieux = 0; for (const id of S.equipe) if (ESP[id].mythe) dieux++;
+  const deCote = (id) => ESP[id].mythe;
   let geants = 0;
   let moyens = 0;
-  for (const id of S.equipe) { const c = classe(id); if (c === 0) geants++; else if (c === 1) moyens++; }
-  const formation = PLACES[`${geants}${moyens}${n - geants - moyens}`];
+  for (const id of S.equipe) { if (deCote(id)) continue; const c = classe(id); if (c === 0) geants++; else if (c === 1) moyens++; }
+  const formation = PLACES[`${geants}${moyens}${n - dieux - geants - moyens}`];
   for (let i = 0; i < n; i++) {
     const id = S.equipe[i];
+    places[i].vol = 0;
+    if (deCote(id)) continue;
     const c = classe(id);
     let rang = c === 0 ? 0 : c === 1 ? geants : geants + moyens; // dans sa classe, le plus grand d'abord
-    for (let j = 0; j < n; j++) { const o = S.equipe[j]; if (j !== i && classe(o) === c && (taille(o) > taille(id) || (taille(o) === taille(id) && j < i))) rang++; }
+    for (let j = 0; j < n; j++) { const o = S.equipe[j]; if (j !== i && !deCote(o) && classe(o) === c && (taille(o) > taille(id) || (taille(o) === taille(id) && j < i))) rang++; }
     const q = formation[rang];
     places[i].x = q[0];
     places[i].z = q[1];
     places[i].y = solY(q[1]) - SOL;
     places[i].k = (echelleVraie(id) ?? 1) * (c ? 1 : RETRAIT[geants - 1]) * (1 + M.forme(id) * 0.04) * solK(q[1]);
   }
+  if (dieux) placeDieux(dieux);
   rangs.length = 0;
   for (let i = 0; i < S.equipe.length; i++) { let j = rangs.length; while (j > 0 && places[rangs[j - 1]].z < places[i].z) { rangs[j] = rangs[j - 1]; j--; } rangs[j] = i; }
 }
@@ -100,7 +122,7 @@ function dessineMonstreOmbre(e, i, px, y, kk, v, court, u) {
   ctx.translate(-milieu(e.id), 0);
   dessineMonstre(ctx, e, { t: anim.t + i * 1.7, a: 0, pose: v.pose, u, court, ombre: true, forme: look(e.id), grave: anim.leve?.id === e.id ? anim.leve.t / TUNING.grave : 1, echelle: 1 / (e.boss ? 1.5 : 1), calme: u === null });
 }
-const lames = { u: null, x: 0, y: 0, x2: 0, y2: 0, coul: '', k: 1 }; // les lames de vent passent devant tout le monde
+const lames = Array.from({ length: 6 }, () => ({ type: null, u: 0, x: 0, y: 0, x2: 0, y2: 0, coul: '', k: 1 })); // les attaques des dieux passent devant tout le monde
 function dessineOmbre(i) {
   const e = ESP[S.equipe[i]];
   const { x, y, k, z } = places[i];
@@ -111,12 +133,13 @@ function dessineOmbre(i) {
   const dort = R.foudre.i === i && R.phase === 'combat';
   const vole = pris && R.piege.k === 'vol';
   const contact = vole ? TUNING.herosX - 70 : ex() - 52 - Math.min(150, largeur(e.id) * k * 0.34);
-  const px = x + v.a * (contact - x);
+  const acte = e.mythe && anim.relais && u !== null ? doux(clamp((u + 1) / 0.4, 0, 1)) * (1 - doux(clamp((u - 0.55) / 0.45, 0, 1))) : 0; // c'est son tour : il grandit et descend un peu
+  const px = x + v.a * (contact - x) + acte * (1 - v.a) * 26;
   const proche = Math.max(0, v.a); // en allant au contact, elle rejoint la ligne de combat
-  const py = SOL + y + (PIED - 4 - SOL - y) * proche;
-  const kk = k * (1 + (1 / solK(z) - 1) * proche);
+  const py = SOL + y + (PIED - 4 - SOL - y) * proche + acte * (1 - proche) * places[i].vol * 0.4;
+  const kk = k * (1 + (e.mythe ? places[i].plus * acte : (1 / solK(z) - 1) * proche));
   const court = R.phase === 'marche';
-  const pas = R.phase === 'marche' && !enFilm(e.id) ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * 7 : 0;
+  const pas = R.phase === 'marche' && !enFilm(e.id) && !e.mythe ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * 7 : 0;
   const h = v.h * (e.boss ? 1.25 : 1) + pas;
   if (anim.scene?.id === e.id) return; // elle est en train de naître
   const q = anim.intro > 0 && !R.donjon ? 1 - anim.intro / anim.introD : 1; // devant un gardien, elles sortent une à une de l'ombre du héros
@@ -140,17 +163,17 @@ function dessineOmbre(i) {
   ctx.save();
   if (R.phase === 'combat' && absente(i)) ctx.globalAlpha = 0.45;
   if (pris) halo(ctx, x, SOL + y - hautO(i) * 0.45, 90 + hautO(i) * 0.4, R.piege.k === 'vol' ? '#ff2a4a' : '#ffffff', 0.9);
-  ombreSol(ctx, px, py + 2, assise(e.id) * kk * (e.boss ? 1 : 1.05), v.alpha, h);
+  if (places[i].vol) ombreSol(ctx, px, PIED - 14, assise(e.id) * kk * 0.8, v.alpha * 0.7, 40); else ombreSol(ctx, px, py + 2, assise(e.id) * kk * (e.boss ? 1 : 1.05), v.alpha, h);
   ctx.save();
   ctx.globalAlpha *= v.alpha;
   dessineMonstreOmbre(e, i, px, py - h, kk, v, court, u);
   ctx.restore();
   if (u !== null) {
-    const [tx, ty] = gueule(e.id, u);
+    const [tx, ty] = e.mythe ? depart(e.id) : gueule(e.id, u);
     const sol = type === 'seisme';
     const bx = px - (tx - milieu(e.id)) * kk;
     const by = sol ? PIED : type === 'charge' ? py - 70 * kk : py - h - ty * kk;
-    if (type === 'vent') { lames.u = u; lames.x = bx; lames.y = by; lames.x2 = vole ? TUNING.herosX : ex() - 14; lames.y2 = vole ? SOL - 110 : ey(); lames.coul = AURA[look(e.id)]; lames.k = 0.7 + taille(e.id) * 0.4; } else effet(ctx, type, u, type === 'charge' || type === 'spectre' ? px : sol ? px + 30 : bx, by, vole ? TUNING.herosX : ex() - 14, vole ? SOL - 110 : ey(), AURA[look(e.id)], anim.t, 0.7 + taille(e.id) * 0.5);
+    if (e.mythe) { const l = lames[i]; l.type = type; l.u = u; l.x = bx; l.y = by; l.x2 = vole ? TUNING.herosX : ex() - 14; l.y2 = vole ? SOL - 110 : ey(); l.coul = AURA[look(e.id)]; l.k = type === 'vent' ? (anim.relais ? 1.15 : 1.4) : clamp(0.62 + 0.42 * hautE() / HEROS, 0.8, 1.3) * (anim.relais ? 0.85 : 1); } else effet(ctx, type, u, type === 'charge' || type === 'spectre' ? px : sol ? px + 30 : bx, by, vole ? TUNING.herosX : ex() - 14, vole ? SOL - 110 : ey(), AURA[look(e.id)], anim.t, 0.7 + taille(e.id) * 0.5);
   }
   if (dort) for (let j = 0; j < 3; j++) { const h = 40 + j * 34; ligne(ctx, j % 2 ? '#ffffff' : '#8fd8ff', 3, x - 30, SOL + y - h, x - 8, SOL + y - h - 14, x + 4, SOL + y - h + 8, x + 28, SOL + y - h - 8 + Math.sin(anim.t * 30 + j) * 6); }
   if (pris && R.piege.k === 'cocon') {
@@ -327,7 +350,7 @@ export function scene() {
     ctx.restore();
     if (E) entreeDevant(ctx, f.corps, q, ex(), hautE(), f.feu ?? f.oeil, anim.t);
     if (anim.ue !== null) {
-      const t = gueule(e.id, anim.ue);
+      const t = f.mythe ? depart(e.id) : gueule(e.id, anim.ue);
       const s0 = type === 'seisme';
       const loin = deLoin(type) && !s0;
       effet(ctx, type, anim.ue, loin ? x + t[0] * kE : s0 ? x - 30 : x, loin ? PIED - h - t[1] * kE : s0 ? PIED : PIED - 80, TUNING.herosX + 10, SOL - 110, f.feu ?? f.oeil ?? '#ff5a6e', anim.t, 0.7 + (hautE() / HEROS) * 0.5);
@@ -393,7 +416,7 @@ export function scene() {
     devant(ctx, type, anim.ue, TUNING.herosX + (type === 'fil' || type === 'spectre' ? elan(coup) * 98 : 0), PIED, f.feu ?? f.oeil, anim.t, R.ennemi.boss ? 1.3 : 1);
   }
   if (!anim.scene) for (const i of rangs) if (places[i].z < 0) dessineOmbre(i); // devant le héros
-  if (lames.u !== null) { effet(ctx, 'vent', lames.u, lames.x, lames.y, lames.x2, lames.y2, lames.coul, anim.t, lames.k); lames.u = null; }
+  for (const l of lames) if (l.type) { effet(ctx, l.type, l.u, l.x, l.y, l.x2, l.y2, l.coul, anim.t, l.k); l.type = null; }
   ctx.restore(); // fin du groupe
   for (const s of tranches) dessineTranche(s);
   ctx.restore(); // fin de la caméra

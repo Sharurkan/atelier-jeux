@@ -37,11 +37,26 @@ export function avance(u, retour, reste, elan, pret) {
   if (pret && reste < elan) return -Math.max(0, reste) / elan;
   return u !== null && u < 0 && u > -0.6 ? 0.45 : null; // cible perdue en plein élan : on revient
 }
+let jouent = 0; // dieux en plein geste : 2 pendant l'élan, 1 pendant le retour
+/** Un dieu va toujours au bout de son geste, même quand ses coups tombent plus vite. À plusieurs, le suivant part quand le premier a frappé, et c'est au tour de qui attend depuis le plus longtemps. */
+function majDieu(i, dt, pret) {
+  const r = anim.relais; let u = anim.uo[i];
+  if (u === null) {
+    if (!pret || R.coupsOmbres[i] > (r ? 9 : 0.46)) return;
+    if (r) { if (jouent > 1) return; for (let j = 0; j < 6; j++) if (j !== i && ESP[S.equipe[j]]?.mythe && anim.uo[j] === null && (anim.joue[j] < anim.joue[i] || (anim.joue[j] === anim.joue[i] && j < i))) return; }
+    u = -1; anim.joue[i] = anim.t; jouent += 2;
+  } else if (u < 0) { u = pret ? Math.min(0, u + dt / 0.46) : 0.45; } else u += dt / (r ? 0.8 : 0.56);
+  anim.ombres[i] = u >= 0 && u < 1 ? u : -1; anim.uo[i] = u >= 1 ? null : u;
+}
 function majAttaques(dt) {
   const combat = R.phase === 'combat' && !!R.ennemi;
+  let dieux = 0; jouent = 0;
+  for (let i = 0; i < anim.ombres.length; i++) if (ESP[S.equipe[i]]?.mythe) { dieux++; if (anim.uo[i] !== null) jouent += anim.uo[i] < 0 ? 2 : 1; }
+  anim.relais = dieux > 1;
   for (let i = 0; i < anim.ombres.length; i++) {
     const e = ESP[S.equipe[i]];
     if (!e) { anim.ombres[i] = -1; anim.uo[i] = null; continue; }
+    if (e.mythe) { majDieu(i, dt, combat && !absente(i) && !(R.piege?.k === 'cocon' && R.piege.cible === i)); continue; }
     if (anim.ombres[i] >= 0) { anim.ombres[i] += dt / Math.min(0.55, 0.52 / e.vit); if (anim.ombres[i] >= 1) anim.ombres[i] = -1; }
     const u = avance(anim.uo[i], anim.ombres[i], R.coupsOmbres[i], Math.min(0.42, 0.44 / e.vit), combat && !absente(i) && !(R.piege?.k === 'cocon' && R.piege.cible === i));
     if (u === 0.45 && anim.ombres[i] < 0) anim.ombres[i] = u;

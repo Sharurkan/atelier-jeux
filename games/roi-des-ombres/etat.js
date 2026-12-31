@@ -33,6 +33,7 @@ export const TUNING = {
     fil: { elan: 0.55, retour: 0.85, place: 60 },
     seisme: { elan: 0.5, retour: 0.85, place: 60 },
     spectre: { elan: 0.55, retour: 0.8, place: 0 },
+    vent: { elan: 0.55, retour: 0.8, place: 0 }, ronces: { elan: 0.6, retour: 0.85, place: 0 }, serpent: { elan: 0.6, retour: 0.85, place: 0 }, sabres: { elan: 0.6, retour: 0.85, place: 0 }, faux: { elan: 0.6, retour: 0.85, place: 0 }, lumiere: { elan: 0.6, retour: 0.85, place: 0 }, // les dieux
   },
   camera: [0.74, 0.74, 0.74, 0.72, 0.69, 0.66, 0.64], // recul selon le nombre d'ombres sorties : plus petit = plus loin (repris par outils/formation)
   courseVitesse: 330,
@@ -65,7 +66,7 @@ input.bindPointer(view.canvas, view.toLocal);
 // ---------- Partie ----------
 export const anim = {
   repos: 0, plante: 0, ailes: 0, // arme plantée quand personne ne touche l'écran ; ailes du roi quand la Technique est prête
-  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], ennemi: -1, touche: 0, entree: 0, intro: 0, introD: 1, scene: null, passe: null, apres: 0, vu: 0, recul: 0,
+  t: 0, defile: 0, coup: -1, coupDur: 1, combo: 0, ombres: [-1, -1, -1, -1, -1, -1], joue: [0, 0, 0, 0, 0, 0], ennemi: -1, touche: 0, entree: 0, intro: 0, introD: 1, scene: null, passe: null, apres: 0, vu: 0, recul: 0,
   uo: [null, null, null, null, null, null], ue: null, vole: false, // avancée des attaques, voir combat.js
   objectif: 0, objectifDe: -1, or: 0, vieE: 1, orPop: { s: 1 }, techPop: { s: 1 }, blesse: 0, mort: null, leve: null, tresor: null, cine: 0, repli: 0, rideau: 0, nomTech: 0, rang: 0, rangDe: 0, eclair: 0, nEclair: 0, appui: '', tAppui: -9,
 };
@@ -100,7 +101,7 @@ let exVu = TUNING.ennemiX;
 export const ex = () => {
   const e = R.ennemi;
   if (e) {
-    const k = (echelleVraie(e.id) ?? 1.3) * (e.elite ? 1.2 : 1);
+    const k = (echelleVraie(e.id) ?? 1.3) * (e.elite ? 1.2 : 1) * (e.mythe ? GARDIEN_DIVIN : 1);
     const bord = W / 2 + (W / 2 - TUNING.bordEnnemi) / cam();
     const demi = largeur(e.id) / 2;
     const pres = TUNING.herosX + TUNING.ecartEnnemi + (demi - milieu(e.id)) * k; // jamais sur le héros : pour un géant, c'est son dos qui sort
@@ -112,7 +113,8 @@ export const ex = () => {
 export const cam = () => TUNING.camera[S.equipe.length] ?? 0.64;
 export const enX = (x) => W / 2 + (x - W / 2) * cam();
 export const enY = (y) => PIED + (y - PIED) * cam();
-export const hautE = () => (R.ennemi && echelleVraie(R.ennemi.id) ? taille(R.ennemi.id) * HEROS * (R.ennemi.elite ? 1.2 : 1) : 180);
+export const GARDIEN_DIVIN = 0.76; // un dieu gardien tient tout entier sous la barre de vie
+export const hautE = () => (R.ennemi && echelleVraie(R.ennemi.id) ? taille(R.ennemi.id) * HEROS * (R.ennemi.elite ? 1.2 : 1) * (R.ennemi.mythe ? GARDIEN_DIVIN : 1) : 180);
 export const ey = () => SOL - Math.max(48, Math.min(165, hautE() * 0.48));
 export const chiffres = creeChiffres(ctx, (b) => { b.k = 1 / cam(); b.g = W / 2 - (W / 2 - 8) * b.k; b.d = W / 2 + (W / 2 - 8) * b.k; b.h = PIED + (190 - PIED) * b.k; b.b = PIED + (496 - PIED) * b.k; });
 export const texte = chiffres.ajoute;

@@ -1,0 +1,169 @@
+// Les attaques des dieux : ronces, serpent d'eau, sabres de feu, faux, lumière. Même appel que les autres effets de combat.js.
+// u : -1..0 l'élan, 0 les dégâts, 0..1 le retour. (x1, y1) : l'arme ; (x2, y2) : la cible ; sol : sous la cible.
+import { halo, flammes, TAU } from './trait.js';
+import { DIEUX } from './pantins-mythes.js';
+
+const borne = (x) => Math.max(0, Math.min(1, x));
+const lisse = (u) => { const x = borne(u); return x * x * (3 - 2 * x); };
+const hasard = (i, k = 1) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+export const COUPS_DIEUX = new Set(['ronces', 'serpent', 'sabres', 'faux', 'lumiere']);
+
+const peints = new Map();
+function peint(nom, l, h, f) { let m = peints.get(nom); if (!m) { peints.set(nom, m = document.createElement('canvas')); m.width = l; m.height = h; f(m.getContext('2d')); } return m; }
+
+/** Un croissant de lumière effilé : la trace d'une lame. sombre : un cœur noir, visible aussi sur un fond clair. */
+function croissant(c, x, y, r, ang, sens, coul, f, sombre) {
+  if (f <= 0) return;
+  const m = peint(`croissant${coul}${sombre ? 1 : 0}`, 256, 256, (g) => {
+    const d = g.createRadialGradient(128, 128, 56, 128, 128, 126);
+    if (sombre) { d.addColorStop(0, '#0a041800'); d.addColorStop(0.35, '#0a0418d0'); d.addColorStop(0.68, '#12062a'); d.addColorStop(0.8, coul); d.addColorStop(0.92, '#ffffff'); d.addColorStop(1, coul + '00'); }
+    else { d.addColorStop(0, coul + '00'); d.addColorStop(0.45, coul + '77'); d.addColorStop(0.76, coul); d.addColorStop(0.92, '#fff6d8'); d.addColorStop(1, coul + '00'); }
+    g.fillStyle = d; g.fillRect(0, 0, 256, 256);
+    g.globalCompositeOperation = 'destination-out'; const q = g.createRadialGradient(172, 128, 112, 172, 128, 150); q.addColorStop(0, '#000'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+  });
+  c.save(); if (!sombre) c.globalCompositeOperation = 'lighter'; c.globalAlpha *= Math.min(1, f * 1.4); c.translate(x, y); c.rotate(ang); c.scale(1, sens * 1.12); c.drawImage(m, -r, -r, 2 * r, 2 * r); c.restore();
+}
+
+// ---- La Sylve : son bâton frappe le sol, une ligne d'épines court jusqu'à l'ennemi, des ronces l'enserrent et fleurissent ----
+const VX = new Float32Array(18), VY = new Float32Array(18), VL = new Float32Array(18);
+function ronce(c, bx, sol, cx, h, g, k, i, t, serre) {
+  const n = 17;
+  for (let j = 0; j <= n; j++) { const v = j / n * g; VX[j] = bx + (cx - bx) * v * (0.9 + 0.35 * serre) + Math.sin(v * 7 + i * 1.7 + 0.5 * Math.sin(t * 3 + i)) * 40 * k * v; VY[j] = sol + 8 - v * h + Math.sin(v * 9 + i) * 9 * k * v; VL[j] = (15 * (1 - j / n) + 2.5) * k; }
+  c.lineCap = 'round';
+  for (const [coul, l, d] of [['#10200f', 5, 0], ['#3c5a24', 0, 0], ['#86b84e', -0.62, -0.2]]) {
+    c.strokeStyle = coul;
+    for (let j = 0; j < n; j++) { const w = l < 0 ? VL[j] * 0.3 : VL[j] + l * k; c.lineWidth = w; c.beginPath(); c.moveTo(VX[j] + d * VL[j], VY[j]); c.lineTo(VX[j + 1] + d * VL[j + 1], VY[j + 1]); c.stroke(); }
+    if (!l) continue;
+    if (l > 0) for (let j = 1; j < n - 1; j += 2) { // les épines
+      const a = Math.atan2(VY[j + 1] - VY[j], VX[j + 1] - VX[j]) + (j % 4 === 1 ? 1.15 : -1.15), e = VL[j] * 0.5, q = (13 + 8 * hasard(j, i)) * k * Math.min(1, g * 1.5), X = VX[j] + Math.cos(a) * (e + q), Y = VY[j] + Math.sin(a) * (e + q), p = a + Math.PI / 2, z = 5 * k;
+      c.beginPath(); c.moveTo(VX[j] + Math.cos(p) * z, VY[j] + Math.sin(p) * z); c.lineTo(X, Y); c.lineTo(VX[j] - Math.cos(p) * z, VY[j] - Math.sin(p) * z); c.closePath(); c.fillStyle = '#d9c08a'; c.fill(); c.lineWidth = 2 * k; c.stroke();
+    }
+  }
+}
+function fleur(c, x, y, r, a) {
+  c.save(); c.translate(x, y); c.rotate(a); c.lineWidth = r * 0.16; c.strokeStyle = '#7a2447';
+  for (let i = 0; i < 5; i++) { c.rotate(TAU / 5); c.beginPath(); c.ellipse(0, -r * 0.62, r * 0.36, r * 0.5, 0, 0, TAU); c.fillStyle = i % 2 ? '#ff9cc4' : '#ffd0e2'; c.fill(); c.stroke(); }
+  c.beginPath(); c.arc(0, 0, r * 0.27, 0, TAU); c.fillStyle = '#ffe27a'; c.fill(); c.restore();
+}
+function ronces(c, u, x1, y1, x2, y2, t, k, sol) {
+  const a0 = c.globalAlpha;
+  if (u > -0.75 && u < 0.3) halo(c, x1, y1, 90 * k * (1 - Math.abs(u + 0.2) * 0.6), '#6dff9a', 0.9 * lisse((u + 0.75) * 3) * (1 - lisse(u / 0.3)));
+  const q = (u + 0.4) / 0.4;
+  if (q > 0 && u < 0.35) for (let i = 0; i < 13; i++) { // la ligne d'épines court sous la terre
+    const v = i / 12, m = lisse((q - v) * 4) * (1 - lisse((q - v - 0.45) * 2)), X = x1 + (x2 - x1) * v, h = (26 + 26 * hasard(i, 3)) * k * m, w = 8 * k; if (m <= 0) continue;
+    halo(c, X, sol, 40 * k, '#5dff8a', 0.55 * m, 10 * k); c.beginPath(); c.moveTo(X - w, sol + 6); c.lineTo(X + (x2 > x1 ? 9 : -9) * k, sol - h); c.lineTo(X + w, sol + 6); c.closePath(); c.fillStyle = i % 2 ? '#4f7a30' : '#6a4a30'; c.fill(); c.lineWidth = 2.4; c.strokeStyle = '#10200f'; c.stroke();
+  }
+  const g = lisse((u + 0.12) / 0.26) * (1 - lisse((u - 0.66) / 0.28)); if (g <= 0.06) return;
+  halo(c, x2, sol, 170 * k, '#58ff8c', 0.75 * g, 30 * k);
+  const serre = lisse((u - 0.1) / 0.3);
+  for (let i = 0; i < 6; i++) {
+    const s = i % 2 ? 1 : -1, bx = x2 + s * (34 + 26 * (i >> 1)) * k; ronce(c, bx, sol, x2 - s * 26 * k, (150 + 90 * hasard(i, 9)) * k, g, k, i, t, serre);
+    const f = lisse((u - 0.12 - i * 0.03) / 0.14) * (1 - lisse((u - 0.6) / 0.2)); if (f > 0) { fleur(c, VX[17], VY[17], 17 * k * f, i + t); fleur(c, VX[10], VY[10], 11 * k * f, i * 2 - t); }
+  }
+  c.fillStyle = '#5b4632'; // la terre qui vole
+  for (let i = 0; i < 12; i++) { const v = (u + 0.1) / 0.6, X = x2 + (hasard(i, 5) - 0.5) * 260 * k * (0.4 + v), Y = sol - (260 * v - 420 * v * v) * k * (0.4 + 0.6 * hasard(i, 6)), r = (3 + 5 * hasard(i, 7)) * k; if (v > 0 && v < 1 && Y < sol) { c.globalAlpha = a0 * (1 - v * v); c.beginPath(); c.moveTo(X - r, Y); c.lineTo(X, Y - r); c.lineTo(X + r, Y); c.lineTo(X, Y + r); c.fill(); } }
+  c.globalAlpha = a0;
+}
+
+// ---- Le Roi des abysses : son serpent d'eau quitte ses épaules, mord l'ennemi, s'enroule autour de lui et éclate en gerbe ----
+const TETE = { x: 14, y: 40, l: 330, h: 350, cou: [262, 176] };
+const tete = () => DIEUX.abysse.img && peint('tete', TETE.l, TETE.h, (g) => {
+  g.drawImage(DIEUX.abysse.img, TETE.x, TETE.y, TETE.l, TETE.h, 0, 0, TETE.l, TETE.h);
+  g.globalCompositeOperation = 'destination-in'; const d = g.createLinearGradient(215, 0, 290, 0); d.addColorStop(0, '#000'); d.addColorStop(1, '#0000'); g.fillStyle = d; g.fillRect(0, 0, TETE.l, TETE.h);
+});
+const anneau = () => peint('anneau', 80, 128, (g) => { // une tranche de son corps, le dos en haut
+  const d = g.createLinearGradient(0, 24, 0, 108); d.addColorStop(0, '#0f3f92'); d.addColorStop(0.3, '#2b8fe4'); d.addColorStop(0.62, '#6fd6ff'); d.addColorStop(0.86, '#d9fbff'); d.addColorStop(1, '#5fb8ee');
+  g.beginPath(); g.moveTo(20, 34); g.quadraticCurveTo(26, 6, 6, 0); g.quadraticCurveTo(46, 2, 58, 34); g.closePath(); g.fillStyle = '#7fe6ff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#0c2f74'; g.stroke();
+  g.beginPath(); g.ellipse(40, 66, 38, 40, 0, 0, TAU); g.fillStyle = d; g.fill();
+  g.strokeStyle = '#0c2f7480'; g.lineWidth = 2.4; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(30, 46 + i * 15, 9, -1.3, 1.3); g.stroke(); }
+});
+function serpent(c, u, x1, y1, x2, y2, t, k, sol) {
+  const S = x2 > x1 ? 1 : -1, r = 92 * k, a0 = c.globalAlpha;
+  if (u < -0.62 || u > 0.98) return;
+  const s = u < 0 ? lisse((u + 0.62) / 0.62) ** 1.25 : 1 + 1.15 * (1 - (1 - borne(u / 0.62)) ** 2);
+  const X = (v) => (v <= 1 ? x1 + (x2 - S * r - x1) * v : x2 - S * r * Math.cos((v - 1) * TAU)), Y = (v) => (v <= 1 ? y1 + (y2 - y1) * v - Math.sin(v * Math.PI) * 80 * k + Math.sin(v * 9 - t * 5) * 11 * k * Math.sin(v * Math.PI) : y2 - Math.sin((v - 1) * TAU) * r * 0.55 - (v - 1) * 46 * k);
+  const f = 1 - lisse((u - 0.56) / 0.3), A = anneau(), n = 44, dv = 0.019;
+  c.globalAlpha = a0 * f;
+  for (const [coul, plus] of [['#0a2a68', 9], ['#9ff2ff', 3]]) { c.strokeStyle = coul; c.lineCap = c.lineJoin = 'round'; for (let i = n; i > 0; i -= 2) { const v = s - i * dv; if (v < 0.02) continue; const e = 44 * k * (1 - i / n) ** 0.55 * lisse(v * 6) + plus * k; c.lineWidth = e; c.beginPath(); c.moveTo(X(v), Y(v)); c.lineTo(X(v + dv * 2), Y(v + dv * 2)); c.stroke(); } }
+  for (let i = n; i > 0; i--) {
+    const v = s - i * dv; if (v < 0.02) continue;
+    const x = X(v), y = Y(v), a = Math.atan2(Y(v + 0.01) - y, X(v + 0.01) - x), q = k * 0.66 * (1 - i / n) ** 0.55 * lisse(v * 6); if (q < 0.05) continue;
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(q * 0.8, q * (Math.cos(a) * S < -0.2 && v > 1 ? 0.92 : 1) * (S < 0 ? -1 : 1)); c.drawImage(A, -40, -66); c.restore();
+  }
+  const T = tete();
+  if (T && s > 0.03) { const x = X(s), y = Y(s), a = Math.atan2(y - Y(s - 0.03), x - X(s - 0.03)), q = k * (0.62 + 0.14 * lisse((u + 0.3) / 0.3) * (1 - lisse(u / 0.4))) * lisse(s * 7); halo(c, x, y, 110 * k, '#4fd8ff', 0.6); c.save(); c.translate(x, y); c.rotate(a); c.scale(-q, Math.cos(a) < 0 ? -q : q); c.drawImage(T, -TETE.cou[0] + 40, -TETE.cou[1]); c.restore(); }
+  c.globalAlpha = a0;
+  for (const [de, nb] of [[-0.03, 16], [0.55, 26]]) { // il mord, puis il éclate
+    const v = (u - de) / 0.42; if (v <= 0 || v >= 1) continue;
+    halo(c, x2, y2, 150 * k * (0.5 + v), '#7fe9ff', 0.8 * (1 - v)); c.lineWidth = 7 * k * (1 - v); c.strokeStyle = '#e6fdff'; c.globalAlpha = a0 * (1 - v); c.beginPath(); c.ellipse(x2, y2, 150 * k * v, 110 * k * v, 0, 0, TAU); c.stroke();
+    for (let i = 0; i < nb; i++) { const a = hasard(i, 21) * TAU, d = (60 + 150 * hasard(i, 22)) * k * v, X0 = x2 + Math.cos(a) * d, Y0 = Math.min(sol, y2 + Math.sin(a) * d * 0.8 + 190 * v * v * k), e = (5 + 8 * hasard(i, 23)) * k * (1 - v); c.beginPath(); c.arc(X0, Y0, e, 0, TAU); c.fillStyle = i % 3 ? '#8fe9ff' : '#ffffff'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#1b62b8'; c.stroke(); }
+  }
+  c.globalAlpha = a0;
+}
+
+// ---- Le Brasier : deux entailles de lave en croix, puis le sol prend feu ----
+function sabres(c, u, x2, y2, t, k, sol, S) {
+  const a0 = c.globalAlpha;
+  for (const [de, ang, sens, coul] of [[-0.1, 0.5, 1, '#ff4a10'], [0.1, -0.55, -1, '#ff9a1e']]) {
+    const v = (u - de) / 0.42; if (v <= 0 || v >= 1) continue; const w = 1 - v;
+    c.save(); c.translate(x2, y2); c.scale(-S, 1);
+    for (let j = 2; j >= 0; j--) croissant(c, 46 * k, 0, (150 + 26 * j) * k * (0.9 + 0.25 * v), ang + sens * (-0.9 + 1.5 * lisse(v * 2.4) - j * 0.24), sens, j ? '#c81e08' : coul, w * (j ? 0.55 : 1.1));
+    c.rotate(ang * 1.4); c.globalAlpha = a0 * w; const L = 150 * k * lisse(v * 5), e = 13 * k * w; // l'entaille
+    c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -e, L, 0); c.quadraticCurveTo(0, e, -L, 0); c.fillStyle = '#fffbe0'; c.fill(); c.lineWidth = 4 * k; c.strokeStyle = '#ff5a14'; c.stroke(); c.restore();
+  }
+  const g = lisse((u + 0.05) / 0.2) * (1 - lisse((u - 0.5) / 0.45)); if (g <= 0) return;
+  halo(c, x2, y2, 180 * k, '#ff5a1c', 0.55 * g); halo(c, x2, sol, 190 * k, '#ff7a1e', 0.8 * g, 34 * k);
+  c.save(); c.translate(x2, sol + 4); flammes(c, t * 1.6, 105 * k, 190 * k * g, '#ff6a1a', 0.95 * g, 11); flammes(c, t * 2 + 3, 60 * k, 130 * k * g, '#ffd45a', 0.8 * g, 6); c.restore();
+  c.fillStyle = '#ffd27a'; for (let i = 0; i < 18; i++) { const v = borne((u + 0.05) / 0.8), a = -hasard(i, 41) * Math.PI, d = (80 + 210 * hasard(i, 42)) * k * (1 - (1 - v) ** 2), r = (2 + 4 * hasard(i, 43)) * k * (1 - v); c.beginPath(); c.arc(x2 + Math.cos(a) * d, y2 + Math.sin(a) * d * 0.9 + 60 * v * v * k, r, 0, TAU); c.fill(); }
+  c.globalAlpha = a0;
+}
+
+// ---- La Faucheuse : un croissant immense, noir et violet, et des âmes qui lui reviennent ----
+function faux(c, u, x1, y1, x2, y2, t, k, S) {
+  const v = (u + 0.14) / 0.5, a0 = c.globalAlpha;
+  if (v > 0 && v < 1) {
+    const w = 1 - v * v, a = -1.5 + 2.1 * lisse(v * 2.2);
+    c.save(); c.translate(x2 - S * 26 * k, y2 + 10 * k); c.scale(-S, 1);
+    for (let j = 3; j >= 0; j--) croissant(c, 0, 0, 205 * k, a - j * 0.2, 1, j ? '#6a22d8' : '#b46aff', w * (j ? 0.45 : 1.2), true);
+    c.restore(); halo(c, x2, y2, 160 * k, '#8a3cff', 0.8 * w);
+    if (v > 0.2) { c.save(); c.translate(x2, y2); c.rotate(S * 0.35); const f = 1 - (v - 0.2) / 0.8, L = 190 * k * lisse((v - 0.2) * 6), e = 10 * k * f; c.globalAlpha = a0 * f; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -e, L, 0); c.quadraticCurveTo(0, e, -L, 0); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5 * k; c.strokeStyle = '#5a16c0'; c.stroke(); c.restore(); }
+  }
+  for (let i = 0; i < 5; i++) { // les âmes
+    const q = (u - 0.08 - i * 0.05) / 0.62; if (q <= 0 || q >= 1) continue;
+    for (let j = 6; j >= 0; j--) { const p = q - j * 0.03; if (p < 0) continue; const e = lisse(p), X = x2 + (x1 - x2) * e + Math.sin(p * 7 + i * 1.3) * 30 * k, Y = y2 + (y1 - y2) * e - Math.sin(p * Math.PI) * (60 + 34 * i) * k; halo(c, X, Y, (19 - 2 * j) * k, j ? '#9a4dff' : '#f0dcff', (1 - q * q) * (1 - j / 8), (19 - 2 * j) * k); }
+  }
+  c.globalAlpha = a0;
+}
+
+// ---- L'Aurore : un soleil s'ouvre au-dessus de l'ennemi, et son rayon tombe ----
+function lumiere(c, u, x1, y1, x2, y2, t, k, sol) {
+  const a0 = c.globalAlpha, o = lisse((u + 0.7) / 0.5) * (1 - lisse((u - 0.55) / 0.35)), hy = sol - 430 * k;
+  if (u > -0.8 && u < 0.4) halo(c, x1, y1, 95 * k, '#fff0a0', 0.9 * lisse((u + 0.8) * 2.5) * (1 - lisse(u / 0.4)));
+  if (o <= 0) return;
+  const soleil = peint('soleil', 256, 256, (g) => { g.translate(128, 128); g.strokeStyle = '#ffe58a'; g.lineWidth = 5; for (const r of [62, 78]) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); } for (let i = 0; i < 16; i++) { g.rotate(TAU / 16); g.beginPath(); g.moveTo(-9, -84); g.lineTo(0, i % 2 ? -108 : -125); g.lineTo(9, -84); g.closePath(); g.fillStyle = i % 2 ? '#ffc83e' : '#fff3b8'; g.fill(); g.beginPath(); g.moveTo(0, -20); g.lineTo(6, -56); g.lineTo(-6, -56); g.closePath(); g.fill(); } });
+  c.globalCompositeOperation = 'lighter';
+  halo(c, x2, hy, 190 * k * o, '#ffd95e', 0.8 * o, 70 * k * o);
+  c.save(); c.translate(x2, hy); c.scale(1, 0.36); c.rotate(t * 1.4); c.globalAlpha = a0 * o; const R = 150 * k * o; c.drawImage(soleil, -R, -R, 2 * R, 2 * R); c.restore();
+  const f = u < -0.1 ? 0 : lisse((u + 0.1) / 0.09) * (1 - lisse((u - 0.3) / 0.4)), vise = lisse((u + 0.5) / 0.2) * (1 - f);
+  const P = peint('pilier', 128, 256, (g) => { const d = g.createLinearGradient(0, 0, 128, 0); for (const [p, q] of [[0, '#ffd95e00'], [0.28, '#ffd95e60'], [0.4, '#ffe9a0dd'], [0.5, '#ffffff'], [0.6, '#ffe9a0dd'], [0.72, '#ffd95e60'], [1, '#ffd95e00']]) d.addColorStop(p, q); g.fillStyle = d; g.fillRect(0, 0, 128, 256); });
+  const tombe = (x, l, a) => { c.globalAlpha = a0 * Math.min(1, a); c.drawImage(P, x - l, hy, 2 * l, sol + 6 - hy); };
+  if (vise > 0) tombe(x2, 9 * k, 0.7 * vise);
+  if (f > 0) {
+    tombe(x2, 105 * k * (0.5 + 0.5 * f), 0.5 * f); tombe(x2, 34 * k, 0.75 * f); for (const s of [-1, 1]) tombe(x2 + s * (88 + 12 * Math.sin(t * 5)) * k, 22 * k, f * 0.7);
+    for (let i = 0; i < 3; i++) { const v = borne((u + 0.04 - i * 0.1) / 0.5); if (v > 0 && v < 1) { c.globalAlpha = a0 * (1 - v); c.lineWidth = 8 * k * (1 - v); c.strokeStyle = '#fff3b8'; c.beginPath(); c.ellipse(x2, sol, 230 * k * v, 46 * k * v, 0, 0, TAU); c.stroke(); } }
+    halo(c, x2, sol, 220 * k, '#ffe27a', f, 50 * k);
+    c.fillStyle = '#fffbe2'; for (let i = 0; i < 14; i++) { const v = (hasard(i, 51) + t * 0.9) % 1, X = x2 + (hasard(i, 52) - 0.5) * 190 * k, Y = sol - v * 380 * k, r = (3 + 4 * hasard(i, 53)) * k; c.globalAlpha = a0 * f * (1 - v); c.beginPath(); c.moveTo(X, Y - r * 2); c.lineTo(X + r, Y); c.lineTo(X, Y + r * 2); c.lineTo(X - r, Y); c.fill(); }
+  }
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = a0;
+}
+
+export function coupDieu(c, type, u, x1, y1, x2, y2, t, k, sol) {
+  const S = x2 > x1 ? 1 : -1;
+  c.save();
+  if (type === 'ronces') ronces(c, u, x1, y1, x2, y2, t, k, sol);
+  else if (type === 'serpent') serpent(c, u, x1, y1, x2, y2, t, k, sol);
+  else if (type === 'sabres') sabres(c, u, x2, y2, t, k, sol, S);
+  else if (type === 'faux') faux(c, u, x1, y1, x2, y2, t, k, S);
+  else lumiere(c, u, x1, y1, x2, y2, t, k, sol);
+  c.restore();
+}

@@ -204,11 +204,11 @@ ESP.creux = { id: 'creux', nom: 'Le Roi creux', corps: 'spectre', boss: 1, p: ['
 // att : une dizaine de fois celle d'un gardien ; pouvoir : [nom, ce qu'il fait], ses chiffres sont dans TUNING.mythe.
 const dieu = (id, mythe, nom, titre, oeil, el, don, reste) => { ESP[id] = { id, mythe, nom, titre, corps: 'ange', boss: 1, rar: 3, p: ['#ece6f4', '#2a2358', '#100c28', '#f2b233'], oeil, el, don, att: 3, vit: 0.95, crit: 0.12, ...reste }; };
 dieu('seraphin', 200, 'Le Séraphin', 'Celui qui a éteint l’aube', '#ffd98a', 'acier', ['vitesse', 0.3], { vit: 2.4, attaque: 'vent', pouvoir: ['Lames de vent', 'Frappe de loin, plus de deux fois plus vite que les autres dieux'] });
-dieu('sylve', 300, 'La Sylve', 'Celle dont les racines tiennent le monde', '#7dffa0', 'bete', ['vie', 0.8], { pouvoir: ['Rempart', 'Tu reçois quatre fois moins de dégâts'] });
-dieu('abysse', 400, 'Le Roi des abysses', 'Celui que toutes les mers écoutent', '#7df6ff', 'givre', ['or', 0.8], { pouvoir: ['Raz-de-marée', 'Sa vague touche tous les ennemis : ils arrivent avec la moitié de leur vie'] });
-dieu('brasier', 500, 'Le Brasier', 'Celui qui a allumé les volcans', '#ff8a2a', 'feu', ['attaque', 0.6], { pouvoir: ['Brûlure', 'Ses coups brûlent, et font encore deux fois leurs dégâts'] });
-dieu('faucheuse', 600, 'La Faucheuse', 'Celle qui vient à la fin', '#d07bff', 'vide', ['crit', 0.2], { pouvoir: ['Fauche', 'Achève tout ennemi qui n’a plus qu’un quart de sa vie'] });
-dieu('aurore', 700, 'L’Aurore', 'Celle qui rallume le jour', '#fff0a0', 'toile', ['ombre', 1], { pouvoir: ['Lumière', 'Toutes tes ombres frappent trois fois plus fort, et ta vie remonte'] });
+dieu('sylve', 300, 'La Sylve', 'Celle dont les racines tiennent le monde', '#7dffa0', 'bete', ['vie', 0.8], { attaque: 'ronces', pouvoir: ['Rempart', 'Tu reçois quatre fois moins de dégâts'] });
+dieu('abysse', 400, 'Le Roi des abysses', 'Celui que toutes les mers écoutent', '#7df6ff', 'givre', ['or', 0.8], { attaque: 'serpent', pouvoir: ['Raz-de-marée', 'Sa vague touche tous les ennemis : ils arrivent avec la moitié de leur vie'] });
+dieu('brasier', 500, 'Le Brasier', 'Celui qui a allumé les volcans', '#ff8a2a', 'feu', ['attaque', 0.6], { attaque: 'sabres', pouvoir: ['Brûlure', 'Ses coups brûlent, et font encore deux fois leurs dégâts'] });
+dieu('faucheuse', 600, 'La Faucheuse', 'Celle qui vient à la fin', '#d07bff', 'vide', ['crit', 0.2], { attaque: 'faux', pouvoir: ['Fauche', 'Achève tout ennemi qui n’a plus qu’un quart de sa vie'] });
+dieu('aurore', 700, 'L’Aurore', 'Celle qui rallume le jour', '#fff0a0', 'toile', ['ombre', 1], { attaque: 'lumiere', pouvoir: ['Lumière', 'Toutes tes ombres frappent trois fois plus fort, et ta vie remonte'] });
 export const MYTHES = ['seraphin', 'sylve', 'abysse', 'brasier', 'faucheuse', 'aurore'];
 /** Le monde où vit une ombre ; pour un dieu, celui de son portail. */
 export const mondeDe = (id) => (ESP[id].mythe ? MONDES[Math.floor((ESP[id].mythe - 1) / 5) % MONDES.length] : MONDES.find((m) => m.boss === id || m.monstres.includes(id)));

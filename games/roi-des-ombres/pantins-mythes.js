@@ -13,80 +13,107 @@ const etapes = (u, L) => { if (u <= L[0][0]) return L[0][1]; for (let i = 1; i <
 // bouge(t, u) remplit A : pour chaque zone [angle, glisse en x, glisse en y] ; u : moment du coup (0 : les dégâts tombent), ou null.
 const A = new Float32Array(27);
 const met = (n, a, x = 0, y = 0) => { A[n * 3] = a; A[n * 3 + 1] = x; A[n * 3 + 2] = y; };
-/** Élan (−1) puis coup (1) puis retour : le même rythme pour tous. */
-const frappe = (u) => (u === null ? 0 : etapes(u, [[-1, 0], [-0.3, -1], [0, 1], [0.3, 0.8], [0.92, 0]]));
+/** Élan (−1), un temps suspendu, le coup d'un seul trait (1), puis un retour qui dépasse un peu : le même rythme pour tous. */
+const ELAN = [[-1, 0], [-0.42, -1], [-0.2, -1.1], [0.02, 1.08], [0.14, 0.9], [0.36, 0.92], [0.62, 0.2], [0.78, -0.14], [0.92, 0]];
+const frappe = (u) => (u === null ? 0 : etapes(u, ELAN));
+/** Au repos, un geste lent toutes les sept secondes : chacun le sien, à son heure. */
+const geste = (t, u, d) => { if (u !== null) return 0; const q = ((t + d) / 7) % 1; return lisse((q - 0.55) / 0.12) * (1 - lisse((q - 0.76) / 0.16)); };
+// Le corps entier : C = [courbure du dos vers l'avant, tassement, torsion du buste, déhanché], en pixels de l'image (tassement : part de la hauteur).
+// L = retard des cheveux et du tissu ; parti : le serpent a quitté le dos de son maître.
+const C = new Float32Array(4), L = new Float32Array(2);
+let parti = 0;
+const LANCE = [[-1, 0], [-0.4, -0.55], [-0.12, -0.5], [0.06, 1], [0.24, 0.75], [0.45, -0.6], [0.68, 0.25], [0.92, 0]];
+function plie(t, f, m, k) {
+  const z = Math.max(0, f), h = Math.max(0, -f);
+  C[0] = (12 * Math.sin(t * 1.1) - 46 * h + 78 * z) * k + 60 * m;
+  C[1] = 0.012 * Math.sin(t * 1.9 + 0.8);
+  C[2] = (9 * Math.sin(t * 0.8) - 30 * h + 38 * z) * k;
+  C[3] = (9 * Math.sin(t * 1.1 + 1.2) + 20 * h - 24 * z) * k + 10 * m * Math.sin(t * 6);
+}
+/** Où va un point du corps quand il se plie : la même formule que dans la carte graphique. */
+const D = [0, 0];
+function corps(d, x, y) {
+  const fy = d.pied[1], H = fy - d.os[15] + 60, h = Math.max(0, Math.min(1.2, (fy - y) / H)), r = (x - d.os[16]) / 150;
+  D[0] = -C[0] * h * h + C[3] * Math.sin(3.1416 * Math.min(h, 1)) - C[2] * lisse((h - 0.35) / 0.35) * Math.exp(-r * r); D[1] = C[1] * (fy - y); return D;
+}
 export const DIEUX = {
   seraphin: {
-    image: 'air', k: 0.29, pied: [500, 1034], yeux: [[455, 217, 5], [481, 211, 6]], oeil: '#ffe486', pointe: [36, 890], bras: [0, 400, 512, 512], vagues: [1, 1],
+    image: 'air', k: 0.29, pied: [500, 1034], yeux: [[455, 217, 5], [481, 211, 6]], oeil: '#ffe486', pointe: [36, 890], bras: [0, 400, 512, 512], vagues: [1.50, 1.60],
     os: [430, 290, 420, 360, 612, 300, 620, 350, 520, 220, 520, 560, 397, 428, 492, 268, 480, 480],
-    bouge(t, u) {
-      const b = Math.sin(t * 1.9), c = Math.sin(t * 1.9 - 0.7), s = Math.sin(t * 1.9 - 0.35);
-      const leve = u === null ? 0 : etapes(u, [[-1, 0], [-0.35, 1], [0.02, -0.75], [0.35, -0.5], [0.92, 0]]); // les ailes s'ouvrent, puis claquent
-      const bras = u === null ? 0 : etapes(u, [[-1, 0], [-0.3, -1], [0, 1], [0.3, 0.85], [0.92, 0]]);
-      met(0, 0.055 * b + 0.17 * leve); met(1, 0.075 * c + 0.2 * leve); met(2, -0.055 * b - 0.17 * leve); met(3, -0.04 * c - 0.11 * leve);
-      met(6, 0.02 * s + (bras > 0 ? 0.42 : 0.2) * bras, bras > 0 ? -10 * bras : 0, 0);
-      met(7, 0.014 * Math.sin(t * 1.1) - 0.03 * bras);
-      met(8, -0.008 * b - 0.075 * Math.max(0, bras) + 0.04 * Math.max(0, -bras), 0, -3 * b);
-      return 6 * b; // tout le corps flotte
+    bouge(t, u, m) { // il bat des ailes, se cambre, puis fend l'air de sa lance
+      const w = m ? 5.2 : 2.3, b = Math.sin(t * w), c = Math.sin(t * w - 0.7), s = Math.sin(t * w - 0.35), f = frappe(u), g = geste(t, u, 0);
+      const leve = (u === null ? 0 : etapes(u, [[-1, 0], [-0.35, 1.25], [-0.15, 1.3], [0.04, -1], [0.3, -0.6], [0.6, 0.3], [0.92, 0]])) + 0.8 * g;
+      met(0, 0.1 * b + 0.2 * leve); met(1, 0.13 * c + 0.24 * leve); met(2, -0.1 * b - 0.2 * leve); met(3, -0.08 * c - 0.15 * leve);
+      met(7, 0.035 * Math.sin(t * 1.1) - 0.05 * f - 0.04 * g); met(8, -0.015 * b - 0.05 * f, 0, -4 * b);
+      met(6, 0.05 * s + (f > 0 ? 0.42 : 0.3) * f - 0.12 * g, f > 0 ? -16 * f : 6 * f, 0);
+      plie(t, f, m, 1); C[0] += 26 * f - 14 * g; C[1] -= 0.02 * leve;
+      return 11 * b + 10 * leve;
     },
   },
   sylve: {
-    image: 'terre', k: 0.27, pied: [400, 985], yeux: [[366, 211, 5], [393, 203, 6]], oeil: '#7dffa0', pointe: [175, 180], bras: [80, 0, 256, 1024], vagues: [0.75, 0.35],
+    image: 'terre', k: 0.27, pied: [400, 985], yeux: [[366, 211, 5], [393, 203, 6]], oeil: '#7dffa0', pointe: [175, 180], bras: [80, 0, 256, 1024], vagues: [1.13, 0.56],
     os: [745, 815, 0, 0, 0, 0, 0, 0, 440, 240, 470, 720, 214, 425, 398, 280, 395, 900],
-    bouge(t, u) {
-      const s = Math.sin(t * 1.4), r = Math.sin(t * 1.4 - 0.6), f = frappe(u);
-      met(0, 0.012 * r); met(7, 0.016 * Math.sin(t * 0.9) - 0.04 * f);
-      met(8, 0.007 * s - 0.05 * f, -8 * f, -2 * s);
-      met(6, 0.012 * s + (f > 0 ? -0.3 : -0.16) * f, -14 * f, f < 0 ? 26 * f : 20 * f); // le bâton se lève, puis frappe le sol
+    bouge(t, u, m) { // elle se dresse, bâton levé, puis frappe la terre
+      const s = Math.sin(t * 1.4), f = frappe(u), g = geste(t, u, 2.3), h = Math.max(0, -f), z = Math.max(0, f);
+      met(0, 0.03 * Math.sin(t * 1.4 - 0.6) + 0.05 * f); met(7, 0.04 * Math.sin(t * 0.9) + 0.09 * h - 0.1 * z + 0.06 * g);
+      met(8, 0.012 * s + 0.03 * h - 0.05 * z, 0, 0);
+      met(6, 0.05 * Math.sin(t * 1.4 + 0.5) + 0.3 * h - 0.24 * z + 0.12 * g, 4 * h - 16 * z, -46 * h + 30 * z - 16 * g);
+      plie(t, f, m, 1); C[1] += -0.05 * h + 0.045 * z - 0.02 * g;
       return 0;
     },
   },
   abysse: {
-    image: 'eau', k: 0.29, pied: [510, 998], yeux: [[492, 173, 4], [512, 168, 5]], oeil: '#7df6ff', pointe: [8, 866], bras: [0, 384, 512, 512], vagues: [0.8, 0.8],
+    image: 'eau', k: 0.29, pied: [510, 998], yeux: [[492, 173, 4], [512, 168, 5]], oeil: '#7df6ff', pointe: [8, 866], bras: [0, 384, 512, 512], vagues: [1.20, 1.28],
     os: [425, 295, 375, 520, 630, 190, 0, 0, 695, 280, 0, 0, 398, 452, 500, 260, 515, 900],
-    bouge(t, u) {
-      const s = Math.sin(t * 1.5), f = frappe(u), gueule = u === null ? 0 : etapes(u, [[-1, 0], [-0.4, 0.8], [0.02, -1], [0.4, -0.6], [0.92, 0]]);
-      met(0, 0.05 * Math.sin(t * 1.2) + 0.12 * gueule, 26 * gueule + 5 * Math.sin(t * 0.9), 7 * Math.sin(t * 1.2 + 1)); // le dragon ondule, puis se jette en avant
-      met(1, 0.03 * Math.sin(t * 1.2 - 1), 0, 6 * Math.sin(t * 1.2 - 0.6)); met(2, 0.022 * Math.sin(t * 1.2 - 2), 0, 8 * Math.sin(t * 1.2 - 1.6));
-      met(7, 0.012 * Math.sin(t * 0.9) - 0.03 * f); met(8, 0.006 * s - 0.055 * f, 0, -2.5 * s);
-      met(6, 0.015 * s + (f > 0 ? 0.36 : 0.18) * f, f > 0 ? -10 * f : 0, 0);
+    bouge(t, u, m) { // le serpent se ramasse derrière lui, puis bondit pendant qu'il pointe son trident
+      const s = Math.sin(t * 1.5), f = frappe(u), g = geste(t, u, 4.1), rampe = u === null ? 0 : etapes(u, [[-1, 0], [-0.62, 1], [-0.4, -0.6], [0.92, 0]]);
+      met(0, 0.13 * Math.sin(t * 1.5) + 0.2 * rampe + 0.1 * g, 40 * rampe + 12 * Math.sin(t * 1.1) - 26 * g, 14 * Math.sin(t * 1.5 + 1) - 20 * rampe);
+      met(1, 0.09 * Math.sin(t * 1.5 - 1), 10 * Math.sin(t * 1.5 - 1.4), 13 * Math.sin(t * 1.5 - 0.6)); met(2, 0.06 * Math.sin(t * 1.5 - 2), 6 * Math.sin(t * 1.5), 15 * Math.sin(t * 1.5 - 1.6));
+      met(7, 0.03 * Math.sin(t * 0.9) - 0.05 * f - 0.05 * g); met(8, 0.01 * s - 0.03 * f, 0, 0);
+      met(6, 0.045 * s + (f > 0 ? 0.5 : 0.3) * f, f > 0 ? -18 * f : 8 * f, f > 0 ? -14 * f : 0);
+      plie(t, f, m, 1); C[1] += 0.02 * Math.max(0, f);
+      if (u !== null) parti = lisse((u + 0.62) / 0.2) * (1 - lisse((u - 0.55) / 0.35)); // il n'est plus sur ses épaules
       return 0;
     },
   },
   brasier: {
-    image: 'feu', k: 0.28, pied: [505, 984], yeux: [[455, 195, 4], [478, 188, 5]], oeil: '#ff8a2a', pointe: [27, 758], bras: [0, 384, 512, 512], bras2: [512, 370, 512, 512], vagues: [1.15, 0.7],
+    image: 'feu', k: 0.28, pied: [505, 984], yeux: [[455, 195, 4], [478, 188, 5]], oeil: '#ff8a2a', pointe: [27, 758], bras: [0, 384, 512, 512], bras2: [512, 370, 512, 512], vagues: [1.72, 1.12],
     os: [0, 0, 0, 0, 0, 0, 0, 0, 515, 180, 645, 420, 372, 455, 470, 262, 480, 900],
-    bouge(t, u) {
-      const s = Math.sin(t * 2), f = frappe(u), g = u === null ? 0 : etapes(u, [[-1, 0], [-0.25, -1], [0.18, 1], [0.45, 0.8], [0.92, 0]]); // le second sabre suit le premier
-      met(7, 0.014 * Math.sin(t * 1.2) - 0.03 * f); met(8, 0.007 * s - 0.07 * f, -6 * f, -3 * s);
-      met(6, 0.025 * s + (f < 0 ? -0.62 : 0.3) * f, 0, 0); met(5, -0.025 * s + (g < 0 ? 0.55 : 0.5) * g, 0, 0);
+    bouge(t, u, m) { // un sabre, puis l'autre, tout le corps tourne avec eux
+      const s = Math.sin(t * 2), f = frappe(u), k = geste(t, u, 1.2), g = u === null ? 0 : etapes(u, [[-1, 0], [-0.3, -1], [-0.02, -1.1], [0.2, 1], [0.45, 0.85], [0.75, -0.1], [0.92, 0]]);
+      met(7, 0.035 * Math.sin(t * 1.2) - 0.07 * f + 0.07 * k); met(8, 0.012 * s - 0.05 * f, -6 * f, 0);
+      met(6, 0.06 * s + (f < 0 ? -0.85 : 0.42) * f - 0.25 * k, f > 0 ? -12 * f : 0, 0); met(5, -0.06 * s + (g < 0 ? 0.75 : 0.62) * g + 0.25 * k, 0, 0);
+      plie(t * 1.3, f, m, 1.1); C[2] += 30 * (f - g); C[1] += (f < 0 ? -0.045 : 0.045) * Math.abs(f) - 0.025 * k;
       return 0;
     },
   },
   faucheuse: {
-    image: 'mort', k: 0.27, pied: [470, 985], yeux: [[467, 183, 5], [495, 174, 6]], oeil: '#d07bff', pointe: [95, 415], bras: [16, 0, 512, 1024], vagues: [0.85, 0.5],
+    image: 'mort', k: 0.27, pied: [470, 985], yeux: [[467, 183, 5], [495, 174, 6]], oeil: '#d07bff', pointe: [95, 415], bras: [16, 0, 512, 1024], vagues: [1.27, 0.80],
     os: [0, 0, 0, 0, 0, 0, 0, 0, 570, 320, 580, 720, 322, 420, 490, 245, 470, 900],
-    bouge(t, u) {
-      const s = Math.sin(t * 1.2), f = frappe(u);
-      met(7, 0.014 * Math.sin(t * 0.8) - 0.03 * f); met(8, 0.007 * s - 0.06 * f, -10 * f, -3 * s);
-      met(6, 0.014 * s - (f > 0 ? 0.62 : 0.3) * f, -30 * Math.max(0, f), 14 * Math.max(0, f)); // la faux s'abat
-      return 5 * s;
+    bouge(t, u, m) { // la faux monte loin derrière elle, puis balaie
+      const s = Math.sin(t * 1.2), f = frappe(u), g = geste(t, u, 5.2), h = Math.max(0, -f), z = Math.max(0, f);
+      met(7, 0.035 * Math.sin(t * 0.8) + 0.08 * h - 0.1 * z + 0.08 * g); met(8, 0.012 * s + 0.03 * h - 0.06 * z, 0, 0);
+      met(6, 0.05 * Math.sin(t * 1.2 + 0.6) + 0.55 * h - 0.95 * z + 0.16 * g, 14 * h - 44 * z, -22 * h + 22 * z);
+      plie(t, f, m, 1.15); C[1] += -0.03 * h + 0.03 * z;
+      return 11 * s;
     },
   },
   aurore: {
-    image: 'vie', k: 0.27, pied: [430, 988], yeux: [[393, 211, 5], [420, 206, 6]], oeil: '#fff0a0', pointe: [205, 200], bras: [96, 0, 256, 1024], vagues: [0.8, 0.7],
+    image: 'vie', k: 0.27, pied: [430, 988], yeux: [[393, 211, 5], [420, 206, 6]], oeil: '#fff0a0', pointe: [205, 200], bras: [96, 0, 256, 1024], vagues: [1.20, 1.12],
     os: [0, 0, 0, 0, 0, 0, 0, 0, 455, 245, 0, 0, 268, 432, 420, 275, 435, 900],
-    bouge(t, u) {
-      const s = Math.sin(t * 1.3), f = frappe(u);
-      met(7, 0.014 * Math.sin(t * 0.9) - 0.02 * f); met(8, 0.007 * s - 0.045 * f, -6 * f, -3 * s);
-      met(6, 0.012 * s - (f > 0 ? 0.3 : 0.14) * f, -10 * Math.max(0, f), -22 * Math.abs(f));
-      return 6 * s;
+    bouge(t, u, m) { // elle s'élève, sceptre au ciel, puis appelle la lumière
+      const s = Math.sin(t * 1.3), f = frappe(u), g = geste(t, u, 3.4), h = Math.max(0, -f), z = Math.max(0, f);
+      met(7, 0.035 * Math.sin(t * 0.9) + 0.1 * h - 0.05 * z + 0.05 * g); met(8, 0.012 * s + 0.03 * h - 0.03 * z, 0, 0);
+      met(6, 0.05 * Math.sin(t * 1.3 + 0.5) + 0.26 * h - 0.4 * z + 0.12 * g, 6 * h - 18 * z, -44 * h - 6 * z - 18 * g);
+      plie(t, f, m, 0.9); C[1] -= 0.05 * h + 0.015 * z + 0.02 * g;
+      return 12 * s + 34 * (h + 0.6 * z);
     },
   },
 };
 
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*1.24-.12;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);}';
-const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit;
+const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit,corps;uniform vec3 axe;uniform vec2 traine;uniform float parti;
+vec2 plie(vec2 q){float h=clamp((axe.y-q.y)/axe.z,0.,1.2),r=(q.x-axe.x)/150.;return vec2(-corps.x*h*h+corps.w*sin(3.1416*min(h,1.))-corps.z*smoothstep(.35,.7,h)*exp(-r*r),corps.y*(axe.y-q.y));}
 vec3 zone(vec2 q,float n){return texture2D(Z,vec2((clamp(q.x,.004,.996)+n)/3.,q.y)).rgb;}
 vec2 tourne(vec2 p,vec2 o,vec3 a,float w){vec2 d=p-o-a.yz*w;float g=-a.x*w,c=cos(g),s=sin(g);return vec2(c*d.x-s*d.y,s*d.x+c*d.y)+o-p;}
 void main(){vec2 p=v*1024.,q=p;
@@ -95,10 +122,11 @@ float l0=1.+.35*sin(t*1.9-distance(q,O[0])*.006),l3=1.+.35*sin(t*1.9-distance(q,
 vec2 d=tourne(p,O[8],A[8],c.z)+tourne(p,O[7],A[7],c.y)+tourne(p,O[0],A[0],a.x*l0)+tourne(p,O[1],A[1],a.y*l0)+tourne(p,O[2],A[2],a.z*l0)+tourne(p,O[3],A[3],b.x*l3);
 d+=force*vagues.x*b.y*b.y*vec2(3.*sin(t*2.3-q.x*.02),11.*sin(t*2.9-q.x*.026+q.y*.008));
 d+=force*vagues.y*b.z*b.z*vec2(9.*sin(t*2.1-q.y*.016),13.*sin(t*2.6-q.x*.021+q.y*.009));
+d-=plie(q)+vec2(traine.x*b.y*b.y+traine.y*b.z*b.z,-.22*traine.x*b.y*b.y);
 q=p+d;}
-vec2 u=q/1024.;bool la=u.x>=0.&&u.y>=0.&&u.x<=1.&&u.y<=1.;vec4 c=la?texture2D(I,u):vec4(0.);vec2 bord=abs(clamp(u,0.,1.)-u);float f=texture2D(I,u,3.2).a*smoothstep(.025,0.,max(bord.x,bord.y));
-vec2 e=p+tourne(p,O[8],A[8],.45),h=e+tourne(e,O[6],A[6],1.);h=(h-coin.xy)/coin.zw;
-if(coin2.z>0.){vec2 g=e+tourne(e,O[5],A[5],1.);g=(g-coin2.xy)/coin2.zw;if(g.x>0.&&g.y>0.&&g.x<1.&&g.y<1.){vec4 b=texture2D(E,g);c=b+c*(1.-b.a);f=max(f,texture2D(E,g,3.2).a);}}
+vec2 u=q/1024.;bool la=u.x>=0.&&u.y>=0.&&u.x<=1.&&u.y<=1.;vec4 c=la?texture2D(I,u):vec4(0.);float la2=1.;if(parti>0.){vec3 a=zone(clamp(u,0.,1.),0.);la2=1.-parti*smoothstep(.05,.45,max(a.x,a.y));c*=la2;}vec2 bord=abs(clamp(u,0.,1.)-u);float f=la2*texture2D(I,u,3.2).a*smoothstep(.025,0.,max(bord.x,bord.y));
+vec2 e=p+tourne(p,O[8],A[8],.45),h=e-plie(O[6]);h+=tourne(h,O[6],A[6],1.);h=(h-coin.xy)/coin.zw;
+if(coin2.z>0.){vec2 g=e-plie(O[5]);g+=tourne(g,O[5],A[5],1.);g=(g-coin2.xy)/coin2.zw;if(g.x>0.&&g.y>0.&&g.x<1.&&g.y<1.){vec4 b=texture2D(E,g);c=b+c*(1.-b.a);f=max(f,texture2D(E,g,3.2).a);}}
 if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.){vec4 b=texture2D(B,h);c=b+c*(1.-b.a);f=max(f,texture2D(B,h,3.2).a);}
 if(nuit.a>0.){vec3 k=c.rgb/max(c.a,.01);float l=dot(k,vec3(.3,.55,.15)),bas=smoothstep(500.,960.,q.y);
 vec3 s=mix(vec3(.035,.015,.085),nuit.rgb*.8,smoothstep(.12,.95,l));
@@ -118,9 +146,9 @@ function atelier() {
   gl.linkProgram(P); gl.useProgram(P);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); gl.useProgram(P); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const L = (n) => gl.getUniformLocation(P, n);
-  G = { gl, toile, O: L('O'), A: L('A'), t: L('t'), nuit: L('nuit'), flash: L('flash'), force: L('force'), coin: L('coin'), coin2: L('coin2'), vagues: L('vagues'), tex: new Map() };
-  gl.uniform1i(L('I'), 0); gl.uniform1i(L('Z'), 1); gl.uniform1i(L('B'), 2); gl.uniform1i(L('E'), 3);
+  const lieu = (n) => gl.getUniformLocation(P, n);
+  G = { gl, toile, ...Object.fromEntries(['O', 'A', 't', 'nuit', 'flash', 'force', 'coin', 'coin2', 'vagues', 'corps', 'axe', 'traine', 'parti'].map((n) => [n, lieu(n)])), tex: new Map() };
+  gl.uniform1i(lieu('I'), 0); gl.uniform1i(lieu('Z'), 1); gl.uniform1i(lieu('B'), 2); gl.uniform1i(lieu('E'), 3);
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = false; for (const d of Object.values(DIEUX)) d.tex = null; });
   toile.addEventListener('webglcontextrestored', () => { G = null; });
   return G;
@@ -135,9 +163,9 @@ function texture(gl, img, mip) {
 }
 /** Charge l'image et ses zones la première fois qu'on voit ce dieu. Rend vrai quand il est prêt. */
 export function dieuPret(id) {
-  const D = DIEUX[id];
-  if (D.img) return true;
-  if (!D.demande) { D.demande = Promise.all([D.image, D.image + '-zones', D.image + '-bras', ...(D.bras2 ? [D.image + '-bras2'] : [])].map(async (n) => { const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f]) => { D.zones = b; D.arme = e; D.arme2 = f; D.img = a; }, () => { D.demande = null; }); }
+  const Q = DIEUX[id];
+  if (Q.img) return true;
+  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', ...(Q.bras2 ? [Q.image + '-bras2'] : [])].map(async (n) => { const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f]) => { Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
   return false;
 }
 export const chargeDieu = (id) => { dieuPret(id); return DIEUX[id].demande; };
@@ -148,35 +176,44 @@ const nuits = new Map();
 const MARGE = 0.12; // les ailes débordent du cadre quand elles s'ouvrent
 /** Dessine le dieu vivant : origine au sol, regard vers la gauche. o : { t, u, flash, fige, ombre, aura } ; ombre (0 à 1) : l'armée des ombres l'a pris, son corps s'assombrit et se borde de la couleur aura. */
 export function dessineDieu(c, id, o) {
-  const D = DIEUX[id];
+  const Q = DIEUX[id];
   if (!dieuPret(id)) return false;
   const u = o.u ?? null, g = atelier();
-  if (!o.fige) A.fill(0);
-  const flotte = o.fige ? 0 : D.bouge(o.t, u !== null && u < 0.92 ? u : null);
-  c.save(); c.scale(D.k, D.k); c.translate(-D.pied[0], -D.pied[1] + flotte);
-  if (!g || (o.fige && !o.ombre)) { c.drawImage(D.img, 0, 0, 1024, 1024); if (D.bras2) c.drawImage(D.arme2, ...D.bras2); c.drawImage(D.arme, ...D.bras); }
+  A.fill(0); C.fill(0); L.fill(0); parti = 0;
+  const vif = u !== null && u < 0.92 ? u : null, m0 = o.court ? 1 : 0, flotte = o.fige ? 0 : Q.bouge(o.t, vif, m0);
+  if (!o.fige) {
+    const e = vif === null ? 0 : etapes(vif, LANCE); L[0] = 46 * m0 + 95 * e; L[1] = 34 * m0 + 70 * e; // cheveux et tissu suivent en retard
+    A[18] -= 1.1 * C[0] * Math.max(0, Q.pied[1] - Q.os[13]) / (Q.pied[1] - Q.os[15] + 60) ** 2; if (Q.bras2) A[15] -= 1.1 * C[0] * (Q.pied[1] - Q.os[11]) / (Q.pied[1] - Q.os[15] + 60) ** 2; // les bras penchent avec le dos
+  }
+  c.save(); c.scale(Q.k, Q.k); c.translate(-Q.pied[0], -Q.pied[1] + flotte);
+  if (!g || (o.fige && !o.ombre)) { c.drawImage(Q.img, 0, 0, 1024, 1024); if (Q.bras2) c.drawImage(Q.arme2, ...Q.bras2); c.drawImage(Q.arme, ...Q.bras); }
   else {
     const { gl } = g, m = c.getTransform(), taille = Math.max(128, Math.min(1024, Math.ceil(1024 * 1.24 * Math.hypot(m.a, m.b) / 32) * 32));
-    D.tex ??= [texture(gl, D.img, true), texture(gl, D.zones, false), texture(gl, D.arme, true), D.bras2 ? texture(gl, D.arme2, true) : null];
+    Q.tex ??= [texture(gl, Q.img, true), texture(gl, Q.zones, false), texture(gl, Q.arme, true), Q.bras2 ? texture(gl, Q.arme2, true) : null];
     gl.viewport(0, 1024 - taille, taille, taille); // le coin haut gauche de la toile
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 1024 - taille, taille, taille); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, D.tex[3] ?? D.tex[2]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, D.tex[2]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, D.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, D.tex[0]);
-    gl.uniform2fv(g.O, D.os); gl.uniform4fv(g.coin, D.bras); gl.uniform4fv(g.coin2, D.bras2 ?? AUCUN); gl.uniform2fv(g.vagues, D.vagues); gl.uniform3fv(g.A, o.fige ? REPOS : A);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, Q.tex[3] ?? Q.tex[2]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, Q.tex[2]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, Q.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, Q.tex[0]);
+    gl.uniform2fv(g.O, Q.os); gl.uniform4fv(g.coin, Q.bras); gl.uniform4fv(g.coin2, Q.bras2 ?? AUCUN); gl.uniform2fv(g.vagues, Q.vagues); gl.uniform3fv(g.A, o.fige ? REPOS : A);
     let n = AUCUN; if (o.ombre) { n = nuits.get(o.aura); if (!n) nuits.set(o.aura, n = [...rvb(o.aura), 1]); n[3] = o.ombre; }
-    gl.uniform4fv(g.nuit, n); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, o.fige ? 0 : u === null ? 1 : 1.5);
+    gl.uniform4fv(g.nuit, n); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, o.fige ? 0 : vif === null ? 1 : 1.5); gl.uniform4fv(g.corps, C); gl.uniform3f(g.axe, Q.os[16], Q.pied[1], Q.pied[1] - Q.os[15] + 60); gl.uniform2fv(g.traine, L); gl.uniform1f(g.parti, parti);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const f = 1024 * 1.24, b = f / taille; c.drawImage(g.toile, 1, 1, taille - 2, taille - 2, b - MARGE * 1024, b - MARGE * 1024, f - 2 * b, f - 2 * b);
   }
-  const pen = o.fige ? 0 : A[24] * 0.8 + A[21], ex = D.os[16], ey = D.os[17]; // les yeux suivent le corps qui se penche
-  for (const [x, y, r] of D.yeux) halo(c, x - pen * (y - ey), y + pen * (x - ex), r * 2.2, D.oeil, 0.42 + 0.16 * Math.sin(o.t * 2.4), r * 1.3);
+  const pen = o.fige ? 0 : A[24] * 0.8 + A[21], ex = Q.os[16], ey = Q.os[17]; // les yeux suivent le corps qui se penche
+  for (const [x, y, r] of Q.yeux) { corps(Q, x, y); halo(c, x - pen * (y - ey) + D[0], y + pen * (x - ex) + D[1], r * 2.2, Q.oeil, 0.42 + 0.16 * Math.sin(o.t * 2.4), r * 1.3); }
   c.restore();
   return true;
 }
 
 /** Où est la pointe de l'arme en ce moment, dans le même repère que dessineDieu. */
 export function pointe(id) {
-  const D = DIEUX[id], ox = D.os[12], oy = D.os[13], a = A[18], x = D.pointe[0] - ox, y = D.pointe[1] - oy, s = Math.sin(a), k = Math.cos(a);
-  return [(ox + A[19] + k * x - s * y - D.pied[0]) * D.k, (oy + A[20] + s * x + k * y - D.pied[1]) * D.k];
+  const Q = DIEUX[id], ox = Q.os[12], oy = Q.os[13], a = A[18], x = Q.pointe[0] - ox, y = Q.pointe[1] - oy, s = Math.sin(a), k = Math.cos(a);
+  corps(Q, ox, oy); return [(D[0] + ox + A[19] + k * x - s * y - Q.pied[0]) * Q.k, (D[1] + oy + A[20] + s * x + k * y - Q.pied[1]) * Q.k];
+}
+/** D'où part son attaque, juste après l'avoir dessiné : la pointe de l'arme, ou la tête du serpent. [x (négatif = devant), hauteur], comme gueule(). */
+export function depart(id) {
+  if (id === 'abysse') { const Q = DIEUX.abysse; return [(200 - Q.pied[0]) * Q.k, (Q.pied[1] - 200) * Q.k]; }
+  const p = pointe(id); p[1] = -p[1]; return p;
 }
 const hasard = (i) => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
 /** Un éclair d'un point à l'autre, qui change de chemin toutes les 90 ms. */

@@ -108,62 +108,12 @@ function orage(c, id, t, v, u) {
   if (Math.sin(t * 2.1 + 5) > 0.2) eclair(c, X(700), Y(700), X(560), Y(1010), t, 4, v * 0.8, 0.7);
   if (coup) { const f = 1 - Math.abs(u - 0.02) / 0.45; halo(c, ...pointe, 60, '#9fe6ff', f, 12); }
 }
-const lames = new Map();
-/** Un croissant de lumière effilé, peint une fois par couleur : la trace d'une lame. ang : inclinaison, sens : -1 pour le retourner. */
-function taillade(c, x, y, r, ang, sens, coul, f) {
-  if (f <= 0) return;
-  let m = lames.get(coul);
-  if (!m) {
-    lames.set(coul, m = document.createElement('canvas')); m.width = m.height = 256;
-    const g = m.getContext('2d'), d = g.createRadialGradient(128, 128, 62, 128, 128, 126);
-    d.addColorStop(0, coul + '00'); d.addColorStop(0.45, coul + '66'); d.addColorStop(0.78, coul); d.addColorStop(0.92, '#ffffff'); d.addColorStop(1, coul + '00');
-    g.fillStyle = d; g.fillRect(0, 0, 256, 256);
-    g.globalCompositeOperation = 'destination-out'; const q = g.createRadialGradient(172, 128, 116, 172, 128, 150); q.addColorStop(0, '#000'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
-  }
-  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= Math.min(1, f * 1.3); c.translate(x, y); c.rotate(ang + (1 - f) * 0.35 * sens); c.scale(1, sens * 1.15); const k = r * (1.02 + 0.1 * (1 - f)); c.drawImage(m, -k, -k, 2 * k, 2 * k); c.restore();
-}
-let pilierImg;
-function pilier(c, x, h, l, f) {
-  if (!pilierImg) {
-    pilierImg = document.createElement('canvas'); pilierImg.width = 128; pilierImg.height = 256; const g = pilierImg.getContext('2d'), d = g.createLinearGradient(0, 0, 128, 0);
-    d.addColorStop(0, '#ffd95e00'); d.addColorStop(0.3, '#ffd95e55'); d.addColorStop(0.42, '#ffe9a0cc'); d.addColorStop(0.5, '#ffffff'); d.addColorStop(0.58, '#ffe9a0cc'); d.addColorStop(0.7, '#ffd95e55'); d.addColorStop(1, '#ffd95e00');
-    g.fillStyle = d; g.fillRect(0, 0, 128, 256); g.globalCompositeOperation = 'destination-in'; const v = g.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, '#0000'); v.addColorStop(0.45, '#000'); v.addColorStop(0.93, '#000'); v.addColorStop(1, '#0000'); g.fillStyle = v; g.fillRect(0, 0, 128, 256);
-  }
-  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= f; c.drawImage(pilierImg, x - l * f, -h, 2 * l * f, h + 14); c.restore();
-}
-/** Le coup de chaque dieu, au bout de son arme. */
-const COUPS = {
-  sylve(c, t, u, x, y) { // des racines d'épines jaillissent du sol
-    const m = u < -0.1 ? 0 : lisse((u + 0.1) / 0.2) * (1 - lisse((u - 0.35) / 0.35)); halo(c, x, y, 60, '#6dff9a', 1 - Math.abs(u) / 0.7, 14); if (!m) return;
-    for (let i = 0; i < 7; i++) { const X = -78 - i * 17, h = (46 + 50 * hasard(i, 51)) * m, w = 7 + 5 * hasard(i, 52), p = -10 - 16 * hasard(i, 53); c.beginPath(); c.moveTo(X - w, 4); c.quadraticCurveTo(X - w * 0.4, -h * 0.5, X + p, -h); c.quadraticCurveTo(X + w * 0.9, -h * 0.45, X + w, 4); c.closePath(); c.fillStyle = i % 2 ? '#3f6b2a' : '#5a4030'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17220f'; c.stroke(); }
-    halo(c, -130, 0, 80, '#5fd36a', 0.6 * m, 16);
-  },
-  abysse(c, t, u, x, y) { // une vague qui roule vers l'ennemi
-    const n = (u + 0.15) / 0.85; if (n < 0 || n > 1) return; const f = Math.min(1, n * 6) * (1 - lisse((n - 0.55) / 0.45)), X = -60 - 190 * n, h = 105 * Math.sin(Math.min(1, n * 1.6) * 1.57);
-    c.save(); c.globalAlpha *= f; for (const [d, q, k, bas] of [[0, 1, '#2f8fe0', '#0d3f8a'], [12, 0.86, '#54c4f4', '#1766b8'], [25, 0.68, '#c4f7ff', '#3aa8e6']]) { c.beginPath(); c.moveTo(X + 120, 6); c.bezierCurveTo(X + 80, -h * 0.2 * q, X + 50 + d, -h * q, X - 6 + d, -h * q); c.bezierCurveTo(X - 42 + d, -h * q, X - 48 + d, -h * 0.62 * q, X - 26 + d, -h * 0.52 * q); c.bezierCurveTo(X - 14 + d, -h * 0.75 * q, X + 14 + d, -h * 0.6 * q, X + 8 + d, 6); c.closePath(); const g = c.createLinearGradient(0, -h * q, 0, 6); g.addColorStop(0, k); g.addColorStop(1, bas); c.fillStyle = g; c.fill(); }
-    c.lineWidth = 1.6; c.strokeStyle = '#d6fbffa0'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(X + 96 - i * 17, -2); c.quadraticCurveTo(X + 58 - i * 11, -h * (0.35 + 0.12 * i), X + 14 - i * 4, -h * (0.62 + 0.07 * i)); c.stroke(); }
-    c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = '#f2feff'; c.beginPath(); c.moveTo(X + 60, -h * 0.7); c.bezierCurveTo(X + 30, -h * 1.03, X - 44, -h * 1.08, X - 28, -h * 0.55); c.stroke();
-    for (let i = 0; i < 9; i++) { const a = hasard(i, 61); c.beginPath(); c.arc(X - 30 - 40 * a, -h * (0.5 + 0.8 * hasard(i, 62)) - 12 * Math.sin(t * 9 + i), 2 + 3 * a, 0, TAU); c.fillStyle = '#d6fbff'; c.fill(); } c.restore();
-  },
-  brasier(c, t, u) { // deux sabres, deux croissants de feu
-    taillade(c, -40, -104, 122, 0.35, 1, '#ff5a14', u < -0.12 ? 0 : 1 - Math.abs(u - 0.06) / 0.34); taillade(c, -48, -96, 112, -0.45, -1, '#ff9a1e', u < 0.06 ? 0 : 1 - Math.abs(u - 0.26) / 0.36);
-    if (u > -0.1 && u < 0.6) halo(c, -150, -80, 95, '#ff5a1c', 0.8 * (1 - Math.abs(u - 0.15) / 0.5), 24);
-  },
-  faucheuse(c, t, u) { // la faux : un grand croissant violet
-    const f = u < -0.14 ? 0 : 1 - Math.abs(u - 0.06) / 0.5; taillade(c, -40, -116, 150, 0.3, 1, '#8a35ff', f); if (f > 0) halo(c, -165, -90, 90, '#7a22ff', 0.7 * f, 20);
-  },
-  aurore(c, t, u, x, y) { // un pilier de lumière tombe sur l'ennemi
-    const f = u < -0.12 ? 0 : 1 - Math.abs(u - 0.08) / 0.5; halo(c, x, y, 80, '#fff0a0', Math.max(0, 1 - Math.abs(u) / 0.7), 20); if (f <= 0) return;
-    pilier(c, -160, 340, 74, f); if (f > 0.3) pilier(c, -205, 260, 26, f * 0.7), pilier(c, -118, 240, 22, f * 0.7); halo(c, -160, 0, 100, '#ffe27a', f, 26);
-  },
-};
 /** Ce qui vit autour d'un dieu, par-dessus lui. */
 function autour(c, id, t, v, u) {
   if (id === 'seraphin') return orage(c, id, t, v, u);
   const [x, y] = bout(id), F = AMBIANCES[id];
   if (id === 'sylve' || id === 'aurore' || id === 'faucheuse') halo(c, x, y, 44, F.lueur, (0.45 + 0.15 * Math.sin(t * 3)) * v, 8);
   if (F.vol) papillons(c, t, 7, 300, 250, 10, F.vol, v);
-  if (u !== null && u > -0.7 && u < 0.75) { c.save(); c.globalAlpha *= v; c.translate(58, 0); COUPS[id](c, t, u, x - 58, y); c.restore(); }
 }
 /** En combat, dans l'équipe ou comme gardien. Même repère que dessineMonstre. */
 export function dessineMythe(c, e, o) {
@@ -176,7 +126,7 @@ export function dessineMythe(c, e, o) {
   halo(c, 0, -150, 210, F.lueur, (N ? 0.16 : 0.3 + 0.05 * Math.sin(o.t * 2)) * v);
   if (N) { halo(c, 0, -120, 200, N, 0.34 * v); if (!o.leger) { flammes(c, o.t, 96, 250, N, 0.16 * v, 9); fumee(c, o.t, 120, 0.95); } }
   if (!o.leger) { rayonsOr(c, 4, -165, 190, o.t, (N ? 0.13 : 0.34) * v, F.rayons); plumes(c, o.t, 5, 260, 250, 24, 0.9 * v, 0, F.chute); }
-  const D = { t: o.t, u: o.u, flash: N ? o.flash : Math.min(0.22, o.flash ?? 0), fige: !!o.leger, ombre: N ? 1 : 0, aura: N };
+  const D = { t: o.t, u: o.u, flash: N ? o.flash : Math.min(0.22, o.flash ?? 0), fige: !!o.leger, court: o.court, ombre: N ? 1 : 0, aura: N };
   if (!dessineDieu(c, e.id, D)) dessineBoss(c, e.id, { t: o.t, leger: true });
   if (N && !o.leger) { fumee(c, o.t * 1.3 + 4, 92, 0.75); flammes(c, o.t + 3, 74, 90, N, 0.18 * v, 5); } // ses pieds se perdent dans l'ombre
   if (!o.leger) autour(c, e.id, o.t, v, o.u ?? null);

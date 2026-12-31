@@ -475,4 +475,9 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Lieux lointains** : deuxième page des expéditions, portail 100. Faille (éclats), forge perdue (étoiles de l'arme portée), temple (niveaux des dieux, dès le premier dieu). Images : `outils/lieux`, sculptées comme les autres.
 - Simulé depuis zéro, joueur parfait, expéditions d'une heure (`EXPE=1 node outils/joueur.mjs 8 7`, 4 graines) : portails par heure 150, 270, 370, 460, 600, 630, 710, 920. Les dieux arrivent vers 1 h 20, 2 h 35, 3 h 25, 4 h 20, 5 h et 7 h, battus au premier ou au deuxième essai, en 9 à 70 s. Sans dieux ni expéditions (`SANS=1`, 9 h) : environ 755.
 - Outils : `outils/mythes/gardien.mjs <dossier> <id> combat,ecrans,pouvoirs` (images), `outils/joueur.mjs` (rythme).
+- **Mouvement** (retour de Bryan du 31/12 : « rigides ») : `plie()` dans `pantins-mythes.js` courbe, tasse et tourne tout le corps ; cheveux et tissu suivent en retard ; un geste lent toutes les 7 s au repos.
+- **Attaques** : `coups-mythes.js`. Sylve `ronces`, Abysse `serpent` (il quitte vraiment ses épaules), Brasier `sabres`, Faucheuse `faux`, Aurore `lumiere`, Séraphin `vent`.
+- **Plusieurs dieux** : `placeDieux` (scene.js), plus petits, sur deux étages, derrière les autres ombres. Ils attaquent chacun leur tour (`majDieu`, action.js) et grandissent à ce moment. Leurs dégâts, eux, tombent toujours au même rythme.
+- Outils : `outils/mythes/six.mjs`, `coups.mjs`, `film.mjs`.
+- Limite connue : les nombres du jeu s'arrêtent à 1e308. Un joueur parfait est à 1e163 au portail 781 ; le mur viendrait vers le portail 1 400.
 - Pas encore vérifié : fluidité sur un vrai téléphone.

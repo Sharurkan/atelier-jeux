@@ -47,4 +47,5 @@ for (; t < H * 3600; t += 1 / 20 / M.vitesse()) {
   }
 }
 console.log(`graine ${G} : portail par heure ${[...heures.slice(1), S.meilleur].join(' ')} | couronnes ${cours.join(' ')} | équipe ${S.equipe.map((i) => i + S.ombres[i].niv).join(' ')}`);
+console.log(`   grands nombres (limite 1e308) : force ${S.force}, vitalité ${S.vita}, or ${S.or.toExponential(1)}, vie ${M.vieMax().toExponential(1)}, ennemi ${(R.ennemi?.max ?? 0).toExponential(1)}`);
 for (const d of dieux) console.log('   ' + d);

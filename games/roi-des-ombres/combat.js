@@ -2,13 +2,14 @@
 // u : -1..0 élan avant le coup, 0 l'impact, 0..1 le retour. null : au repos.
 import { SOL } from './decor.js';
 import { halo, ligne, TAU } from './trait.js';
+import { COUPS_DIEUX, coupDieu } from './coups-mythes.js';
 import { jet, lave, toile, eruption, hantise, vent } from './attaques.js';
 
 export const PIED = SOL + 14; // là où se battent le héros et l'ennemi
 const TYPES = { loup: 'bond', gobelin: 'bond', chevalier: 'charge', demon: 'feu', dragon: 'souffle', araignee: 'fil', golem: 'seisme', spectre: 'spectre' };
 export const typeDe = (e) => e.attaque ?? TYPES[e.corps] ?? 'charge';
 /** Un tireur reste à sa place, les autres vont au contact. */
-export const deLoin = (type) => type === 'feu' || type === 'souffle' || type === 'fil' || type === 'seisme' || type === 'vent';
+export const deLoin = (type) => type === 'feu' || type === 'souffle' || type === 'fil' || type === 'seisme' || type === 'vent' || type === 'ronces' || type === 'serpent' || type === 'lumiere';
 
 // Profondeur z : 0 la ligne de combat, 1 le fond, négatif devant le héros.
 export const solY = (z) => PIED - z * (z > 0 ? 80 : 70);
@@ -42,6 +43,15 @@ export function mouvement(type, u, film) {
   } else if (type === 'spectre') {
     if (u < 0) { if (p < 0.38) m.alpha = 1 - p / 0.38; else { m.a = 1; m.alpha = borne((p - 0.45) / 0.3); m.pose = 1; m.rot = 0.12; m.h = 14; } } else if (q < 0.45) { m.a = 1; m.pose = q < 0.3 ? 1 : 0; m.alpha = 1 - borne((q - 0.2) / 0.25); m.rot = 0.12; m.h = 14; } else m.alpha = borne((q - 0.55) / 0.4);
     if (film) m.rot *= 0.2;
+  } else if (type === 'sabres') { // il se ramasse, bondit, frappe deux fois, puis recule d'un saut
+    m.pose = 1;
+    if (u < 0) { if (p < 0.42) { const s = doux(p / 0.42); m.a = -0.08 * s; m.sy = 1 - 0.05 * s; } else { const k = (p - 0.42) / 0.58; m.a = -0.08 + 1.08 * doux(k); m.h = Math.sin(k * Math.PI) * 78; m.rot = 0.1 * Math.sin(k * Math.PI); } } else { const k = borne((q - 0.4) / 0.6); m.a = 1 - doux(k); m.h = Math.sin(k * Math.PI) * 38; m.rot = -0.05 * Math.sin(k * Math.PI); }
+  } else if (type === 'faux') { // elle se dissout, reparaît contre l'ennemi, fauche, et s'efface
+    m.pose = 1; m.h = 12;
+    if (u < 0) { m.a = p < 0.36 ? 0 : 1; m.alpha = p < 0.36 ? 1 - doux(borne(p / 0.32)) : doux(borne((p - 0.4) / 0.22)); } else { m.a = q < 0.72 ? 1 : 0; m.alpha = q < 0.72 ? 1 - doux(borne((q - 0.48) / 0.22)) : doux(borne((q - 0.74) / 0.24)); }
+    m.alpha = borne(m.alpha);
+  } else if (type === 'ronces' || type === 'serpent' || type === 'lumiere') { // les pieds au même endroit : c'est leur corps qui bouge
+    m.pose = 1; m.a = type === 'serpent' ? 0.07 * (u < 0 ? doux(p) : 1 - doux(q)) : 0;
   } else if (type === 'vent') { // il s'élève, puis tranche l'air sans quitter sa place
     m.h = 34 * (u < 0 ? doux(p) : 1 - doux(q)); m.pose = 1;
   } else { // à distance : on se cabre, puis on lâche
@@ -97,6 +107,7 @@ export function effet(c, type, u, x1, y1, x2, y2, coul, t, k = 1, s1 = PIED, s2 
   const dx = x2 - x1;
   if (type === 'souffle') jet(c, u, x1, y1, x2, y2, coul, t, k);
   else if (type === 'feu') lave(c, u, x1, y1, x2, s1, s2, coul, t, k);
+  else if (COUPS_DIEUX.has(type)) coupDieu(c, type, u, x1, y1, x2, y2, t, k, s2);
   else if (type === 'vent') vent(c, u, x1, y1, x2, y2, coul, t, k);
   else if (type === 'fil') toile(c, u, x1, y1, x2, y2, coul, t, k);
   else if (type === 'seisme') eruption(c, u, x1, x2, s1, s2, coul, t, k);
