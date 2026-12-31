@@ -261,7 +261,7 @@ function avanceCombat(dt) {
 export const evolutions = []; // en attente de leur scène
 /** Vitesse d'une scène : entière la première fois, plus rapide ensuite. */
 export function allure(k) { if (S.scenes.includes(k)) return TUNING.dejaVue; S.scenes.push(k); return 1; }
-function montreEvolution() { const e = evolutions.shift(); game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
+function montreEvolution() { const e = evolutions.shift(); game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(e.cent ? `cent:${e.cent}` : ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
 /** Première arrivée dans un monde : deux secondes de carte, une seule fois. */
 let pretPour = 0;
 function decouvre() {
@@ -291,7 +291,7 @@ export function update(dt) {
     const r = game.recit;
     const t0 = r.t;
     r.t += dt * (r.v ?? 1);
-    if (r.p < 0) { if (!t0) son('evolueMonte'); if (t0 < 0.75 && r.t >= 0.75) { son('leveSort'); juice.shake(0.7); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) son('leveAppel', { vol: 0.8 }); if (t0 < 3.7 && r.t >= 3.7) { son('leveSort', { vol: 0.8 }); } } else if (t0 < 0.3 && r.t >= 0.3) son('portailSort', { vol: 0.8 });
+    if (r.p < 0) { if (!t0) son('evolueMonte'); if (t0 < 0.75 && r.t >= 0.75) { son('leveSort'); if (r.cent) son('palier'); juice.shake(r.cent ? 1 : 0.7); } } else if (r.p === 0) { if (t0 < 1.9 && r.t >= 1.9) son('leveAppel', { vol: 0.8 }); if (t0 < 3.7 && r.t >= 3.7) { son('leveSort', { vol: 0.8 }); } } else if (t0 < 0.3 && r.t >= 0.3) son('portailSort', { vol: 0.8 });
     if (r.t >= r.fin) { game.recit = null; if (!r.p) salue(); }
     return;
   }

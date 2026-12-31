@@ -11,6 +11,7 @@ export const LEXIQUE = [
   ['Éléments', '« Craint » en haut de l’écran dit quel élément fait plus de dégâts dans ce monde. Sors une ombre de cet élément.', 'craint faiblesse feu givre acier vide toile bete'],
   ['Évolutions', 'Une ombre change d’allure aux niveaux 10 et 25. Elle devient bien plus forte à chaque fois.', 'niveau general soldat xp'],
   ['Une ombre en double', 'Reprendre une âme que tu as déjà nourrit ton ombre : elle gagne beaucoup d’XP.', 'deja nourrir doublon'],
+  ['Paliers des ombres', 'Au niveau 50, puis tous les 25 niveaux : dégâts ×1,5 et 5 niveaux offerts. Aux niveaux 100, 200, 300… : dégâts ×10 !', 'niveau 100 200 maréchal monarque éternel souverain divin titre'],
   ['Âme corrompue', 'Une âme marquée d’un sceau d’or, plus rare. L’ombre qui en sort frappe plus fort que la normale.', 'sceau or doré corrompre rare'],
   ['Favorite', 'Le cœur sur la carte d’une ombre. « Meilleure » et le mode automatique ne la rangent jamais.', 'coeur garder equipe'],
   ['Acheter vite', 'Garde le doigt sur « Améliorer » : les niveaux s’enchaînent, de plus en plus vite. Lâche pour arrêter.', 'maintenir ameliorer achat force niveau doigt rapide'],

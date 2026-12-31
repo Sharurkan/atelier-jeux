@@ -1208,6 +1208,17 @@ Maréchal|Marshal
 Monarque|Monarch
 Éternel #|Eternal #
 Éternel|Eternal
+Paliers des ombres|Shadow milestones
+Au niveau 50, puis tous les 25 niveaux : dégâts ×1,5 et 5 niveaux offerts. Aux niveaux 100, 200, 300… : dégâts ×10 !|At level 50, then every 25 levels: damage ×1.5 and 5 free levels. At levels 100, 200, 300…: damage ×10!
+Souverain #|Sovereign #
+Souverain|Sovereign
+Divin #|Divine #
+Divin|Divine
+Absolu #|Absolute #
+Absolu|Absolute
+NIVEAU #|LEVEL #
+Dégâts ×#|Damage ×#
+Son bonus ×#  ·  +# niveaux|Its bonus ×#  ·  +# levels
 Force|Strength
 Arme|Weapon
 Essence|Essence

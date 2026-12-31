@@ -127,7 +127,7 @@ export async function raccourcis() {
   if (params.get('symboles')) S.reglages.symboles = true;
   if (params.get('degats')) S.reglages.degats = params.num('degats', 0); // ?degats=1 gros, 2 aucun
   if (m === 'ouverture') game.recit = { t: 0, p: 0, fin: DUREE_OUVERTURE };
-  if (m === 'evolution') game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, id: params.get('id') ?? 'croc', forme: params.num('forme', 1), corrompue: false };
+  if (m === 'evolution') game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, id: params.get('id') ?? 'croc', forme: params.num('forme', params.get('cent') ? 2 : 1), corrompue: false, cent: params.num('cent', 0) }; // &cent=200 : la scène d'un palier géant
   if (m === 'systeme') { systeme('Niveau 17', 'PUISSANCE +2 %', PAL.accent, 1.7); systeme('Une place de plus !', 'TU PEUX SORTIR 5 OMBRES', '#8dffb0', 2.6); systeme('L’Éveil', 'NOUVEAU POUVOIR DÉBLOQUÉ', PAL.secondary, 2.8); }
   if (m === 'spectacle') lanceSpectacle();
   if (params.get('rentree')) ['gobelin', 'loup', 'plainte'].slice(0, params.num('rentree', 1)).forEach((id, l) => { if (S.ombres[id] && !S.equipe.includes(id)) { S.missions[l] = { ids: [id], h: 1, fin: Date.now() - 1000 }; S.relances[l] = { ids: [id], h: 1 }; } }); // ?rentree=2 : expéditions finies

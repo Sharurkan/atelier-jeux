@@ -4,7 +4,7 @@ import { decor, dessineDecor, decorPret, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
 import { flaque } from './theatre.js';
-import { FORMES } from './logique.js';
+import { FORMES, TUNING as REGLES, titre } from './logique.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 
 export const DUREE_OUVERTURE = 5.4;
@@ -98,15 +98,15 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     ctx.globalAlpha = 1;
     voile(1 - t / 0.2); voile((t - DUREE_VOYAGE + 0.25) / 0.25);
   }
-  /** L'ombre tremble, éclate en lumière et réapparaît dans sa nouvelle forme. r : id, forme (0 à 2), corrompue. */
+  /** L'ombre tremble, éclate en lumière et réapparaît dans sa nouvelle forme. r : id, forme (0 à 2), corrompue. cent : 100, 200, 300… un palier géant, tout en or, sans changer de corps. */
   function evolution(t, r) {
     const plus = r.corrompue ? 3 : 0;
-    const c = AURA[r.forme];
+    const c = r.cent ? '#ffd76a' : AURA[r.forme];
     const u = Math.min(1, t / 0.75);
     const apres = t >= 0.75;
     const e = apres ? 1 + 0.22 * Math.max(0, 1 - (t - 0.75) / 0.3) ** 2 : 0.9 + 0.06 * u;
     ctx.fillStyle = melange(c, '#0a0718', 0.86); ctx.fillRect(0, 0, W, H);
-    if (apres) rayons(W / 2, 470, 22, c, 0.2, 120, t * 0.25);
+    if (apres) rayons(W / 2, 470, r.cent ? 34 : 22, c, r.cent ? 0.36 : 0.2, 120, t * (r.cent ? 0.5 : 0.25));
     halo(ctx, W / 2, 470, 260 + 160 * (apres ? 1 : u), c, apres ? 0.7 : 0.25 + 0.5 * u);
     flaque(ctx, W / 2, 690, 220, c, t);
     if (!apres) for (let i = 0; i < 14; i++) { // la lumière est aspirée vers elle
@@ -116,18 +116,19 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     ctx.save();
     ctx.translate(W / 2 + (apres || S.reglages.calme ? 0 : Math.sin(t * 74) * 7 * u), 690);
     ctx.scale(e, e);
-    cartes.debout(ctx, r.id, 470, 440, { t, forme: (apres ? r.forme : r.forme - 1) + plus });
+    cartes.debout(ctx, r.id, 470, 440, { t, forme: (apres || r.cent ? r.forme : r.forme - 1) + plus });
     ctx.restore();
     if (!apres) voile(u * u * 0.5, c);
     else if (!S.reglages.calme) voile(1 - (t - 0.75) / 0.3, '#ffffff');
     if (apres) {
       const a = lisse((t - 0.85) / 0.2);
       ctx.globalAlpha = a;
-      txt('ÉVOLUTION', W / 2, 96, 22, c, 'center', 800);
+      const nb = (x) => String(x).replace('.', ',');
+      txt(r.cent ? `NIVEAU ${r.cent}` : 'ÉVOLUTION', W / 2, 96, 22, c, 'center', 800);
       txtBord(ESP[r.id].nom, W / 2, 142, 44, '#ffffff');
-      txt(`${FORMES[r.forme - 1]} → ${FORMES[r.forme]}`, W / 2, 190, 25, c, 'center', 900);
-      txtBord('Dégâts ×1,3', W / 2, 772, 32, '#ffffff');
-      txt('et son bonus grandit', W / 2, 808, 19, '#ffffffc0', 'center', 700);
+      txt(r.cent ? titre(r.cent) : `${FORMES[r.forme - 1]} → ${FORMES[r.forme]}`, W / 2, 190, 25, c, 'center', 900);
+      txtBord(r.cent ? `Dégâts ×${nb(REGLES.palier.cent.force)}` : 'Dégâts ×1,3', W / 2, r.cent ? 766 : 772, r.cent ? 58 : 32, r.cent ? '#ffe9a8' : '#ffffff');
+      txt(r.cent ? `Son bonus ×${nb(REGLES.palier.cent.don)}  ·  +${REGLES.palier.niveaux} niveaux` : 'et son bonus grandit', W / 2, r.cent ? 818 : 808, r.cent ? 22 : 19, '#ffffffc0', 'center', 700);
       ctx.globalAlpha = 1;
     }
     voile(1 - t / 0.15); voile((t - DUREE_EVOLUTION + 0.2) / 0.2);

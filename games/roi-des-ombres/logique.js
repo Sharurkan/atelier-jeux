@@ -33,7 +33,7 @@ export const TUNING = {
   // Ombres : XP gagnée seulement quand elles sont sorties. xp = base × (1 + pas × portail), plus pour les chefs.
   ombreNiv: 0.06, ombreDon: 0.03, // par niveau : dégâts, bonus
   ombreXp: { base: 1, pas: 0.25, elite: 4, boss: 10, repas: 14, plein: 75 }, ombreXpMax: [14, 1.23, 25, 1.05], // premier niveau, croissance, puis croissance douce après ce niveau
-  palier: { premier: 50, pas: 25, niveaux: 5, force: 1.5, don: 1.1 }, // grands paliers des ombres, sans fin : niveaux offerts, dégâts, bonus
+  palier: { premier: 50, pas: 25, niveaux: 5, force: 1.5, don: 1.1, cent: { force: 10, don: 1.5 } }, // grands paliers des ombres, sans fin : niveaux offerts, dégâts, bonus ; cent : à la place, aux niveaux 100, 200, 300…
   evolutions: [10, 25], evolForce: 1.3, evolDon: 1.2, // niveaux d'évolution, multiplicateurs à chaque forme
   places: [1, 5, 10, 15, 20, 30], // niveau du héros qui ouvre chaque place d'ombre
   chargeCoup: 0.045, technique: 9, // multiplicateur de la technique
@@ -65,11 +65,16 @@ const SRC = ESPECES.length + 1;
 const RANG_ESP = Object.fromEntries(ESPECES.map((e, i) => [e.id, i + 1]));
 
 export const FORMES = ['Ombre', 'Élite', 'Général'];
-const TITRES = ['Maréchal', 'Monarque', 'Éternel']; // un titre par grand palier, puis Éternel 2, 3…
+const TITRES = ['Maréchal', 'Monarque']; // niveaux 50 et 75
+const GEANTS = ['Éternel', 'Souverain', 'Divin', 'Absolu']; // niveaux 100, 200, 300, 400 ; entre deux : Éternel 2, 3, 4 ; après : Absolu 5, 6…
 /** Grands paliers atteints à ce niveau, niveau du palier k, titre porté. */
 export const paliers = (niv) => Math.max(0, Math.floor((niv - T.palier.premier) / T.palier.pas) + 1);
+/** Paliers géants atteints : niveaux 100, 200, 300… */
+export const cents = (niv) => Math.floor(niv / 100);
+/** Tout ce que les grands paliers multiplient à ce niveau. k : 'force' (dégâts) ou 'don' (bonus). */
+export const multPalier = (k, niv) => T.palier[k] ** (paliers(niv) - cents(niv)) * T.palier.cent[k] ** cents(niv);
 export const nivPalier = (k) => T.palier.premier + (k - 1) * T.palier.pas;
-export const titre = (niv) => { const k = paliers(niv); return k ? (k <= TITRES.length ? TITRES[k - 1] : `Éternel ${k - TITRES.length + 1}`) : FORMES[T.evolutions.filter((x) => niv >= x).length]; };
+export const titre = (niv) => { const k = paliers(niv); if (k > TITRES.length) { const g = Math.min(cents(niv), GEANTS.length); const n = k - paliers(g * 100) + 1; return n > 1 ? `${GEANTS[g - 1]} ${n}` : GEANTS[g - 1]; } return k ? TITRES[k - 1] : FORMES[T.evolutions.filter((x) => niv >= x).length]; };
 
 // Réponses automatiques aux rencontres. Sans réponse choisie, le jeu demande.
 export const REPONSES = { marchand: ['etoile', 'ame', 'essence', 'passe'], rouge: ['pret', 'entre', 'passe'], coffre: ['ouvre', 'passe'], rival: ['bat', 'passe'] };
@@ -217,8 +222,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     benie: () => S.benie > 0,
     multOmbre: () => (S.benie > 0 ? 1 + T.expe.benir[0] : 1) * (1 + don('ombre')) * tenue.ombre() * M.serment() * (1 + rel('ombre')) * grace('ombre') * fav('ombres') * (dj ? dj.multOmbre() : 1),
     forme: (id, n = S.ombres[id]?.niv ?? 1) => T.evolutions.filter((x) => n >= x).length,
-    donOmbre: (id, n = S.ombres[id]?.niv ?? 1) => ESP[id].don[1] * (1 + T.ombreDon * (n - 1)) * T.evolDon ** M.forme(id, n) * T.palier.don ** paliers(n) * (S.ombres[id]?.corrompue ? T.corrompu.don : 1),
-    degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() / fav('lame') * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * T.palier.force ** paliers(n) * M.multOmbre() * (M.affin(id) ? M.affinite() : 1) * (M.porte(id) ? T.meteo.el : 1) * (mto() === 'eclipse' ? T.meteo.ombre : 1) * (S.ombres[id]?.corrompue ? T.corrompu.force : 1),
+    donOmbre: (id, n = S.ombres[id]?.niv ?? 1) => ESP[id].don[1] * (1 + T.ombreDon * (n - 1)) * T.evolDon ** M.forme(id, n) * multPalier('don', n) * (S.ombres[id]?.corrompue ? T.corrompu.don : 1),
+    degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() / fav('lame') * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * multPalier('force', n) * M.multOmbre() * (M.affin(id) ? M.affinite() : 1) * (M.porte(id) ? T.meteo.el : 1) * (mto() === 'eclipse' ? T.meteo.ombre : 1) * (S.ombres[id]?.corrompue ? T.corrompu.force : 1),
     dpsOmbre: (id) => M.degatOmbre(id) * ESP[id].vit * (1 + ESP[id].crit * (M.critDegats() - 1)),
     dpsHeros: () => M.attaque() * M.cadence() * (1 + M.crit() * (M.critDegats() - 1)),
     // D'où vient chaque stat du héros : [nom, valeur, genre] ; genre x : multiplie, p : pourcentage ajouté.
@@ -502,7 +507,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     const niv = o.niv;
     const k = o.pal ?? 0;
     monte(o, n * M.xpBonus());
-    if ((o.pal ?? 0) > k) emet('palier', { id, k: o.pal, muet }); // rare : annoncé même au repos
+    if ((o.pal ?? 0) > k) emet('palier', { id, k: o.pal, de: k, muet }); // rare : annoncé même au repos
     if (muet) return;
     if ((o.pal ?? 0) > k) return;
     if (M.forme(id) > avant) emet('evolue', { id, forme: M.forme(id) });

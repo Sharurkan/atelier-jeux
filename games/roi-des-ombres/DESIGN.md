@@ -137,7 +137,7 @@ Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.
 
 ## Progression longue (28/12/2026)
 - Talents : 5 branches (`VOIES`), 40 talents. Le dernier de chaque branche est sans limite (`…SF`) : gain multiplié à chaque rang, prix `5 + 2 × rang^1,3`. C'est ce prix qui règle la vitesse de la fin de partie.
-- Âmes : grands paliers au niveau 50, 75, 100… (`T.palier`) : +5 niveaux une fois (`o.pal` = paliers déjà payés), dégâts ×1,5, bonus ×1,1. Titres Maréchal, Monarque, Éternel. XP plus douce après le niveau 25. L'XP garantie d'une âme en double diminue après le niveau 75 (`ombreXp.plein`), sinon les niveaux s'emballent.
+- Âmes : grands paliers au niveau 50, 75, 100… (`T.palier`) : +5 niveaux une fois (`o.pal` = paliers déjà payés), dégâts ×1,5, bonus ×1,1 (aux niveaux 100, 200, 300… : voir « Paliers géants »). Titres Maréchal, Monarque, Éternel, Souverain, Divin, Absolu. XP plus douce après le niveau 25. L'XP garantie d'une âme en double diminue après le niveau 75 (`ombreXp.plein`), sinon les niveaux s'emballent.
 - Vitesse ×3 : `M.vitesse()`, jusqu'à `S.explore` (record d'avant l'Éveil). Trois pas entiers de combat par image. Jamais en duel, siège, Tour ou pendant un choix.
 - Tour : pente plus douce après l'étage 100 (`pasDoux`), grand gardien tous les 50 étages avec une Grâce (`GRACES`), reliques qui se répètent et s'ajoutent.
 - Réglages (roue dentée) : vitesse, écran allumé (`veille.js`), son. `S.reglages`.
@@ -437,3 +437,11 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - Demande de Bryan : dire combien d'éclats il reste avant le meilleur Éveil, à la place du prix du plan.
 - Règle : à la première défaite au portail le plus haut (secours : 90 s sans nouveau portail). Simulée contre d'autres (délais, 2 ou 3 défaites, rendement par minute) : la meilleure depuis zéro (note 119 contre 112 pour l'ancien conseil) et depuis le portail 140 (199 contre 194).
 - « Encore environ N éclats » est une estimation : on tombe d'habitude au record des vies d'avant, ou jusqu'à 5 portails plus loin. Repère : record + 2 (`loin`).
+
+### Paliers géants : niveaux 100, 200, 300… (v1.9, 31/12/2026)
+
+- Demande de Bryan : que ces paliers soient « ultra marquants niveau boost ». `T.palier.cent` : dégâts ×10 et bonus ×1,5, à la place de ×1,5 et ×1,1. Les 5 niveaux offerts restent.
+- Calculé d'après le niveau : une ombre déjà passée en profite tout de suite, sans import.
+- Scène dorée en plein écran (`recits.evolution`, `cent`), plus rapide les fois suivantes ; simple annonce en siège, duel, donjon ou Tour. Voir : `?montre=evolution&id=croc&cent=200`.
+- Simulé, 3 graines. Depuis zéro, 8 h : portail 202 à 253 contre 170 à 215. Depuis une partie au portail 140, 7 h : 328 contre 258. Pas d'emballement.
+- L'Éveil à la première défaite reste le meilleur depuis le portail 140 (5 h : 297 contre 290) ; depuis zéro, à égalité avec deux défaites. L'ordre du plan conseillé n'a pas été recherché de nouveau.

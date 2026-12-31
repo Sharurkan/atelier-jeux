@@ -5,7 +5,7 @@ import { DUREE_RANG } from './vitrines.js';
 import { halo, ligne, TAU } from './trait.js';
 import { PIED, typeDe } from './combat.js';
 import { marque, ENTREES, dureeMort, photographie } from './theatre.js';
-import { ARME, court, titre, TUNING as REGLES, FORMES } from './logique.js';
+import { ARME, court, titre, nivPalier, TUNING as REGLES, FORMES } from './logique.js';
 import { TENUES, ESP, COUL_RANG, PALIERS_EVEIL } from './donnees.js';
 import { SOL } from './decor.js';
 import { dessineMonstre } from './monstres.js';
@@ -251,10 +251,14 @@ export const EMET = {
     texte(x, SOL + y - Math.min(380, hautO(i)) - 12, `Niv. ${niv}`, { color: '#c59aff', size: 17, life: 1.1 });
     fx2d.burst({ x, y: SOL + y - 30, count: 10, colors: ['#c59aff', '#ffffff'], speed: [40, 160], life: [0.3, 0.7] });
   },
-  palier({ id }) {
+  palier({ id, k, de = k - 1 }) {
     const n = S.ombres[id].niv;
     const c = AURA[look(id)];
-    annonce(ESP[id].nom, `${titre(n).toUpperCase()}  ·  +${REGLES.palier.niveaux} NIVEAUX, DÉGÂTS ×${String(REGLES.palier.force).replace('.', ',')}`, c, 2.6);
+    let cent = 0; for (let j = de + 1; j <= k; j++) if (nivPalier(j) % 100 === 0) cent = nivPalier(j); // 100, 200, 300… : le palier géant, même si un gros repas en passe plusieurs
+    if (cent && !(R.siege || R.duel || R.donjon || tour())) { evolutions.push({ id, forme: 2, corrompue: !!S.ombres[id].corrompue, cent }); sauver(); return; } // sa scène, dès que le combat souffle
+    const force = String(cent ? REGLES.palier.cent.force : REGLES.palier.force).replace('.', ',');
+    annonce(ESP[id].nom, `${titre(n).toUpperCase()}  ·  +${REGLES.palier.niveaux} NIVEAUX, DÉGÂTS ×${force}`, cent ? '#ffd76a' : c, cent ? 3.4 : 2.6);
+    if (cent) juice.shake(0.9);
     juice.flash(c, 0.4, 0.6);
     son('palier');
     sauver();

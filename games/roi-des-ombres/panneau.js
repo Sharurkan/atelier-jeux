@@ -26,7 +26,7 @@ const NOMS_BONUS = { or: 'Or', crit: 'Critique', vie: 'Vie', attaque: 'Attaque',
 export const texteBonus = (i) => { const [k, v] = M.bonusTenue(i); return NOMS_BONUS[k] ? `${NOMS_BONUS[k]} +${pct(v)}` : TENUES[i].bonus; };
 export const pct = (x) => `${Math.round(x * 100)} %`;
 export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Ombres' };
-const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); return n ? `Niv. ${n} : évolue en ${FORMES[REGLES.evolutions.indexOf(n) + 1]}` : `Niv. ${nivPalier(paliers(niv) + 1)} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String(REGLES.palier.force).replace('.', ',')}`; };
+const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); if (n) return `Niv. ${n} : évolue en ${FORMES[REGLES.evolutions.indexOf(n) + 1]}`; const p = nivPalier(paliers(niv) + 1); return `Niv. ${p} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String((p % 100 ? REGLES.palier : REGLES.palier.cent).force).replace('.', ',')}`; };
 function valeur(k) {
   return k === 'force' ? court(M.attaque()) : k === 'vita' ? court(M.vieMax()) : k === 'agi' ? M.cadence().toFixed(2).replace('.', ',') : pct(M.crit());
 }
