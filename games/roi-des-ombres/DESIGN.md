@@ -479,5 +479,6 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Attaques** : `coups-mythes.js`. Sylve `ronces`, Abysse `serpent` (il quitte vraiment ses épaules), Brasier `sabres`, Faucheuse `faux`, Aurore `lumiere`, Séraphin `vent`.
 - **Plusieurs dieux** : `placeDieux` (scene.js), plus petits, sur deux étages, derrière les autres ombres. Ils attaquent chacun leur tour (`majDieu`, action.js) et grandissent à ce moment. Leurs dégâts, eux, tombent toujours au même rythme.
 - Outils : `outils/mythes/six.mjs`, `coups.mjs`, `film.mjs`.
+- **Vraie animation (essai sur le Brasier)** : l’image pliée faisait « carton ». Une vidéo Wan 2.2 (image vers vidéo, 2,5 s) est faite depuis `sources/large/`, `images-film.mjs` en sort les images, `planche-film.mjs` retire le fond et range 25 images dans `assets/mythes/feu-film.webp` (2048 × 2048, 4 de garde et 21 d’attaque). `DIEUX.<id>.film` dit quelle image montrer à quel moment du coup. À refaire : dans cette vidéo, une des deux épées disparaît pendant le coup. Les cinq autres dieux attendent l’avis de Bryan.
 - Limite connue : les nombres du jeu s'arrêtent à 1e308. Un joueur parfait est à 1e163 au portail 781 ; le mur viendrait vers le portail 1 400.
 - Pas encore vérifié : fluidité sur un vrai téléphone.

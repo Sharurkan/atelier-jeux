@@ -8,7 +8,7 @@ import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './
 import { SOL, HAUT, precharge, suitEveils, decor, dessineDecor, dessineAvant, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { ESP, COUL_RANG } from './donnees.js';
-import { depart } from './pantins-mythes.js';
+import { depart, dieuFilme } from './pantins-mythes.js';
 import { flaque, TRAINEES, dessineMarques, entree, entreeFond, entreeDevant, dessineMort } from './theatre.js';
 import { halo, ligne, rond, TAU, dur, flammes } from './trait.js';
 import { eclaire } from './lumiere.js';
@@ -76,7 +76,7 @@ const placeDieux = (g) => {
     const vol = VOLE.has(id); const q = places[i]; const n = vol ? h++ : b++;
     q.x = vol ? EN_HAUT[haut - 1][n] : AU_SOL[sol - 1][n]; q.z = (g < S.equipe.length ? 1.2 : 0) + (vol ? 0.85 : id === 'sylve' ? 0.5 : id === 'abysse' ? 0.6 : 0.55); q.vol = vol ? monte + (n % 2 ? 26 : 0) : 0; q.y = solY(vol ? 0.2 : 0.35) - SOL - q.vol - (g < S.equipe.length && !vol ? 46 : 0); // devant lui, les autres ombres
     if (haut === 1 && sol === 1) q.x += vol ? 85 : -85; // un en haut, un au sol : côte à côte
-    q.k = (echelleVraie(id) ?? 1) * s; q.plus = Math.min(0.32, 0.77 / s - 1);
+    q.k = (echelleVraie(id) ?? 1) * s * (g < 2 && dieuFilme(id) ? 0.84 : 1); /* seul, il lui faut la place de lever son arme */ q.plus = Math.min(0.32, 0.77 / s - 1);
   }
 };
 function placer() {

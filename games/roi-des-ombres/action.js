@@ -1,5 +1,6 @@
 // La logique de chaque pas : attaques, portails, entrées, morts. update() est ici.
 import { juice, fx2d, clamp, damp, input } from '@kit/index.js';
+import { dieuFilme } from './pantins-mythes.js';
 import { son, sonAttaque, sonEntree, sonCri, surveilleSon } from './sons.js';
 import { ESP } from './donnees.js';
 import { typeDe, PIED } from './combat.js';
@@ -45,7 +46,7 @@ function majDieu(i, dt, pret) {
     if (!pret || R.coupsOmbres[i] > (r ? 9 : 0.46)) return;
     if (r) { if (jouent > 1) return; for (let j = 0; j < 6; j++) if (j !== i && ESP[S.equipe[j]]?.mythe && anim.uo[j] === null && (anim.joue[j] < anim.joue[i] || (anim.joue[j] === anim.joue[i] && j < i))) return; }
     u = -1; anim.joue[i] = anim.t; jouent += 2;
-  } else if (u < 0) { u = pret ? Math.min(0, u + dt / 0.46) : 0.45; } else u += dt / (r ? 0.8 : 0.56);
+  } else if (u < 0) { u = pret ? Math.min(0, u + dt / (dieuFilme(S.equipe[i]) ? 0.72 : 0.46)) : 0.45; } else u += dt / (dieuFilme(S.equipe[i]) ? 0.95 : r ? 0.8 : 0.56);
   anim.ombres[i] = u >= 0 && u < 1 ? u : -1; anim.uo[i] = u >= 1 ? null : u;
 }
 function majAttaques(dt) {

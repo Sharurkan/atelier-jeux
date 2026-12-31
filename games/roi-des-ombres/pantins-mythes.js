@@ -1,5 +1,5 @@
 // Les dieux mythiques : une vraie illustration qu'une petite carte de zones fait vivre. Tout se passe dans la carte graphique :
-// une image par dieu en mémoire, aucun film. Sans WebGL, l'image reste fixe.
+// une image par dieu en mémoire. Un dieu qui a un film (planche d'images tirée d'une vidéo, outils/mythes/planche-film.mjs) bouge pour de vrai : on montre ses images au lieu de plier l'illustration. Sans WebGL, l'image reste fixe.
 import { halo } from './trait.js';
 
 const URLS = import.meta.glob('./assets/mythes/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -79,6 +79,8 @@ export const DIEUX = {
   brasier: {
     image: 'feu', k: 0.28, pied: [505, 984], yeux: [[455, 195, 4], [478, 188, 5]], oeil: '#ff8a2a', pointe: [27, 758], bras: [0, 384, 512, 512], bras2: [512, 370, 512, 512], vagues: [1.72, 1.12],
     os: [0, 0, 0, 0, 0, 0, 0, 0, 515, 180, 645, 420, 372, 455, 470, 262, 480, 900],
+    // les 4 premières images : la garde, en aller-retour ; puis l'attaque : quelle image à quel moment du coup
+    film: { n: 25, col: 5, li: 5, cadre: [-147.5, -179.4, 1258.1, 1195.2], repos: 4, ips: 6, coup: [[-1, 4], [-0.55, 9], [-0.3, 11], [-0.14, 12], [0, 14], [0.16, 16], [0.36, 18], [0.44, 19], [0.7, 22.5], [1, 24.9]] },
     bouge(t, u, m) { // un sabre, puis l'autre, tout le corps tourne avec eux
       const s = Math.sin(t * 2), f = frappe(u), k = geste(t, u, 1.2), g = u === null ? 0 : etapes(u, [[-1, 0], [-0.3, -1], [-0.02, -1.1], [0.2, 1], [0.45, 0.85], [0.75, -0.1], [0.92, 0]]);
       met(7, 0.035 * Math.sin(t * 1.2) - 0.07 * f + 0.07 * k); met(8, 0.012 * s - 0.05 * f, -6 * f, 0);
@@ -112,11 +114,12 @@ export const DIEUX = {
 };
 
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*1.24-.12;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);}';
-const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit,corps;uniform vec3 axe;uniform vec2 traine;uniform float parti;
+const FS = `precision highp float;varying vec2 v;uniform sampler2D I,Z,B,E;uniform vec4 film,cadre;uniform vec4 coin,coin2;uniform vec2 vagues;uniform vec2 O[9];uniform vec3 A[9];uniform float t,flash,force;uniform vec4 nuit,corps;uniform vec3 axe;uniform vec2 traine;uniform float parti;
 vec2 plie(vec2 q){float h=clamp((axe.y-q.y)/axe.z,0.,1.2),r=(q.x-axe.x)/150.;return vec2(-corps.x*h*h+corps.w*sin(3.1416*min(h,1.))-corps.z*smoothstep(.35,.7,h)*exp(-r*r),corps.y*(axe.y-q.y));}
 vec3 zone(vec2 q,float n){return texture2D(Z,vec2((clamp(q.x,.004,.996)+n)/3.,q.y)).rgb;}
 vec2 tourne(vec2 p,vec2 o,vec3 a,float w){vec2 d=p-o-a.yz*w;float g=-a.x*w,c=cos(g),s=sin(g);return vec2(c*d.x-s*d.y,s*d.x+c*d.y)+o-p;}
-void main(){vec2 p=v*1024.,q=p;
+void main(){vec2 p=v*1024.,q=p;vec4 c;float f;
+if(film.z>0.){vec2 w=(p-cadre.xy)/cadre.zw,m=min(w,1.-w);float d=step(0.,min(m.x,m.y));w=film.xy+clamp(w,0.,1.)*film.zw;c=texture2D(I,w)*d;f=texture2D(I,w,3.).a*smoothstep(0.,.02,min(m.x,m.y));}else{
 for(int i=0;i<4;i++){vec2 u=clamp(q/1024.,0.,1.);vec3 a=zone(u,0.),b=zone(u,1.),c=zone(u,2.);
 float l0=1.+.35*sin(t*1.9-distance(q,O[0])*.006),l3=1.+.35*sin(t*1.9-distance(q,O[3])*.006);
 vec2 d=tourne(p,O[8],A[8],c.z)+tourne(p,O[7],A[7],c.y)+tourne(p,O[0],A[0],a.x*l0)+tourne(p,O[1],A[1],a.y*l0)+tourne(p,O[2],A[2],a.z*l0)+tourne(p,O[3],A[3],b.x*l3);
@@ -124,10 +127,10 @@ d+=force*vagues.x*b.y*b.y*vec2(3.*sin(t*2.3-q.x*.02),11.*sin(t*2.9-q.x*.026+q.y*
 d+=force*vagues.y*b.z*b.z*vec2(9.*sin(t*2.1-q.y*.016),13.*sin(t*2.6-q.x*.021+q.y*.009));
 d-=plie(q)+vec2(traine.x*b.y*b.y+traine.y*b.z*b.z,-.22*traine.x*b.y*b.y);
 q=p+d;}
-vec2 u=q/1024.;bool la=u.x>=0.&&u.y>=0.&&u.x<=1.&&u.y<=1.;vec4 c=la?texture2D(I,u):vec4(0.);float la2=1.;if(parti>0.){vec3 a=zone(clamp(u,0.,1.),0.);la2=1.-parti*smoothstep(.05,.45,max(a.x,a.y));c*=la2;}vec2 bord=abs(clamp(u,0.,1.)-u);float f=la2*texture2D(I,u,3.2).a*smoothstep(.025,0.,max(bord.x,bord.y));
+vec2 u=q/1024.;bool la=u.x>=0.&&u.y>=0.&&u.x<=1.&&u.y<=1.;c=la?texture2D(I,u):vec4(0.);float la2=1.;if(parti>0.){vec3 a=zone(clamp(u,0.,1.),0.);la2=1.-parti*smoothstep(.05,.45,max(a.x,a.y));c*=la2;}vec2 bord=abs(clamp(u,0.,1.)-u);f=la2*texture2D(I,u,3.2).a*smoothstep(.025,0.,max(bord.x,bord.y));
 vec2 e=p+tourne(p,O[8],A[8],.45),h=e-plie(O[6]);h+=tourne(h,O[6],A[6],1.);h=(h-coin.xy)/coin.zw;
 if(coin2.z>0.){vec2 g=e-plie(O[5]);g+=tourne(g,O[5],A[5],1.);g=(g-coin2.xy)/coin2.zw;if(g.x>0.&&g.y>0.&&g.x<1.&&g.y<1.){vec4 b=texture2D(E,g);c=b+c*(1.-b.a);f=max(f,texture2D(E,g,3.2).a);}}
-if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.){vec4 b=texture2D(B,h);c=b+c*(1.-b.a);f=max(f,texture2D(B,h,3.2).a);}
+if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.){vec4 b=texture2D(B,h);c=b+c*(1.-b.a);f=max(f,texture2D(B,h,3.2).a);}}
 if(nuit.a>0.){vec3 k=c.rgb/max(c.a,.01);float l=dot(k,vec3(.3,.55,.15)),bas=smoothstep(500.,960.,q.y);
 vec3 s=mix(vec3(.035,.015,.085),nuit.rgb*.8,smoothstep(.12,.95,l));
 k=mix(k*mix(1.,.55+.6*l,nuit.a),s,nuit.a*(.34+.54*bas));
@@ -147,9 +150,9 @@ function atelier() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); gl.useProgram(P); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const lieu = (n) => gl.getUniformLocation(P, n);
-  G = { gl, toile, ...Object.fromEntries(['O', 'A', 't', 'nuit', 'flash', 'force', 'coin', 'coin2', 'vagues', 'corps', 'axe', 'traine', 'parti'].map((n) => [n, lieu(n)])), tex: new Map() };
+  G = { gl, toile, ...Object.fromEntries(['O', 'A', 't', 'nuit', 'flash', 'force', 'coin', 'coin2', 'vagues', 'corps', 'axe', 'traine', 'parti', 'film', 'cadre'].map((n) => [n, lieu(n)])), tex: new Map() };
   gl.uniform1i(lieu('I'), 0); gl.uniform1i(lieu('Z'), 1); gl.uniform1i(lieu('B'), 2); gl.uniform1i(lieu('E'), 3);
-  toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = false; for (const d of Object.values(DIEUX)) d.tex = null; });
+  toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = false; for (const d of Object.values(DIEUX)) d.tex = d.texFilm = null; });
   toile.addEventListener('webglcontextrestored', () => { G = null; });
   return G;
 }
@@ -165,23 +168,31 @@ function texture(gl, img, mip) {
 export function dieuPret(id) {
   const Q = DIEUX[id];
   if (Q.img) return true;
-  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', ...(Q.bras2 ? [Q.image + '-bras2'] : [])].map(async (n) => { const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f]) => { Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
+  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', Q.bras2 ? Q.image + '-bras2' : null, Q.film ? Q.image + '-film' : null].map(async (n) => { if (!n) return null; const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f, h]) => { Q.planche = h; Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
   return false;
 }
+/** Ce dieu a-t-il un film ? Son geste prend alors un peu plus de temps, pour qu'on le voie. */
+export const dieuFilme = (id) => !!DIEUX[id]?.film;
 export const chargeDieu = (id) => { dieuPret(id); return DIEUX[id].demande; };
 
 const AUCUN = [0, 0, 0, 0], REPOS = new Float32Array(27);
 const rvb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const nuits = new Map();
 const MARGE = 0.12; // les ailes débordent du cadre quand elles s'ouvrent
+/** L'image du film à montrer : la garde en aller-retour, ou l'instant du coup. */
+function imageFilm(F, t, u) {
+  if (u === null) { const p = 2 * F.repos - 2, i = Math.floor(t * F.ips) % p; return i < F.repos ? i : p - i; }
+  const L = F.coup; let i = 1; while (i < L.length - 1 && u > L[i][0]) i++;
+  const q = Math.max(0, Math.min(1, (u - L[i - 1][0]) / (L[i][0] - L[i - 1][0]))); return Math.min(F.n - 1, Math.floor(L[i - 1][1] + (L[i][1] - L[i - 1][1]) * q));
+}
 /** Dessine le dieu vivant : origine au sol, regard vers la gauche. o : { t, u, flash, fige, ombre, aura } ; ombre (0 à 1) : l'armée des ombres l'a pris, son corps s'assombrit et se borde de la couleur aura. */
 export function dessineDieu(c, id, o) {
   const Q = DIEUX[id];
   if (!dieuPret(id)) return false;
   const u = o.u ?? null, g = atelier();
   A.fill(0); C.fill(0); L.fill(0); parti = 0;
-  const vif = u !== null && u < 0.92 ? u : null, m0 = o.court ? 1 : 0, flotte = o.fige ? 0 : Q.bouge(o.t, vif, m0);
-  if (!o.fige) {
+  const film = Q.planche && g && !o.fige ? Q.film : null, vif = u !== null && u < (film ? 1 : 0.92) ? u : null, m0 = o.court ? 1 : 0, flotte = o.fige || film ? 0 : Q.bouge(o.t, vif, m0);
+  if (!o.fige && !film) {
     const e = vif === null ? 0 : etapes(vif, LANCE); L[0] = 46 * m0 + 95 * e; L[1] = 34 * m0 + 70 * e; // cheveux et tissu suivent en retard
     A[18] -= 1.1 * C[0] * Math.max(0, Q.pied[1] - Q.os[13]) / (Q.pied[1] - Q.os[15] + 60) ** 2; if (Q.bras2) A[15] -= 1.1 * C[0] * (Q.pied[1] - Q.os[11]) / (Q.pied[1] - Q.os[15] + 60) ** 2; // les bras penchent avec le dos
   }
@@ -192,13 +203,16 @@ export function dessineDieu(c, id, o) {
     Q.tex ??= [texture(gl, Q.img, true), texture(gl, Q.zones, false), texture(gl, Q.arme, true), Q.bras2 ? texture(gl, Q.arme2, true) : null];
     gl.viewport(0, 1024 - taille, taille, taille); // le coin haut gauche de la toile
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 1024 - taille, taille, taille); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, Q.tex[3] ?? Q.tex[2]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, Q.tex[2]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, Q.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, Q.tex[0]);
+    if (film) Q.texFilm ??= texture(gl, Q.planche, true);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, Q.tex[3] ?? Q.tex[2]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, Q.tex[2]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, Q.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, film ? Q.texFilm : Q.tex[0]);
+    if (film) { const i = imageFilm(film, o.t, vif); gl.uniform4f(g.film, (i % film.col) / film.col, Math.floor(i / film.col) / film.li, 1 / film.col, 1 / film.li); gl.uniform4fv(g.cadre, film.cadre); } else gl.uniform4f(g.film, 0, 0, 0, 0);
     gl.uniform2fv(g.O, Q.os); gl.uniform4fv(g.coin, Q.bras); gl.uniform4fv(g.coin2, Q.bras2 ?? AUCUN); gl.uniform2fv(g.vagues, Q.vagues); gl.uniform3fv(g.A, o.fige ? REPOS : A);
     let n = AUCUN; if (o.ombre) { n = nuits.get(o.aura); if (!n) nuits.set(o.aura, n = [...rvb(o.aura), 1]); n[3] = o.ombre; }
     gl.uniform4fv(g.nuit, n); gl.uniform1f(g.t, o.t % 1000); gl.uniform1f(g.flash, Math.min(0.7, o.flash > 0.12 ? o.flash : 0)); gl.uniform1f(g.force, o.fige ? 0 : vif === null ? 1 : 1.5); gl.uniform4fv(g.corps, C); gl.uniform3f(g.axe, Q.os[16], Q.pied[1], Q.pied[1] - Q.os[15] + 60); gl.uniform2fv(g.traine, L); gl.uniform1f(g.parti, parti);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const f = 1024 * 1.24, b = f / taille; c.drawImage(g.toile, 1, 1, taille - 2, taille - 2, b - MARGE * 1024, b - MARGE * 1024, f - 2 * b, f - 2 * b);
   }
+  if (film) { c.restore(); return true; } // ses yeux brillent déjà dans ses images
   const pen = o.fige ? 0 : A[24] * 0.8 + A[21], ex = Q.os[16], ey = Q.os[17]; // les yeux suivent le corps qui se penche
   for (const [x, y, r] of Q.yeux) { corps(Q, x, y); halo(c, x - pen * (y - ey) + D[0], y + pen * (x - ex) + D[1], r * 2.2, Q.oeil, 0.42 + 0.16 * Math.sin(o.t * 2.4), r * 1.3); }
   c.restore();

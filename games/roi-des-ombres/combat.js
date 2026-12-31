@@ -45,7 +45,7 @@ export function mouvement(type, u, film) {
     if (film) m.rot *= 0.2;
   } else if (type === 'sabres') { // il se ramasse, bondit, frappe deux fois, puis recule d'un saut
     m.pose = 1;
-    if (u < 0) { if (p < 0.42) { const s = doux(p / 0.42); m.a = -0.08 * s; m.sy = 1 - 0.05 * s; } else { const k = (p - 0.42) / 0.58; m.a = -0.08 + 1.08 * doux(k); m.h = Math.sin(k * Math.PI) * 78; m.rot = 0.1 * Math.sin(k * Math.PI); } } else { const k = borne((q - 0.4) / 0.6); m.a = 1 - doux(k); m.h = Math.sin(k * Math.PI) * 38; m.rot = -0.05 * Math.sin(k * Math.PI); }
+    if (u < 0) { if (p < 0.42) { const s = doux(p / 0.42); m.a = -0.08 * s; m.sy = 1 - 0.05 * s; } else { const k = (p - 0.42) / 0.58; m.a = -0.08 + 1.08 * doux(k); m.h = Math.sin(k * Math.PI) * 60; } } else { const k = borne((q - 0.4) / 0.6); m.a = 1 - doux(k); m.h = Math.sin(k * Math.PI) * 38; }
   } else if (type === 'faux') { // elle se dissout, reparaît contre l'ennemi, fauche, et s'efface
     m.pose = 1; m.h = 12;
     if (u < 0) { m.a = p < 0.36 ? 0 : 1; m.alpha = p < 0.36 ? 1 - doux(borne(p / 0.32)) : doux(borne((p - 0.4) / 0.22)); } else { m.a = q < 0.72 ? 1 : 0; m.alpha = q < 0.72 ? 1 - doux(borne((q - 0.48) / 0.22)) : doux(borne((q - 0.74) / 0.24)); }
