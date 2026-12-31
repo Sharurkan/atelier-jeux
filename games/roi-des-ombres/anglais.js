@@ -944,6 +944,24 @@ Beaucoup d’or… ou une Mimique|Lots of gold… or a Mimic
 Gardien|Guardian
 Un gardien barre la route|A guardian blocks the way
 Le Roi creux|The Hollow King
+OMBRE MYTHIQUE|MYTHIC SHADOW
+Le Séraphin|The Seraph
+Séraphin|Seraph
+Celui qui a éteint l’aube|He who put out the dawn
+La Sylve|The Dryad
+Sylve|Dryad
+Celle dont les racines tiennent le monde|She whose roots hold the world
+Le Roi des abysses|King of the Abyss
+Abysses|Abyss
+Celui que toutes les mers écoutent|He whom every sea obeys
+Le Brasier|The Blaze
+Brasier|Blaze
+Celui qui a allumé les volcans|He who lit the volcanoes
+La Faucheuse|The Reaper
+Faucheuse|Reaper
+Celle qui vient à la fin|She who comes at the end
+L’Aurore|The Dawn
+Celle qui rallume le jour|She who brings back the day
 Le maître du donjon|The dungeon master
 Bloqué|Blocked
 Évité|Dodged
