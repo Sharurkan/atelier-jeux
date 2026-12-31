@@ -2,9 +2,10 @@
 // Depuis la racine : node games/roi-des-ombres/outils/heros/film/planche.mjs <tenue> [apercu.png] : écrit assets/tenues/<tenue>-film-0.webp… et sa part de films-heros.js
 import sharp from 'sharp'; import { writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { suivre, rose } from './suivre.mjs'; import { CADRE, LONG } from './depart.mjs';
 const JEU = fileURLToPath(new URL('../../../', import.meta.url)), LARGE = 2048, VIDEOS = '.snaps/heros-films/c/', POSES = '.snaps/heros-films/poses/';
-const [, , n, apercu] = process.argv, W = 640, N = W * W, E = CADRE.cote / W, r1 = (v) => Math.round(v * 10) / 10, FONCE = n > 3 && n < 8, VESTE = n === '1'; // tissus noirs ; veste verte, comme le fond
+const [, , n, apercu] = process.argv, W = 640, N = W * W, E = CADRE.cote / W, r1 = (v) => Math.round(v * 10) / 10, FONCE = n > 3 && n < 8, VESTE = n === '1', VIOLET = n === '4' || n === '6'; // tissus noirs ; veste verte, comme le fond
 // Graine de chaque vidéo : 5, 6 pour la course, sauf celles qu'il a fallu retourner.
-const GRAINES = { 5: { 'haut-1': 31, 'haut-1b': 31, repos: 31 } }, graine = (q) => GRAINES[n]?.[q] ?? (q === 'course' || q === 'boucle' ? 6 : 5);
+const GRAINES = { 5: { 'haut-1': 31, 'haut-1b': 31, repos: 31 }, 6: { course: 9, boucle: 9 }, 7: { course: 9, boucle: 9 } }, graine = (q) => GRAINES[n]?.[q] ?? (q === 'course' || q === 'boucle' ? 6 : 5);
+const EVITE = { 0: { 'taille-2': [14, 15], 'haut-3': [4] }, 6: { 'taille-2': [11, 12, 13] } }; // images abîmées par le flou
 // Un coup : [vidéo, nombre d'images, de l'instant, à l'instant]. L'impact des règles tombe à 0,38. Les images sont prises là où l'arme bouge.
 const COUPS = [
   [['haut-1', 3, 0.03, 0.11], ['haut-1b', 3, 0.15, 0.25], ['haut-2', 5, 0.28, 0.37], ['haut-3', 5, 0.5, 0.92]],
@@ -23,8 +24,8 @@ async function video(q) {
 }
 /** Les nb images qui partagent le mouvement en parts égales. */
 async function choix(q, nb) {
-  const { main: M, images } = await video(q), C = [0]; for (let i = 1; i < images.length; i++) C.push(C[i - 1] + 0.4 + Math.hypot(M[i].x - M[i - 1].x, M[i].y - M[i - 1].y) / 8 + Math.abs(Math.atan2(Math.sin(M[i].a - M[i - 1].a), Math.cos(M[i].a - M[i - 1].a))) * 8 + (M[i].devine ? 0 : 0));
-  const T = C[C.length - 1], L = []; for (let k = 1; k <= nb; k++) { let m = -1; for (let i = 0; i < C.length; i++) if (i > (L[L.length - 1] ?? 0) && (m < 0 || Math.abs(C[i] - T * k / nb) + (M[i].devine ? 3 : 0) < Math.abs(C[m] - T * k / nb) + (M[m].devine ? 3 : 0))) m = i; if (m >= 0) L.push(m); } return L;
+  const { main: M, images } = await video(q), C = [0]; for (let i = 1; i < images.length; i++) C.push(C[i - 1] + 0.4 + Math.hypot(M[i].x - M[i - 1].x, M[i].y - M[i - 1].y) / 8 + Math.abs(Math.atan2(Math.sin(M[i].a - M[i - 1].a), Math.cos(M[i].a - M[i - 1].a))) * 8);
+  const T = C[C.length - 1], L = []; for (let k = 1; k <= nb; k++) { let m = -1; for (let i = 0; i < C.length; i++) if (i > (L[L.length - 1] ?? 0) && !EVITE[n]?.[q]?.includes(i) && (m < 0 || Math.abs(C[i] - T * k / nb) + (M[i].devine ? 3 : 0) < Math.abs(C[m] - T * k / nb) + (M[m].devine ? 3 : 0))) m = i; if (m >= 0) L.push(m); } return L;
 }
 let ref0 = null; // le visage au repos
 async function image(film, i) {
@@ -49,6 +50,12 @@ async function image(film, i) {
   // Les fantômes du bâton : des traits pâles et fins, seuls dans le vide
   const plein = Buffer.from(o), clair = (j) => (plein[j * 4] + plein[j * 4 + 1] + plein[j * 4 + 2]) / 3, peau = (j) => plein[j * 4] > plein[j * 4 + 1] + 18 && plein[j * 4 + 1] > plein[j * 4 + 2];
   for (let y = 7; y < W - 7; y++) for (let x = 7; x < W - 7; x++) { const j = y * W + x; if (!plein[j * 4 + 3] || clair(j) < 85 || (peau(j) && ((x - q.x) * ux + (y - q.y) * uy < 45 || Math.abs((x - q.x) * uy - (y - q.y) * ux) > 14)) || Math.hypot(x - q.x, y - q.y) > 190) continue; let s = 0; for (let b = -7; b <= 7; b += 2) for (let a = -7; a <= 7; a += 2) { const l = j + b * W + a; if (plein[l * 4 + 3] > 120 && (!FONCE || clair(l) < 85)) s++; } if (s < 12) o[j * 4 + 3] = 0; }
+  // Le long de l'arme, hors du corps : une traînée est plus étroite qu'un bras
+  { const p2 = Buffer.from(o); for (let y = 15; y < W - 15; y++) for (let x = 15; x < W - 15; x++) { const j = y * W + x, t = (x - q.x) * ux + (y - q.y) * uy; if (!p2[j * 4 + 3] || t < 26 || t > 260 || Math.abs((x - q.x) * uy - (y - q.y) * ux) > 50 || clair(j) < 85) continue; let s = 0; for (let b = -15; b <= 15; b += 3) for (let a = -15; a <= 15; a += 3) if (p2[(j + b * W + a) * 4 + 3] > 120) s++; if (s < 52) o[j * 4 + 3] = 0; } }
+  // Les reflets roses du bâton sur la main et les vêtements
+  for (let j = 0; j < N; j++) { const k = j * 4, r = o[k], g = o[k + 1], b = o[k + 2]; if (!o[k + 3] || (VIOLET && b > r) || Math.min(r, b) - g < 5) continue; const x = j % W - q.x, y = (j / W | 0) - q.y; if (Math.hypot(x, y) > 60 && Math.abs(x * uy - y * ux) > 40) continue; o[k] = Math.min(r, g * 1.12 + 2); o[k + 2] = Math.min(b, g * 1.04 + 2); }
+  // Le liseré clair que le fond laisse au bord des tissus noirs
+  if (FONCE) for (let tour = 0; tour < 3; tour++) { const p3 = Buffer.from(o); for (let j = W; j < N - W; j++) { const k = j * 4; if (!p3[k + 3] || clair(j) < 95 || Math.max(p3[k], p3[k + 1], p3[k + 2]) - Math.min(p3[k], p3[k + 1], p3[k + 2]) > 50) continue; if (Math.min(p3[k - 1], p3[k + 7], p3[k - W * 4 + 3], p3[k + W * 4 + 3]) < 40) o[k + 3] = 0; } }
   // En courant, la jambe floue prend la couleur du fond : on lui rend son noir
   if (n === '5' && film === 'boucle') for (let j = N * 0.62 | 0; j < N; j++) if (o[j * 4 + 3] && clair(j) > 70 && !peau(j)) { const g = clair(j), v = 26 + (g - 70) * 0.25; for (let c = 0; c < 3; c++) o[j * 4 + c] = v; }
   // Les miettes : tout ce qui n'est pas relié au corps

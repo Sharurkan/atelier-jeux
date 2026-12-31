@@ -5,6 +5,8 @@ P=$1; S=$2; n=$3; quoi=$4; graine=$5; A=games/roi-des-ombres/outils/mythes/anime
 declare -A QUI=([0]="young black haired man in a grey hoodie and torn jeans" [1]="young black haired man in a green jacket with a brown scarf" [2]="black haired man in a grey hoodie and torn jeans" [3]="black haired swordsman in a dark blue coat with white fur collar" [4]="black haired swordsman in a black and purple coat" [5]="black haired swordsman in black armor and long torn cape" [6]="black haired swordsman in black and gold armor and long torn cape" [7]="long haired crowned king in black and gold armor and long torn cape")
 Q="The ${QUI[$n]}"
 CAPE="his clothes flap behind him, "; [ $n -ge 5 ] && CAPE="his single wide solid black cloth cape billows behind him to the right as one large piece of fabric, no strips, no ribbons, "
+[ $n = 7 ] && CAPE="his face stays the same, his crown stays on his head, his very long black hair and his huge wide black cloth cape stream far behind him to the right the whole time, large and clearly visible, "
+[ $n = 6 ] && CAPE="his face stays the same, his huge wide black cloth cape with purple lining is attached to his shoulders and streams far behind him to the right the whole time, large and clearly visible, "
 FIN="He holds one long straight rigid bright pink stick like a sword, always in the same hand, the hand on the side nearest to the viewer. His other hand stays empty. Only one stick. Static locked camera, full body always inside the frame, plain flat empty light green background, no shadow, no effects, no sparks, no camera movement, no zoom."
 C="2D anime game character attack animation, dynamic full body motion, clothes and hair whipping with the movement."
 fin=""; nb=17; de=repos
