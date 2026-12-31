@@ -234,7 +234,7 @@ function dessineBouton(q) {
     const e = q.e;
     const o = S.ombres[e.id];
     const c = RARETES[e.rar].coul;
-    const leg = e.rar === 2;
+    const leg = e.rar >= 2;
     const f = o ? M.forme(e.id) : 0;
     if (leg && o) halo(ctx, x + w / 2, y + h / 2, 62, c, 0.28 + 0.1 * Math.sin(anim.t * 2.4 + x), 34);
     cadre(x, y, w, h, o ? (f === 2 ? '#39407c' : leg ? '#241d4a' : melange(c, '#0b0814', 0.8)) : CARTE, o ? c : melange(c, PAL.bg, 0.68), 8, leg ? 3 : 1.8);
@@ -250,7 +250,8 @@ function dessineBouton(q) {
       dur(ctx, [x - 1.5, y + h - 15, x - 1.5, y + h + 1.5, x + 15, y + h + 1.5]); ctx.fill();
     }
     if (o) {
-      txt(String(o.niv), x + w - (leg ? 14 : 8), y + h / 2 - 2, leg ? 21 : 18, '#ffffff', 'right', 900);
+      if (w < 70) txt(String(o.niv), x + w - 5, y + h - 17, 15, '#ffffff', 'right', 900); // huit par ligne : le visage d'abord
+      else txt(String(o.niv), x + w - (leg ? 14 : 8), y + h / 2 - 2, leg ? 21 : 18, '#ffffff', 'right', 900);
       jauge(x + w - 34, y + h - 9, 26, 3, o.xp / M.xpOmbreMax(o.niv), AURA[look(e.id)]);
       if (M.affin(e.id)) { dur(ctx, [x + w - 14, y + h / 2 + 8, x + w - 8, y + h / 2 + 16, x + w - 20, y + h / 2 + 16]); ctx.fillStyle = '#8dffb0'; ctx.fill(); }
       const sortie = S.equipe.includes(e.id);
@@ -387,7 +388,7 @@ export function panneau() {
         if (S.reglages.symboles) icone(ctx, e.el, 113, 818, 15, ELEMENTS[e.el].coul);
         txt(ELEMENTS[e.el].nom, S.reglages.symboles ? 125 : 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
         jauge(158, 815, 140, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
-        txt(evolution(o.niv), 512, 818, 14, DOUX, 'right', 600);
+        txt(e.pouvoir ? e.pouvoir[0] : evolution(o.niv), 512, 818, 14, e.pouvoir ? '#ffd24a' : DOUX, 'right', e.pouvoir ? 800 : 600);
         [[M.affin(id) ? `Attaque ×${M.affinite().toFixed(1).replace('.', ',')}` : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
           txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
           txt(v, 28 + i * 90, 864, 20, i === 3 ? PAL.secondary : PAL.fg, 'left', 900);

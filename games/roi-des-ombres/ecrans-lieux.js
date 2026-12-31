@@ -164,13 +164,16 @@ export function ecranEquipes() {
   boutonsDessus();
 }
 let voiles = null;
+/** Ce que rapporte un lieu lointain, en clair ; null pour les autres. */
+export const gainLieu = (g) => (g.eclats ? `+${g.eclats} éclat${g.eclats > 1 ? 's' : ''}` : g.etoiles ? `${ARME[S.arme].nom} : +${g.etoiles} étoile${g.etoiles > 1 ? 's' : ''}` : g.dieux ? `Tous tes dieux : +${g.dieux} niveau${g.dieux > 1 ? 'x' : ''}` : null);
 export function ecranExpe() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
   txt('Expéditions', 26, 44, 36, PAL.fg, 'left', 900);
   txt(S.benie > 0 ? `Bénédiction : ombres +25 % encore ${duree(S.benie)}` : 'Envoie tes ombres au repos, même quand tu ne joues pas', 26, 86, 17, S.benie > 0 ? '#5fe3ff' : DOUX, 'left', S.benie > 0 ? 800 : 600);
   LIEUX.forEach((L, l) => {
-    const y = 104 + l * 252;
+    if ((l > 2) !== !!game.pageExpe) return;
+    const y = 104 + (l % 3) * 252;
     const m = S.missions[l];
     const pret = m && M.reste(l) <= 0;
     if (pret) halo(ctx, W / 2, y + 120, 300, L.coul, 0.35 + 0.1 * Math.sin(anim.t * 3), 150);
@@ -203,11 +206,12 @@ export function ecranExpe() {
       const pris = !pret && game.butins?.find((q) => q.l === l);
       txt(pret ? 'Elles sont revenues !' : `Encore ${heures(M.reste(l))}`, 42, y + 217, 18, pret ? '#8dffb0' : PAL.fg, 'left', 800);
       if (pris) txt(pris.s, 498, y + 217, 16, '#8dffb0', 'right', 800, 320);
-    } else if (game.butin?.l === l) {
+    } else if (!M.lieuOuvert(l)) txt('S’ouvre avec ton premier dieu, au portail 200', 42, y + 196, 18, DOUX, 'left', 700);
+    else if (game.butin?.l === l) {
       lignes(game.butin.s, 42, y + 192, 440, 18, '#8dffb0');
     } else if (ids.length) {
       const g = M.gainMission(l, p.h, ids);
-      txt(g.or ? `+${court(g.or)} or` : g.benir ? `Ombres +25 % pendant ${duree(g.benir)}` : `${g.ames} âme${g.ames > 1 ? 's' : ''}${g.neuve ? `, ${pct(g.neuve)} d’en avoir une nouvelle` : ''}`, 42, y + 184, 20, L.coul, 'left', 900, 456);
+      txt(gainLieu(g) ?? (g.or ? `+${court(g.or)} or` : g.benir ? `Ombres +25 % pendant ${duree(g.benir)}` : `${g.ames} âme${g.ames > 1 ? 's' : ''}${g.neuve ? `, ${pct(g.neuve)} d’en avoir une nouvelle` : ''}`), 42, y + 184, 20, L.coul, 'left', 900, 456);
       const m0 = g.vers ? ids.map((id, i) => [id, S.ombres[id].niv, g.vers[i]]).sort((a, z) => z[2] - z[1] - a[2] + a[1])[0] : null;
       txt(g.or ? `Autant que ${duree(g.temps)} de tes combats` : m0 && m0[2] > m0[1] ? `${NOM_COURT[m0[0]] ?? ESP[m0[0]].nom} passe du niveau ${m0[1]} au ${m0[2]}` : `+${court(g.xp)} XP pour chaque ombre`, 42, y + 212, 17, PAL.fg, 'left', 600, 456);
     } else txt('Aucune ombre au repos disponible', 42, y + 196, 18, DOUX, 'left', 600);

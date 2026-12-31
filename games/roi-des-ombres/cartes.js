@@ -1,5 +1,5 @@
 // Deux écrans à regarder : la carte des mondes et les ombres en cartes à collectionner.
-import { MONDES, ESPECES, ESP, RARETES, ELEMENTS } from './donnees.js';
+import { MONDES, ESPECES, MYTHES, PANTHEON, mondeDe, ESP, RARETES, ELEMENTS } from './donnees.js';
 import { decor, decorPret, dessineDecor, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { halo, ligne, dur, TAU } from './trait.js';
@@ -147,7 +147,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     const o = S.ombres[id];
     const r = RARETES[e.rar];
     const a = AURA[look(id)];
-    const monde = MONDES.find((m) => m.boss === id || m.monstres.includes(id));
+    const monde = mondeDe(id);
     const v = vignettes.get(monde);
     const signes = S.reglages.symboles;
     ctx.fillStyle = '#0a0718';
@@ -195,7 +195,7 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     for (let i = 0; i < 2 + e.rar * 2; i++) {
       const x = ((b + i * 170 + 1200) % 760) - 380;
       ctx.globalAlpha = (0.07 + 0.05 * e.rar) * (i % 2 ? 0.7 : 1);
-      ctx.fillStyle = e.rar === 2 ? ['#ffb04a', '#ff5fa8', '#7fd4ff', '#b98cff', '#8dffb0', '#ffd84d'][i] : i % 2 ? '#ffffff' : r.coul;
+      ctx.fillStyle = e.rar >= 2 ? ['#ffb04a', '#ff5fa8', '#7fd4ff', '#b98cff', '#8dffb0', '#ffd84d'][i % 6] : i % 2 ? '#ffffff' : r.coul;
       dur(ctx, [x, -CH / 2, x + 46 + i * 8, -CH / 2, x - 130 + i * 8, CH / 2, x - 190, CH / 2]); ctx.fill();
     }
     if (e.rar) for (let i = 0; i < 9 * e.rar; i++) { // paillettes
@@ -212,6 +212,11 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
     txtBord(e.nom, -CW / 2 + 32, 168, 31, '#ffffff', 'left');
     txt(`${r.nom}  ·  ${ELEMENTS[e.el].nom}`, -CW / 2 + 33, 196, 17, melange(r.coul, '#ffffff', 0.35), 'left', 800);
     if (signes) { ctx.beginPath(); ctx.arc(-CW / 2 + 48, -CH / 2 + 50, 24, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); icone(ctx, e.el, -CW / 2 + 48, -CH / 2 + 50, 28, ELEMENTS[e.el].coul); rarete(ctx, e.rar, -CW / 2 + 50, -CH / 2 + 90, 17); }
+    if (e.pouvoir) {
+      dur(ctx, [-CW / 2 + 13, 82, CW / 2 - 13, 82, CW / 2 - 13, 124, -CW / 2 + 13, 144]); ctx.fillStyle = '#0d0920d0'; ctx.fill();
+      txt(e.pouvoir[0], -CW / 2 + 32, 98, 19, '#ffd24a', 'left', 900);
+      txt(e.pouvoir[1], -CW / 2 + 32, 119, 14, '#ffffff', 'left', 700, CW - 64);
+    }
     txt(nomForme(id), CW / 2 - 28, 196, 17, melange(a, '#ffffff', 0.35), 'right', 800);
     ctx.beginPath(); ctx.arc(CW / 2 - 52, -CH / 2 + 54, 31, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = r.coul; ctx.stroke();
     txt(String(o.niv), CW / 2 - 52, -CH / 2 + 56, 27, '#ffffff', 'center', 900, 50);
@@ -225,9 +230,11 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
   // ---------- L'album : une page par rareté, six cartes ----------
   const MW = 156; const MH = 236;
   const place = (i) => [24 + (i % 3) * 168, 118 + Math.floor(i / 3) * 252];
-  const page = (n) => ESPECES.filter((e) => e.rar === 2 - n);
+  const RARS = [2, 1, 0, 3]; // la dernière page : les dieux
+  const TOUTES = [...ESPECES, ...MYTHES.map((id) => ESP[id])];
+  const page = (n) => TOUTES.filter((e) => e.rar === RARS[n]);
   const mini = (e, eu) => {
-    const m = MONDES.find((x) => x.boss === e.id || x.monstres.includes(e.id));
+    const m = mondeDe(e.id);
     const v = vignettes.get(m);
     const r = RARETES[e.rar].coul;
     return vue(`mini${e.id}${eu ? look(e.id) : 'x'}${!!v}`, MW, MH, (g) => {
@@ -247,11 +254,11 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
   };
   function album(n) {
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
-    const r = RARETES[2 - n];
+    const r = RARETES[RARS[n]];
     halo(ctx, W / 2, 360, 420, r.coul, 0.3);
-    const eus = ESPECES.filter((e) => S.ombres[e.id]).length;
+    const eus = TOUTES.filter((e) => S.ombres[e.id]).length;
     txt('Album des ombres', 26, 44, 36, PAL.fg, 'left', 900);
-    txt(`${eus} / ${ESPECES.length}`, 514, 44, 26, eus === ESPECES.length ? '#ffc65c' : '#b9b0d8', 'right', 900);
+    txt(`${eus} / ${TOUTES.length}`, 514, 44, 26, eus === TOUTES.length ? '#ffc65c' : '#b9b0d8', 'right', 900);
     const l = page(n);
     txt(`${r.nom}s`, 26, 88, 22, melange(r.coul, '#ffffff', 0.35), 'left', 900);
     txt(`${l.filter((e) => S.ombres[e.id]).length} / ${l.length}`, 514, 88, 20, melange(r.coul, '#ffffff', 0.35), 'right', 800);
@@ -266,15 +273,15 @@ export function creerCartes({ ctx, S, M, W, H, LOOK, PAL, AURA, look, txt, txtBo
         txt(String(o.niv), x + MW - 24, y + 26, 16, '#ffffff', 'center', 900, 26);
         if (S.reglages.symboles) { ctx.beginPath(); ctx.arc(x + 24, y + 26, 14, 0, TAU); ctx.fillStyle = '#0d0920'; ctx.fill(); icone(ctx, e.el, x + 24, y + 26, 17, ELEMENTS[e.el].coul); }
       } else {
-        const w = MONDES.findIndex((m) => m.boss === e.id || m.monstres.includes(e.id));
-        const vu = Math.max(S.meilleur, S.explore, S.portail) > w * 5;
+        const w = MONDES.indexOf(mondeDe(e.id));
+        const vu = Math.max(S.meilleur, S.explore, S.portail) > (e.mythe ? e.mythe - 1 : w * 5);
         txt(vu ? e.nom : '???', x + MW / 2, y + 197, 17, '#8a80b0', 'center', 900, MW - 20);
-        txt(MONDES[w].boss === e.id ? `Portail ${w * 5 + 5}` : `Portails ${w * 5 + 1} à ${w * 5 + 5}`, x + MW / 2, y + 218, 14, '#8a80b0', 'center', 700);
+        txt(e.mythe ? `Portail ${e.mythe}` : MONDES[w].boss === e.id ? `Portail ${w * 5 + 5}` : `Portails ${w * 5 + 1} à ${w * 5 + 5}`, x + MW / 2, y + 218, 14, '#8a80b0', 'center', 700);
       }
     });
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(W / 2 + (i - 1) * 26, 804, i === n ? 8 : 5, 0, TAU); ctx.fillStyle = i === n ? r.coul : '#ffffff40'; ctx.fill(); }
-    const m = eus === ESPECES.length ? 'Album complet !' : l.every((e) => S.ombres[e.id]) ? 'Page complète !' : 'Touche une carte vide pour savoir où la trouver.';
-    txt(m, W / 2, 690, 19, m.endsWith('!') ? '#ffc65c' : '#b9b0d8', 'center', 700, 480);
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(W / 2 + (i - 1.5) * 26, 804, i === n ? 8 : 5, 0, TAU); ctx.fillStyle = i === n ? r.coul : '#ffffff40'; ctx.fill(); }
+    const m = eus === TOUTES.length ? 'Album complet !' : n === 3 ? PANTHEON.effet : l.every((e) => S.ombres[e.id]) ? 'Page complète !' : 'Touche une carte vide pour savoir où la trouver.';
+    txt(m, W / 2, 690, 19, m.endsWith('!') || n === 3 ? '#ffc65c' : '#b9b0d8', 'center', 700, 480);
   }
   /** Les ombres possédées, les plus rares d'abord. */
   const suite = () => Object.keys(S.ombres).filter((id) => ESP[id]).sort((a, z) => ESP[z].rar - ESP[a].rar || S.ombres[z].niv - S.ombres[a].niv);

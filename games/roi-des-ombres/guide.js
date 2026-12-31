@@ -38,6 +38,8 @@ export const LEXIQUE = [
   ['Verrou d’écran', 'Dans les réglages, « Verrouiller » laisse le jeu tourner seul sans que les touches comptent. Garde le doigt sur le cadenas pour revenir.', 'bloquer poche cadenas verrouiller toucher'],
   ['Ma journée', 'Dans le menu, ouvre le Journal puis « Ma journée » : tout ce que tu as fait aujourd’hui, comparé à hier.', 'bilan resume jour hier statistiques temps'],
   ['Ombre manquante', 'Dans l’album ou la fresque, touche une ombre qu’il te manque : le jeu te dit où elle vit et peut t’y emmener.', 'trouver chercher chasse capturer album fresque'],
+  ['Ombres mythiques', 'Six dieux gardent les portails 200, 300, 400, 500, 600 et 700. Bats-les : leur ombre est à toi, au niveau de ta meilleure. Chacun a son pouvoir, et les six ensemble donnent attaque, vie et or ×20.', 'dieu dieux seraphin sylve abysse brasier faucheuse aurore pantheon mythique'],
+  ['Lieux lointains', 'Dès le portail 100, la flèche en haut des expéditions mène à la faille, à la forge perdue et au temple : éclats, étoiles d’arme, niveaux des dieux.', 'expedition faille forge temple eclats etoile'],
   ['Comparer', 'Ouvre la carte d’une ombre, puis « Comparer ». Le vert montre la meilleure.', 'deux ombres mieux'],
   ['Bénédiction', 'Le sanctuaire la donne : toutes tes ombres frappent 25 % plus fort. Elle ne s’use que quand tu joues.', 'expedition sanctuaire bonus'],
   ['Portail trop dur', 'Rien n’est perdu quand tu tombes. Améliore Force et Vitalité, sors ta meilleure équipe, ou envoie des ombres en expédition.', 'perdu mort bloque difficile coince'],

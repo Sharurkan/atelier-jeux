@@ -1,5 +1,5 @@
 // Ce qui t'attend : la suite du voyage, du plus proche au plus lointain. Et la surprise d'une ombre, au retour.
-import { SURPRISES_SCEAU, PALIERS_EVEIL, MONDES, MALEDICTIONS, GRACES, ESP } from './donnees.js';
+import { SURPRISES_SCEAU, PALIERS_EVEIL, MONDES, MALEDICTIONS, GRACES, ESP, MYTHES } from './donnees.js';
 import { TUNING, court } from './logique.js';
 import { VISAGES, visageDe } from './visages.js';
 import { halo, rond, dur } from './trait.js';
@@ -24,10 +24,16 @@ export function horizon(meilleur, eveils, tour) {
     else if (p <= meilleur + 5) l.push({ p, nom: m.nom, aide: 'Son gardien revient, plus fort', coul: m.lueur, boss: m.boss });
     if (p > meilleur + 200) break;
   }
+  const d = MYTHES.find((id) => ESP[id].mythe > meilleur);
+  if (d && ESP[d].mythe <= meilleur + 100) l.push({ p: ESP[d].mythe, nom: ESP[d].nom, aide: 'Un dieu garde ce portail. À toi de le gagner', coul: '#ffd24a', boss: d, clair: true });
   l.sort((a, z) => a.p - z.p);
+
   const couronne = meilleur >= 100;
   const etage = meilleur >= TUNING.tour.portail && (Math.floor(tour / 50) + 1) * 50 <= TUNING.tour.etages;
-  const suite = l.slice(0, 7 - 1 - (eveils ? 1 : 0) - (couronne ? 1 : 0) - (etage ? 1 : 0)).map((x, i) => ({ ...x, quand: `Portail ${x.p}`, secret: i >= CLAIRS }));
+  const n = 7 - 1 - (eveils ? 1 : 0) - (couronne ? 1 : 0) - (etage ? 1 : 0);
+  const i = l.findIndex((x) => x.clair);
+  if (i >= n) l.splice(n - 1, 0, ...l.splice(i, 1)); // le dieu reste toujours en vue
+  const suite = l.slice(0, n).map((x, i) => ({ ...x, quand: `Portail ${x.p}`, secret: i >= CLAIRS && !x.clair }));
   if (meilleur >= TUNING.eveil.portail || eveils) suite.push({ quand: `Éveil n° ${eveils + 1}`, ...(PALIERS_EVEIL[eveils + 1] ? { nom: PALIERS_EVEIL[eveils + 1][0], aide: PALIERS_EVEIL[eveils + 1][1] } : { nom: VISAGES[visageDe(eveils + 1)].nom, aide: 'Les mondes changent de visage' }), coul: '#8ff0ff' });
   const { pas, fois } = TUNING.sceaux;
   const j = Math.floor(S.sceaux / pas) + 1;

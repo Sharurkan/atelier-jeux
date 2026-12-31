@@ -2,9 +2,10 @@
 import { MONDES, ESP } from './donnees.js';
 
 export function creerChasse({ S, R, M, emet, enTour }) {
-  const lieu = (id) => MONDES.findIndex((m) => m.boss === id || m.monstres.includes(id));
+  const lieu = (id) => (ESP[id]?.mythe ? Math.floor((ESP[id].mythe - 1) / 5) % MONDES.length : MONDES.findIndex((m) => m.boss === id || m.monstres.includes(id)));
   /** Portails du premier voyage où cette âme se gagne. */
   function portails(id) {
+    if (ESP[id]?.mythe) return [ESP[id].mythe]; // passé dans une vie d'avant sans le voir : on peut revenir le battre
     const base = lieu(id) * 5;
     const m = MONDES[lieu(id)];
     return m.boss === id ? [base + 5] : [1, 2, 3, 4].map((k) => base + k).filter((p) => m.monstres[p % 2] === id);

@@ -137,7 +137,7 @@ export function listeBoutons() {
     } else if (game.ecran === 'album') {
       b('fresque', 150, 712, 240, 48, () => { ouvreEcran('fresque'); son('clic'); }, { genre: 'plein', texte: 'Voir la fresque', taille: 21 });
       cartes.page(game.page).forEach((e, i) => { const [x, y] = cartes.place(i); b(`m${e.id}`, x, y, cartes.MW, cartes.MH, () => { if (!S.ombres[e.id]) return trouve(e.id, 'album'); game.ombre = e.id; ouvreEcran('fiche'); game.album = true; son('clic'); }, { genre: 'rien' }); });
-      const va = (d) => () => { game.page = (game.page + d + 3) % 3; son('clic'); };
+      const va = (d) => () => { game.page = (game.page + d + 4) % 4; son('clic'); };
       b('avant', 24, 768, 150, 72, va(-1), { genre: 'fleche', s: -1 }); b('apres', 366, 768, 150, 72, va(1), { genre: 'fleche', s: 1 });
     } else if (game.ecran === 'jour') { /* seulement « Retour » */
     } else if (game.ecran === 'journal') {
@@ -212,9 +212,11 @@ export function listeBoutons() {
       }
     } else if (game.ecran === 'expe') {
       const n = S.missions.filter((m, l) => m && M.reste(l) <= 0).length;
-      if (n || (nbVides() && Object.keys(S.ombres).some(auRepos))) b('expetout', 262, 18, 254, 50, toutEnvoyer, { genre: 'plein', texte: n ? 'Récupérer et renvoyer' : 'Tout envoyer', coul: '#2f8f5b', taille: 20 });
+      if (n || (nbVides() && Object.keys(S.ombres).some(auRepos))) b('expetout', M.lieuOuvert(3) ? 232 : 262, 18, M.lieuOuvert(3) ? 210 : 254, 50, toutEnvoyer, { genre: 'plein', texte: n ? (M.lieuOuvert(3) ? 'Tout récupérer' : 'Récupérer et renvoyer') : 'Tout envoyer', coul: '#2f8f5b', taille: 20 });
+      if (M.lieuOuvert(3)) b('pageexpe', 450, 18, 66, 50, () => { game.pageExpe = game.pageExpe ? 0 : 1; game.butin = null; son('clic'); }, { genre: 'fleche', s: game.pageExpe ? -1 : 1, point: S.missions.some((m, l) => m && M.reste(l) <= 0 && (l > 2) !== !!game.pageExpe) });
     LIEUX.forEach((_, l) => {
-      const y = 104 + l * 252;
+      if ((l > 2) !== !!game.pageExpe || !M.lieuOuvert(l)) return;
+      const y = 104 + (l % 3) * 252;
       const m = S.missions[l];
       if (m) {
         if (M.reste(l) <= 0) b(`rentre${l}`, 330, y + 84, 172, 60, () => A.rentre(l), { genre: 'plein', texte: 'Récupérer', coul: '#2f8f5b' });
@@ -293,7 +295,7 @@ export function listeBoutons() {
     b('lot', 312, 824, 54, 52, lotSuivant, { genre: 'lot', texte: LOTS.find(([v]) => v === S.reglages.lot)[1], on: true });
     if (S.arme !== game.arme) b('equipe', 204, 824, 102, 52, () => A.equipe(game.arme), { genre: 'plein', texte: 'Équiper' });
   } else if (game.onglet === 2) {
-    for (const l of rangees()) l.liste.forEach((e, i) => b(e.id, 14 + i * 85.8, l.y, 83, l.h, () => { if (!S.ombres[e.id]) return trouve(e.id, null); if (ombreVue() === e.id) ouvreEcran('fiche'); vu(`o:${e.id}`); game.ombre = e.id; son('clic'); }, { genre: 'ombre', e }));
+    for (const l of rangees()) l.liste.forEach((e, i) => b(e.id, 14 + i * (l.serre ? 64.4 : 85.8), l.y, l.serre ? 62 : 83, l.h, () => { if (!S.ombres[e.id]) return trouve(e.id, null); if (ombreVue() === e.id) ouvreEcran('fiche'); vu(`o:${e.id}`); game.ombre = e.id; son('clic'); }, { genre: 'ombre', e }));
     const id = ombreVue();
     if (id) {
       const mis = M.enMission(id);

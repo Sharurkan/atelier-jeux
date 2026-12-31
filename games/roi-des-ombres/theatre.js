@@ -15,6 +15,7 @@ export const ENTREES = {
   demon: { choc: 0.16 },
   dragon: { choc: 0.42 },
   spectre: { choc: 0.5 },
+  ange: { choc: 0.55 },
 };
 const P = { x: 0, h: 0, rot: 0, sx: 1, sy: 1, alpha: 1, sous: 0, u: null };
 /** Où est le gardien à l'instant q. haut : sa taille à l'écran ; sous : caché sous le sol de tant de pixels. */
@@ -31,7 +32,8 @@ export function entree(corps, q, haut, t) {
     const m = borne((q - choc) / 0.5);
     P.sous = haut * 1.08 * (1 - m * (2 - m));
     P.x = m < 1 && q > choc ? Math.sin(t * 60) * 4 : 0;
-  } else { // il se forme dans les flammes ou les âmes
+  } else if (corps === 'ange') { P.alpha = doux(borne(q / 0.3)); P.h = 420 * (1 - doux(v)); } // il descend dans un rayon
+  else { // il se forme dans les flammes ou les âmes
     P.alpha = doux(borne((q - choc * 0.6) / 0.26));
     P.h = corps === 'spectre' ? 50 * (1 - doux(borne(q / 0.75))) : 0;
   }
@@ -92,6 +94,12 @@ export function entreeFond(c, corps, q, x, haut, h, coul, t) {
     mur(c, x, PIED + 4, 230 * g * (q > choc ? 1 : 0.35), R, t);
   } else if (corps === 'chevalier') {
     colonne(c, x, q, choc, haut, coul, t, false);
+  } else if (corps === 'ange') {
+    const g = borne(q / 0.2) * fin;
+    const f = c.createLinearGradient(0, PIED - 900, 0, PIED); f.addColorStop(0, `${coul}00`); f.addColorStop(0.5, `${coul}90`); f.addColorStop(1, '#ffffffc0');
+    c.globalAlpha = a0 * g; c.fillStyle = f;
+    c.beginPath(); c.moveTo(x - 50, PIED - 900); c.lineTo(x + 50, PIED - 900); c.lineTo(x + 150 * g, PIED); c.lineTo(x - 150 * g, PIED); c.fill();
+    halo(c, x, PIED - 10, 300 * g, coul, 0.9, 60);
   } else if (corps === 'spectre') {
     halo(c, x, PIED - haut * 0.4, 260 * borne(q / 0.3) * fin, coul, 0.8);
     ames(c, q < choc ? -0.5 + (q / choc) * 0.5 : (q - choc) * 1.3, x, PIED, coul, t, 1.9, false);
@@ -332,6 +340,10 @@ export function dessineMort(c, corps, s, d, x, large, coul, t) {
     c.restore();
     c.translate(0, -PIED);
     nuage(c, 60 + 40 * g, PIED, (k - 0.3) / 0.45, large / 95, '#d9d2ea', 10);
+  } else if (corps === 'ange') { // sa lumière se brise et remonte
+    const g = borne(k / 0.3);
+    halo(c, 0, -170, 300 * (1 - k), coul, g);
+    if (g < 1) { tout(c, photo, 1); tout(c, voile, g); } else effrite(c, voile, (k - 0.3) / 0.7, coul, '#ffffff');
   } else { // il vacille, bascule en arrière et se dissipe
     const m = Math.min(1, Math.max(0, (k - 0.16) / 0.38) ** 2);
     c.globalAlpha = 1 - Math.max(0, (k - 0.5) / 0.5);

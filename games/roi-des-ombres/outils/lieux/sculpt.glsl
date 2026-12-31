@@ -137,7 +137,36 @@ vec2 morts(vec3 p){float so=8.*sin(p.x*.02+1.)*cos(p.z*.02)+5.*no3(p*.05);vec2 r
  vec3 e=q-vec3(0,96,-2);e.xy=rot(3.1416+.1)*e.xy;r=U(r,epee(e*.62,74.,8.5)*vec2(1.5,1.));vec3 a=abs(q-vec3(1,92,8));r=U(r,vec2((a.x+a.y+a.z-9.)*.55,11.));
  vec3 t=p-vec3(-140,0,-70);float b=smin(cap(t,vec3(0,-4,0),vec3(6,56,0),13.,8.),cap(t,vec3(6,56,0),vec3(-8,104,0),8.,5.),6.);b=smin(b,cap(t,vec3(6,56,0),vec3(46,92,6),6.,3.),6.);b=smin(b,cap(t,vec3(-8,104,0),vec3(-46,132,4),5.,1.),5.);b=smin(b,cap(t,vec3(-8,104,0),vec3(18,142,0),4.5,1.),5.);b=smin(b,cap(t,vec3(46,92,6),vec3(78,96,8),3.,.8),4.);b=smin(b,cap(t,vec3(46,92,6),vec3(52,128,4),3.,.8),4.);b=smin(b,cap(t,vec3(2,70,0),vec3(-34,84,6),5.,1.),5.);r=U(r,vec2(b*.85,2.));
  for(int i=0;i<6;i++){float k=float(i);vec3 c=p-vec3(-200.+76.*k,12.+16.*hs(k+3.),30.*hs(k+6.));r=U(r,vec2(flamme(c,4.5+2.*hs(k)),11.));}return r;}
-vec2 map(vec3 w){vec3 p=repere(w);if(genre<9.)return porte(p);if(genre<19.)return etage(p);if(genre<29.)return autel(p);if(genre<39.)return cadeau(p);if(genre<45.5)return etendard(p);if(genre<49.)return mat(p);if(genre<50.5)return mine(p);if(genre<51.5)return sanctuaire(p);return morts(p);}
+float eclat(vec3 e,float r){vec3 a=abs(e);return (max(a.x*.8+a.z*.6,a.z)+a.y*.45-r)*.72;}
+vec2 faille(vec3 p){vec2 r=vec2(max(p.y-8.*no3(p*.05)-2.,-p.z-150.)*.75,7.);vec3 q=p-vec3(60,0,-34);
+ // la déchirure, debout, bordée de roche
+ float y=(q.y-80.)/86.,jag=7.*sin(q.y*.13)+4.*sin(q.y*.31+1.),w=30.*max(0.,1.-y*y),x=abs(q.x-jag),h=abs(q.y-80.)-88.;
+ r=U(r,vec2(max(max(x-w,h),abs(q.z)-3.)*.5,11.));r=U(r,vec2(max(max(abs(x-w-6.)-6.-5.*no3(p*.09),h),abs(q.z-3.)-11.-5.*no3(p*.07+3.))*.45,1.));
+ for(int i=0;i<10;i++){float k=float(i),sd=mod(k,2.)*2.-1.;vec3 a=q-vec3(sd*(48.+15.*k),-4,-12.+38.*hs(k));r=U(r,vec2(cap(a,vec3(0),vec3(-sd*(10.+14.*hs(k+1.)),38.+62.*hs(k+2.)*(1.-k*.05),0),13.,1.5)*.85+2.*no3(p*.12)-1.,1.));}
+ for(int i=0;i<16;i++){float k=float(i),a=k*2.4,l=44.+9.*k;vec3 e=q-vec3(cos(a)*l*1.25,82.+sin(a)*min(l,62.),14.+24.*hs(k));e.xy=rot(k)*e.xy;r=U(r,vec2(eclat(e,4.+6.*hs(k+4.)),mod(k,3.)<.5?1.:11.));}
+ for(int i=0;i<9;i++){float k=float(i);vec3 e=p-vec3(-222.+50.*k,10,24.+34.*hs(k+1.));e.xy=rot((hs(k)-.5)*.9)*e.xy;r=U(r,vec2(eclat(e,8.+7.*hs(k+2.)),11.));}return r;}
+vec2 forge(vec3 p){vec2 r=vec2((p.y-3.*no3(p*.05))*.8,7.);r.x=max(r.x,-p.z-150.);vec3 q=p-vec3(66,0,-54);vec3 g=vec3(abs(q.x),q.yz);
+ // le foyer
+ float m=min(bte(q-vec3(0,56,0),vec3(76,56,32),3.),bte(q-vec3(0,128,-4),vec3(44,30,24),3.));m=max(m,-max(ogv(q.xy-vec2(0,14),38.,34.),-q.z-6.));r=U(r,vec2(m*.8,1.));r=U(r,vec2(bte(q-vec3(0,114,4),vec3(84,6,36),2.),2.));r=U(r,vec2(max(max(abs(ogv(q.xy-vec2(0,14),42.,34.))-4.,abs(q.z-33.)-4.),-p.y)*.8,8.));
+ r=U(r,vec2(ell(q-vec3(0,16,16),vec3(36,14,18)),1.));for(int i=0;i<7;i++){float k=float(i);r=U(r,vec2(flamme(q-vec3(-27.+9.*k,34.+9.*sin(k*2.+1.),18.+6.*hs(k)),10.+3.*hs(k+3.)),11.));}
+ // l'enclume, et la lame encore rouge
+ vec3 c=p-vec3(66,0,32);r=U(r,vec2(max(length(c.xz)-20.,abs(c.y-10.)-14.),2.));r=U(r,vec2(min(bte(c-vec3(0,32,0),vec3(13,10,11),2.),bte(c-vec3(4,47,0),vec3(28,7,14),2.)),8.));r=U(r,vec2(cap(c,vec3(-20,48,0),vec3(-52,51,0),7.,1.5),8.));
+ vec3 e=c-vec3(48,58,2);e.xy=rot(-1.5708)*e.xy;r=U(r,vec2(lame(e,96.,8.)*.8,11.));r=U(r,vec2(bte(e-vec3(0,-3,0),vec3(16,3,4),1.),9.));r=U(r,vec2(cap(e,vec3(0,-4,0),vec3(0,-24,0),3.4,3.),2.));
+ vec3 h=c-vec3(-14,70,8);h.xy=rot(.6)*h.xy;r=U(r,vec2(bte(h,vec3(9,8,14),2.),8.));r=U(r,vec2(cap(h,vec3(0),vec3(-44,0,0),2.6,3.),2.));
+ // les armes oubliées
+ for(int i=0;i<8;i++){float k=float(i),x=-226.+30.*k;if(x>-50.)x+=196.;vec3 a=p-vec3(x,70.+14.*hs(k+2.),-46.+70.*hs(k+7.));a.xy=rot(3.1416+(hs(k+1.)-.5)*.8)*a.xy;r=U(r,epee(a,78.,6.5));}
+ for(int i=0;i<10;i++){float k=float(i);vec3 a=p-vec3(-214.+44.*k,5,34.+26.*hs(k));a.xz=rot(k)*a.xz;r=U(r,vec2(ell(a,vec3(11,7,8)),hs(k+3.)>.6?11.:1.));}return r;}
+vec2 temple(vec3 p){vec2 r=vec2(max(p.y-2.*no3(p*.05),-p.z-160.)*.85,7.);vec3 q=p-vec3(60,0,-46);vec3 g=vec3(abs(q.x),q.yz);
+ for(int i=0;i<4;i++){float f=float(i);r=U(r,vec2(bte(q-vec3(0,4.+8.*f,0),vec3(132.-9.*f,4,62.-9.*f),1.),mod(f,2.)<.5?1.:2.));}
+ for(int i=0;i<3;i++){vec3 c=g-vec3(20.+37.*float(i),32,16);r=U(r,vec2(max(length(c.xz)-8.5+.9*cos(atan(c.x,c.z)*8.),abs(c.y-36.)-36.)*.85,2.));r=U(r,vec2(min(bte(c-vec3(0,3,0),vec3(12,3,12),1.),bte(c-vec3(0,72,0),vec3(12,4,12),1.)),9.));}
+ r=U(r,vec2(bte(q-vec3(0,70,-24),vec3(98,40,8),1.),1.));r=U(r,vec2(bte(q-vec3(0,112,0),vec3(112,6,28),1.),1.));float t=tri(q.xy,vec2(-114,118),vec2(114,118),vec2(0,166));r=U(r,vec2(max(t,abs(q.z)-26.)*.8,1.));r=U(r,vec2(max(abs(t)-3.,abs(q.z)-29.)*.8,9.));
+ // le soleil au fronton, la porte de lumière
+ r=U(r,vec2(max(length(q.xy-vec2(0,137))-11.,abs(q.z)-31.),11.));for(int i=0;i<8;i++){vec3 e=q-vec3(0,137,28);e.xy=rot(float(i)*.7854)*e.xy;r=U(r,vec2(cap(e,vec3(0,13,0),vec3(0,22,0),2.6,.6),9.));}
+ r=U(r,vec2(max(ogv(q.xy-vec2(0,32),11.,42.),abs(q.z+12.)-6.)*.8,11.));
+ // six flammes, une par dieu
+ for(int i=0;i<3;i++){vec3 c=g-vec3(58.+48.*float(i),0,80.-22.*float(i));float h=26.+8.*float(i);r=U(r,vec2(cap(c,vec3(0),vec3(0,h,0),6.,3.5),2.));r=U(r,vec2(ell(c-vec3(0,h+4.,0),vec3(12,6,12)),9.));r=U(r,vec2(flamme(c-vec3(0,h+20.,0),8.5),11.));}
+ for(int i=0;i<7;i++){float k=float(i),x=-236.+32.*k;if(x>-90.)x+=290.;vec3 a=p-vec3(x,4,-90.+70.*hs(k+1.));float h=30.+90.*hs(k+3.);r=U(r,vec2(max(length(a.xz)-10.+cos(atan(a.x,a.z)*8.),max(-a.y,a.y-h+9.*no3(a*.14)+.4*a.x))*.8,2.));}return r;}
+vec2 map(vec3 w){vec3 p=repere(w);if(genre<9.)return porte(p);if(genre<19.)return etage(p);if(genre<29.)return autel(p);if(genre<39.)return cadeau(p);if(genre<45.5)return etendard(p);if(genre<49.)return mat(p);if(genre<50.5)return mine(p);if(genre<51.5)return sanctuaire(p);if(genre<52.5)return morts(p);if(genre<53.5)return faille(p);if(genre<54.5)return forge(p);return temple(p);}
 vec3 norm(vec3 p,float e){vec2 h=vec2(1,-1)*.5773;return normalize(h.xyy*map(p+h.xyy*e).x+h.yyx*map(p+h.yyx*e).x+h.yxy*map(p+h.yxy*e).x+h.xxx*map(p+h.xxx*e).x);}
 float ombre(vec3 p,vec3 l){float t=3.;for(int i=0;i<60;i++){float h=map(p+l*t).x;if(h<.15)return 0.;t+=clamp(h*.8,1.,14.);if(t>260.)break;}return 1.;}
 float ao(vec3 p,vec3 n){float o=0.,s=1.;for(int i=0;i<5;i++){float h=2.+7.*float(i);o+=(h-map(p+n*h).x)/60.*s;s*=.72;}return sat(1.-1.1*o);}

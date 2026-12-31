@@ -30,7 +30,7 @@ export const auRepos = (id) => !!ESP[id] && !S.equipe.includes(id) && !M.enMissi
 function majPlaces() {
   S.amesVues = Math.min(S.amesVues, S.ames.length);
   place.rentrees = 0;
-  for (let l = 0; l < 3; l++) if (S.missions[l] && M.reste(l) <= 0) place.rentrees++;
+  for (let l = 0; l < S.missions.length; l++) if (S.missions[l] && M.reste(l) <= 0) place.rentrees++;
   const n = M.places();
   place.libres = Math.min(n - S.equipe.length, Object.keys(S.ombres).filter(auRepos).length);
   if (place.nb >= 0 && n > place.nb && !R.siege && !R.donjon) {

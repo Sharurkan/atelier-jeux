@@ -200,14 +200,28 @@ export const PIEGES = {
 // Rencontres : hors de la liste des ombres, elles ne se capturent pas.
 ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#824a56', '#54303f', '#2c1828', '#dca03a'], oeil: '#ff4a3d' };
 ESP.creux = { id: 'creux', nom: 'Le Roi creux', corps: 'spectre', boss: 1, p: ['#e8dcc0', '#7d6a4a', '#2a2018', '#8dffb0'], oeil: '#8dffb0' };
-// Les ombres mythiques : hors de l'album et des tirages, chacune se gagne une fois (portail 200, puis tous les 100)
-ESP.seraphin = { id: 'seraphin', mythe: 200, nom: 'Le Séraphin', titre: 'Celui qui a éteint l’aube', corps: 'ange', boss: 1, rar: 3, p: ['#ece6f4', '#2a2358', '#100c28', '#f2b233'], oeil: '#ffd98a', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12, el: 'vide', attaque: 'vent' };
-ESP.sylve = { ...ESP.seraphin, attaque: undefined, id: 'sylve', mythe: 300, nom: 'La Sylve', titre: 'Celle dont les racines tiennent le monde', oeil: '#7dffa0' };
-ESP.abysse = { ...ESP.sylve, id: 'abysse', mythe: 400, nom: 'Le Roi des abysses', titre: 'Celui que toutes les mers écoutent', oeil: '#7df6ff' };
-ESP.brasier = { ...ESP.sylve, id: 'brasier', mythe: 500, nom: 'Le Brasier', titre: 'Celui qui a allumé les volcans', oeil: '#ff8a2a' };
-ESP.faucheuse = { ...ESP.sylve, id: 'faucheuse', mythe: 600, nom: 'La Faucheuse', titre: 'Celle qui vient à la fin', oeil: '#d07bff' };
-ESP.aurore = { ...ESP.sylve, id: 'aurore', mythe: 700, nom: 'L’Aurore', titre: 'Celle qui rallume le jour', oeil: '#fff0a0' };
+// Les ombres mythiques : hors de l'album et des tirages, chacune garde un portail et se gagne une seule fois, en la battant.
+// att : une dizaine de fois celle d'un gardien ; pouvoir : [nom, ce qu'il fait], ses chiffres sont dans TUNING.mythe.
+const dieu = (id, mythe, nom, titre, oeil, el, don, reste) => { ESP[id] = { id, mythe, nom, titre, corps: 'ange', boss: 1, rar: 3, p: ['#ece6f4', '#2a2358', '#100c28', '#f2b233'], oeil, el, don, att: 3, vit: 0.95, crit: 0.12, ...reste }; };
+dieu('seraphin', 200, 'Le Séraphin', 'Celui qui a éteint l’aube', '#ffd98a', 'acier', ['vitesse', 0.3], { vit: 2.4, attaque: 'vent', pouvoir: ['Lames de vent', 'Frappe de loin, plus de deux fois plus vite que les autres dieux'] });
+dieu('sylve', 300, 'La Sylve', 'Celle dont les racines tiennent le monde', '#7dffa0', 'bete', ['vie', 0.8], { pouvoir: ['Rempart', 'Tu reçois quatre fois moins de dégâts'] });
+dieu('abysse', 400, 'Le Roi des abysses', 'Celui que toutes les mers écoutent', '#7df6ff', 'givre', ['or', 0.8], { pouvoir: ['Raz-de-marée', 'Sa vague touche tous les ennemis : ils arrivent avec la moitié de leur vie'] });
+dieu('brasier', 500, 'Le Brasier', 'Celui qui a allumé les volcans', '#ff8a2a', 'feu', ['attaque', 0.6], { pouvoir: ['Brûlure', 'Ses coups brûlent, et font encore deux fois leurs dégâts'] });
+dieu('faucheuse', 600, 'La Faucheuse', 'Celle qui vient à la fin', '#d07bff', 'vide', ['crit', 0.2], { pouvoir: ['Fauche', 'Achève tout ennemi qui n’a plus qu’un quart de sa vie'] });
+dieu('aurore', 700, 'L’Aurore', 'Celle qui rallume le jour', '#fff0a0', 'toile', ['ombre', 1], { pouvoir: ['Lumière', 'Toutes tes ombres frappent trois fois plus fort, et ta vie remonte'] });
 export const MYTHES = ['seraphin', 'sylve', 'abysse', 'brasier', 'faucheuse', 'aurore'];
+/** Le monde où vit une ombre ; pour un dieu, celui de son portail. */
+export const mondeDe = (id) => (ESP[id].mythe ? MONDES[Math.floor((ESP[id].mythe - 1) / 5) % MONDES.length] : MONDES.find((m) => m.boss === id || m.monstres.includes(id)));
+/** Les six dieux ensemble. */
+export const PANTHEON = { nom: 'Le Panthéon', effet: 'Les six dieux ensemble : attaque, vie et or ×20' };
+Object.assign(PIEGES, {
+  seraphin: { k: 'explosion', nom: 'Tempête', aide: 'Tape ou lance la Technique pour l’arrêter', periode: 11, duree: 4.5, tapes: 8 },
+  sylve: { k: 'cocon', nom: 'Racines', aide: 'Tape pour libérer ton ombre', periode: 9, duree: 7, tapes: 6 },
+  abysse: { k: 'glace', nom: 'Mur d’eau', aide: 'Brise-le avec la Technique', seuils: [0.7, 0.35], duree: 9 },
+  brasier: { k: 'explosion', nom: 'Éruption', aide: 'Tape ou lance la Technique pour l’arrêter', periode: 9, duree: 4.5, tapes: 9 },
+  faucheuse: { k: 'vol', nom: 'Âme fauchée', aide: 'Tape pour la reprendre', seuils: [0.7, 0.4], duree: 8, tapes: 7 },
+  aurore: { k: 'duel', nom: 'Jugement', aide: 'Toi seul : tes coups font ×1,5', seuils: [0.6, 0.3], duree: 7 },
+});
 ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2036', '#3d0d1a', '#ff5a6e'], oeil: '#ff4a5e' };
 
 // Expéditions : dons = les bonus d'ombre qui y sont à l'aise (×1,5).
@@ -215,6 +229,10 @@ export const LIEUX = [
   { nom: 'La mine d’or', image: 'mine', gain: 'or', but: 'De l’or, comme si tu combattais à deux endroits', dons: ['or', 'vitesse'], coul: '#ffc65c' },
   { nom: 'Le sanctuaire', image: 'sanctuaire', gain: 'benir', but: 'Une bénédiction pour toutes tes ombres', dons: ['crit', 'ombre'], coul: '#5fe3ff' },
   { nom: 'Le champ des morts', image: 'morts', gain: 'ames', but: 'Elles rattrapent ton équipe et ramènent une âme', dons: ['attaque', 'vie'], coul: '#a56bff' },
+  // Deuxième page, pour les ombres qui restent au repos quand les dieux prennent leur place
+  { nom: 'La faille', image: 'faille', gain: 'eclats', but: 'Des éclats, sans faire d’Éveil', dons: ['ombre', 'crit'], coul: '#ff8aa4' },
+  { nom: 'La forge perdue', image: 'forge', gain: 'etoiles', but: 'Des étoiles pour ton arme', dons: ['attaque', 'vitesse'], coul: '#ff9a4d' },
+  { nom: 'Le temple', image: 'temple', gain: 'dieux', but: 'Des niveaux pour tous tes dieux', dons: ['vie', 'or'], coul: '#ffd24a' },
 ];
 export const DUREES = [0.25, 1, 4]; // heures
 

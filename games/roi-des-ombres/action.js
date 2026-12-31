@@ -61,7 +61,7 @@ function majAttaques(dt) {
 /** Le nom d'un chef s'affiche, le sol tremble. */
 export function presente(e, vol = 1) {
   if (e.boss || e.elite) {
-    annonce(ESP[e.id].nom, e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
+    annonce(ESP[e.id].nom, e.mythe ? ESP[e.id].titre.toUpperCase() : e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
     juice.shake(0.5);
     son('chef', { vol });
   }

@@ -22,7 +22,12 @@ export const BETES = {
   'e-mine': q(50, -0.32, 0, { C1: '#5a4038', C2: '#7a5230', C7: '#6a5048', C8: '#6a6078', Cg: '#ffb52a', Cr: '#ffd890' }),
   'e-sanctuaire': q(51, -0.32, 0, { C1: '#4a6890', C2: '#5a7a9c', C7: '#2c4468', Cg: '#5fe3ff', Cr: '#c8f8ff' }),
   'e-morts': q(52, -0.32, 0, { C1: '#5a4c80', C2: '#40305a', C7: '#362a58', C8: '#8a84a8', Cg: '#a56bff', Cr: '#d0b0ff' }),
+  'e-faille': q(53, -0.32, 0, { C1: '#4a3a6a', C2: '#40305a', C7: '#2c2450', C8: '#8a84a8', Cg: '#ff5a86', Cr: '#ffc0d0' }),
+  'e-forge': q(54, -0.32, 0, { C1: '#54444c', C2: '#5a3a28', C7: '#382c38', C8: '#747088', Cg: '#ff7a2a', Cr: '#ffd8a0' }),
+  'e-temple': q(55, -0.32, 0, { C1: '#7a7090', C2: '#948aa8', C7: '#40386a', C8: '#8a84a8', Cg: '#ffd24a', Cr: '#fff0b0' }),
 };
 export const vue = process.argv[3]?.startsWith('e-') ? [-246, -150, 492, 240] : [-230, -310, 460, 460];
 export const lieu = (B, p) => p;
-export const remplace = () => ({});
+// Une sculpture à la fois pour les lieux lointains : la carte graphique compile bien plus vite.
+const SEUL = { 53: 'faille', 54: 'forge', 55: 'temple' };
+export const remplace = (B) => (SEUL[B.par.genre] ? { 'vec3 p=repere(w);if(genre<9.)': `vec3 p=repere(w);return ${SEUL[B.par.genre]}(p);}vec2 autres(vec3 p){if(genre<9.)` } : {});

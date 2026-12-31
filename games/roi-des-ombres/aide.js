@@ -23,7 +23,7 @@ export const AIDES = {
   duel: ['Les duels', 'Glisse pour esquiver, touche quand l’anneau se ferme pour parer.', 'Ta force ne compte pas : seule ton adresse.'],
   siege: ['Le siège', 'Toutes tes ombres se battent ensemble : trois vagues, puis un chef.', 'Remplis la jauge et lance l’assaut au bon moment.'],
   equipes: ['Mes équipes', 'Enregistre jusqu’à quatre équipes et sors-les d’un seul toucher.', 'Deux ombres d’un duo sorties ensemble donnent un bonus en plus.'],
-  expe: ['Les expéditions', 'Tes ombres au repos partent pour toi, même jeu fermé : or, bénédiction ou niveaux et âmes.', 'Celles qui sont à l’aise dans un lieu rapportent moitié plus. « Récupérer et renvoyer » fait repartir les mêmes.'],
+  expe: ['Les expéditions', 'Tes ombres au repos partent pour toi, même jeu fermé : or, bénédiction ou niveaux et âmes.', 'Au portail 100, la flèche en haut mène à trois lieux lointains : éclats, étoiles d’arme, niveaux des dieux.', 'Celles qui sont à l’aise dans un lieu rapportent moitié plus. « Récupérer et renvoyer » fait repartir les mêmes.'],
   palais: ['Le palais', 'Tes ombres au repos vivent ici. Touche-les : certaines ont un cadeau.', 'Décore le palais avec ton or. Le trône, lui, grandit avec tes Éveils.'],
   plan: ['Mon plan', 'Choisis l’ordre une fois : tes éclats achètent ces talents tout seuls, dès qu’il y en a assez.', '« Plan conseillé » remplit la liste pour toi. Tu peux toujours apprendre un talent à la main.'],
   eveil: ['L’Éveil', 'Tu repars du portail 1, mais tu gardes tes ombres et tu gagnes des éclats.', 'Les éclats achètent des talents permanents : tu vas plus loin à chaque fois.'],

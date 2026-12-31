@@ -53,11 +53,13 @@ export const TUNING = {
   meteo: { portail: 4, chance: 0.4, max: 3, el: 1.25, foudre: 4.5, eclair: [0.12, 0.04], ombre: 1.3, rage: 1.2, braise: [0.03, 0.01], xp: 2, vie: 1.35, or: 2 }, // [monstre, chef]
   mal: { lumiere: 4, rate: 0.35, second: 0.6, sang: 0.04, foudre: 7, sommeil: 3, ronces: 0.012 }, // cauchemars
   corrompu: { elite: 0.35, boss: 0.5, vie: 1.3, force: 1.5, don: 1.25 }, // âmes corrompues : chance, vie du monstre, bonus de l'ombre
+  // Les dieux : vie de leur combat, qui dure au moins tant de secondes même quand on est bien plus fort, et leurs pouvoirs (part des dégâts reçus, vie des ennemis à leur arrivée, brûlure en plus de chaque coup, part de vie achevée, force des ombres et vie rendue par seconde, les six ensemble)
+  mythe: { vie: 1.6, att: 1.15, duree: 30, rempart: 0.25, vague: 0.5, brule: 2, bruleT: 3, fauche: 0.25, lumiere: 3, soin: 0.03, pantheon: 20 },
   tour: { portail: 8, etages: 500, base: 9, pas: 0.6, doux: 100, pasDoux: 0.5, grand: 50, vieGrand: 1.5, vie: 7, vieBoss: 15, // au-delà de « doux », la pente est plus faible ; grand gardien tous les 50 étages
     temps: 45, tape: 5, critique: 0.15, soin: 0.015, or: 6 },
   // Expéditions : chaque lieu donne ce que le combat ne donne pas. or : part du temps de combat rapportée ; benir : [ce que gagnent les ombres, minutes pour 1 h, réserve en minutes] ;
   // rattrape : part de l'écart de niveau comblée en 1 h ; neuve : chance d'une âme jamais eue selon la durée ; aise : ombre à l'aise ; xp : au moins ça
-  expe: { max: 3, or: 0.5, benir: [0.25, 30, 180], rattrape: 0.5, neuve: [0.4, 0.75, 1], aise: 1.5, xp: 120, legende: 0.15, puissance: 0.85 },
+  expe: { max: 3, or: 0.5, benir: [0.25, 30, 180], rattrape: 0.5, neuve: [0.4, 0.75, 1], aise: 1.5, xp: 120, legende: 0.15, puissance: 0.85, loin: 100, eclats: 0.06, etoiles: 0.6, dieux: 0.7 },
   vite: 3, // vitesse sur les portails déjà connus avant l'Éveil
   absence: { part: 0.7, max: 12 * 3600 },
   surpriseRetour: { apres: 1800, or: 0.3, essence: [4, 0.25], benie: 20 }, // une ombre a trouvé quelque chose pendant l'absence
@@ -88,7 +90,7 @@ export const neuf = () => ({
   armes: { rouille: { niv: 0, et: 1 } }, arme: 'rouille', tenues: [0], tenue: 0, bonus: null, choix: { tenue: false, bonus: false }, // tenue : celle qu'on voit, bonus : celle dont on garde le bonus
   ombres: {}, equipe: [], ames: [], essence: 0, tues: 0, heure: 0,
   eveils: 0, eclats: 0, talents: {}, meilleur: 1, // gardés à chaque Éveil
-  equipes: [null, null, null, null], missions: [null, null, null], relances: [null, null, null], benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
+  equipes: [null, null, null, null], missions: LIEUX.map(() => null), relances: LIEUX.map(() => null), benie: 0, sansSurprise: 0, derniere: null, rivaux: 0, tour: 0, sieges: 0, duels: {}, palais: { meubles: {}, eus: {}, cadeaux: {} }, meteo: null, sansMeteo: 0,
   explore: 0, voyage: 0, journal: [], neufs: [], vus: [], amesVues: 0, chasse: null, jour: null, hier: null, vie: null, plan: null, bute: null, faveur: null, faveur2: null, voeu: null, renait: 0, ciel: { e: 0, n: 0 }, dit: 0, sceaux: 0, ditSceau: 0, couronnes: 0, regles: 2, scenes: null, favoris: [], titre: '', joue: 0, depuis: 0, reglages: { vite: true, reserve: 0, ecran: false, eco: true, calme: false, symboles: false, degats: 0, main: 0, langue: 'fr', tri: 0, lot: 1, ames: {}, achats: {}, garde: 0, rencontres: {} }, cote: 0, quetes: quetesNeuves(), donjon: { max: 0, jour: '', descentes: 0 }, guilde: guildeNeuve(), // plus loin portail atteint avant le dernier Éveil ; choix du joueur
 });
 export const ARME = Object.fromEntries(ARMES.map((a) => [a.id, a]));
@@ -111,7 +113,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   if (sauve && sauve.voyage === undefined) S.voyage = Math.max(S.meilleur, S.portail); // ces mondes-là ont déjà été découverts
   if (sauve && sauve.joue === undefined) S.depuis = horloge(); // ancienne partie : le temps d'avant n'a pas été compté
   S.neufs = Array.isArray(S.neufs) ? S.neufs.filter((x) => typeof x === 'string') : [];
-  S.relances = Array.isArray(S.relances) ? [0, 1, 2].map((i) => S.relances[i] ?? null) : [null, null, null];
+  for (const k of ['missions', 'relances']) S[k] = LIEUX.map((_, i) => (Array.isArray(S[k]) ? S[k][i] : null) ?? null); // une partie d'avant n'avait que trois lieux
   S.benie = +S.benie || 0;
   S.vus = Array.isArray(S.vus) ? S.vus : [];
   S.amesVues = +S.amesVues || 0;
@@ -192,6 +194,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   const rel = (k) => { let v = 0; for (let i = 0; i < Math.floor(S.tour / 10); i++) v += RELIQUES[i % 10].don[k] ?? 0; return v; };
   const grace = (k) => { let v = 1; for (let i = 0; i < Math.min(GRACES.length, Math.floor(S.tour / T.tour.grand)); i++) v *= GRACES[i].don[k] ?? 1; return v; };
   const enTour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
+  const dieu = (id) => S.equipe.includes(id); // un dieu n'agit que sorti
+  const pantheon = () => (MYTHES.every(dieu) ? T.mythe.pantheon : 1);
   const duo = (d) => S.equipe.includes(d.ids[0]) && S.equipe.includes(d.ids[1]);
   const don = (k) => S.equipe.reduce((s, id) => s + (ESP[id].don[0] === k ? M.donOmbre(id) : 0), 0) + DUOS.reduce((s, d) => s + (d.don[0] === k && duo(d) ? d.don[1] : 0), 0);
   // Une partie d'avant garde le bonus de la tenue portée. Le Duelliste donnait de l'attaque : c'est maintenant le Chasseur.
@@ -209,11 +213,11 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   const ciel = () => 1 + pasCiel() * S.ciel.n;
   const fav = (k) => (S.faveur === k || S.faveur2 === k ? 1 + partFaveur(k) : 1);
   const voeu = (k, sinon) => (S.voeu === k ? T.voeu[k][1] : sinon);
-  const etoiles = () => [...(S.ciel.n ? [['Constellation', ciel() - 1, 'p']] : []), ...(jalon() > 1 ? [['Sceaux et couronnes', jalon(), 'x']] : [])];
+  const etoiles = () => [...(S.ciel.n ? [['Constellation', ciel() - 1, 'p']] : []), ...(jalon() > 1 ? [['Sceaux et couronnes', jalon(), 'x']] : []), ...(pantheon() > 1 ? [['Le Panthéon', pantheon(), 'x']] : [])];
   const multNiv = () => 1 + 0.02 * (S.niv - 1);
   const M = {
     monde: (p) => (p === undefined && R.duel ? MONDES[R.duel.monde] : p === undefined && R.siege ? MONDES[R.siege.monde] : p === undefined && R.donjon ? MONDES[M.donjonMonde()] : p === undefined && enTour() ? MONDES[R.ennemi.monde] : MONDES[Math.floor(((p ?? S.portail) - 1) / 5) % MONDES.length]),
-    malediction: () => (M.cycle() && !enTour() && !R.siege && !R.duel && !R.donjon ? MALEDICTIONS[(M.cycle() - 1) % MALEDICTIONS.length] : null),
+    malediction: () => (M.cycle() && !R.ennemi?.mythe && !enTour() && !R.siege && !R.duel && !R.donjon ? MALEDICTIONS[(M.cycle() - 1) % MALEDICTIONS.length] : null),
     meteo: () => (S.meteo?.p === S.portail && !enTour() && !R.siege && !R.duel && !R.donjon ? METEOS.find((x) => x.k === S.meteo.k) ?? null : null),
     porte: (id) => !!M.meteo()?.els.includes(ESP[id].el), // ombre portée par la météo
     reliques: () => Math.floor(S.tour / 10),
@@ -224,8 +228,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       return T.armeX ** ARME[id].rang * (i % 2 ? 1.22 : 1) * (1 + T.armeNiv * (w?.niv ?? 0)) * (1 + T.armeEtoile * ((w?.et ?? 1) - 1));
     },
     attaque: () => T.attaqueBase * T.forceX ** S.force * M.multArme(S.arme) * multNiv() * (1 + T.essencePas * S.essence)
-      * (1 + don('attaque')) * tenue.attaque() * (1 + tal('lame')) * sf('lameSF') * sf('destinSF') * (1 + rel('attaque')) * grace('attaque') * fav('lame') * ciel() * jalon() * (dj ? dj.multAttaque() : 1),
-    vieMax: () => T.vieBase * T.vitaX ** S.vita * multNiv() * (1 + don('vie')) * tenue.vie() * (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') * (1 + rel('vie')) * grace('vie') * voeu('fragile', 1) * ciel() * jalon() * (1 + pv('vie')),
+      * (1 + don('attaque')) * tenue.attaque() * (1 + tal('lame')) * sf('lameSF') * sf('destinSF') * (1 + rel('attaque')) * grace('attaque') * fav('lame') * ciel() * jalon() * pantheon() * (dj ? dj.multAttaque() : 1),
+    vieMax: () => T.vieBase * T.vitaX ** S.vita * multNiv() * (1 + don('vie')) * tenue.vie() * (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') * (1 + rel('vie')) * grace('vie') * voeu('fragile', 1) * ciel() * jalon() * pantheon() * (1 + pv('vie')),
     /** Vitesse et critique sans plafond : ce qui dépasse n'est jamais perdu (dégâts du héros, dégâts des critiques). */
     vitesseBrute: () => T.cadence * (1 + T.agiPas * S.agi) * (1 + don('vitesse')) * (1 + tal('rafale')) * (1 + pv('vitesse')),
     cadence: () => Math.min(T.cadenceMax, M.vitesseBrute()),
@@ -239,14 +243,19 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     vagues: () => T.vagues - tal('traque'),
     /** Part de vie et de force en moins pour le gardien qui a arrêté la vie d'avant. */
     blessure: (p = S.portail) => (S.bute?.p === p && p === S.meilleur && !R.rouge ? T.blessure.part * Math.min(T.blessure.max, S.bute.n) : 0),
-    multOr: () => (1 + don('or')) * tenue.or() * (1 + tal('butin')) * sf('orSF') * sf('destinSF') * (1 + rel('or')) * grace('or') * fav('or') * voeu('pauvre', 1) * ciel() * jalon(),
+    multOr: () => (1 + don('or')) * tenue.or() * (1 + tal('butin')) * sf('orSF') * sf('destinSF') * (1 + rel('or')) * grace('or') * fav('or') * voeu('pauvre', 1) * ciel() * jalon() * pantheon(),
     serment: () => (1 + tal('serment')) * (1 + tal('meute') * Object.keys(S.ombres).length) * sf('ombreSF'),
     benie: () => S.benie > 0,
-    multOmbre: () => (S.benie > 0 ? 1 + T.expe.benir[0] : 1) * (1 + don('ombre')) * tenue.ombre() * M.serment() * (1 + rel('ombre')) * grace('ombre') * fav('ombres') * (dj ? dj.multOmbre() : 1),
+    multOmbre: () => (S.benie > 0 ? 1 + T.expe.benir[0] : 1) * (1 + don('ombre')) * tenue.ombre() * M.serment() * (1 + rel('ombre')) * grace('ombre') * fav('ombres') * (dieu('aurore') ? T.mythe.lumiere : 1) * (dj ? dj.multOmbre() : 1),
     forme: (id, n = S.ombres[id]?.niv ?? 1) => T.evolutions.filter((x) => n >= x).length,
     donOmbre: (id, n = S.ombres[id]?.niv ?? 1) => ESP[id].don[1] * (1 + T.ombreDon * (n - 1)) * T.evolDon ** M.forme(id, n) * multPalier('don', n) * (S.ombres[id]?.corrompue ? T.corrompu.don : 1),
     degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() / fav('lame') * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * multPalier('force', n) * M.multOmbre() * (M.affin(id) ? M.affinite() : 1) * (M.porte(id) ? T.meteo.el : 1) * (mto() === 'eclipse' ? T.meteo.ombre : 1) * (S.ombres[id]?.corrompue ? T.corrompu.force : 1),
-    dpsOmbre: (id) => M.degatOmbre(id) * ESP[id].vit * (1 + ESP[id].crit * (M.critDegats() - 1)),
+    dpsOmbre: (id) => M.degatOmbre(id) * ESP[id].vit * (id === 'brasier' ? 1 + T.mythe.brule : 1) * (1 + ESP[id].crit * (M.critDegats() - 1)),
+    /** Le dieu qui garde ce portail, s'il n'est pas encore à nous. */
+    dieuDuPortail: (p = S.portail) => MYTHES.find((id) => ESP[id].mythe === p && !S.ombres[id]) ?? null,
+    pantheon: () => pantheon() > 1,
+    /** Ce que les dieux sortis ajoutent sans passer par les dégâts affichés : vie des ennemis en moins, part achevée. */
+    aideDieux: () => (dieu('abysse') ? 1 / T.mythe.vague : 1) * (dieu('faucheuse') ? 1 / (1 - T.mythe.fauche) : 1),
     dpsHeros: () => M.attaque() * M.vitesseBrute() * (1 + M.crit() * (M.critDegats() - 1)),
     // D'où vient chaque stat du héros : [nom, valeur, genre] ; genre x : multiplie, p : pourcentage ajouté.
     sources: (k) => ({
@@ -254,7 +263,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       vie: () => [['Vitalité', T.vitaX ** S.vita, 'x'], ['Niveau', multNiv() - 1, 'p'], ['Ombres', don('vie'), 'p'], ['Tenue', tenue.vie() - 1, 'p'], ['Éveil', (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('vie')) * grace('vie') - 1, 'p'], ...etoiles(), ...(S.voeu === 'fragile' ? [['Vœu', voeu('fragile', 1) - 1, 'p']] : [])],
       vitesse: () => [['Agilité', T.agiPas * S.agi, 'p'], ['Ombres', don('vitesse'), 'p'], ['Éveil', tal('rafale'), 'p']],
       crit: () => [['Base', T.critBase, 'p'], ['Instinct', T.critPas * S.crit, 'p'], ['Ombres', don('crit'), 'p'], ['Tenue', tenue.crit(), 'p'], ['Éveil', tal('oeil'), 'p']],
-      ombre: () => [['Ombres', don('ombre'), 'p'], ['Bénédiction', S.benie > 0 ? T.expe.benir[0] : 0, 'p'], ['Tenue', tenue.ombre() - 1, 'p'], ['Éveil', M.serment() - 1, 'p'], ['Tour', (1 + rel('ombre')) * grace('ombre') - 1, 'p'], ['Faveur', fav('ombres') - 1, 'p']],
+      ombre: () => [['Ombres', don('ombre'), 'p'], ['Bénédiction', S.benie > 0 ? T.expe.benir[0] : 0, 'p'], ['Tenue', tenue.ombre() - 1, 'p'], ['Éveil', M.serment() - 1, 'p'], ['Tour', (1 + rel('ombre')) * grace('ombre') - 1, 'p'], ['Faveur', fav('ombres') - 1, 'p'], ...(dieu('aurore') ? [['L’Aurore', T.mythe.lumiere, 'x']] : [])],
       or: () => [['Ombres', don('or'), 'p'], ['Tenue', tenue.or() - 1, 'p'], ['Éveil', (1 + tal('butin')) * sf('orSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('or')) * grace('or') - 1, 'p'], ['Faveur', fav('or') - 1, 'p'], ...etoiles(), ...(S.voeu === 'pauvre' ? [['Vœu', voeu('pauvre', 1) - 1, 'p']] : [])],
     })[k](),
     // Dégâts par seconde réellement infligés sur les dernières secondes de combat. Sans id : le héros.
@@ -295,8 +304,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       const jumeaux = M.malediction()?.k === 'jumeaux' ? 1 + T.mal.second : 1;
       const vie = T.monstreVie * T.monstreVieX ** (p - 1) * T.eliteVie * rg.vie * jumeaux * (mto() === 'brouillard' ? T.meteo.vie : 1);
       const dps = M.dpsHeros() * (1 + tal('bourreau')) * (1 + gu('lame')) + S.equipe.reduce((s, id) => s + M.dpsOmbre(id), 0);
-      const recu = T.monstreAtt * T.monstreAttX ** (p - 1) * T.eliteAtt * rg.att * (1 - tal('garde')) * (mto() === 'eclipse' ? T.meteo.rage : 1) / 1.8;
-      return (vie / dps) * recu * T.surprise.marge < M.vieMax();
+      const recu = T.monstreAtt * T.monstreAttX ** (p - 1) * T.eliteAtt * rg.att * (1 - tal('garde')) * (dieu('sylve') ? T.mythe.rempart : 1) * (mto() === 'eclipse' ? T.meteo.rage : 1) / 1.8;
+      return (vie / M.aideDieux() / dps) * recu * T.surprise.marge < M.vieMax();
     },
     xpMax: () => Math.round(12 * 1.16 ** (S.niv - 1)),
     /** Portail dont le boss donnera cette arme : chaque boss donne la première qui manque, selon le rang permis. */
@@ -351,6 +360,8 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     },
     affin: (id) => ESP[id].el === M.monde().faible,
     duos: () => DUOS.filter(duo),
+    /** Les trois lieux lointains : à partir d'un portail, et le temple dès le premier dieu. */
+    lieuOuvert: (l) => l < 3 || (S.meilleur >= T.expe.loin && (LIEUX[l].gain !== 'dieux' || MYTHES.some((id) => S.ombres[id]))),
     enMission: (id) => S.missions.some((m) => m?.ids.includes(id)),
     // Expédition : force d'un groupe (1 = trois ombres, 1,5 = trois ombres à l'aise). Leur niveau ne compte pas : toutes les ombres au repos servent.
     aise: (id, l) => LIEUX[l].dons.includes(ESP[id].don[0]),
@@ -375,6 +386,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         ames: g === 'ames' ? (h >= 4 ? 2 : 1) : 0,
         neuve: g === 'ames' && M.manquantes().length ? T.expe.neuve[h < 1 ? 0 : h < 4 ? 1 : 2] : 0,
         legende: g === 'ames' ? T.expe.legende : 0,
+        eclats: g === 'eclats' ? Math.max(1, Math.round(T.expe.eclats * d * f * M.eclats(S.meilleur))) : 0,
+        etoiles: g === 'etoiles' ? Math.max(1, Math.round(T.expe.etoiles * d * f)) : 0,
+        dieux: g === 'dieux' ? Math.max(1, Math.round(T.expe.dieux * d * f)) : 0, // niveaux pour chaque dieu
         // niveau visé par chaque ombre au champ des morts : une part de l'écart avec l'équipe
         vers: g === 'ames' ? ids.map((id) => { const n = S.ombres[id].niv; const p = 1 - (1 - T.expe.rattrape) ** (h ** 0.7 * (M.aise(id, l) ? T.expe.aise : 1)); return Math.max(n, Math.floor(n + (cible - n) * p)); }) : null,
       };
@@ -402,22 +416,37 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     const finale = R.vague >= M.vagues() && R.bossOk;
     const vrai = finale && M.vraiBoss();
     const monde = M.monde();
-    const id = vrai ? monde.boss : finale ? monde.monstres[p % 2] : rng.pick(monde.monstres);
+    const mythe = finale && !R.rouge ? M.dieuDuPortail() : null;
+    const id = mythe ?? (vrai ? monde.boss : finale ? monde.monstres[p % 2] : rng.pick(monde.monstres));
     const rg = R.rouge ? T.surprise.rouge : null;
-    const vie = T.monstreVie * T.monstreVieX ** (p - 1) * (vrai ? T.bossVie : finale ? T.eliteVie : rng.range(0.85, 1.15)) * (rg ? rg.vie : 1) * (mto() === 'brouillard' ? T.meteo.vie : 1);
-    const co = finale && M.cycle() > 0 && rng.chance((vrai ? T.corrompu.boss : T.corrompu.elite) + tal('corrupteur'));
+    const vie = T.monstreVie * T.monstreVieX ** (p - 1) * (vrai ? T.bossVie : finale ? T.eliteVie : rng.range(0.85, 1.15)) * (rg ? rg.vie : 1) * (mythe ? T.mythe.vie : 1) * (mto() === 'brouillard' ? T.meteo.vie : 1);
+    const co = finale && !mythe && M.cycle() > 0 && rng.chance((vrai ? T.corrompu.boss : T.corrompu.elite) + tal('corrupteur'));
     const bl = finale ? M.blessure() : 0;
-    const vie1 = vie * (co ? T.corrompu.vie : 1) * (1 - bl);
-    R.ennemi = { id, corrompu: co, elite: finale && !vrai, boss: vrai, vie: vie1, max: vie1, att: T.monstreAtt * T.monstreAttX ** (p - 1) * (vrai ? T.bossAtt : finale ? T.eliteAtt : 1) * (rg ? rg.att : 1) * (1 - bl), seuil: 0, pt: 0 };
+    const vie1 = Math.max(vie * (co ? T.corrompu.vie : 1) * (1 - bl), mythe ? T.mythe.duree * (M.dpsHeros() + S.equipe.reduce((s, x) => s + M.dpsOmbre(x), 0)) : 0);
+    R.ennemi = { id, corrompu: co, elite: finale && !vrai, boss: vrai, vie: vie1, max: vie1, att: T.monstreAtt * T.monstreAttX ** (p - 1) * (vrai ? T.bossAtt : finale ? T.eliteAtt : 1) * (rg ? rg.att : 1) * (mythe ? T.mythe.att : 1) * (1 - bl), seuil: 0, pt: 0, ...(mythe && { mythe: true }) };
     if (bl && !S.bute.dit) { S.bute.dit = true; emet('cicatrice', bl); }
     combat();
   }
   function combat() {
     R.phase = 'combat';
     R.piege = null;
+    R.brule = 0; R.bruleT = 0;
     R.attE = 1.2;
     R.attH = Math.min(R.attH, 0.15);
     emet('apparait', R.ennemi);
+    if (dieu('abysse') && R.ennemi.special !== 'rival') { R.ennemi.vie *= T.mythe.vague; emet('maree'); }
+  }
+  /** Un dieu vaincu rejoint l'armée, au niveau de la meilleure ombre. */
+  function adopte(id) {
+    S.ombres[id] = { niv: Math.max(1, ...Object.values(S.ombres).map((o) => o.niv)), xp: 0 };
+    S.ombres[id].pal = paliers(S.ombres[id].niv); // ses grands paliers sont déjà comptés
+    if (S.equipe.length < M.places()) S.equipe.push(id);
+    else {
+      const libres = S.equipe.filter((x) => !S.favoris.includes(x) && !ESP[x].mythe);
+      const faible = (libres.length ? libres : S.equipe.filter((x) => !ESP[x].mythe)).reduce((x, y) => (x && M.dpsOmbre(y) >= M.dpsOmbre(x) ? x : y), null);
+      if (faible) S.equipe[S.equipe.indexOf(faible)] = id;
+    }
+    emet('mythe', { id, niv: S.ombres[id].niv });
   }
 
   // ---------- Pièges des gardiens ----------
@@ -455,6 +484,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
   }
   function finPiege(gagne) { const g = R.piege; R.piege = null; if (g.k === 'sceau' && gagne) dj.libere(); emet('finPiege', { k: g.k, gagne }); }
   function prendCoup(n) {
+    if (dieu('sylve')) n *= T.mythe.rempart;
     if (R.donjon) { n = dj.subit(n); if (!n) return; }
     R.vie -= n;
     emet('blesse', n);
@@ -536,6 +566,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     const niv = o.niv;
     const k = o.pal ?? 0;
     monte(o, n * M.xpBonus());
+    if (o.niv > niv && !ESP[id]?.mythe) for (const d of MYTHES) if (S.ombres[d]?.niv < o.niv) Object.assign(S.ombres[d], { niv: o.niv, pal: o.pal, xp: 0 }); // un dieu ne passe jamais derrière une autre ombre
     if ((o.pal ?? 0) > k) emet('palier', { id, k: o.pal, de: k, muet }); // rare : annoncé même au repos
     if (muet) return;
     if ((o.pal ?? 0) > k) return;
@@ -594,7 +625,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       emet('tourGagne', { n: e.etage, or, essence: x.essence, relique: e.boss ? relique(e.etage / 10 - 1) : null, grace: x.grand ? GRACES[e.etage / T.tour.grand - 1] : null });
       return;
     }
-    if ((e.boss || e.elite) && !e.special && !e.second && M.malediction()?.k === 'jumeaux') { // le second arrive aussitôt
+    if ((e.boss || e.elite) && !e.special && !e.second && !e.mythe && M.malediction()?.k === 'jumeaux') { // le second arrive aussitôt
       const m = M.monde(S.portail + (e.boss ? 5 : 0));
       const vie = e.max * T.mal.second;
       emet('mort', { e, or: 0 });
@@ -632,6 +663,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     if (chef && S.chasse) { // le portail quitté attend : rien n'avance, et pas d'arme à ramasser en boucle
       R.vie = M.vieMax();
       R.souffle = false;
+      if (e.mythe) { adopte(e.id); chasse.rentre(); return; }
       R.choix = { id: e.id, corrompu: e.corrompu, essais: T.essais, t: T.attenteChoix, chasse: true };
       R.phase = 'choix';
       emet('choix', R.choix);
@@ -653,13 +685,14 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       R.souffle = false;
       if (S.explore && S.portail === S.explore + 1) emet('inconnu', S.portail);
       if (S.portail === T.eveil.portail && !S.eveils) emet('eveilPret');
-      R.choix = { id: e.premier ?? e.id, corrompu: e.corrompu, essais: T.essais, t: T.attenteChoix };
+      if (e.mythe) adopte(e.id);
+      else R.choix = { id: e.premier ?? e.id, corrompu: e.corrompu, essais: T.essais, t: T.attenteChoix };
       R.phase = 'choix';
       gagneArme(true);
       if (rg) { gagneArme(false); S.essence += rg.essence; emet('surprise', { type: 'rouge', essence: rg.essence }); }
       R.rouge = false;
       prevoit();
-      emet('choix', R.choix);
+      if (e.mythe) finChoix(); else emet('choix', R.choix); // un dieu ne se laisse pas prendre : il vient de lui-même
     } else {
       if (R.bossOk) R.vague++;
       else if (--R.retour <= 0) { R.bossOk = true; R.vague = M.vagues(); }
@@ -684,7 +717,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     if ((e.boss || e.elite) && info.ombre === undefined && !info.ciel) n *= (1 + tal('bourreau')) * (1 + gu('lame'));
     e.vie -= n;
     if (!info.ciel) mes.cases[mes.i * SRC + (info.ombre === undefined ? 0 : RANG_ESP[S.equipe[info.ombre]])] += n;
+    if (e.vie > 0 && e.vie <= e.max * T.mythe.fauche && dieu('faucheuse')) { e.vie = 0; emet('fauche'); }
     emet('degats', { n, ...info });
+    if (info.ombre !== undefined && !info.brule && S.equipe[info.ombre] === 'brasier') R.brule += n * T.mythe.brule;
     if (e.vie <= 0) meurt();
   }
 
@@ -924,7 +959,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       if (!libres.length) { if (!essai) emet('refus'); return null; }
       const avant = S.equipe;
       const degats = (ids) => { S.equipe = ids; return M.dpsHeros() + ids.reduce((s, id, i) => s + M.dpsOmbre(id) + (i === 0 && tal('jumelle') ? M.degatOmbre(id) * ESP[id].vit : 0), 0); };
-      const total = (ids) => degats(ids) * M.vieMax() ** 0.4;
+      const total = (ids) => degats(ids) * M.aideDieux() * (M.vieMax() / (ids.includes('sylve') ? T.mythe.rempart : 1)) ** 0.4;
       const base = total(avant);
       const n = Math.min(M.places(), libres.length);
       const favoris = S.favoris.filter((id) => libres.includes(id)).slice(0, n); // toujours gardées
@@ -942,6 +977,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         const essais = [];
         for (let i = 0; i < n; i++) for (const id of libres) essais.push(choix.map((x, k) => (k === i ? id : x)));
         for (const d of DUOS) if (n > 1 && d.ids.every((id) => libres.includes(id))) essais.push([...d.ids, ...choix.filter((id) => !d.ids.includes(id))].slice(0, n));
+        if (n === MYTHES.length && MYTHES.every((id) => libres.includes(id))) essais.push([...MYTHES]); // le Panthéon ne se voit que complet
         for (const e of essais) { if (new Set(e).size < n || !tient(e)) continue; const x = total(e); if (x > v * 1.0001) { v = x; choix = e; change = true; } }
         if (!change) break;
       }
@@ -959,7 +995,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     // Expéditions.
     part(l, h, ids) {
       ids = ids.filter((id) => S.ombres[id] && !S.equipe.includes(id) && !M.enMission(id)).slice(0, T.expe.max);
-      if (S.missions[l] || !ids.length) return emet('refus');
+      if (S.missions[l] || !ids.length || !M.lieuOuvert(l)) return emet('refus');
       S.missions[l] = { ids, h, fin: horloge() + (h * 3600e3 * (1 - gu('eclaireur'))) / accelere };
       S.relances[l] = { ids: [...ids], h };
       emet('part', l);
@@ -971,6 +1007,9 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
       const g = M.gainMission(l, m.h, m.ids);
       S.missions[l] = null;
       S.or += g.or;
+      S.eclats += g.eclats;
+      if (g.etoiles) S.armes[S.arme].et += g.etoiles;
+      if (g.dieux) for (const id of MYTHES) if (S.ombres[id]) { S.ombres[id].niv += g.dieux; monte(S.ombres[id], 0); }
       if (g.benir) S.benie = Math.min(T.expe.benir[2] * 60, S.benie + g.benir);
       const ames = Array.from({ length: g.ames }, (_, i) => { const q = i ? [] : M.manquantes(); return q.length && rng.chance(g.neuve) ? rng.pick(q) : ameAuHasard(g.legende); });
       ames.forEach((id) => rangeAme(id));
@@ -986,7 +1025,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     relance(l) {
       const q = S.relances[l];
       const ids = q?.ids.filter((id) => S.ombres[id] && !S.equipe.includes(id) && !M.enMission(id)) ?? [];
-      if (S.missions[l] || !ids.length) return false;
+      if (S.missions[l] || !ids.length || !M.lieuOuvert(l)) return false;
       A.part(l, q.h, ids);
       return true;
     },
@@ -1156,6 +1195,14 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     if (R.phase !== 'combat') return;
     avanceMesure(dt);
     if (R.donjon) { dj.maj(dt); if (R.phase !== 'combat') return; }
+    if (R.brule > 0 && (R.bruleT -= dt) <= 0) { // la brûlure du Brasier : deux morsures par seconde
+      R.bruleT = 0.5;
+      const i = S.equipe.indexOf('brasier'); const n = Math.min(R.brule, Math.max(R.brule * (0.5 / T.mythe.bruleT), R.ennemi.max * 1e-4));
+      R.brule -= n;
+      if (i >= 0) blesse(n, { ombre: i, brule: true });
+      if (R.phase !== 'combat') return;
+    }
+    if (dieu('aurore')) R.vie = Math.min(M.vieMax(), R.vie + M.vieMax() * T.mythe.soin * dt);
     pieges(dt);
     if (R.phase !== 'combat') return;
     const g = R.piege;

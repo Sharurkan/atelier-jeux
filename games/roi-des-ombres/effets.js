@@ -6,8 +6,9 @@ import { halo, ligne, TAU } from './trait.js';
 import { PIED, typeDe } from './combat.js';
 import { marque, ENTREES, dureeMort, photographie } from './theatre.js';
 import { ARME, court, titre, nivPalier, TUNING as REGLES, FORMES } from './logique.js';
-import { TENUES, ESP, COUL_RANG, PALIERS_EVEIL, SURPRISES_SCEAU, TALENTS, PALIER_SF } from './donnees.js';
+import { TENUES, ESP, MYTHES, COUL_RANG, PALIERS_EVEIL, SURPRISES_SCEAU, TALENTS, PALIER_SF } from './donnees.js';
 import { SOL } from './decor.js';
+import { DUREE_MYTHE } from './mythes.js';
 import { dessineMonstre } from './monstres.js';
 import { tranches, anim, S, game, M, R, ctx, W, solX, ex, sauver, PAL, ey, chiffreCoup, coulArme, TUNING, arret, texte, chiffres } from './etat.js';
 import { BLEU } from './reglages.js';
@@ -18,7 +19,7 @@ import { serie } from './commandes.js';
 import { largeurTexte, txt, echelle } from './outils.js';
 import { tour, AURA, look, places, hautO } from './scene.js';
 import { NOM_COURT } from './panneau.js';
-import { duree } from './ecrans-lieux.js';
+import { duree, gainLieu } from './ecrans-lieux.js';
 import { CORROMPU } from './formes.js';
 import { plaie, effacePlaies } from './marques.js';
 import { ETOILES_EVEIL } from './auras.js';
@@ -137,7 +138,31 @@ export const EMET = {
     juice.shake(0.35);
     son('foudre');
   },
-  degats({ n, crit, technique, ombre, tape, ciel, reserve }) {
+  /** Un dieu vaincu : son ombre se lève toute seule. */
+  mythe({ id }) {
+    chiffres.vide(); effacePlaies();
+    anim.mort = null; anim.scene = null; game.parole = null;
+    game.ombre = id;
+    game.recit = { t: 0, p: -1, fin: DUREE_MYTHE, mythe: 1, id };
+    if (M.pantheon() || MYTHES.every((x) => S.ombres[x])) annonce('Le Panthéon', 'LES SIX DIEUX SONT À TOI', '#ffd24a', 3.4);
+    sauver();
+  },
+  maree() { // la vague de l'Abysse passe sous les pieds de l'ennemi
+    const e = R.ennemi;
+    for (let i = 0; i < 4; i++) fx2d.burst({ x: ex() - 90 + i * 55, y: PIED - 6, count: e.boss ? 14 : 5, colors: ['#7df6ff', '#2f9fd0', '#ffffff'], speed: [120, e.boss ? 520 : 320], angle: -Math.PI / 2, spread: 0.7, gravity: 900, size: [3, e.boss ? 9 : 6], life: [0.35, 0.8] });
+    if (e.boss) { texte(270, 300, 'Raz-de-marée', { color: '#7df6ff', size: 28, life: 1.1 }); juice.shake(0.4); }
+  },
+  fauche() {
+    tranche(ex(), ey(), '#d07bff', -0.5, 2.1, 0.4); tranche(ex(), ey() + 8, '#ffffff', -0.5, 1.6, 0.26);
+    fx2d.burst({ x: ex(), y: ey(), count: 20, colors: ['#d07bff', '#2a1050', '#ffffff'], speed: [80, 380], life: [0.3, 0.7] });
+    if (R.ennemi?.boss) { texte(270, 300, 'Fauché !', { color: '#d07bff', size: 34, life: 1.2 }); juice.shake(0.6); son('critique'); }
+  },
+  degats({ n, crit, technique, ombre, tape, ciel, reserve, brule }) {
+    if (brule) {
+      fx2d.burst({ x: ex() + fxRng.range(-40, 40), y: ey() + 40, count: 7, colors: ['#ff8a2a', '#ffd05a', '#ff4310'], speed: [40, 150], angle: -Math.PI / 2, spread: 0.8, gravity: -160, size: [2, 6], life: [0.35, 0.8] });
+      chiffreCoup(false, ex() + 74, ey() + 8, court(n), { color: '#ff9a4d', size: 16, life: 0.7 });
+      return;
+    }
     if (ciel) { // foudre ou braises : pas un coup du héros
       const c = ciel === 'orage' ? '#a9dcff' : '#ff9a5e';
       if (ciel === 'orage') anim.touche = 1;
@@ -184,7 +209,7 @@ export const EMET = {
     plaie(S.arme, coulArme(), anim.t, [0.5, -0.5, 0][anim.combo], crit);
     tranche(ex() - 12, ey(), coulArme(), [0.5, -0.5, 0][anim.combo], crit ? 1.35 : 1);
     fx2d.burst({ x: ex() - 10, y: ey(), count: crit ? 22 : 9, colors: [coulArme(), '#ffffff'], speed: [90, crit ? 420 : 260], size: [1.5, crit ? 5 : 3.5] });
-    chiffreCoup(crit, ex() + [-14, 46, 14][anim.combo], ey() - [18, 44, -6][anim.combo], crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
+    if (!R.ennemi?.mythe || fxRng.next() < 0.3) chiffreCoup(crit, ex() + [-14, 46, 14][anim.combo], ey() - [18, 44, -6][anim.combo], crit ? `${court(n)} !` : court(n), { color: crit ? '#ffd84d' : '#ffffff', size: crit ? 36 : 24 });
     juice.shake(crit ? TUNING.secousse.crit : TUNING.secousse.coup);
     if (crit) { anim.fige = 0.07; arret(0.05); son('critique'); } else son('coup');
   },
@@ -204,7 +229,7 @@ export const EMET = {
     effacePlaies();
     const corps = ESP[e.id].corps;
     const connu = S.ombres[e.id] || S.portail < S.meilleur || S.portail > 30;
-    anim.introD = connu ? TUNING.entreeCourte : TUNING.entree;
+    anim.introD = connu && !e.mythe ? TUNING.entreeCourte : TUNING.entree;
     anim.intro = e.boss && ENTREES[corps] ? anim.introD : 0; // un gardien soigne son arrivée
     anim.entree = anim.intro > 0 ? 0 : 1;
     anim.vieE = 1;
@@ -361,10 +386,10 @@ export const EMET = {
   enregistre(i) { game.note = { s: `Équipe ${i + 1} enregistrée`, t: 0 }; son('succes'); },
   part() { game.butin = null; son('succes'); sauver(); },
   rappel() { son('clic'); sauver(); },
-  rentre({ l, or, benir, ames, niveaux }) {
+  rentre({ l, or, benir, ames, niveaux, ...g }) {
     const montent = niveaux.filter((q) => q.a > q.de);
     const plus = montent.length ? `${NOM_COURT[montent[0].id] ?? ESP[montent[0].id].nom} niv. ${montent[0].de} → ${montent[0].a}${montent.length > 1 ? `, et ${montent.length - 1} autre${montent.length > 2 ? 's' : ''}` : ''}` : '';
-    game.butin = { l, s: [or ? `+${court(or)} or` : benir ? `Ombres +25 % pendant ${duree(S.benie)}` : ames.map((id) => `Âme : ${ESP[id].nom}`).join(', '), plus].filter(Boolean).join('  ·  ') };
+    game.butin = { l, s: [gainLieu(g) ?? (or ? `+${court(or)} or` : benir ? `Ombres +25 % pendant ${duree(S.benie)}` : ames.map((id) => `Âme : ${ESP[id].nom}`).join(', ')), plus].filter(Boolean).join('  ·  ') };
     if (benir) systeme('Bénédiction', 'TES OMBRES FRAPPENT 25 % PLUS FORT', '#5fe3ff', 2.6);
     if (game.plan) propose(l); // prêtes à repartir
     son('butin');

@@ -1,6 +1,6 @@
 // node ranger.mjs <dossier> : range les lieux sculptés dans assets/objets, chacun dans un cadre fixe (en unités de la sculpture) que le jeu connaît
-import sharp from 'sharp'; import { existsSync } from 'node:fs';
-const D = process.argv[2], out = new URL('../../assets/objets/', import.meta.url).pathname; let total = 0;
+import sharp from 'sharp'; import { existsSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
+const D = process.argv[2], out = fileURLToPath(new URL('../../assets/objets/', import.meta.url)); let total = 0;
 const CADRES = { p: [[-150, -208, 300, 356], 460], t: [[-200, -62, 400, 196], 540], autel: [[-200, -224, 400, 372], 620], b: [[-90, -238, 180, 312], 220], mat: [[-115, -310, 230, 446], 200], cadeau: [[-140, -170, 280, 300], 150], e: [[-246, -150, 492, 240], 984] };
 const NOMS = { p: 'porte-', t: 'tour-', b: 'etendard-', e: 'lieu-' };
 const { BETES } = await import('./betes.mjs');

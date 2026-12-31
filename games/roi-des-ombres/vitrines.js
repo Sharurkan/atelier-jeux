@@ -1,5 +1,5 @@
 // Trois vitrines : l'emblème de rang qui se brise, le mur d'armes et la comparaison de deux ombres.
-import { ARMES, ESP, ELEMENTS, MONDES, RARETES, RANGS, COUL_RANG, TENUES } from './donnees.js';
+import { ARMES, ESP, ELEMENTS, MONDES, mondeDe, RARETES, RANGS, COUL_RANG, TENUES } from './donnees.js';
 import { melange } from './decor.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 
@@ -132,7 +132,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     txt('Comparer', 26, 44, 36, PAL.fg, 'left', 900);
     [a, z].forEach((id, i) => {
       const x = 20 + i * 256; const e = ESP[id]; const r = RARETES[e.rar];
-      const f = cartes.fond(MONDES.find((m) => m.boss === id || m.monstres.includes(id)));
+      const f = cartes.fond(mondeDe(id));
       ctx.save();
       dur(ctx, [x + 14, 76, x + 244, 76, x + 244, 300, x + 230, 314, x, 314, x, 90]); ctx.fillStyle = '#140d2c'; ctx.fill();
       ctx.save(); ctx.clip();
@@ -174,7 +174,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
   function trouver(id, t) {
     const e = ESP[id]; const r = RARETES[e.rar]; const c = melange(r.coul, '#ffffff', 0.35);
     const w = M.chasse.lieu(id); const m = MONDES[w]; const ps = M.chasse.portails(id);
-    const vu = Math.max(S.meilleur, S.explore, S.portail) > w * 5;
+    const vu = Math.max(S.meilleur, S.explore, S.portail) > (e.mythe ? e.mythe - 1 : w * 5);
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
     txt('Où la trouver', 26, 44, 36, PAL.fg, 'left', 900);
     const f = cartes.fond(m);
@@ -194,7 +194,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     cadre(24, 540, 492, 92, CARTE, PAL.secondary, 12, 2.4);
     txt(ps.length > 1 ? `Portails ${ps.join(' et ')}` : `Portail ${ps[0]}`, W / 2, 570, 28, PAL.secondary, 'center', 900);
     txt(vu ? m.nom : 'Monde inconnu', W / 2, 605, 20, PAL.fg, 'center', 700);
-    txt(e.boss ? 'C’est le gardien de ce monde' : 'C’est le dernier ennemi de ces portails', W / 2, 660, 19, DOUX, 'center', 700, 480);
+    txt(e.mythe ? 'Bats ce dieu : son ombre est à toi, sans tirage' : e.boss ? 'C’est le gardien de ce monde' : 'C’est le dernier ennemi de ces portails', W / 2, 660, 19, DOUX, 'center', 700, 480);
     DIT[M.chasse.etat(id)].forEach((s, i) => txt(s, W / 2, 698 + i * 26, 19, PAL.fg, 'center', 700, 490));
   }
 

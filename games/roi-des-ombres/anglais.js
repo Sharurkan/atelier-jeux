@@ -962,6 +962,48 @@ Faucheuse|Reaper
 Celle qui vient à la fin|She who comes at the end
 L’Aurore|The Dawn
 Celle qui rallume le jour|She who brings back the day
+Ombre mythique : @|Mythic shadow: @
+Mythique|Mythic
+Mythiques|Mythics
+Lames de vent|Wind blades
+Frappe de loin, plus de deux fois plus vite que les autres dieux|Strikes from afar, over twice as fast as the other gods
+Rempart|Rampart
+Tu reçois quatre fois moins de dégâts|You take four times less damage
+Raz-de-marée|Tidal wave
+Sa vague touche tous les ennemis : ils arrivent avec la moitié de leur vie|His wave hits every enemy: they arrive with half their health
+Brûlure|Burn
+Ses coups brûlent, et font encore deux fois leurs dégâts|His blows burn for twice their damage again
+Fauche|Reap
+Fauché !|Reaped!
+Achève tout ennemi qui n’a plus qu’un quart de sa vie|Finishes any enemy down to a quarter of its health
+Lumière|Light
+Toutes tes ombres frappent trois fois plus fort, et ta vie remonte|All your shadows strike three times harder, and you heal
+Le Panthéon|The Pantheon
+Les six dieux sont à toi|The six gods are yours
+Les six dieux ensemble : attaque, vie et or ×20|The six gods together: attack, health and gold ×20
+Tempête|Storm
+Racines|Roots
+Mur d’eau|Water wall
+Brise-le avec la Technique|Break it with the Technique
+Éruption|Eruption
+Âme fauchée|Reaped soul
+Jugement|Judgement
+Un dieu garde ce portail. À toi de le gagner|A god guards this gate. Go and win it
+Bats ce dieu : son ombre est à toi, sans tirage|Beat this god: its shadow is yours, no draw
+Ombres mythiques|Mythic shadows
+Six dieux gardent les portails 200, 300, 400, 500, 600 et 700. Bats-les : leur ombre est à toi, au niveau de ta meilleure. Chacun a son pouvoir, et les six ensemble donnent attaque, vie et or ×20.|Six gods guard gates 200, 300, 400, 500, 600 and 700. Beat them: their shadow is yours, at the level of your best one. Each has a power, and all six together give attack, health and gold ×20.
+Lieux lointains|Faraway places
+Dès le portail 100, la flèche en haut des expéditions mène à la faille, à la forge perdue et au temple : éclats, étoiles d’arme, niveaux des dieux.|From gate 100, the arrow at the top of the expeditions leads to the rift, the lost forge and the temple: shards, weapon stars, god levels.
+Au portail 100, la flèche en haut mène à trois lieux lointains : éclats, étoiles d’arme, niveaux des dieux.|At gate 100, the arrow at the top leads to three faraway places: shards, weapon stars, god levels.
+Des éclats, sans faire d’Éveil|Shards, without an Awakening
+La forge perdue|The lost forge
+Des étoiles pour ton arme|Stars for your weapon
+Le temple|The temple
+Des niveaux pour tous tes dieux|Levels for all your gods
+S’ouvre avec ton premier dieu, au portail 200|Opens with your first god, at gate 200
+Tous tes dieux : +# niveaux|All your gods: +# levels
+Tous tes dieux : +# niveau|All your gods: +# level
+Tout récupérer|Collect all
 Le maître du donjon|The dungeon master
 Bloqué|Blocked
 Évité|Dodged

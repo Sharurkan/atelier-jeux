@@ -1,7 +1,7 @@
 // Passer d’un écran à l’autre : menu, expéditions, tris, tout ce qu’un bouton déclenche hors combat.
 import { juice } from '@kit/index.js';
 import { son } from './sons.js';
-import { LIEUX, ESP, TALENTS, ESPECES, ARMES, ELEMENTS } from './donnees.js';
+import { LIEUX, ESP, MYTHES, TALENTS, ESPECES, ARMES, ELEMENTS } from './donnees.js';
 import { creerVersion } from './version.js';
 import { TUNING as REGLES, court } from './logique.js';
 import { game, R, M, S, A, PAL, sauver } from './etat.js';
@@ -35,12 +35,12 @@ export function ouvreEcran(v) { // null, 'equipes', 'expe', 'tour' ou 'siege'
   game.tiroir = false;
   if (v !== 'duel') game.duelRes = null;
   else if (!game.duelRes) arene.ouvre();
-  if (v === 'expe') { game.butins = []; game.plan = LIEUX.map((_, l) => ({ h: S.relances[l]?.h ?? 1, ids: [null, null, null] })); LIEUX.forEach((_, l) => propose(l)); }
+  if (v === 'expe') { game.butins = []; game.plan = LIEUX.map((_, l) => ({ h: S.relances[l]?.h ?? 1, ids: [null, null, null] })); game.pageExpe = S.missions.findIndex((m, l) => m && M.reste(l) <= 0) > 2 ? 1 : 0; LIEUX.forEach((_, l) => propose(l)); }
   couvre();
 }
 // Ombres au repos, disponibles pour une expédition, les plus utiles d'abord.
-const libres = (l) => Object.keys(S.ombres).filter((id) => !S.equipe.includes(id) && !M.enMission(id) && !game.plan.some((p) => p.ids.includes(id))).sort((a, z) => M.force([z], l) - M.force([a], l));
-export function propose(l) { if (!S.missions[l]) { game.plan[l].ids = [null, null, null]; const v = libres(l); game.plan[l].ids = [0, 1, 2].map((i) => v[i] ?? null); } }
+const libres = (l) => Object.keys(S.ombres).filter((id) => !S.equipe.includes(id) && !M.enMission(id) && !game.plan.some((p) => p.ids.includes(id))).sort((a, z) => !!ESP[a].mythe - !!ESP[z].mythe || M.force([z], l) - M.force([a], l)); // un dieu ne part qu'en dernier
+export function propose(l) { if (!S.missions[l] && M.lieuOuvert(l)) { game.plan[l].ids = [null, null, null]; const v = libres(l); game.plan[l].ids = [0, 1, 2].map((i) => v[i] ?? null); } }
 export function change(l, i) { // passe à l'ombre libre suivante, puis à une place vide
   game.butin = null;
   const p = game.plan[l];
@@ -68,11 +68,11 @@ export function compare(id) {
 /** Un seul bouton : prend tout ce qui est rentré, et renvoie les mêmes ombres. Sans rien à prendre, envoie les équipes proposées. */
 export function toutEnvoyer(seules = false) {
   const pris = [];
-  for (let l = 0; l < 3; l++) if (S.missions[l] && M.reste(l) <= 0) { A.rentre(l); pris.push(game.butin); }
-  for (let l = 0; l < 3; l++) if (!S.missions[l] && (!seules || pris.some((q) => q.l === l)) && !A.relance(l)) { propose(l); const ids = game.plan[l].ids.filter(Boolean); if (ids.length) A.part(l, game.plan[l].h, ids); }
+  for (let l = 0; l < LIEUX.length; l++) if (S.missions[l] && M.reste(l) <= 0) { A.rentre(l); pris.push(game.butin); }
+  for (let l = 0; l < LIEUX.length; l++) if (M.lieuOuvert(l) && !S.missions[l] && (!seules || pris.some((q) => q.l === l)) && !A.relance(l)) { propose(l); const ids = game.plan[l].ids.filter(Boolean); if (ids.length) A.part(l, game.plan[l].h, ids); }
   game.butins = pris;
 }
-export const nbVides = () => S.missions.filter((m) => !m).length;
+export const nbVides = () => S.missions.filter((m, l) => !m && M.lieuOuvert(l)).length;
 export const missionPrete = () => S.missions.some((m, l) => m && M.reste(l) <= 0);
 export const eveilVisible = () => S.eveils > 0 || S.meilleur >= 15;
 // À dépenser ou à faire : pastille sur le bouton.
@@ -88,7 +88,7 @@ export const MENU = [
   { id: 'donjon', nom: 'Donjon', ouvert: () => M.donjonOuvert(), point: () => !S.donjon.descentes && !S.vus.includes('donjon'), aide: () => 'Dix salles à la suite' },
   { id: 'duel', nom: 'Duels', ouvert: () => M.duelOuvert(), point: () => !Object.keys(S.duels).length && !S.vus.includes('duel'), aide: () => 'Toi seul contre un gardien' },
   { id: 'carte', nom: 'Carte des mondes', ouvert: () => true, point: () => false, aide: () => `Portail ${S.portail}, record ${Math.max(S.meilleur, S.portail)}` },
-  { id: 'album', nom: 'Album des ombres', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${ESPECES.filter((e) => S.ombres[e.id]).length} / ${ESPECES.length} cartes` },
+  { id: 'album', nom: 'Album des ombres', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${[...ESPECES.map((e) => e.id), ...MYTHES].filter((id) => S.ombres[id]).length} / ${ESPECES.length + MYTHES.length} cartes` },
   { id: 'journal', nom: 'Journal', ouvert: () => true, point: () => false, aide: () => 'Et ta journée' },
   { id: 'chasseur', nom: 'Carte de chasseur', ouvert: () => true, point: () => false, aide: () => journal.titre() },
   { id: 'siege', nom: 'Siège', ouvert: () => !R.ennemi?.special && M.siegeOuvert(), point: () => true, aide: () => 'Toute ton armée est attendue' },
@@ -154,13 +154,15 @@ export function armesRangees() {
 export const tri = { cle: '', l: RANGEES };
 export function rangees() {
   const v = S.reglages.tri;
-  if (!v) return RANGEES;
-  const cle = `${v}|${Object.keys(S.ombres).length}|${S.portail}`;
+  const dieux = S.meilleur >= 150 || MYTHES.some((id) => S.ombres[id]); // les dieux rejoignent la grille quand leur premier portail approche : huit cases par ligne
+  if (!v && !dieux) return RANGEES;
+  const cle = `${v}|${dieux}|${Object.keys(S.ombres).length}|${S.portail}`;
   if (cle === tri.cle) return tri.l;
   tri.cle = cle;
   const els = Object.keys(ELEMENTS);
   const f = M.monde().faible;
   const place = (e) => (e.el === f ? -1 : els.indexOf(e.el));
-  const l = [...ESPECES].sort((a, z) => !!S.ombres[z.id] - !!S.ombres[a.id] || (v === 1 ? (S.ombres[z.id]?.niv ?? 0) - (S.ombres[a.id]?.niv ?? 0) : place(a) - place(z)) || z.rar - a.rar);
+  const l = [...(dieux ? MYTHES.map((id) => ESP[id]) : []), ...ESPECES].sort((a, z) => (!v ? 0 : !!S.ombres[z.id] - !!S.ombres[a.id]) || (!v ? 0 : v === 1 ? (S.ombres[z.id]?.niv ?? 0) - (S.ombres[a.id]?.niv ?? 0) : place(a) - place(z)) || z.rar - a.rar);
+  if (dieux) return (tri.l = [0, 1, 2].map((i) => ({ y: 648 + i * 44, h: 41, serre: true, liste: l.slice(i * 8, i * 8 + 8) })));
   return (tri.l = RANGEES.map(({ y, h }, i) => ({ y, h, liste: l.slice(i * 6, i * 6 + 6) })));
 }

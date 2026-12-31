@@ -30,6 +30,7 @@ export function creerJournal({ ctx, S, M, o }) {
     niveau: (n) => (n % 10 ? null : ['heros', `Tu atteins le niveau ${n}`]),
     portail: (p) => ((p - 1) % 5 ? null : ['carte', `Tu arrives ici : ${M.monde(p).nom}`]),
     repli: (d) => (d?.special ? null : ['siege', `Tombé au portail ${S.portail}`]),
+    mythe: ({ id }) => ['ombres', `Ombre mythique : ${ESP[id].nom}`],
     leve: ({ id }) => ['ombres', `Nouvelle ombre : ${ESP[id].nom}`],
     corrompt: (id) => ['ombres', `Ombre corrompue : ${ESP[id].nom}`],
     nourrit: ({ id }) => ['ombres', `Âme donnée à ton ombre : ${ESP[id].nom}`],

@@ -176,7 +176,7 @@ export function dessineMythe(c, e, o) {
   halo(c, 0, -150, 210, F.lueur, (N ? 0.16 : 0.3 + 0.05 * Math.sin(o.t * 2)) * v);
   if (N) { halo(c, 0, -120, 200, N, 0.34 * v); if (!o.leger) { flammes(c, o.t, 96, 250, N, 0.16 * v, 9); fumee(c, o.t, 120, 0.95); } }
   if (!o.leger) { rayonsOr(c, 4, -165, 190, o.t, (N ? 0.13 : 0.34) * v, F.rayons); plumes(c, o.t, 5, 260, 250, 24, 0.9 * v, 0, F.chute); }
-  const D = { t: o.t, u: o.u, flash: o.flash, fige: !!o.leger, ombre: N ? 1 : 0, aura: N };
+  const D = { t: o.t, u: o.u, flash: N ? o.flash : Math.min(0.22, o.flash ?? 0), fige: !!o.leger, ombre: N ? 1 : 0, aura: N };
   if (!dessineDieu(c, e.id, D)) dessineBoss(c, e.id, { t: o.t, leger: true });
   if (N && !o.leger) { fumee(c, o.t * 1.3 + 4, 92, 0.75); flammes(c, o.t + 3, 74, 90, N, 0.18 * v, 5); } // ses pieds se perdent dans l'ombre
   if (!o.leger) autour(c, e.id, o.t, v, o.u ?? null);

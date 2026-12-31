@@ -30,6 +30,7 @@ const P = creerPartie({ rng, ...(EXPE && { horloge: () => 1.7e12 + t * 1000 }), 
   if (k === 'repli') replis++;
   if (k === 'tourGagne' && d.n % 10 === 0) dire(`   ${(t / 60).toFixed(1)} min  TOUR ${d.n}  (portail ${P.S.portail})`);
   if (k === 'arme') dire(`   ${(t / 60).toFixed(1)} min  arme ${d.id}`);
+  if (k === 'mythe') console.log(`   ${(t / 3600).toFixed(2)} h  DIEU ${d.id}, niveau ${d.niv}  (portail ${P.S.portail})`);
   if (k === 'portail') progres = t;
   if (k === 'portail') dire(`${(t / 60).toFixed(1).padStart(7)} min  portail ${d}  niv ${P.S.niv}  force ${P.S.force} vita ${P.S.vita} agi ${P.S.agi}  replis ${replis}  ombres ${Object.keys(P.S.ombres).length}  essence ${P.S.essence}  équipe ${P.S.equipe.map((i) => i + P.S.ombres[i].niv).join(' ')}`);
 } });
