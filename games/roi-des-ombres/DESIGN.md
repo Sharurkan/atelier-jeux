@@ -463,6 +463,7 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 
 - Plan accepté par Bryan : 6 mythiques aux portails 200, 300, 400, 500, 600 et 700. Chacune a son combat ; la victoire la donne, sans tirage. Elle arrive au niveau de la meilleure ombre, frappe bien plus fort, a un pouvoir unique ; les 6 ensemble donnent un gros bonus. Trois expéditions de plus occupent les autres ombres (la faille, la forge perdue, le temple).
 - Exigence de Bryan : « vraiment waouh », en puissance et en visuel.
+- Style voulu par Bryan pour le Séraphin : archange torse nu, abdos, vrai visage (pas de casque ni d'armure).
 - Fait : le visuel de la première, le Séraphin (`outils/seraphin`, `mythes.js`) : images, film, aura, entrée en scène. Une mythique garde ses couleurs et ne s'efface jamais derrière le héros.
 - `ESP.seraphin` est hors de `ESPECES` : ni tirage, ni album. Rien ne la donne encore dans une vraie partie.
 - Voir : `?test&portail=200&montre=mythe` (arrivée), `?test&portail=13&niv=40&mythe=seraphin` (combat).

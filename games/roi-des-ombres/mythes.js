@@ -4,7 +4,7 @@ import { dessineBoss, bossPrets } from './boss.js';
 import { flaque } from './theatre.js';
 import { ESP } from './donnees.js';
 
-export const DUREE_MYTHE = 6.2;
+export const DUREE_MYTHE = 7.2;
 const lisse = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 const hasard = (i, k = 1) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -105,12 +105,12 @@ export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
     ctx.save(); ctx.translate(CX, H + 20); plumes(ctx, t, 16, W + 60, H + 40, 46, lisse(t / 0.8) * (apres ? 0.9 : 0.7)); ctx.restore();
     flaque(ctx, CX, SOL + 6, 210, apres ? '#ffb52e' : '#5a3aa0', t);
     // de tout près à tout entier : la vue recule quand les ailes s'ouvrent
-    const pan = lisse((t - 0.6) / 2.1), k = apres ? 1.46 + 0.16 * Math.max(0, 1 - n / 0.35) ** 2 + 0.012 * n : 2.4 - 0.92 * pan;
-    ctx.save(); ctx.translate(CX - 8, SOL + (apres ? 0 : 170 * (1 - pan))); ctx.scale(k, k);
+    const pan = lisse((t - 0.6) / 2.1), pres = apres ? 1 - lisse((n - 0.85) / 0.5) : 0, k = apres ? (1.46 + 0.012 * n) * (1 - pres) + (3.2 + 0.12 * n) * pres : 2.4 - 0.92 * pan;
+    ctx.save(); ctx.translate(CX - 8, SOL + (apres ? 104 * pres : 170 * (1 - pan))); ctx.scale(k, k);
     if (!apres) {
       ctx.globalAlpha = lisse((t - 0.7) / 0.9); ctx.drawImage(silhouette(r.id), -450 / 1.9, -860 / 1.9, 900 / 1.9, 900 / 1.9); ctx.globalAlpha = 1;
       const v = lisse((t - 0.35) / 0.25); halo(ctx, -14, -142, 34, '#ffb52e', v, 14); halo(ctx, -14, -142, 13, '#ffffff', v, 4);
-    } else { halo(ctx, 0, -150, 200, '#ffae26', 0.35); dessineBoss(ctx, r.id, { t, pose: 0, u: null }); braises(ctx, t, 26, 380, 340, 1); }
+    } else { halo(ctx, 0, -150, 200, '#ffae26', 0.35); dessineBoss(ctx, r.id, pres > 0.5 ? { t, leger: true } : { t, pose: 0, u: null }); /* de près : l'image fixe, plus fine */ braises(ctx, t, 26, 380, 340, 1); }
     ctx.restore();
     if (!apres) for (let i = 0; i < 18; i++) { const z = (t * 1.3 + i * 0.37) % 1, a = i * 2.4, d = 420 * (1 - z); halo(ctx, ex + Math.cos(a) * d, ey + Math.sin(a) * d, 8, '#ffcf6a', z * q); }
     if (!apres) voile(lisse((t - ECLAT + 0.35) / 0.35) * 0.6, '#ffe9a8');
@@ -118,7 +118,7 @@ export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
       if (n < 0.9) { ctx.globalAlpha = 1 - n / 0.9; ctx.lineWidth = 16 * (1 - n / 0.9); ctx.strokeStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(ex, ey, 100 + 620 * lisse(n / 0.9), 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
       ctx.save(); ctx.translate(CX, H); plumes(ctx, t + 9, 6, W, H, 92, 0.95, 40); ctx.restore();
       if (!S.reglages.calme) voile(1 - n / 0.4, '#ffffff');
-      const a = lisse((n - 0.35) / 0.25), z = 1.4 - 0.4 * a;
+      const a = lisse((n - 1.3) / 0.25), z = 1.4 - 0.4 * a;
       const bas = ctx.createLinearGradient(0, 730, 0, 820); bas.addColorStop(0, '#07040f00'); bas.addColorStop(1, '#07040fe0');
       ctx.globalAlpha = a; ctx.fillStyle = bas; ctx.fillRect(0, 730, W, 230);
       txt('OMBRE MYTHIQUE', CX, 92, 26, '#ffc65c', 'center', 900);
