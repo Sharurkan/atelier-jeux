@@ -198,7 +198,7 @@ export function creerSiege({ S, R, M, T, rng, emet, xpOmbre }) {
     if (h.impact > 0 && (h.impact -= dt) <= 0 && bonne(q, h.cible)) {
       const crit = rng.chance(M.crit());
       const e = q.ennemis[h.cible];
-      const n = touche(q, e, M.attaque() * (crit ? M.critDegats() : 1) * (duel ? 4 : 1));
+      const n = touche(q, e, M.attaque() * M.elan() * (crit ? M.critDegats() : 1) * (duel ? 4 : 1));
       h.degats += n;
       emet('siegeDegats', { e, n, crit, heros: true });
       if (q.phase !== 'combat') return;

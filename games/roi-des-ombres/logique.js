@@ -16,6 +16,7 @@ export const TUNING = {
   monstreOr: 5, monstreOrX: 1.42,
   eliteVie: 5, eliteAtt: 1.4, bossVie: 11, bossAtt: 1.8, primeBoss: 8,
   attaqueBase: 9, forceX: 1.085, vieBase: 90, vitaX: 1.095,
+  cadenceMax: 20, // coups par seconde du héros au plus : le reste de vitesse devient des dégâts
   cadence: 1.15, agiPas: 0.025, critBase: 0.05, critPas: 0.006, critDegats: 2.4,
   // Bonus des tenues : stat, au départ, avec les huit. Le Roi donne presque tout, mais chaque autre le bat dans son domaine.
   tenues: [['rien', 0, 0], ['or', 0.1, 0.8], ['crit', 0.05, 0.2], ['vie', 0.2, 0.8], ['attaque', 0.2, 0.65], ['critD', 0.4, 0.7], ['ombre', 0.6, 0.75], ['tout', 0.5, 0.5]], toutes: ['attaque', 'vie', 'or', 'ombre'],
@@ -33,7 +34,7 @@ export const TUNING = {
   // Ombres : XP gagnée seulement quand elles sont sorties. xp = base × (1 + pas × portail), plus pour les chefs.
   ombreNiv: 0.06, ombreDon: 0.03, // par niveau : dégâts, bonus
   ombreXp: { base: 1, pas: 0.25, elite: 4, boss: 10, repas: 14, plein: 75 }, ombreXpMax: [14, 1.23, 25, 1.05], // premier niveau, croissance, puis croissance douce après ce niveau
-  palier: { premier: 50, pas: 25, niveaux: 5, force: 1.5, don: 1.1, cent: { force: 10, don: 1.5 } }, // grands paliers des ombres, sans fin : niveaux offerts, dégâts, bonus ; cent : à la place, aux niveaux 100, 200, 300…
+  palier: { premier: 50, pas: 25, niveaux: 5, force: 1.5, don: 1.1, cent: { force: 10, don: 5 } }, // grands paliers des ombres, sans fin : niveaux offerts, dégâts, bonus ; cent : à la place, aux niveaux 100, 200, 300…
   evolutions: [10, 25], evolForce: 1.3, evolDon: 1.2, // niveaux d'évolution, multiplicateurs à chaque forme
   places: [1, 5, 10, 15, 20, 30], // niveau du héros qui ouvre chaque place d'ombre
   chargeCoup: 0.045, technique: 9, // multiplicateur de la technique
@@ -208,12 +209,16 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     attaque: () => T.attaqueBase * T.forceX ** S.force * M.multArme(S.arme) * multNiv() * (1 + T.essencePas * S.essence)
       * (1 + don('attaque')) * tenue.attaque() * (1 + tal('lame')) * sf('lameSF') * sf('destinSF') * (1 + rel('attaque')) * grace('attaque') * fav('lame') * ciel() * (dj ? dj.multAttaque() : 1),
     vieMax: () => T.vieBase * T.vitaX ** S.vita * multNiv() * (1 + don('vie')) * tenue.vie() * (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') * (1 + rel('vie')) * grace('vie') * voeu('fragile', 1) * ciel() * (1 + pv('vie')),
-    cadence: () => T.cadence * (1 + T.agiPas * S.agi) * (1 + don('vitesse')) * (1 + tal('rafale')) * (1 + pv('vitesse')),
+    /** Vitesse et critique sans plafond : ce qui dépasse n'est jamais perdu (dégâts du héros, dégâts des critiques). */
+    vitesseBrute: () => T.cadence * (1 + T.agiPas * S.agi) * (1 + don('vitesse')) * (1 + tal('rafale')) * (1 + pv('vitesse')),
+    cadence: () => Math.min(T.cadenceMax, M.vitesseBrute()),
+    elan: () => Math.max(1, M.vitesseBrute() / T.cadenceMax),
     technique: () => M.attaque() * T.technique * (1 + tal('deferlante')) * (1 + pv('technique')),
-    crit: () => Math.min(1, T.critBase + T.critPas * S.crit + don('crit') + tenue.crit() + tal('oeil') + pv('crit')),
+    critBrut: () => T.critBase + T.critPas * S.crit + don('crit') + tenue.crit() + tal('oeil') + pv('crit'),
+    crit: () => Math.min(1, M.critBrut()),
     /** Bonus d'une tenue : [stat, valeur]. */
     bonusTenue: (i) => [T.tenues[i][0], force(i)],
-    critDegats: () => (T.critDegats + tal('precision') + rel('critique') + pv('critD')) * tenue.critD(),
+    critDegats: () => (T.critDegats + Math.max(0, M.critBrut() - 1) + tal('precision') + rel('critique') + pv('critD')) * tenue.critD(),
     vagues: () => T.vagues - tal('traque'),
     /** Part de vie et de force en moins pour le gardien qui a arrêté la vie d'avant. */
     blessure: (p = S.portail) => (S.bute?.p === p && p === S.meilleur && !R.rouge ? T.blessure.part * Math.min(T.blessure.max, S.bute.n) : 0),
@@ -225,7 +230,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     donOmbre: (id, n = S.ombres[id]?.niv ?? 1) => ESP[id].don[1] * (1 + T.ombreDon * (n - 1)) * T.evolDon ** M.forme(id, n) * multPalier('don', n) * (S.ombres[id]?.corrompue ? T.corrompu.don : 1),
     degatOmbre: (id, n = S.ombres[id]?.niv ?? 1) => M.attaque() / fav('lame') * ESP[id].att * (1 + T.ombreNiv * (n - 1)) * T.evolForce ** M.forme(id, n) * multPalier('force', n) * M.multOmbre() * (M.affin(id) ? M.affinite() : 1) * (M.porte(id) ? T.meteo.el : 1) * (mto() === 'eclipse' ? T.meteo.ombre : 1) * (S.ombres[id]?.corrompue ? T.corrompu.force : 1),
     dpsOmbre: (id) => M.degatOmbre(id) * ESP[id].vit * (1 + ESP[id].crit * (M.critDegats() - 1)),
-    dpsHeros: () => M.attaque() * M.cadence() * (1 + M.crit() * (M.critDegats() - 1)),
+    dpsHeros: () => M.attaque() * M.vitesseBrute() * (1 + M.crit() * (M.critDegats() - 1)),
     // D'où vient chaque stat du héros : [nom, valeur, genre] ; genre x : multiplie, p : pourcentage ajouté.
     sources: (k) => ({
       attaque: () => [['Force', T.forceX ** S.force, 'x'], ['Arme', M.multArme(S.arme), 'x'], ['Niveau', multNiv() - 1, 'p'], ['Essence', T.essencePas * S.essence, 'p'], ['Ombres', don('attaque'), 'p'], ['Tenue', tenue.attaque() - 1, 'p'], ['Éveil', (1 + tal('lame')) * sf('lameSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('attaque')) * grace('attaque') - 1, 'p'], ['Faveur', fav('lame') - 1, 'p'], ...etoiles()],
@@ -1150,7 +1155,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
         R.charge = Math.min(1, R.charge + T.chargeCoup * (1 + tal('charge') + rel('charge') + pv('charge') + gu('runes')));
         const crit = rng.chance(M.crit());
         if (mal === 'nuit' && R.lumiere <= 0 && rng.chance(T.mal.rate)) emet('rateCoup');
-        else blesse(M.attaque() * rng.range(0.9, 1.1) * (crit ? M.critDegats() : 1) * (R.piege?.k === 'duel' ? T.piege.duel : 1), { crit });
+        else blesse(M.attaque() * M.elan() * rng.range(0.9, 1.1) * (crit ? M.critDegats() : 1) * (R.piege?.k === 'duel' ? T.piege.duel : 1), { crit });
         if (R.donjon) { dj.coup(crit); if (R.phase !== 'combat') return; }
         if (crit && mal === 'ronces' && R.phase === 'combat') R.vie = Math.max(1, R.vie - M.vieMax() * T.mal.ronces);
       }

@@ -440,8 +440,9 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 
 ### Paliers géants : niveaux 100, 200, 300… (v1.9, 31/12/2026)
 
-- Demande de Bryan : que ces paliers soient « ultra marquants niveau boost ». `T.palier.cent` : dégâts ×10 et bonus ×1,5, à la place de ×1,5 et ×1,1. Les 5 niveaux offerts restent.
+- Demandes de Bryan : que ces paliers soient « ultra marquants niveau boost », et que le bonus monte aussi « pour casser des murs ». `T.palier.cent` : dégâts ×10 et bonus ×5, à la place de ×1,5 et ×1,1. Les 5 niveaux offerts restent.
 - Calculé d'après le niveau : une ombre déjà passée en profite tout de suite, sans import.
+- Rien n'est perdu au plafond : la critique au-delà de 100 % (`critBrut`) s'ajoute aux dégâts des critiques, la vitesse au-delà de 20 coups/s (`cadenceMax`, `elan`) multiplie les dégâts du héros. Avant, le bonus de la Reine ne servait plus à rien une fois à 100 %.
 - Scène dorée en plein écran (`recits.evolution`, `cent`), plus rapide les fois suivantes ; simple annonce en siège, duel, donjon ou Tour. Voir : `?montre=evolution&id=croc&cent=200`.
-- Simulé, 3 graines. Depuis zéro, 8 h : portail 202 à 253 contre 170 à 215. Depuis une partie au portail 140, 7 h : 328 contre 258. Pas d'emballement.
-- L'Éveil à la première défaite reste le meilleur depuis le portail 140 (5 h : 297 contre 290) ; depuis zéro, à égalité avec deux défaites. L'ordre du plan conseillé n'a pas été recherché de nouveau.
+- Simulé, 2 graines, équipe « Meilleure » chaque minute. Départ au portail 140, 5 h : 249 avec les anciens paliers, 301 avec bonus ×1,5, 308 avec ×2, 325 à 329 avec ×3, 350 à 354 avec ×5. Depuis zéro, 6 h : 200 à 203, 225 à 230, 230 à 235, 239 à 240, 245 à 250. Pas d'emballement.
+- L'Éveil à la première défaite reste le meilleur (350 à 354 contre 335 à 339 avec deux défaites ; à égalité depuis zéro). L'ordre du plan conseillé n'a pas été recherché de nouveau.

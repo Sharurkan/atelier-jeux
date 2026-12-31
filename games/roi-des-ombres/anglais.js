@@ -1209,7 +1209,9 @@ Monarque|Monarch
 Éternel #|Eternal #
 Éternel|Eternal
 Paliers des ombres|Shadow milestones
-Au niveau 50, puis tous les 25 niveaux : dégâts ×1,5 et 5 niveaux offerts. Aux niveaux 100, 200, 300… : dégâts ×10 !|At level 50, then every 25 levels: damage ×1.5 and 5 free levels. At levels 100, 200, 300…: damage ×10!
+Au niveau 50, puis tous les 25 niveaux : dégâts ×1,5 et 5 niveaux offerts. Aux niveaux 100, 200, 300… : dégâts ×10 et bonus ×5 !|At level 50, then every 25 levels: damage ×1.5 and 5 free levels. At levels 100, 200, 300…: damage ×10 and bonus ×5!
+Critique et vitesse au maximum|Maxed critical and speed
+Au-delà de 100 % de critique, le surplus augmente les dégâts des critiques. Au-delà de 20 coups par seconde, il augmente tes dégâts.|Above 100 % critical, the surplus raises critical damage. Above 20 hits per second, it raises your damage.
 Souverain #|Sovereign #
 Souverain|Sovereign
 Divin #|Divine #

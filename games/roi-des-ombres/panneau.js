@@ -24,7 +24,7 @@ export const NOM_COURT = { gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux
 const NOMS_BONUS = { or: 'Or', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', critD: 'Dégâts critiques', ombre: 'Ombres', tout: 'Presque tout' };
 /** Le bonus d'une tenue, tel qu'il est en ce moment. */
 export const texteBonus = (i) => { const [k, v] = M.bonusTenue(i); return NOMS_BONUS[k] ? `${NOMS_BONUS[k]} +${pct(v)}` : TENUES[i].bonus; };
-export const pct = (x) => `${Math.round(x * 100)} %`;
+export const pct = (x) => `${x < 100 ? Math.round(x * 100) : court(x * 100)} %`;
 export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Ombres' };
 const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); if (n) return `Niv. ${n} : évolue en ${FORMES[REGLES.evolutions.indexOf(n) + 1]}`; const p = nivPalier(paliers(niv) + 1); return `Niv. ${p} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String((p % 100 ? REGLES.palier : REGLES.palier.cent).force).replace('.', ',')}`; };
 function valeur(k) {

@@ -128,7 +128,7 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
       txtBord(ESP[r.id].nom, W / 2, 142, 44, '#ffffff');
       txt(r.cent ? titre(r.cent) : `${FORMES[r.forme - 1]} → ${FORMES[r.forme]}`, W / 2, 190, 25, c, 'center', 900);
       txtBord(r.cent ? `Dégâts ×${nb(REGLES.palier.cent.force)}` : 'Dégâts ×1,3', W / 2, r.cent ? 766 : 772, r.cent ? 58 : 32, r.cent ? '#ffe9a8' : '#ffffff');
-      txt(r.cent ? `Son bonus ×${nb(REGLES.palier.cent.don)}  ·  +${REGLES.palier.niveaux} niveaux` : 'et son bonus grandit', W / 2, r.cent ? 818 : 808, r.cent ? 22 : 19, '#ffffffc0', 'center', 700);
+      txt(r.cent ? `Son bonus ×${nb(REGLES.palier.cent.don)}  ·  +${REGLES.palier.niveaux} niveaux` : 'et son bonus grandit', W / 2, r.cent ? 822 : 808, r.cent ? 30 : 19, r.cent ? '#ffffff' : '#ffffffc0', 'center', 700);
       ctx.globalAlpha = 1;
     }
     voile(1 - t / 0.15); voile((t - DUREE_EVOLUTION + 0.2) / 0.2);
