@@ -455,5 +455,6 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **C, éclats de record** (`T.eclatsRecord`) : 10 % d'un Éveil à chaque portail record, tout de suite, sans compter les couronnes : avec elles, une seule vie s'emballait (portail 1360).
 - **D, Couronnement** (`T.couronne`, `A.couronne`) : record 300, puis 450, 600… Attaque, vie et or ×1000, éclats +100 % par couronne (ils s'ajoutent). On donne la moitié des rangs sans limite et des éclats non placés. L'idée de départ (rendre tous les talents contre éclats ×2) laissait 20 vies sur 36 sans record ; ×3 s'emballait.
 - Ancienne partie (`S.regles` absent) : un sceau par Éveil déjà fait, différence de prix rendue en éclats, fin du plan réécrite (`plan.migre`), une scène qui explique.
-SIMULE
+- **Toujours régler depuis zéro** (demande de Bryan), jamais sur sa partie. Le prix d'abord choisi laissait un creux à 6 achats entre 2 h et 4 h : prix plus doux au début, plus raide ensuite, et 8 éclats de plus par Éveil (`T.eveil.plus`) pour les tout premiers.
+- Simulé depuis zéro (joueur parfait, 8 h, 4 graines) : portail 684 à 760, contre 295 à 302 avant. Couronnes vers 2 h 30, 4 h, 6 h et 8 h. Achats par Éveil : 2 à 12 pour les cinq premiers, 8 au moins ensuite, puis 18 à 28, 27 à 43, 37 à 54 après chaque couronne. Après un Couronnement, il faut 2 à 4 Éveils pour retrouver le record.
 - Scènes : `recits.gloire`. Tests : `?sceaux=15&montre=gloire`, `?portail=305&montre=couronne` (ou `confirme`), `&sf=9`, `&couronnes=1`.
