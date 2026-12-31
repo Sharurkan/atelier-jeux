@@ -70,8 +70,8 @@ export const DIEUX = {
   },
   abysse: {
     image: 'eau', k: 0.29, pied: [510, 998], yeux: [[492, 173, 4], [512, 168, 5]], oeil: '#7df6ff', pointe: [8, 866], bras: [0, 384, 512, 512], vagues: [1.20, 1.28],
-    film: { cadre: [-215, -265, 1365, 1295], coup: [[-1, 8], [-0.5, 13], [-0.15, 17], [0, 19], [0.12, 20.9], [0.4, 21.9], [1, 24.9]],
-      bouts: [[87, 244], [113, 234], [139, 229], [139, 244], [165, 244], [139, 193], [165, 115], [191, 11], [294, -41], [398, -93], [424, -67], [191, 11], [139, 63], [113, 219], [139, 244], [87, 244], [87, 244]] },
+    film: { cadre: [-250, -300, 1400, 1300], coup: [[-1, 8], [-0.5, 11], [-0.2, 13.5], [0.32, 17.9], [0.5, 19.9], [0.6, 20], [1, 24.99]] },
+    sortie: { x: -250, y: [302, 302, 302, 319, 329, 283, 266, 226] }, // le bord par où son dragon quitte l'image, et sa hauteur aux images 10 à 17 (coups-mythes.js le prolonge)
     os: [425, 295, 375, 520, 630, 190, 0, 0, 695, 280, 0, 0, 398, 452, 500, 260, 515, 900],
     bouge(t, u, m) { // le serpent se ramasse derrière lui, puis bondit pendant qu'il pointe son trident
       const s = Math.sin(t * 1.5), f = frappe(u), g = geste(t, u, 4.1), rampe = u === null ? 0 : etapes(u, [[-1, 0], [-0.62, 1], [-0.4, -0.6], [0.92, 0]]);
@@ -179,7 +179,7 @@ function texture(gl, img, mip) {
 export function dieuPret(id) {
   const Q = DIEUX[id];
   if (Q.img) return true;
-  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', Q.bras2 ? Q.image + '-bras2' : null, Q.film ? Q.image + '-film' : null].map(async (n) => { if (!n) return null; const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f, h]) => { Q.planche = h; Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
+  if (!Q.demande) { Q.demande = Promise.all([Q.image, Q.image + '-zones', Q.image + '-bras', Q.bras2 ? Q.image + '-bras2' : null, Q.film ? Q.image + '-film' : null, Q.sortie ? Q.image + '-peau' : null].map(async (n) => { if (!n) return null; const i = new Image(); i.src = URLS[`./assets/mythes/${n}.webp`]; await i.decode(); return i; })).then(([a, b, e, f, h, p]) => { Q.planche = h; Q.peau = p; Q.zones = b; Q.arme = e; Q.arme2 = f; Q.img = a; }, () => { Q.demande = null; }); }
   return false;
 }
 /** Ce dieu a-t-il un film ? Son geste prend alors un peu plus de temps, pour qu'on le voie. */
@@ -208,6 +208,7 @@ export function dessineDieu(c, id, o) {
     A[18] -= 1.1 * C[0] * Math.max(0, Q.pied[1] - Q.os[13]) / (Q.pied[1] - Q.os[15] + 60) ** 2; if (Q.bras2) A[15] -= 1.1 * C[0] * (Q.pied[1] - Q.os[11]) / (Q.pied[1] - Q.os[15] + 60) ** 2; // les bras penchent avec le dos
   }
   c.save(); c.scale(Q.k, Q.k); c.translate(-Q.pied[0], -Q.pied[1] + flotte);
+  if (Q.sortie) { Q.lieu = c.getTransform(); Q.nuit = o.ombre ? o.aura : null; } // où il est à l'écran : son dragon part de là
   if (!g || (o.fige && !o.ombre)) { c.drawImage(Q.img, 0, 0, 1024, 1024); if (Q.bras2) c.drawImage(Q.arme2, ...Q.bras2); c.drawImage(Q.arme, ...Q.bras); }
   else {
     const { gl } = g, m = c.getTransform(), V = film ? film.cadre : LARGE, taille = Math.max(128, Math.min(1024, Math.ceil(V[2] * Math.hypot(m.a, m.b) / 32) * 32)); // V : la part de l'image qu'on dessine
@@ -238,7 +239,7 @@ export function pointe(id) {
 }
 /** D'où part son attaque, juste après l'avoir dessiné : la pointe de l'arme, ou la tête du serpent. [x (négatif = devant), hauteur], comme gueule(). */
 export function depart(id) {
-  if (id === 'abysse' && !(DIEUX.abysse.vue >= GARDE)) { const Q = DIEUX.abysse; return [(200 - Q.pied[0]) * Q.k, (Q.pied[1] - 200) * Q.k]; }
+  if (id === 'abysse') { const Q = DIEUX.abysse; return [(200 - Q.pied[0]) * Q.k, (Q.pied[1] - 200) * Q.k]; }
   const p = pointe(id); p[1] = -p[1]; return p;
 }
 const hasard = (i) => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };

@@ -65,33 +65,45 @@ function ronces(c, u, x1, y1, x2, y2, t, k, sol) {
   c.globalAlpha = a0;
 }
 
-// ---- Le Roi des abysses : son serpent d'eau quitte ses épaules, mord l'ennemi, s'enroule autour de lui et éclate en gerbe ----
+// ---- Le Roi des abysses : son propre dragon quitte ses épaules, mord l'ennemi, s'enroule autour de lui et éclate en gerbe ----
 const TETE = { x: 14, y: 40, l: 330, h: 350, cou: [262, 176] };
 const tete = () => DIEUX.abysse.img && peint('tete', TETE.l, TETE.h, (g) => {
   g.drawImage(DIEUX.abysse.img, TETE.x, TETE.y, TETE.l, TETE.h, 0, 0, TETE.l, TETE.h);
   g.globalCompositeOperation = 'destination-in'; const d = g.createLinearGradient(215, 0, 290, 0); d.addColorStop(0, '#000'); d.addColorStop(1, '#0000'); g.fillStyle = d; g.fillRect(0, 0, TETE.l, TETE.h);
 });
-const anneau = () => peint('anneau', 80, 128, (g) => { // une tranche de son corps, le dos en haut
-  const d = g.createLinearGradient(0, 24, 0, 108); d.addColorStop(0, '#0f3f92'); d.addColorStop(0.3, '#2b8fe4'); d.addColorStop(0.62, '#6fd6ff'); d.addColorStop(0.86, '#d9fbff'); d.addColorStop(1, '#5fb8ee');
-  g.beginPath(); g.moveTo(20, 34); g.quadraticCurveTo(26, 6, 6, 0); g.quadraticCurveTo(46, 2, 58, 34); g.closePath(); g.fillStyle = '#7fe6ff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#0c2f74'; g.stroke();
-  g.beginPath(); g.ellipse(40, 66, 38, 40, 0, 0, TAU); g.fillStyle = d; g.fill();
-  g.strokeStyle = '#0c2f7480'; g.lineWidth = 2.4; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(30, 46 + i * 15, 9, -1.3, 1.3); g.stroke(); }
-});
+const PEAU = { l: 512, h: 136, dos: 74 }; // sa peau déroulée (outils/mythes/peau.mjs), en pixels de son image ; dos : le milieu du corps
+const nuit = (nom, m) => m && peint(nom, m.width, m.height, (g) => { g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#0a0f3466'; g.fillRect(0, 0, m.width, m.height); }); // sa version d'ombre
+const N = 72, SX = new Float32Array(N + 1), SY = new Float32Array(N + 1), P = [0, 0];
+/** Son propre dragon : il quitte son dos dans le film, puis on le prolonge ici, à partir du bord de l'image, avec sa tête et sa peau. e : pixels d'écran pour un pixel de son image. */
 function serpent(c, u, x1, y1, x2, y2, t, k, sol) {
-  const S = x2 > x1 ? 1 : -1, r = 92 * k, a0 = c.globalAlpha;
-  if (u < -0.62 || u > 0.98) return;
-  const s = u < 0 ? lisse((u + 0.62) / 0.62) ** 1.25 : 1 + 1.15 * (1 - (1 - borne(u / 0.62)) ** 2);
-  const X = (v) => (v <= 1 ? x1 + (x2 - S * r - x1) * v : x2 - S * r * Math.cos((v - 1) * TAU)), Y = (v) => (v <= 1 ? y1 + (y2 - y1) * v - Math.sin(v * Math.PI) * 80 * k + Math.sin(v * 9 - t * 5) * 11 * k * Math.sin(v * Math.PI) : y2 - Math.sin((v - 1) * TAU) * r * 0.55 - (v - 1) * 46 * k);
-  const f = 1 - lisse((u - 0.56) / 0.3), A = anneau(), n = 44, dv = 0.019;
-  c.globalAlpha = a0 * f;
-  for (const [coul, plus] of [['#0a2a68', 9], ['#9ff2ff', 3]]) { c.strokeStyle = coul; c.lineCap = c.lineJoin = 'round'; for (let i = n; i > 0; i -= 2) { const v = s - i * dv; if (v < 0.02) continue; const e = 44 * k * (1 - i / n) ** 0.55 * lisse(v * 6) + plus * k; c.lineWidth = e; c.beginPath(); c.moveTo(X(v), Y(v)); c.lineTo(X(v + dv * 2), Y(v + dv * 2)); c.stroke(); } }
-  for (let i = n; i > 0; i--) {
-    const v = s - i * dv; if (v < 0.02) continue;
-    const x = X(v), y = Y(v), a = Math.atan2(Y(v + 0.01) - y, X(v + 0.01) - x), q = k * 0.66 * (1 - i / n) ** 0.55 * lisse(v * 6); if (q < 0.05) continue;
-    c.save(); c.translate(x, y); c.rotate(a); c.scale(q * 0.8, q * (Math.cos(a) * S < -0.2 && v > 1 ? 0.92 : 1) * (S < 0 ? -1 : 1)); c.drawImage(A, -40, -66); c.restore();
+  const Q = DIEUX.abysse, a0 = c.globalAlpha; let S = x2 > x1 ? 1 : -1, e = 0.29 * k;
+  if (u < -0.5 || u > 0.98) return;
+  if (Q.lieu) {
+    const m = c.getTransform().inverse().multiply(Q.lieu), H = Q.sortie.y, q = Math.max(0, Math.min(H.length - 1.001, (Q.vue >= 10 ? Q.vue : 10) - 10)), y = H[q | 0] + (H[(q | 0) + 1] - H[q | 0]) * (q % 1), x = Q.sortie.x;
+    x1 = m.a * x + m.c * y + m.e; y1 = m.b * x + m.d * y + m.f; e = Math.hypot(m.a, m.b); S = m.a < 0 ? 1 : -1;
   }
-  const T = tete();
-  if (T && s > 0.03) { const x = X(s), y = Y(s), a = Math.atan2(y - Y(s - 0.03), x - X(s - 0.03)), q = k * (0.62 + 0.14 * lisse((u + 0.3) / 0.3) * (1 - lisse(u / 0.4))) * lisse(s * 7); halo(c, x, y, 110 * k, '#4fd8ff', 0.6); c.save(); c.translate(x, y); c.rotate(a); c.scale(-q, Math.cos(a) < 0 ? -q : q); c.drawImage(T, -TETE.cou[0] + 40, -TETE.cou[1]); c.restore(); }
+  const trop = Math.max(0, S * (x1 - x2) + 40 * k), loin = trop > 0, rx = loin ? trop + 40 * k : 92 * k, ry = (loin ? 74 : 56) * k, cx = x2, b0 = loin ? Math.asin((trop - 40 * k) / rx) : 0; // loin : le bord est déjà derrière la cible (il est gardien, très grand) : le dragon la dépasse et revient l'enserrer
+  const A = loin ? 0 : Math.hypot(cx - x1, y2 - ry - y1), tour = TAU * Math.sqrt((rx * rx + ry * ry) / 2), nez = 230 * e;
+  const lieu = (d) => { // le chemin, en pixels depuis le bord : il file au-dessus de l'ennemi, puis s'enroule autour de lui
+    if (d < 0) { P[0] = x1 + S * d; P[1] = y1; return; }
+    if (d < A) { const v = d / A; P[0] = x1 + (cx - x1) * v; P[1] = y1 + (y2 - ry - y1) * lisse(v) + Math.sin(v * 8 - t * 6) * 8 * k * Math.sin(v * Math.PI); return; }
+    const a = b0 + (d - A) / tour * TAU; P[0] = cx + S * Math.sin(a) * rx; P[1] = y2 - Math.cos(a) * ry - (d - A) / tour * 26 * k + (loin ? (y1 - y2 + Math.cos(b0) * ry) * (1 - lisse(d / (tour * 0.4))) : 0);
+  };
+  const tete1 = A + tour * (loin ? 0.35 : 0.12), avance = (w) => (w < 0 ? -nez + (tete1 + nez) * ((w + 0.5) / 0.5) ** 1.5 : tete1 + tour * 1.12 * (1 - (1 - borne(w / 0.6)) ** 2));
+  const d = avance(u), long = avance(0.3), pas = long / N, g = e * 1.32; // sa queue passe le bord quand elle quitte le film
+  const fin = (i) => (1 - i / (N + 1)) ** 0.45;
+  for (let i = 0; i <= N; i++) { lieu(d - i * pas); SX[i] = P[0]; SY[i] = P[1]; }
+  c.save(); c.beginPath(); c.rect(S > 0 ? x1 - 12 : x1 + 12 - 3000, y1 - 3000, 3000, 6000); c.clip();
+  c.globalAlpha = a0 * (1 - lisse((u - 0.56) / 0.3)); c.lineCap = c.lineJoin = 'round';
+  for (const [trait, plus] of [[(Q.nuit ?? '#9ff2ff') + '60', 11], [Q.nuit ?? '#9ff2ff', 5], ['#0a1a48', 1.5]]) { c.strokeStyle = trait; for (let i = N; i > 0; i--) { if (d - (i - 1) * pas < -20) continue; c.lineWidth = 86 * g * fin(i) + plus; c.beginPath(); c.moveTo(SX[i], SY[i]); c.lineTo(SX[i - 1], SY[i - 1]); c.stroke(); } }
+  const peau = Q.nuit ? nuit('peau-nuit', Q.peau) : Q.peau, T = Q.nuit ? nuit('tete-nuit', tete()) : tete();
+  if (peau) for (let i = N; i > 0; i--) {
+    const v = d - i * pas; if (v + pas < -20) continue;
+    const w = Math.hypot(SX[i - 1] - SX[i], SY[i - 1] - SY[i]), p = Math.min(PEAU.l, pas / e * 1.7), de = ((i - 1) * pas / e * 1.7) % (PEAU.l * 2 - p);
+    c.save(); c.translate(SX[i - 1], SY[i - 1]); c.rotate(Math.atan2(SY[i - 1] - SY[i], SX[i - 1] - SX[i])); c.scale(-1, S * fin(i)); c.drawImage(peau, de, 0, p, PEAU.h * 2, -0.5, -PEAU.dos * g, w + 1.4, PEAU.h * g); c.restore();
+  }
+  if (T) { const a = Math.atan2(SY[0] - SY[2], SX[0] - SX[2]), q = g * (1 + 0.15 * lisse((u + 0.25) / 0.25) * (1 - lisse(u / 0.4))); halo(c, SX[0], SY[0], 90 * k, '#4fd8ff', 0.3); c.save(); c.translate(SX[0], SY[0]); c.rotate(a); c.scale(-q, S * q); c.drawImage(T, -TETE.cou[0] + 40, -TETE.cou[1]); c.restore(); }
+  c.restore();
   c.globalAlpha = a0;
   for (const [de, nb] of [[-0.03, 16], [0.55, 26]]) { // il mord, puis il éclate
     const v = (u - de) / 0.42; if (v <= 0 || v >= 1) continue;
