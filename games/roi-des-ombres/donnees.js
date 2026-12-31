@@ -36,7 +36,7 @@ export const TENUES = [
 ];
 
 // Raretés : 6 rares (mondes 1 à 3), 6 épiques (mondes 4 à 6), 6 légendaires (les gardiens).
-export const RARETES = [{ nom: 'Rare', coul: '#4f9dff' }, { nom: 'Épique', coul: '#b45cff' }, { nom: 'Légendaire', coul: '#ff5a1c' }];
+export const RARETES = [{ nom: 'Rare', coul: '#4f9dff' }, { nom: 'Épique', coul: '#b45cff' }, { nom: 'Légendaire', coul: '#ff5a1c' }, { nom: 'Mythique', coul: '#ffd24a' }];
 
 // corps : dessin utilisé. p : [clair, base, ombre, détail]. don : bonus donné par l'ombre.
 // Stats de l'ombre : att (part de l'attaque du héros), vit (coups par seconde), crit (chance).
@@ -200,6 +200,9 @@ export const PIEGES = {
 // Rencontres : hors de la liste des ombres, elles ne se capturent pas.
 ESP.mimique = { id: 'mimique', nom: 'Mimique', corps: 'coffre', p: ['#824a56', '#54303f', '#2c1828', '#dca03a'], oeil: '#ff4a3d' };
 ESP.creux = { id: 'creux', nom: 'Le Roi creux', corps: 'spectre', boss: 1, p: ['#e8dcc0', '#7d6a4a', '#2a2018', '#8dffb0'], oeil: '#8dffb0' };
+// Les ombres mythiques : hors de l'album et des tirages, chacune se gagne une fois (portail 200, puis tous les 100)
+ESP.seraphin = { id: 'seraphin', mythe: 200, nom: 'Le Séraphin', titre: 'Celui qui a éteint l’aube', corps: 'ange', boss: 1, rar: 3, p: ['#ece6f4', '#2a2358', '#100c28', '#f2b233'], oeil: '#ffd98a', don: ['attaque', 0.3], att: 0.27, vit: 0.95, crit: 0.12, el: 'vide' };
+export const MYTHES = ['seraphin'];
 ESP.rival = { id: 'rival', nom: 'Le Rival', corps: 'rival', p: ['#d9dcec', '#8a2036', '#3d0d1a', '#ff5a6e'], oeil: '#ff4a5e' };
 
 // Expéditions : dons = les bonus d'ombre qui y sont à l'aise (×1,5).

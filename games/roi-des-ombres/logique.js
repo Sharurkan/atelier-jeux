@@ -1,6 +1,6 @@
 // Règles du jeu, sans écran : jouable aussi depuis node pour régler l'équilibre (outils/equilibre.mjs).
 import { creerChasse } from './chasse.js';
-import { ARMES, TENUES, ESPECES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES, GRACES, relique, VOEUX, PALIER_SF, multSF, ancienCher } from './donnees.js';
+import { ARMES, TENUES, ESPECES, MYTHES, ESP, MONDES, TALENTS, DUOS, PIEGES, LIEUX, MALEDICTIONS, METEOS, REGLES_TOUR, RELIQUES, GRACES, relique, VOEUX, PALIER_SF, multSF, ancienCher } from './donnees.js';
 import { creerSiege } from './siege.js';
 import { creerDuel } from './duel.js';
 import { creerPalais } from './palais.js';
@@ -65,8 +65,8 @@ export const TUNING = {
 };
 const T = TUNING;
 const CASES = T.mesure.cases;
-const SRC = ESPECES.length + 1;
-const RANG_ESP = Object.fromEntries(ESPECES.map((e, i) => [e.id, i + 1]));
+const SRC = ESPECES.length + MYTHES.length + 1;
+const RANG_ESP = Object.fromEntries([...ESPECES.map((e) => e.id), ...MYTHES].map((id, i) => [id, i + 1]));
 
 export const FORMES = ['Ombre', 'Élite', 'Général'];
 const TITRES = ['Maréchal', 'Monarque']; // niveaux 50 et 75

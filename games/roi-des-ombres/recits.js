@@ -3,6 +3,7 @@ import { ESP, MONDES } from './donnees.js';
 import { decor, dessineDecor, decorPret, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
+import { creerMythes } from './mythes.js';
 import { flaque } from './theatre.js';
 import { FORMES, TUNING as REGLES, titre } from './logique.js';
 import { halo, ligne, dur, TAU } from './trait.js';
@@ -163,5 +164,5 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     }
     voile(1 - t / 0.15); voile((t - DUREE_EVOLUTION + 0.2) / 0.2);
   }
-  return { ouverture, voyage, evolution, gloire, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
+  return { ouverture, voyage, evolution, gloire, mythe: creerMythes({ ctx, S, W, H, txt, txtBord, rayons }).arrivee, prepare: async (p) => { await decorPret(M.monde(p).fond); await cartes.vignette(M.monde(p - 1)); await cartes.vignette(M.monde(p)); } };
 }

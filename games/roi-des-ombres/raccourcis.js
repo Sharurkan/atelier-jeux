@@ -3,6 +3,7 @@ import { traverse } from './action.js';
 import { params } from '@kit/index.js';
 import { ARMES, TENUES, ESPECES, TALENTS } from './donnees.js';
 import { DUREE_OUVERTURE, DUREE_EVOLUTION } from './recits.js';
+import { DUREE_MYTHE } from './mythes.js';
 import { S, game, M, R, anim, TUNING, A, PAL } from './etat.js';
 import { systeme, rangVu, nouveautes } from './effets.js';
 import { ouvreEcran, ouvreEveil, couvre, ouvreStats } from './navigation.js';
@@ -143,6 +144,8 @@ export async function raccourcis() {
   if (params.get('couronnes')) S.couronnes = params.num('couronnes', 0);
   if (params.get('sf')) for (const id of ['orSF', 'destinSF', 'ombreSF', 'lameSF', 'vieSF']) S.talents[id] = params.num('sf', 0); // ?sf=9 : rang des talents sans limite
   if (m === 'couronne') { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEveil('couronne'); }
+  if (params.get('mythe')) { const id = params.get('mythe'); S.ombres[id] = { niv: 30, xp: 0 }; S.equipe = [id, ...S.equipe].slice(0, 6); } // ?mythe=seraphin : dans l'équipe
+  if (m === 'mythe') game.recit = { t: 0, p: -1, fin: DUREE_MYTHE, mythe: 1, id: params.get('quoi') ?? 'seraphin' }; // ?montre=mythe : son arrivée
   if (m === 'gloire') { nouveautes(); } // ?sceaux=15&montre=gloire
   if (params.get('eclats')) S.eclats = params.num('eclats', 0);
   if (params.get('plan')) { A.plan.conseille(); if (params.get('plan') === 'on') A.plan.active(); } // ?plan=on&eclats=30

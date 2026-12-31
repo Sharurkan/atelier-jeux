@@ -17,4 +17,5 @@ export const BETES = {
   vide: { u: 42, tete: [0, 0, 0, 0.28], corps: 'demon' },
   ver: { u: 24, tete: [0, 0, 0, 0.42] },
   creux: { u: 38, tete: [0, 0, 0, 0.42], corps: 'spectre' },
+  seraphin: { u: 38, tete: [0, 0, 0, 0.3], corps: 'ange' },
 };

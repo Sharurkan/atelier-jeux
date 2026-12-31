@@ -4,6 +4,7 @@ import { dessineRoi } from './roi.js';
 import { enImage, enAttaque, reperes, dessineBoss, largeur } from './boss.js';
 import { FORMES_OMBRE, derriere, devant, fumee, sceauSol, graveSceau, etincelles } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
+import { dessineMythe } from './mythes.js';
 import { mimique } from './objets.js';
 
 
@@ -498,6 +499,7 @@ const CORPS = {
 
 /** o : { t, a (attaque 0..1), ombre, forme (0..2, ombres ; 3..5 corrompues), grave (0..1 : le sceau se trace), echelle } */
 export function dessineMonstre(c, e, o) {
+  if (e.mythe) { dessineMythe(c, e, o); return; }
   const k = (e.boss ? 1.5 : 1) * (o.echelle ?? 1);
   const forme = o.ombre ? (o.forme ?? 0) % 3 : 0;
   const marque = o.ombre && o.forme > 2 && !o.sansSceau ? largeur(e.id) * 0.42 : 0;

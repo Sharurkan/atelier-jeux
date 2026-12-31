@@ -458,3 +458,12 @@ Liste (`PALIERS_EVEIL`, tous faits) : 1 la Faveur, 2 l'arme de réserve, 3 le V�
 - **Toujours régler depuis zéro** (demande de Bryan), jamais sur sa partie. Le prix d'abord choisi laissait un creux à 6 achats entre 2 h et 4 h : prix plus doux au début, plus raide ensuite, et 8 éclats de plus par Éveil (`T.eveil.plus`) pour les tout premiers.
 - Simulé depuis zéro (joueur parfait, 8 h, 4 graines) : portail 684 à 760, contre 295 à 302 avant. Couronnes vers 2 h 30, 4 h, 6 h et 8 h. Achats par Éveil : 2 à 12 pour les cinq premiers, 8 au moins ensuite, puis 18 à 28, 27 à 43, 37 à 54 après chaque couronne. Après un Couronnement, il faut 2 à 4 Éveils pour retrouver le record.
 - Scènes : `recits.gloire`. Tests : `?sceaux=15&montre=gloire`, `?portail=305&montre=couronne` (ou `confirme`), `&sf=9`, `&couronnes=1`.
+
+## Ombres mythiques (en cours, pas encore dans le jeu)
+
+- Plan accepté par Bryan : 6 mythiques aux portails 200, 300, 400, 500, 600 et 700. Chacune a son combat ; la victoire la donne, sans tirage. Elle arrive au niveau de la meilleure ombre, frappe bien plus fort, a un pouvoir unique ; les 6 ensemble donnent un gros bonus. Trois expéditions de plus occupent les autres ombres (la faille, la forge perdue, le temple).
+- Exigence de Bryan : « vraiment waouh », en puissance et en visuel.
+- Fait : le visuel de la première, le Séraphin (`outils/seraphin`, `mythes.js`) : images, film, aura, entrée en scène. Une mythique garde ses couleurs et ne s'efface jamais derrière le héros.
+- `ESP.seraphin` est hors de `ESPECES` : ni tirage, ni album. Rien ne la donne encore dans une vraie partie.
+- Voir : `?test&portail=200&montre=mythe` (arrivée), `?test&portail=13&niv=40&mythe=seraphin` (combat).
+- À faire : valider le style, puis le combat, le pouvoir, les 5 autres, les expéditions, l'équilibrage depuis zéro. Mémoire : un film pèse environ 57 Mo une fois ouvert, à alléger avant d'en avoir 6 à l'écran.

@@ -1,7 +1,7 @@
 // node sculpteur.mjs loup loup,blanc,croc <dossier> [finesse] : premier mot = le dossier de la sculpture (loup, araignee). Sort <id>-0.png (repos), <id>-1.png (attaque) et <id>.json, comme pantin.mjs
-import { chromium } from 'playwright'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import sharp from 'sharp';
+import { chromium } from 'playwright'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import sharp from 'sharp'; import { fileURLToPath } from 'node:url';
 import { lisse } from './bestiaire/lisse.mjs';
-const [,, quoi, ids, dos = 's', E = '4'] = process.argv, ech = +E, D = new URL('.', import.meta.url).pathname; const { BETES, CONTOURS = {}, TRAITS = {}, vue, plus = () => '', remplace, lieu, os, film } = await import(`./${quoi}/betes.mjs`); mkdirSync(dos, { recursive: true });
+const [,, quoi, ids, dos = 's', E = '4'] = process.argv, ech = +E, D = fileURLToPath(new URL('.', import.meta.url)).replaceAll('\\', '/'); const { BETES, CONTOURS = {}, TRAITS = {}, vue, plus = () => '', remplace, lieu, os, film } = await import(`./${quoi}/betes.mjs`); mkdirSync(dos, { recursive: true });
 const minuteur = setTimeout(() => { console.log('délai dépassé'); process.exit(1); }, 110000);
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), f = (x) => x.toFixed(2), V = (q) => `vec2(${f(q[0])},${f(q[1])})`;
 const poly = (nom, P) => { const Q = lisse(P), n = Q.length, xs = Q.map((q) => q[0]), ys = Q.map((q) => q[1]), a = [Math.min(...xs), Math.min(...ys)], b = [Math.max(...xs), Math.max(...ys)];
@@ -9,7 +9,7 @@ const poly = (nom, P) => { const Q = lisse(P), n = Q.length, xs = Q.map((q) => q
 const trait = (nom, L) => `float TR_${nom}(vec2 p){float d=1e3;${L.map((l) => { const Q = lisse(l, false); return Q.slice(1).map((q, i) => { const u = (i + .5) / (Q.length - 1); return `d=min(d,seg(p,${V(Q[i])},${V(q)})-${f(Math.max(.12, 1.35 * Math.sin(Math.PI * Math.min(1, .12 + u * .95))))});`; }).join(''); }).join('')}return d;}\n`;
 const plan = Object.entries(CONTOURS).map(([k, P]) => poly(k, P)).join('') + Object.entries(TRAITS).map(([k, L]) => trait(k, L)).join('');
 const W = vue[2] * ech, Ha = vue[3] * ech;
-const nav = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const nav = await chromium.launch({ ...(process.platform === 'win32' ? {} : { channel: 'chromium' }), args: [`--use-angle=${process.env.ANGLE ?? (process.platform === 'win32' ? 'd3d11' : 'metal')}`, '--enable-gpu', '--ignore-gpu-blocklist'] });
 const style = readFileSync(D + 'bestiaire/anime.glsl', 'utf8'), base = readFileSync(`${D}${quoi}/sculpt.glsl`, 'utf8');
 for (const id of ids.split(',')) {
   const B = BETES[id]; let sc = base.replace('//CONTOURS', plan + plus({ lisse, f, V })); for (const [a, b] of Object.entries(remplace(B, f))) sc = sc.replaceAll(a, b);

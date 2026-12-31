@@ -81,7 +81,7 @@ function image() {
 function compose() {
   view.begin(PAL.bg);
   if (game.mode === 'title') return ecranTitre();
-  if (game.recit) return game.recit.roi ? recits.gloire(game.recit.t, game.recit) : game.recit.p < 0 ? recits.evolution(game.recit.t, game.recit) : game.recit.p ? recits.voyage(game.recit.t, game.recit.p) : recits.ouverture(game.recit.t);
+  if (game.recit) return game.recit.mythe ? recits.mythe(game.recit.t, game.recit) : game.recit.roi ? recits.gloire(game.recit.t, game.recit) : game.recit.p < 0 ? recits.evolution(game.recit.t, game.recit) : game.recit.p ? recits.voyage(game.recit.t, game.recit.p) : recits.ouverture(game.recit.t);
   if (R.duel && !game.ecran) {
     arene.dessine();
     annonces();
