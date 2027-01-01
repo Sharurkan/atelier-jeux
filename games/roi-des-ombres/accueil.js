@@ -4,13 +4,14 @@ import { ESP, MONDES, COUL_RANG } from './donnees.js';
 import { halo } from './trait.js';
 import { dessineDecor, decor, HAUT } from './decor.js';
 import { dessineMonstre } from './monstres.js';
-import { dessineRoi, auraTenue } from './roi.js';
+import { dessineRoi, auraTenue, chauffeRoi } from './roi.js';
 import { S, M, game, A, ctx, W, H, PAL, DOUX, anim, LOOK, R, ui, retour } from './etat.js';
 import { nbPrets, recupere, eveilVisible, eveilUtile, ouvreEveil, ouvreEcran } from './navigation.js';
 import { boutons } from './boutons.js';
 import { meilleure } from './comparaisons.js';
 import { cadre, txt, vue } from './outils.js';
 import { look } from './scene.js';
+import { chauffe } from './boss.js';
 import { bouton } from './panneau.js';
 import { vignette } from './ecrans-lieux.js';
 import { params } from '@kit/index.js';
@@ -97,6 +98,8 @@ export function ecranTitre() {
   ctx.restore();
   const g = fonduBas();
   ctx.drawImage(g, 0, 570, W, 390);
+  chauffeRoi(S.tenue, S.arme); // le combat se prépare ici : au premier coup, tout est prêt
+  for (const id of S.equipe) chauffe(id, look(id));
 }
 
 export function commencer() {

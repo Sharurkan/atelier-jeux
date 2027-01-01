@@ -24,22 +24,32 @@ const FICHES = {
 for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, id, clair: 1.3, url: f.mythe ? DIEUX[`./assets/mythes/${f.mythe}.webp`] : URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
 
 const SEUILS = [0, 0.35, 0.7, 1];
-function enOmbre(img, rampe, clair = 1) {
-  const s = document.createElement('canvas');
-  s.width = img.width; s.height = img.height;
-  const g = s.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, s.width, s.height);
-  const p = d.data;
-  for (let i = 0; i < p.length; i += 4) {
-    if (!p[i + 3]) continue;
-    const l = Math.min(1, (clair * (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2])) / 255);
+const tables = new Map();
+/** La couleur d'ombre de chaque clarté (0 à 255), calculée une fois : recolorer une image revient à lire cette table. */
+function table(rampe, clair) {
+  const cle = `${rampe.join()}/${clair}`;
+  let T = tables.get(cle);
+  if (T) return T;
+  tables.set(cle, T = new Uint32Array(256));
+  for (let v = 0; v < 256; v++) {
+    const l = Math.min(1, (clair * v) / 255);
     let n = 1;
     while (n < 3 && l > SEUILS[n]) n++;
-    const A = rampe[n - 1];
-    const B = rampe[n];
-    const q = (l - SEUILS[n - 1]) / (SEUILS[n] - SEUILS[n - 1]);
-    for (let j = 0; j < 3; j++) p[i + j] = A[j] + (B[j] - A[j]) * q;
+    const A = rampe[n - 1], B = rampe[n], q = (l - SEUILS[n - 1]) / (SEUILS[n] - SEUILS[n - 1]), c = (j) => Math.round(A[j] + (B[j] - A[j]) * q);
+    T[v] = c(0) | (c(1) << 8) | (c(2) << 16);
+  }
+  return T;
+}
+/** x, y, w, h : le morceau de l'image à prendre. Lu directement dans l'image, sans passer par la carte graphique : c'est l'attente la plus longue. */
+function enOmbre(img, rampe, clair = 1, x = 0, y = 0, w = img.width, h = img.height) {
+  const s = document.createElement('canvas');
+  s.width = w; s.height = h;
+  const g = s.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, x, y, w, h, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), p = new Uint32Array(d.data.buffer), T = table(rampe, clair);
+  for (let i = 0; i < p.length; i++) {
+    const v = p[i];
+    if (v >>> 24) p[i] = (v & 0xff000000) | T[((v & 255) * 77 + ((v >>> 8) & 255) * 151 + ((v >>> 16) & 255) * 28) >>> 8];
   }
   g.putImageData(d, 0, 0);
   return s;
@@ -103,6 +113,8 @@ function numero(f, o) {
   const [debut, n] = o.court ? F.suites.course : F.suites.repos;
   return debut + (Math.floor(Math.max(0, o.t) * (o.court ? VITE.course : VITE.repos)) % n);
 }
+/** Écran titre : les images de l'équipe se préparent avant le premier combat. */
+export const chauffe = (id, forme) => { const f = FICHES[id]; if (f) numero(f, { pose: 0, t: 0, ombre: true, forme }); };
 /** Où sont la tête [x, hauteur, penchant] et le dos (décalage) sur l'image montrée ; null pour une image fixe. */
 export const reperes = (id, o) => { const f = FICHES[id]; const i = f ? numero(f, o) : -1; return i < 0 ? null : f.film.im[i]; };
 function decoupe(F, i) {
@@ -130,7 +142,7 @@ function prepare(f, o) {
 function vignette(f, i, o) {
   const F = f.film;
   const L = cases(F, o);
-  if (!L[i]) { L.n++; L[i] = o.ombre ? enOmbre(decoupe(F, i), FORMES_OMBRE[o.forme ?? 0].rampe, f.clair) : decoupe(F, i); }
+  if (!L[i]) { L.n++; L[i] = o.ombre ? enOmbre(F.planche, FORMES_OMBRE[o.forme ?? 0].rampe, f.clair, (i % F.col) * F.w, Math.floor(i / F.col) * F.h, F.w, F.h) : decoupe(F, i); }
   return accorde(L[i], !!o.ombre, o.ombre ? 0.6 : 1);
 }
 /** Un clignement (o.clin de 0 à 1) : la paupière descend sur l'œil, un trait la souligne. */

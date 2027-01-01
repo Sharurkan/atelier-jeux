@@ -1,7 +1,7 @@
 // Le roi : illustration en deux calques (corps, épée) animée par le code.
 // Même repère que l'ancien dessin : origine aux pieds, regard vers la droite, yeux à y = -205.
 import { halo, flammes } from './trait.js';
-import { filme, corpsFilme, aUnFilm } from './heros-film.js';
+import { filme, corpsFilme, aUnFilm, chauffe } from './heros-film.js';
 import { accorde } from './lumiere.js';
 import { fxRng } from '@kit/index.js';
 import { seme } from './theatre.js';
@@ -245,6 +245,9 @@ function armee(c, a, o, angle, frappe) {
   auraArme(c, a, angle, true, vie);
 }
 
+/** Écran titre : prépare le héros du combat, avec l'arme qu'il porte. */
+export const chauffeRoi = (n, id) => chauffe(n, CERNES[n], { paire: armeDe(id)?.prise === 'dagues' });
+
 /** o : { tenue (0..7), charge (jauge de Technique, 0..1), t, k (coup 0..1 ou <0), combo, course (0..1), aura (couleur), lueur, fin (grand affichage), argent (cheveux du rival), assis (sur son trône, épée plantée devant lui), jambes (image des jambes pliées), net (gros plan : l'illustration, plus nette que le film) } */
 export function dessineRoi(c, o) {
   const { t, k, course = 0, aura = null } = o;
@@ -261,7 +264,7 @@ export function dessineRoi(c, o) {
   const genre = { fin: !!o.fin, paire, rival: !!o.argent, appel: !!o.appel };
   const film = (o.scene || o.argent || o.fin) && !o.assis && !o.net && porte ? filme(n, CERNES[n], k, o.combo ?? 0, course, t, genre) : null; // une vraie animation : combat, « Lève-toi », rival, grands écrans
   if (film && !o.fin) oublie(n, !o.argent);
-  if (!film && !o.assis && !o.fin && (k >= 0 || course > 0 || o.scene || o.appel)) {
+  if (!film && !o.assis && !o.fin && (k >= 0 || course > 0 || o.scene || o.appel) && !(porte && aUnFilm(n, genre))) { // son film arrive : l'illustration suffit en attendant, calculer ces gestes figeait le début du combat
     const traite = (img) => (o.scene ? accorde(img, true) : o.argent ? argente(img) : img), q = [n, traite(im.tronc), traite(im.membre), traite(im.loin), o.scene ? CERNES[n] : null];
     if (o.appel) geste = appel(...q);
     else if (k >= 0) geste = coupArticule(...q, o.combo ?? 0, k);

@@ -61,7 +61,7 @@ function prepare(f, i, l) {
 }
 /** Une image de temps en temps, feuille par feuille : le jeu ne saccade pas. Après un changement de lieu, les anciennes servent en attendant. */
 function avance(f) {
-  if (f.ouvre || ++f.tour % 3) return;
+  if (f.ouvre || (++f.tour % (f.pret ? 3 : 2))) return;
   const l = f.role === 'heros' ? ici() : REPOS, reste = (k) => (!f.utiles || f.utiles.has(k)) && (!f.images[k] || f.lieux[k] !== l);
   if (f.pret && f.dernier === l) return;
   let i = f.feuille ? f.D.cases.findIndex((c, k) => c[12] === f.num && reste(k)) : -1;
@@ -87,6 +87,8 @@ function moment(D, k, combo, course, t, appel) {
   const L = course > 0 ? D.course : D.repos, q = (t * (course > 0 ? 13 : 5.2)) % L.length, j = Math.floor(q);
   return [L[j], L[(j + 1) % L.length], course > 0 ? 0 : q - j];
 }
+/** Écran titre : le film du combat se prépare pendant que le joueur lit. */
+export function chauffe(n, cerne, o) { const f = ouvre('heros', serie(n, o), cerne); if (f) avance(f); }
 /** Ce qu'il faut dessiner, ou null si le film n'existe pas ou n'est pas encore là. o : { fin (grand écran), paire (deux dagues), rival, appel (« Lève-toi ») } */
 export function filme(n, cerne, k, combo, course, t, o) {
   const f = ouvre(o.fin ? 'grand' : o.rival ? 'rival' : 'heros', serie(n, o), cerne);
