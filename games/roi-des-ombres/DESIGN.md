@@ -1,12 +1,12 @@
-# Le Roi des ombres
+# Dompteur de dieux
 
 > Fiche de jeu, à tenir à jour.
 
 ## Pitch
-Un chasseur sans grade se bat tout seul, devient roi, et transforme les gardiens vaincus en ombres qui combattent pour lui.
+Un dompteur débutant se bat tout seul, apprivoise les monstres vaincus, les fait évoluer aux paliers de niveau, et finit par voir les dieux s'incliner devant lui.
 
 ## Boucle de 30 secondes
-Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on équipe l'arme trouvée, on choisit quoi faire de l'âme du gardien (en faire une ombre, la nourrir, ou l'absorber), et on passe au portail suivant.
+Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on équipe l'arme trouvée, on choisit quoi faire du gardien vaincu (l'apprivoiser, nourrir le sien, ou le libérer), et on passe au portail suivant.
 
 ## Contrôles
 - Clavier : flèches pour choisir, Espace pour valider, X pour la technique.
@@ -16,7 +16,7 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Progression : portails sans fin, 6 mondes de 5 portails, puis cauchemar.
 - Défaite : repli sans perte, on se renforce et on défie le boss à nouveau.
 - Difficulté : vie et attaque des monstres multipliées à chaque portail.
-- Ombres : XP seulement quand elles sont sorties, Élite au niveau 10, Général au 25. 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
+- Compagnons : XP seulement quand ils sont sortis, 1re évolution au niveau 10, 2e au 25 (le nom change : `EVOLUTIONS` dans `donnees.js`). 1 à 6 places selon le niveau du héros. Pas de vie : seul le héros est attaqué.
 - Raretés (classement seulement) : 6 rares, 6 épiques, 6 légendaires (les gardiens).
 - Éveil : dès le portail 20, recommencer au portail 1 contre des éclats (11 au portail 20, 17 au 30, 25 au 40). Restent les ombres, les tenues et les talents (3 voies dans `donnees.js`).
 - Pièges : chaque gardien a le sien (`PIEGES`) : loups à chasser, cocon, armure de glace à briser avec la Technique, duel sans ombres, explosion à arrêter, ombre volée. Sans rien toucher, on peut quand même gagner.
@@ -30,9 +30,11 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 - Absence : 70 % de l'or et de l'XP des ombres, 12 h au plus ; une surprise après une demi-heure.
 
 ## Direction artistique
-- Style en 3 mots : anime, sombre, lumineux.
+- Style en 3 mots : anime, nocturne, lumineux.
 - Look retenu : nocturne.
-- Référence : l'illustration du roi (noir et or, yeux rouges, épée de lave).
+- Un monstre capturé garde ses couleurs. On le reconnaît à son ruban à clochette, à son halo clair, puis au sceau doré à 7 branches.
+- Turquoise et or pour tout ce qui touche au lien. Pas de fumée violette, pas d'armée noire, pas de fenêtre bleue : Le Carnet est en cuir et laiton.
+- Images du héros et de la couverture encore anciennes : à remplacer (voir « Version dompteur »).
 
 ## Tests
 - `?test&portail=30&onglet=2&equipe=croc:27,loup:12&montre=choix|boss|tenue|stats|absence|eveil|confirme|reveil|equipes|expe&evt=rouge|coffre|marchand|rival&piege=1&tour=12&monte=1&corrompues=croc&eclats=9&talents=lame:4,serment:2&talent=cour`
@@ -41,6 +43,19 @@ Le héros enchaîne 8 monstres puis un gardien. On dépense l'or en stats, on é
 
 ## Assets externes
 Illustrations générées par IA (Qwen-Image, Apache 2.0), voir `assets/CREDITS.txt`. Tenues 0 à 6 : `outils/heros/` (`LISEZMOI.md`). La progression reste sombre et monte vers le roi, l'assurance aussi : le Sans-grade a l'air faible.
+
+## Version dompteur (2/01/2027, branche `claude/dompteur-de-dieux`, pas en ligne)
+But : s'éloigner de Solo Leveling avant une sortie sur les stores. Le dossier, la clé de sauvegarde et les noms internes (`ombres`, `ames`, `corrompue`…) ne changent pas, donc les parties existantes continuent.
+
+Les sections plus bas datent d'avant et gardent l'ancien vocabulaire : ombre = compagnon, Élite / Général = 1re / 2e évolution, âme absorbée = monstre libéré, ombre corrompue = lignée d'or, ombre mythique = dieu dompté, Système = Le Carnet, carte de chasseur = livret de dompteur, grades E à S = Bois à Divin (sigles I à VIII aux endroits serrés).
+
+- **Capture** (`action.js`) : « Suis-moi », la clochette sonne (`sonCloche`, fabriquée en code), le ruban se noue (`NOUE`), le monstre s'incline.
+- **Évolutions** : nouveau nom et taille, `nomEvolue(id, forme)`. L'image de chaque forme reste à faire.
+- **Dieux** : bord doré, un serment de deux lignes chacun (`serment`), et les six s'inclinent au Panthéon (`recits.js`).
+- **Vieilles parties** (`journal.js`) : les anciennes lignes du journal et les anciens titres sont traduits au chargement.
+- **Crédits et vie privée** : `credits.js` (Réglages) et `public/confidentialite-dompteur.html`, à garder d'accord entre eux.
+- Aperçus : `?montre=capture&id=loup&dore=1`, `?montre=pantheon`.
+- **Reste à faire, avec le PC de Bryan** : images du héros dompteur, 36 formes évoluées, nouveau Chevalier-cerf, icône, couverture. `NUMERO` ne monte qu'à la mise en ligne.
 
 ## Lisibilité du combat
 

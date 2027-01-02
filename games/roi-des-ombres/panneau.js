@@ -308,7 +308,7 @@ function dessineBouton(q) {
       if (o) {
         const gain = M.xpRepas(q.a);
         const apres = M.niveauApres(q.a.id, gain);
-        txt('Nourrir la tienne', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
+        txt('Nourrir le tien', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
         txt(`+${court(gain)} XP, sans risque`, x + w / 2, y + 60, 18, '#ffe2ad', 'center', 800);
         txt(apres > o.niv ? `Niv. ${o.niv} → ${apres}` : `Niv. ${o.niv}`, x + w / 2, y + 94, 26, '#ffffff', 'center', 900);
         jauge(x + 30, y + 116, w - 60, 8, apres > o.niv ? 1 : (o.xp + gain) / M.xpOmbreMax(o.niv), '#ffe2ad', '#ffffff30');

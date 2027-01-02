@@ -24,7 +24,7 @@ export function encode(partie, date = Date.now()) {
   const b = enBase64(JSON.stringify({ jeu: JEU, date, partie }));
   return `ROI1.${b.length}.${controle(b)}.${b}`;
 }
-export const nomFichier = (partie, date = new Date()) => `roi-des-ombres-portail${partie.portail}-${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}.txt`;
+export const nomFichier = (partie, date = new Date()) => `dompteur-portail${partie.portail}-${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}.txt`;
 
 const refus = (erreur) => ({ erreur });
 const nombre = (x, max = Number.MAX_VALUE) => typeof x === 'number' && x >= 0 && x <= max; // refuse aussi NaN et l'infini

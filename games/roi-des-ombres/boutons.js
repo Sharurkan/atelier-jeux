@@ -112,7 +112,7 @@ export function listeBoutons() {
     b('fermer', 24, 868, AIDES[game.ecran] ? 420 : game.ecran === 'fresque' ? 240 : 492, 60, () => { const al = game.ecran === 'comparer' && game.albumAvant; ouvreEcran(avant); if (al) game.album = al; son('clic'); }, { genre: 'fin', texte: avant ? 'Retour' : 'Fermer' });
     if (AIDES[game.ecran]) b('aide', 456, 868, 60, 60, aide, { genre: 'fin', texte: '?', taille: 30 });
     if (game.ecran === 'reglages') b('verrou', 306, 30, 210, 50, verrouille, { genre: 'plein', texte: 'Verrouiller', taille: 21 });
-    if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i) => b(q.id, 24, 96 + i * 94, 492, 84, q.agir, { genre: 'reglage', q }));
+    if (PAGES[game.ecran]) PAGES[game.ecran].forEach((q, i, l) => b(q.id, 24, 96 + i * (l.length > 7 ? 84 : 94), 492, l.length > 7 ? 76 : 84, q.agir, { genre: 'reglage', q }));
     if (game.ecran === 'reglages') {
       b('cherche', 24, 782, 240, 56, guide, { genre: 'plein', texte: 'Chercher dans l’aide', taille: 20 });
       b('atelier', 276, 782, 240, 56, () => { sauver(); location.href = '../../'; }, { genre: 'fin', texte: 'Retour à l’atelier', taille: 20 });

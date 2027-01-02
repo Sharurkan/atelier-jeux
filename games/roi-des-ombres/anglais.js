@@ -2,6 +2,79 @@
 // Une ligne : français|anglais. # : un nombre. @ : un morceau, traduit à son tour. (s) : pluriel, réglé sur le premier nombre.
 // La casse suit celle du français. Les lignes précises avant les générales.
 const TABLE = `
+Gobelin ferrailleur|Scrap goblin
+Baron des rails|Rail baron
+Loup d’acier|Steel wolf
+Fenrage|Fenrage
+Croc de guerre|War fang
+Père des meutes|Father of packs
+Rôdeur masqué|Masked prowler
+Prince des voleurs|Prince of thieves
+Fileuse de lune|Moon spinner
+Dame aux mille fils|Lady of a thousand threads
+Reine pourpre|Crimson queen
+Impératrice des fils|Empress of threads
+Loup du blizzard|Blizzard wolf
+Roi du blizzard|Blizzard king
+Chanteuse du gel|Frost singer
+Diva de l’hiver|Winter diva
+Colosse des cimes|Peak colossus
+Montagne qui marche|Walking mountain
+Garde d’honneur|Guard of honour
+Rempart vivant|Living rampart
+Veilleur aux lanternes|Lantern watcher
+Phare des égarés|Beacon of the lost
+Chevalier aux grands bois|Great-antlered knight
+Seigneur-cerf|Stag lord
+Golem de forge|Forge golem
+Haut-fourneau|Blast furnace
+Danseur de cendre|Ash dancer
+Phénix noirci|Blackened phoenix
+Forgeron des enfers|Infernal smith
+Cœur de volcan|Volcano heart
+Faucheur d’étoiles|Star reaper
+Mante des nébuleuses|Nebula mantis
+Dragon des vents|Wind dragon
+Dragon tempête|Storm dragon
+Dragon à deux têtes|Two-headed dragon
+Dragon des trois néants|Dragon of three voids
+1re évolution|1st evolution
+2e évolution|2nd evolution
+Son serment grandit|The oath grows stronger
+@ devient|@ becomes
+Niv. # : @|Lv. #: @
+Bois|Wood
+Loup|Wolf
+II|II
+III|III
+IV|IV
+VI|VI
+VII|VII
+VIII|VIII
+Étain|Tin
+Bronze|Bronze
+Argent|Silver
+Platine|Platinum
+Astral|Astral
+Rang Platine : le sommet.|Platinum rank: the top.
+Au rang Platine : @|At Platinum rank: @
+« Mes ailes n’obéissaient qu’au vent.|“My wings obeyed only the wind.
+Elles t’obéiront. »|They will obey you.”
+« Mes racines tiennent le monde.|“My roots hold up the world.
+Elles te tiendront debout. »|They will hold you up.”
+« Toutes les mers m’écoutent.|“All the seas listen to me.
+Moi, je t’écoute. »|And I listen to you.”
+« Personne ne m’avait éteint.|“No one had ever put me out.
+Ordonne, et je brûle. »|Command, and I burn.”
+« Je viens pour tout le monde.|“I come for everyone.
+Pour toi, j’attendrai. »|For you, I will wait.”
+« Je rallume le jour.|“I light the day again.
+Désormais, c’est toi qui le commandes. »|From now on, it is yours to command.”
+Il ne te craint plus.|It no longer fears you.
+Il te suit.|It follows you.
+Les six dieux s’inclinent devant toi|The six gods bow before you
+Crédits et vie privée|Credits and privacy
+Qui a fait quoi, et ce que le jeu garde|Who made what, and what the game keeps
 Sceau # sur #|Seal # of #
 à # : attaque, vie et or ×#|at #: attack, health and gold ×#
 Sceau # sur # : attaque, vie et or ×# !|Seal # of #: attack, health and gold ×#!
@@ -687,8 +760,6 @@ dans @|in @
 # s|# s
 ÉVOLUTION|EVOLUTION
 et son bonus grandit|and its bonus grows
-Jeune → 1re forme|Young → 1st form
-1re forme → 2e forme|1st form → 2nd form
 
 Tes compagnons te ramènent|Your companions carry you back
 Prendre la meilleure équipe|Use the best team
@@ -1323,7 +1394,6 @@ encore # rang(s) pour une place de plus|# more rank(s) for a new slot
 # dompteurs sur #|# tamers out of #
 # dompteur(s)|# tamer(s)
 
-Seconde forme|Second form
 Fidèle|Loyal
 Vaillant|Valiant
 Éternel #|Eternal #
@@ -1566,7 +1636,7 @@ Arme de rang @|Rank @ weapon
 Dorer le tien|Gild yours
 Plus forte, pour toujours|Stronger, forever
 Son bonus @ ×#|Its @ bonus ×#
-Nourrir la tienne|Feed yours
+Nourrir le tien|Feed yours
 +# XP, sans risque|+# XP, no risk
 Devient @ !|Becomes @!
 Évolue en @ !|Evolves into @!

@@ -1,7 +1,7 @@
 {
-  "name": "Le Roi des ombres",
-  "short_name": "Roi des ombres",
-  "description": "Ton héros se bat tout seul : rends-le plus fort et lève une armée d’ombres.",
+  "name": "Dompteur de dieux",
+  "short_name": "Dompteur",
+  "description": "Vaincs des monstres, apprivoise-les, fais-les évoluer. Puis défie six dieux et gagne leur serment.",
   "lang": "fr",
   "id": "./games/roi-des-ombres/",
   "start_url": "./games/roi-des-ombres/",

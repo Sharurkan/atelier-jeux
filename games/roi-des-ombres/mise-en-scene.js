@@ -5,7 +5,7 @@ import { HAUT } from './decor.js';
 import { TECHNIQUES } from './tableaux.js';
 import { TENUES, ESP } from './donnees.js';
 import { barreStylee, barreGardien } from './barres.js';
-import { anim, ctx, TUNING, W, S, game, M, R, H, coulArme } from './etat.js';
+import { anim, ctx, W, S, game, M, R, H, coulArme } from './etat.js';
 import { eco } from './commandes.js';
 import { vue, txtBord, txt } from './outils.js';
 import { look, tour, scene } from './scene.js';

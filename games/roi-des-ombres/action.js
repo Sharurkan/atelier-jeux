@@ -7,7 +7,7 @@ import { typeDe, PIED } from './combat.js';
 import { effaceMarques, ENTREES, marque, majMarques } from './theatre.js';
 import { decor, dessineDecor, precharge, SOL } from './decor.js';
 import { devance } from './lumiere.js';
-import { assise, taille, HEROS, largeur } from './boss.js';
+import { taille, HEROS, largeur } from './boss.js';
 import { dessineMonstre } from './monstres.js';
 import { halo } from './trait.js';
 import { porte, preparePorte } from './portes.js';
@@ -209,7 +209,7 @@ export function texteScene() {
   halo(ctx, 0, 0, 230, a.corrompu ? CORROMPU.vif : '#139c90', 0.7, 60);
   txtBord('SUIS-MOI', 0, 0, 62, '#ffffff');
   ctx.restore();
-  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? CORROMPU.clair : '#c4fbf3'); txt(a.corrompu ? 'LIGNÉE D’OR APPRIVOISÉE' : 'NOUVEAU COMPAGNON', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
+  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? CORROMPU.clair : '#c4fbf3'); txt(a.corrompu ? 'LIGNÉE D’OR APPRIVOISÉE' : 'NOUVEAU COMPAGNON', 142, 238, 16, '#ffffff', 'center', 800); if (Object.keys(S.ombres).length === 1) { txt('Il ne te craint plus.', 142, 266, 17, '#ffe9a8', 'center', 800); txt('Il te suit.', 142, 288, 17, '#ffe9a8', 'center', 800); } ctx.globalAlpha = 1; }
 }
 
 function majMort(dt) {
@@ -286,7 +286,7 @@ function avanceCombat(dt) {
 export const evolutions = []; // en attente de leur scène
 /** Vitesse d'une scène : entière la première fois, plus rapide ensuite. */
 export function allure(k) { if (S.scenes.includes(k)) return TUNING.dejaVue; S.scenes.push(k); return 1; }
-function montreEvolution() { const e = evolutions.shift(); if (e.roi) { game.recit = { t: 0, p: -1, fin: DUREE_GLOIRE, v: allure(`gloire:${e.k}`), cent: 1, ...e }; sauver(); return; } game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(e.cent ? `cent:${e.cent}` : ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
+function montreEvolution() { const e = evolutions.shift(); if (e.roi) { game.recit = { t: 0, p: -1, fin: e.roi.dieux ? DUREE_GLOIRE + 1.5 : DUREE_GLOIRE, v: allure(`gloire:${e.k}`), cent: 1, ...e }; sauver(); return; } game.recit = { t: 0, p: -1, fin: DUREE_EVOLUTION, v: allure(e.cent ? `cent:${e.cent}` : ESP[e.id].boss ? `evo:${e.id}${e.forme}` : `evo:${e.forme}`), ...e }; sauver(); }
 /** Première arrivée dans un monde : deux secondes de carte, une seule fois. */
 let pretPour = 0;
 function decouvre() {

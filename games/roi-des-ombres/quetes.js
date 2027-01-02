@@ -17,7 +17,7 @@ export const TYPES = {
   critiques: { nom: (n) => `Porte ${n} coups critiques`, buts: [100, 300, 1000], ouvert: toujours },
   niveaux: { nom: (n) => `Gagne ${n} niveaux d’amélioration`, buts: [10, 25, 60], ouvert: toujours },
   forge: { nom: (n) => `Forge ton arme ${n} fois`, buts: [5, 12, 25], ouvert: toujours },
-  ames: { nom: (n) => `Apprivoise ou libère ${n} liens`, buts: [3, 6, 12], ouvert: toujours },
+  ames: { nom: (n) => `Apprivoise ou libère ${n} monstres`, buts: [3, 6, 12], ouvert: toujours },
   technique: { nom: (n) => `Lance ta technique ${n} fois`, buts: [5, 15, null], ouvert: toujours },
   tapes: { nom: (n) => `Frappe ${n} fois du doigt`, buts: [50, 150, null], ouvert: toujours },
   rencontres: { nom: (n) => `Fais ${n} rencontre${s(n)}`, buts: [1, 2, null], ouvert: (S) => S.meilleur > 4 },

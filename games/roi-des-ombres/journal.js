@@ -24,6 +24,10 @@ export function creerJournal({ ctx, S, M, o }) {
     J.push({ t: Date.now(), k, s });
     if (J.length > MAX) J.splice(0, J.length - MAX);
   }
+  // Une partie d'avant le dompteur : ses anciennes lignes et son titre passent aux nouveaux mots.
+  const AVANT = [['Ombre mythique :', 'Dieu dompté :'], ['Nouvelle ombre :', 'Nouveau compagnon :'], ['Ombre corrompue :', 'Lignée d’or :'], ['Âme donnée à ton ombre :', 'Compagnon nourri :'], ['Âme absorbée :', 'Monstre libéré :'], ['Coffre du Système', 'Coffre du Carnet'], ['Un chasseur rejoint', 'Un dompteur rejoint'], ['Tes ombres ont veillé', 'Tes compagnons ont veillé'], ['Âmes :', 'Liens :'], ['Loup de fer', 'Loup de rouille'], ['Le Chevalier noir', 'Le Chevalier-cerf'], ['Démon de cendre', 'Diablotin de cendre'], ['Katana du démon', 'Katana de braise'], ['Faucheuse d’âmes', 'Faux de minuit'], ['Épée du seigneur démon', 'Épée du dernier volcan'], ['Éclaireur', 'Pisteur'], ['Lame de brume', 'Gardien des brumes'], ['Loup de givre', 'Meneur de meute'], ['Chasseur nocturne', 'Dompteur d’orage'], ['Duelliste écarlate', 'Dompteur de braise'], ['Général des ombres', 'Maître des bêtes'], ['Roi des ombres', 'Dompteur de dieux'], ['évolue : Élite', 'évolue'], ['évolue : Général', 'évolue'], ['devient Maréchal', 'devient Fidèle'], ['devient Monarque', 'devient Vaillant'], ['devient Souverain', 'devient Ancestral']];
+  for (const l of S.journal) if (typeof l?.s === 'string') for (const [a, n] of AVANT) l.s = l.s.replace(a, n);
+  if (S.titre === 'Chasseur') S.titre = 'Dompteur'; else if (S.titre === 'Maître des ombres') S.titre = 'Ami de toutes les bêtes';
   const NOTES = {
     arme: ({ id }) => ['armes', `Arme trouvée : ${ARME[id].nom}`],
     tenue: (i) => ['tenues', `Nouvelle tenue : ${TENUES[i].nom}`],
@@ -82,7 +86,7 @@ export function creerJournal({ ctx, S, M, o }) {
   /** Titres gagnés, par exploit. Le premier vaut pour tout le monde. */
   const titres = () => ['Dompteur', ...[
     [S.eveils > 0, 'Éveillé'], [S.meilleur > 30, 'Voyageur des limbes'], [S.sieges > 0, 'Chef de guerre'], [S.tour >= 50, 'Grimpeur de la Tour'],
-    [S.donjon.max > 0, 'Vainqueur du donjon'], [nbOmbres() === ESPECES.length, 'Ami de toutes les bêtes'], ...Object.entries(TITRES).map(([id, t]) => [S.duels[id], t]),
+    [S.donjon.max > 0, 'Vainqueur du donjon'], [nbOmbres() === ESPECES.length, 'Ami de toutes les bêtes'], [M.pantheon(), 'Dompteur de dieux'], ...Object.entries(TITRES).map(([id, t]) => [S.duels[id], t]),
   ].filter(([ok]) => ok).map(([, t]) => t)];
   const titre = () => { const l = titres(); return l.includes(S.titre) ? S.titre : l[l.length - 1]; };
   function titreSuivant() { const l = titres(); S.titre = l[(l.indexOf(titre()) + 1) % l.length]; }

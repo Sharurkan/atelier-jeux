@@ -6,6 +6,7 @@ import { anglais, tr } from './anglais.js';
 import meta from './game.json';
 import { ouvreGuide } from './guide.js';
 import { ouvreCoffre } from './coffre.js';
+import { ouvreCredits } from './credits.js';
 import { neuf, court, TUNING as REGLES, ARME } from './logique.js';
 import { ESPECES } from './donnees.js';
 import { S, game, M, sauver, CLE, R, A } from './etat.js';
@@ -30,15 +31,22 @@ const REGLAGES = [
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: () => ouvreSauvegarde() },
   { id: 'ames', nom: 'Automatique', aide: () => 'Les liens, les achats et les rencontres', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); son('clic'); } },
   { id: 'nouvelle', nom: 'Nouvelle partie', aide: () => 'Tout recommencer depuis le début', ouvre: true, val: () => false, agir: () => ouvreSauvegarde(true) },
+  { id: 'credits', nom: 'Crédits et vie privée', aide: () => 'Qui a fait quoi, et ce que le jeu garde', ouvre: true, val: () => false, agir: credits },
 ];
 const CONFORT = ['ecran', 'eco', 'calme', 'degats', 'symboles', 'main'];
-export const PAGES = { reglages: ['vite', 'confort', 'son', 'langue', 'sauvegarde', 'ames', 'nouvelle'].map((id) => REGLAGES.find((q) => q.id === id)), confort: CONFORT.map((id) => REGLAGES.find((q) => q.id === id)) };
+export const PAGES = { reglages: ['vite', 'confort', 'son', 'langue', 'sauvegarde', 'ames', 'nouvelle', 'credits'].map((id) => REGLAGES.find((q) => q.id === id)), confort: CONFORT.map((id) => REGLAGES.find((q) => q.id === id)) };
 // Sauvegarde : la partie remplacée reste de côté (CLE-avant) et peut être reprise.
 export function guide() {
   son('clic');
   if (game.coffre) return;
   game.coffre = true; // une page est ouverte par-dessus
   ouvreGuide({ ferme: () => { game.coffre = false; } });
+}
+function credits() {
+  son('clic');
+  if (game.coffre) return;
+  game.coffre = true;
+  ouvreCredits({ ferme: () => { game.coffre = false; } });
 }
 function ouvreSauvegarde(nouvelle = false) {
   son('clic');

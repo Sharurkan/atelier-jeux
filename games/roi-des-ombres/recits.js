@@ -1,5 +1,5 @@
 // Les petites scènes plein écran : l'ouverture du jeu et le passage au monde suivant.
-import { ESP, MONDES, nomEvolue } from './donnees.js';
+import { ESP, MONDES, MYTHES, nomEvolue } from './donnees.js';
 import { decor, dessineDecor, decorPret, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
@@ -78,6 +78,15 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     halo(ctx, W / 2, 470, 260 + 160 * (apres ? 1 : u), q.coul, apres ? 0.7 : 0.25 + 0.5 * u);
     flaque(ctx, W / 2, 690, 220, q.coul, t);
     if (!apres) for (let i = 0; i < 14; i++) { const k = (t * 1.7 + i * 0.37) % 1; const a = i * 2.4; const d = 360 * (1 - k); halo(ctx, W / 2 + Math.cos(a) * d, 480 + Math.sin(a) * d, 9, q.coul, k); }
+    if (q.dieux) { // les six autour de toi, qui s'inclinent
+      const g = lisse((t - 1.1) / 0.5);
+      MYTHES.forEach((id, i) => {
+        const c = i % 2 ? 1 : -1; const r = i >> 1;
+        ctx.save(); ctx.translate(W / 2 + c * (205 - r * 42), 440 + r * 128 - (r ? 0 : 20)); ctx.scale(-c * 0.62, 0.62); ctx.rotate(-0.16 * g); ctx.scale(1, 1 - 0.08 * g);
+        dessineMythe(ctx, ESP[id], { t: t + i, ombre: true, leger: true, echelle: 1 / 1.5 });
+        ctx.restore();
+      });
+    }
     ctx.save();
     ctx.translate(W / 2 - 12, 690);
     const e = 1.75 * (apres ? 1 + 0.16 * Math.max(0, 1 - (t - 0.75) / 0.3) ** 2 : 0.92 + 0.05 * u);

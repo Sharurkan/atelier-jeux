@@ -81,14 +81,14 @@ export function dessineSysteme() {
   const w = Math.min(490, f.w);
   ctx.save();
   ctx.translate(W / 2, 208);
-  halo(ctx, 0, 0, w * 0.62, '#2f8fff', 0.4 * o, 80);
+  halo(ctx, 0, 0, w * 0.62, '#c98a35', 0.4 * o, 80);
   ctx.scale(1, Math.max(0.03, o));
-  ctx.fillStyle = '#071a3ce8'; ctx.fillRect(-w / 2, -44, w, 88);
-  ctx.fillStyle = '#4fb8ff14'; for (let y = -40; y < 44; y += 6) ctx.fillRect(-w / 2, y, w, 2);
-  ctx.lineWidth = 2; ctx.strokeStyle = '#6cc6ff'; ctx.strokeRect(-w / 2, -44, w, 88);
-  ctx.lineWidth = 1; ctx.strokeStyle = '#6cc6ff70'; ctx.strokeRect(-w / 2 + 5, -39, w - 10, 78);
-  for (const a of [-1, 1]) for (const z of [-1, 1]) ligne(ctx, '#d6f3ff', 4, a * (w / 2 - 14), z * 44, a * w / 2, z * 44), ligne(ctx, '#d6f3ff', 4, a * w / 2, z * 44, a * w / 2, z * 30);
-  txt('CARNET', 0, -27, 13, '#8fdcff', 'center', 800);
+  ctx.fillStyle = '#2b1c10ec'; ctx.fillRect(-w / 2, -44, w, 88);
+  ctx.fillStyle = '#e0b56a12'; for (let y = -40; y < 44; y += 6) ctx.fillRect(-w / 2, y, w, 2);
+  ctx.lineWidth = 2; ctx.strokeStyle = '#e0b56a'; ctx.strokeRect(-w / 2, -44, w, 88);
+  ctx.lineWidth = 1; ctx.strokeStyle = '#e0b56a70'; ctx.strokeRect(-w / 2 + 5, -39, w - 10, 78);
+  for (const a of [-1, 1]) for (const z of [-1, 1]) ligne(ctx, '#fff0d2', 4, a * (w / 2 - 14), z * 44, a * w / 2, z * 44), ligne(ctx, '#fff0d2', 4, a * w / 2, z * 44, a * w / 2, z * 30);
+  txt('CARNET', 0, -27, 13, '#f0cf94', 'center', 800);
   const ecrit = (s, y, t, c, gras, t0) => { // le texte apparaît comme s'il se tapait
     const l = largeurTexte(s, t) + 6;
     const u = clamp((f.t - t0) * 620, 0, l);
@@ -146,7 +146,7 @@ export const EMET = {
     anim.mort = null; anim.scene = null; game.parole = null;
     game.ombre = id;
     game.recit = { t: 0, p: -1, fin: DUREE_MYTHE, mythe: 1, id };
-    if (M.pantheon() || MYTHES.every((x) => S.ombres[x])) annonce('Le Panthéon', 'LES SIX DIEUX SONT À TOI', '#ffd24a', 3.4);
+    if (M.pantheon() || MYTHES.every((x) => S.ombres[x])) evolutions.push({ k: 'pantheon', roi: { haut: 'LE PANTHÉON', nom: 'Dompteur de dieux', sous: 'Les six dieux s’inclinent devant toi', gros: `Tout ×${REGLES.mythe.pantheon}`, bas: 'Attaque, vie et or, pour toujours', coul: '#ffd24a', dieux: true } });
     sauver();
   },
   maree() { // la vague de l'Abysse passe sous les pieds de l'ennemi

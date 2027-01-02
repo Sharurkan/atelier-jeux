@@ -5,7 +5,7 @@ import { ARMES, TENUES, ESPECES, TALENTS } from './donnees.js';
 import { DUREE_OUVERTURE, DUREE_EVOLUTION } from './recits.js';
 import { DUREE_MYTHE } from './mythes.js';
 import { S, game, M, R, anim, TUNING, A, PAL } from './etat.js';
-import { systeme, rangVu, nouveautes } from './effets.js';
+import { EMET, systeme, rangVu, nouveautes } from './effets.js';
 import { ouvreEcran, ouvreEveil, couvre, ouvreStats } from './navigation.js';
 import { listeBoutons } from './boutons.js';
 import { lanceSpectacle } from './commandes.js';
@@ -39,6 +39,7 @@ export async function raccourcis() {
   const m = params.get('montre');
   if (m === 'tenue') game.tenue = { i: S.tenue, t: 0 };
   if (m === 'choix') { R.phase = 'choix'; R.choix = { id: params.get('id') ?? M.monde().boss, essais: 3, t: 20 }; }
+  if (m === 'capture') { const id = params.get('id') ?? M.monde().boss; R.phase = 'butin'; R.ennemi = null; EMET.leve({ id, corrompu: !!params.get('dore') }); } // ?montre=capture&id=colosse&dore=1 : la clochette
   // ?equipe=croc:27,loup:12 : équipe et niveaux imposés
   if (params.get('equipe')) { S.equipe = params.get('equipe').split(',').map((q) => { const [id, n] = q.split(':'); S.ombres[id] = { niv: +n || 1, xp: 3 }; return id; }); }
   if (m === 'yeux') { R.charge = 1; anim.cine = TUNING.cine; }
@@ -146,6 +147,7 @@ export async function raccourcis() {
   if (m === 'couronne') { S.meilleur = Math.max(S.meilleur, S.portail); ouvreEveil('couronne'); }
   if (params.get('mythe')) { const id = params.get('mythe'); S.ombres[id] = { niv: 30, xp: 0 }; S.equipe = [id, ...S.equipe].slice(0, 6); } // ?mythe=seraphin : dans l'équipe
   if (m === 'mythe') game.recit = { t: 0, p: -1, fin: DUREE_MYTHE, mythe: 1, id: params.get('quoi') ?? 'seraphin' }; // ?montre=mythe : son arrivée
+  if (m === 'pantheon') game.recit = { t: 0, p: -1, fin: 4.5, cent: 1, k: 'pantheon', roi: { haut: 'LE PANTHÉON', nom: 'Dompteur de dieux', sous: 'Les six dieux s’inclinent devant toi', gros: 'Tout ×20', bas: 'Attaque, vie et or, pour toujours', coul: '#ffd24a', dieux: true } };
   if (m === 'gloire') { nouveautes(); } // ?sceaux=15&montre=gloire
   if (params.get('eclats')) S.eclats = params.num('eclats', 0);
   if (params.get('plan')) { A.plan.conseille(); if (params.get('plan') === 'on') A.plan.active(); } // ?plan=on&eclats=30

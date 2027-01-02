@@ -37,3 +37,5 @@ body #app > .ciel { position: absolute; top: 0; left: 50%; transform: translateX
   body #app::after { content: 'Tourne ton téléphone : le jeu est fait pour être tenu debout.'; position: absolute; left: max(16px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: calc((100vw - 100dvh * 9 / 16) / 2 - 40px); color: #c9bdf0; font: 700 17px/1.35 'Avenir Next Condensed', 'Roboto Condensed', sans-serif; text-align: center; }
   html[lang='en'] body #app::after { content: 'Turn your phone: the game is made to be held upright.'; }
 }
+body .credits p { margin: 0; font-size: 17px; line-height: 1.4; color: #e4def6; }
+body .credits a { color: #8fe8ff; }

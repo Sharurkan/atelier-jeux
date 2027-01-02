@@ -8,7 +8,7 @@ import { melange } from './decor.js';
 import { DIFFICULTES, QUETES } from './quetes.js';
 import { dessineMonstre } from './monstres.js';
 import { ctx, S, PAL, W, H, DOUX, M, game, anim, CARTE } from './etat.js';
-import { BLEU, RENCONTRES } from './reglages.js';
+import { RENCONTRES } from './reglages.js';
 import { memeEquipe } from './commandes.js';
 import { cadre, vueOmbre, txt, jauge } from './outils.js';
 import { look } from './scene.js';
@@ -63,38 +63,39 @@ function dessineCoffre(x, y, k, dore, ouvert) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  if (ouvert) halo(ctx, 0, -14, 120, dore ? '#ffd84d' : BLEU, 0.9);
+  if (ouvert) halo(ctx, 0, -14, 120, dore ? '#ffd84d' : CUIR, 0.9);
   const im = objet((dore ? 'dore' : 'coffre') + (ouvert ? '-ouvert' : ''));
   if (im) ctx.drawImage(im, -68, -84, 136, 136);
   ctx.restore();
 }
 function dureeAvant(s) { const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${Math.max(1, m)} min`; }
+const CUIR = '#e8bd72'; // Le Carnet : cuir et laiton
 export function ecranQuetes() {
   const Q = S.quetes;
   const dore = M.quetes.dore();
-  ctx.fillStyle = '#050a1c';
+  ctx.fillStyle = '#140c06';
   ctx.fillRect(0, 0, W, H);
-  halo(ctx, W / 2, 60, 330, '#1b5fae', 0.45);
-  cadre(12, 14, 516, 838, '#0a1836d0', BLEU, 16, 2.4);
-  cadre(18, 20, 504, 826, null, '#4fb8ff40', 13, 1);
-  txt('LE CARNET', W / 2, 54, 34, '#dff2ff', 'center', 900);
-  txt(Q.garde ? 'Quêtes d’hier, gardées pour toi' : `Quêtes du jour  ·  nouvelles dans ${dureeAvant(M.quetes.reste())}`, W / 2, 92, 18, BLEU, 'center', 700);
+  halo(ctx, W / 2, 60, 330, '#b5742a', 0.45);
+  cadre(12, 14, 516, 838, '#2b1c10e0', CUIR, 16, 2.4);
+  cadre(18, 20, 504, 826, null, '#e0b56a40', 13, 1);
+  txt('LE CARNET', W / 2, 54, 34, '#fff0d2', 'center', 900);
+  txt(Q.garde ? 'Quêtes d’hier, gardées pour toi' : `Quêtes du jour  ·  nouvelles dans ${dureeAvant(M.quetes.reste())}`, W / 2, 92, 18, CUIR, 'center', 700);
   txt(Q.garde ? 'Prends-les toutes : celles d’aujourd’hui arrivent aussitôt' : Q.change ? 'Quête déjà changée aujourd’hui' : 'Tu peux en changer une par jour', W / 2, 122, 16, DOUX, 'center', 600);
   Q.liste.forEach((q, i) => {
     const y = 156 + i * 136;
     const fini = M.quetes.finie(q);
     const k = game.prise?.i === i ? 1 - game.prise.t / 0.6 : 0;
-    cadre(28, y, 484, 126, k ? melange('#8dffb0', '#12264f', 1 - k * 0.5) : '#12264f', fini ? '#8dffb0' : '#4fb8ff70', 12, 2);
-    txt(DIFFICULTES[i], 44, y + 22, 15, fini ? '#8dffb0' : BLEU, 'left', 800);
+    cadre(28, y, 484, 126, k ? melange('#8dffb0', '#432e1b', 1 - k * 0.5) : '#432e1b', fini ? '#8dffb0' : '#e0b56a70', 12, 2);
+    txt(DIFFICULTES[i], 44, y + 22, 15, fini ? '#8dffb0' : CUIR, 'left', 800);
     const g = M.quetes.gain(i);
     txt(g.or ? `+${court(g.or)} or` : `+${g.essence} essence`, 498, y + 22, 18, g.or ? PAL.secondary : '#8ff0ff', 'right', 900);
     txt(M.quetes.nom(q), 44, y + 50, 23, '#ffffff', 'left', 900, 454);
-    jauge(46, y + 90, 210, 12, q.fait / q.but, fini ? '#8dffb0' : BLEU, '#050a1c');
+    jauge(46, y + 90, 210, 12, q.fait / q.but, fini ? '#8dffb0' : CUIR, '#140c06');
     txt(`${q.fait} / ${q.but}`, 268, y + 97, 17, '#ffffff', 'left', 800, 82);
     if (q.prise) txt('Prise', 428, y + 92, 20, '#8dffb0', 'center', 900);
   });
   const fait = Q.liste.filter(M.quetes.finie).length;
-  cadre(28, 566, 484, 278, dore ? '#33260c' : '#12264f', dore ? '#ffd84d' : BLEU, 12, 2.2);
+  cadre(28, 566, 484, 278, dore ? '#33260c' : '#432e1b', dore ? '#ffd84d' : CUIR, 12, 2.2);
   txt(dore ? 'Coffre doré : tout en double' : 'Coffre du Carnet', 44, 592, 23, dore ? '#ffe9a0' : '#ffffff', 'left', 900);
   txt(Q.prets ? 'Prêt !' : `${fait} / 3 quêtes`, 498, 592, 19, Q.prets ? '#8dffb0' : DOUX, 'right', 800);
   const x = dore ? 2 : 1;
@@ -103,7 +104,7 @@ export function ecranQuetes() {
   txt('étoile d’arme 50 %  ·  lien de gardien 30 %', 44, 682, 16, DOUX, 'left', 600);
   txt('lignée d’or 15 %  ·  pluie d’éclats 5 %', 44, 704, 16, DOUX, 'left', 600);
   const n = Q.ouverts % QUETES.coffre.dore; // vers le coffre doré
-  for (let i = 0; i < QUETES.coffre.dore; i++) { const cx = 186 + i * 27; const der = i === QUETES.coffre.dore - 1; dur(ctx, [cx, 734, cx + 9, 744, cx, 754, cx - 9, 744]); ctx.fillStyle = i < n ? BLEU : '#050a1c'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = der ? '#ffd84d' : '#4fb8ff90'; ctx.stroke(); }
+  for (let i = 0; i < QUETES.coffre.dore; i++) { const cx = 186 + i * 27; const der = i === QUETES.coffre.dore - 1; dur(ctx, [cx, 734, cx + 9, 744, cx, 754, cx - 9, 744]); ctx.fillStyle = i < n ? CUIR : '#140c06'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = der ? '#ffd84d' : '#e0b56a90'; ctx.stroke(); }
   txt(dore ? 'Le doré !' : `Doré dans ${QUETES.coffre.dore - 1 - n}`, 498, 745, 15, '#ffe9a0', 'right', 700);
   dessineCoffre(100, 786, Q.prets ? 1.1 + 0.05 * Math.sin(anim.t * 6) : 1, dore, false);
   boutonsDessus();
@@ -112,8 +113,8 @@ export function ecranQuetes() {
 }
 /** Ce que contenait le coffre, une ligne après l'autre. */
 function ecranButin(g) {
-  const c = g.dore ? '#ffd84d' : BLEU;
-  ctx.fillStyle = '#040817f0';
+  const c = g.dore ? '#ffd84d' : CUIR;
+  ctx.fillStyle = '#120a05f0';
   ctx.fillRect(0, 0, W, H);
   rayons(W / 2, 270, 16, c, 0.1, 60, anim.t * 0.2);
   txt(g.dore ? 'Coffre doré' : 'Coffre du Carnet', W / 2, 78, 38, '#ffffff', 'center', 900);
@@ -126,7 +127,7 @@ function ecranButin(g) {
   ames.forEach(([id, co], i) => {
     const y = 594 + i * 100;
     ctx.globalAlpha = clamp((g.t - 0.9 - i * 0.2) * 5, 0, 1);
-    cadre(70, y, 400, 90, '#12264f', co ? CORROMPU.vif : '#8ff0e4', 12, 2.4);
+    cadre(70, y, 400, 90, '#432e1b', co ? CORROMPU.vif : '#8ff0e4', 12, 2.4);
     ctx.drawImage(vueOmbre(ESP[id], true, co ? 3 : 0), 82, y + 8, 82, 74);
     txt(ESP[id].nom, 180, y + 32, 23, '#ffffff', 'left', 900, 280);
     txt(co ? 'Lignée d’or, dans ta réserve' : 'Lien, dans ta réserve', 180, y + 62, 17, co ? CORROMPU.clair : '#d9c2ff', 'left', 700);

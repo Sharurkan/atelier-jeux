@@ -368,7 +368,7 @@ export function flaque(c, x, y, l, coul, t) {
   for (let n = 0; n < 3; n++) {
     c.beginPath();
     for (let i = 0; i <= 28; i++) { const a = (i / 28) * TAU; const r = l * [1.08, 1, 0.8][n] * (1 + 0.07 * Math.sin(a * 5 + t * 6)); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.2); }
-    c.closePath(); c.fillStyle = [coul, '#0a0518', '#160a33'][n]; c.fill();
+    c.closePath(); c.fillStyle = [coul, '#0b1420', '#16263a'][n]; c.fill();
   }
 }
 /** Bras de fumée qui montent de la flaque et agrippent le vide. q : 0..1. */

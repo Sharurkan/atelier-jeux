@@ -3,7 +3,7 @@
 import { dessineRoi } from './roi.js';
 import { enImage, enAttaque, reperes, dessineBoss, largeur } from './boss.js';
 import { FORMES_OMBRE, ruban, sceauSol, graveSceau, etincelles } from './formes.js';
-import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
+import { dur, doux, plein, rond, ligne, segment, membre, halo } from './trait.js';
 import { dessineMythe } from './mythes.js';
 import { mimique } from './objets.js';
 

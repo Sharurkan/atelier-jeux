@@ -1,5 +1,5 @@
 // Les marques d'un compagnon : il garde ses couleurs de monstre, un ruban turquoise et une clochette disent qu'il est avec toi. 0 au départ, 1 et 2 évolué.
-import { halo, dur } from './trait.js';
+import { halo } from './trait.js';
 import { FICHES_MONSTRES } from './fiches.js';
 
 // aura : la couleur de chaque forme dans tout le jeu. ruban : [clair, base, creux].
@@ -117,8 +117,8 @@ export function ruban(c, e, t, forme, attaque, film) {
   const [tx, ty, tl] = (attaque && r.tA) || r.t;
   const [hx, hy] = film ? film[1] : [tx, ty];
   const vx = r.v[0] + (film ? film[2][0] : 0), vy = r.v[1] + (film ? film[2][1] : 0);
-  const d = Math.hypot(vx - hx, vy - hy) || 1, q = Math.min(0.62, (tl * 1.7) / d); // sous la tête, sans descendre plus bas que la poitrine
-  const x = hx + (vx - hx) * q, y = -(hy + (vy - hy) * q), l = Math.max(9, Math.min(17, tl * 0.8)) * (1 + (forme % 3) * 0.1);
+  const d = Math.hypot(vx - hx, vy - hy) || 1, q = Math.min(0.78, (tl * 2.5) / d); // sous la tête, sans descendre plus bas que la poitrine
+  const x = hx + (vx - hx) * q, y = -(hy + (vy - hy) * q), l = Math.max(9, Math.min(13, tl * 0.8)) * (1 + (forme % 3) * 0.1);
   const pan = (s, k) => { // un pan qui flotte
     const w = Math.sin(t * 3.1 + k) * 3;
     c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(s * l * 0.5 + w, l * 0.7, s * l * 0.75 + w * 1.4, l * 1.7); c.lineTo(s * l * 0.35 + w * 1.2, l * 1.45); c.lineTo(s * l * 0.1 + w, l * 1.65); c.quadraticCurveTo(s * l * 0.1, l * 0.7, 0, 0); c.closePath();
