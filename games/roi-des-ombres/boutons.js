@@ -256,12 +256,12 @@ export function listeBoutons() {
   }
   if (aChoisir()) {
     const a = R.choix;
-    if (a.chasse) { b('leve', 150, 676, 240, 176, A.leve, { genre: 'leve', a }); b('range', 150, 906, 240, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` }); return; }
+    if (a.chasse) { b('leve', 150, 676, 240, 176, A.leve, { genre: 'leve', a }); b('range', 125, 906, 290, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` }); return; }
     b('leve', 24, 676, 240, 176, S.ombres[a.id] ? A.nourrit : A.leve, { genre: 'leve', a });
     b('absorbe', 276, 676, 240, 176, A.absorbe, { genre: 'absorbe', a });
     b('tame', 24, 858, 240, 38, () => A.toujours('ame'), { genre: 'contour', texte: 'Toujours prendre' });
     b('tabs', 276, 858, 240, 38, () => A.toujours('absorbe'), { genre: 'contour', texte: 'Toujours libérer' });
-    b('range', 150, 906, 240, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
+    b('range', 125, 906, 290, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
     return;
   }
   if (spectacle()) return b('ok', 0, 0, W, H, () => { game.spectacle = 0; son('clic'); }, { genre: 'rien' });
