@@ -1,11 +1,12 @@
 // Les petites scènes plein écran : l'ouverture du jeu et le passage au monde suivant.
-import { ESP, MONDES } from './donnees.js';
+import { ESP, MONDES, nomEvolue } from './donnees.js';
 import { decor, dessineDecor, decorPret, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
 import { dessineRoi } from './roi.js';
-import { creerMythes } from './mythes.js';
+import { creerMythes, silhouette, dessineMythe } from './mythes.js';
+import { dieuPret, DIEUX } from './pantins-mythes.js';
 import { flaque } from './theatre.js';
-import { FORMES, TUNING as REGLES, titre } from './logique.js';
+import { TUNING as REGLES, titre } from './logique.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 
 export const DUREE_OUVERTURE = 5.4;
@@ -18,7 +19,7 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
   const voile = (a, c = '#05030c') => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
   const parole = (s, y, a, t = 30) => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); txtBord(s, W / 2, y, t, '#ffffff'); ctx.globalAlpha = 1; };
   const entre = (t, a, z, f = 0.3) => Math.min(lisse((t - a) / f), lisse((z - t) / f));
-  /** Seul et faible, cerné par des yeux ; une ombre répond ; il se relève roi. */
+  /** Un dieu dans le noir ; un dompteur minuscule devant lui ; il l'appelle, et le dieu vient en pleine lumière. */
   function ouverture(t) {
     ctx.save();
     const z = 1.12 + t * 0.03;
@@ -26,18 +27,21 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     dessineDecor(ctx, decor(MONDES[0], LOOK), t * 6);
     ctx.restore();
     voile(t < 1.8 ? 0.72 : 0.6);
-    const g = lisse((t - 1.9) / 1.1); // le géant monte derrière lui
+    const g = lisse((t - 0.5) / 1.2); // le dieu se dresse derrière lui
     if (g > 0) {
-      halo(ctx, W / 2, 470, 380 * g, '#7a3dff', 0.75 * g);
+      halo(ctx, W / 2, 470, 380 * g, '#ffae26', 0.5 * g);
       ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, W, 712); ctx.clip();
-      ctx.translate(W / 2 + 40, 712 + (1 - g) * 420);
-      ctx.scale(2.1, 2.1);
-      dessineMonstre(ctx, ESP.neant, { t, ombre: true, forme: 0, echelle: 1 / 1.5 });
+      ctx.translate(W / 2 + 10, 700 + (1 - g) * 60);
+      ctx.scale(1.85, 1.85);
+      if (!dieuPret('seraphin')) dessineMonstre(ctx, ESP.neant, { t, echelle: 1 / 1.5 });
+      else if (t > 3.7) dessineMythe(ctx, ESP.seraphin, { t, ombre: true, echelle: 1 / 1.5 });
+      else {
+        ctx.globalAlpha = g; ctx.drawImage(silhouette('seraphin'), -450 / 1.9, -860 / 1.9, 900 / 1.9, 900 / 1.9); ctx.globalAlpha = 1;
+        const Q = DIEUX.seraphin; for (const [x, y] of Q.yeux) { const X = (x - Q.pied[0]) * Q.k; const Y = (y - Q.pied[1]) * Q.k; halo(ctx, X, Y, 16, Q.oeil, g, 7); halo(ctx, X, Y, 6, '#ffffff', g, 2.4); }
+      }
       ctx.restore();
-      flaque(ctx, W / 2, 716, 210 * g, '#7a3dff', t);
     }
-    // Les yeux des loups autour, qui reculent quand l'ombre se lève.
+    // Les yeux des loups autour, qui reculent quand il fait un pas.
     for (let i = 0; i < 7; i++) {
       const c = Math.sin(t * 1.7 + i * 2.3) > -0.94 ? 1 : 0.1;
       const a = Math.min(1, t * 1.6 - i * 0.14) * (1 - lisse((t - 2.1) / 0.6));
@@ -51,15 +55,15 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
     ctx.drawImage(fonduBas(), 0, 700, W, 260);
     const roi = t > 3.7;
     ctx.save();
-    ctx.translate(W / 2 - 6, 730);
-    const k = roi ? 1.62 + 0.04 * (t - 3.7) : 1.5;
+    ctx.translate(roi ? W / 2 - 130 : W / 2 - 6, 790);
+    const k = roi ? 1.25 + 0.03 * (t - 3.7) : 1.05;
     ctx.scale(k, k);
-    dessineRoi(ctx, roi ? { t, k: -1, fin: true, aura: '#ff4f5e' } : { t, k: -1, fin: true, tenue: 0, aura: g > 0 ? '#7a3dff' : null });
+    dessineRoi(ctx, roi ? { t, k: -1, fin: true, aura: '#ffd24a' } : { t, k: -1, fin: true, tenue: 0, aura: t > 2 ? '#2fd6c4' : null });
     ctx.restore();
     voile(1 - t / 0.5);
-    parole('Le plus faible des chasseurs.', 190, entre(t, 0.4, 1.9));
-    parole('Une ombre lui a répondu.', 190, entre(t, 2, 3.6));
-    if (roi) { const a = lisse((t - 3.8) / 0.25); ctx.save(); ctx.translate(W / 2, 190); ctx.scale(1.5 - 0.5 * a, 1.5 - 0.5 * a); ctx.translate(-W / 2, -190); parole('LÈVE-TOI', 190, a, 62); ctx.restore(); }
+    parole('On ne dompte pas un dieu.', 190, entre(t, 0.4, 1.9));
+    parole('Personne ne le lui avait dit.', 190, entre(t, 2, 3.6));
+    if (roi) { const a = lisse((t - 3.8) / 0.25); ctx.save(); ctx.translate(W / 2, 190); ctx.scale(1.5 - 0.5 * a, 1.5 - 0.5 * a); ctx.translate(-W / 2, -190); parole('SUIS-MOI', 190, a, 62); ctx.restore(); }
     if (!S.reglages.calme) voile(1 - Math.abs(t - 3.72) / 0.22, '#e8dcff');
     voile((t - DUREE_OUVERTURE + 0.35) / 0.35);
     if (t > 0.6 && t < DUREE_OUVERTURE - 0.5) txt('Touche pour passer', W / 2, 900, 17, '#ffffff90', 'center', 600);
@@ -156,8 +160,9 @@ export function creerRecits({ ctx, S, M, W, H, LOOK, txt, txtBord, cartes, fondu
       ctx.globalAlpha = a;
       const nb = (x) => String(x).replace('.', ',');
       txt(r.cent ? `NIVEAU ${r.cent}` : 'ÉVOLUTION', W / 2, 96, 22, c, 'center', 800);
-      txtBord(ESP[r.id].nom, W / 2, 142, 44, '#ffffff');
-      txt(r.cent ? titre(r.cent) : `${FORMES[r.forme - 1]} → ${FORMES[r.forme]}`, W / 2, 190, 25, c, 'center', 900);
+      const nom = nomEvolue(r.id, r.forme); const avant = nomEvolue(r.id, r.forme - 1);
+      txtBord(nom, W / 2, r.cent ? 142 : 176, nom.length > 18 ? 36 : 44, '#ffffff');
+      txt(r.cent ? titre(r.cent) : avant === nom ? 'Son serment grandit' : `${avant} devient`, W / 2, r.cent ? 190 : 134, 23, c, 'center', 900);
       txtBord(r.cent ? `Dégâts ×${nb(REGLES.palier.cent.force)}` : 'Dégâts ×1,3', W / 2, r.cent ? 766 : 772, r.cent ? 58 : 32, r.cent ? '#ffe9a8' : '#ffffff');
       txt(r.cent ? `Son bonus ×${nb(REGLES.palier.cent.don)}  ·  +${REGLES.palier.niveaux} niveaux` : 'et son bonus grandit', W / 2, r.cent ? 822 : 808, r.cent ? 30 : 19, r.cent ? '#ffffff' : '#ffffffc0', 'center', 700);
       ctx.globalAlpha = 1;

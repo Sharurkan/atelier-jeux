@@ -17,7 +17,7 @@ export const DONJON = {
 export const FAMILLES = {
   sang: { nom: 'Sang', coul: '#ff5a6e', bonus: 'Chaque ennemi vaincu rend 15 % de vie' },
   foudre: { nom: 'Foudre', coul: '#5fd0ff', bonus: 'Un éclair frappe toutes les 3 secondes' },
-  ombre: { nom: 'Ombre', coul: '#b58aff', bonus: 'Tes ombres font +60 % de dégâts' },
+  ombre: { nom: 'Compagnon', coul: '#b58aff', bonus: 'Tes compagnons font +60 % de dégâts' },
   or: { nom: 'Or', coul: '#ffc65c', bonus: 'Attaque +40 %, or des salles ×2' },
 };
 export const RARES = ['Commun', 'Rare', 'Légendaire'];
@@ -39,14 +39,14 @@ export const POUVOIRS = [
   { id: 'faible', nom: 'Point faible', f: 'foudre', r: 1, max: 3, don: { critD: 0.7 }, aide: 'Les coups critiques font +70 % de dégâts' },
   { id: 'arc', nom: 'Arc électrique', f: 'foudre', r: 1, max: 3, don: { arc: 4 }, aide: 'Un coup sur cinq déclenche un éclair à 400 %' },
   { id: 'tonnerre', nom: 'Tonnerre', f: 'foudre', r: 2, max: 1, don: { technique: 1, pret: 1 }, aide: 'Technique ×2, et prête au début de chaque salle' },
-  { id: 'meute', nom: 'Appel de la meute', f: 'ombre', r: 0, max: 9, seul: true, don: { ombre: 0.4 }, aide: 'Dégâts des ombres +40 %' },
-  { id: 'griffes', nom: 'Griffes noires', f: 'ombre', r: 0, max: 4, seul: true, don: { critO: 0.2 }, aide: 'Coup critique des ombres +20 %' },
-  { id: 'voile', nom: 'Voile d’ombre', f: 'ombre', r: 0, max: 4, don: { esquive: 0.12 }, aide: '12 % de chance d’éviter un coup' },
-  { id: 'double', nom: 'Frappe double', f: 'ombre', r: 1, max: 2, seul: true, don: { double: 0.5 }, aide: 'Une fois sur deux, tes ombres frappent deux fois' },
-  { id: 'lien', nom: 'Serment', f: 'ombre', r: 1, max: 2, seul: true, don: { lien: 0.15 }, aide: 'Attaque +15 % par ombre sortie' },
-  { id: 'moisson', nom: 'Moisson', f: 'ombre', r: 1, max: 2, seul: true, don: { moisson: 0.15 }, aide: 'Dégâts des ombres +15 % par combat gagné ici' },
-  { id: 'embuscade', nom: 'Embuscade', f: 'ombre', r: 1, max: 2, seul: true, don: { embuscade: 1 }, aide: 'Dégâts des ombres ×2 pendant les 6 premières secondes' },
-  { id: 'fantome', nom: 'Armée fantôme', f: 'ombre', r: 2, max: 1, seul: true, don: { fantome: 1 }, aide: 'Une copie de ta meilleure ombre combat aussi' },
+  { id: 'meute', nom: 'Appel de la meute', f: 'ombre', r: 0, max: 9, seul: true, don: { ombre: 0.4 }, aide: 'Dégâts des compagnons +40 %' },
+  { id: 'griffes', nom: 'Griffes noires', f: 'ombre', r: 0, max: 4, seul: true, don: { critO: 0.2 }, aide: 'Coup critique des compagnons +20 %' },
+  { id: 'voile', nom: 'Voile de brume', f: 'ombre', r: 0, max: 4, don: { esquive: 0.12 }, aide: '12 % de chance d’éviter un coup' },
+  { id: 'double', nom: 'Frappe double', f: 'ombre', r: 1, max: 2, seul: true, don: { double: 0.5 }, aide: 'Une fois sur deux, tes compagnons frappent deux fois' },
+  { id: 'lien', nom: 'Serment', f: 'ombre', r: 1, max: 2, seul: true, don: { lien: 0.15 }, aide: 'Attaque +15 % par compagnon sorti' },
+  { id: 'moisson', nom: 'Moisson', f: 'ombre', r: 1, max: 2, seul: true, don: { moisson: 0.15 }, aide: 'Dégâts des compagnons +15 % par combat gagné ici' },
+  { id: 'embuscade', nom: 'Embuscade', f: 'ombre', r: 1, max: 2, seul: true, don: { embuscade: 1 }, aide: 'Dégâts des compagnons ×2 pendant les 6 premières secondes' },
+  { id: 'fantome', nom: 'Armée fantôme', f: 'ombre', r: 2, max: 1, seul: true, don: { fantome: 1 }, aide: 'Un double de ton meilleur compagnon combat aussi' },
   { id: 'main', nom: 'Main d’or', f: 'or', r: 0, max: 5, don: { or: 0.8, attaque: 0.12 }, aide: 'Attaque +12 %, or des salles +80 %' },
   { id: 'bouclier', nom: 'Bouclier doré', f: 'or', r: 0, max: 4, don: { bouclier: 1 }, aide: 'Annule un coup au début de chaque salle' },
   { id: 'poing', nom: 'Poing d’or', f: 'or', r: 0, max: 3, don: { tape: 2 }, aide: 'Tes frappes au doigt font ×3' },
@@ -58,7 +58,7 @@ export const POUVOIRS = [
 export const POUVOIR = Object.fromEntries(POUVOIRS.map((p) => [p.id, p]));
 export const PORTES = {
   combat: { nom: 'Combat', aide: 'Un monstre, puis un pouvoir', coul: '#8f86c8', poids: 40 },
-  elite: { nom: 'Élite', aide: 'Plus dur, pouvoir rare garanti', coul: '#ff6a4a', poids: 26 },
+  elite: { nom: 'Champion', aide: 'Plus dur, pouvoir rare garanti', coul: '#ff6a4a', poids: 26 },
   repos: { nom: 'Repos', aide: 'Rend 30 % de vie', coul: '#46d08a', poids: 14 },
   autel: { nom: 'Autel', aide: 'Un pouvoir fort contre 30 % de ta vie', coul: '#e0405a', poids: 10 },
   tresor: { nom: 'Trésor', aide: 'Beaucoup d’or… ou une Mimique', coul: '#ffc65c', poids: 10 },

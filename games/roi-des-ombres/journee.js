@@ -58,7 +58,7 @@ export function creerJournee({ ctx, S, M, o, horloge = Date.now }) {
     ['Portails passés', 'portails', 'carte', entier], ['Monstres vaincus', 'tues', 'armes', entier],
     ['Gardiens vaincus', 'gardiens', 'duel', entier], ['Niveaux gagnés', 'niveaux', 'heros', entier],
     ['Armes trouvées', 'armes', 'armes', entier], ['Or gagné', 'or', 'album', entier],
-    ['Temps de jeu', 'joue', 'journal', duree], ['Ombres levées', 'ombres', 'ombres', (l) => String(l.length)],
+    ['Temps de jeu', 'joue', 'journal', duree], ['Compagnons apprivoisés', 'ombres', 'ombres', (l) => String(l.length)],
   ];
   const nb = (v) => (Array.isArray(v) ? v.length : v);
   function ecran(t) {
@@ -79,12 +79,12 @@ export function creerJournee({ ctx, S, M, o, horloge = Date.now }) {
     txt('Ton plus beau moment', 26, 474, 19, PAL.secondary, 'left', 900);
     cadre(24, 490, 492, 62, CARTE, PAL.secondary, 11, 2.2);
     if (a.top) { icone(ctx, a.top.k, 56, 521, 30, PAL.secondary); txt(a.top.s, 84, 522, 21, '#ffffff', 'left', 800, 418); } else txt('Il est encore à écrire', W / 2, 522, 20, DOUX, 'center', 700);
-    txt('Ombres levées aujourd’hui', 26, 584, 19, '#c59aff', 'left', 900);
+    txt('Compagnons apprivoisés aujourd’hui', 26, 584, 19, '#8ff0e4', 'left', 900);
     const l = a.ombres.slice(-4);
-    if (!l.length) { cadre(24, 600, 492, 62, CARTE, '#ffffff28', 11, 1.5); txt('Aucune pour l’instant. L’album te dit où chercher.', W / 2, 632, 18, DOUX, 'center', 700, 470); return; }
+    if (!l.length) { cadre(24, 600, 492, 62, CARTE, '#ffffff28', 11, 1.5); txt('Aucun pour l’instant. Le bestiaire te dit où chercher.', W / 2, 632, 18, DOUX, 'center', 700, 470); return; }
     l.forEach((id, i) => {
       const n = l.length; const x = W / 2 + (i - (n - 1) / 2) * 124; const h = 2.5 * Math.sin(t * 1.8 + i);
-      halo(ctx, x, 720, 90, melange(MONDES[M.chasse.lieu(id)].lueur, '#7a3dff', 0.5), 0.4);
+      halo(ctx, x, 720, 90, melange(MONDES[M.chasse.lieu(id)].lueur, '#139c90', 0.5), 0.4);
       ctx.drawImage(cartes().mini(ESP[id], !!S.ombres[id]), x - 57, 606 + h, 114, 172);
       txt(ESP[id].nom, x, 758 + h, 13, '#ffffff', 'center', 900, 104);
     });

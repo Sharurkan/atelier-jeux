@@ -1,8 +1,7 @@
-// Monstres en images, animés par le code. L'ombre est la même image, recolorée la première fois qu'on la voit.
+// Monstres en images, animés par le code. Un compagnon est la même image, avec ses vraies couleurs : sa marque (ruban, clochette) est posée par monstres.js.
 // Un monstre absent d'ici garde son dessin de monstres.js.
 import { halo } from './trait.js';
 import { accorde } from './lumiere.js';
-import { FORMES_OMBRE } from './formes.js';
 import urlNeant from './assets/neant.webp';
 import urlNeantAttaque from './assets/neant-attaque.webp';
 import { FICHES_MONSTRES } from './fiches.js';
@@ -16,44 +15,12 @@ const DIEUX = import.meta.glob('./assets/mythes/*.webp', { eager: true, query: '
 const URLS = import.meta.glob('./assets/monstres/*.webp', { eager: true, query: '?url', import: 'default' });
 
 // k : échelle ; pied : point posé au sol sous l'origine ; yeux ; souple : [début, fin] de la partie qui ondule ;
-// bond : pixels parcourus vers le héros quand il attaque ; attaque : seconde pose (même cadre) ; clair : éclaircit l'image avant d'en faire une ombre ; net : œil déjà dessiné, on ne fait que l'entourer d'une lueur.
+// bond : pixels parcourus vers le héros quand il attaque ; attaque : seconde pose (même cadre) ; net : œil déjà dessiné, on ne fait que l'entourer d'une lueur.
 const FICHES = {
-  neant: { id: 'neant', film: FILM_NEANT, url: urlNeant, attaque: urlNeantAttaque, k: 0.3, pied: [370, 864], yeux: [[171, 304, 8]], yeuxA: [[88, 376, 8]], oeil: '#ff4df0', souple: [600, 900], onde: 9, bond: 70, clair: 1.5, gueule: [-84, 134], net: 1 },
+  neant: { id: 'neant', film: FILM_NEANT, url: urlNeant, attaque: urlNeantAttaque, k: 0.3, pied: [370, 864], yeux: [[171, 304, 8]], yeuxA: [[88, 376, 8]], oeil: '#ff4df0', souple: [600, 900], onde: 9, bond: 70, gueule: [-84, 134], net: 1 },
 };
 
-for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, id, clair: 1.3, url: f.mythe ? DIEUX[`./assets/mythes/${f.mythe}.webp`] : URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
-
-const SEUILS = [0, 0.35, 0.7, 1];
-const tables = new Map();
-/** La couleur d'ombre de chaque clarté (0 à 255), calculée une fois : recolorer une image revient à lire cette table. */
-function table(rampe, clair) {
-  const cle = `${rampe.join()}/${clair}`;
-  let T = tables.get(cle);
-  if (T) return T;
-  tables.set(cle, T = new Uint32Array(256));
-  for (let v = 0; v < 256; v++) {
-    const l = Math.min(1, (clair * v) / 255);
-    let n = 1;
-    while (n < 3 && l > SEUILS[n]) n++;
-    const A = rampe[n - 1], B = rampe[n], q = (l - SEUILS[n - 1]) / (SEUILS[n] - SEUILS[n - 1]), c = (j) => Math.round(A[j] + (B[j] - A[j]) * q);
-    T[v] = c(0) | (c(1) << 8) | (c(2) << 16);
-  }
-  return T;
-}
-/** x, y, w, h : le morceau de l'image à prendre. Lu directement dans l'image, sans passer par la carte graphique : c'est l'attente la plus longue. */
-function enOmbre(img, rampe, clair = 1, x = 0, y = 0, w = img.width, h = img.height) {
-  const s = document.createElement('canvas');
-  s.width = w; s.height = h;
-  const g = s.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, x, y, w, h, 0, 0, w, h);
-  const d = g.getImageData(0, 0, w, h), p = new Uint32Array(d.data.buffer), T = table(rampe, clair);
-  for (let i = 0; i < p.length; i++) {
-    const v = p[i];
-    if (v >>> 24) p[i] = (v & 0xff000000) | T[((v & 255) * 77 + ((v >>> 8) & 255) * 151 + ((v >>> 16) & 255) * 28) >>> 8];
-  }
-  g.putImageData(d, 0, 0);
-  return s;
-}
+for (const [id, f] of Object.entries(FICHES_MONSTRES)) FICHES[id] = { ...f, id, url: f.mythe ? DIEUX[`./assets/mythes/${f.mythe}.webp`] : URLS[`./assets/monstres/${id}.webp`], attaque: URLS[`./assets/monstres/${id}-attaque.webp`] };
 
 export const bossPrets = Promise.all(Object.values(FICHES).map(async (f) => {
   const charge = async (url) => { const img = new Image(); img.src = url; await img.decode(); return img; };
@@ -68,17 +35,7 @@ export const bossPrets = Promise.all(Object.values(FICHES).map(async (f) => {
   let n = 3;
   while (n < p.length && p[n] < 60) n += 4;
   f.haut = (f.pied[1] - (Math.floor(n / 4 / 48) / 96) * f.img.height) * f.k;
-  f.ombres = new Map();
 }));
-
-/** Image recolorée d'une ombre, faite à la demande : on ne garde en mémoire que les formes vues. */
-function ombre(f, forme, mord) {
-  const { rampe } = FORMES_OMBRE[forme];
-  const cle = (mord ? 'a' : 'r') + rampe[2];
-  let img = f.ombres.get(cle);
-  if (!img) f.ombres.set(cle, img = enOmbre(mord ? f.imgA : f.img, rampe, f.clair));
-  return img;
-}
 
 const reculs = new WeakMap();
 function recule(img, force) {
@@ -87,7 +44,7 @@ function recule(img, force) {
   c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0);
-  g.globalCompositeOperation = 'multiply'; g.globalAlpha = force; g.fillStyle = '#54488a'; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'multiply'; g.globalAlpha = force; g.fillStyle = '#8a8aa4'; g.fillRect(0, 0, c.width, c.height);
   g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; g.drawImage(img, 0, 0);
   reculs.set(img, c);
   return c;
@@ -104,17 +61,17 @@ function numero(f, o) {
   const F = f.film;
   if (!F || o.pose === undefined) return -1;
   if (!F.planche) {
-    if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.cases = []; F.cases.n = F.cases.suivante = 0; F.ombres = new Map(); }, () => { F.demande = false; }); }
+    if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.cases = []; F.cases.n = F.cases.suivante = 0; }, () => { F.demande = false; }); }
     return -1;
   }
-  if (cases(F, o).n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
+  if (F.cases.n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
   const u = o.u ?? null;
   if (u !== null && u < 0.92) return F.suites.attaque[0] + imageCoup(u, f);
   const [debut, n] = o.court ? F.suites.course : F.suites.repos;
   return debut + (Math.floor(Math.max(0, o.t) * (o.court ? VITE.course : VITE.repos)) % n);
 }
 /** Écran titre : les images de l'équipe se préparent avant le premier combat. */
-export const chauffe = (id, forme) => { const f = FICHES[id]; if (f) numero(f, { pose: 0, t: 0, ombre: true, forme }); };
+export const chauffe = (id) => { const f = FICHES[id]; if (f) numero(f, { pose: 0, t: 0, ombre: true }); };
 /** Où sont la tête [x, hauteur, penchant] et le dos (décalage) sur l'image montrée ; null pour une image fixe. */
 export const reperes = (id, o) => { const f = FICHES[id]; const i = f ? numero(f, o) : -1; return i < 0 ? null : f.film.im[i]; };
 function decoupe(F, i) {
@@ -122,37 +79,29 @@ function decoupe(F, i) {
   c.getContext('2d').drawImage(F.planche, (i % F.col) * F.w, Math.floor(i / F.col) * F.h, F.w, F.h, 0, 0, F.w, F.h);
   return c;
 }
-function cases(F, o) {
-  if (!o.ombre) return F.cases;
-  const c = FORMES_OMBRE[o.forme ?? 0].rampe[2];
-  let L = F.ombres.get(c);
-  if (!L) { L = []; L.n = 0; L.suivante = 0; F.ombres.set(c, L); }
-  return L;
-}
 let dernier = 0;
 let attente = -1e9; // dernière fois qu'un monstre pas encore prêt a demandé son tour : il passe avant ceux qui bougent déjà
 /** Prépare une seule image à la fois, tous monstres confondus : pas d'à-coup quand une troupe entre en scène. */
 function prepare(f, o) {
   if (performance.now() - dernier < 10) return;
-  const L = cases(f.film, o);
+  const L = f.film.cases;
   vignette(f, L.suivante, o);
   L.suivante = (L.suivante + 1) % f.film.im.length;
   dernier = performance.now();
 }
 function vignette(f, i, o) {
   const F = f.film;
-  const L = cases(F, o);
-  if (!L[i]) { L.n++; L[i] = o.ombre ? enOmbre(F.planche, FORMES_OMBRE[o.forme ?? 0].rampe, f.clair, (i % F.col) * F.w, Math.floor(i / F.col) * F.h, F.w, F.h) : decoupe(F, i); }
-  return accorde(L[i], !!o.ombre, o.ombre ? 0.6 : 1);
+  const L = F.cases;
+  if (!L[i]) { L.n++; L[i] = decoupe(F, i); }
+  return accorde(L[i], !!o.ombre);
 }
 /** Un clignement (o.clin de 0 à 1) : la paupière descend sur l'œil, un trait la souligne. */
 function paupiere(c, yeux, o) {
-  const [r0, g0, b0] = o.ombre ? FORMES_OMBRE[o.forme ?? 0].rampe[1] : [26, 20, 40];
   for (const [x, y, r] of yeux) {
     const h = r * 1.7;
     c.save();
     c.beginPath(); c.ellipse(x, y, r * 2.1, h, 0, 0, 7); c.clip();
-    c.fillStyle = `rgb(${r0},${g0},${b0})`;
+    c.fillStyle = '#1a1428';
     c.fillRect(x - r * 2.2, y - h, r * 4.4, h * 2 * o.clin);
     c.fillStyle = '#05030c';
     c.fillRect(x - r * 2.2, y - h + h * 2 * o.clin - r * 0.45, r * 4.4, r * 0.45);
@@ -177,9 +126,9 @@ function dessineFilm(c, f, id, i, o) {
     c.globalAlpha = g;
     c.globalCompositeOperation = 'source-over';
   }
-  const dessine = f.net && !o.ombre;
+  const dessine = f.net;
   const v = (0.75 + 0.2 * Math.sin(o.t * 2.4) + (o.pose ?? 0) * 0.5) * (dessine ? 0.45 : 1);
-  const oeil = o.ombre && o.forme % 3 ? FORMES_OMBRE[o.forme].oeil : f.oeil;
+  const { oeil } = f;
   if (o.clin > 0) paupiere(c, F.im[i][0], o);
   const vif = o.clin > 0.5 ? 0 : v;
   if (vif) for (const [x, y, r] of F.im[i][0]) { halo(c, x, y, r * 2.4, oeil, vif, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, '#ffffff', vif); }
@@ -218,8 +167,8 @@ export function dessineBoss(c, id, o) {
   if (image >= 0) { dessineFilm(c, f, id, image, o); return; }
   const enScene = o.pose !== undefined; // en combat, combat.js déplace le monstre : ici on ne change que la pose
   const mord = enAttaque(id, o);
-  let img = o.ombre ? ombre(f, o.forme ?? 0, mord) : mord ? f.imgA : f.img;
-  if (enScene) img = accorde(img, !!o.ombre, o.ombre ? 0.6 : 1); // les ombres du joueur sont retournées à l'écran
+  let img = mord ? f.imgA : f.img;
+  if (enScene) img = accorde(img, !!o.ombre); // les compagnons sont retournés à l'écran
   if (o.calme) img = recule(img, TAILLES[id] > 1.05 ? 0.85 : 0.35); // au repos, elle s'efface derrière le héros ; elle s'allume pour frapper
   const { t } = o;
   const w = img.width;
@@ -248,9 +197,9 @@ export function dessineBoss(c, id, o) {
     c.globalAlpha = g;
     c.globalCompositeOperation = 'source-over';
   }
-  const dessine = f.net && !o.ombre;
+  const dessine = f.net;
   const v = (0.75 + 0.2 * Math.sin(t * 2.4) + (a + (o.pose ?? 0)) * 0.5) * (dessine ? 0.45 : 1);
-  const oeil = o.ombre && o.forme % 3 ? FORMES_OMBRE[o.forme].oeil : f.oeil ?? '#ff2a2a';
+  const oeil = f.oeil ?? '#ff2a2a';
   const yeux = (mord && f.yeuxA) || f.yeux;
   if (o.clin > 0) paupiere(c, yeux, o);
   if (!(o.clin > 0.5)) for (const [x, y, r] of yeux) { halo(c, x, y, r * 2.4, oeil, v, r * 1.6); if (!dessine) halo(c, x, y, r * 0.7, f.oeil ? '#ffffff' : '#ffd0c0', v); }

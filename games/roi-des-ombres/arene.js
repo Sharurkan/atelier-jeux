@@ -71,7 +71,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
       juice.shake(0.12);
     },
     duelFini(r) {
-      if (r.gagne) { annonce('Vaincu !', TITRES[r.id].toUpperCase(), PAL.secondary, 2.2); juice.flash('#ffe2a0', 0.7, 0.8); juice.shake(1); juice.hitstop(0.25); son('victoire'); eclats(290, SOL_B - 180, 80, '#a56bff', 900); } else { annonce('Tu tombes', 'TU NE PERDS RIEN', PAL.danger, 1.7); son('defaite'); }
+      if (r.gagne) { annonce('Vaincu !', TITRES[r.id].toUpperCase(), PAL.secondary, 2.2); juice.flash('#ffe2a0', 0.7, 0.8); juice.shake(1); juice.hitstop(0.25); son('victoire'); eclats(290, SOL_B - 180, 80, '#2fd6c4', 900); } else { annonce('Tu tombes', 'TU NE PERDS RIEN', PAL.danger, 1.7); son('defaite'); }
     },
   };
   function frappeZone(c) {
@@ -187,7 +187,7 @@ export function creerArene({ ctx, S, R, M, A, PAL, LOOK, txt, txtBord, cadre, ja
     const penche = (VOIES[q.voie + 1] - B.x) * 0.0016;
     ctx.save();
     ctx.translate(B.x, B.y);
-    halo(ctx, 0, -120, 150, coulRang() ?? '#a56bff', 0.4);
+    halo(ctx, 0, -120, 150, coulRang() ?? '#2fd6c4', 0.4);
     ombreSol(ctx, 0, 1, 62);
     if (tombe) { ctx.globalAlpha = 1 - tombe * 0.6; ctx.translate(0, tombe * 16); }
     ctx.rotate(penche - tombe * 0.5);

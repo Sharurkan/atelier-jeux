@@ -1,7 +1,7 @@
 // Le palais à l'écran : la salle qui défile, les meubles, la vie des ombres. Les règles sont dans palais.js, les images dans outils/palais.
 import { fx2d, fxRng, juice, clamp, damp, input } from '@kit/index.js';
 import { son, sonCaresse } from './sons.js';
-import { ESP, ESPECES, MONDES } from './donnees.js';
+import { ESP, ESPECES, MONDES, nomEvolue } from './donnees.js';
 import { MEUBLES, STYLES, ETAPES, PALAIS } from './palais.js';
 import { SIEGE } from './siege.js';
 import { melange } from './decor.js';
@@ -20,7 +20,7 @@ const BAS = 742; // le panneau commence ici
 const MUR = 504; // pied du mur
 const K = 0.52; // taille des ombres
 const URLS = import.meta.glob(['./assets/palais/*.webp', './assets/decors/chateau-ciel.webp'], { eager: true, query: '?url', import: 'default' });
-const LUEUR = ['#a56bff', '#ff4a26', '#7ff0ff'];
+const LUEUR = ['#2fd6c4', '#ff4a26', '#7ff0ff'];
 // Places : [centre x, pied y, largeur, hauteur] ; un meuble peut être en deux exemplaires. z : ordre de dessin (0 au mur, 1 au sol).
 const PLACES = {
   vitrail: { p: [[720, 332, 212, 268]], z: 0, m: [720, 190] },
@@ -90,7 +90,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     },
     palaisEtape({ e, fini }) {
       B.etape = e; B.fondu = 0; precharge();
-      annonce(ETAPES[e], fini ? `LE PALAIS EST ACHEVÉ  ·  +${PALAIS.final} ÉCLATS` : 'LE PALAIS SE RELÈVE', PAL.secondary, 2.6);
+      annonce(ETAPES[e], fini ? `LE REFUGE EST ACHEVÉ  ·  +${PALAIS.final} ÉCLATS` : 'LE REFUGE RENAÎT', PAL.secondary, 2.6);
       juice.flash('#ffe2a0', 0.3, 0.7); juice.shake(0.8); son('palais');
     },
     palaisCaresse({ id, don }) {
@@ -154,7 +154,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     if (dort) for (let i = 0; i < 2; i++) { const p = (B.t * 0.35 + i * 0.5 + x * 0.01) % 1; ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8; txt('z', sx + r * 30 + p * 18, top + 14 - p * 34, 14 + p * 10, '#d9c2ff', 'center', 900); ctx.globalAlpha = 1; }
     if (!B.decore && G.cadeau(id)) { // un cadeau attend
       const yy = top - 10 + Math.sin(B.t * 3 + x) * 4;
-      halo(ctx, sx, yy, 34, '#a56bff', 0.75);
+      halo(ctx, sx, yy, 34, '#2fd6c4', 0.75);
       const im = objet('cadeau');
       if (im) ctx.drawImage(im, sx - 16, yy - 21, 32, 34);
     }
@@ -286,7 +286,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
     const assis = P.meubles.trone !== undefined;
     ctx.save();
     ctx.translate(x, assis ? 545 : 648);
-    halo(ctx, 0, -90, 130, coulRang() ?? '#a56bff', 0.35);
+    halo(ctx, 0, -90, 130, coulRang() ?? '#2fd6c4', 0.35);
     if (!assis) ombreSol(ctx, 0, 1, 48);
     ctx.scale(0.92, 0.92);
     dessineRoi(ctx, { t: B.t, k: -1, fin: true, aura: null, tenue: S.tenue, assis, jambes: assis ? img(`jambes-${S.tenue}`) : null });
@@ -294,7 +294,7 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
   }
   function nom(id) {
     const [x, y] = pos(id);
-    const s = `${ESP[id].nom} · niv. ${S.ombres[id].niv}`;
+    const s = `${nomEvolue(id, M.forme(id))} · niv. ${S.ombres[id].niv}`;
     const sx = clamp(x - B.cam, 118, W - 118);
     const yy = Math.max(96, y - (VIE[id][3] === 'pend' ? -26 : haut(id) + 52));
     ctx.globalAlpha = Math.min(1, B.nomT * 3);
@@ -310,8 +310,8 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
       const a = m.id === B.choisi;
       const vide = P.meubles[m.id] === undefined;
       const r = a ? 25 + Math.sin(B.t * 6) * 2 : 19;
-      halo(ctx, sx, y, 46, a ? '#ffffff' : '#a56bff', a ? 0.8 : 0.5);
-      ctx.beginPath(); ctx.arc(sx, y, r, 0, TAU); ctx.fillStyle = a ? '#7a3dff' : '#1b1436e0'; ctx.fill(); ctx.lineWidth = a ? 3.5 : 2.4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      halo(ctx, sx, y, 46, a ? '#ffffff' : '#2fd6c4', a ? 0.8 : 0.5);
+      ctx.beginPath(); ctx.arc(sx, y, r, 0, TAU); ctx.fillStyle = a ? '#139c90' : '#1b1436e0'; ctx.fill(); ctx.lineWidth = a ? 3.5 : 2.4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
       if (vide) { ligne(ctx, '#ffffff', 4, sx - 8, y, sx + 8, y); ligne(ctx, '#ffffff', 4, sx, y - 8, sx, y + 8); } else { ligne(ctx, '#ffffff', 3.5, sx - 8, y, sx - 2, y + 7, sx + 9, y - 7); }
     }
   }
@@ -326,18 +326,18 @@ export function creerSalle({ ctx, S, M, A, PAL, AURA, look, txt, txtBord, cadre,
 
   // ---------- Panneau ----------
   const DOUX = melange(PAL.fg, PAL.bg, 0.35);
-  const QUOI = { sieges: (n) => `${n} siège${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}`, duels: (n) => `${n} étoiles de duel`, tour: (n) => `étage ${n} de la Tour`, ombres: (n) => `${n} ombres` };
+  const QUOI = { sieges: (n) => `${n} siège${n > 1 ? 's' : ''} gagné${n > 1 ? 's' : ''}`, duels: (n) => `${n} étoiles de duel`, tour: (n) => `étage ${n} de la Tour`, ombres: (n) => `${n} compagnons` };
   function panneau() {
     ctx.fillStyle = PAL.bg; ctx.fillRect(0, BAS, W, H - BAS);
     ctx.fillStyle = PAL.primary; ctx.fillRect(0, BAS - 1, W, 2.5);
     if (B.decore) { txt(MEUBLES.find((m) => m.id === B.choisi).nom, W / 2, BAS + 22, 20, '#ffffff', 'center', 900); return; }
     const c = cadeaux();
     const n = Object.keys(S.ombres).length;
-    txt(c ? `${c} ombre${c > 1 ? 's ont' : ' a'} un cadeau pour toi` : G.reposent().length ? 'Touche une ombre, elle te répondra' : n ? 'Toute ta troupe est au combat' : 'Aucune ombre ici pour l’instant', W / 2, BAS + 30, 21, c ? PAL.secondary : '#ffffff', 'center', 800, 490);
-    txt('Glisse pour visiter. Celles au repos gagnent un peu d’XP.', W / 2, BAS + 60, 16, DOUX, 'center', 600, 490);
+    txt(c ? `${c} compagnon${c > 1 ? 's ont' : ' a'} un cadeau pour toi` : G.reposent().length ? 'Touche un compagnon, il te répondra' : n ? 'Toute ta troupe est au combat' : 'Aucun compagnon ici pour l’instant', W / 2, BAS + 30, 21, c ? PAL.secondary : '#ffffff', 'center', 800, 490);
+    txt('Glisse pour visiter. Ceux au repos gagnent un peu d’XP.', W / 2, BAS + 60, 16, DOUX, 'center', 600, 490);
     const nx = MEUBLES.length - G.poses();
     const p = PALAIS.etapes[Math.min(G.etape() + 1, 3)] - G.poses();
-    txt(nx ? `Encore ${p} meuble${p > 1 ? 's' : ''} pour devenir « ${ETAPES[G.etape() + 1]} »` : 'Ton palais est achevé', W / 2, BAS + 82, 16, '#d9c2ff', 'center', 700, 490);
+    txt(nx ? `Encore ${p} meuble${p > 1 ? 's' : ''} pour devenir « ${ETAPES[G.etape() + 1]} »` : 'Ton refuge est achevé', W / 2, BAS + 82, 16, '#d9c2ff', 'center', 700, 490);
     const su = TRONES[TR.r + 1];
     if (P.meubles.trone !== undefined) txt(su ? `${TRONES[TR.r][1]} : il grandit au ${su[0] > 1 ? `${su[0]}e` : '1er'} Éveil` : `${TRONES[TR.r][1]} : il est à son sommet`, W / 2, BAS + 103, 15, PAL.secondary, 'center', 700, 490);
   }

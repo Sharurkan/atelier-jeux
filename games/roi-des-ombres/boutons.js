@@ -37,7 +37,7 @@ export function grimpe() {
 // Ombre montrée dans la fiche : la dernière touchée, sinon la première de l'équipe.
 export const ombreVue = () => (game.ombre && S.ombres[game.ombre] ? game.ombre : S.equipe[0] ?? Object.keys(S.ombres)[0]);
 
-const ongletsAuto = () => [['ames', 'Âmes'], ['achats', 'Achats'], ['rencontres', 'Rencontres']].forEach(([id, texte], i) => b(`va${id}`, 24 + i * 167, 18, 158, 50, () => { ouvreEcran(id); son('clic'); }, { genre: 'lot', texte, on: game.ecran === id }));
+const ongletsAuto = () => [['ames', 'Liens'], ['achats', 'Achats'], ['rencontres', 'Rencontres']].forEach(([id, texte], i) => b(`va${id}`, 24 + i * 167, 18, 158, 50, () => { ouvreEcran(id); son('clic'); }, { genre: 'lot', texte, on: game.ecran === id }));
 export function listeBoutons() {
   boutons = [];
   if (game.onglet !== 2) tri.cle = '';
@@ -159,7 +159,7 @@ export function listeBoutons() {
     } else if (game.ecran === 'trouver') {
       const e = M.chasse.etat(game.cherche);
       if (e === 'ok') b('yaller', 24, 760, 492, 80, () => { const id = game.cherche; ouvreEcran(null); A.chasse(id); }, { genre: 'plein', texte: 'Y aller maintenant', coul: '#2f8f5b', taille: 28 });
-      else if (e === 'reserve') b('yaller', 24, 760, 492, 80, () => { ouvreEcran(null); game.onglet = 2; son('clic'); }, { genre: 'plein', texte: 'Voir mes ombres', taille: 26 });
+      else if (e === 'reserve') b('yaller', 24, 760, 492, 80, () => { ouvreEcran(null); game.onglet = 2; son('clic'); }, { genre: 'plein', texte: 'Voir mes compagnons', taille: 26 });
     } else if (game.ecran === 'fresque') {
       b('pantheon', 276, 868, 240, 60, () => { game.pantheon = !game.pantheon; son('clic'); }, { genre: 'plein', texte: game.pantheon ? 'Mon armée' : 'Le Panthéon', taille: 23 });
       b('toile', 0, 104, W, 740, () => { const id = tableaux.sous(input.pointer.x, input.pointer.y, game.pantheon); if (!id) return; if (!S.ombres[id]) return trouve(id, 'fresque'); game.ombre = id; ouvreEcran('fiche'); game.album = 'fresque'; son('clic'); }, { genre: 'rien' });
@@ -260,7 +260,7 @@ export function listeBoutons() {
     b('leve', 24, 676, 240, 176, S.ombres[a.id] ? A.nourrit : A.leve, { genre: 'leve', a });
     b('absorbe', 276, 676, 240, 176, A.absorbe, { genre: 'absorbe', a });
     b('tame', 24, 858, 240, 38, () => A.toujours('ame'), { genre: 'contour', texte: 'Toujours prendre' });
-    b('tabs', 276, 858, 240, 38, () => A.toujours('absorbe'), { genre: 'contour', texte: 'Toujours absorber' });
+    b('tabs', 276, 858, 240, 38, () => A.toujours('absorbe'), { genre: 'contour', texte: 'Toujours libérer' });
     b('range', 150, 906, 240, 46, A.range, { genre: 'fin', texte: `Garder pour plus tard (${Math.ceil(a.t)})` });
     return;
   }
@@ -308,7 +308,7 @@ export function listeBoutons() {
       b('tri', 380, 612, 70, 33, () => { S.reglages.tri = (S.reglages.tri + 1) % 3; son('clic'); sauver(); }, { genre: 'tri' });
       b('expe', 294, 612, 83, 33, () => { ouvreEcran('expe'); son('clic'); }, { genre: 'contour', texte: 'Expéditions', taille: 14, point: missionPrete() });
     }
-    if (S.ames.length) b('ames', 453, 612, 73, 33, () => A.sort(0), { genre: 'plein', texte: `Âmes : ${S.ames.length}`, taille: 15 });
+    if (S.ames.length) b('ames', 453, 612, 73, 33, () => A.sort(0), { genre: 'plein', texte: `Liens : ${S.ames.length}`, taille: 15 });
   } else {
     comparePuissance();
     // deux choix séparés : la tenue qu'on voit, et celle dont on garde le bonus

@@ -35,7 +35,7 @@ function majPlaces() {
   place.libres = Math.min(n - S.equipe.length, Object.keys(S.ombres).filter(auRepos).length);
   if (place.nb >= 0 && n > place.nb && !R.siege && !R.donjon) {
     journal.ecris('ombres', `Nouvelle place dans l’équipe : ${n}`);
-    systeme('Une place de plus !', `TU PEUX SORTIR ${n} OMBRES`, '#8dffb0', 2.6);
+    systeme('Une place de plus !', `TU PEUX SORTIR ${n} COMPAGNONS`, '#8dffb0', 2.6);
     juice.flash('#8dffb0', 0.3, 0.5);
     son('succes');
   }

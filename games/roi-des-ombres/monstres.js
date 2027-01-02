@@ -1,8 +1,8 @@
-// Les monstres et leurs ombres. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
+// Les monstres, sauvages ou compagnons. Repère : pieds en (0,0), tournés vers la gauche, ~130 de haut (x1).
 // p : [clair, base, ombre, détail]. a : élan de l'attaque 0..1.
 import { dessineRoi } from './roi.js';
 import { enImage, enAttaque, reperes, dessineBoss, largeur } from './boss.js';
-import { FORMES_OMBRE, derriere, devant, fumee, sceauSol, graveSceau, etincelles } from './formes.js';
+import { FORMES_OMBRE, ruban, sceauSol, graveSceau, etincelles } from './formes.js';
 import { dur, doux, plein, rond, ligne, segment, membre, halo, flammes } from './trait.js';
 import { dessineMythe } from './mythes.js';
 import { mimique } from './objets.js';
@@ -497,38 +497,29 @@ const CORPS = {
   },
 };
 
-/** o : { t, a (attaque 0..1), ombre, forme (0..2, ombres ; 3..5 corrompues), grave (0..1 : le sceau se trace), echelle } */
+/** o : { t, a (attaque 0..1), ombre, forme (0..2 : évolution du compagnon ; 3..5 : lignée d'or), grave (0..1 : le sceau se trace), echelle } */
 export function dessineMonstre(c, e, o) {
   if (e.mythe) { dessineMythe(c, e, o); return; }
-  const k = (e.boss ? 1.5 : 1) * (o.echelle ?? 1);
   const forme = o.ombre ? (o.forme ?? 0) % 3 : 0;
+  const k = (e.boss ? 1.5 : 1) * (o.echelle ?? 1) * (1 + forme * 0.07); // en attendant ses propres images, un monstre évolué est plus grand
   const marque = o.ombre && o.forme > 2 && !o.sansSceau ? largeur(e.id) * 0.42 : 0;
   const force = o.u == null ? 1 : 0.65 + 0.35 * Math.abs(o.u); // le sceau pâlit quand elle bondit
   const F = FORMES_OMBRE[forme];
-  const film = o.ombre && forme ? reperes(e.id, o) : null; // la parure suit le corps
+  const film = o.ombre ? reperes(e.id, o) : null; // le ruban suit le corps
   c.save();
   c.scale(k, k);
   if (marque && o.grave < 1) graveSceau(c, marque, o.t, o.grave);
   else if (marque) sceauSol(c, marque, o.t, force);
   if (o.ombre) {
-    if (o.leger) halo(c, 0, e.boss ? -86 : -60, e.boss ? 150 : 100, F.aura, 0.42); // armée entière : pas de flammes
-    else if (e.boss) {
-      halo(c, 0, -86, 150, F.aura, (o.calme ? 0.12 : 0.42) + 0.06 * Math.sin(o.t * 2), 170);
-      flammes(c, o.t, 74, 190, F.aura, o.calme ? 0.07 : 0.4, 9);
-      fumee(c, o.t, 96, 0.95);
-    } else {
-      halo(c, 0, -60, 100, F.aura, 0.42);
-      flammes(c, o.t, 46, 120, F.aura, 0.4, 5);
-    }
-    if (film) { c.save(); c.translate(film[2][0], -film[2][1]); }
-    derriere(c, e, o.t, forme);
-    if (film) c.restore();
+    if (e.boss) halo(c, 0, -80, 150, e.oeil, o.calme ? 0.1 : 0.22);
+    if (forme) halo(c, 0, e.boss ? -86 : -60, e.boss ? 160 : 108, F.aura, (o.calme ? 0.16 : 0.34) + 0.05 * Math.sin(o.t * 2)); // évolué : une lumière derrière lui
   } else if (e.boss) halo(c, 0, -80, 150, e.oeil, 0.22);
   c.save();
   if (e.corps === 'rival') { c.scale(-1, 1); dessineRoi(c, { tenue: e.tenue ?? 5, t: o.t, k: o.a > 0 ? o.a : -1, combo: 0, aura: '#ff3f5f', argent: true }); } else if (enImage(e.id)) dessineBoss(c, e.id, o);
-  else CORPS[e.corps](c, o.t, o.ombre ? F.p : e.p, o.ombre ? F.oeil : e.oeil, o.a ?? 0, o.ferme);
+  else CORPS[e.corps](c, o.t, e.p, e.oeil, o.a ?? 0, o.ferme);
   c.restore();
-  if (o.ombre) devant(c, e, o.t, forme, enAttaque(e.id, o), o.calme, film);
+  if (o.ombre && e.corps !== 'rival' && !o.sansRuban) ruban(c, e, o.t, forme, enAttaque(e.id, o), film);
+  if (forme === 2 && !o.leger && !marque) etincelles(c, e.boss ? 80 : 54, o.t, o.calme ? 0.5 : 0.9, F.aura);
   if (marque && !o.leger && !(o.grave < 1)) etincelles(c, marque, o.t, force);
   c.restore();
 }

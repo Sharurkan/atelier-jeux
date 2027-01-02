@@ -1,7 +1,7 @@
 // Journal : ce qui s'est passé pendant que le jeu tournait seul. Carte de chasseur : qui tu es devenu.
-import { ESP, ESPECES, ARMES, TENUES, RANGS, COUL_RANG } from './donnees.js';
+import { ESP, ESPECES, ARMES, TENUES, RANGS, COUL_RANG, nomEvolue } from './donnees.js';
 import { TITRES } from './duel.js';
-import { ARME, FORMES, titre as titreOmbre } from './logique.js';
+import { ARME, titre as titreOmbre } from './logique.js';
 import { dessineRoi } from './roi.js';
 import { icone } from './parure.js';
 import { melange } from './decor.js';
@@ -30,24 +30,24 @@ export function creerJournal({ ctx, S, M, o }) {
     niveau: (n) => (n % 10 ? null : ['heros', `Tu atteins le niveau ${n}`]),
     portail: (p) => ((p - 1) % 5 ? null : ['carte', `Tu arrives ici : ${M.monde(p).nom}`]),
     repli: (d) => (d?.special ? null : ['siege', `Tombé au portail ${S.portail}`]),
-    mythe: ({ id }) => ['ombres', `Ombre mythique : ${ESP[id].nom}`],
-    leve: ({ id }) => ['ombres', `Nouvelle ombre : ${ESP[id].nom}`],
-    corrompt: (id) => ['ombres', `Ombre corrompue : ${ESP[id].nom}`],
-    nourrit: ({ id }) => ['ombres', `Âme donnée à ton ombre : ${ESP[id].nom}`],
-    absorbe: ({ a }) => ['vide', `Âme absorbée : ${ESP[a.id].nom}`],
-    evolue: ({ id, forme }) => ['ombres', `${ESP[id].nom} évolue : ${FORMES[forme]}`],
-    palier: ({ id }) => ['ombres', `${ESP[id].nom} devient ${titreOmbre(S.ombres[id].niv)}`],
-    rentre: ({ or, benir, ames }) => ['carte', `Expédition rentrée : ${or ? `+${court(or)} or` : benir ? 'Bénédiction' : `Âmes : ${ames.length}`}`],
+    mythe: ({ id }) => ['ombres', `Dieu dompté : ${ESP[id].nom}`],
+    leve: ({ id }) => ['ombres', `Nouveau compagnon : ${ESP[id].nom}`],
+    corrompt: (id) => ['ombres', `Lignée d’or : ${ESP[id].nom}`],
+    nourrit: ({ id }) => ['ombres', `Compagnon nourri : ${ESP[id].nom}`],
+    absorbe: ({ a }) => ['vide', `Monstre libéré : ${ESP[a.id].nom}`],
+    evolue: ({ id, forme }) => ['ombres', `${nomEvolue(id, forme - 1)} devient ${nomEvolue(id, forme)}`],
+    palier: ({ id }) => ['ombres', `${nomEvolue(id, 2)} devient ${titreOmbre(S.ombres[id].niv)}`],
+    rentre: ({ or, benir, ames }) => ['carte', `Expédition rentrée : ${or ? `+${court(or)} or` : benir ? 'Bénédiction' : `Liens : ${ames.length}`}`],
     tourGagne: ({ n }) => ['tour', `La Tour : étage ${n} gagné`],
     quetePrise: () => ['quetes', 'Quête terminée'],
-    coffreOuvert: () => ['quetes', 'Coffre du Système ouvert'],
-    guildeRecrue: () => ['guilde', 'Un chasseur rejoint la guilde'],
+    coffreOuvert: () => ['quetes', 'Coffre du Carnet ouvert'],
+    guildeRecrue: () => ['guilde', 'Un dompteur rejoint la guilde'],
     duelFini: (r) => ['duel', `${r.gagne ? 'Duel gagné' : 'Duel perdu'} : ${ESP[r.id].nom}`],
     siegeGagne: () => ['siege', 'Siège gagné'],
     siegePerdu: () => ['siege', 'Siège perdu'],
     donjonFini: (r) => ['donjon', r.gagne ? 'Donjon terminé' : 'Donjon perdu'],
     eveil: (n) => ['heros', `Tu t’éveilles : +${n} éclat${n > 1 ? 's' : ''}`],
-    absence: (a) => ['ombres', `Tes ombres ont veillé : +${court(a.or)} or`],
+    absence: (a) => ['ombres', `Tes compagnons ont veillé : +${court(a.or)} or`],
   };
   const moment = creerMoment({ S, M, T: REGLES });
   const journee = creerJournee({ ctx, S, M, o: { ...o, notes: NOTES } });
@@ -80,9 +80,9 @@ export function creerJournal({ ctx, S, M, o }) {
   const rang = () => Math.max(...S.tenues);
   const nbOmbres = () => ESPECES.filter((e) => S.ombres[e.id]).length;
   /** Titres gagnés, par exploit. Le premier vaut pour tout le monde. */
-  const titres = () => ['Chasseur', ...[
+  const titres = () => ['Dompteur', ...[
     [S.eveils > 0, 'Éveillé'], [S.meilleur > 30, 'Voyageur des limbes'], [S.sieges > 0, 'Chef de guerre'], [S.tour >= 50, 'Grimpeur de la Tour'],
-    [S.donjon.max > 0, 'Vainqueur du donjon'], [nbOmbres() === ESPECES.length, 'Maître des ombres'], ...Object.entries(TITRES).map(([id, t]) => [S.duels[id], t]),
+    [S.donjon.max > 0, 'Vainqueur du donjon'], [nbOmbres() === ESPECES.length, 'Ami de toutes les bêtes'], ...Object.entries(TITRES).map(([id, t]) => [S.duels[id], t]),
   ].filter(([ok]) => ok).map(([, t]) => t)];
   const titre = () => { const l = titres(); return l.includes(S.titre) ? S.titre : l[l.length - 1]; };
   function titreSuivant() { const l = titres(); S.titre = l[(l.indexOf(titre()) + 1) % l.length]; }
@@ -94,7 +94,7 @@ export function creerJournal({ ctx, S, M, o }) {
     ctx.fillRect(0, 0, W, H);
     halo(ctx, W / 2, 380, 430, c, 0.3);
     cadre(28, 40, 484, 730, melange(c, '#0b0814', 0.86), c, 20, 3.5);
-    txt('CARTE DE CHASSEUR', 54, 74, 20, melange(c, '#ffffff', 0.45), 'left', 900);
+    txt('LIVRET DE DOMPTEUR', 54, 74, 20, melange(c, '#ffffff', 0.45), 'left', 900);
     txt(`Niveau ${S.niv}`, 486, 74, 20, '#ffffff', 'right', 900);
     ligne(ctx, c, 2, 50, 96, 490, 96);
     // Photo
@@ -110,13 +110,13 @@ export function creerJournal({ ctx, S, M, o }) {
     // Rang et titre
     txt('RANG', 382, 134, 18, DOUX, 'center', 800);
     halo(ctx, 382, 214, 120, c, 0.55);
-    txtBord(RANGS[r], 382, 216, 118, c);
+    txtBord(RANGS[r], 382, 216, 58, c);
     txtBord(titre(), 382, 312, Math.min(26, Math.round(330 / titre().length * 1.35)), '#ffffff');
     txt(TENUES[S.tenue].nom, 382, 342, 17, DOUX, 'center', 700, 220);
     // Parcours
     const duels = Object.values(S.duels).filter(Boolean).length;
     [
-      ['Record', `Portail ${Math.max(S.meilleur, S.portail)}`], ['Ombres', `${nbOmbres()} / ${ESPECES.length}`],
+      ['Record', `Portail ${Math.max(S.meilleur, S.portail)}`], ['Compagnons', `${nbOmbres()} / ${ESPECES.length}`],
       ['Monstres vaincus', court(S.tues)], ['Armes', `${Object.keys(S.armes).length} / ${ARMES.length}`],
       ['Éveils', String(S.eveils)], ['La Tour', `Étage ${S.tour}`],
       ['Duels gagnés', `${duels} / 6`], [S.depuis ? `Temps de jeu depuis le ${new Date(S.depuis).getDate()}/${new Date(S.depuis).getMonth() + 1}` : 'Temps de jeu', duree(S.joue)],

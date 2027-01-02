@@ -70,9 +70,9 @@ const CASES = T.mesure.cases;
 const SRC = ESPECES.length + MYTHES.length + 1;
 const RANG_ESP = Object.fromEntries([...ESPECES.map((e) => e.id), ...MYTHES].map((id, i) => [id, i + 1]));
 
-export const FORMES = ['Ombre', 'Élite', 'Général'];
-const TITRES = ['Maréchal', 'Monarque']; // niveaux 50 et 75
-const GEANTS = ['Éternel', 'Souverain', 'Divin', 'Absolu']; // niveaux 100, 200, 300, 400 ; entre deux : Éternel 2, 3, 4 ; après : Absolu 5, 6…
+const FORMES = ['Compagnon', '1re évolution', '2e évolution'];
+const TITRES = ['Fidèle', 'Vaillant']; // niveaux 50 et 75
+const GEANTS = ['Éternel', 'Ancestral', 'Divin', 'Absolu']; // niveaux 100, 200, 300, 400 ; entre deux : Éternel 2, 3, 4 ; après : Absolu 5, 6…
 /** Grands paliers atteints à ce niveau, niveau du palier k, titre porté. */
 export const paliers = (niv) => Math.max(0, Math.floor((niv - T.palier.premier) / T.palier.pas) + 1);
 /** Paliers géants atteints : niveaux 100, 200, 300… */
@@ -259,12 +259,12 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     dpsHeros: () => M.attaque() * M.vitesseBrute() * (1 + M.crit() * (M.critDegats() - 1)),
     // D'où vient chaque stat du héros : [nom, valeur, genre] ; genre x : multiplie, p : pourcentage ajouté.
     sources: (k) => ({
-      attaque: () => [['Force', T.forceX ** S.force, 'x'], ['Arme', M.multArme(S.arme), 'x'], ['Niveau', multNiv() - 1, 'p'], ['Essence', T.essencePas * S.essence, 'p'], ['Ombres', don('attaque'), 'p'], ['Tenue', tenue.attaque() - 1, 'p'], ['Éveil', (1 + tal('lame')) * sf('lameSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('attaque')) * grace('attaque') - 1, 'p'], ['Faveur', fav('lame') - 1, 'p'], ...etoiles()],
-      vie: () => [['Vitalité', T.vitaX ** S.vita, 'x'], ['Niveau', multNiv() - 1, 'p'], ['Ombres', don('vie'), 'p'], ['Tenue', tenue.vie() - 1, 'p'], ['Éveil', (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('vie')) * grace('vie') - 1, 'p'], ...etoiles(), ...(S.voeu === 'fragile' ? [['Vœu', voeu('fragile', 1) - 1, 'p']] : [])],
-      vitesse: () => [['Agilité', T.agiPas * S.agi, 'p'], ['Ombres', don('vitesse'), 'p'], ['Éveil', tal('rafale'), 'p']],
-      crit: () => [['Base', T.critBase, 'p'], ['Instinct', T.critPas * S.crit, 'p'], ['Ombres', don('crit'), 'p'], ['Tenue', tenue.crit(), 'p'], ['Éveil', tal('oeil'), 'p']],
-      ombre: () => [['Ombres', don('ombre'), 'p'], ['Bénédiction', S.benie > 0 ? T.expe.benir[0] : 0, 'p'], ['Tenue', tenue.ombre() - 1, 'p'], ['Éveil', M.serment() - 1, 'p'], ['Tour', (1 + rel('ombre')) * grace('ombre') - 1, 'p'], ['Faveur', fav('ombres') - 1, 'p'], ...(dieu('aurore') ? [['L’Aurore', T.mythe.lumiere, 'x']] : [])],
-      or: () => [['Ombres', don('or'), 'p'], ['Tenue', tenue.or() - 1, 'p'], ['Éveil', (1 + tal('butin')) * sf('orSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('or')) * grace('or') - 1, 'p'], ['Faveur', fav('or') - 1, 'p'], ...etoiles(), ...(S.voeu === 'pauvre' ? [['Vœu', voeu('pauvre', 1) - 1, 'p']] : [])],
+      attaque: () => [['Force', T.forceX ** S.force, 'x'], ['Arme', M.multArme(S.arme), 'x'], ['Niveau', multNiv() - 1, 'p'], ['Essence', T.essencePas * S.essence, 'p'], ['Compagnons', don('attaque'), 'p'], ['Tenue', tenue.attaque() - 1, 'p'], ['Éveil', (1 + tal('lame')) * sf('lameSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('attaque')) * grace('attaque') - 1, 'p'], ['Faveur', fav('lame') - 1, 'p'], ...etoiles()],
+      vie: () => [['Vitalité', T.vitaX ** S.vita, 'x'], ['Niveau', multNiv() - 1, 'p'], ['Compagnons', don('vie'), 'p'], ['Tenue', tenue.vie() - 1, 'p'], ['Éveil', (1 + tal('cuir')) * sf('vieSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('vie')) * grace('vie') - 1, 'p'], ...etoiles(), ...(S.voeu === 'fragile' ? [['Vœu', voeu('fragile', 1) - 1, 'p']] : [])],
+      vitesse: () => [['Agilité', T.agiPas * S.agi, 'p'], ['Compagnons', don('vitesse'), 'p'], ['Éveil', tal('rafale'), 'p']],
+      crit: () => [['Base', T.critBase, 'p'], ['Instinct', T.critPas * S.crit, 'p'], ['Compagnons', don('crit'), 'p'], ['Tenue', tenue.crit(), 'p'], ['Éveil', tal('oeil'), 'p']],
+      ombre: () => [['Compagnons', don('ombre'), 'p'], ['Bénédiction', S.benie > 0 ? T.expe.benir[0] : 0, 'p'], ['Tenue', tenue.ombre() - 1, 'p'], ['Éveil', M.serment() - 1, 'p'], ['Tour', (1 + rel('ombre')) * grace('ombre') - 1, 'p'], ['Faveur', fav('ombres') - 1, 'p'], ...(dieu('aurore') ? [['L’Aurore', T.mythe.lumiere, 'x']] : [])],
+      or: () => [['Compagnons', don('or'), 'p'], ['Tenue', tenue.or() - 1, 'p'], ['Éveil', (1 + tal('butin')) * sf('orSF') * sf('destinSF') - 1, 'p'], ['Tour', (1 + rel('or')) * grace('or') - 1, 'p'], ['Faveur', fav('or') - 1, 'p'], ...etoiles(), ...(S.voeu === 'pauvre' ? [['Vœu', voeu('pauvre', 1) - 1, 'p']] : [])],
     })[k](),
     // Dégâts par seconde réellement infligés sur les dernières secondes de combat. Sans id : le héros.
     mesure: (id) => { const j = id ? RANG_ESP[id] : 0; let t = 0; for (let i = 0; i < CASES; i++) t += mes.cases[i * SRC + j]; return mes.duree > 0.4 ? t / mes.duree : 0; },

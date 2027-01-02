@@ -31,7 +31,7 @@ export function ecranEveil() {
   halo(ctx, W / 2, 380, 420, '#5a2fc0', 0.35 + 0.05 * Math.sin(anim.t));
   txt('L’Éveil', 26, 48, 38, PAL.fg, 'left', 900, 126);
   if (journal.moment.conseil()?.v === 'oui') txt('C’est le bon moment pour t’éveiller', 26, 84, 17, '#5fe39a', 'left', 800);
-  else txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}${S.couronnes ? `  ·  ${S.couronnes} couronne${S.couronnes > 1 ? 's' : ''}` : ''}` : 'Recommence plus fort, garde tes ombres', 26, 84, 17, DOUX, 'left', 600);
+  else txt(S.eveils ? `Éveillé ${S.eveils} fois  ·  record : portail ${S.meilleur}${S.couronnes ? `  ·  ${S.couronnes} couronne${S.couronnes > 1 ? 's' : ''}` : ''}` : 'Recommence plus fort, garde tes compagnons', 26, 84, 17, DOUX, 'left', 600);
   txt(String(S.eclats), 510, 48, 36, '#8ff0ff', 'right', 900);
   eclat(510 - ctx.measureText(String(S.eclats)).width - 20, 46, 16);
   txt(S.eclats > 1 ? 'éclats' : 'éclat', 510, 80, 16, '#8ff0ff', 'right', 700);

@@ -15,12 +15,12 @@ export const SIEGE = {
 };
 // Le coup du chef, version bataille : k comme dans les combats de gardiens.
 const AIDES = {
-  meute: ['La meute', 'Tes ombres chassent les loups d’abord'],
-  cocon: ['Pluie de cocons', 'Tape pour libérer tes ombres'],
+  meute: ['La meute', 'Tes compagnons chassent les loups d’abord'],
+  cocon: ['Pluie de cocons', 'Tape pour délivrer tes compagnons'],
   glace: ['Mur de glace', 'Tape ou lance l’assaut pour le briser'],
   duel: ['Défi du chevalier', 'Toi seul : tes coups font ×4'],
   explosion: ['Pluie de feu', 'Tape ou lance l’assaut pour l’arrêter'],
-  vol: ['Ombres volées', 'Tape pour les reprendre'],
+  vol: ['Compagnons volés', 'Tape pour les reprendre'],
 };
 const DUREE = { meute: 12, cocon: 7, glace: 9, duel: 7, explosion: 5, vol: 7 };
 const TAPES = { cocon: 9, glace: 12, explosion: 10, vol: 9 };

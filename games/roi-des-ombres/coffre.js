@@ -32,7 +32,7 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
     const actions = el('div', 'coffre-actions');
     if (navigator.canShare?.({ files: [fichier] })) {
       actions.append(bouton('Partager', 'fort', async () => {
-        try { await navigator.share({ files: [fichier], title: tr('Le Roi des ombres') }); dis('Sauvegarde partagée.'); } catch (e) { if (e.name !== 'AbortError') dis('Le partage n’a pas marché. Enregistre plutôt le fichier.', true); }
+        try { await navigator.share({ files: [fichier], title: tr('Dompteur de dieux') }); dis('Sauvegarde partagée.'); } catch (e) { if (e.name !== 'AbortError') dis('Le partage n’a pas marché. Enregistre plutôt le fichier.', true); }
       }));
     }
     actions.append(bouton('Enregistrer le fichier', actions.children.length ? '' : 'fort', () => {
@@ -97,7 +97,7 @@ export function ouvreCoffre({ lire, avant, remplace, ferme, nouvelle }) {
     const t = el('table', 'coffre-table');
     for (const [nom, val] of resume(p)) { const r = el('tr'); r.append(el('th', '', nom), el('td', '', String(val))); t.append(r); }
     dis('');
-    boite.replaceChildren(el('h2', '', 'Nouvelle partie ?'), el('p', 'coffre-date', 'Tout repart de zéro : portail, or, armes, tenues, ombres, palais et guilde. Voici ta partie en ce moment :'), t,
+    boite.replaceChildren(el('h2', '', 'Nouvelle partie ?'), el('p', 'coffre-date', 'Tout repart de zéro : portail, or, armes, tenues, compagnons, refuge et guilde. Voici ta partie en ce moment :'), t,
       el('p', 'coffre-date', 'Elle est gardée de côté : tu pourras la reprendre dans Réglages, Sauvegarde.'));
     if (v) boite.append(el('p', 'coffre-info mal', `Une seule partie est gardée. Celle du portail ${v.partie.portail}, déjà de côté, sera perdue.`));
     boite.append(bouton('Garder ma partie', 'fort', quitte), bouton('Continuer', 'fin', certain));

@@ -105,6 +105,20 @@ function joue(q, b, quand, vol, hauteur) {
   s.onended = () => { const i = voix.indexOf(s); if (i >= 0) voix.splice(i, 1); g.disconnect(); };
 }
 
+/** La clochette du dompteur, faite en direct : quatre notes pures qui s'éteignent, sans fichier. */
+export function sonCloche({ vol = 1, hauteur = 1 } = {}) {
+  if (params.test) { joues.push(['cloche', 0, +temps.toFixed(3), vol, hauteur, 0]); return; }
+  if (!ctx || isMuted()) return;
+  const t = ctx.currentTime;
+  for (const [f, v, d] of [[1046, 0.16, 1.5], [2510, 0.1, 1], [3870, 0.06, 0.6], [5630, 0.03, 0.35]]) {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = f * hauteur;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(sortie); o.start(t); o.stop(t + d);
+    o.onended = () => g.disconnect();
+  }
+}
+
 // ---------- Qui fait quel bruit ----------
 const CORPS = { loup: 'Loup', araignee: 'Araignee', golem: 'Golem', chevalier: 'Chevalier', demon: 'Demon', dragon: 'Dragon', spectre: 'Spectre', gobelin: 'Gobelin' };
 const ATTAQUES = { souffle: 'attSouffle', feu: 'attFeu', fil: 'attFil', seisme: 'attSeisme', spectre: 'attSpectre', vent: 'dieuVent', ronces: 'dieuRonces', serpent: 'dieuSerpent', sabres: 'dieuSabres', faux: 'dieuFaux', lumiere: 'dieuLumiere' };

@@ -2,7 +2,7 @@
 import { halo, ligne, dur, flammes, TAU } from './trait.js';
 import { melange } from './decor.js';
 
-export const TRONES = [[0, 'Trône fendu'], [1, 'Trône éveillé'], [3, 'Trône d’épines'], [6, 'Trône ailé'], [10, 'Trône des ombres']];
+export const TRONES = [[0, 'Trône fendu'], [1, 'Trône éveillé'], [3, 'Trône d’épines'], [6, 'Trône ailé'], [10, 'Trône du dompteur']];
 export const rangTrone = (eveils) => TRONES.filter(([n]) => eveils >= n).length - 1;
 const NUIT = '#160c30';
 const doux = (x) => { const v = Math.max(0, Math.min(1, x)); return v * v * (3 - 2 * v); };

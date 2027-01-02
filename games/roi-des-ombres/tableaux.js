@@ -7,7 +7,7 @@ import { dieuPret } from './pantins-mythes.js';
 
 export const TECHNIQUES = {
   rouille: 'Dernier espoir', service: 'Lame du devoir', croc: 'Morsure du loup', jumelles: 'Danse jumelle', brume: 'Voile coupé', soie: 'Fil de la mort', givre: 'Zéro absolu', orage: 'Double foudre',
-  serment: 'Parole tranchée', veuve: 'Moisson noire', braise: 'Pluie de cendres', tyran: 'Règne de sang', eclipse: 'Âmes arrachées', nuits: 'Mille coupures', aube: 'Percée des enfers', dernier: 'Jugement du démon',
+  serment: 'Parole tranchée', veuve: 'Moisson noire', braise: 'Pluie de cendres', tyran: 'Règne de sang', eclipse: 'Moisson de minuit', nuits: 'Mille coupures', aube: 'Percée des enfers', dernier: 'Jugement de braise',
 };
 export const DUREE_NOM = 1;
 const HAUT = 560;
@@ -101,7 +101,7 @@ export function creerTableaux({ ctx, S, W, H, PAL, txt, look, AURA, cartes, FONT
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
     txt('La fresque', 26, 44, 36, PAL.fg, 'left', 900);
     txt(`${n} / ${ORDRE.length}`, 514, 44, 26, n === ORDRE.length ? '#ffc65c' : '#b9b0d8', 'right', 900);
-    txt(n === ORDRE.length ? 'Ton armée est au complet !' : 'Chaque ombre levée s’allume à sa place', 26, 80, 17, n === ORDRE.length ? '#ffc65c' : '#b9b0d8', 'left', 700);
+    txt(n === ORDRE.length ? 'Ton armée est au complet !' : 'Chaque compagnon s’allume à sa place', 26, 80, 17, n === ORDRE.length ? '#ffc65c' : '#b9b0d8', 'left', 700);
     ctx.drawImage(toile, 0, Y, W, FH);
     for (const { id, q: [x, y, , h] } of ORDRE) if (eue(id)) halo(ctx, x, Y + y - h * 0.5, h * 0.5, AURA[look(id)], 0.1 + 0.1 * Math.sin(t * 1.6 + x));
     for (let i = 0; i < 18; i++) { const v = (t * 0.05 * (1 + (i % 3) * 0.4) + i * 0.137) % 1; halo(ctx, (i * 97 + 20 * Math.sin(t + i)) % W, Y + FH - v * 620, 4 + (i % 3) * 2, '#d9b8ff', Math.sin(v * Math.PI) * 0.8); }

@@ -1,12 +1,11 @@
-// Les ombres mythiques : elles gardent leurs couleurs, mais une fois à nous leur corps s'assombrit, se borde de la lueur des ombres et sort de la fumée. Rien de tout ça pour les autres ombres.
-import { halo, flammes, TAU } from './trait.js';
-import { FORMES_OMBRE, fumee } from './formes.js';
+// Les dieux : ils gardent leurs couleurs. Une fois domptés, un fin liseré d'or les borde.
+import { halo, TAU } from './trait.js';
 import { dessineBoss, bossPrets } from './boss.js';
 import { flaque } from './theatre.js';
 import { ESP } from './donnees.js';
 import { DIEUX, dessineDieu, eclair, pointe as bout } from './pantins-mythes.js';
 
-export const DUREE_MYTHE = 7.2;
+export const DUREE_MYTHE = 8.6;
 const lisse = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 const hasard = (i, k = 1) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -19,7 +18,7 @@ const AMBIANCES = {
   faucheuse: { lueur: '#8a3cff', rayons: ['#dcb8ff', '#7a35e0'], ciel: ['#0e0820', '#3d1f70'], chute: null, vol: ['#0b0716', '#9a4dff'], grain: '#c08aff' },
   aurore: { lueur: '#ffe27a', rayons: ['#fffbe2', '#ffd95e'], ciel: ['#2b3f78', '#c79a4c'], chute: 'petale', grain: '#fff3b8' },
 };
-const NUIT = [FORMES_OMBRE[0].aura, FORMES_OMBRE[1].aura, '#a58cff']; // le contour d'un dieu devenu ombre, selon son niveau : l'argent pur l'aurait blanchi
+const LISERE = '#ffd24a'; // le bord d'un dieu qui t'a juré fidélité
 let plumeImg;
 /** Une plume noire à pointe d'or, peinte une fois. */
 function plume() {
@@ -121,31 +120,30 @@ export function dessineMythe(c, e, o) {
   c.save();
   const k = 1.5 * (o.echelle ?? 1);
   c.scale(k, k);
-  const N = o.ombre ? NUIT[(o.forme ?? 0) % 3] : null;
+  const N = o.ombre ? LISERE : null;
   halo(c, 0, 0, 90, N ?? e.oeil, 0.5 * v, 16);
-  halo(c, 0, -150, 210, F.lueur, (N ? 0.16 : 0.3 + 0.05 * Math.sin(o.t * 2)) * v);
-  if (N) { halo(c, 0, -120, 200, N, 0.34 * v); if (!o.leger) { flammes(c, o.t, 96, 250, N, 0.16 * v, 9); fumee(c, o.t, 120, 0.95); } }
-  if (!o.leger) { rayonsOr(c, 4, -165, 190, o.t, (N ? 0.13 : 0.34) * v, F.rayons); plumes(c, o.t, 5, 260, 250, 24, 0.9 * v, 0, F.chute); }
+  halo(c, 0, -150, 210, F.lueur, (0.3 + 0.05 * Math.sin(o.t * 2)) * v);
+  if (!o.leger) { rayonsOr(c, 4, -165, 190, o.t, (N ? 0.2 : 0.34) * v, F.rayons); plumes(c, o.t, 5, 260, 250, 24, 0.9 * v, 0, F.chute); }
   const D = { t: o.t, u: o.u, flash: N ? o.flash : Math.min(0.22, o.flash ?? 0), fige: !!o.leger, court: o.court, ombre: N ? 1 : 0, aura: N };
   if (!dessineDieu(c, e.id, D)) dessineBoss(c, e.id, { t: o.t, leger: true });
-  if (N && !o.leger) { fumee(c, o.t * 1.3 + 4, 92, 0.75); flammes(c, o.t + 3, 74, 90, N, 0.18 * v, 5); } // ses pieds se perdent dans l'ombre
   if (!o.leger) autour(c, e.id, o.t, v, o.u ?? null);
   if (!o.leger) { braises(c, o.t, e.id === 'brasier' ? 26 : 12, 220, 230, v, F.grain); plumes(c, o.t, 3, 240, 220, 30, 0.9 * v, 20, F.chute); }
   c.restore();
 }
 
+const noirs = new Map();
+/** Un dieu en ombre chinoise, 900 × 900, pieds en (450, 860), agrandi 1,9 fois. */
+export function silhouette(id) {
+  let m = noirs.get(id); if (m) return m;
+  m = document.createElement('canvas'); m.width = 900; m.height = 900;
+  const g = m.getContext('2d'); g.translate(450, 860); g.scale(1.9, 1.9);
+  if (!dessineDieu(g, id, { t: 0, fige: true })) return m;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#06030f'; g.fillRect(0, 0, 900, 900);
+  noirs.set(id, m); return m;
+}
 /** Son arrivée : le noir, un regard, une éclipse, puis il se déploie en pleine lumière. */
 export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
   const voile = (a, c = '#05030c') => { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
-  const noirs = new Map();
-  const silhouette = (id) => {
-    let m = noirs.get(id); if (m) return m;
-    m = document.createElement('canvas'); m.width = 900; m.height = 900;
-    const g = m.getContext('2d'); g.translate(450, 860); g.scale(1.9, 1.9);
-    if (!dessineDieu(g, id, { t: 0, fige: true })) return m;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#06030f'; g.fillRect(0, 0, 900, 900);
-    noirs.set(id, m); return m;
-  };
   const ECLAT = 2.7, SOL = 728, CX = W / 2;
   function arrivee(t, r) {
     const F = AMBIANCES[r.id], [CL, MI] = F.rayons, e = ESP[r.id], apres = t >= ECLAT, q = lisse((t - 1) / 1.5), n = t - ECLAT;
@@ -167,7 +165,7 @@ export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
     if (!apres) {
       ctx.globalAlpha = lisse((t - 0.7) / 0.9); ctx.drawImage(silhouette(r.id), -450 / 1.9, -860 / 1.9, 900 / 1.9, 900 / 1.9); ctx.globalAlpha = 1;
       const v = lisse((t - 0.35) / 0.25); for (const [x, y] of DIEUX[r.id].yeux) { const D = DIEUX[r.id], X = (x - D.pied[0]) * D.k, Y = (y - D.pied[1]) * D.k; halo(ctx, X, Y, 16, D.oeil, v, 7); halo(ctx, X, Y, 6, '#ffffff', v, 2.4); }
-    } else { const N = NUIT[0], pris = lisse((n - 1.5) / 0.9); halo(ctx, 0, -150, 200, F.lueur, 0.35); if (pris > 0) { halo(ctx, 0, -120, 210, N, 0.4 * pris); flammes(ctx, t, 96, 260, N, 0.5 * pris, 9); fumee(ctx, t, 120, pris); } // il arrive en pleine lumière, puis l'ombre le prend
+    } else { const N = LISERE, pris = lisse((n - 1.5) / 0.9); halo(ctx, 0, -150, 200, F.lueur, 0.35); if (pris > 0) halo(ctx, 0, -120, 210, N, 0.3 * pris); // il arrive en pleine lumière, puis l'or du serment le borde
       if (!dessineDieu(ctx, r.id, { t, u: n < 0.9 ? -0.35 + n * 0.75 : null, ombre: pris, aura: N })) dessineBoss(ctx, r.id, { t, leger: true }); autour(ctx, r.id, t, 1, r.id === 'seraphin' ? (n < 0.6 ? 0 : null) : null); braises(ctx, t, 26, 380, 340, 1, F.grain); }
     ctx.restore();
     if (!apres) for (let i = 0; i < 18; i++) { const z = (t * 1.3 + i * 0.37) % 1, a = i * 2.4, d = 420 * (1 - z); halo(ctx, ex + Math.cos(a) * d, ey + Math.sin(a) * d, 8, MI, z * q); }
@@ -179,9 +177,11 @@ export function creerMythes({ ctx, S, W, H, txt, txtBord, rayons }) {
       const a = lisse((n - 1.3) / 0.25), z = 1.4 - 0.4 * a;
       const bas = ctx.createLinearGradient(0, 730, 0, 820); bas.addColorStop(0, '#07040f00'); bas.addColorStop(1, '#07040fe0');
       ctx.globalAlpha = a; ctx.fillStyle = bas; ctx.fillRect(0, 730, W, 230);
-      txt('OMBRE MYTHIQUE', CX, 92, 26, CL, 'center', 900);
+      txt('DIEU DOMPTÉ', CX, 92, 26, CL, 'center', 900);
       ctx.save(); ctx.translate(CX, 838); ctx.scale(z, z); txtBord(e.nom, 0, 0, e.nom.length > 16 ? 44 : 52, CL); ctx.restore();
-      txt(e.titre, CX, 884, 24, '#ffffff', 'center', 700, 500);
+      txt(e.titre, CX, 876, 20, '#ffffffc0', 'center', 700, 500);
+      ctx.globalAlpha = lisse((n - 2) / 0.4); // son serment
+      e.serment.forEach((s, i) => txt(s, CX, 908 + i * 26, 20, CL, 'center', 800, 510));
       ctx.globalAlpha = 1;
     }
     voile(1 - t / 0.3); voile((t - DUREE_MYTHE + 0.3) / 0.3);

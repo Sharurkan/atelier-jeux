@@ -143,10 +143,8 @@ vec2 u=q/1024.;bool la=u.x>=0.&&u.y>=0.&&u.x<=1.&&u.y<=1.;c=la?texture2D(I,u):ve
 vec2 e=p+tourne(p,O[8],A[8],.45),h=e-plie(O[6]);h+=tourne(h,O[6],A[6],1.);h=(h-coin.xy)/coin.zw;
 if(coin2.z>0.){vec2 g=e-plie(O[5]);g+=tourne(g,O[5],A[5],1.);g=(g-coin2.xy)/coin2.zw;if(g.x>0.&&g.y>0.&&g.x<1.&&g.y<1.){vec4 b=texture2D(E,g);c=b+c*(1.-b.a);f=max(f,texture2D(E,g,3.2).a);}}
 if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.){vec4 b=texture2D(B,h);c=b+c*(1.-b.a);f=max(f,texture2D(B,h,3.2).a);}}
-if(nuit.a>0.){vec3 k=c.rgb/max(c.a,.01);float l=dot(k,vec3(.3,.55,.15)),bas=smoothstep(500.,960.,q.y);
-vec3 s=mix(vec3(.035,.015,.085),nuit.rgb*.8,smoothstep(.12,.95,l));
-k=mix(k*mix(1.,.55+.6*l,nuit.a),s,nuit.a*(.34+.54*bas));
-k+=nuit.rgb*nuit.a*.75*smoothstep(.2,.7,1.-f);c.rgb=min(k,1.)*c.a;
+if(nuit.a>0.){vec3 k=c.rgb/max(c.a,.01);
+k+=nuit.rgb*nuit.a*.45*smoothstep(.2,.7,1.-f);c.rgb=min(k,1.)*c.a;
 float g=(1.-c.a)*smoothstep(.06,.7,f)*nuit.a*.85;c+=vec4(nuit.rgb*g,g*.85);}
 c.rgb+=flash*c.a*(1.-c.rgb);gl_FragColor=c;}`;
 
@@ -211,7 +209,7 @@ function imageFilm(F, t, u) {
   const L = F.coup; let i = 1; while (i < L.length - 1 && u > L[i][0]) i++;
   const q = Math.max(0, Math.min(1, (u - L[i - 1][0]) / (L[i][0] - L[i - 1][0]))); return Math.min(CASES * CASES - 1, Math.floor(L[i - 1][1] + (L[i][1] - L[i - 1][1]) * q));
 }
-/** Dessine le dieu vivant : origine au sol, regard vers la gauche. o : { t, u, flash, fige, ombre, aura } ; ombre (0 à 1) : l'armée des ombres l'a pris, son corps s'assombrit et se borde de la couleur aura. */
+/** Dessine le dieu vivant : origine au sol, regard vers la gauche. o : { t, u, flash, fige, ombre, aura } ; ombre (0 à 1) : il t'a juré fidélité, son corps garde ses couleurs et se borde de la couleur aura. */
 export function dessineDieu(c, id, o) {
   const Q = DIEUX[id];
   if (!dieuPret(id)) return false;

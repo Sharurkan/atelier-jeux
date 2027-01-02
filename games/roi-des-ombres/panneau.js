@@ -1,9 +1,9 @@
 // Le bas de l’écran : les quatre onglets et le dessin de tous les boutons.
-import { TUNING as REGLES, FORMES, nivPalier, paliers, court, ARME, titre } from './logique.js';
+import { TUNING as REGLES, nivPalier, paliers, court, ARME, titre } from './logique.js';
 import { ligne, rond, halo, dur } from './trait.js';
 import { melange, HAUT } from './decor.js';
 import { icone, chevron } from './parure.js';
-import { RARETES, ESP, TENUES, COUL_RANG, RANGS, ELEMENTS } from './donnees.js';
+import { RARETES, ESP, TENUES, COUL_RANG, RANGS, ELEMENTS, SIGLES, nomEvolue } from './donnees.js';
 import { TECHNIQUES } from './tableaux.js';
 import { M, anim, ctx, S, PAL, CARTE, DOUX, game, R, W, H } from './etat.js';
 import { autoDe, estNeuf, aChoisir, aRepondre } from './reglages.js';
@@ -13,20 +13,20 @@ import { ombreVue, boutons } from './boutons.js';
 import { pointe, ecart, signe, VERT, ROUGE, avisAme } from './comparaisons.js';
 import { memeEquipe, serie } from './commandes.js';
 import { cadre, txt, vueOmbre, vuePortrait, vueArme, jauge, vueTenue } from './outils.js';
-import { look, AURA, nomForme } from './scene.js';
+import { look, AURA, nomForme, nomDe } from './scene.js';
 import { boutonsDessus } from './ecrans.js';
 import { bataille, salle_, hall, descente } from './lieux.js';
 import { ETOILES_EVEIL } from './auras.js';
 import { CORROMPU, medaille } from './formes.js';
 
 // ---------- Dessin : panneau du bas ----------
-export const NOM_COURT = { seraphin: 'Séraphin', sylve: 'Sylve', abysse: 'Abysses', brasier: 'Brasier', faucheuse: 'Faucheuse', aurore: 'Aurore', gobelin: 'Gobelin', loup: 'Loup de fer', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Démon', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
-const NOMS_BONUS = { or: 'Or', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', critD: 'Dégâts critiques', ombre: 'Ombres', tout: 'Presque tout' };
+export const NOM_COURT = { seraphin: 'Séraphin', sylve: 'Sylve', abysse: 'Abysses', brasier: 'Brasier', faucheuse: 'Faucheuse', aurore: 'Aurore', gobelin: 'Gobelin', loup: 'Loup', croc: 'Vieux Croc', tisseuse: 'Tisseuse', pilleur: 'Pilleur', reine: 'Reine', blanc: 'Loup neiges', plainte: 'Plainte', colosse: 'Colosse', garde: 'Garde', veilleur: 'Veilleur', rouge: 'Chevalier', scorie: 'Scorie', cendre: 'Diablotin', seigneur: 'Seigneur', vide: 'Rôdeur', ver: 'J. dragon', neant: 'Dragon' };
+const NOMS_BONUS = { or: 'Or', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', critD: 'Dégâts critiques', ombre: 'Compagnons', tout: 'Presque tout' };
 /** Le bonus d'une tenue, tel qu'il est en ce moment. */
 export const texteBonus = (i) => { const [k, v] = M.bonusTenue(i); return NOMS_BONUS[k] ? `${NOMS_BONUS[k]} +${pct(v)}` : TENUES[i].bonus; };
 export const pct = (x) => `${x < 100 ? Math.round(x * 100) : court(x * 100)} %`;
-export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Ombres' };
-const evolution = (niv) => { const n = REGLES.evolutions.find((x) => x > niv); if (n) return `Niv. ${n} : évolue en ${FORMES[REGLES.evolutions.indexOf(n) + 1]}`; const p = nivPalier(paliers(niv) + 1); return `Niv. ${p} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String((p % 100 ? REGLES.palier : REGLES.palier.cent).force).replace('.', ',')}`; };
+export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Compagnons' };
+const evolution = (id, niv) => { const n = REGLES.evolutions.find((x) => x > niv); if (n) return `Niv. ${n} : ${nomEvolue(id, REGLES.evolutions.indexOf(n) + 1)}`; const p = nivPalier(paliers(niv) + 1); return `Niv. ${p} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String((p % 100 ? REGLES.palier : REGLES.palier.cent).force).replace('.', ',')}`; };
 function valeur(k) {
   return k === 'force' ? court(M.attaque()) : k === 'vita' ? court(M.vieMax()) : k === 'agi' ? M.cadence().toFixed(2).replace('.', ',') : pct(M.crit());
 }
@@ -75,7 +75,7 @@ function dessineBouton(q) {
     txt(q.e.nom, x + 82, y + 18, 17, PAL.fg, 'left', 800, w - 90);
     cadre(x + 82, y + 33, 96, 28, coul, null, 7);
     txt(nom, x + 130, y + 48, 16, '#ffffff', 'center', 800);
-    return txt(o ? `niv. ${o.niv}` : 'à lever', x + w - 8, y + 48, 14, DOUX, 'right', 600);
+    return txt(o ? `niv. ${o.niv}` : 'à apprivoiser', x + w - 8, y + 48, 14, DOUX, 'right', 600);
   }
   if (q.genre === 'reglage') {
     const on = q.q.val() || q.q.ouvre;
@@ -89,7 +89,7 @@ function dessineBouton(q) {
     const k = 0.5 + 0.5 * Math.sin(anim.t * 4);
     halo(ctx, x + w / 2, y + h / 2, 150, '#2fd07a', 0.2 + 0.25 * k, 44);
     cadre(x, y, w, h, '#176b43', melange('#8dffb0', '#ffffff', k), 9, 2.2);
-    return txt(game.onglet === 2 ? 'Touche une ombre, puis Sortir' : place.libres > 1 ? `${place.libres} places libres : sors tes ombres` : 'Place libre : sors une ombre', x + w / 2, y + h / 2 + 1, 18, '#ffffff', 'center', 900, w - 16);
+    return txt(game.onglet === 2 ? 'Touche un compagnon, puis Sortir' : place.libres > 1 ? `${place.libres} places libres : sors tes compagnons` : 'Place libre : sors un compagnon', x + w / 2, y + h / 2 + 1, 18, '#ffffff', 'center', 900, w - 16);
   }
   if (q.genre === 'retour') { // une expédition est rentrée : un doigt, et elle repart
     const k = 0.5 + 0.5 * Math.sin(anim.t * 4);
@@ -150,7 +150,7 @@ function dessineBouton(q) {
     const o = q.offre;
     const ok = S.or >= o.prix;
     cadre(x, y, w, h, '#2a2035', ok ? '#ffc65c' : '#ffffff30', 14, 2.2);
-    txt({ ame: 'Une âme', etoile: 'Une étoile', essence: 'Essence' }[o.k], x + w / 2, y + 26, 21, '#ffffff', 'center', 900);
+    txt({ ame: 'Un lien', etoile: 'Une étoile', essence: 'Essence' }[o.k], x + w / 2, y + 26, 21, '#ffffff', 'center', 900);
     if (o.k === 'ame') { ctx.drawImage(vueOmbre(ESP[o.id], true, 0), x + w / 2 - 41, y + 36, 82, 74); txt(ESP[o.id].nom, x + w / 2, y + 115, 15, '#d9c2ff', 'center', 700);
       const mien = S.ombres[o.id];
       const apres = mien && M.niveauApres(o.id, M.xpRepas(o));
@@ -225,7 +225,7 @@ function dessineBouton(q) {
     cadre(x, y, w, h, CARTE, game.arme === a.id ? PAL.fg : w0 ? COUL_RANG[a.rang] : PAL.muted, 8, game.arme === a.id ? 2.6 : 1.6);
     ctx.drawImage(vueArme(a, !!w0), x + (w - h) / 2, y, h, h);
     if (w0 && S.reglages.triArme === 2) txt(`★${w0.et}`, x + w - 5, y + h - 10, 14, '#ffd84d', 'right', 900);
-    if (S.reglages.symboles) txt(RANGS[a.rang], x + 6, y + h - 11, 15, '#ffffff', 'left', 900);
+    if (S.reglages.symboles) txt(SIGLES[a.rang], x + 6, y + h - 11, 15, '#ffffff', 'left', 900);
     if (estNeuf(`a:${a.id}`)) marqueNeuf(x + 4, y + h - 17);
     if (w0 && M.multArme(a.id) > M.multArme(S.arme) * 1.005) pointe(x + 11, y + 12, true, 7); // plus forte que la tienne
     if (w0 && M.reserve() === a.id) { rond(ctx, x + w - 9, y + 9, 5); ctx.lineWidth = 2.4; ctx.strokeStyle = PAL.accent; ctx.stroke(); }
@@ -298,7 +298,7 @@ function dessineBouton(q) {
     if (l) {
       const o = S.ombres[q.a.id];
       if (o && mute) {
-        txt('Corrompre la tienne', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
+        txt('Dorer le tien', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
         txt('Plus forte, pour toujours', x + w / 2, y + 60, 18, CORROMPU.clair, 'center', 800);
         txt('Dégâts ×1,5', x + w / 2, y + 96, 27, '#ffffff', 'center', 900);
         txt(`Son bonus ${DONS[ESP[q.a.id].don[0]].toLowerCase()} ×1,25`, x + w / 2, y + 126, 17, '#ffffff', 'center', 700);
@@ -313,17 +313,17 @@ function dessineBouton(q) {
         txt(apres > o.niv ? `Niv. ${o.niv} → ${apres}` : `Niv. ${o.niv}`, x + w / 2, y + 94, 26, '#ffffff', 'center', 900);
         jauge(x + 30, y + 116, w - 60, 8, apres > o.niv ? 1 : (o.xp + gain) / M.xpOmbreMax(o.niv), '#ffe2ad', '#ffffff30');
         jauge(x + 30, y + 116, w - 60, 8, o.xp / M.xpOmbreMax(o.niv), PAL.secondary, '#00000000');
-        txt(paliers(apres) > paliers(o.niv) ? `Devient ${titre(apres)} !` : M.forme(q.a.id, apres) > M.forme(q.a.id) ? `Évolue en ${FORMES[M.forme(q.a.id, apres)]} !` : evolution(apres), x + w / 2, y + 146, 16, '#ffffffd0', 'center', 600);
+        txt(paliers(apres) > paliers(o.niv) ? `Devient ${titre(apres)} !` : M.forme(q.a.id, apres) > M.forme(q.a.id) ? `Devient ${nomEvolue(q.a.id, M.forme(q.a.id, apres))} !` : evolution(q.a.id, apres), x + w / 2, y + 146, 16, '#ffffffd0', 'center', 600);
         return;
       }
-      txt('En faire une ombre', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
+      txt('L’apprivoiser', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
       txt(`${pct(M.chance(q.a))} de chance`, x + w / 2, y + 62, 20, '#d9c2ff', 'center', 800);
-      txt(mute ? 'Corrompue : dégâts ×1,5' : 'Elle combat avec toi', x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
+      txt(mute ? 'Lignée d’or : dégâts ×1,5' : 'Elle combat avec toi', x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
       const [k, v] = ESP[q.a.id].don;
       txt(`${DONS[k]} +${pct(v)} dans l’équipe`, x + w / 2, y + 112, 16, '#ffffffd0', 'center', 600);
       for (let i = 0; i < REGLES.essais; i++) { const cx = x + w / 2 - 28 + i * 28; dur(ctx, [cx, y + 136, cx + 9, y + 147, cx, y + 158, cx - 9, y + 147]); ctx.fillStyle = i < q.a.essais ? '#d9a8ff' : '#ffffff30'; ctx.fill(); }
     } else {
-      txt('Absorber', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
+      txt('Libérer', x + w / 2, y + 30, 23, '#ffffff', 'center', 900);
       txt(`+${M.gainEssence(q.a)} essence`, x + w / 2, y + 62, 20, '#b8f4ff', 'center', 800);
       txt(`Attaque +${pct(M.gainEssence(q.a) * REGLES.essencePas)}`, x + w / 2, y + 90, 16, '#ffffffd0', 'center', 600);
       txt('pour toujours, sans risque', x + w / 2, y + 112, 16, '#ffffffd0', 'center', 600);
@@ -340,9 +340,9 @@ export function panneau() {
   if (R.donjon) { descente.panneau(); boutonsDessus(); return; }
   if (aRepondre()) {
     const T2 = {
-      rouge: ['Un portail rouge', 'Des monstres bien plus forts jusqu’au bout de ce portail.', 'Or ×2,5, XP des ombres ×2, une arme et 3 essences au boss.', 'Si tu tombes, il se referme et tu ne perds rien.'],
+      rouge: ['Un portail fêlé', 'Des monstres bien plus forts jusqu’au bout de ce portail.', 'Or ×2,5, XP des compagnons ×2, une arme et 3 essences au boss.', 'Si tu tombes, il se referme et tu ne perds rien.'],
       coffre: ['Un coffre abandonné', 'Le plus souvent, il déborde d’or.', 'Mais une fois sur trois, c’est une Mimique…', 'Bats-la et elle laisse de l’or et une étoile.'],
-      rival: [`Ton rival${S.rivaux ? ` · tu mènes ${S.rivaux} à 0` : ''}`, 'Il veut un duel, sans tes ombres.', 'Gagne : 1 éclat et une étoile d’arme.', 'Perds : il s’en va, rien de plus.'],
+      rival: [`Ton rival${S.rivaux ? ` · tu mènes ${S.rivaux} à 0` : ''}`, 'Il veut un duel, sans tes compagnons.', 'Gagne : 1 éclat et une étoile d’arme.', 'Perds : il s’en va, rien de plus.'],
       marchand: ['Le marchand des limbes', 'Un seul achat, puis il disparaît.'],
     }[R.rencontre.type];
     txt(T2[0], W / 2, 596, 32, PAL.fg, 'center', 900);
@@ -350,7 +350,7 @@ export function panneau() {
   } else if (aChoisir()) {
     const deja = !!S.ombres[R.choix.id];
     const co = R.choix.corrompu;
-    txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et corrompue' : 'Une âme corrompue !') : deja ? 'Tu as déjà cette ombre' : 'Une âme à capturer', W / 2, 584, 18, co ? CORROMPU.clair : deja ? PAL.secondary : '#c59aff', 'center', 800);
+    txt(co ? (deja && S.ombres[R.choix.id].corrompue ? 'Tu l’as déjà, et de la lignée d’or' : 'Une lignée d’or !') : deja ? 'Tu as déjà ce compagnon' : 'Il veut te suivre', W / 2, 584, 18, co ? CORROMPU.clair : deja ? PAL.secondary : '#c59aff', 'center', 800);
     txt(ESP[R.choix.id].nom, W / 2, 616, 34, PAL.fg, 'center', 900);
     const v = avisAme();
     if (v) txt(v.texte, W / 2, 648, 18, v.coul ?? DOUX, 'center', v.coul ? 800 : 600, 500);
@@ -377,18 +377,18 @@ export function panneau() {
     } else if (game.onglet === 2) {
       const id = ombreVue();
       cadre(14, 780, 512, 104, CARTE, id ? RARETES[ESP[id].rar].coul : PAL.muted, 12, 2.2);
-      if (!id) txt('Bats un gardien pour lever ta première ombre', W / 2, 832, 18, DOUX, 'center', 600);
+      if (!id) txt('Bats un gardien pour avoir ton premier compagnon', W / 2, 832, 18, DOUX, 'center', 600);
       else {
         const e = ESP[id];
         const o = S.ombres[id];
         const f = M.forme(id);
-        txt(e.nom, 28, 800, 22, PAL.fg, 'left', 900);
+        txt(nomDe(id), 28, 800, 22, PAL.fg, 'left', 900);
         txt(`${nomForme(id)} · niv. ${o.niv}`, 512, 800, 18, melange(AURA[look(id)], PAL.fg, 0.35), 'right', 800);
         txt(RARETES[e.rar].nom, 28, 819, 15, melange(RARETES[e.rar].coul, '#ffffff', 0.2), 'left', 800);
         if (S.reglages.symboles) icone(ctx, e.el, 113, 818, 15, ELEMENTS[e.el].coul);
         txt(ELEMENTS[e.el].nom, S.reglages.symboles ? 125 : 106, 819, 15, ELEMENTS[e.el].coul, 'left', 800);
         jauge(158, 815, 140, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
-        txt(e.pouvoir ? e.pouvoir[0] : evolution(o.niv), 512, 818, 14, e.pouvoir ? '#ffd24a' : DOUX, 'right', e.pouvoir ? 800 : 600);
+        txt(e.pouvoir ? e.pouvoir[0] : evolution(id, o.niv), 512, 818, 14, e.pouvoir ? '#ffd24a' : DOUX, 'right', e.pouvoir ? 800 : 600);
         [[M.affin(id) ? `Attaque ×${M.affinite().toFixed(1).replace('.', ',')}` : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
           txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
           txt(v, 28 + i * 90, 864, 20, i === 3 ? PAL.secondary : PAL.fg, 'left', 900);

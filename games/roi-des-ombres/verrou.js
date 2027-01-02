@@ -36,7 +36,7 @@ export function dessineVerrou(t) {
   ctx.lineWidth = 5; ctx.strokeStyle = faux ? PAL.danger : '#ffffff50'; ctx.stroke();
   if (k > 0) { ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.strokeStyle = PAL.secondary; ctx.beginPath(); ctx.arc(x, Y, RAYON, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, k)); ctx.stroke(); }
   icone(ctx, 'cadenas', x, Y, 40, k > 0 ? PAL.secondary : '#ffffff');
-  if (R.phase === 'choix') { ctx.globalAlpha = 1; txtBord('Une âme attend ton choix', X, Y - 74, 24, PAL.secondary); }
+  if (R.phase === 'choix') { ctx.globalAlpha = 1; txtBord('Un monstre attend ton choix', X, Y - 74, 24, PAL.secondary); }
   if (vif > 0) { ctx.globalAlpha = vif; txtBord('Garde le doigt sur le cadenas pour déverrouiller', X, Y + 72, 20, '#ffffff'); }
   ctx.restore();
 }

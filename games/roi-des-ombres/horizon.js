@@ -11,7 +11,7 @@ import { look } from './scene.js';
 import { boutons } from './boutons.js';
 import { bouton } from './panneau.js';
 
-const LIEUX = [[3, 'Les Quêtes', 'Trois quêtes et un coffre par jour'], [6, 'Les Duels', 'Toi seul contre un gardien'], [TUNING.tour.portail, 'La Tour', 'Des étages de plus en plus durs'], [9, 'Le Palais', 'Tes ombres s’y reposent'], [10, 'La Guilde', 'D’autres chasseurs te rejoignent'], [12, 'Le Donjon', 'Dix salles à la suite'], [TUNING.eveil.portail, 'L’Éveil', 'Tout recommencer, en plus fort']];
+const LIEUX = [[3, 'Les Quêtes', 'Trois quêtes et un coffre par jour'], [6, 'Les Duels', 'Toi seul contre un gardien'], [TUNING.tour.portail, 'La Tour', 'Des étages de plus en plus durs'], [9, 'Le Refuge', 'Tes compagnons s’y reposent'], [10, 'La Guilde', 'D’autres dompteurs te rejoignent'], [12, 'Le Donjon', 'Dix salles à la suite'], [TUNING.eveil.portail, 'L’Éveil', 'Tout recommencer, en plus fort']];
 const CLAIRS = 3; // au-delà, seulement une silhouette
 /** Les prochaines nouveautés après ce record : { p, nom, aide, coul, boss, secret }. */
 export function horizon(meilleur, eveils, tour) {
@@ -82,9 +82,9 @@ export function ecranSurprise() {
   const [nom, texte, coul] = TROUVE[q.k];
   ctx.fillStyle = '#0a0718e8';
   ctx.fillRect(0, 0, W, H);
-  halo(ctx, W / 2, 470, 300, '#7a3dff', 0.55);
+  halo(ctx, W / 2, 470, 300, '#139c90', 0.55);
   txt(`${e.nom} t’attendait`, W / 2, 150, 34, PAL.fg, 'center', 900, 480);
-  txt('Pendant ton absence, cette ombre a trouvé quelque chose', W / 2, 192, 18, DOUX, 'center', 700, 480);
+  txt('Pendant ton absence, ce compagnon a trouvé quelque chose', W / 2, 192, 18, DOUX, 'center', 700, 480);
   const a = 1 - (1 - Math.min(1, t / 0.45)) ** 3;
   ctx.save();
   ctx.translate(W / 2 - 130 * (1 - a), 560 + Math.sin(anim.t * 1.4) * 3);

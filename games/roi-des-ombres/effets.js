@@ -5,8 +5,8 @@ import { DUREE_RANG } from './vitrines.js';
 import { halo, ligne, TAU } from './trait.js';
 import { PIED, typeDe } from './combat.js';
 import { marque, ENTREES, dureeMort, photographie } from './theatre.js';
-import { ARME, court, titre, nivPalier, TUNING as REGLES, FORMES } from './logique.js';
-import { TENUES, ESP, MYTHES, COUL_RANG, PALIERS_EVEIL, SURPRISES_SCEAU, TALENTS, PALIER_SF } from './donnees.js';
+import { ARME, court, titre, nivPalier, TUNING as REGLES } from './logique.js';
+import { TENUES, ESP, MYTHES, COUL_RANG, PALIERS_EVEIL, SURPRISES_SCEAU, TALENTS, PALIER_SF, nomEvolue } from './donnees.js';
 import { SOL } from './decor.js';
 import { DUREE_MYTHE } from './mythes.js';
 import { dessineMonstre } from './monstres.js';
@@ -17,7 +17,7 @@ import { revenu } from './suivi.js';
 import { presente, traverse, evolutions, allure } from './action.js';
 import { serie } from './commandes.js';
 import { largeurTexte, txt, echelle } from './outils.js';
-import { tour, AURA, look, places, hautO } from './scene.js';
+import { tour, AURA, look, places, hautO, nomDe } from './scene.js';
 import { NOM_COURT } from './panneau.js';
 import { duree, gainLieu } from './ecrans-lieux.js';
 import { CORROMPU } from './formes.js';
@@ -88,7 +88,7 @@ export function dessineSysteme() {
   ctx.lineWidth = 2; ctx.strokeStyle = '#6cc6ff'; ctx.strokeRect(-w / 2, -44, w, 88);
   ctx.lineWidth = 1; ctx.strokeStyle = '#6cc6ff70'; ctx.strokeRect(-w / 2 + 5, -39, w - 10, 78);
   for (const a of [-1, 1]) for (const z of [-1, 1]) ligne(ctx, '#d6f3ff', 4, a * (w / 2 - 14), z * 44, a * w / 2, z * 44), ligne(ctx, '#d6f3ff', 4, a * w / 2, z * 44, a * w / 2, z * 30);
-  txt('SYSTÈME', 0, -27, 13, '#8fdcff', 'center', 800);
+  txt('CARNET', 0, -27, 13, '#8fdcff', 'center', 800);
   const ecrit = (s, y, t, c, gras, t0) => { // le texte apparaît comme s'il se tapait
     const l = largeurTexte(s, t) + 6;
     const u = clamp((f.t - t0) * 620, 0, l);
@@ -254,7 +254,7 @@ export const EMET = {
     fx2d.burst({ x: ex(), y: ey(), count: gros ? 40 : 14, colors: [...ESP[e.id].p, '#ffffff'], speed: [80, 360], size: [2, 6] });
     juice.after(0.3, () => { // il touche le sol et part en fumée noire
       poussiere(ex() + 10, gros ? 26 : 12, '#cfc6ea');
-      fx2d.burst({ x: ex() + 10, y: PIED - 40, count: gros ? 26 : 12, colors: ['#8d5af0', '#c59aff'], speed: [20, 110], gravity: -210, size: [1.5, 3.5], life: [0.5, 1.1] });
+      fx2d.burst({ x: ex() + 10, y: PIED - 40, count: gros ? 26 : 12, colors: ['#1fb9a9', '#8ff0e4'], speed: [20, 110], gravity: -210, size: [1.5, 3.5], life: [0.5, 1.1] });
     });
     fx2d.burst({ x: ex(), y: ey(), count: 8, colors: ['#ffc65c', '#fff0b8'], speed: [120, 280], gravity: 700, size: [3, 5], life: [0.6, 0.9], shape: 'circle' });
     texte(ex(), ey() + 34, `+${court(or)}`, { color: '#ffc65c', size: 22 });
@@ -292,8 +292,8 @@ export const EMET = {
     const i = S.equipe.indexOf(id);
     if (i < 0) return;
     const { x, y } = places[i];
-    texte(x, SOL + y - Math.min(380, hautO(i)) - 12, `Niv. ${niv}`, { color: '#c59aff', size: 17, life: 1.1 });
-    fx2d.burst({ x, y: SOL + y - 30, count: 10, colors: ['#c59aff', '#ffffff'], speed: [40, 160], life: [0.3, 0.7] });
+    texte(x, SOL + y - Math.min(380, hautO(i)) - 12, `Niv. ${niv}`, { color: '#8ff0e4', size: 17, life: 1.1 });
+    fx2d.burst({ x, y: SOL + y - 30, count: 10, colors: ['#8ff0e4', '#ffffff'], speed: [40, 160], life: [0.3, 0.7] });
   },
   palier({ id, k, de = k - 1 }) {
     const n = S.ombres[id].niv;
@@ -301,7 +301,7 @@ export const EMET = {
     let cent = 0; for (let j = de + 1; j <= k; j++) if (nivPalier(j) % 100 === 0) cent = nivPalier(j); // 100, 200, 300… : le palier géant, même si un gros repas en passe plusieurs
     if (cent && !(R.siege || R.duel || R.donjon || tour())) { evolutions.push({ id, forme: 2, corrompue: !!S.ombres[id].corrompue, cent }); sauver(); return; } // sa scène, dès que le combat souffle
     const force = String(cent ? REGLES.palier.cent.force : REGLES.palier.force).replace('.', ',');
-    annonce(ESP[id].nom, `${titre(n).toUpperCase()}  ·  +${REGLES.palier.niveaux} NIVEAUX, DÉGÂTS ×${force}`, cent ? '#ffd76a' : c, cent ? 3.4 : 2.6);
+    annonce(nomDe(id), `${titre(n).toUpperCase()}  ·  +${REGLES.palier.niveaux} NIVEAUX, DÉGÂTS ×${force}`, cent ? '#ffd76a' : c, cent ? 3.4 : 2.6);
     if (cent) juice.shake(0.9);
     juice.flash(c, 0.4, 0.6);
     son('palier');
@@ -310,20 +310,20 @@ export const EMET = {
   evolue({ id, forme }) {
     if (!(R.siege || R.duel || R.donjon || tour())) { evolutions.push({ id, forme, corrompue: !!S.ombres[id].corrompue }); return; } // une scène, dès que le combat souffle
     const c = AURA[forme];
-    annonce(ESP[id].nom, `ÉVOLUTION : ${FORMES[forme].toUpperCase()}`, c, 2.4);
+    annonce(nomEvolue(id, forme), 'ÉVOLUTION', c, 2.4);
     juice.shake(0.7);
     juice.flash(c, 0.35, 0.5);
     const i = S.equipe.indexOf(id);
     const x = i < 0 ? TUNING.herosX : places[i].x;
     const y = i < 0 ? -60 : places[i].y - hautO(i) * 0.4;
-    fx2d.burst({ x, y: SOL + y - 30, count: 70, colors: [c, '#ffffff', '#7a3dff'], speed: [60, 420], life: [0.5, 1.3], size: [2, 7] });
+    fx2d.burst({ x, y: SOL + y - 30, count: 70, colors: [c, '#ffffff', '#139c90'], speed: [60, 420], life: [0.5, 1.3], size: [2, 7] });
     son('leveSort', { vol: 0.8 });
   },
   nourrit({ id, n }) {
     anim.mort = null;
-    texte(270, 330, `${ESP[id].nom} : +${court(n)} XP`, { color: '#c59aff', size: 26, life: 1.6 });
-    fx2d.burst({ x: ex(), y: SOL - 50, count: 50, colors: ['#7a3dff', '#c59aff', '#ffffff'], speed: [60, 340], life: [0.5, 1.1] });
-    juice.flash('#7a3dff', 0.25, 0.35);
+    texte(270, 330, `${ESP[id].nom} : +${court(n)} XP`, { color: '#8ff0e4', size: 26, life: 1.6 });
+    fx2d.burst({ x: ex(), y: SOL - 50, count: 50, colors: ['#139c90', '#8ff0e4', '#ffffff'], speed: [60, 340], life: [0.5, 1.1] });
+    juice.flash('#139c90', 0.25, 0.35);
     son('nourrit');
   },
   leve({ id, corrompu }) {
@@ -334,7 +334,7 @@ export const EMET = {
   },
   rate(n) {
     juice.shake(0.4);
-    texte(ex(), SOL - 130, n ? 'Elle résiste…' : 'L’ombre s’échappe', { color: PAL.danger, size: 28, life: 1.2 });
+    texte(ex(), SOL - 130, n ? 'Elle résiste…' : 'Il s’échappe', { color: PAL.danger, size: 28, life: 1.2 });
     fx2d.burst({ x: ex(), y: SOL - 40, count: 24, colors: ['#4a2a90', '#ffffff'], speed: [60, 260] });
     son('resiste');
   },
@@ -367,14 +367,14 @@ export const EMET = {
   coupVole(i) { anim.ombres[i] = 0; anim.vole = true; tranche(TUNING.herosX, SOL - 120, '#ff5a6e', 0.4, 0.8); },
   rencontre(q) {
     ESP.rival.tenue = S.tenue === 5 ? 3 : 5;
-    annonce({ rouge: 'Portail rouge', coffre: 'Un coffre…', marchand: 'Le marchand', rival: 'Ton rival' }[q.type], 'RENCONTRE', { rouge: PAL.danger, coffre: PAL.secondary, marchand: PAL.accent, rival: '#ff5a6e' }[q.type], 1.5);
+    annonce({ rouge: 'Portail fêlé', coffre: 'Un coffre…', marchand: 'Le marchand', rival: 'Ton rival' }[q.type], 'RENCONTRE', { rouge: PAL.danger, coffre: PAL.secondary, marchand: PAL.accent, rival: '#ff5a6e' }[q.type], 1.5);
     son('rencontre');
   },
   passe() { son('clic'); },
-  rouge() { annonce('Portail rouge', 'MONSTRES PLUS FORTS, BUTIN ×2,5', PAL.danger, 1.8); juice.flash(PAL.danger, 0.4, 0.5); juice.shake(0.6); son('portailRouge'); },
+  rouge() { annonce('Portail fêlé', 'MONSTRES PLUS FORTS, BUTIN ×2,5', PAL.danger, 1.8); juice.flash(PAL.danger, 0.4, 0.5); juice.shake(0.6); son('portailRouge'); },
   rougeFerme() { annonce('Il se referme', 'TU CONTINUES PAR LE PORTAIL NORMAL', PAL.danger, 1.8); son('defaite', { vol: 0.8 }); juice.shake(0.5); },
   surprise({ type, or, essence }) {
-    const t = { mimique: ['Mimique vaincue', `+${court(or ?? 0)} OR ET UNE ÉTOILE`], coffre: ['Trésor !', `+${court(or ?? 0)} OR`], rival: ['Rival battu', '+1 ÉCLAT ET UNE ÉTOILE'], rouge: ['Portail rouge conquis', `ARME EN PLUS, +${essence} ESSENCE`] }[type];
+    const t = { mimique: ['Mimique vaincue', `+${court(or ?? 0)} OR ET UNE ÉTOILE`], coffre: ['Trésor !', `+${court(or ?? 0)} OR`], rival: ['Rival battu', '+1 ÉCLAT ET UNE ÉTOILE'], rouge: ['Portail fêlé conquis', `ARME EN PLUS, +${essence} ESSENCE`] }[type];
     annonce(t[0], t[1], PAL.secondary, 2);
     if (type === 'coffre') { // il s'ouvre et déborde pendant que le héros repart : rien n'est rallongé
       anim.tresor = { t: 0, x: solX(ex()) };
@@ -384,15 +384,15 @@ export const EMET = {
     fx2d.burst({ x: ex(), y: ey(), count: 70, colors: ['#ffc65c', '#fff0b8', '#ffffff'], speed: [120, 520], gravity: 600, size: [3, 7], life: [0.6, 1.3], shape: 'circle' });
     son('butin');
   },
-  achat(x) { texte(270, 165, x.k === 'ame' ? `Âme : ${ESP[x.id].nom}` : x.k === 'etoile' ? `${ARME[S.arme].nom} : +1 étoile` : `+${x.n} essence`, { color: '#ffe2a0', size: 26, life: 1.6 }); son('piece', { vol: 1.3 }); },
+  achat(x) { texte(270, 165, x.k === 'ame' ? `Lien : ${ESP[x.id].nom}` : x.k === 'etoile' ? `${ARME[S.arme].nom} : +1 étoile` : `+${x.n} essence`, { color: '#ffe2a0', size: 26, life: 1.6 }); son('piece', { vol: 1.3 }); },
   enregistre(i) { game.note = { s: `Équipe ${i + 1} enregistrée`, t: 0 }; son('succes'); },
   part() { game.butin = null; son('succes'); sauver(); },
   rappel() { son('clic'); sauver(); },
   rentre({ l, or, benir, ames, niveaux, ...g }) {
     const montent = niveaux.filter((q) => q.a > q.de);
     const plus = montent.length ? `${NOM_COURT[montent[0].id] ?? ESP[montent[0].id].nom} niv. ${montent[0].de} → ${montent[0].a}${montent.length > 1 ? `, et ${montent.length - 1} autre${montent.length > 2 ? 's' : ''}` : ''}` : '';
-    game.butin = { l, s: [gainLieu(g) ?? (or ? `+${court(or)} or` : benir ? `Ombres +25 % pendant ${duree(S.benie)}` : ames.map((id) => `Âme : ${ESP[id].nom}`).join(', ')), plus].filter(Boolean).join('  ·  ') };
-    if (benir) systeme('Bénédiction', 'TES OMBRES FRAPPENT 25 % PLUS FORT', '#5fe3ff', 2.6);
+    game.butin = { l, s: [gainLieu(g) ?? (or ? `+${court(or)} or` : benir ? `Compagnons +25 % pendant ${duree(S.benie)}` : ames.map((id) => `Lien : ${ESP[id].nom}`).join(', ')), plus].filter(Boolean).join('  ·  ') };
+    if (benir) systeme('Bénédiction', 'TES COMPAGNONS FRAPPENT 25 % PLUS FORT', '#5fe3ff', 2.6);
     if (game.plan) propose(l); // prêtes à repartir
     son('butin');
     sauver();
@@ -402,7 +402,7 @@ export const EMET = {
     anim.leve = { id, t: 0 };
     anim.mort = null;
     game.ombre = id;
-    annonce(ESP[id].nom, 'OMBRE CORROMPUE : DÉGÂTS ×1,5', CORROMPU.vif, 2.4);
+    annonce(ESP[id].nom, 'LIGNÉE D’OR : DÉGÂTS ×1,5', CORROMPU.vif, 2.4);
     juice.shake(0.8);
     juice.flash(CORROMPU.vif, 0.3, 0.5);
     fx2d.burst({ x: ex(), y: SOL - 40, count: 80, colors: [CORROMPU.vif, CORROMPU.clair, '#6a3a08'], angle: -Math.PI / 2, speed: [60, 460], life: [0.5, 1.4], size: [2, 7] });
@@ -417,7 +417,7 @@ export const EMET = {
     son('foudre', { vol: 0.8 });
   },
   repli(d) { if (!d?.special && R.ennemi?.boss) anim.tombe = R.ennemi.id; game.parole = null; if (d?.special === 'tour') { game.tourFin = { n: tour().etage, gagne: false, temps: tour().temps <= 0, t: 0 }; annonce('Étage perdu', 'TU NE PERDS RIEN', PAL.danger, 1.5); son('defaite'); return; } if (d?.special) { annonce(d.special === 'rival' ? 'Il s’en va' : 'Elle s’échappe', 'TU NE PERDS RIEN', PAL.danger, 1.7); son('defaite'); return; } if (S.equipe.length) anim.rideau = 0.001; // elles le ramènent
-    annonce(S.equipe.length ? 'Tes ombres te ramènent' : 'Repli !', 'DEVIENS PLUS FORT ET REVIENS', S.equipe.length ? '#b98cff' : PAL.danger, 1.7); son('defaite'); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
+    annonce(S.equipe.length ? 'Tes compagnons te ramènent' : 'Repli !', 'DEVIENS PLUS FORT ET REVIENS', S.equipe.length ? '#b98cff' : PAL.danger, 1.7); son('defaite'); juice.shake(0.6); juice.flash(PAL.danger, 0.3, 0.4); },
   ameliore() {
     const vif = serie.n > 2 && serie.pas < 0.1; // achats en rafale : un son sur quelques-uns, de plus en plus aigu, et moins d'étincelles
     if (vif) { if (anim.t - (anim.sonSerie ?? 0) > 0.09 || anim.t < anim.sonSerie) { anim.sonSerie = anim.t; sonSerie(serie.n); fx2d.burst({ x: TUNING.herosX, y: SOL - 20, count: 8, colors: [PAL.secondary, '#ffffff'], speed: [80, 300], angle: -Math.PI / 2, spread: 0.9 }); } return; }
@@ -467,7 +467,7 @@ export const EMET = {
   },
 };
 EMET.inconnu = (p) => { annonce(`Portail ${p}`, 'JAMAIS EXPLORÉ  ·  VITESSE NORMALE', PAL.secondary, 2.4); son('succes'); };
-EMET.toujours = ({ id, v }) => { annonce(ESP[id].nom, v === 'ame' ? 'ÂME TOUJOURS PRISE' : 'TOUJOURS ABSORBÉE', v === 'ame' ? '#c59aff' : '#8ff0ff', 2.4); sauver(); };
+EMET.toujours = ({ id, v }) => { annonce(ESP[id].nom, v === 'ame' ? 'TOUJOURS APPRIVOISÉ' : 'TOUJOURS LIBÉRÉ', v === 'ame' ? '#8ff0e4' : '#8ff0ff', 2.4); sauver(); };
 EMET.palierTalent = (l) => { gloireTalents(l); sauver(); };
 EMET.eclatsRecord = (n) => { texte(270, 330, `Record ! +${n} éclat${n > 1 ? 's' : ''}`, { color: '#8ff0ff', size: 28, life: 1.9 }); fx2d.burst({ x: TUNING.herosX, y: SOL - 110, count: 34, colors: ['#8ff0ff', '#ffffff'], speed: [60, 340], life: [0.4, 1] }); son('etoile'); };
 EMET.quetes = () => { if (R.donjon) { sauver(); return; } systeme('Quêtes du jour', 'TROIS NOUVELLES QUÊTES'); sauver(); };

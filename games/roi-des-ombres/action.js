@@ -1,10 +1,10 @@
 // La logique de chaque pas : attaques, portails, entrées, morts. update() est ici.
 import { juice, fx2d, clamp, damp, input } from '@kit/index.js';
 import { dieuFilme } from './pantins-mythes.js';
-import { son, sonAttaque, sonEntree, sonCri, sonArrivee, prepareArrivee, surveilleSon } from './sons.js';
+import { son, sonAttaque, sonCloche, sonEntree, sonCri, sonArrivee, prepareArrivee, surveilleSon } from './sons.js';
 import { ESP } from './donnees.js';
 import { typeDe, PIED } from './combat.js';
-import { effaceMarques, flaque, brasOmbre, ENTREES, marque, majMarques } from './theatre.js';
+import { effaceMarques, ENTREES, marque, majMarques } from './theatre.js';
 import { decor, dessineDecor, precharge, SOL } from './decor.js';
 import { devance } from './lumiere.js';
 import { assise, taille, HEROS, largeur } from './boss.js';
@@ -28,7 +28,7 @@ import { arene, bataille, recits, cartes, salle_, descente, hall, journal, table
 import { commencer, salue } from './accueil.js';
 import { enMain } from './objets.js';
 import { ETOILES_EVEIL } from './auras.js';
-import { CORROMPU, sceauSol, graveSceau } from './formes.js';
+import { CORROMPU, sceauSol, graveSceau, cloche } from './formes.js';
 
 // ---------- Logique ----------
 export const absente = (i) => R.piege?.k === 'duel' || R.ennemi?.special === 'rival' || R.ennemi?.regle === 'seul' || (R.ennemi?.regle === 'duo' && i > 1) || R.foudre.i === i;
@@ -80,7 +80,7 @@ function majAttaques(dt) {
 /** Le nom d'un chef s'affiche, le sol tremble. */
 export function presente(e, vol = 1) {
   if (e.boss || e.elite) {
-    annonce(ESP[e.id].nom, e.mythe ? ESP[e.id].titre.toUpperCase() : e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'ÉLITE' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'ÂME CORROMPUE' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
+    annonce(ESP[e.id].nom, e.mythe ? ESP[e.id].titre.toUpperCase() : e.special === 'tour' ? `LA TOUR, ÉTAGE ${e.etage}` : e.special === 'donjon' ? { chef: 'MAÎTRE DU DONJON', garde: 'GARDIEN DU DONJON', tresor: 'C’ÉTAIT UN PIÈGE', elite: 'CHAMPION' }[e.type] : e.second ? 'LE JUMEAU ARRIVE' : e.corrompu ? 'LIGNÉE D’OR' : e.boss ? 'GARDIEN DU MONDE' : 'BOSS DU PORTAIL', e.special === 'tour' ? PAL.secondary : PAL.danger, 1.7);
     juice.shake(0.5);
     son('chef', { vol });
   }
@@ -138,15 +138,17 @@ export function groupe() {
   if (q < 0.5) { ctx.rect(-2000, -1000, 2000 + passeX(), 3000); ctx.clip(); ctx.translate(820 * (q / 0.5) ** 2, 0); } else { ctx.rect(passeX(), -1000, 3000, 3000); ctx.clip(); ctx.translate(-420 * (1 - (q - 0.5) / 0.5) ** 2, 0); }
 }
 
-/** « Lève-toi » : la nouvelle ombre sort du sol et s'incline. Les règles attendent, un toucher passe la scène. */
+/** « Suis-moi » : il fait sonner sa clochette ; le monstre vaincu se calme, reçoit son ruban et s'incline. Les règles attendent, un toucher passe la scène. */
+const NOUE = 0.46; // l'instant où le ruban se noue
 function majScene(dt) {
   const a = anim.scene;
   dt *= a.v ?? 1;
   const avant = a.t;
   a.t += dt;
   const passe = (q) => avant < q * TUNING.leveToi && a.t >= q * TUNING.leveToi;
-  if (passe(0.16)) { juice.shake(0.6); son('leveAppel'); }
-  if (passe(0.36)) { juice.shake(0.8); fx2d.burst({ x: ex(), y: SOL - 30, count: 60, colors: a.corrompu ? [CORROMPU.vif, CORROMPU.clair, '#7a3dff'] : ['#7a3dff', '#c59aff', '#2a1366'], speed: [60, 460], angle: -Math.PI / 2, spread: 2, life: [0.5, 1.2], size: [2, 7] }); son('leveSort'); }
+  if (passe(0.1)) sonCloche();
+  if (passe(0.24)) sonCloche({ vol: 0.8, hauteur: 1.12 });
+  if (passe(NOUE)) { fx2d.burst({ x: ex(), y: PIED - taille(a.id) * HEROS * 0.6, count: 46, colors: a.corrompu ? [CORROMPU.vif, CORROMPU.clair, '#ffffff'] : ['#2fd6c4', '#c4fbf3', '#ffe07a'], speed: [60, 320], life: [0.5, 1.2], size: [2, 6] }); son('succes', { vol: 0.7 }); sonCloche({ vol: 0.9, hauteur: 1.5 }); }
   chiffres.maj(dt);
   if (a.t >= TUNING.leveToi) { anim.scene = null; if (anim.apres) traverse(anim.apres); }
 }
@@ -154,15 +156,14 @@ export function dessineScene() {
   const a = anim.scene;
   const q = a.t / TUNING.leveToi;
   const fin = clamp((q - 0.88) / 0.12, 0, 1);
-  const coul = a.corrompu ? CORROMPU.vif : '#8a4dff';
-  ctx.globalAlpha = 0.8 * Math.min(1, q / 0.12) * (1 - fin); // tout s'assombrit, sauf eux
-  ctx.fillStyle = '#05020e';
+  const coul = a.corrompu ? CORROMPU.vif : '#2fd6c4';
+  ctx.globalAlpha = 0.55 * Math.min(1, q / 0.12) * (1 - fin); // tout s'assombrit, sauf eux
+  ctx.fillStyle = '#0a1830';
   ctx.fillRect(-W, -W, W * 3, W * 3);
   ctx.globalAlpha = 1;
   const x = ex() - 10;
-  const l = Math.max(70, assise(a.id) * echelle({ id: a.id }) * (ESP[a.id].boss ? 1.5 : 1) * 1.25);
-  flaque(ctx, x, PIED + 4, l * clamp((q - 0.1) / 0.18, 0, 1) * (1 - fin), coul, anim.t);
-  brasOmbre(ctx, x, PIED, l, (q - 0.18) / 0.4, coul, anim.t);
+  const haut = taille(a.id) * HEROS * 1.1;
+  halo(ctx, x, PIED - haut * 0.4, haut * 0.9 + 60, coul, 0.5 * clamp((q - 0.2) / 0.25, 0, 1) * (1 - fin));
   if (a.corrompu && !fin) { // le sceau se grave, puis elle en sort
     const p = (q - 0.08) / (TUNING.grave / TUNING.leveToi);
     const r = largeur(a.id) * 0.42 * echelle({ id: a.id }) * (ESP[a.id].boss ? 1.5 : 1);
@@ -170,22 +171,27 @@ export function dessineScene() {
     if (p < 1) graveSceau(ctx, r, anim.t, p); else sceauSol(ctx, r, anim.t);
     ctx.restore();
   }
-  const sort = clamp((q - 0.34) / 0.26, 0, 1);
-  if (sort > 0) {
-    const s = 1 - (1 - sort) ** 2;
-    const genou = clamp((q - 0.64) / 0.12, 0, 1) ** 0.7 * (1 - fin);
-    const haut = taille(a.id) * HEROS * 1.1;
-    ctx.save();
-    ctx.beginPath(); ctx.rect(-W, -W, W * 3, W + PIED + 6); ctx.clip();
-    ctx.translate(x, PIED + 2 + (1 - s + fin) * haut);
-    ctx.rotate(-0.13 * genou); // il s'incline devant son roi
-    ctx.scale(1, 1 - 0.13 * genou);
-    dessineMonstre(ctx, ESP[a.id], { t: anim.t, a: 0, ombre: true, forme: a.corrompu ? 3 : look(a.id), sansSceau: true, echelle: echelle({ id: a.id }) });
-    ctx.restore();
-    if (!fin) halo(ctx, x, PIED - haut * 0.55, haut * 0.7, coul, 0.35 * (1 - s) + 0.2);
+  const noue = q >= NOUE;
+  const genou = clamp((q - 0.62) / 0.14, 0, 1) ** 0.7 * (1 - fin);
+  const recule = (1 - clamp((q - 0.2) / 0.22, 0, 1)) * 0.06; // d'abord sur ses gardes
+  ctx.save();
+  ctx.translate(x + recule * 260 - (q < 0.34 ? Math.sin(anim.t * 40) * 1.6 * (1 - q / 0.34) : 0), PIED + 2);
+  ctx.rotate(recule - 0.13 * genou); // il s'incline devant son dompteur
+  ctx.scale(1, 1 - 0.13 * genou);
+  dessineMonstre(ctx, ESP[a.id], { t: anim.t, a: 0, ombre: true, forme: a.corrompu ? 3 : look(a.id), sansSceau: true, sansRuban: !noue, echelle: echelle({ id: a.id }) });
+  ctx.restore();
+  // la clochette dans sa main, et les ondes qu'elle envoie
+  const mx = TUNING.herosX + 72; const my = PIED - 196;
+  const sonne = q < 0.42 ? 1 : Math.max(0, 1 - (q - 0.42) / 0.2);
+  for (const d of [0.1, 0.17, 0.24, 0.31]) {
+    const o = (q - d) / 0.3;
+    if (o <= 0 || o >= 1) continue;
+    ctx.globalAlpha = (1 - o) * 0.9; ctx.strokeStyle = coul; ctx.lineWidth = 7 * (1 - o) + 1.5;
+    ctx.beginPath(); ctx.arc(mx, my + 14, 18 + o * 270, -0.75, 0.95); ctx.stroke();
   }
-  const cri = clamp((q - 0.14) / 0.2, 0, 1); // l'ordre part de sa main
-  if (cri > 0 && cri < 1) for (let i = 0; i < 2; i++) { ctx.globalAlpha = 1 - cri; ctx.strokeStyle = i ? '#ffffff' : coul; ctx.lineWidth = i ? 3 : 9; ctx.beginPath(); ctx.arc(TUNING.herosX + 70, PIED - 190, 20 + cri * 260, -0.7, 0.9); ctx.stroke(); }
+  ctx.globalAlpha = clamp(q / 0.06, 0, 1) * (1 - fin);
+  halo(ctx, mx, my + 12, 46, '#ffe07a', 0.7);
+  cloche(ctx, mx, my + 14, 17, Math.sin(anim.t * 17) * 0.55 * sonne);
   ctx.globalAlpha = 1;
 }
 export function texteScene() {
@@ -200,10 +206,10 @@ export function texteScene() {
   ctx.translate(W / 2, 150);
   const k = 1 + 0.7 * (1 - e) ** 2;
   ctx.scale(k, k);
-  halo(ctx, 0, 0, 230, a.corrompu ? CORROMPU.vif : '#7a3dff', 0.7, 60);
-  txtBord('LÈVE-TOI', 0, 0, 62, '#ffffff');
+  halo(ctx, 0, 0, 230, a.corrompu ? CORROMPU.vif : '#139c90', 0.7, 60);
+  txtBord('SUIS-MOI', 0, 0, 62, '#ffffff');
   ctx.restore();
-  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? CORROMPU.clair : '#d9bcff'); txt(a.corrompu ? 'NOUVELLE OMBRE CORROMPUE' : 'NOUVELLE OMBRE', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
+  if (nom) { ctx.globalAlpha = clamp((q - 0.6) / 0.06, 0, 1) * (1 - fin); txtBord(ESP[a.id].nom, 142, 212, 30, a.corrompu ? CORROMPU.clair : '#c4fbf3'); txt(a.corrompu ? 'LIGNÉE D’OR APPRIVOISÉE' : 'NOUVEAU COMPAGNON', 142, 238, 16, '#ffffff', 'center', 800); ctx.globalAlpha = 1; }
 }
 
 function majMort(dt) {

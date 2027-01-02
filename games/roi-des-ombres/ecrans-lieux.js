@@ -77,7 +77,7 @@ export function ecranQuetes() {
   halo(ctx, W / 2, 60, 330, '#1b5fae', 0.45);
   cadre(12, 14, 516, 838, '#0a1836d0', BLEU, 16, 2.4);
   cadre(18, 20, 504, 826, null, '#4fb8ff40', 13, 1);
-  txt('LE SYSTÈME', W / 2, 54, 34, '#dff2ff', 'center', 900);
+  txt('LE CARNET', W / 2, 54, 34, '#dff2ff', 'center', 900);
   txt(Q.garde ? 'Quêtes d’hier, gardées pour toi' : `Quêtes du jour  ·  nouvelles dans ${dureeAvant(M.quetes.reste())}`, W / 2, 92, 18, BLEU, 'center', 700);
   txt(Q.garde ? 'Prends-les toutes : celles d’aujourd’hui arrivent aussitôt' : Q.change ? 'Quête déjà changée aujourd’hui' : 'Tu peux en changer une par jour', W / 2, 122, 16, DOUX, 'center', 600);
   Q.liste.forEach((q, i) => {
@@ -95,13 +95,13 @@ export function ecranQuetes() {
   });
   const fait = Q.liste.filter(M.quetes.finie).length;
   cadre(28, 566, 484, 278, dore ? '#33260c' : '#12264f', dore ? '#ffd84d' : BLEU, 12, 2.2);
-  txt(dore ? 'Coffre doré : tout en double' : 'Coffre du Système', 44, 592, 23, dore ? '#ffe9a0' : '#ffffff', 'left', 900);
+  txt(dore ? 'Coffre doré : tout en double' : 'Coffre du Carnet', 44, 592, 23, dore ? '#ffe9a0' : '#ffffff', 'left', 900);
   txt(Q.prets ? 'Prêt !' : `${fait} / 3 quêtes`, 498, 592, 19, Q.prets ? '#8dffb0' : DOUX, 'right', 800);
   const x = dore ? 2 : 1;
   [[`${M.quetes.eclats() * x} éclats`, '#ffb0c0'], [`${court(M.quetes.or() * x)} or`, PAL.secondary], [`${QUETES.coffre.essence * x} essences`, '#8ff0ff']].forEach(([t, c], i) => txt(t, 44 + [0, 150, 330][i], 626, 20, c, 'left', 900));
-  txt(dore ? 'Une âme corrompue, et une surprise :' : 'Et une surprise :', 44, 658, 17, '#ffffff', 'left', 700);
-  txt('étoile d’arme 50 %  ·  âme de gardien 30 %', 44, 682, 16, DOUX, 'left', 600);
-  txt('âme corrompue 15 %  ·  pluie d’éclats 5 %', 44, 704, 16, DOUX, 'left', 600);
+  txt(dore ? 'Une lignée d’or, et une surprise :' : 'Et une surprise :', 44, 658, 17, '#ffffff', 'left', 700);
+  txt('étoile d’arme 50 %  ·  lien de gardien 30 %', 44, 682, 16, DOUX, 'left', 600);
+  txt('lignée d’or 15 %  ·  pluie d’éclats 5 %', 44, 704, 16, DOUX, 'left', 600);
   const n = Q.ouverts % QUETES.coffre.dore; // vers le coffre doré
   for (let i = 0; i < QUETES.coffre.dore; i++) { const cx = 186 + i * 27; const der = i === QUETES.coffre.dore - 1; dur(ctx, [cx, 734, cx + 9, 744, cx, 754, cx - 9, 744]); ctx.fillStyle = i < n ? BLEU : '#050a1c'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = der ? '#ffd84d' : '#4fb8ff90'; ctx.stroke(); }
   txt(dore ? 'Le doré !' : `Doré dans ${QUETES.coffre.dore - 1 - n}`, 498, 745, 15, '#ffe9a0', 'right', 700);
@@ -116,7 +116,7 @@ function ecranButin(g) {
   ctx.fillStyle = '#040817f0';
   ctx.fillRect(0, 0, W, H);
   rayons(W / 2, 270, 16, c, 0.1, 60, anim.t * 0.2);
-  txt(g.dore ? 'Coffre doré' : 'Coffre du Système', W / 2, 78, 38, '#ffffff', 'center', 900);
+  txt(g.dore ? 'Coffre doré' : 'Coffre du Carnet', W / 2, 78, 38, '#ffffff', 'center', 900);
   dessineCoffre(W / 2, 270, 1.9 + 0.5 * Math.max(0, 0.25 - g.t), g.dore, g.t > 0.2);
   const lignes = [[`+${g.eclats} éclats`, '#ffb0c0'], [`+${court(g.or)} or`, PAL.secondary], [`+${g.essence} essences`, '#8ff0ff']];
   if (g.etoiles) lignes.push([`${ARME[S.arme].nom} : +${g.etoiles} étoile${g.etoiles > 1 ? 's' : ''}`, '#ffd84d']);
@@ -126,10 +126,10 @@ function ecranButin(g) {
   ames.forEach(([id, co], i) => {
     const y = 594 + i * 100;
     ctx.globalAlpha = clamp((g.t - 0.9 - i * 0.2) * 5, 0, 1);
-    cadre(70, y, 400, 90, '#12264f', co ? CORROMPU.vif : '#c59aff', 12, 2.4);
+    cadre(70, y, 400, 90, '#12264f', co ? CORROMPU.vif : '#8ff0e4', 12, 2.4);
     ctx.drawImage(vueOmbre(ESP[id], true, co ? 3 : 0), 82, y + 8, 82, 74);
     txt(ESP[id].nom, 180, y + 32, 23, '#ffffff', 'left', 900, 280);
-    txt(co ? 'Âme corrompue, dans ta réserve' : 'Âme, dans ta réserve', 180, y + 62, 17, co ? CORROMPU.clair : '#d9c2ff', 'left', 700);
+    txt(co ? 'Lignée d’or, dans ta réserve' : 'Lien, dans ta réserve', 180, y + 62, 17, co ? CORROMPU.clair : '#d9c2ff', 'left', 700);
   });
   ctx.globalAlpha = g.t > 0.9 ? 0.6 + 0.4 * Math.sin(anim.t * 5) : 0;
   txt('Touche pour continuer', W / 2, 880, 20, '#ffffff', 'center', 700);
@@ -170,7 +170,7 @@ export function ecranExpe() {
   ctx.fillStyle = '#0a0718';
   ctx.fillRect(0, 0, W, H);
   txt('Expéditions', 26, 44, 36, PAL.fg, 'left', 900);
-  txt(S.benie > 0 ? `Bénédiction : ombres +25 % encore ${duree(S.benie)}` : 'Envoie tes ombres au repos, même quand tu ne joues pas', 26, 86, 17, S.benie > 0 ? '#5fe3ff' : DOUX, 'left', S.benie > 0 ? 800 : 600);
+  txt(S.benie > 0 ? `Bénédiction : compagnons +25 % encore ${duree(S.benie)}` : 'Envoie tes compagnons au repos, même quand tu ne joues pas', 26, 86, 17, S.benie > 0 ? '#5fe3ff' : DOUX, 'left', S.benie > 0 ? 800 : 600);
   LIEUX.forEach((L, l) => {
     if ((l > 2) !== !!game.pageExpe) return;
     const y = 104 + (l % 3) * 252;
@@ -211,10 +211,10 @@ export function ecranExpe() {
       lignes(game.butin.s, 42, y + 192, 440, 18, '#8dffb0');
     } else if (ids.length) {
       const g = M.gainMission(l, p.h, ids);
-      txt(gainLieu(g) ?? (g.or ? `+${court(g.or)} or` : g.benir ? `Ombres +25 % pendant ${duree(g.benir)}` : `${g.ames} âme${g.ames > 1 ? 's' : ''}${g.neuve ? `, ${pct(g.neuve)} d’en avoir une nouvelle` : ''}`), 42, y + 184, 20, L.coul, 'left', 900, 456);
+      txt(gainLieu(g) ?? (g.or ? `+${court(g.or)} or` : g.benir ? `Compagnons +25 % pendant ${duree(g.benir)}` : `${g.ames} lien${g.ames > 1 ? 's' : ''}${g.neuve ? `, ${pct(g.neuve)} d’en avoir un nouveau` : ''}`), 42, y + 184, 20, L.coul, 'left', 900, 456);
       const m0 = g.vers ? ids.map((id, i) => [id, S.ombres[id].niv, g.vers[i]]).sort((a, z) => z[2] - z[1] - a[2] + a[1])[0] : null;
-      txt(g.or ? `Autant que ${duree(g.temps)} de tes combats` : m0 && m0[2] > m0[1] ? `${NOM_COURT[m0[0]] ?? ESP[m0[0]].nom} passe du niveau ${m0[1]} au ${m0[2]}` : `+${court(g.xp)} XP pour chaque ombre`, 42, y + 212, 17, PAL.fg, 'left', 600, 456);
-    } else txt('Aucune ombre au repos disponible', 42, y + 196, 18, DOUX, 'left', 600);
+      txt(g.or ? `Autant que ${duree(g.temps)} de tes combats` : m0 && m0[2] > m0[1] ? `${NOM_COURT[m0[0]] ?? ESP[m0[0]].nom} passe du niveau ${m0[1]} au ${m0[2]}` : `+${court(g.xp)} XP pour chaque compagnon`, 42, y + 212, 17, PAL.fg, 'left', 600, 456);
+    } else txt('Aucun compagnon au repos disponible', 42, y + 196, 18, DOUX, 'left', 600);
   });
   boutonsDessus();
 }
@@ -237,7 +237,7 @@ export function ecranTour() {
   ctx.fillRect(0, 0, W, H);
   // La tour, l'étage à tenter au deuxième rang. Les fenêtres sont percées : la lumière est derrière la pierre.
   const bas = Math.max(1, Math.min(fin - 8, n - 1));
-  halo(ctx, 104, 250, 250, '#7a3dff', 0.45, 330);
+  halo(ctx, 104, 250, 250, '#139c90', 0.45, 330);
   halo(ctx, 104, 760, 230, '#b03a6a', 0.3, 200);
   let cadreIci = null;
   for (let i = 0; i < 9; i++) {
@@ -286,11 +286,11 @@ export function ecranTour() {
     txt('Gain', 224, 440, 16, DOUX, 'left', 600);
     txt(gain.join(', '), 500, 440, 17, PAL.fg, 'right', 800, 212);
     if (E.grand) { const G = GRACES[n / REGLES.tour.grand - 1]; txt(`Relique et ${G.nom} : ${G.effet}`, 500, 465, 17, PAL.secondary, 'right', 800, 276); } else if (E.boss) txt(`Relique : ${laRelique(n / 10 - 1).effet}`, 500, 465, 17, laRelique(n / 10 - 1).coul, 'right', 800, 276);
-    else txt('XP pour tes ombres', 500, 465, 16, DOUX, 'right', 600);
+    else txt('XP pour tes compagnons', 500, 465, 16, DOUX, 'right', 600);
   }
   txt('Ton équipe', 206, 508, 18, PAL.fg, 'left', 900);
   S.equipe.forEach((id, i) => vignette(id, 206 + i * 52.5, 528, 48));
-  if (!S.equipe.length) txt('Aucune ombre sortie', 206, 552, 17, DOUX, 'left', 600);
+  if (!S.equipe.length) txt('Aucun compagnon sorti', 206, 552, 17, DOUX, 'left', 600);
   const m = M.reliques();
   const der = fin / 10;
   const serie = Math.floor(Math.min(m, der - 1) / 10); // la série de dix en cours

@@ -3,6 +3,7 @@ import { mots, tr } from './anglais.js';
 import { fx2d, juice, clamp } from '@kit/index.js';
 import { son } from './sons.js';
 import { GUILDE, RANGS_G, RECRUES, RECRUE } from './guilde.js';
+import { SIGLES } from './donnees.js';
 import { melange } from './decor.js';
 import { halo, dur, rond } from './trait.js';
 import { creeDecor, detoure, TABLE, PORTE } from './hall-decor.js';
@@ -37,7 +38,7 @@ export function creerHall({ ctx, S, M, A, o }) {
   const EMET = {
     guildePorte({ legende }) {
       precharge();
-      juice.after(2.2, () => { if (o.calme()) { annonce('On frappe à la porte', legende ? 'UN CHASSEUR LÉGENDAIRE !' : 'LA GUILDE A UNE PLACE LIBRE', legende ? '#ffe27a' : '#ffb27a', 2.2); son('toc'); } });
+      juice.after(2.2, () => { if (o.calme()) { annonce('On frappe à la porte', legende ? 'UN DOMPTEUR LÉGENDAIRE !' : 'LA GUILDE A UNE PLACE LIBRE', legende ? '#ffe27a' : '#ffb27a', 2.2); son('toc'); } });
       sauver();
     },
     guildeRecrue(id) { B.sel = id; fete(id, RECRUE[id].legende ? 80 : 45); son(RECRUE[id].legende ? 'victoire' : 'butin'); sauver(); },
@@ -74,7 +75,7 @@ export function creerHall({ ctx, S, M, A, o }) {
   function rang(r, x, y, k = 1) { // la lettre, dans son losange
     dur(ctx, [x, y - 17 * k, x + 17 * k, y, x, y + 17 * k, x - 17 * k, y]);
     ctx.fillStyle = '#0b0814'; ctx.fill(); ctx.lineWidth = 2.4 * k; ctx.strokeStyle = COUL_RANG[r]; ctx.stroke();
-    txt(RANGS_G[r], x, y + 1, Math.round(18 * k), COUL_RANG[r], 'center', 900);
+    txt(SIGLES[r], x, y + 1, Math.round(18 * k), COUL_RANG[r], 'center', 900);
   }
   function bouton(q) {
     if (q.genre === 'porte') return;
@@ -142,7 +143,7 @@ export function creerHall({ ctx, S, M, A, o }) {
       txt(G.pretExamen(id) ? 'Prêt pour l’examen !' : 'Son travail', 42, 736, 17, G.pretExamen(id) ? '#8dffb0' : '#ffffff', 'left', 800);
       txt(`${court(Math.min(m.t, n))} / ${court(n)}`, 498, 736, 17, '#ffffff', 'right', 800);
       if (!G.pretExamen(id)) { txt('Chaque monstre vaincu le fait avancer, même en ton absence.', W / 2, 796, 16, DOUX, 'center', 600, 460); txt('Un chef compte pour dix.', W / 2, 820, 16, DOUX, 'center', 600); }
-    } else { txt('Rang S : le sommet.', 206, 692, 17, COUL_RANG[5], 'left', 800); txt('Son bonus est au maximum, pour toujours.', W / 2, 780, 18, DOUX, 'center', 700); }
+    } else { txt('Rang Platine : le sommet.', 206, 692, 17, COUL_RANG[5], 'left', 800); txt('Son bonus est au maximum, pour toujours.', W / 2, 780, 18, DOUX, 'center', 700); }
   }
   function porte() {
     const p = G.libre() ? S.guilde.porte : null;
@@ -151,7 +152,7 @@ export function creerHall({ ctx, S, M, A, o }) {
       const s = G.suivant();
       const plein = !G.libre();
       txt(G.nb() === RECRUES.length ? 'La guilde est au complet !' : plein ? 'Plus de place pour l’instant' : 'Personne à la porte', W / 2, 640, 26, '#ffffff', 'center', 900);
-      txt(G.nb() === RECRUES.length ? 'Tous les chasseurs t’ont rejoint.' : plein ? `Fais monter tes chasseurs de rang : niveau ${G.niveau() + 1} à ${s} points.` : 'On frappera quand tu auras franchi un portail.', W / 2, 682, 17, DOUX, 'center', 600, 460);
+      txt(G.nb() === RECRUES.length ? 'Tous les dompteurs t’ont rejoint.' : plein ? `Fais monter tes dompteurs de rang : niveau ${G.niveau() + 1} à ${s} points.` : 'On frappera quand tu auras franchi un portail.', W / 2, 682, 17, DOUX, 'center', 600, 460);
       return;
     }
     txt(p.length > 1 ? 'Qui entre d’abord ? L’autre reviendra.' : RECRUE[p[0]].legende ? 'Un légendaire frappe à ta porte !' : 'On frappe à ta porte', W / 2, 580, 20, '#ffd0a8', 'center', 900);
@@ -170,7 +171,7 @@ export function creerHall({ ctx, S, M, A, o }) {
         txt(r.nom, x + 190, 636, 28, '#ffffff', 'left', 900);
         txt(r.legende ? `${r.metier}  ·  légendaire` : r.metier, x + 190, 666, 17, r.coul, 'left', 800);
         txt(r.aide(r.v[0]), x + 190, 704, 18, '#ffffff', 'left', 700, 254);
-        txt(`Au rang S : ${r.aide(r.v[5])}`, x + 190, 736, 15, DOUX, 'left', 600, 254);
+        txt(`Au rang Platine : ${r.aide(r.v[5])}`, x + 190, 736, 15, DOUX, 'left', 600, 254);
       }
     });
   }
@@ -197,7 +198,7 @@ export function creerHall({ ctx, S, M, A, o }) {
     const p = G.points();
     const avant = n > 1 ? GUILDE.niveaux[n - 2] : 0;
     jauge(28, 84, 484, 8, s ? (p - avant) / (s - avant) : 1, PAL.secondary);
-    txt(s ? `${G.nb()} chasseur${G.nb() > 1 ? 's' : ''}  ·  encore ${s - p} rang${s - p > 1 ? 's' : ''} pour une place de plus` : `${G.nb()} chasseurs sur ${RECRUES.length}`, 28, 70, 16, DOUX, 'left', 600);
+    txt(s ? `${G.nb()} dompteur${G.nb() > 1 ? 's' : ''}  ·  encore ${s - p} rang${s - p > 1 ? 's' : ''} pour une place de plus` : `${G.nb()} dompteurs sur ${RECRUES.length}`, 28, 70, 16, DOUX, 'left', 600);
     if (B.sel && membres()[B.sel]) fiche(B.sel); else porte();
   }
   function maj(dt) { B.fete = Math.max(0, clamp(B.fete - dt, 0, 1)); }

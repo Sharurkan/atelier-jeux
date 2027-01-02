@@ -7,7 +7,7 @@ export const PALAIS = {
   cadeau: { or: [12, 25, 60], essence: 0.08 }, // en monstres, par rareté ; chance d'une essence
   etapes: [0, 3, 6, 12], final: 3, // éclats quand tout est posé
 };
-export const ETAPES = ['Ruine', 'Vieille salle', 'Grand hall', 'Palais des ombres'];
+export const ETAPES = ['Ruine', 'Vieille salle', 'Grand hall', 'Grand refuge'];
 export const STYLES = ['Nuit', 'Royal', 'Cristal'];
 // prix : en or, styles Nuit et Royal, les mêmes à tous les portails. Nuit se paie des portails 9 à 32, Royal de 38 à 72. si : ce qui offre le style Cristal [quoi, combien].
 export const MEUBLES = [

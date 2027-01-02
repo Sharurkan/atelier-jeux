@@ -62,7 +62,7 @@ anglais(S.reglages.langue === 'en');
 document.title = tr(meta.title);
 ui.show({
   title: tr(meta.title),
-  text: tr('Ton héros se bat tout seul.\nRends-le plus fort, trouve ses armes\net lève ton armée d’ombres.'),
+  text: tr('Ton héros se bat tout seul.\nRends-le plus fort, trouve ses armes\net apprivoise les monstres que tu vaincs.'),
   button: tr(S.tues ? 'Reprendre' : 'Commencer'),
   onClick: commencer,
 });

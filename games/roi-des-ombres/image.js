@@ -125,8 +125,8 @@ function compose() {
   else if (game.ecran === 'rencontres') ecranRencontres();
   else if (game.ecran === 'ames') {
     ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H);
-    txt('Touche une âme pour changer. Une ombre nouvelle ou une corruption', 26, 86, 16, DOUX, 'left', 600, 490);
-    txt('n’est jamais absorbée sans te demander.', 26, 106, 16, DOUX, 'left', 600, 490);
+    txt('Touche un lien pour changer. Un nouveau compagnon ou une lignée d’or', 26, 86, 16, DOUX, 'left', 600, 490);
+    txt('n’est jamais libéré sans te demander.', 26, 106, 16, DOUX, 'left', 600, 490);
     txt('Toutes :', 26, 148, 19, PAL.fg, 'left', 800);
     boutonsDessus();
   } else if (game.ecran === 'reglages') { ctx.fillStyle = '#0a0718'; ctx.fillRect(0, 0, W, H); txt('Réglages', 26, 60, 38, PAL.fg, 'left', 900); txt(NUMERO, 180, 66, 17, '#a9a3bd', 'left', 700); boutonsDessus(); }

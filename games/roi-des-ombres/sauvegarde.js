@@ -35,12 +35,12 @@ export function decode(texte) {
   if (typeof texte !== 'string' || !texte.trim()) return refus('Rien à lire : colle le code ou choisis un fichier.');
   if (texte.length > TAILLE_MAX) return refus('Ce fichier est trop gros pour être une sauvegarde.');
   const m = /ROI1\.(\d{1,7})\.([a-z0-9]{1,7})\.([\w-]+)/.exec(texte.replace(/\s+/g, ''));
-  if (!m) return refus('Ce n’est pas une sauvegarde du Roi des ombres.');
+  if (!m) return refus('Ce n’est pas une sauvegarde de Dompteur de dieux.');
   const b = m[3].slice(0, +m[1]);
   if (b.length !== +m[1] || controle(b) !== m[2]) return refus('Le code est incomplet ou abîmé. Exporte-le une nouvelle fois.');
   let d;
   try { d = JSON.parse(deBase64(b)); } catch { return refus('Le code est abîmé.'); }
-  if (!objet(d) || d.jeu !== JEU || !objet(d.partie)) return refus('Ce n’est pas une sauvegarde du Roi des ombres.');
+  if (!objet(d) || d.jeu !== JEU || !objet(d.partie)) return refus('Ce n’est pas une sauvegarde de Dompteur de dieux.');
   const erreur = verifie(d.partie);
   return erreur ? refus(erreur) : { partie: d.partie, date: nombre(d.date) ? d.date : 0 };
 }
@@ -71,6 +71,6 @@ function verifie(p) {
 /** Ce qu'on montre pour comparer deux parties. */
 export const resume = (p) => [
   ['Portail', p.portail], ['Record', Math.max(p.meilleur ?? 1, p.record ?? 1, p.portail)], ['Niveau du héros', p.niv],
-  ['Ombres', Object.keys(p.ombres).length], ['Meilleure ombre', Object.values(p.ombres).reduce((m, o) => Math.max(m, o.niv), 0) || '–'],
+  ['Compagnons', Object.keys(p.ombres).length], ['Meilleur compagnon', Object.values(p.ombres).reduce((m, o) => Math.max(m, o.niv), 0) || '–'],
   ['Éveils', p.eveils ?? 0], ['Étage de la Tour', p.tour ?? 0],
 ];

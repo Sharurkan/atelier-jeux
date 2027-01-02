@@ -10,7 +10,7 @@ import { queteAttend, guildeAttend, cadeauPret } from './suivi.js';
 import { salle_, hall, cartes, arene, journal } from './lieux.js';
 
 // ---------- Boutons : une liste refaite à chaque pas, lue par le doigt, le clavier et le dessin ----------
-export const ONGLETS = ['Héros', 'Armes', 'Ombres', 'Tenues'];
+export const ONGLETS = ['Héros', 'Armes', 'Troupe', 'Tenues'];
 export const LIGNES = [['force', 'Force', 'Attaque'], ['vita', 'Vitalité', 'Vie'], ['agi', 'Agilité', 'Coups par seconde'], ['crit', 'Instinct', 'Coup critique']];
 // Les écrans pleins couvrent l'icône maison.
 export const couvre = () => document.body.classList.toggle('fiche', !!(game.stats || game.eveil || game.reveil || game.ecran || R.duel));
@@ -83,18 +83,18 @@ export const DEMI = ['carte', 'album', 'journal', 'chasseur']; // à regarder : 
 export const MENU = [
   { id: 'quetes', nom: 'Quêtes', ouvert: () => M.quetes.ouvertes(), point: () => queteAttend, aide: () => (queteAttend ? 'Une récompense est prête' : 'Trois quêtes et un coffre par jour') },
   { id: 'guilde', nom: 'Guilde', ouvert: () => M.guilde.ouverte(), point: () => guildeAttend, aide: () => (guildeAttend ? 'On t’attend à la guilde' : `Niveau ${M.guilde.niveau()}`) },
-  { id: 'palais', nom: 'Palais', ouvert: () => M.palais.ouvert(), point: () => cadeauPret, aide: () => (cadeauPret ? 'Tes ombres ont un cadeau pour toi' : 'Tes ombres s’y reposent') },
+  { id: 'palais', nom: 'Refuge', ouvert: () => M.palais.ouvert(), point: () => cadeauPret, aide: () => (cadeauPret ? 'Tes compagnons ont un cadeau pour toi' : 'Tes compagnons s’y reposent') },
   { id: 'tour', nom: 'La Tour', ouvert: () => S.meilleur >= REGLES.tour.portail, point: () => !S.tour && !S.vus.includes('tour'), aide: () => `Étage ${Math.min(REGLES.tour.etages, S.tour + 1)} à tenter` },
   { id: 'donjon', nom: 'Donjon', ouvert: () => M.donjonOuvert(), point: () => !S.donjon.descentes && !S.vus.includes('donjon'), aide: () => 'Dix salles à la suite' },
   { id: 'duel', nom: 'Duels', ouvert: () => M.duelOuvert(), point: () => !Object.keys(S.duels).length && !S.vus.includes('duel'), aide: () => 'Toi seul contre un gardien' },
   { id: 'carte', nom: 'Carte des mondes', ouvert: () => true, point: () => false, aide: () => `Portail ${S.portail}, record ${Math.max(S.meilleur, S.portail)}` },
-  { id: 'album', nom: 'Album des ombres', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${[...ESPECES.map((e) => e.id), ...MYTHES].filter((id) => S.ombres[id]).length} / ${ESPECES.length + MYTHES.length} cartes` },
+  { id: 'album', nom: 'Bestiaire', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${[...ESPECES.map((e) => e.id), ...MYTHES].filter((id) => S.ombres[id]).length} / ${ESPECES.length + MYTHES.length} cartes` },
   { id: 'journal', nom: 'Journal', ouvert: () => true, point: () => false, aide: () => 'Et ta journée' },
-  { id: 'chasseur', nom: 'Carte de chasseur', ouvert: () => true, point: () => false, aide: () => journal.titre() },
+  { id: 'chasseur', nom: 'Livret de dompteur', ouvert: () => true, point: () => false, aide: () => journal.titre() },
   { id: 'siege', nom: 'Siège', ouvert: () => !R.ennemi?.special && M.siegeOuvert(), point: () => true, aide: () => 'Toute ton armée est attendue' },
 ];
 // Ce qui arrive ensuite : le prochain lieu à ouvrir ou le prochain monde.
-const JALONS = [[3, 'les Quêtes s’ouvrent'], [6, 'les Duels s’ouvrent'], [REGLES.tour.portail, 'la Tour s’ouvre'], [9, 'le Palais s’ouvre'], [10, 'la Guilde s’ouvre'], [12, 'le Donjon s’ouvre'], [REGLES.eveil.portail, 'l’Éveil t’attend']];
+const JALONS = [[3, 'les Quêtes s’ouvrent'], [6, 'les Duels s’ouvrent'], [REGLES.tour.portail, 'la Tour s’ouvre'], [9, 'le Refuge s’ouvre'], [10, 'la Guilde s’ouvre'], [12, 'le Donjon s’ouvre'], [REGLES.eveil.portail, 'l’Éveil t’attend']];
 const objectif = { portail: -1, meilleur: -1, texte: '' };
 export function prochain() {
   if (objectif.portail === S.portail && objectif.meilleur === S.meilleur) return objectif.texte;
@@ -129,7 +129,7 @@ export function recupere() {
     t: 0,
     source: [...s(n.quetes, 'quête', 'quêtes'), ...s(n.coffres, 'coffre', 'coffres'), ...s(n.cadeaux, 'cadeau', 'cadeaux'), ...s(n.missions, 'expédition', 'expéditions')].join('  ·  '),
     gains: [[S.or - avant.or, (x) => `+${court(x)} or`, PAL.secondary], [S.eclats - avant.eclats, (x) => `+${x} éclat${x > 1 ? 's' : ''}`, '#ffb0c0'], [S.essence - avant.essence, (x) => `+${x} essence${x > 1 ? 's' : ''}`, '#8ff0ff'],
-      [S.ames.length - avant.ames, (x) => `+${x} âme${x > 1 ? 's' : ''} à lever`, '#c59aff'], [S.armes[S.arme].et - avant.et, (x) => `+${x} étoile${x > 1 ? 's' : ''} pour ton arme`, '#ffffff']].filter(([x]) => x > 0).map(([x, f, c]) => [f(x), c]),
+      [S.ames.length - avant.ames, (x) => `+${x} lien${x > 1 ? 's' : ''} à apprivoiser`, '#8ff0e4'], [S.armes[S.arme].et - avant.et, (x) => `+${x} étoile${x > 1 ? 's' : ''} pour ton arme`, '#ffffff']].filter(([x]) => x > 0).map(([x, f, c]) => [f(x), c]),
   };
   juice.flash(PAL.secondary, 0.3, 0.4);
   son('tresor');

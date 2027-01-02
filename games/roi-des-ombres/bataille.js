@@ -90,7 +90,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       if (B.morts.length > 10) B.morts.shift();
       B.morts.push({ id: e.id, x: xE(e), z: e.z, k: kE(e), chef: e.chef, t: 0 });
       Object.assign(B.ennemis[e.i], { entree: 1, r: -1, u: null, touche: 0 });
-      eclat(xE(e), yE(e), e.chef ? 90 : 10, '#a56bff', e.chef ? 900 : 380);
+      eclat(xE(e), yE(e), e.chef ? 90 : 10, '#2fd6c4', e.chef ? 900 : 380);
       if (e.chef) son('ecroule'); else son('mort', { vol: 0.8 });
     },
     siegePiege(g) { for (const e of B.ennemis) if (g.k === 'meute') e.entree = 1; juice.shake(0.5); son('piege'); },
@@ -99,11 +99,11 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     },
     siegeAssaut() {
       for (const s of B.soldats) s.r = 0;
-      juice.flash('#c59aff', 0.55, 0.6);
+      juice.flash('#8ff0e4', 0.55, 0.6);
       juice.shake(1);
       juice.hitstop(0.14);
       son('techCoup');
-      for (let i = 0; i < 5; i++) eclat(520 + i * 80, PIED - 60 - (i % 2) * 120, 16, i % 2 ? '#c59aff' : '#5fe3ff', 900);
+      for (let i = 0; i < 5; i++) eclat(520 + i * 80, PIED - 60 - (i % 2) * 120, 16, i % 2 ? '#8ff0e4' : '#5fe3ff', 900);
     },
     siegeGagne() { annonce('Siège brisé !', 'TON ARMÉE TRIOMPHE', PAL.secondary, 2.6); juice.flash('#ffe2a0', 0.7, 0.9); juice.shake(1); son('victoire'); },
     siegePerdu() { annonce('L’armée recule', 'TU NE PERDS RIEN', PAL.danger, 1.9); son('defaite'); },
@@ -299,7 +299,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
         const x = HEROS_X + fente * 90 + (B.elan > 0 ? (1 - B.elan / ELAN) * 160 : 0);
         ctx.save();
         ctx.translate(x, PIED);
-        halo(ctx, 0, -130, 190, coulRang() ?? '#a56bff', 0.45);
+        halo(ctx, 0, -130, 190, coulRang() ?? '#2fd6c4', 0.45);
         ombreSol(ctx, 2, 1, 62);
         ctx.scale(1.35, 1.35);
         dessineRoi(ctx, { t: B.t, k: B.coup, combo: B.combo, course: B.elan > 0 ? 1 : 0, aura: null, tenue: S.tenue, scene: true });
@@ -342,7 +342,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
   function panneau() {
     const q = R.siege;
     txt('Ton armée', 24, 582, 19, PAL.fg, 'left', 900);
-    txt(`${q.soldats.length} ombre${q.soldats.length > 1 ? 's' : ''}`, 516, 582, 17, PAL.primary, 'right', 800);
+    txt(`${q.soldats.length} compagnon${q.soldats.length > 1 ? 's' : ''}`, 516, 582, 17, PAL.primary, 'right', 800);
     jauge(24, 600, 492, 14, B.vie, B.vie > 0.35 ? '#46d08a' : PAL.danger);
     let max = 1;
     for (const s of q.soldats) max = Math.max(max, s.degats);
@@ -363,11 +363,11 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     ctx.translate(x + w / 2, y + h / 2);
     ctx.scale(p, p);
     ctx.translate(-x - w / 2, -y - h / 2);
-    if (pret) halo(ctx, x + w / 2, y + h / 2, 280, '#a56bff', 0.7, 80);
+    if (pret) halo(ctx, x + w / 2, y + h / 2, 280, '#2fd6c4', 0.7, 80);
     cadre(x, y, w, h, '#1b1436', pret ? '#ffffff' : '#6a55b0', 16, pret ? 3.4 : 2);
     ctx.save();
     ctx.beginPath(); ctx.rect(x + 3, y + 3, (w - 6) * q.charge, h - 6); ctx.clip();
-    cadre(x + 3, y + 3, w - 6, h - 6, pret ? '#7a3dff' : '#4a2f9c', null, 14);
+    cadre(x + 3, y + 3, w - 6, h - 6, pret ? '#139c90' : '#4a2f9c', null, 14);
     ctx.restore();
     txtBord('À l’assaut !', x + w / 2, y + h / 2 - (pret ? 9 : 0), pret ? 38 : 32, pret ? '#ffffff' : '#b9a8e8');
     if (pret) txt('toute l’armée frappe d’un coup', x + w / 2, y + h - 18, 15, '#ffffffd0', 'center', 700);
@@ -386,7 +386,7 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
     dessineDecor(ctx, decor(m, LOOK), 0);
     ctx.fillStyle = '#0a071860'; ctx.fillRect(0, 0, W, 520);
     const vaincu = res?.gagne;
-    halo(ctx, 350, 300, 330, vaincu ? '#7a3dff' : PAL.danger, 0.55);
+    halo(ctx, 350, 300, 330, vaincu ? '#139c90' : PAL.danger, 0.55);
     ctx.translate(360, 508);
     ctx.scale(0.92, 0.92);
     o.t = B.t; o.pose = undefined; o.ombre = !!vaincu; o.forme = 0; o.echelle = echelle({ id: f.chef }) * 0.95; o.flash = 0;
@@ -403,20 +403,20 @@ export function creerBataille({ ctx, S, R, M, A, PAL, AURA, look, echelle, avanc
       cadre(44, 536, 452, 132, '#0b0814', vaincu ? '#8dffb0' : '#ff8a96', 14, 2.4);
       if (vaincu) {
         txt(`+${court(res.or)} or`, W / 2, 566, 28, PAL.secondary, 'center', 900);
-        txt(res.montees ? `${res.montees} ombre${res.montees > 1 ? 's ont gagné' : ' a gagné'} au moins un niveau` : 'XP pour toutes tes ombres', W / 2, 600, 19, PAL.fg, 'center', 700);
+        txt(res.montees ? `${res.montees} compagnon${res.montees > 1 ? 's ont gagné' : ' a gagné'} au moins un niveau` : 'XP pour tous tes compagnons', W / 2, 600, 19, PAL.fg, 'center', 700);
         txt(`Une nouvelle bannière flotte dans ton armée  ·  ${Math.round(res.duree)} s`, W / 2, 636, 16, '#d9c2ff', 'center', 600, 430);
       } else {
         txt(res.vague === 3 ? `Il restait ${Math.max(1, Math.round(res.reste * 100))} % de vie au chef` : `Tombée à la vague ${res.vague + 1}`, W / 2, 570, 22, '#ffffff', 'center', 800);
         txt('Tu n’as rien perdu.', W / 2, 602, 18, DOUX, 'center', 600);
-        txt('Fais monter tes ombres, puis retente quand tu veux.', W / 2, 634, 17, DOUX, 'center', 600);
+        txt('Fais monter tes compagnons, puis retente quand tu veux.', W / 2, 634, 17, DOUX, 'center', 600);
       }
     } else {
       const n = Object.keys(S.ombres).length;
       const r = f.total / M.dpsArmee();
-      const [avis, coul] = r < 60 ? ['Ton armée est prête', '#8dffb0'] : r < 100 ? ['Ce sera serré', PAL.secondary] : ['Trop tôt, renforce tes ombres', '#ff8a96'];
+      const [avis, coul] = r < 60 ? ['Ton armée est prête', '#8dffb0'] : r < 100 ? ['Ce sera serré', PAL.secondary] : ['Trop tôt, renforce tes compagnons', '#ff8a96'];
       cadre(44, 536, 452, 132, '#0b0814', coul, 14, 2.4);
       txt(ok ? avis : `Prochain siège : passe le portail ${f.p}`, W / 2, 564, 25, ok ? coul : PAL.fg, 'center', 900, 430);
-      txt(`Tes ${n} ombres se battent toutes ensemble`, W / 2, 598, 18, PAL.fg, 'center', 700);
+      txt(`Tes ${n} compagnons se battent tous ensemble`, W / 2, 598, 18, PAL.fg, 'center', 700);
       txt('3 vagues, puis un chef géant. Rien à perdre.', W / 2, 624, 16, DOUX, 'center', 600);
       txt('Gains : or, XP pour toutes, une bannière', W / 2, 648, 16, DOUX, 'center', 600);
     }

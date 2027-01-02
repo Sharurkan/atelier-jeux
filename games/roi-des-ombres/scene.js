@@ -7,9 +7,9 @@ import { PLACES } from './places.js';
 import { solY, solK, typeDe, mouvement, PIED, ombreSol, effet, deLoin } from './combat.js';
 import { SOL, HAUT, precharge, suitEveils, decor, dessineDecor, dessineAvant, melange } from './decor.js';
 import { dessineMonstre } from './monstres.js';
-import { ESP, COUL_RANG } from './donnees.js';
+import { ESP, COUL_RANG, nomEvolue } from './donnees.js';
 import { depart, dieuFilme } from './pantins-mythes.js';
-import { flaque, TRAINEES, dessineMarques, entree, entreeFond, entreeDevant, dessineMort } from './theatre.js';
+import { TRAINEES, dessineMarques, entree, entreeFond, entreeDevant, dessineMort } from './theatre.js';
 import { halo, ligne, rond, TAU, dur, flammes } from './trait.js';
 import { eclaire } from './lumiere.js';
 import { meteoFond, meteoDevant, eclair } from './meteo.js';
@@ -59,7 +59,9 @@ const classe = (id) => (taille(id) > 1.05 ? 0 : taille(id) > 0.7 ? 1 : 2);
 export const hautO = (i) => taille(S.equipe[i]) * HEROS * 0.85;
 export const AURA = FORMES_OMBRE.map((f) => f.aura);
 export const look = (id) => M.forme(id) + (S.ombres[id]?.corrompue ? 3 : 0); // habillage : 3 à 5 pour une ombre corrompue
-export const nomForme = (id) => `${titre(S.ombres[id]?.niv ?? 1)}${S.ombres[id]?.corrompue ? ' corrompu' : ''}`;
+/** Le nom de ton compagnon, qui change quand il évolue. */
+export const nomDe = (id) => nomEvolue(id, S.ombres[id] ? M.forme(id) : 0);
+export const nomForme = (id) => `${titre(S.ombres[id]?.niv ?? 1)}${S.ombres[id]?.corrompue ? ' doré' : ''}`;
 export const tour = () => (R.ennemi?.special === 'tour' ? R.ennemi : null);
 export const places = Array.from({ length: 6 }, () => ({ x: 0, y: 0, k: 1, z: 0 }));
 const rangs = []; // indices des ombres, du fond vers l'avant
@@ -142,22 +144,17 @@ function dessineOmbre(i) {
   const pas = R.phase === 'marche' && !enFilm(e.id) && !e.mythe ? Math.abs(Math.sin(anim.t * (e.boss ? 7 : 11) + i)) * 7 : 0;
   const h = v.h * (e.boss ? 1.25 : 1) + pas;
   if (anim.scene?.id === e.id) return; // elle est en train de naître
-  const q = anim.intro > 0 && !R.donjon ? 1 - anim.intro / anim.introD : 1; // devant un gardien, elles sortent une à une de l'ombre du héros
+  const q = anim.intro > 0 && !R.donjon ? 1 - anim.intro / anim.introD : 1; // devant un gardien, ils accourent un à un
   const s0 = clamp((q - 0.22 - Math.max(0, rangs.indexOf(i)) * 0.07) / 0.3, 0, 1);
   const s = q < 0.12 ? 1 - q / 0.12 : s0;
   if (s < 1) {
-    const va = q < 0.12 ? 1 : clamp((q - 0.12) / 0.14, 0, 1);
-    const fx = TUNING.herosX + (x - TUNING.herosX) * va;
-    const large = assise(e.id) * k * (e.boss ? 1.5 : 1);
-    flaque(ctx, fx, PIED + (SOL + y - PIED) * va + 3, large * (0.5 + 0.6 * va) * Math.min(1, (1 - s) * 5), AURA[look(e.id)], anim.t);
     if (s <= 0) return;
-    const haut = hautO(i) * 1.25 + 20;
     ctx.save();
-    ctx.beginPath(); ctx.rect(-W * 2, -W * 2, W * 6, W * 2 + py + 5); ctx.clip();
-    ctx.translate(0, haut * (1 - s) ** 1.6);
-    dessineMonstreOmbre(e, i, px, py, kk, v, court, u);
+    ctx.globalAlpha *= Math.min(1, s * 3);
+    ctx.translate(-(300 + x * 0.4) * (1 - s) ** 1.5, 0);
+    ombreSol(ctx, px, py + 2, assise(e.id) * kk * (e.boss ? 1 : 1.05), v.alpha, h);
+    dessineMonstreOmbre(e, i, px, py - Math.abs(Math.sin(s * 9)) * 9 * (1 - s) - h, kk, v, true, u);
     ctx.restore();
-    halo(ctx, px, py - haut * 0.4 * s, haut * 0.5, AURA[look(e.id)], (1 - s) * 0.9);
     return;
   }
   ctx.save();
@@ -367,10 +364,9 @@ export function scene() {
     ctx.save();
     ctx.translate(ex(), SOL + 10);
     ombreSol(ctx, 0, 4, 90);
-    halo(ctx, 0, -40, 170, '#7a3dff', 0.7);
-    ctx.globalAlpha = k;
-    ctx.scale(1, 0.86);
-    dessineMonstre(ctx, ESP[id], { t: 0.5, ombre: true, forme: R.choix.corrompu ? 3 : 0, echelle: mort?.k ?? echelle({ id }) });
+    halo(ctx, 0, -40, 170, R.choix.corrompu ? CORROMPU.vif : '#2fd6c4', k);
+    ctx.scale(1, 0.9); // vaincu, il attend ta réponse
+    dessineMonstre(ctx, ESP[id], { t: anim.t * 0.5, ombre: true, forme: R.choix.corrompu ? 3 : 0, sansRuban: true, echelle: mort?.k ?? echelle({ id }) });
     ctx.restore();
   }
   if (anim.leve && !S.equipe.includes(anim.leve.id)) { // au repos : elle vient montrer son sceau, puis repart. Dans l'équipe, il se grave sous elle.
@@ -398,11 +394,7 @@ export function scene() {
   ctx.save();
   const coup = anim.coup;
   const fuit = R.phase === 'repli' && !anim.rideau;
-  if (anim.rideau && R.phase === 'repli') { // il s'enfonce dans l'ombre, au milieu des siennes
-    flaque(ctx, TUNING.herosX, PIED, 120 * doux(anim.rideau / 0.25), '#7a3dff', anim.t);
-    ctx.beginPath(); ctx.rect(-W, -W, W * 3, W + PIED + 4); ctx.clip();
-    ctx.translate(0, 190 * doux((anim.rideau - 0.2) / 0.7));
-  }
+  if (anim.rideau && R.phase === 'repli') ctx.translate(-340 * doux((anim.rideau - 0.1) / 0.8), 0); // ses compagnons l'emmènent à l'abri
   ctx.translate(TUNING.herosX - anim.repli * 260 - anim.blesse * 14 + (fuit ? -1 : 1) * elan(coup) * 98, PIED);
   if (!anim.rideau || R.phase !== 'repli') ombreSol(ctx, 2, 1, 62);
   if (fuit) ctx.scale(-1, 1);

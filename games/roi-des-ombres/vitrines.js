@@ -1,5 +1,5 @@
 // Trois vitrines : l'emblème de rang qui se brise, le mur d'armes et la comparaison de deux ombres.
-import { ARMES, ESP, ELEMENTS, MONDES, mondeDe, RARETES, RANGS, COUL_RANG, TENUES } from './donnees.js';
+import { ARMES, ESP, ELEMENTS, MONDES, mondeDe, RARETES, RANGS, COUL_RANG, TENUES, SIGLES } from './donnees.js';
 import { melange } from './decor.js';
 import { halo, ligne, dur, TAU } from './trait.js';
 import { decorDieu } from './decors-dieux.js';
@@ -20,7 +20,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     dur(ctx, LOSANGE.map((v) => v * 1.06)); ctx.fillStyle = c; ctx.fill();
     dur(ctx, LOSANGE.map((v) => v * 0.92)); ctx.fillStyle = '#120c26'; ctx.fill();
     dur(ctx, [-37, -31, 0, -48, 37, -31, 47, 6, -47, 6]); ctx.fillStyle = `${c}38`; ctx.fill();
-    txt(RANGS[r], 0, 3, RANGS[r].length > 1 ? 46 : 62, melange(c, '#ffffff', 0.35), 'center', 900);
+    txt(SIGLES[r], 0, 3, SIGLES[r].length > 2 ? 34 : 46, melange(c, '#ffffff', 0.35), 'center', 900);
     if (fissure > 0) for (const l of [[-6, -50, 6, -20, -10, 2, 8, 30, -2, 54], [6, -20, 30, -12, 48, -20], [-10, 2, -30, 10, -48, 2]]) {
       const n = Math.max(4, Math.ceil(l.length * fissure / 2) * 2);
       ligne(ctx, '#ffffff', 3.4, ...l.slice(0, n));
@@ -114,7 +114,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     for (const x of [6, W - 6]) for (const y of [Y0 + 150, Y0 + 430]) halo(ctx, x, y, 120, '#ff9a3c', 0.34 + 0.08 * Math.sin(t * 9 + y) + 0.05 * Math.sin(t * 23 + x)); // les torches, hors champ
     ARMES.forEach((a, i) => {
       const [x, y] = casier(i);
-      txt(RANGS[a.rang], x + CW / 2, y + CH - 11, 15, S.armes[a.id] ? '#120c26' : '#8d80b8', 'center', 900);
+      txt(SIGLES[a.rang], x + CW / 2, y + CH - 11, 15, S.armes[a.id] ? '#120c26' : '#8d80b8', 'center', 900);
       if (S.arme === a.id) { cadre(x + 4, y + 4, CW - 8, CH - 30, null, PAL.accent, 10, 2.6); txt('Portée', x + CW / 2, y + 16, 13, PAL.accent, 'center', 900); } else if (id === a.id) cadre(x + 4, y + 4, CW - 8, CH - 30, null, '#ffffff', 10, 2.6);
     });
     ligne(ctx, '#ffc65c', 3, 0, Y0, W, Y0); ligne(ctx, '#ffc65c', 3, 0, Y0 + MH, W, Y0 + MH);
@@ -170,7 +170,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
   const DIT = {
     ok: ['Tu affrontes directement son maître.', 'Ensuite, tu reviens à ton portail, au même point.'],
     loin: ['Tu n’es pas encore passé par là.', 'Continue d’avancer : tu vas la croiser.'],
-    reserve: ['Tu as déjà son âme en réserve !', 'Il ne reste qu’à la lever, dans l’onglet Ombres.'],
+    reserve: ['Tu as déjà son lien en réserve !', 'Il ne reste qu’à l’apprivoiser, dans l’onglet Troupe.'],
     attend: ['Finis d’abord ce que tu es en train de faire,', 'puis reviens ici.'],
     eue: ['Elle est déjà dans ton armée.', ''],
   };
@@ -197,7 +197,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     cadre(24, 540, 492, 92, CARTE, PAL.secondary, 12, 2.4);
     txt(ps.length > 1 ? `Portails ${ps.join(' et ')}` : `Portail ${ps[0]}`, W / 2, 570, 28, PAL.secondary, 'center', 900);
     txt(vu ? m.nom : 'Monde inconnu', W / 2, 605, 20, PAL.fg, 'center', 700);
-    txt(e.mythe ? 'Bats ce dieu : son ombre est à toi, sans tirage' : e.boss ? 'C’est le gardien de ce monde' : 'C’est le dernier ennemi de ces portails', W / 2, 660, 19, DOUX, 'center', 700, 480);
+    txt(e.mythe ? 'Bats ce dieu : il te jure fidélité, sans tirage' : e.boss ? 'C’est le gardien de ce monde' : 'C’est le dernier ennemi de ces portails', W / 2, 660, 19, DOUX, 'center', 700, 480);
     DIT[M.chasse.etat(id)].forEach((s, i) => txt(s, W / 2, 698 + i * 26, 19, PAL.fg, 'center', 700, 490));
   }
 

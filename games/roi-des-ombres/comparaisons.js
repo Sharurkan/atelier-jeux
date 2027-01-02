@@ -10,7 +10,7 @@ import { pct } from './panneau.js';
 
 // Avant / après : ce que change une tenue, comparée à celle portée.
 const COMPARE = [['Attaque', () => M.attaque(), court], ['Vie', () => M.vieMax(), court], ['Coups par seconde', () => M.cadence(), (v) => v.toFixed(2).replace('.', ',')], ['Critique', () => M.crit(), (v) => pct(v)],
-  ['Dégâts d’un critique', () => M.critDegats(), (v) => `×${v.toFixed(1).replace('.', ',')}`], ['Dégâts des ombres', () => M.multOmbre(), (v) => `×${v.toFixed(2).replace('.', ',')}`], ['Or gagné', () => M.multOr(), (v) => `×${v.toFixed(2).replace('.', ',')}`]];
+  ['Dégâts d’un critique', () => M.critDegats(), (v) => `×${v.toFixed(1).replace('.', ',')}`], ['Dégâts des compagnons', () => M.multOmbre(), (v) => `×${v.toFixed(2).replace('.', ',')}`], ['Or gagné', () => M.multOr(), (v) => `×${v.toFixed(2).replace('.', ',')}`]];
 export const ecart = { cle: '', l: [], cleT: '', t: [] };
 /** Lit une valeur comme si on gardait le bonus de cette tenue. */
 function avecTenue(i, f) { const t = S.bonus; S.bonus = i; try { return f(); } finally { S.bonus = t; } }

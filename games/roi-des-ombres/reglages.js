@@ -28,7 +28,7 @@ const REGLAGES = [
   { id: 'confort', nom: 'Affichage et confort', aide: () => 'Écran, batterie, effets, dégâts, symboles, une main', ouvre: true, val: () => false, agir: () => { ouvreEcran('confort'); son('clic'); } },
   { id: 'langue', nom: 'Langue', aide: () => (S.reglages.langue === 'en' ? 'Anglais' : 'Français'), mot: () => (S.reglages.langue === 'en' ? 'FR' : 'EN'), val: () => true, agir: () => { S.reglages.langue = S.reglages.langue === 'en' ? 'fr' : 'en'; anglais(S.reglages.langue === 'en'); document.title = tr(meta.title); son('clic'); sauver(); } },
   { id: 'sauvegarde', nom: 'Sauvegarde', aide: () => 'Exporter ou importer ta partie', ouvre: true, val: () => false, agir: () => ouvreSauvegarde() },
-  { id: 'ames', nom: 'Automatique', aide: () => 'Les âmes, les achats et les rencontres', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); son('clic'); } },
+  { id: 'ames', nom: 'Automatique', aide: () => 'Les liens, les achats et les rencontres', ouvre: true, val: () => false, agir: () => { ouvreEcran('ames'); son('clic'); } },
   { id: 'nouvelle', nom: 'Nouvelle partie', aide: () => 'Tout recommencer depuis le début', ouvre: true, val: () => false, agir: () => ouvreSauvegarde(true) },
 ];
 const CONFORT = ['ecran', 'eco', 'calme', 'degats', 'symboles', 'main'];
@@ -69,7 +69,7 @@ function ouvreSauvegarde(nouvelle = false) {
 export const LOTS = [[1, '×1'], [10, '×10'], ['max', 'Max']];
 export function choisitLot(v) { S.reglages.lot = v; son('clic'); sauver(); }
 export const lotSuivant = () => choisitLot(LOTS[(LOTS.findIndex(([v]) => v === S.reglages.lot) + 1) % 3][0]);
-export const AUTOS = [[null, 'Demander', '#4a4668'], ['ame', 'Âme', '#7a3dff'], ['absorbe', 'Absorber', '#1c7f96']];
+export const AUTOS = [[null, 'Demander', '#4a4668'], ['ame', 'Lien', '#7a3dff'], ['absorbe', 'Libérer', '#1c7f96']];
 export const autoDe = (id) => AUTOS.find(([v]) => v === (S.reglages.ames[id] ?? null));
 export const PAR_RANG = [...ESPECES].sort((a, z) => z.rar - a.rar);
 export const aChoisir = () => !!R.choix && !M.auto();
@@ -84,10 +84,10 @@ export const CASES = [
 ];
 // Rencontres automatiques : [clé, titre, ce qu'il faut savoir, [réponse, nom]…].
 export const RENCONTRES = [
-  ['marchand', 'Le marchand des limbes', ['Le jeu achète avec ton or, sauf ta réserve.', 'Pas assez d’or : rien n’est acheté.'], [[null, 'Demander'], ['etoile', 'Étoile'], ['ame', 'Âme'], ['essence', 'Essence'], ['passe', 'Non merci']]],
-  ['rouge', 'Les portails rouges', ['« Si je suis prêt » : seulement si tu peux battre le chef.', 'Si tu tombes, tu ne perds rien.'], [[null, 'Demander'], ['pret', 'Si je suis prêt'], ['entre', 'Entrer'], ['passe', 'Contourner']]],
+  ['marchand', 'Le marchand des limbes', ['Le jeu achète avec ton or, sauf ta réserve.', 'Pas assez d’or : rien n’est acheté.'], [[null, 'Demander'], ['etoile', 'Étoile'], ['ame', 'Lien'], ['essence', 'Essence'], ['passe', 'Non merci']]],
+  ['rouge', 'Les portails fêlés', ['« Si je suis prêt » : seulement si tu peux battre le chef.', 'Si tu tombes, tu ne perds rien.'], [[null, 'Demander'], ['pret', 'Si je suis prêt'], ['entre', 'Entrer'], ['passe', 'Contourner']]],
   ['coffre', 'Les coffres abandonnés', ['Un sur trois est une Mimique : le combat se lance tout seul.', 'Si tu perds contre elle, tu ne perds rien.'], [[null, 'Demander'], ['ouvre', 'Ouvrir'], ['passe', 'Laisser']]],
-  ['rival', 'Ton rival', ['Un duel sans tes ombres : 1 éclat et une étoile si tu gagnes.', 'Si tu perds, il s’en va, rien de plus.'], [[null, 'Demander'], ['bat', 'Se battre'], ['passe', 'L’ignorer']]],
+  ['rival', 'Ton rival', ['Un duel sans tes compagnons : 1 éclat et une étoile si tu gagnes.', 'Si tu perds, il s’en va, rien de plus.'], [[null, 'Demander'], ['bat', 'Se battre'], ['passe', 'L’ignorer']]],
 ];
 export const aRepondre = () => !!R.rencontre && M.autoRencontre() === null;
 export const GARDES = ['Rien', 'Un quart', 'La moitié'];

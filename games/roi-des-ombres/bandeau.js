@@ -1,6 +1,6 @@
 // Le haut de l’écran pendant le combat, et les annonces.
 import { juice, clamp } from '@kit/index.js';
-import { COUL_RANG, RANGS, REGLES_TOUR, ELEMENTS, ESP } from './donnees.js';
+import { COUL_RANG, RANGS, SIGLES, REGLES_TOUR, ELEMENTS, ESP } from './donnees.js';
 import { dur, rond, ligne, halo } from './trait.js';
 import { POUVOIR } from './donjon.js';
 import { SOL } from './decor.js';
@@ -27,7 +27,7 @@ export function haut() {
   if (R.siege) return bataille.haut();
   const rang = anim.rang ? anim.rangDe : Math.max(...S.tenues);
   cadre(12, 12, 44, 44, '#0b0814c0', COUL_RANG[rang], 8, 2);
-  txt(RANGS[rang], 34, 35, 26, COUL_RANG[rang], 'center', 900);
+  txt(SIGLES[rang], 34, 35, 20, COUL_RANG[rang], 'center', 900);
   txt(`Niveau ${S.niv}`, 66, 24, 19, '#ffffff', 'left', 800);
   jauge(68, 42, 96, 6, S.xp / M.xpMax(), '#5fe3ff');
   const et = tour();
@@ -42,7 +42,7 @@ export function haut() {
     if (i === n) { dur(ctx, [x + 2, 36, x + 10, 44, x + 2, 52, x - 6, 44]); ctx.fillStyle = R.vague >= n ? PAL.danger : '#ff4d7490'; ctx.fill(); } else { rond(ctx, x, 44, 4); ctx.fill(); }
   }
   if (et) txt(REGLES_TOUR.find((x) => x.k === et.regle).aide, 278, 64, 17, '#ffffff', 'center', 800, 356);
-  else if (!R.donjon) txt(`${R.rouge ? 'Portail rouge' : 'Portail'} ${S.portail}${mau ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, R.rouge ? '#ff8a96' : '#ffffffc0', 'center', R.rouge ? 900 : 600);
+  else if (!R.donjon) txt(`${R.rouge ? 'Portail fêlé' : 'Portail'} ${S.portail}${mau ? ` · cauchemar ${M.cycle()}` : ''}`, W / 2, 64, 15, R.rouge ? '#ff8a96' : '#ffffffc0', 'center', R.rouge ? 900 : 600);
   if (!(R.ennemi?.boss || R.ennemi?.elite) && !(R.donjon && R.donjon.phase !== 'combat') && Object.keys(S.ombres).length > 1) { const f = ELEMENTS[M.monde().faible]; txt(`Craint : ${f.nom}`, W / 2, 84, 15, f.coul, 'center', 800); if (mau) { cadre(146, 104, 248, 50, '#0b0814d0', mau.coul, 9, 1.8); txt(mau.nom, 270, 119, 17, mau.coul, 'center', 900); txt(mau.aide, 270, 140, 16, '#ffffff', 'center', 700, 232); } }
   if (!et && !M.occupe() && !R.piege && !anim.rideau && place.libres < 1 && !place.rentrees && anim.objectif < TUNING.objectif) { ctx.save(); ctx.globalAlpha = clamp((TUNING.objectif - anim.objectif) / 0.6, 0, 1); cadre(W / 2 - 128, 484, 256, 25, '#0b0814a8', null, 7); txt(prochain(), W / 2, 497, 16, '#ffe2a8', 'center', 800, 240); ctx.restore(); }
   const ciel = et ? null : M.meteo();
@@ -81,7 +81,7 @@ export function haut() {
     if (e.boss && barreStylee(e.id)) barreGardien(ctx, vue, e.id, x, y, e.vie / e.max, anim.vieE, anim.t);
     else jauge(x, y, w, chef ? 13 : 8, anim.vieE, '#ffffff');
     if (!(e.boss && barreStylee(e.id))) jauge(x, y, w, chef ? 13 : 8, Math.min(anim.vieE, e.vie / e.max), chef ? PAL.danger : '#ff6a6a', '#00000000');
-    if (chef) txtBord(`${ESP[e.id].nom}${e.corrompu ? ' corrompu' : ''}`, W / 2, e.boss ? 82 : 90, 18, e.corrompu ? CORROMPU.clair : '#ffffff');
+    if (chef) txtBord(`${ESP[e.id].nom}${e.corrompu ? ' doré' : ''}`, W / 2, e.boss ? 82 : 90, 18, e.corrompu ? CORROMPU.clair : '#ffffff');
   }
   ctx.save(); // les chiffres passent devant la barre de vie, dans le repère du combat
   ctx.translate(W / 2, PIED);

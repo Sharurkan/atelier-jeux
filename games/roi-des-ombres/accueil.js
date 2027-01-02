@@ -1,4 +1,5 @@
 // Écran titre et bilan de retour.
+import { dieuPret } from './pantins-mythes.js';
 import { court } from './logique.js';
 import { ESP, MONDES, COUL_RANG } from './donnees.js';
 import { halo } from './trait.js';
@@ -26,7 +27,7 @@ export function conseil() {
   if (eveilVisible() && S.renait) return { texte: 'Choisir ma Faveur', aide: 'Un bonus gratuit jusqu’au prochain Éveil', agir: () => ouvreEveil('renait') };
   if (eveilVisible() && eveilUtile()) return { texte: 'Voir l’Éveil', aide: S.eveils ? 'Tes éclats peuvent acheter un talent' : 'Tu peux t’éveiller et repartir plus fort', agir: () => ouvreEveil('arbre') };
   if (M.guilde.attend()) return { texte: 'Aller à la guilde', aide: 'On t’attend à la guilde', agir: () => ouvreEcran('guilde') };
-  if (S.ames.length) return { texte: 'Trier tes âmes', aide: `Âmes en attente : ${S.ames.length}`, agir: () => { game.onglet = 2; A.sort(0); } };
+  if (S.ames.length) return { texte: 'Trier tes liens', aide: `Liens en attente : ${S.ames.length}`, agir: () => { game.onglet = 2; A.sort(0); } };
   const g = A.meilleure(true);
   if (g && !g.pareil && g.gain > 0.05) return { texte: 'Prendre la meilleure équipe', aide: 'Une équipe plus forte t’attend', agir: () => { game.onglet = 2; meilleure(); } };
   return { texte: 'Améliorer ton héros', aide: 'Ton or peut le rendre plus fort', agir: () => { game.onglet = 0; } };
@@ -38,7 +39,7 @@ export function ecranAbsence() {
   ctx.fillStyle = '#0b0814c8';
   ctx.fillRect(0, 0, W, H);
   cadre(36, 150, 468, 680, PAL.bg, PAL.primary, 18, 2.6);
-  txt('Tes ombres ont veillé', W / 2, 198, 33, PAL.fg, 'center', 900);
+  txt('Tes compagnons ont veillé', W / 2, 198, 33, PAL.fg, 'center', 900);
   const h = Math.floor(a.s / 3600);
   txt(`${h ? `${h} h ` : ''}${Math.floor((a.s % 3600) / 60)} min d’absence`, W / 2, 234, 19, DOUX, 'center', 600);
   txt(`+${court(a.or * Math.min(1, a.t / 0.8))} or`, W / 2, 292, 52, PAL.secondary, 'center', 900);
@@ -53,7 +54,7 @@ export function ecranAbsence() {
       txt(`Niv. ${m.de} → ${m.a}`, x + 68, y + 41, 17, '#8dffb0', 'left', 800);
     });
     if (a.montees.length > 4) txt(`et ${a.montees.length - 4} de plus`, 478, 384, 16, DOUX, 'right', 700);
-  } else txt('Tes ombres ont gagné de l’XP', W / 2, 440, 19, DOUX, 'center', 600);
+  } else txt('Tes compagnons ont gagné de l’XP', W / 2, 440, 19, DOUX, 'center', 600);
   if (pret) txt(pret > 1 ? `${pret} expéditions terminées` : '1 expédition terminée', W / 2, 562, 20, '#8dffb0', 'center', 800);
   txt('À faire en premier', W / 2, 604, 17, '#c5a8ff', 'center', 800);
   txt(a.conseil.aide, W / 2, 630, 20, PAL.fg, 'center', 700, 430);
@@ -77,7 +78,7 @@ export function ecranTitre() {
   dessineDecor(ctx, decor(MONDES[3], LOOK), anim.defile);
   ctx.fillStyle = PAL.bg;
   ctx.fillRect(0, HAUT, W, H - HAUT);
-  halo(ctx, W / 2, 420, 330, '#7a3dff', 0.6);
+  halo(ctx, W / 2, 420, 330, '#139c90', 0.6);
   // Tes vraies ombres derrière toi, les plus fortes au fond. Au tout début, deux géants à venir, dans le noir.
   const a = accueil();
   for (let i = 0; i < a.length; i++) {
@@ -87,7 +88,7 @@ export function ecranTitre() {
     ctx.save();
     ctx.translate(x, y + Math.sin(anim.t * 1.1 + i * 1.9) * 3);
     ctx.scale(d * k, k);
-    dessineMonstre(ctx, e, { t: anim.t + i * 1.3, ombre: true, forme: o ? look(id) : 0, echelle: 1 / (e.boss ? 1.5 : 1) });
+    dessineMonstre(ctx, e, { t: anim.t + i * 1.3, ombre: true, forme: o ? look(id) : 0, sansRuban: !o, echelle: 1 / (e.boss ? 1.5 : 1) });
     ctx.restore();
   }
   brumeTitre();
@@ -99,7 +100,8 @@ export function ecranTitre() {
   const g = fonduBas();
   ctx.drawImage(g, 0, 570, W, 390);
   chauffeRoi(S.tenue, S.arme); // le combat se prépare ici : au premier coup, tout est prêt
-  for (const id of S.equipe) chauffe(id, look(id));
+  for (const id of S.equipe) chauffe(id);
+  if (!S.tues && S.portail === 1 && !S.eveils) dieuPret('seraphin'); // l'ouverture le montre
 }
 
 export function commencer() {

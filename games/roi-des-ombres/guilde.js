@@ -8,21 +8,21 @@ export const GUILDE = {
   prix: [3500, 6000, 1e5, 1.5e6, 2e9, 1.5e10, 4e11, 1e14, 1e15], // recruter, selon le nombre de chasseurs ordinaires déjà là
   legende: { niveaux: [4, 8], prix: [3e8, 8e11] }, // niveaux où un légendaire se présente
   travail: { base: 1, chef: 10 }, // travail gagné par monstre vaincu
-  rangs: [300, 1200, 3600, 9000, 20000], // travail pour l'examen de D, C, B, A, S
+  rangs: [300, 1200, 3600, 9000, 20000], // travail pour chaque examen, d'Étain à Platine
   examen: [35000, 4.5e7, 5e9, 9e11, 5e15], // son prix pour le premier chasseur à l'avoir : payable vers les portails 17, 34, 43, 55 et 75
   fois: 2, // puis il double pour chaque chasseur qui a déjà ce rang
 };
-export const RANGS_G = ['E', 'D', 'C', 'B', 'A', 'S'];
+export const RANGS_G = ['Bois', 'Étain', 'Bronze', 'Argent', 'Or', 'Platine'];
 const p = (x) => `${Math.round(x * 100)} %`;
-// v : valeur du bonus, du rang E au rang S.
+// v : valeur du bonus, du rang Bois au rang Platine.
 export const RECRUES = [
   { id: 'forge', nom: 'Brann', metier: 'Forgeron', coul: '#ff8a3a', v: [0.05, 0.08, 0.12, 0.16, 0.2, 0.25], aide: (x) => `Forger coûte ${p(x)} de moins` },
   { id: 'soin', nom: 'Ysée', metier: 'Guérisseuse', coul: '#5fe08a', v: [0.03, 0.05, 0.08, 0.11, 0.14, 0.18], aide: (x) => `+${p(x)} de vie après chaque monstre` },
-  { id: 'eclaireur', nom: 'Tamo', metier: 'Éclaireur', coul: '#4fd8d8', v: [0.08, 0.13, 0.18, 0.23, 0.29, 0.35], aide: (x) => `Expéditions ${p(x)} plus courtes` },
+  { id: 'eclaireur', nom: 'Tamo', metier: 'Pisteur', coul: '#4fd8d8', v: [0.08, 0.13, 0.18, 0.23, 0.29, 0.35], aide: (x) => `Expéditions ${p(x)} plus courtes` },
   { id: 'marchande', nom: 'Odile', metier: 'Marchande', coul: '#ffc65c', v: [0.1, 0.18, 0.27, 0.37, 0.48, 0.6], aide: (x) => `+${p(x)} d’or en ton absence` },
-  { id: 'maitre', nom: 'Garen', metier: 'Maître d’armes', coul: '#ff6a6a', v: [0.1, 0.18, 0.27, 0.37, 0.48, 0.6], aide: (x) => `Tu gagnes ${p(x)} d’XP en plus` },
-  { id: 'dresseuse', nom: 'Lira', metier: 'Dresseuse', coul: '#b58aff', v: [0.05, 0.09, 0.14, 0.2, 0.27, 0.35], aide: (x) => `Tes ombres gagnent ${p(x)} d’XP en plus` },
-  { id: 'alchimiste', nom: 'Nox', metier: 'Alchimiste', coul: '#8dff6a', v: [0.1, 0.17, 0.25, 0.33, 0.41, 0.5], aide: (x) => `${p(x)} de chance de doubler l’essence d’une âme` },
+  { id: 'maitre', nom: 'Aldric', metier: 'Maître d’armes', coul: '#ff6a6a', v: [0.1, 0.18, 0.27, 0.37, 0.48, 0.6], aide: (x) => `Tu gagnes ${p(x)} d’XP en plus` },
+  { id: 'dresseuse', nom: 'Lira', metier: 'Dresseuse', coul: '#b58aff', v: [0.05, 0.09, 0.14, 0.2, 0.27, 0.35], aide: (x) => `Tes compagnons gagnent ${p(x)} d’XP en plus` },
+  { id: 'alchimiste', nom: 'Nox', metier: 'Alchimiste', coul: '#8dff6a', v: [0.1, 0.17, 0.25, 0.33, 0.41, 0.5], aide: (x) => `${p(x)} de chance de doubler l’essence d’un monstre libéré` },
   { id: 'carto', nom: 'Séla', metier: 'Cartographe', coul: '#6ab8ff', v: [2, 3, 5, 7, 9, 12], aide: (x) => `+${x} s à chaque étage de la Tour` },
   { id: 'runes', nom: 'Doran', metier: 'Graveur de runes', coul: '#5fa8ff', v: [0.05, 0.09, 0.13, 0.18, 0.24, 0.3], aide: (x) => `Ta technique se charge ${p(x)} plus vite` },
   { id: 'astre', nom: 'Célène', metier: 'Astrologue', coul: '#ffe27a', legende: true, v: [0.04, 0.07, 0.1, 0.13, 0.16, 0.2], aide: (x) => `+${p(x)} d’éclats à chaque Éveil` },
@@ -47,7 +47,7 @@ export function creerGuilde({ S, rng, emet }) {
   /** Bonus d'un métier, 0 s'il n'est pas dans la guilde. */
   const bonus = (id) => { const m = G.membres[id]; return m ? RECRUE[id].v[m.r] : 0; };
   const prix = (id) => { const l = RECRUES.filter((r) => r.legende).findIndex((r) => r.id === id); return l >= 0 ? GUILDE.legende.prix[l] : GUILDE.prix[RECRUES.filter((r) => !r.legende && G.membres[r.id]).length] ?? GUILDE.prix.at(-1); };
-  const besoin = (id) => GUILDE.rangs[G.membres[id].r] ?? null; // null : rang S
+  const besoin = (id) => GUILDE.rangs[G.membres[id].r] ?? null; // null : rang Platine
   const pretExamen = (id) => { const b = besoin(id); return b !== null && G.membres[id].t >= b; };
   const prixExamen = (id) => { const { r } = G.membres[id]; let n = 0; for (const k in G.membres) if (G.membres[k].r > r) n++; return GUILDE.examen[r] * GUILDE.fois ** n; };
   const suivant = () => GUILDE.niveaux[niveau() - 1] ?? null;

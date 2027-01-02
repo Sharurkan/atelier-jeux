@@ -92,12 +92,12 @@ export function ecranTenue() {
 const detail = (k) => M.sources(k).filter(([, v, g]) => (g === 'x' ? v > 1 : v > 0.0005)).map(([n, v, g]) => (g === 'x' ? `${n} ×${v < 100 ? v.toFixed(1).replace('.', ',') : court(v)}` : `${n} +${pct(v)}`)).join('   ') || 'Aucun bonus pour l’instant';
 // Quelle stat détailler, dans l'ordre de l'écran ; null : rien à détailler.
 export const SOURCES = ['attaque', 'vie', 'vitesse', 'crit', null, null, 'ombre', 'or', null];
-const TITRES_STATS = { attaque: 'Attaque', vie: 'Vie', vitesse: 'Coups par seconde', crit: 'Chance de critique', ombre: 'Dégâts des ombres', or: 'Or gagné' };
+const TITRES_STATS = { attaque: 'Attaque', vie: 'Vie', vitesse: 'Coups par seconde', crit: 'Chance de critique', ombre: 'Dégâts des compagnons', or: 'Or gagné' };
 const CONSEILS = {
   Constellation: 'Six gardiens de monde vaincus, et un bonus pour toujours',
   Faveur: 'Le bonus choisi à ton dernier Éveil', 'Vœu': 'La contrainte que tu as acceptée pour cette vie',
   Force: 'Onglet Héros : améliore la Force', Vitalité: 'Onglet Héros : améliore la Vitalité', Agilité: 'Onglet Héros : améliore l’Agilité', Instinct: 'Onglet Héros : améliore l’Instinct', Arme: 'Onglet Armes : forge et étoiles', Niveau: 'Monte tout seul en battant des monstres',
-  Essence: 'Absorbe des âmes', Ombres: 'Le bonus des ombres que tu sors', Tenue: 'Une tenue par rang d’arme', Éveil: 'Talents achetés avec des éclats', Tour: 'Reliques, tous les dix étages', Bénédiction: 'Expédition au sanctuaire', Base: 'Ce que tu as depuis le début',
+  Essence: 'Libère des monstres', Ombres: 'Le bonus des compagnons que tu sors', Tenue: 'Une tenue par rang d’arme', Éveil: 'Talents achetés avec des éclats', Tour: 'Reliques, tous les dix étages', Bénédiction: 'Expédition au sanctuaire', Base: 'Ce que tu as depuis le début',
 };
 /** D'où vient une stat : une barre par source, la plus forte en premier, puis ce qui manque. */
 export function ecranSource(k) {
@@ -113,7 +113,7 @@ export function ecranSource(k) {
     const y = 156 + i * 84;
     const moins = q.v < 0; // la contrainte d'un vœu
     const on = q.p > 0.0005 || moins;
-    const c = moins ? '#ff6d8a' : on ? ['#ffc65c', '#c59aff', '#5fe3ff', '#8dffb0', '#ff9ab8', '#9fb8ff', '#ffb27a', '#d9d2f0'][i % 8] : '#6a6390';
+    const c = moins ? '#ff6d8a' : on ? ['#ffc65c', '#8ff0e4', '#5fe3ff', '#8dffb0', '#ff9ab8', '#9fb8ff', '#ffb27a', '#d9d2f0'][i % 8] : '#6a6390';
     cadre(36, y, 468, 78, CARTE, on ? c : '#ffffff20', 10, 1.8);
     txt(q.n, 52, y + 23, 21, on ? PAL.fg : DOUX, 'left', 800);
     txt(on ? (q.g === 'x' ? `×${q.v < 100 ? q.v.toFixed(1).replace('.', ',') : court(q.v)}` : moins ? `−${pct(-q.v)}` : `+${pct(q.v)}`) : 'Rien pour l’instant', 488, y + 23, on ? 22 : 17, c, 'right', 900);
@@ -140,9 +140,9 @@ export function ecranStats() {
     ['Chance de critique', pct(M.crit()), detail('crit')],
     ['Dégâts d’un critique', `×${M.critDegats().toFixed(1).replace('.', ',')}`, `soit ${court(M.attaque() * M.critDegats())} par coup critique`],
     ['Technique', court(M.technique()), `${(M.technique() / M.attaque()).toFixed(1).replace(".0", "").replace(".", ",")} fois ton attaque, en un seul coup`],
-    ['Dégâts des ombres', `×${M.multOmbre().toFixed(2).replace('.', ',')}`, detail('ombre')],
+    ['Dégâts des compagnons', `×${M.multOmbre().toFixed(2).replace('.', ',')}`, detail('ombre')],
     ['Or gagné', `×${M.multOr().toFixed(2).replace('.', ',')}`, detail('or')],
-    ['Dégâts/s en moyenne', court(M.dpsHeros() + ombres), `Toi ${court(M.dpsHeros())}   Ombres ${court(ombres)}`],
+    ['Dégâts/s en moyenne', court(M.dpsHeros() + ombres), `Toi ${court(M.dpsHeros())}   Compagnons ${court(ombres)}`],
   ].forEach(([n, v, d], i) => {
     const y = 158 + i * 75;
     const fin = i === 8;
@@ -260,7 +260,7 @@ export function ecranCouronne() {
   const garde = c.garde === 0.5 ? 'la moitié' : `${Math.round(c.garde * 100)} %`;
   [['Tu reçois, pour toujours', '#ffc65c', [`Attaque, vie et or ×${c.force}`, `Éclats ×${String(M.multCouronne(S.couronnes + 1)).replace('.', ',')} à chaque Éveil`, 'Et tout ce que donne un Éveil']],
     ['Tu donnes', PAL.danger, [`Talents sans limite : ${garde} des rangs`, `Éclats non placés : ${garde}`, 'Et tu repars du portail 1']],
-    ['Tu gardes', '#46d08a', ['Tous tes autres talents', 'Tes ombres, tes tenues, tes sceaux']]].forEach(([titre, k, l], i) => {
+    ['Tu gardes', '#46d08a', ['Tous tes autres talents', 'Tes compagnons, tes tenues, tes sceaux']]].forEach(([titre, k, l], i) => {
     const y = [392, 538, 684][i];
     cadre(44, y, 452, [136, 136, 108][i], '#150f1cee', k, 14, 2.2);
     txt(titre, 66, y + 26, 21, k, 'left', 900);
@@ -288,8 +288,8 @@ export function ecranConfirme() {
     txt(m.titre, 62, 322, 20, c, 'left', 900);
     lignes(m.raison, 62, 344, 420, 16, PAL.fg, 19);
   }
-  [['Tu gardes', '#46d08a', ['Tes ombres et leurs niveaux', 'Tes tenues', 'Tes éclats et tes talents', ...(S.talents.heritage ? [`Ton arme : ${ARME[S.arme].nom}`] : [])]],
-    ['Tu recommences', PAL.danger, ['Portail 1, niveau 1', 'L’or et les améliorations', S.talents.heritage ? 'Tes autres armes, l’essence' : 'Tes armes et l’essence', ...(S.ames.length ? [`Tes ${S.ames.length} âmes en attente : perdues`] : []), ...(S.equipe.length > 1 ? ['Les places d’ombre, à rouvrir'] : [])]]].forEach(([titre, c, l], i) => {
+  [['Tu gardes', '#46d08a', ['Tes compagnons et leurs niveaux', 'Tes tenues', 'Tes éclats et tes talents', ...(S.talents.heritage ? [`Ton arme : ${ARME[S.arme].nom}`] : [])]],
+    ['Tu recommences', PAL.danger, ['Portail 1, niveau 1', 'L’or et les améliorations', S.talents.heritage ? 'Tes autres armes, l’essence' : 'Tes armes et l’essence', ...(S.ames.length ? [`Tes ${S.ames.length} liens en attente : perdus`] : []), ...(S.equipe.length > 1 ? ['Les places de compagnon, à rouvrir'] : [])]]].forEach(([titre, c, l], i) => {
     const y = 384 + i * 208;
     cadre(44, y, 452, 198, CARTE, c, 14, 2.2);
     txt(titre, 66, y + 32, 24, c, 'left', 900);
@@ -303,7 +303,7 @@ export function ecranReveil() {
   ctx.fillStyle = '#1a0a26';
   ctx.fillRect(0, 0, W, H);
   rayons(W / 2, 430, 28, '#8ff0ff', 0.2, 80, -t * 0.2);
-  halo(ctx, W / 2, 430, 440, '#a56bff', 0.8);
+  halo(ctx, W / 2, 430, 440, '#2fd6c4', 0.8);
   for (let j = 0; j < 26; j++) { const k = (t * 0.35 + j * 0.137) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); eclat((j * 97) % W, 860 - k * 800, 6 + (j % 4) * 3); }
   ctx.globalAlpha = 1;
   ctx.save();

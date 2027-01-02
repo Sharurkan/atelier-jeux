@@ -173,7 +173,7 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     effets.length = 0;
     const note = (nom, val, dit) => { if (val > 0.0005) effets.push([nom, dit(val)]); };
     note('Attaque', a1 / a0 - 1, plus);
-    if (S.equipe.length) note('Dégâts des ombres', o1 / o0 - 1, plus);
+    if (S.equipe.length) note('Dégâts des compagnons', o1 / o0 - 1, plus);
     note('Vie maximum', v1 / v0 - 1, plus);
     note('Coup critique', c1 - c0, plus);
     note('Vitesse d’attaque', q.vitesse, plus);
@@ -184,8 +184,8 @@ export function creerDescente({ ctx, S, R, M, A, o }) {
     note('Vie par critique', q.vol, fin);
     note('Technique', q.technique, plus);
     note('Charge', q.charge, (x) => fois(1 + x));
-    note('Critique des ombres', q.critO, plus);
-    note('Ombres : coup double', Math.min(1, q.double ?? 0), pct);
+    note('Critique des compagnons', q.critO, plus);
+    note('Compagnons : coup double', Math.min(1, q.double ?? 0), pct);
     note('Coups rendus', q.epines, pct);
     note('Arc électrique', q.arc, pct);
     note('Frappes au doigt', q.tape, (x) => fois(1 + x));
