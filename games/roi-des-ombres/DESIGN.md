@@ -97,6 +97,7 @@ Les sections plus bas datent d'avant et gardent l'ancien vocabulaire : ombre = c
 - [x] Publié à nouveau : 18 monstres redessinés et validés un par un, Chevalier noir, formations recalculées (29 décembre 2026)
 - [x] Publié : v2.0, les six dieux mythiques, leurs cartes et le Panthéon, talents doublés, sceaux, Couronnement, trois expéditions (31 décembre 2026)
 - [x] Publié : v2.1, sons des six dieux (attaques et arrivées), images des dieux quatre fois plus légères en mémoire graphique (31 décembre 2026)
+- [x] Publié : v2.5, mémoire des monstres rendue et reprise automatique après une coupure sur iPhone (2 janvier 2027)
 
 ## Retours de test
 | Date | Testeur | Retour | Décision |
