@@ -1,7 +1,7 @@
 // Monstres en images, animés par le code. Un compagnon est la même image, avec ses vraies couleurs : sa marque (ruban, clochette) est posée par monstres.js.
 // Un monstre absent d'ici garde son dessin de monstres.js.
 import { halo } from './trait.js';
-import { accorde } from './lumiere.js';
+import { accorde, oublie } from './lumiere.js';
 import urlNeant from './assets/neant.webp';
 import urlNeantAttaque from './assets/neant-attaque.webp';
 import { FICHES_MONSTRES } from './fiches.js';
@@ -54,17 +54,38 @@ function recule(img, force) {
 const VITE = { repos: 7, course: 16 }; // images par seconde
 const COUPE = [[-0.84, 0], [-0.62, 1], [-0.42, 2], [-0.1, 3], [0.14, 4], [0.7, 5], [0.92, 6]]; // attaque : jusqu'à quel moment du coup dure chaque image (0 : les dégâts tombent)
 const COUPE_SOUFFLE = [...COUPE.slice(0, 4), [0.5, 4], [0.78, 5], [0.92, 6]]; // un dragon garde la gueule ouverte tant que le feu sort
+// Mémoire : sans tri, chaque monstre croisé gardait toutes ses images, et l'iPhone finissait par recharger la page en pleine partie.
+// Ce qu'on ne voit plus est rendu ; la planche, elle, ne sert qu'à découper. Le temps ne compte que quand des monstres se dessinent : un retour dans le jeu ne vide rien.
+const OUBLI = 30000, GARDE_PLANCHE = 3000; // millisecondes
+let temps = 0, avant = 0, tri = 0;
+const rends = (c) => { oublie(c); c.width = c.height = 0; }; // sans attendre le ramasse-miettes, lent à rendre les toiles sur iPhone
+const films = Object.values(FICHES).filter((f) => f.film);
+for (const { film: F } of films) { F.cases = Object.assign([], { n: 0, suivante: 0, vu: 0 }); }
+function range() {
+  const t = performance.now();
+  temps += Math.min(250, t - avant); avant = t;
+  if (temps < tri) return;
+  tri = temps + 1000;
+  for (const { film: F } of films) {
+    const L = F.cases;
+    if (L.n && temps - L.vu > OUBLI) { L.forEach(rends); L.length = L.n = L.suivante = 0; }
+    if (F.planche && !(L.n && L.n < F.im.length) && temps - F.ouverte > GARDE_PLANCHE) { F.planche.close(); F.planche = null; F.demande = false; }
+  }
+}
 const imageCoup = (u, f) => { const n = f.film.suites.attaque[1]; if (n > 7) return Math.max(0, Math.min(n - 1, Math.floor((u + 1) / 1.92 * n))); /* mouvement continu : images à intervalles égaux */ for (const q of f.id === 'ver' || f.id === 'neant' ? COUPE_SOUFFLE : COUPE) if (u < q[0]) return q[1]; return 6; };
 export const enFilm = (id) => !!FICHES[id]?.film;
 /** Numéro de l'image du film à montrer, ou -1 (portrait, planche pas encore chargée). */
 function numero(f, o) {
   const F = f.film;
   if (!F || o.pose === undefined) return -1;
-  if (!F.planche) {
-    if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.cases = []; F.cases.n = F.cases.suivante = 0; }, () => { F.demande = false; }); }
+  range();
+  const L = F.cases;
+  L.vu = temps;
+  if (!F.planche && L.n < F.im.length) {
+    if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.ouverte = temps; }, () => { F.demande = false; }); }
     return -1;
   }
-  if (F.cases.n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
+  if (L.n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
   const u = o.u ?? null;
   if (u !== null && u < 0.92) return F.suites.attaque[0] + imageCoup(u, f);
   const [debut, n] = o.court ? F.suites.course : F.suites.repos;
@@ -92,7 +113,7 @@ function prepare(f, o) {
 function vignette(f, i, o) {
   const F = f.film;
   const L = F.cases;
-  if (!L[i]) { L.n++; L[i] = decoupe(F, i); }
+  if (!L[i]) { L.n++; F.ouverte = temps; L[i] = decoupe(F, i); }
   return accorde(L[i], !!o.ombre);
 }
 /** Un clignement (o.clin de 0 à 1) : la paupière descend sur l'œil, un trait la souligne. */

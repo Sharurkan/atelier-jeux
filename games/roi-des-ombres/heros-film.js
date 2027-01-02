@@ -57,6 +57,7 @@ function prepare(f, i, l) {
   const c = toile(W, H), q = c.getContext('2d');
   for (const [r, a] of [[5, 0.05], [2.2, 0.28]]) { q.globalAlpha = a; for (let k = 0; k < 12; k++) q.drawImage(s, Math.cos(k * Math.PI / 6) * r, Math.sin(k * Math.PI / 6) * r); }
   q.globalAlpha = 1; q.drawImage(net, 0, 0);
+  for (const z of [brut, s, net, f.images[i]]) if (z) z.width = z.height = 0; // rendues tout de suite : l'iPhone tarde à le faire
   f.lieux[i] = l; f.images[i] = c;
 }
 /** Une image de temps en temps, feuille par feuille : le jeu ne saccade pas. Après un changement de lieu, les anciennes servent en attendant. */
