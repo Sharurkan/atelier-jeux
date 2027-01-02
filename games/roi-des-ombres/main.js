@@ -24,6 +24,7 @@ import { raccourcis } from './raccourcis.js';
 import { creeLieux, hall, salle_, journal, cartes } from './lieux.js';
 import { commencer } from './accueil.js';
 import { joues } from './sons.js';
+import { creerReprise } from './reprise.js';
 
 // Installé seul, sans passer par la galerie : la copie hors ligne se prépare ici aussi.
 if ('serviceWorker' in navigator && !import.meta.env.DEV) navigator.serviceWorker.register('../../sw.js').catch(() => {});
@@ -67,6 +68,12 @@ ui.show({
   onClick: commencer,
 });
 if (params.test && params.get('screen') !== 'title') commencer();
+if (!params.test) {
+  const reprise = creerReprise(() => game.mode === 'play');
+  if (reprise.coupure() && S.tues) commencer();
+  reprise.note();
+  setInterval(reprise.note, 5000);
+}
 // L'écran de chargement (index.html) s'efface quand tout est prêt.
 const chargement = document.getElementById('charge');
 if (chargement) { chargement.classList.add('fini'); setTimeout(() => chargement.remove(), 450); }

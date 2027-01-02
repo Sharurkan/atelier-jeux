@@ -26,6 +26,11 @@ export function devance(l) {
   return false;
 }
 
+/** L'image n'existe plus : ses versions éclairées non plus. */
+export function oublie(img) {
+  for (const l of [faits, prets]) { const f = l.get(img); if (!f) continue; for (const c of [f[0], f[1]]) if (c) c.width = c.height = 0; l.delete(img); }
+}
+
 const calque = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
 /** Le lieu où l'on est, et la même lumière sur une image que l'appelant garde lui-même (films du héros). */
@@ -80,6 +85,7 @@ function peint(img, miroir, force, lieu) {
     g.globalAlpha = a;
     g.drawImage(r, 0, 0);
   }
+  r.width = r.height = 0; // rendue tout de suite : l'iPhone tarde à le faire
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(img, 0, 0);

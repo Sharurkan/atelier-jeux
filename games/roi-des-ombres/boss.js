@@ -1,7 +1,7 @@
 // Monstres en images, animés par le code. L'ombre est la même image, recolorée la première fois qu'on la voit.
 // Un monstre absent d'ici garde son dessin de monstres.js.
 import { halo } from './trait.js';
-import { accorde } from './lumiere.js';
+import { accorde, oublie } from './lumiere.js';
 import { FORMES_OMBRE } from './formes.js';
 import urlNeant from './assets/neant.webp';
 import urlNeantAttaque from './assets/neant-attaque.webp';
@@ -77,6 +77,7 @@ function ombre(f, forme, mord) {
   const cle = (mord ? 'a' : 'r') + rampe[2];
   let img = f.ombres.get(cle);
   if (!img) f.ombres.set(cle, img = enOmbre(mord ? f.imgA : f.img, rampe, f.clair));
+  img.vu = temps;
   return img;
 }
 
@@ -97,17 +98,42 @@ function recule(img, force) {
 const VITE = { repos: 7, course: 16 }; // images par seconde
 const COUPE = [[-0.84, 0], [-0.62, 1], [-0.42, 2], [-0.1, 3], [0.14, 4], [0.7, 5], [0.92, 6]]; // attaque : jusqu'à quel moment du coup dure chaque image (0 : les dégâts tombent)
 const COUPE_SOUFFLE = [...COUPE.slice(0, 4), [0.5, 4], [0.78, 5], [0.92, 6]]; // un dragon garde la gueule ouverte tant que le feu sort
+// Mémoire : sans tri, chaque monstre croisé gardait toutes ses images, et l'iPhone finissait par recharger la page en pleine partie.
+// Ce qu'on ne voit plus est rendu ; la planche, elle, ne sert qu'à découper. Le temps ne compte que quand des monstres se dessinent : un retour dans le jeu ne vide rien.
+const OUBLI = 30000, GARDE_PLANCHE = 3000; // millisecondes
+let temps = 0, avant = 0, tri = 0;
+const rends = (c) => { oublie(c); c.width = c.height = 0; }; // sans attendre le ramasse-miettes, lent à rendre les toiles sur iPhone
+const films = Object.values(FICHES).filter((f) => f.film);
+for (const { film: F } of films) { F.cases = Object.assign([], { n: 0, suivante: 0, vu: 0 }); F.ombres = new Map(); }
+function range() {
+  const t = performance.now();
+  temps += Math.min(250, t - avant); avant = t;
+  if (temps < tri) return;
+  tri = temps + 1000;
+  for (const f of Object.values(FICHES)) for (const [cle, c] of f.ombres ?? []) if (temps - c.vu > OUBLI) { rends(c); f.ombres.delete(cle); }
+  for (const { film: F } of films) {
+    let finie = true;
+    for (const L of [F.cases, ...F.ombres.values()]) {
+      if (L.n && temps - L.vu > OUBLI) { L.forEach(rends); L.length = L.n = L.suivante = 0; }
+      if (L.n && L.n < F.im.length) finie = false;
+    }
+    if (F.planche && finie && temps - F.ouverte > GARDE_PLANCHE) { F.planche.close(); F.planche = null; F.demande = false; }
+  }
+}
 const imageCoup = (u, f) => { const n = f.film.suites.attaque[1]; if (n > 7) return Math.max(0, Math.min(n - 1, Math.floor((u + 1) / 1.92 * n))); /* mouvement continu : images à intervalles égaux */ for (const q of f.id === 'ver' || f.id === 'neant' ? COUPE_SOUFFLE : COUPE) if (u < q[0]) return q[1]; return 6; };
 export const enFilm = (id) => !!FICHES[id]?.film;
 /** Numéro de l'image du film à montrer, ou -1 (portrait, planche pas encore chargée). */
 function numero(f, o) {
   const F = f.film;
   if (!F || o.pose === undefined) return -1;
-  if (!F.planche) {
-    if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.cases = []; F.cases.n = F.cases.suivante = 0; F.ombres = new Map(); }, () => { F.demande = false; }); }
+  range();
+  const L = cases(F, o);
+  L.vu = temps;
+  if (!F.planche && L.n < F.im.length) {
+    if (!F.demande) { F.demande = true; fetch(FILMS[`./assets/monstres/films/${f.id}.webp`]).then((x) => x.blob()).then((x) => createImageBitmap(x)).then((img) => { F.planche = img; F.ouverte = temps; }, () => { F.demande = false; }); }
     return -1;
   }
-  if (cases(F, o).n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
+  if (L.n < F.im.length) { attente = performance.now(); prepare(f, o); return -1; } // l'image fixe reste tant que tout n'est pas prêt
   const u = o.u ?? null;
   if (u !== null && u < 0.92) return F.suites.attaque[0] + imageCoup(u, f);
   const [debut, n] = o.court ? F.suites.course : F.suites.repos;
@@ -126,7 +152,7 @@ function cases(F, o) {
   if (!o.ombre) return F.cases;
   const c = FORMES_OMBRE[o.forme ?? 0].rampe[2];
   let L = F.ombres.get(c);
-  if (!L) { L = []; L.n = 0; L.suivante = 0; F.ombres.set(c, L); }
+  if (!L) { L = Object.assign([], { n: 0, suivante: 0, vu: temps }); F.ombres.set(c, L); }
   return L;
 }
 let dernier = 0;
@@ -142,7 +168,7 @@ function prepare(f, o) {
 function vignette(f, i, o) {
   const F = f.film;
   const L = cases(F, o);
-  if (!L[i]) { L.n++; L[i] = o.ombre ? enOmbre(F.planche, FORMES_OMBRE[o.forme ?? 0].rampe, f.clair, (i % F.col) * F.w, Math.floor(i / F.col) * F.h, F.w, F.h) : decoupe(F, i); }
+  if (!L[i]) { L.n++; F.ouverte = temps; L[i] = o.ombre ? enOmbre(F.planche, FORMES_OMBRE[o.forme ?? 0].rampe, f.clair, (i % F.col) * F.w, Math.floor(i / F.col) * F.h, F.w, F.h) : decoupe(F, i); }
   return accorde(L[i], !!o.ombre, o.ombre ? 0.6 : 1);
 }
 /** Un clignement (o.clin de 0 à 1) : la paupière descend sur l'œil, un trait la souligne. */
