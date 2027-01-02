@@ -436,7 +436,7 @@ export function creerPartie({ rng, emet: dehors = () => {}, sauve = null, horlog
     emet('apparait', R.ennemi);
     if (dieu('abysse') && R.ennemi.special !== 'rival') { R.ennemi.vie *= T.mythe.vague; emet('maree'); }
   }
-  /** Un dieu vaincu rejoint l'armée, au niveau de la meilleure ombre. */
+  /** Un dieu vaincu rejoint la troupe, au niveau de la meilleure ombre. */
   function adopte(id) {
     S.ombres[id] = { niv: Math.max(1, ...Object.values(S.ombres).map((o) => o.niv)), xp: 0 };
     S.ombres[id].pal = paliers(S.ombres[id].niv); // ses grands paliers sont déjà comptés

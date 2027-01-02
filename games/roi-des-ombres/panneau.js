@@ -25,7 +25,7 @@ const NOMS_BONUS = { or: 'Or', crit: 'Critique', vie: 'Vie', attaque: 'Attaque',
 /** Le bonus d'une tenue, tel qu'il est en ce moment. */
 export const texteBonus = (i) => { const [k, v] = M.bonusTenue(i); return NOMS_BONUS[k] ? `${NOMS_BONUS[k]} +${pct(v)}` : TENUES[i].bonus; };
 export const pct = (x) => `${x < 100 ? Math.round(x * 100) : court(x * 100)} %`;
-export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Compagnons' };
+export const DONS = { or: 'Or', vitesse: 'Vitesse', crit: 'Critique', vie: 'Vie', attaque: 'Attaque', ombre: 'Troupe' };
 const evolution = (id, niv) => { const n = REGLES.evolutions.find((x) => x > niv); if (n) return `Niv. ${n} : ${nomEvolue(id, REGLES.evolutions.indexOf(n) + 1)}`; const p = nivPalier(paliers(niv) + 1); return `Niv. ${p} : +${REGLES.palier.niveaux} niveaux, dégâts ×${String((p % 100 ? REGLES.palier : REGLES.palier.cent).force).replace('.', ',')}`; };
 function valeur(k) {
   return k === 'force' ? court(M.attaque()) : k === 'vita' ? court(M.vieMax()) : k === 'agi' ? M.cadence().toFixed(2).replace('.', ',') : pct(M.crit());
@@ -390,7 +390,7 @@ export function panneau() {
         jauge(158, 815, 140, 6, o.xp / M.xpOmbreMax(o.niv), AURA[look(id)], PAL.muted);
         txt(e.pouvoir ? e.pouvoir[0] : evolution(id, o.niv), 512, 818, 14, e.pouvoir ? '#ffd24a' : DOUX, 'right', e.pouvoir ? 800 : 600);
         [[M.affin(id) ? `Attaque ×${M.affinite().toFixed(1).replace('.', ',')}` : 'Attaque', court(M.degatOmbre(id))], ['Coups/s', e.vit.toFixed(2).replace('.', ',')], ['Critique', pct(e.crit)], [`Bonus ${DONS[e.don[0]].toLowerCase()}`, `+${pct(M.donOmbre(id))}`]].forEach(([n, v], i) => {
-          txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600);
+          txt(n, 28 + i * 90, 841, 14, i === 0 && M.affin(id) ? '#8dffb0' : i === 3 ? melange(PAL.secondary, PAL.fg, 0.2) : DOUX, 'left', 600, 84);
           txt(v, 28 + i * 90, 864, 20, i === 3 ? PAL.secondary : PAL.fg, 'left', 900);
         });
       }

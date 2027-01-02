@@ -581,7 +581,7 @@ Tu as déjà son lien en réserve !|You already have its bond in reserve!
 Il ne reste qu’à l’apprivoiser, dans l’onglet Troupe.|Just tame it, in the Troop tab.
 Finis d’abord ce que tu es en train de faire,|First finish what you are doing,
 puis reviens ici.|then come back here.
-Elle est déjà dans ton armée.|It is already in your army.
+Elle est déjà dans ta troupe.|It is already in your troop.
 C’est le gardien de ce monde|It is the guardian of this world
 C’est le dernier ennemi de ces portails|It is the last enemy of these gates
 Portails # et #|Gates # and #
@@ -606,8 +606,8 @@ Réglages, puis Sauvegarde : copie le code ici et colle-le sur l’autre apparei
 Batterie et chaleur|Battery and heat
 Réglages, puis Affichage et confort : l’économie de batterie assombrit l’écran, « Moins d’effets » allège l’image.|Settings, then Display and comfort: battery saver dims the screen, “Fewer effects” lightens the picture.
 La fresque|The mural
-Mon armée|My army
-Ton armée est au complet !|Your army is complete!
+Ma troupe|My troop
+Ta troupe est au complet !|Your troop is complete!
 Chaque compagnon s’allume à sa place|Each companion lights up in its place
 Technique : @|Skill: @
 Étoiles|Stars
@@ -828,27 +828,27 @@ Ses flammes tombent en série|Flames fall in series
 Son souffle balaie l’arène|Breath sweeps the arena
 
 Siège n° #|Siege no. #
-Toute ton armée se lève|Your whole army rises
+Toute ta troupe accourt|Your whole troop comes running
 Vague # sur 3|Wave # of 3
 Vague #|Wave #
 # ennemis|# enemies
 Le chef du siège|The siege chief
 Siège brisé !|Siege broken!
-Ton armée triomphe|Your army triumphs
-L’armée recule|The army falls back
-L’armée a reculé|The army fell back
-Ton armée|Your army
+Ta troupe triomphe|Your troop triumphs
+La troupe recule|The troop falls back
+La troupe a reculé|The troop fell back
+Ta troupe|Your troop
 # compagnon(s)|# companion(s)
 À l’assaut !|Charge!
-toute l’armée frappe d’un coup|the whole army strikes at once
+toute la troupe frappe d’un coup|the whole troop strikes at once
 # compagnon a gagné au moins un niveau|# companion gained at least one level
 # compagnons ont gagné au moins un niveau|# companions gained at least one level
 XP pour tous tes compagnons|XP for all your companions
-Une nouvelle bannière flotte dans ton armée|A new banner flies in your army
+Une nouvelle bannière flotte dans ta troupe|A new banner flies in your troop
 Il restait # % de vie au chef|The chief had # % health left
 Tombée à la vague #|Fell at wave #
 Fais monter tes compagnons, puis retente quand tu veux.|Level up your companions, then retry anytime.
-Ton armée est prête|Your army is ready
+Ta troupe est prête|Your troop is ready
 Ce sera serré|It will be close
 Trop tôt, renforce tes compagnons|Too soon, strengthen your companions
 Prochain siège : passe le portail #|Next siege: clear gate #
@@ -869,7 +869,7 @@ Tape ou lance l’assaut pour l’arrêter|Tap or charge to stop it
 Compagnons volés|Stolen companions
 Tape pour les reprendre|Tap to take them back
 Siège en vue !|Siege ahead!
-Toute ton armée est attendue|Your whole army is needed
+Toute ta troupe est attendue|Your whole troop is needed
 Voir le siège suivant|See the next siege
 Livrer bataille|Go to battle
 Battre en retraite|Retreat
@@ -987,7 +987,7 @@ Moisson|Harvest
 Dégâts des compagnons +15 % par combat gagné ici|Companion damage +15 % per fight won here
 Embuscade|Ambush
 Dégâts des compagnons ×2 pendant les 6 premières secondes|Companion damage ×2 for the first 6 seconds
-Armée fantôme|Ghost army
+Troupe fantôme|Ghost troop
 Un double de ton meilleur compagnon combat aussi|A copy of your best companion fights too
 Main d’or|Golden hand
 Attaque +12 %, or des salles +80 %|Attack +12 %, room gold +80 %

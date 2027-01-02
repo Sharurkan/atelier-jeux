@@ -91,7 +91,7 @@ export const MENU = [
   { id: 'album', nom: 'Bestiaire', ouvert: () => Object.keys(S.ombres).length > 0, point: () => false, aide: () => `${[...ESPECES.map((e) => e.id), ...MYTHES].filter((id) => S.ombres[id]).length} / ${ESPECES.length + MYTHES.length} cartes` },
   { id: 'journal', nom: 'Journal', ouvert: () => true, point: () => false, aide: () => 'Et ta journée' },
   { id: 'chasseur', nom: 'Livret de dompteur', ouvert: () => true, point: () => false, aide: () => journal.titre() },
-  { id: 'siege', nom: 'Siège', ouvert: () => !R.ennemi?.special && M.siegeOuvert(), point: () => true, aide: () => 'Toute ton armée est attendue' },
+  { id: 'siege', nom: 'Siège', ouvert: () => !R.ennemi?.special && M.siegeOuvert(), point: () => true, aide: () => 'Toute ta troupe est attendue' },
 ];
 // Ce qui arrive ensuite : le prochain lieu à ouvrir ou le prochain monde.
 const JALONS = [[3, 'les Quêtes s’ouvrent'], [6, 'les Duels s’ouvrent'], [REGLES.tour.portail, 'la Tour s’ouvre'], [9, 'le Refuge s’ouvre'], [10, 'la Guilde s’ouvre'], [12, 'le Donjon s’ouvre'], [REGLES.eveil.portail, 'l’Éveil t’attend']];

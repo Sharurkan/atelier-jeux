@@ -46,7 +46,7 @@ export const POUVOIRS = [
   { id: 'lien', nom: 'Serment', f: 'ombre', r: 1, max: 2, seul: true, don: { lien: 0.15 }, aide: 'Attaque +15 % par compagnon sorti' },
   { id: 'moisson', nom: 'Moisson', f: 'ombre', r: 1, max: 2, seul: true, don: { moisson: 0.15 }, aide: 'Dégâts des compagnons +15 % par combat gagné ici' },
   { id: 'embuscade', nom: 'Embuscade', f: 'ombre', r: 1, max: 2, seul: true, don: { embuscade: 1 }, aide: 'Dégâts des compagnons ×2 pendant les 6 premières secondes' },
-  { id: 'fantome', nom: 'Armée fantôme', f: 'ombre', r: 2, max: 1, seul: true, don: { fantome: 1 }, aide: 'Un double de ton meilleur compagnon combat aussi' },
+  { id: 'fantome', nom: 'Troupe fantôme', f: 'ombre', r: 2, max: 1, seul: true, don: { fantome: 1 }, aide: 'Un double de ton meilleur compagnon combat aussi' },
   { id: 'main', nom: 'Main d’or', f: 'or', r: 0, max: 5, don: { or: 0.8, attaque: 0.12 }, aide: 'Attaque +12 %, or des salles +80 %' },
   { id: 'bouclier', nom: 'Bouclier doré', f: 'or', r: 0, max: 4, don: { bouclier: 1 }, aide: 'Annule un coup au début de chaque salle' },
   { id: 'poing', nom: 'Poing d’or', f: 'or', r: 0, max: 3, don: { tape: 2 }, aide: 'Tes frappes au doigt font ×3' },

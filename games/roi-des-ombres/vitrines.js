@@ -172,7 +172,7 @@ export function creerVitrines({ ctx, S, M, W, H, PAL, CARTE, DOUX, txt, txtBord,
     loin: ['Tu n’es pas encore passé par là.', 'Continue d’avancer : tu vas la croiser.'],
     reserve: ['Tu as déjà son lien en réserve !', 'Il ne reste qu’à l’apprivoiser, dans l’onglet Troupe.'],
     attend: ['Finis d’abord ce que tu es en train de faire,', 'puis reviens ici.'],
-    eue: ['Elle est déjà dans ton armée.', ''],
+    eue: ['Elle est déjà dans ta troupe.', ''],
   };
   function trouver(id, t) {
     const e = ESP[id]; const r = RARETES[e.rar]; const c = melange(r.coul, '#ffffff', 0.35);

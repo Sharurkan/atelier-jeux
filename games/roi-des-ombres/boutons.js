@@ -161,7 +161,7 @@ export function listeBoutons() {
       if (e === 'ok') b('yaller', 24, 760, 492, 80, () => { const id = game.cherche; ouvreEcran(null); A.chasse(id); }, { genre: 'plein', texte: 'Y aller maintenant', coul: '#2f8f5b', taille: 28 });
       else if (e === 'reserve') b('yaller', 24, 760, 492, 80, () => { ouvreEcran(null); game.onglet = 2; son('clic'); }, { genre: 'plein', texte: 'Voir mes compagnons', taille: 26 });
     } else if (game.ecran === 'fresque') {
-      b('pantheon', 276, 868, 240, 60, () => { game.pantheon = !game.pantheon; son('clic'); }, { genre: 'plein', texte: game.pantheon ? 'Mon armée' : 'Le Panthéon', taille: 23 });
+      b('pantheon', 276, 868, 240, 60, () => { game.pantheon = !game.pantheon; son('clic'); }, { genre: 'plein', texte: game.pantheon ? 'Ma troupe' : 'Le Panthéon', taille: 23 });
       b('toile', 0, 104, W, 740, () => { const id = tableaux.sous(input.pointer.x, input.pointer.y, game.pantheon); if (!id) return; if (!S.ombres[id]) return trouve(id, 'fresque'); game.ombre = id; ouvreEcran('fiche'); game.album = 'fresque'; son('clic'); }, { genre: 'rien' });
     } else if (game.ecran === 'chasseur') {
       if (journal.titres().length > 1) b('titre', 282, 372, 200, 52, () => { journal.titreSuivant(); son('clic'); sauver(); }, { genre: 'contour', texte: 'Changer de titre', taille: 19 });

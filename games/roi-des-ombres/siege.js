@@ -162,7 +162,7 @@ export function creerSiege({ S, R, M, T, rng, emet, xpOmbre }) {
     q.heros.degats += n;
     emet('siegeTape', { e: q.ennemis[i], n });
   }
-  // Toute l'armée frappe d'un coup, sur tout ce qui est debout.
+  // Toute la troupe frappe d'un coup, sur tout ce qui est debout.
   function assaut() {
     const q = R.siege;
     if (!q || q.phase !== 'combat' || q.charge < 1 || !vivants(q)) return emet('refus');
@@ -203,7 +203,7 @@ export function creerSiege({ S, R, M, T, rng, emet, xpOmbre }) {
       emet('siegeDegats', { e, n, crit, heros: true });
       if (q.phase !== 'combat') return;
     }
-    // Armée
+    // Troupe
     for (const s of q.soldats) {
       if (duel || (s.pris && q.piege.k === 'cocon')) continue;
       if (!bonne(q, s.cible)) { s.cible = vise(q); s.t = Math.max(s.t, 0.35); }

@@ -107,7 +107,7 @@ function placer() {
   rangs.length = 0;
   for (let i = 0; i < S.equipe.length; i++) { let j = rangs.length; while (j > 0 && places[rangs[j - 1]].z < places[i].z) { rangs[j] = rangs[j - 1]; j--; } rangs[j] = i; }
 }
-// Un voile sombre entre l'armée et le héros : il se détache toujours, même devant une ombre dorée.
+// Un voile sombre entre la troupe et le héros : il se détache toujours, même devant une ombre dorée.
 function voileHeros(m) {
   const coul = melange(m.ciel[0], '#0b0814', 0.6);
   const img = vue(`voile${m.nom}`, 256, 256, (g) => { const d = g.createRadialGradient(128, 128, 12, 128, 128, 128); d.addColorStop(0, coul); d.addColorStop(0.45, `${coul}d0`); d.addColorStop(1, `${coul}00`); g.fillStyle = d; g.fillRect(0, 0, 256, 256); });
